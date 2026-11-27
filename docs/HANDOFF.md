@@ -139,12 +139,36 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
+  app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's
+  lengths, in two approaches (A calm, B motion). Story: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9. Papers:
+  docs/design-round/casual-r1-spec.md, -first-view.md, -shape.md, -check.md. Mock: .impeccable/mocks/casual-r1/ (local; data by
+  scripts/dev-test/mock-sports-data.js). **Decided:** B (motion), 2026-11-27. **Waits on the user:** the tap starts a game?, four tabs; then the build steps in
+  the spec.
+- **Casual first, Round 1b: making a game, and picking with stats a tap away** (2026-11-27, branch `casual-r1`, docs and dev
+  scripts; nothing in the app built): one Make sheet; a sheet one question at a time with your picks fixed below and a Pick · Stats
+  switch that keeps your place; the same parts on MLB and a show. Story: https://claude.ai/artifact/Xdb7B1auY55xYEMqcExhoe. Papers:
+  docs/design-round/casual-r1b-spec.md, -first-view.md, -shape.md, -check.md. Mock: .impeccable/mocks/casual-r1b/ (local; stats by
+  scripts/dev-test/mock-stats-data.js). **Waits on the user:** one question at a time or a list; picking from the stats table.
+- **Casual first, Round 1c: the designs checked against the engine** (2026-11-27): nothing infeasible; three Builds (the couch
+  answering a sheet question, an A-or-B question, the rest of a week), the rest Small adds or Free. Story:
+  https://claude.ai/artifact/Lzvds3GUAmVQZ2tYA9caoq. Paper: docs/design-round/casual-r1c-feasibility.md. Mock: .impeccable/mocks/casual-r1c/.
+- **The backend for casual first: [PLAN-casual-backend.md](PLAN-casual-backend.md)** (2026-11-27, written, not started): for a backend
+  session on branch `casual-backend`. Phases 1 (sports reads) and 2 (shows' sheets and stats from their structure) can start now;
+  Phase 3's builds each name the user's decision they need.
+
 - **A castaway opened from a week opens on that week, BACKLOG 251** (2026-11-22, approved, committed on master, not pushed; no
   migration): the castaway sheet leads with the week a door hands it; one name per moment everywhere (moment-names.ts); the
   Started cards' alignment fix. Story: https://claude.ai/artifact/DAwdM1gZTD4PtVQ1twyioq. **Waits on the user:** the push.
 - **Admin, the full audit** (2026-11-22, on master as docs): phone first (the user uses admin on a phone more often than not).
-  docs/design-round/admin-audit.md and https://claude.ai/artifact/6ijx8Nziw3NVn6fzCbhMoA. Waits on the user's 18 decisions and the four fix-now items (BACKLOG 250 the
-  Back loop first); then three design rounds. Round 0's wide-screen shapes are replaced.
+  docs/design-round/admin-audit.md and https://claude.ai/artifact/6ijx8Nziw3NVn6fzCbhMoA. Round 0's wide-screen shapes are replaced.
+- **Admin, Round 1: the mock-ups** (2026-11-22, uncommitted docs and dev scripts; nothing in the app built): the whole admin redrawn
+  at 390 (home in three states, the six sections, a split decided on its episode, the Research bot with Settle again and the
+  catch-up, a season, a game, people, couches, reports, rulebooks, site settings, the bars, the push, admin beside Manage this
+  game). Story: https://claude.ai/artifact/4EVMt896pESwEbkmccMJMd. Papers: docs/design-round/admin-r1-spec.md, -first-view.md,
+  -shape.md, -check.md. Mock: .impeccable/mocks/admin-r1/ (local); frames by scripts/dev-test/story-mock.js and story-settings.js
+  `--only="^desk-r[01]-"`. **Waits on the user:** the audit's 18 decisions plus two new ones (A six sections or seven; B how admin
+  changes a game's settings), then the build, starting with BACKLOG 250 (the Back loop).
 - **Game preview, branch `preview`** (lane rfl-preview): 17 commits not on master, 55 commits behind it, about 11 conflict
   hunks (strip.tsx, game-week.tsx, your-move.ts, tonight.tsx). It has P0, the visual story, the bench's preview maker and
   Round 5 (four real-app fixes, among them the finale reveal ranking a stage that had ended). It waits on the user's review of

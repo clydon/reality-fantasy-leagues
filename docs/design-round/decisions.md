@@ -1956,6 +1956,29 @@
   `final:wins` settle and a number `within`); docs/design-round/solo-fan-spec.md, -first-view.md, -shape.md, -check.md;
   docs/PLAN-sports-couch.md, C4's build notes; BACKLOG 258.
 
+## 2026-11-22 · Admin, Round 1: the structure drawn for review (defaults until the user answers)
+- Decided by: the agent's defaults, for the user's review in Round 1's screenshot story.
+- What: Admin home and six sections, the owner's own groups (Research bot; Shows and seasons; People and sign-ups; Couches and
+  games; Reports; Site settings), with Rulebooks inside Shows and seasons; admin's own mark on every admin page and on every bar
+  it lays over the app; a game's settings read-only on admin, changed in its own Manage this game under an admin bar; admin never
+  uses "Manage" for its own controls (a season's parts are its Setup); a split's two answers shown with equal weight, neither
+  preselected.
+- Why: six rows match the direction's six groups and keep the library (a few visits a season) off the home; "Manage" is the
+  maker's word since settings Round 3a, so admin using it would blur the line the direction draws; one settings editor can't
+  drift from another; a louder answer would steer the decision it's asking for.
+- Rejected: §6's seven rows (a library row on the home); "Manage season" (the audit's rename); an admin copy of every game setting.
+- Rests on: docs/design-round/admin-r1-spec.md; admin-audit.md §6 and §7.
+
+## 2026-11-22 · Admin, Round 1's check: PFD 73 (today 48), Impeccable 28/40; one batch fixed
+- Decided by: the design process (DESIGN-PROCESS.md: one check, one batch of fixes), for the user's review in the story.
+- What: the batch in docs/design-round/admin-r1-check.md: one needs-you list (a section page's yellow is on Admin home too); the
+  header's two shapes (ADMIN spelled out on Admin home; Back's whole label and the clapperboard elsewhere); an unwatched split that
+  can be put off without showing names; quoted evidence in each answer; no gold in admin; "Preview the app" for the tool that
+  offers a player's or a Commissioner's view; consequence lines kept, descriptive subtitles cut.
+- Why: the three reviewers' findings, each inside its own question (PFD on what's noticed first and how much; Impeccable on the
+  look and the words).
+- Rests on: docs/design-round/admin-r1-check.md.
+
 ## 2026-11-23 · The episode write-up on Tonight: "In this episode" (look B) with a 45-character headline
 - Decided by: the user ("Let's do B. I think it not only looks the best, but it's the lightest weight. I love the headline";
   "Make sure the headline has a stated character limit"), on the stories https://claude.ai/artifact/DVvqZf4rPqJqxi5Aop41xb and
@@ -1989,3 +2012,119 @@
   season-episodes.ts: Tonight, Episodes, the reveal). The saved text keeps them for when they can be checked. The recap search is
   told to leave them out. A sport keeps its score.
 - Why: nothing checks the AI's counts against the results, and nobody can correct one yet (BACKLOG 259, next).
+
+## 2026-11-26 · Casual first: the interview's seventeen answers are decisions
+- Decided by: the user, in the interview of 2026-11-26 (docs/PLAN-casual-first.md, "The interview's answers").
+- What: following stays and feeds the scores strip; a team opens its schedule, and a series is easy to start; the schedule copies
+  the sport's own sites; a league's first view is your to-dos, your teams' games, the couch's teams' games, then every team in its
+  divisions; only sports pages change shape; rivalries, fan calls, victory laps and the season call become suggestions on the
+  league's page; nothing is removed, short games go first and the season-long lineup league last; one Start watching button with
+  everyone's picks, the score-along, reactions and bingo; community scoring shared, one tap counts, overridden by the bot; the
+  score-along by moment, then cast; a game on an aired episode only for people behind; everyone's picks and records and bests up
+  front; the Outlast timeline paused; show stats in the show's own words; Round 1 is sports as shows.
+- Why: the user's notes of 2026-11-26: "above all else, our app is casual player easy to navigate and understand."
+- Rests on: docs/PLAN-casual-first.md.
+
+## 2026-11-27 · Round 1's structure drawn for review (defaults until the user answers)
+- Decided by: Claude (Intent's page spec), defaults until the user answers its three open questions.
+- What: a league's tabs are This week · Schedule · Games · Chat (Scores and Standings fold in); one game card (two rows, a pill a
+  side) everywhere; a call is a one-game Pick'em started or joined in a tap; a team opens its schedule; a daily team's schedule is
+  a Sunday-to-Saturday calendar with series bands over a list; Start a game's lengths come from the sport's calendar, shortest
+  first, with the season-long league last and never pushed.
+- Why: research at 390 (MLB.com, NFL.com, a team's site, Kalshi, Yahoo); the brief's "fewer kinds of things".
+- Rejected: a calendar alone on a phone (MLB.com itself redirects phones to a list); odds in the pills (points aren't money).
+- Rests on: docs/design-round/casual-r1-spec.md.
+
+## 2026-11-27 · Round 1's craft is B, Lower Third live: motion that carries data
+- Decided by: the user, on the story: "i think the dopamine wins of B outweigh the 2 points less on the critique".
+- What: the sports pages use variant B (docs/design-round/casual-r1-shape.md): the field on the live card, the call's fill from the
+  finger with your face popping into the split, series stripes drawing in with a shimmer on the chosen one, each length drawn to
+  scale in Start a game, the score ticking in; one thing moving at rest (the LIVE dot); entrances on 180/320/600 ms; the end state
+  at once under reduced motion.
+- Why: the small wins of motion matter more to a casual player than PFD's 70 against A's 72.
+- Rejected: A with three of B's moments (the design review's and Claude's recommendation).
+- Rests on: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9; docs/design-round/casual-r1-check.md.
+
+## 2026-11-27 · Round 1b drawn for review: one Make sheet, and a sheet with Stats a tap away (defaults until the user answers)
+- Decided by: Claude (Intent's spec), defaults until the user answers its open question.
+- What: Start a game is one Make sheet (how long, whose players, the game as moving miniatures, a preview, Start and make my picks,
+  posted to the league's room with a link); a sheet goes one question at a time with your picks fixed at the bottom; a Pick · Stats
+  switch opens Stats on the question's stat, any stat a chip away, picks from rings on rows that answer the question or from a
+  player's card, the place kept on both sides; the same parts on a show with its own stats.
+- Why: research of 2026-11-27 (.ui-atlas/stories/casual-r1b/research/): the first pick creates the game (PrizePicks, Pick6,
+  Kalshi, Polymarket); a fixed slip (every pick app); a stats overlay opened on the question's stat (Kalshi's Season Leaders).
+- Rejected: a step-by-step wizard (today's Step 1 of 3); stats as a separate page that loses your place; a list of questions
+  (the research's norm), since the user described one at a time: asked as the open question.
+- Rests on: docs/design-round/casual-r1b-spec.md, -first-view.md, -shape.md, -check.md.
+
+## 2026-11-27 · Rounds 1 and 1b checked against the engine: nothing infeasible; five parts made data-driven
+- Decided by: Claude, on the user's ask ("make sure these designs take into consideration the engine and the structure of shows
+  and sports"); the parts below are defaults until the user reviews them.
+- What: a show's stats chips are its own segments and twists (moments' `during` and sources), never one show's words; a yes/no
+  moment about the episode shows as its track record (a dot an episode), a moment of someone's as a leaderboard; the cast groups by
+  its groups, else its main property, else nothing; "Who goes home?" opens Stats on the moments tagged danger; talk and scripted
+  questions say who answers them. Sports keep their own code for chips and the live card.
+- Why: two code audits (docs/design-round/casual-r1c-feasibility.md); rulebook kinds competition, series (reality or scripted),
+  talk, and the library's rulebooks differ in every block.
+- Rests on: docs/design-round/casual-r1c-feasibility.md; https://claude.ai/artifact/Lzvds3GUAmVQZ2tYA9caoq.
+
+## 2026-11-27 · Community scoring is a live draft score; research stays final
+- Decided by: the user: "the idea of community scoring is just the ability for a score to be tracked live on reality and
+  competition shows. The watch now button on tonight tab will offer a number of things including drafting a score so you can tell
+  where you are in the standings, the research will still be the final say... It'll also be able to update others live. You see
+  others results come in as your own (maybe a small indicator that it was community pulled) then the user has the ability to
+  remove that. The streaming results are editable, they pop in as the show goes on, if the same result is added (for instance the
+  immunity challenge winner) they won't double up, we just have to decide the timestamp it belongs."
+- What: a provisional layer in front of research for reality and competition shows, from Start watching: results added as the
+  couch watches, shared live as your own with a community mark, editable, removable from your own view, one result however many
+  add it, placed at the episode time it belongs to (so someone behind gets it at that moment); it drafts the standings; research's
+  results replace it. More weight for the community only perhaps one day, with more users.
+- Replaces: the interview's "one tap counts... anyone can dispute" reading (answers 10-11) and the backend plan's "the couch answers
+  a question" step, now split: 3.7 community scoring, 3.8 the couch answering questions research can't (not asked).
+- Open: B1 (the timestamp: rec. the first tap's episode time, moved to the median of agreeing taps once three agree), B1b (two
+  different answers), B2, B4 (PLAN-casual-first.md).
+- Rests on: docs/PLAN-casual-first.md Part B; docs/PLAN-casual-backend.md 3.7.
+
+## 2026-11-27 · Community scoring: a result goes at the later time, and arrives covered until tapped
+- Decided by: the user: "We'd have to have a spoiler prevention for the live community scoring so I'd lean towards the later one.
+  And the ones that come in can be revealed with a tap."
+- What: a shared result belongs at the latest episode time of the taps that agree on it (never before its moment); a community
+  result reaches each person covered and shows on a tap, remembered per person.
+- Rejected: the first tap's time moved to the median of agreeing taps (Claude's recommendation): an early tap could show a result
+  before its moment.
+- Open: B1b (two different answers), B2, B4; whether talk shows get a couch-answered sheet (PLAN-casual-backend.md 3.8).
+- Rests on: docs/PLAN-casual-first.md Part B; docs/PLAN-casual-backend.md 3.7.
+
+## 2026-11-27 · Community scoring: a result that differs asks the last one "Which is right?"
+- Decided by: the user: "The person who answers last can be prompted 'which is right?' In the off chance they accidentally
+  answered wrong."
+- What: adding a result that differs from one already in for the same moment (Jelly for immunity when Eric is in) asks the one
+  answering last which is right, showing both; choosing the other joins it.
+- Rejected: silently showing the answer more people gave (Claude's recommendation), which stays only as the rule when someone
+  keeps their own.
+- Rests on: docs/PLAN-casual-first.md Part B (B1b); docs/PLAN-casual-backend.md 3.7.
+
+## 2026-11-27 · Community scoring: the most recent confirmed answer shows; couch-determined results tabled
+- Decided by: the user: "Let's say 2 people answer one way and the third answers differently. We'll still take the most recent
+  confirmed because everyone knows the early/live results are provisional. We should table the couch determined results later,
+  because research should be able to answer it. Otherwise we'd copy an established pattern which we don't have yet."
+- What: after "Which is right?", an answer confirmed last is the one that shows, even against a majority; research settles. The
+  couch answering questions research can't (a talk show's couch moments) is tabled: sheets ask what research can answer.
+- Rejected: the answer more people gave (Claude's recommendation); a couch-settled question type (the feasibility page's Build).
+- Rests on: docs/PLAN-casual-first.md Part B; docs/PLAN-casual-backend.md 3.7, 3.8; docs/design-round/casual-r1c-feasibility.md.
+
+## 2026-11-27 · Research answers every question; the couch only when research can't (answer or discard)
+- Decided by: the user: "Again everything should be answered via research. Game that have obscure questions are later asked in
+  the research. If it can't be answered, yes that's when we'll have to pose the question to the couch to answer or disgard."
+- What: a game's question on a moment research doesn't ask yet becomes a season's added moment research asks each episode; a
+  question research still can't answer after final results goes to the game's couch, who answer it or discard it (scored for
+  nobody). Replaces the same day's "tabled": the couch's part is a fallback, never first.
+- Open: who on the couch decides, and how long it waits.
+- Rests on: docs/PLAN-casual-first.md Part B; docs/PLAN-casual-backend.md 3.8; src/lib/server/added-moments.ts, desk-inbox.ts.
+
+## 2026-11-27 · The couch's fallback: anyone in the game answers; it waits until the next episode airs
+- Decided by: the user ("Agree with both recs").
+- What: a question research couldn't answer after final results goes to everyone in the game; anyone answers it, with "Which is
+  right?" and the most recent confirmed answer counting; if nobody answers by the next episode's airing, it's discarded (scored
+  for nobody).
+- Rests on: docs/PLAN-casual-backend.md 3.8; docs/PLAN-casual-first.md Part B.

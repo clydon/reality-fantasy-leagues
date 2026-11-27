@@ -4,7 +4,8 @@
 // lists them for the Artifact publish's `files`.
 //
 // The spec: { title, name, root, intro (HTML), sections: [{ id, title, lede (HTML), pairs: [{ caption, lens, before, after }],
-// frames: [{ caption, lens, src }], after (HTML) }] }. Paths in pairs and frames are relative to `root` (or start with ".ui-atlas/").
+// frames: [{ caption, lens, src }], after (HTML) }] }.
+// A frame whose src is a .webm plays as a muted looping video. Paths in pairs and frames are relative to `root` (or start with ".ui-atlas/").
 // Needs nothing running. Run: node scripts/dev-test/story-page.js <story-spec.json>   -> <root>/story/<name>.html
 const fs = require("fs");
 const path = require("path");
@@ -31,6 +32,9 @@ function img(src) {
 function figure(src, { tag, lens, caption }) {
   const at = img(src);
   const alt = `${tag ? `${tag === "before" ? "Before" : "After"}: ` : ""}${lens || ""}`;
+  // A design's motion (story-mock.js --video): a .webm plays muted on a loop in the frame's place.
+  if (/\.webm$/i.test(src))
+    return `<figure class="frame"><div class="shot">${tag ? `<span class="tag tag-${tag}">${tag}</span>` : ""}<video src="${at}" aria-label="${esc(alt)}" muted loop autoplay playsinline style="display:block;width:100%;height:auto"></video></div><figcaption>${lens ? `<p class="lens">${lens}</p>` : ""}${caption || ""}</figcaption></figure>`;
   return `<figure class="frame"><button class="shot" type="button" data-full="${at}" aria-label="Open full size: ${esc(alt)}">${tag ? `<span class="tag tag-${tag}">${tag}</span>` : ""}<img src="${at}" alt="${esc(alt)}" loading="lazy"></button><figcaption>${lens ? `<p class="lens">${lens}</p>` : ""}${caption || ""}</figcaption></figure>`;
 }
 

@@ -651,6 +651,26 @@ from is unknown. The bots' draft differs run to run, so it shows only when he's 
 slate's season game, which the scope step (sports/scope.ts) doesn't touch. Draft him on purpose (a check's seat holding him), read
 episode 20's statLines and follow where his line comes from. Found while checking the scope step. [S · sports]
 
+**265. A game whose time isn't set yet reads as midnight.** ESPN gives such a game 04:00 UTC (midnight Eastern) with
+`timeValid: false`, and readScoreboard (src/lib/server/sports/espn.ts) doesn't read `timeValid`, so wherever the app shows the
+game's time it would say 12:00 AM. 7 of the Yankees' 27 June 2027 games are still TBD. Fix: carry it on SportsEvent and say "TBD".
+For casual-first Round 1 to take with its MLB calendar (PLAN-casual-first.md). Found by the data snapshot (DATA-SNAPSHOT.md,
+2026-11-27). [S · sports]
+
+**266. "Play this week's games" after the week's first kickoff starts next week (read from the code, not yet run).** The button
+(src/new/sports/sheets.tsx LeagueStart) shows while any of the week's games is still to come, saying "Pick'em on every game still
+to come · N games", but it posts `{ slate: {}, only: true }` and the server starts the next episode still to air (start-game.ts
+startFrom): a week's air time is its first game's start, so from the week's first kickoff on (usually Thursday; Week 12 of 2026
+began on a Wednesday) it would start next week. Check it on the NFL slate
+fixture with the clock mid-week (scripts/dev-test/nfl-slate-fixture.js), then fix with the brief's A1 (the rest of a week). For
+casual-first Round 1 to take (PLAN-casual-first.md). Found while making DATA-SNAPSHOT.md (2026-11-27). [S · sports]
+
+**267. A team's mark can miss text contrast on a few team colours.** TeamMark (src/new/sports/parts.tsx) picks white or ink by
+whichever reads better on the team's colour (team-badge.ts teamInk), but on some colours neither reaches 4.5:1: white "LAC" on the
+Chargers' #0080c6 is 4.28:1, and white on the Orioles' #df4601 is 4.19:1, at 10-14px. Fix: for marks under 18px, darken the fill a
+step until white reaches 4.5:1 (the mark stays the team's hue). Found by casual-first Round 1's check
+(.ui-atlas/stories/casual-r1/check/critique-b.md, 2026-11-27). [S · sports · UI]
+
 ### Research and the desk
 
 **92. Backstage says "All clear" above "Results · Episode 8 · 5 waiting".** Needs you lists waiting results only for episodes
