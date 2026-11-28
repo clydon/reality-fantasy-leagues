@@ -1,0 +1,170 @@
+// Dev-only story stills for the live view's results and Score it (docs/PLAN-community-scoring.md slice 3; BACKLOG 278): real
+// renders at --width (390 by default) of new-fixture.js's couch ("ZT Survivor 51") on Episode 6, put on air 30 minutes ago,
+// with results the couch scored through the real routes: riley's Reward (Savu), alex's chosen for Reward, jordan's Immunity (Toka), alex's Immunity (Dina,
+// a second answer: a split), and at Tribal jordan's two votes read for one castaway and who went home.
+// Shoots alex's watch along at 28:00: the live view; Reveal all; Score it's first question; the votes; the tribes; his own result
+// tapped (its picker, his lit); jordan's tapped (marked, Hide jordan's for me); the room; the clock. Then checks the controls
+// it moved (a comment from the reactions sheet, -10s from the clock sheet, End). --phase names the files
+// (before: run against the old screen; after: this one). Puts back what it changed: the results, the clock, the air time.
+//
+//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep]
+//
+// Needs the local database and the dev server (BASE, http://localhost:3000 by default) running this checkout.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { open, api, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
+
+const args = process.argv.slice(2);
+const out = args.find((a) => !a.startsWith("--"));
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+if (!out) throw new Error("usage: story-live-view.js <outDir> [--width=390] [--phase=after] [--keep]");
+const width = Number(arg("width", "390"));
+const phase = arg("phase", "after");
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("story-live-view runs against a local database only");
+const MIN = 60_000;
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const pool = new Pool({ connectionString: DB });
+  const fx = await fixture.up(pool);
+  const sid = fx.seasonId;
+  const couch = fx.couchId;
+  const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  const closers = [];
+  let n = 0;
+  try {
+    await ensureSeasonRulebook(pool, sid);
+    await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+    await pool.query(
+      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::time WHERE id = $1`,
+      [sid]
+    );
+    const { rows: toka } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
+    const out1 = toka[0].name;
+    const as = {};
+    for (const who of ["alex", "riley", "jordan"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
+    const add = async (who, body) => {
+      const r = await as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
+      if (r.status !== 200) throw new Error(`${who} ${JSON.stringify(body)}: ${r.status} ${JSON.stringify(r.body)}`);
+      return r.body.id;
+    };
+    await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
+    const { rows: savu } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Dina' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
+    await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
+    await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
+    await add("alex", { entry: "immunityChallengeGroup", group: "Dina", at: 18 * MIN + 20_000 });
+    const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
+    await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 2, at: 25 * MIN + 15_000, replaces: v1 });
+    await add("jordan", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN });
+
+    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
+    closers.push(b.close);
+    const pg = b.page;
+    await pg.emulateMedia({ reducedMotion: "reduce" });
+    // Next's dev badge sits over the thumb: not the screen's.
+    await pg.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+    }));
+    const shot = async (name) => {
+      await Promise.race([b.settle(), pg.waitForTimeout(2500)]);
+      await pg.waitForTimeout(400);
+      await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+    };
+    const sheet = () => pg.locator("[role=dialog][data-open]").last();
+    const closeSheet = async () => {
+      await pg.keyboard.press("Escape");
+      await pg.waitForTimeout(500);
+    };
+    await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=6`, { waitUntil: "load" });
+    await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
+    await pg.locator('[data-start="stream"]').click();
+    await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
+    // 28:00 on his clock, then paused, so every still is the same moment.
+    await pg.locator('[data-watch-nudge="time"]').first().click();
+    await sheet().locator("[data-watch-time]").fill("28:00");
+    await sheet().getByRole("button", { name: "Set" }).click();
+    await pg.waitForTimeout(800);
+    await closeSheet();
+    await pg.locator("[data-watch-pause]").first().click();
+    await pg.waitForTimeout(2500);
+    await shot("live");
+    if (phase === "before") return;
+
+    await pg.locator("[data-reveal-all]").click();
+    await pg.waitForTimeout(1500);
+    await shot("revealed");
+    await pg.locator("[data-score-it]").click();
+    await pg.waitForTimeout(700);
+    await shot("score-what");
+    await sheet().locator("[data-score-segments] [role=tab]", { hasText: "Tribal" }).click();
+    await sheet().locator('[data-tile="tribalCouncil"]').click();
+    await pg.waitForTimeout(600);
+    await shot("score-votes");
+    await closeSheet();
+    await pg.locator("[data-score-it]").click();
+    await pg.waitForTimeout(500);
+    await sheet().locator('[data-score-segments] [role=tab]', { hasText: "Immunity" }).click();
+    await sheet().locator('[data-tile="immunityChallengeGroup"]').click();
+    await pg.waitForTimeout(600);
+    await shot("score-tribes");
+    await closeSheet();
+    await pg.locator('[data-result][data-mine="1"] button').first().click();
+    await pg.waitForTimeout(700);
+    await shot("tap-yours");
+    await closeSheet();
+    await pg.locator('[data-result][data-mine="0"] button').first().click();
+    await pg.waitForTimeout(700);
+    await shot("tap-theirs");
+    await closeSheet();
+    await pg.locator("[data-room]").click();
+    await pg.waitForTimeout(600);
+    await shot("room");
+    await closeSheet();
+    await pg.locator('[data-watch-nudge="time"]').first().click();
+    await pg.waitForTimeout(600);
+    await shot("clock");
+    // The controls the live view moved still work: a comment from the reactions sheet, -10s from the clock sheet, End.
+    await closeSheet();
+    let fails = 0;
+    const check = (ok, what) => {
+      console.log(`${ok ? "PASS" : "FAIL"} ${what}`);
+      if (!ok) fails++;
+    };
+    await pg.locator("[data-room]").click();
+    await sheet().locator("[data-watch-say]").fill("zt: from the live view");
+    // A sheet's foot sits outside its dialog's element: the page's one Send.
+    await pg.getByRole("button", { name: "Send", exact: true }).click({ timeout: 5000 });
+    check(await sheet().locator('[data-reaction="text"][data-mine="1"]:has-text("zt: from the live view")').waitFor({ timeout: 5000 }).then(() => true, () => false), "a comment from the reactions sheet lands in it");
+    await closeSheet();
+    const clockOf = async () => Number(await pg.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
+    const before = await clockOf();
+    await pg.locator('[data-watch-nudge="time"]').first().click();
+    await sheet().locator("[data-watch-back]").click();
+    await pg.waitForTimeout(400);
+    check((await clockOf()) === before - 10, `-10s from the clock sheet (${before} to ${await clockOf()})`);
+    await sheet().locator('[data-watch-nudge="end"]').click();
+    check(await pg.locator("[data-watch-end]").waitFor({ timeout: 5000 }).then(() => true, () => false), "End the episode: the end");
+    if (fails) process.exitCode = 1;
+    const over = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (over > 1) console.log(`WIDE: ${over}px wider than the screen`);
+    if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
+  } finally {
+    for (const c of closers) await c().catch(() => {});
+    if (!args.includes("--keep")) {
+      await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+      if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+    }
+    await pool.end();
+  }
+  console.log(`[story] ${n || ""} stills in ${out}`);
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

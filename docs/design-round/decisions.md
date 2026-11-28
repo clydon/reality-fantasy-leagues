@@ -2331,3 +2331,9 @@
 - Why: a face-off whose loser goes home (fire-making, The Challenge's elimination) gets its way out in entryShapes, so who went home from it can be scored; an amount is a whole number; a talk show's +1 may name one person
 - Rejected: each vote as its own numbered result (a missed vote would put every later one out of step and split them all); expanding a group to its members only (two taps would split when the members known changed); dropping research's unscored results (a later viewer would watch a night with gaps)
 - Rests on: src/lib/game/live-results.ts (liveRecord, verdictOf, researchItems); src/lib/server/live-results.ts (groupsAt); migration 0458; tests/live-results.test.js; scripts/dev-test/check-community-scoring.js
+
+## 2026-11-28 · The live view is built in slices; until Rounds 2n and 2k are reviewed, today's reactions and start and end stay
+- Decided by: the agent (default), building BACKLOG 278 on the user's "make sure we are picking our chosen designs"
+- Why: the chosen live view (Rounds 2b and 2g) replaces the whole watch along screen, so Score it and the results are built in it, not grafted onto today's; 3a is the frame, the feed, Score it (2f) and approach B (2l, the user's pick, without swipes); 3b the game cards on served draft standings. Rounds 2n (the reactions line) and 2k (the ways in, the end) are awaiting the user's review, so the reactions button opens today's reactions as a sheet and the start and end panels are today's. Today's controls keep their places in the design: the clock chip opens Set the time with ±10 s, the mode and End; for a live viewer the top button is the ad break
+- Rejected: Score it added to today's screen (a hybrid of no chosen design); building 2n's line or 2k's start sheet before the user's review
+- Rests on: src/new/show/live-view.tsx, src/new/show/watch-along.tsx; story https://claude.ai/artifact/Cfo6mxsaJvtpo1xQX1Qm36

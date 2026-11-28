@@ -674,7 +674,9 @@ step until white reaches 4.5:1 (the mark stays the team's hue). Found by casual-
 **268. check-new-watch-along.js's browser half is stale.** Its API half passes (all its cases, 2026-11-27); the browser half
 waits for Tonight's `[data-watch-card="4"]`, which the Tonight redesign (2026-11-21, "Tonight = the night") removed, and times
 out. Point it at Tonight's current way into Watch along (or Round 2's Start watching once built). Found by casual-first Round
-2's before shots. [S · checks]
+2's before shots. [S · checks] Since 3a (2026-11-28) the watch along is the live view: its `data-watch-*` hooks are kept, but
+the comment, quick reactions, GIF and Bingo are in the reactions sheet (`[data-room]`), and −10 s, +10 s, the mode and End in the
+clock's sheet (`[data-watch-nudge="time"]`); story-live-view.js opens it by `?page=watch&ep=` and checks those three.
 
 ### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")
 
@@ -748,7 +750,14 @@ person's once the tribes are gone); who then on whom; a team's member; an amount
 (`draftStandings`, served with these screens in the shape the cards need); a draft research proved wrong, corrected in front of
 whoever saw it, and one it agreed with shown as research's; research's results nobody scored, which reach a later viewer one a
 moment at a segment's end (how they're grouped and worded is these screens'); the reveal and the episode page where a night's
-draft and its final differ. Slice 2 built 2026-11-28. The screens keep what has reached you until the read says it's
+draft and its final differ. Slice 2 built 2026-11-28. **3a built 2026-11-28, awaiting the user's review** (story
+https://claude.ai/artifact/Cfo6mxsaJvtpo1xQX1Qm36): the watch along is the live view's frame (Round 2b's top, bar with result
+pins, tonight's results, Score it at the thumb), with the feed (fake-blur covers, Reveal all, split lines, research's), Score it's
+tap-through for every answer type (src/new/show/live-view.tsx; the season's shapes from `/api/seasons/[id]/watch/[n]/score-it`)
+and approach B's editing; the reactions button opens today's reactions as a sheet, and Set the time holds ±10 s, the mode and
+End. Left: 3b, the game cards (the Elevator with bars) on served draft standings; Round 2n's reactions line and Round 2k's ways in
+after the user's review of them; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are
+scripts/dev-test/story-live-view.js. The screens keep what has reached you until the read says it's
 gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the
 designs' approval]
 

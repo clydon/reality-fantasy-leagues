@@ -55,6 +55,7 @@ import type { Poll, SeasonPolls, ThisWeekShow } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
+import type { ScoreIt } from "@/lib/server/score-it";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
@@ -113,6 +114,8 @@ export type { BingoMove } from "@/lib/game/game-view";
 export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
+export type { ScoreIt } from "@/lib/server/score-it";
+export type { LiveSeen } from "@/lib/server/live-results";
 export type { GifHit } from "@/lib/server/gifs";
 export type { Gif, ReactKind, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 export type { Profile } from "@/lib/server/profile";
@@ -2065,7 +2068,7 @@ export function useOnNow(couchId: string | null) {
 
 export const watchApi = {
   /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null) =>
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
@@ -2074,6 +2077,8 @@ export const watchApi = {
         ...(open ? { open: "1" } : {}),
         ...(beat ? { beat: "1" } : {}),
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),
+        // Community scoring: the results' version it has (empty: none yet); answered null while it holds.
+        ...(rv !== null ? { rv } : {}),
       })
     ),
   /** Your watch along's clock for the couch (who's on now): when it starts, pauses or moves; a paused one's beat; closing it. */
@@ -2097,6 +2102,36 @@ export const watchApi = {
   },
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
+
+/** Community scoring's Score it (docs/PLAN-community-scoring.md): its shapes for an episode, and the couch's draft results. */
+export const scoreApi = {
+  shapes: (seasonId: string, couchId: string | null, episode: number) => get<ScoreIt>(seasonUrl(seasonId, `/watch/${episode}/score-it`, couchQuery(couchId))),
+  add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
+    post<{ id: string; agreed: boolean }>(seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+  /** Confirm a side of a split, open a covered one, or hide one for yourself. */
+  act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "reveal" | "hide" }) =>
+    post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at) } : body),
+  takeBack: async (seasonId: string, couchId: string | null, episode: number, id: string) => {
+    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), { method: "DELETE" });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't take it back (${res.status})`), { status: res.status });
+  },
+};
+/** One add to Score it: its entry and moment, whom it names, and where your clock was. */
+export interface ScoreAdd {
+  entry: string;
+  moment?: string;
+  out?: boolean;
+  people?: string[];
+  group?: string;
+  on?: string[];
+  member?: string;
+  votes?: number;
+  amount?: number;
+  at: number;
+  mode?: WatchMode;
+  replaces?: string;
+}
 
 /** Watching together (step 13 part 3): a planned night's session, on its couch. */
 export const togetherApi = {

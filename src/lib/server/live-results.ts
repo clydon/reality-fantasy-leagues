@@ -101,17 +101,18 @@ export function waysOf(book: ScoreBook): { id: string; name: string }[] {
 
 /**
  * Everyone in the game at episode n (nobody research had leave before it) and their group then: their first, or the one research
- * last moved them to by n (a swap, the merge; none: playing alone). One small query, as research has the season's groups.
+ * last moved them to by `through` (n: a swap tonight included; n - 1: as the episode began, which spoils nothing). One small
+ * query, as research has the season's groups.
  */
-export async function groupsAt(seasonId: string, n: number): Promise<Map<string, string | null>> {
+export async function groupsAt(seasonId: string, n: number, through = n): Promise<Map<string, string | null>> {
   const { rows } = await pool.query<{ name: string; grp: string | null }>(
     `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
-              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $2
+              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $3
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
        FROM season_cast c
       WHERE c.season_id = $1 AND NOT EXISTS (SELECT 1 FROM season_decisions e WHERE e.season_id = c.season_id AND e.kind = 'elimination'
               AND e.status = 'accepted' AND e.castaway_name = c.name AND e.episode_number < $2)`,
-    [seasonId, n]
+    [seasonId, n, through]
   );
   return new Map(rows.map((r) => [r.name, r.grp]));
 }

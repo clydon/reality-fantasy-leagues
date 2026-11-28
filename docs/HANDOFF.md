@@ -150,7 +150,10 @@ Newest first. The plan or archive section named holds the detail.
   watch along (only when its poll sends `rv`; null while their version holds; research's results nobody scored placed in it) and
   the writes (`/api/seasons/[id]/watch/[n]/results`) for every Score it entry: a group's win, votes read, who then on whom, a
   team's member, an amount. Checks: tests/live-results.test.js (11), scripts/dev-test/check-community-scoring.js (42),
-  check-backup-restore.js, compare-totals (slice 1: no league moved). Next: the screens, after the designs (BACKLOG 278).
+  check-backup-restore.js, compare-totals (slice 1: no league moved). **3a, the screens' first slice, built and awaiting the
+  user's review** (story https://claude.ai/artifact/Cfo6mxsaJvtpo1xQX1Qm36): the watch along rebuilt as the live view (Round
+  2b/2g) with tonight's results, Score it (Round 2f) and approach B (Round 2l). Next after review: 3b, the game cards (BACKLOG
+  278).
 - **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
   app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's
   lengths, in two approaches (A calm, B motion). Story: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9. Papers:
