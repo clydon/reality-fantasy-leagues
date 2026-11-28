@@ -16,7 +16,7 @@
 //            count      +1 to someone each time (cried)
 //            amount     a number for someone (a tip share, a judge's score)
 //            votes      a vote by the cast: whose name, vote by vote, then who's out (`wayOut`: the ways out it causes)
-//            faceOff    one of two (head to head)
+//            faceOff    one of two (head to head; `wayOut`: the ways out it causes, when the one who loses goes home)
 //            order      finishing places (`places`: 3 for the top three, 'full' for first to last)
 //            group      a group wins (`orOne`: until the groups end, then one person: groupsThenEach)
 //            save       one of them saved, or none ("Not used"), then whoever's named in their place (`replacement`: its own
@@ -112,7 +112,9 @@ function entryShapes(blocks) {
       const groupWon = ids(`${s.id}GroupWon`);
       // A contest only the ones named before it are in (Big Brother's Blockbuster): only they can win it.
       const contest = forNamed(s) || everyone;
-      if (s.decidedBy === 'headToHead') add({ key: s.id, label: s.name, type: 'faceOff', moments: ids(`${s.id}Won`, `${s.id}Lost`), who: contest });
+      // Head to head: the one who loses goes home where a way out says this segment causes it (Survivor's fire-making).
+      const ways = list(b.waysOut).filter((w) => isObj(w) && w.means === 'out' && isObj(w.cause) && w.cause.segment === s.id).map((w) => w.id);
+      if (s.decidedBy === 'headToHead') add({ key: s.id, label: s.name, type: 'faceOff', moments: ids(`${s.id}Won`, `${s.id}Lost`), ...(ways.length ? { wayOut: ways } : {}), who: contest });
       else if (s.decides === 'topThree') add({ key: s.id, label: s.name, type: 'order', places: 3, moments: ids(`${s.id}Won`, `${s.id}Second`, `${s.id}Third`), who: contest });
       else if (s.decides === 'fullOrder') add({ key: s.id, label: s.name, type: 'order', places: 'full', moments: ids(`${s.id}First`, `${s.id}Last`), who: contest });
       else if (s.decides === 'score') add({ key: s.id, label: s.name, type: 'amount', moments: ids(`${s.id}PerPoint`), who: contest });

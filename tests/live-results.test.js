@@ -142,3 +142,120 @@ test("the draft standings: the engine's own scoring of a copy with the counting 
   assert.equal(StateLogic.episodeHasResults(done.episodes[0]), true);
   assert.deepEqual(L.draftStandings(done, 1, [won]), { draft: false, rows: StateLogic.computeScores(done) });
 });
+
+// ---- Slice 2: the rest of Score it's entries, and research's results nobody scored ----
+
+const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
+const { entryShapes } = require("../src/lib/game/formats/rulebook-entry.js");
+const SURVIVOR = BUILT_IN_BLOCKS.survivor;
+const library = (id) => require(`../src/lib/game/formats/library/${id}.rulebook.json`).blocks;
+const fields = (got, keys) => (got.record ? Object.fromEntries(keys.map((k) => [k, got.record[k]])) : got);
+const KEYS = ["kind", "moment", "method", "onMoment", "slot", "slotByPerson", "wants"];
+
+test("each of Score it's entries records as a result, from the show's own rulebook: a group, votes vote by vote, who then whom, a team's member, an amount, who went home", () => {
+  const sv = (body) => fields(L.liveRecord(entryShapes(SURVIVOR.blocks), SURVIVOR.aliases, SURVIVOR.blocks.waysOut, body), KEYS);
+  assert.deepEqual(sv({ entry: "rewardChallenge" }), { kind: "event", moment: "rewardWin", method: null, onMoment: null, slot: "rewardChallenge:rewardChallengeWon", slotByPerson: false, wants: "groupOrOne" }, "a tribe, or one person once the tribes are gone");
+  assert.deepEqual(sv({ entry: "immunityChallengeGroup" }).wants, "group");
+  assert.deepEqual(sv({ entry: "tribalCouncil" }), { kind: "event", moment: "survivedVotes", method: null, onMoment: null, slot: "tribalCouncil:votes", slotByPerson: true, wants: "votes" }, "a vote read: one person's count");
+  assert.deepEqual(sv({ entry: "tribalCouncil", out: true }), { kind: "elimination", moment: "", method: "Voted Out", onMoment: null, slot: "tribalCouncil:out", slotByPerson: false, wants: "one" });
+  assert.deepEqual(sv({ entry: "fireMaking", out: true }).method, "Lost Fire-Making", "a face-off whose loser goes home");
+  assert.deepEqual(sv({ entry: "quit" }).method, "Quit");
+  assert.deepEqual(sv({ entry: "rewardChallenge", out: true }), { error: [400, "Nobody goes home from that"] });
+  assert.deepEqual(sv({ entry: "nothingLikeIt" }), { error: [400, "That isn't something this show scores"] });
+  // Big Brother's Diamond Power of Veto: who played it, then on whom.
+  const bb = library("big-brother");
+  assert.deepEqual(fields(L.liveRecord(entryShapes(bb), null, bb.waysOut, { entry: "diamondPowerOfVetoSavedSomeone" }), ["moment", "onMoment", "slot", "wants"]), {
+    moment: "diamondPowerOfVetoSavedSomeone", onMoment: "diamondPowerOfVetoSavedByOther", slot: null, wants: "whom",
+  });
+  // The Amazing Race, with a Roadblock one member of each team does.
+  const ar = structuredClone(library("the-amazing-race"));
+  ar.segments.find((s) => s.id === "roadblock").oneMember = true;
+  assert.deepEqual(fields(L.liveRecord(entryShapes(ar), null, ar.waysOut, { entry: "roadblockMember" }), ["moment", "slot", "slotByPerson", "wants"]), { moment: "roadblockMember", slot: "roadblockMember:member", slotByPerson: true, wants: "member" });
+  // Below Deck's tip share: a number for one person, one answer each.
+  const bd = library("below-deck");
+  assert.deepEqual(fields(L.liveRecord(entryShapes(bd), null, bd.waysOut || [], { entry: "individualTipShare" }), ["slot", "slotByPerson", "wants"]), { slot: "individualTipShare:individualTipShare", slotByPerson: true, wants: "amount" });
+});
+
+test("the same result and research's word on it: a group's win, a count of votes, who then whom, a team's member", () => {
+  const lagi = (id, people, o = {}) => result(id, { entry: "immunityChallengeGroup", moment: "tribeImmunity", group: "Lagi", people, slot: "g:won", taps: [tap("ann", 1, 1)], ...o });
+  assert.equal(L.sameResult(lagi("a", ["A", "B"]), lagi("b", ["A", "B", "C"])), true, "a group's win is the group named, whoever its members were taken to be");
+  assert.equal(L.sameResult(lagi("a", ["A"]), lagi("b", ["A"], { group: "Vula" })), false);
+  const votes = (id, name, n) => result(id, { entry: "tribalCouncil", moment: "survivedVotes", people: [name], votes: n, slot: `tribalCouncil:votes:${name}`, taps: [tap("ann", 1, 1)] });
+  assert.equal(L.sameResult(votes("a", "Savu", 2), votes("b", "Savu", 2)), true);
+  assert.equal(L.sameResult(votes("a", "Savu", 2), votes("b", "Savu", 3)), false, "another count is another answer");
+  const answered = new Set(["tribeImmunity", "survivedVotes", "saved", "savedBy"]);
+  const facts = [
+    { kind: "event", castawayName: "A", eventType: "tribeImmunity" },
+    { kind: "event", castawayName: "D", eventType: "tribeImmunity" },
+    { kind: "event", castawayName: "Savu", eventType: "survivedVotes" },
+    { kind: "elimination", castawayName: "Eva", method: "Voted Out" },
+    { kind: "event", castawayName: "Lee", eventType: "saved" },
+    { kind: "event", castawayName: "Kim", eventType: "savedBy" },
+  ];
+  // D swapped onto Lagi tonight: research's groups say so, and the group's win agrees.
+  const groupOf = new Map([["A", "Lagi"], ["D", "Lagi"], ["B", "Vula"]]);
+  assert.equal(L.verdictOf(lagi("a", ["A", "B"]), facts, answered, { groupOf }), "agrees");
+  assert.equal(L.verdictOf(lagi("v", ["B"], { group: "Vula" }), facts, answered, { groupOf }), "contradicts");
+  assert.equal(L.verdictOf(votes("s", "Savu", 3), facts, answered), "agrees", "Savu got votes and stayed");
+  assert.equal(L.verdictOf(votes("e", "Eva", 4), facts, answered), "agrees", "Eva got votes and went home");
+  assert.equal(L.verdictOf(votes("b", "Bo", 1), facts, answered), "contradicts", "research has no votes for Bo");
+  const played = (on) => result("p", { entry: "dpov", moment: "saved", onMoment: "savedBy", people: ["Lee"], on, taps: [tap("ann", 1, 1)] });
+  assert.equal(L.verdictOf(played(["Kim"]), facts, answered), "agrees");
+  assert.equal(L.verdictOf(played(["Ann"]), facts, answered), "contradicts");
+  assert.equal(L.verdictOf(result("m", { entry: "roadblockMember", moment: "roadblockMember", people: ["Team A"], member: "Joe", taps: [tap("ann", 1, 1)] }), facts, answered), "open", "a team's member is a question's answer, not a result");
+});
+
+test("the draft from votes: whoever got votes and stayed got votes; whoever went home didn't; who then whom scores both", () => {
+  const s = league();
+  const total = (rows, pid) => rows.find((r) => r.playerId === pid).total;
+  const per = StateLogic.ActiveRosterLogic.pointsFor(s, "survivedVotes");
+  assert.ok(per > 0, "the league scores getting votes and staying");
+  const v = (id, name, n) => result(id, { entry: "tribalCouncil", moment: "survivedVotes", people: [name], votes: n, slot: `tribalCouncil:votes:${name}`, taps: [tap("ann", 30 * MIN, 1)] });
+  const out = result("o", { entry: "tribalCouncil", kind: "elimination", moment: "", method: "Voted Out", people: ["Cast D"], slot: "tribalCouncil:out", taps: [tap("ann", 31 * MIN, 2)] });
+  const onlyOut = L.draftStandings(s, 1, [out]).rows;
+  const { rows } = L.draftStandings(s, 1, [v("a", "Cast A", 2), v("d", "Cast D", 3), out]);
+  assert.equal(total(rows, "p1"), total(onlyOut, "p1") + per, "Cast A got votes and stayed");
+  assert.equal(total(rows, "p2"), total(onlyOut, "p2"), "Cast D went home: no 'got votes and stayed'");
+  assert.deepEqual(L.factsOf(result("m", { moment: "roadblockMember", people: ["Team A"], member: "Joe" }), 1, false), [], "a team's member scores nothing");
+  assert.deepEqual(L.factsOf(result("p", { moment: "saved", onMoment: "savedBy", people: ["Lee"], on: ["Kim"] }), 1, false).map((f) => [f.castaway_name, f.event_type]), [["Lee", "saved"], ["Kim", "savedBy"]]);
+});
+
+test("research's results nobody scored: one a moment, at the end of its segment's time (30 s on), else the episode's end; covered until opened", () => {
+  const placeOf = L.placesOf(entryShapes(SURVIVOR.blocks), SURVIVOR.aliases, SURVIVOR.blocks.waysOut);
+  const END = 60 * MIN;
+  const facts = [
+    { kind: "event", castawayName: "Savu", eventType: "individualImmunity" },
+    { kind: "event", castawayName: "Bo", eventType: "zeroVotesSafe" },
+    { kind: "event", castawayName: "Ann", eventType: "zeroVotesSafe" },
+    { kind: "event", castawayName: "Cy", eventType: "survivedVotes" },
+    { kind: "elimination", castawayName: "Eva", method: "Voted Out" },
+    { kind: "elimination", castawayName: "Fay", method: "Quit" },
+    { kind: "event", castawayName: "Gus", eventType: "notOneScoreItAsks" },
+  ];
+  assert.deepEqual(placeOf(facts[0]), { entry: "immunityChallenge", segment: "immunityChallenge" });
+  assert.deepEqual(placeOf(facts[4]), { entry: "tribalCouncil", segment: "tribalCouncil" });
+  assert.deepEqual(placeOf(facts[5]), { entry: "quit", segment: null });
+  assert.equal(placeOf(facts[6]), undefined);
+  // The couch scored Savu's immunity (20:00) and Cy's votes (40:00): research's agree, so those aren't items.
+  const savu = result("s", { entry: "immunityChallenge", moment: "individualImmunity", people: ["Savu"], segment: "immunityChallenge", slot: "i:won", taps: [tap("ann", 20 * MIN, 1)] });
+  const cy = result("c", { entry: "tribalCouncil", moment: "survivedVotes", people: ["Cy"], votes: 2, segment: "tribalCouncil", slot: "t:votes:Cy", taps: [tap("bo", 40 * MIN, 2)] });
+  const answered = new Set(["individualImmunity", "zeroVotesSafe", "survivedVotes"]);
+  const items = L.researchItems(facts, [savu, cy], placeOf, END, answered);
+  assert.deepEqual(items.map((i) => [i.key, i.people, i.segment, i.at]), [
+    ["elimination:Voted Out", ["Eva"], "tribalCouncil", 40 * MIN + 30_000],
+    ["event:zeroVotesSafe", ["Ann", "Bo"], "tribalCouncil", 40 * MIN + 30_000],
+    ["elimination:Quit", ["Fay"], null, END],
+  ]);
+  // A couch result research proved wrong gives nothing: its facts come as research's.
+  const wrong = result("w", { entry: "immunityChallenge", moment: "individualImmunity", people: ["Bo"], segment: "immunityChallenge", slot: "i:won", taps: [tap("ann", 20 * MIN, 1)] });
+  assert.deepEqual(L.researchItems(facts, [wrong], placeOf, END, answered)[0].key, "event:individualImmunity");
+  // As they reach a viewer: at their time, covered until opened, never once hidden.
+  const withIds = items.map((i) => ({ ...i, id: `rs_${i.key}` }));
+  const viewer = (at, o = {}) => ({ at, revealed: new Set(), hidden: new Set(), ...o });
+  assert.deepEqual(L.researchReaching(withIds, viewer(40 * MIN + 29_999)), []);
+  const seen = L.researchReaching(withIds, viewer(40 * MIN + 30_000, { revealed: new Set(["rs_event:zeroVotesSafe"]) }));
+  assert.deepEqual(seen.map((s) => [s.id, s.covered, s.research, s.verdict, s.counts]), [["rs_elimination:Voted Out", true, true, "agrees", true], ["rs_event:zeroVotesSafe", false, true, "agrees", true]]);
+  assert.equal(seen[0].result, undefined, "covered: nothing of what it is");
+  assert.deepEqual(seen[1].result.people, ["Ann", "Bo"]);
+  assert.deepEqual(L.researchReaching(withIds, viewer(END, { hidden: new Set(["rs_elimination:Quit"]) })).map((s) => s.id), ["rs_elimination:Voted Out", "rs_event:zeroVotesSafe"]);
+});

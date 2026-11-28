@@ -640,10 +640,14 @@ slice 3. When one does, each 5 s read adds one query returning a row of a few do
 have reached you on your clock, the latest change, your marks, research's results for the episode), and the results only when
 that version moves: four small queries more (the couch's results with their taps, your marks, research's results, and the events
 research answers, kept 30 s a season and only their ids, never the ~30 KB rulebook), ~150 bytes a covered result and ~350 an
-open one. Scoring something is one transaction (a lock per couch and episode, a few small reads, an insert and an upsert; the
-season's rulebook blocks kept 30 s a season), at most 12 in ten seconds and 400 an episode, a person. A result is ~270 bytes
+open one; once research's results for the episode are in, those nobody scored come too (one a moment, ~150-300 bytes each,
+from the rulebook blocks kept 30 s a season and one small query of your marks on them), and the version also counts the segment
+ends your clock has passed (still one row). Scoring something is one transaction (a lock per couch and episode, a few small reads,
+an insert and an upsert; the season's rulebook blocks kept 30 s a season; a group's win reads the season's groups at the
+episode, one small query of its cast and research's changes), at most 12 in ten seconds and 400 an episode, a person. A result is ~270 bytes
 with its index (`live_results`, migration 0457), ~200 a person who added it (`live_result_taps`) and ~130 a person who opened or
-hid it (`live_result_marks`): a couch of four scoring 30 results an episode of five weekly shows is about 2 MB a year. No push,
+hid it (`live_result_marks`), and ~130 a research result someone opened or hid (`live_research_marks`, migration 0458, which
+also adds five small columns to a result): a couch of four scoring 30 results an episode of five weekly shows is about 2 MB a year. No push,
 nothing on a schedule. Backed up with the couch's games (`backup-leagues.js`): a draft is replaced by research's, but whose
 drafts research agreed with is what a scorer's trust would be earned from later.
 

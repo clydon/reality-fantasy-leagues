@@ -129,6 +129,8 @@ const GROUP_SLICES = {
   live_results: LIVE_RESULTS_IN,
   live_result_taps: `result_id IN (SELECT id FROM live_results WHERE ${LIVE_RESULTS_IN})`,
   live_result_marks: `result_id IN (SELECT id FROM live_results WHERE ${LIVE_RESULTS_IN})`,
+  // Research's results nobody scored (0458): the group's people's opened and hidden ones on its seasons' episodes.
+  live_research_marks: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))

@@ -232,8 +232,8 @@ members' teams meet; a friend's team plays and they've called it; a day of sever
 once a season), each dismissible (a dismissals table, per person and suggestion, so it never nags). The detection moves from
 C1-C4's features (rivalry.ts, calls.ts, lap.tsx's victory lap, season-call). A migration.
 
-**3.7 Community scoring: a live draft score while you watch** (slice 1, the engine and server, built 2026-11-28 on
-`casual-backend`: PLAN-community-scoring.md; slice 2 next; the screens wait for the designs) (the brief's Part B, as the user put it on 2026-11-27: "the ability
+**3.7 Community scoring: a live draft score while you watch** (slices 1 and 2, the engine and server, built 2026-11-28 on
+`casual-backend`: PLAN-community-scoring.md; the screens wait for the designs) (the brief's Part B, as the user put it on 2026-11-27: "the ability
 for a score to be tracked live on reality and competition shows"). Plan it in its own page first (PLAN-community-scoring.md) with
 the brief's B1-B4. What the user described, and what it needs:
 - **A draft, never the final.** Research's results stay the final say (PLAN-results-settle.md's clock: the bot's answer, then

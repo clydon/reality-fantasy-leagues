@@ -21,7 +21,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
 import { EVERYTHING, seenThrough, sharesSql } from "./guard";
-import { liveResultsRead, liveResultsVersion, type LiveSeen } from "./live-results";
+import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -431,7 +431,7 @@ export async function watchRead(
     q.open ? couchCount(seasonId, n, ctx, user.id) : Promise.resolve(null),
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
-    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null }, q.rv as string) : Promise.resolve(null),
+    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string) : Promise.resolve(null),
   ]);
   return {
     ...base,
@@ -445,7 +445,7 @@ export async function watchRead(
 }
 
 /** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has. */
-async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: { at: number; session: string | null }, had: string): Promise<{ results: LiveSeen[] | null; rv: string }> {
+async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: LiveView, had: string): Promise<{ results: LiveSeen[] | null; rv: string }> {
   const rv = await liveResultsVersion(userId, seasonId, n, couch, view);
   return { rv, results: rv === had ? null : await liveResultsRead(userId, seasonId, n, couch, view) };
 }

@@ -20,7 +20,7 @@ const SEASON_TABLES = [
   "season_rule_changes", "episode_research", "episode_research_items", "wiki_extractions", "season_episodes", "show_follows",
   "fact_sources", "fact_disputes", "rulebooks", "rulebook_edits", "rulebook_suggestions", "admin_changes", "rulebook_checks",
   "guide_hidden", "episode_ratings", "episode_calls", "episode_call_says", "bingo_cards", "bingo_marks", "trivia_plays",
-  "watch_reactions", "episode_gifs", "live_results", "live_result_taps", "live_result_marks",
+  "watch_reactions", "episode_gifs", "live_results", "live_result_taps", "live_result_marks", "live_research_marks",
 ];
 const PEOPLE_TABLES = ["user", "user_settings", "notification_prefs"];
 const TABLES = [...LEAGUE_TABLES, ...SEASON_TABLES, ...PEOPLE_TABLES];
@@ -66,6 +66,7 @@ const LATER_TABLES = {
   live_results: { since: "0457", fill: null },
   live_result_taps: { since: "0457", fill: null },
   live_result_marks: { since: "0457", fill: null },
+  live_research_marks: { since: "0458", fill: null },
 };
 
 /** Whether the database has this table. */

@@ -743,9 +743,12 @@ no screen asks yet. Build them as Rounds 2l and 2n drew them (approach B, the mo
 then review each at 390 on a real Survivor episode (docs/UI-REVIEW-MAP.md: results kept outside a game's state; pace, locks and
 spoilers): Start watching's Score it (each entry from `entryShapes`), the feed's covered results and a tap to open, a split line
 and which side counts, Hide it for me, changing or taking yours back, and a refusal's words (not aired yet, its results are in,
-slow down); the game cards' draft standings, marked Draft (`draftStandings`, served with these screens in the shape the cards
-need); a draft research proved wrong, corrected in front of whoever saw it, and one it agreed with shown as research's; the reveal
-and the episode page where a night's draft and its final differ. The screens keep what has reached you until the read says it's
+slow down); the votes read, a tap per vote (each your count going up) and who went home, a count's split; a tribe's win (or one
+person's once the tribes are gone); who then on whom; a team's member; an amount; the game cards' draft standings, marked Draft
+(`draftStandings`, served with these screens in the shape the cards need); a draft research proved wrong, corrected in front of
+whoever saw it, and one it agreed with shown as research's; research's results nobody scored, which reach a later viewer one a
+moment at a segment's end (how they're grouped and worded is these screens'); the reveal and the episode page where a night's
+draft and its final differ. Slice 2 built 2026-11-28. The screens keep what has reached you until the read says it's
 gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the
 designs' approval]
 

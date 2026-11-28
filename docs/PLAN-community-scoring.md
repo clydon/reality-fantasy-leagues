@@ -1,6 +1,6 @@
 # Plan: community scoring, a live draft score while you watch (casual backend 3.7)
 
-> **Status (2026-11-28): slice 1 built on branch `casual-backend`, not pushed; its checks pass. Slice 2 next; slice 3, the
+> **Status (2026-11-28): slices 1 and 2 built on branch `casual-backend`, not pushed; their checks pass. Slice 3, the
 > screens, waits for the designs' approval.** Written on branch `casual-backend` (docs/PLAN-casual-backend.md 3.7 asked for this
 > page first). The designs it serves are Round 2 to 2n's (docs/design-round/decisions.md, 2026-11-27 and 2026-11-28): the live
 > view, Score it as approach B, results covered until tapped.
@@ -66,8 +66,14 @@ say and replace the draft. Nothing here ever moves a final score.
   `mode` (stream or live), `confirmed_at` (the latest counts in a split), `taken_back_at`. A result with no tap left reaches nobody.
 - `live_result_marks`: one person's view of one result: `revealed_at` (opened), `hidden_at` (Hide it for me).
 
+Migration 0458 adds what a result says beyond its moment and people: `group_name` (a group's win: the group; its people are its
+members at the episode), `on_people` and `on_moment` (who then on whom: whom it was played on, and the moment it records for them),
+`member` (a team's member, by first name) and `votes` (votes read: one person's count); and `live_research_marks`, one person's
+opened and hidden research results (their ids name nothing).
+
 No doubling is the rules' `agreesWith`, over every tap on the couch's results whoever shares, read and written under a lock per
-couch and episode: a moment counted each time agrees only within two minutes, which a unique index can't say.
+couch and episode: a moment counted each time agrees only within two minutes, which a unique index can't say. A group's win is
+the group named, whoever its members were taken to be; a count of votes, an amount and a member are part of the answer.
 
 ## Reading and writing
 
@@ -78,21 +84,33 @@ couch and episode: a moment counted each time agrees only within two minutes, wh
   one you've opened stays from its first. The couch's are from people who share their watch along reactions, or their play in
   your together session, as its reactions are. Covered unless you've opened it (its id, time and who added it, nothing else);
   never one you've hidden. Splits and which side counts are among what has reached you: an answer still ahead of your clock is
-  no side yet.
+  no side yet. Once research's results are in, those no couch result gives come too (`researchItems`): one a moment or way out,
+  with everyone research gave it to, at the end of its segment's time (the latest the couch scored in it, 30 s on) if the couch
+  scored in it, else at the episode's end; covered until opened, by an id that names nothing. The version moves when your clock
+  passes those ends too.
 - **Write:** `POST .../watch/[n]/results?couch=` `{ entry, moment, people, at, mode, out?, replaces? }` adds or agrees (agreeing
   moves the result later, never earlier); `replaces` changes one of yours (approach B: tap another); `POST .../results/[id]`
-  `{ action: confirm | reveal | hide }`; `DELETE .../results/[id]` takes yours back. Each checks that the entry is one the
-  season's rulebook scores and slice 1 takes, and the moment one of its; that the names are in the season's cast, as many as it
-  takes (who's offered, still in and named by tonight's results, is Score it's picker's from entryShapes: some shows bring people
-  back, so the server refuses no one for being out); that the episode has aired to that moment and is yours to watch (watch
-  along's `watchAccess`); and that research's results for the episode aren't in. At most 12 taps in ten seconds and 400 an
-  episode, a person.
+  `{ action: confirm | reveal | hide }` (reveal and hide take a research result's id too); `DELETE .../results/[id]` takes yours
+  back. Beyond `people`, by the entry's type (the rules' `liveRecord`): a group's win `group` (or one person, where the groups
+  give way to one winner); votes read `votes`, one person's count so far (each vote read is your count going up, with
+  `replaces`; who went home is `out: true`); who then on whom `on`; a team's member `member`; an amount `amount`, a whole
+  number; a talk show's +1 one person or none. Each checks that the entry is one the season's rulebook scores, and the moment
+  one of its; that the names are in the season's cast, as many as it takes (who's offered, still in and named by tonight's
+  results, is Score it's picker's from entryShapes: some shows bring people back, so the server refuses no one for being out);
+  that a group is one in the game at the episode (the season's first groups and research's changes: `groupsAt`); that the
+  episode has aired to that moment and is yours to watch (watch along's `watchAccess`); and that research's results for the
+  episode aren't in. At most 12 taps in ten seconds and 400 an episode, a person.
 - **Draft standings:** `draftStandings(state, episode, results, cast, postMerge)`: research's own once its results for the
-  episode are in; until then the counting results as facts on a copy, `applyDecision` each, `computeScores`. Never written into a
-  league's state. Served with the screens (slice 3), in the shape the game cards need, and marked Draft wherever it shows.
+  episode are in; until then the counting results as facts on a copy, `applyDecision` each, `computeScores`. A group's win is a
+  fact for each member; votes read, "got votes and stayed" for everyone with votes who didn't go home; who then on whom, a fact
+  for each; a team's member, none. Never written into a league's state. Served with the screens (slice 3), in the shape the game
+  cards need, and marked Draft wherever it shows.
 - **Research's results in:** each draft result is judged (agrees, contradicts, or not research's to answer: a moment the league
-  answers stays the couch's). A contradicted one never reaches anyone who hadn't added or opened it (sent covered isn't seen)
-  and stops counting; an agreeing one reaches later viewers marked as research's.
+  answers stays the couch's). A group's win agrees when everyone research gave it to is in that group by research's groups (a
+  swap tonight included); a count of votes when its person got votes or went home (research's counts aren't results); who then
+  on whom on each moment research asks; a team's member is never judged (a question's answer, not a result). A contradicted one
+  never reaches anyone who hadn't added or opened it (sent covered isn't seen) and stops counting; an agreeing one reaches later
+  viewers marked as research's.
 
 ## Slices
 
@@ -103,13 +121,23 @@ couch and episode: a moment counted each time agrees only within two minutes, wh
    tests/live-results.test.js (the rules), `scripts/dev-test/check-community-scoring.js` (zt rows, up and down, four couch
    members' clocks: 31 checks), compare-totals (no league moves), check-backup-restore.js (the three tables backed up and
    restored).
-2. **The rest of the entries:** votes, vote by vote; a group's win (its members at that episode); who then on whom; a team's
-   member; research's results nobody scored, placed in the feed (at the end of their segment's time if anyone's is known, else
-   at the episode's end: Answered, above); B2's "you tapped".
+2. **The rest of the entries. Built 2026-11-28.** Votes, vote by vote, and who goes home from a face-off (Survivor's
+   fire-making: `entryShapes` now gives a face-off its way out); a group's win (its members at that episode); who then on whom;
+   a team's member; an amount's number; a talk show's +1 naming someone; research's results nobody scored, placed in the feed.
+   B2's "you tapped" needed nothing: its recommendation gave way to the user's rule (Answered), and a tap after research's
+   results are in is refused. Checks: tests/live-results.test.js (11, on Survivor's, Big Brother's, The Amazing Race's and Below
+   Deck's own rulebooks), check-community-scoring.js (42), check-backup-restore.js (the research marks).
 3. **The screens**, once the designs are approved: Score it as approach B, the feed's covered results, the draft standings on
    the game cards, served and shown (the UI build, docs/PLAN-casual-backend.md "Left for the UI build"; BACKLOG 278).
 
 ## Noticed, not fixed
+
+- Zero votes isn't drafted: who was at the vote isn't known until research's results (it comes as research's, at Tribal
+  Council's end). Voted with or against the majority neither: a reading never says who cast a vote. Research's.
+- A group's win, scored before research's results for the episode, takes the group's members as research had them before it:
+  a swap tonight isn't known yet, so the draft scores the old members until research's results replace it (its verdict reads
+  research's groups, so it isn't called wrong).
+- An amount is a whole number (a judge's 8.5 can't be scored live). When a show needs it, `units` takes a decimal.
 
 - A result moves later when someone agrees later (B1). One you've opened stays where it was; a covered one you haven't opened
   drops out of the read until the later tap reaches you (up to 30 s past it). Slice 3's screens keep what has reached you, so

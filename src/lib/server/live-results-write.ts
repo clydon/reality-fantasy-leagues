@@ -1,27 +1,21 @@
-import { entryShapes, type Entry } from "@/lib/game/formats/rulebook-entry.js";
-import { agreesWith, type LiveResult } from "@/lib/game/live-results";
+import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
+import { agreesWith, liveRecord, type LiveRecord } from "@/lib/game/live-results";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
-import { couchResults, researchFacts } from "./live-results";
-import { seasonCastRefs } from "./season-decisions";
+import { couchResults, groupsAt, RESEARCH_ITEM, researchFacts, scoreBook, waysOf } from "./live-results";
 import { watchAccess } from "./watch-along";
 
 // Community scoring, the writes (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; the read is
 // live-results.ts): add a result at a moment (or agree with the same one: no doubling, at the latest moment), confirm a side
-// of a split, take yours back, open one or hide it for yourself. Each is made with one of Score it's entries from the season's
-// rulebook (formats/rulebook-entry.js) and checked against it: the moment is one of the entry's, the people are in the season's
-// cast and as many as the entry takes. Only on an episode you may watch that has aired, at a moment that has, and never once
-// research's results for it are in (a draft after that counts for nothing: the user, 2026-11-28). Slice 1 takes the entries
-// whose answers are people (one, any, exactly, order, save, count), a talk show's night (lands, tally) and who went home; a
-// group's win, votes vote by vote, a team's member and who then on whom are slice 2's.
+// of a split, take yours back, open one or hide it for yourself (one of research's results nobody scored too). Each is made with
+// one of Score it's entries from the season's rulebook (formats/rulebook-entry.js, the rules' liveRecord) and checked against
+// the season: the moment is one of the entry's; the people are in its cast and as many as the entry takes; a group is one in
+// the game at the episode. Only on an episode you may watch that has aired, at a moment that has, and never once research's
+// results for it are in (a draft after that counts for nothing: the user, 2026-11-28).
 
 const AHEAD_SLACK_MS = 5000;
 const BURST_MAX = 12;
 const PER_EPISODE_MAX = 400;
-const SLICE_ONE = new Set(["one", "any", "exactly", "count", "amount", "faceOff", "order", "save", "lands", "tally", "tallyWho", "votes"]);
-// One answer a slot: the winner, a place, who's saved, the replacement, the nominees as a set, who went home.
-const ONE_ANSWER = new Set(["one", "faceOff", "exactly", "order", "save"]);
-const EACH_TIME = new Set(["count", "tally", "tallyWho"]);
 
 function msParam(v: unknown, name: string): number {
   const ms = Number(v);
@@ -29,96 +23,105 @@ function msParam(v: unknown, name: string): number {
   return Math.floor(ms);
 }
 
-// The parts of a season's rulebook an add reads (its blocks and aliases; one rulebook a season, rulebooks_one_per_season), kept
-// 30 s a season: a couch's taps come in bursts, and the whole row is ~30 KB.
-const BOOK_KEPT_MS = 30_000;
-type ScoreBook = { blocks: unknown; aliases: unknown } | null;
-const bookKept = new Map<string, { at: number; book: ScoreBook }>();
-async function scoreBook(seasonId: string): Promise<ScoreBook> {
-  const kept = bookKept.get(seasonId);
-  if (kept && Date.now() - kept.at < BOOK_KEPT_MS) return kept.book;
-  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown }>(
-    "SELECT blocks, aliases FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
-    [seasonId]
-  );
-  const book = rows[0] ?? null;
-  bookKept.delete(seasonId);
-  bookKept.set(seasonId, { at: Date.now(), book });
-  if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
-  return book;
+/** An add's body: its entry and moment (or `out`), whom it names, and when on your clock. */
+export interface AddBody {
+  entry?: unknown;
+  moment?: unknown;
+  out?: unknown;
+  people?: unknown;
+  group?: unknown;
+  on?: unknown;
+  member?: unknown;
+  votes?: unknown;
+  amount?: unknown;
+  at?: unknown;
+  mode?: unknown;
+  replaces?: unknown;
 }
 
-/** What one add records, from the season's rulebook: its kind, moment or way out, segment and slot. */
-async function recordOf(seasonId: string, body: { entry?: unknown; moment?: unknown; out?: unknown }): Promise<{ entry: Entry; kind: LiveResult["kind"]; moment: string; method: string | null; segment: string | null; slot: string | null; eachTime: boolean }> {
-  const book = await scoreBook(seasonId);
-  if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
-  const shapes = entryShapes(book.blocks);
-  const all = [...shapes.segments.flatMap((s) => s.entries.map((e) => ({ e, segment: s.id as string | null }))), ...shapes.anyTime.map((e) => ({ e, segment: null }))];
-  const found = all.find((x) => x.e.key === body.entry);
-  if (!found) throw new HttpError(400, "That isn't something this show scores");
-  const { e, segment } = found;
-  if (!SLICE_ONE.has(e.type)) throw new HttpError(409, "That one can't be scored live yet");
-  const aliases = (book.aliases ?? {}) as { events?: Record<string, string>; exits?: Record<string, string> };
-  const ways = ((book.blocks as { waysOut?: { id: string; name: string }[] }).waysOut ?? []);
-  const exitName = (id: string) => aliases.exits?.[id] || ways.find((w) => w.id === id)?.name || id;
-  // Who went home: a way out on its own (quit, taken out), or the one a vote causes (`out`).
-  const way = ways.find((w) => w.id === e.key);
-  if (way) return { entry: e, kind: "elimination", moment: "", method: exitName(way.id), segment, slot: `${e.key}:out`, eachTime: false };
-  if (body.out === true) {
-    if (e.type !== "votes" || !e.wayOut?.length) throw new HttpError(400, "Nobody goes home from that");
-    return { entry: e, kind: "elimination", moment: "", method: exitName(e.wayOut[0]), segment, slot: `${e.key}:out`, eachTime: false };
-  }
-  if (e.type === "votes") throw new HttpError(409, "Votes, vote by vote, can't be scored live yet: say who went home");
-  const moment = typeof body.moment === "string" && e.moments.includes(body.moment) ? body.moment : e.moments.length === 1 && body.moment === undefined ? e.moments[0] : null;
-  if (!moment) throw new HttpError(400, "That isn't one of its moments");
-  return {
-    entry: e, kind: "event", moment: aliases.events?.[moment] || moment, method: null, segment,
-    slot: ONE_ANSWER.has(e.type) ? `${e.key}:${moment}` : null, eachTime: EACH_TIME.has(e.type),
-  };
+/** What an add names, checked against the season: its people, and its group, whom, member, votes or number. */
+interface Said {
+  people: string[];
+  group: string | null;
+  on: string[];
+  member: string | null;
+  votes: number | null;
+  units: number | null;
 }
 
-/** The people an add names, as the season's cast has them, as many as its entry takes. */
-async function peopleOf(seasonId: string, entry: Entry, kind: LiveResult["kind"], raw: unknown): Promise<string[]> {
-  const list = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
-  if (entry.who.among === "episode" && kind === "event") {
+const words = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : []);
+
+/** The season's cast by name, any case. */
+async function castNames(seasonId: string): Promise<Map<string, string>> {
+  const { rows } = await pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
+  return new Map(rows.map((r) => [r.name.toLowerCase(), r.name]));
+}
+
+/** Who an add names, as the season has them, as many as its entry takes (rec.wants). */
+async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBody): Promise<Said> {
+  const said: Said = { people: [], group: null, on: [], member: null, votes: null, units: rec.eachTime ? 1 : null };
+  const list = strings(body.people);
+  if (rec.wants === "none") {
     if (list.length) throw new HttpError(400, "That's about the night, not anyone in it");
-    return [];
+    return said;
   }
-  const client = await pool.connect();
-  try {
-    const cast = await seasonCastRefs(client, seasonId);
-    const byName = new Map(cast.map((c) => [c.name.toLowerCase(), c.name]));
-    const names = [...new Set(list.map((x) => byName.get(x.trim().toLowerCase()) ?? null))];
+  if (rec.wants === "oneOrNone" && !list.length) return said;
+  // A group's win: the group as the season has it at the episode, and its members then.
+  if ((rec.wants === "group" || rec.wants === "groupOrOne") && body.group !== undefined) {
+    const named = words(body.group).toLowerCase();
+    const members = [...(await groupsAt(seasonId, n))].filter(([, g]) => !!g && g.toLowerCase() === named);
+    if (!named || !members.length) throw new HttpError(400, "That group isn't in the game now");
+    return { ...said, group: members[0][1], people: members.map(([name]) => name).sort() };
+  }
+  if (rec.wants === "group") throw new HttpError(400, "Name the group that won it");
+  const cast = await castNames(seasonId);
+  const inCast = (xs: string[]) => {
+    const names = [...new Set(xs.map((x) => cast.get(x.trim().toLowerCase()) ?? null))];
     if (!names.length || names.includes(null)) throw new HttpError(400, "Name someone in the cast");
-    const one = kind === "elimination" || entry.type === "one" || entry.type === "faceOff" || entry.type === "order" || entry.type === "save";
-    if (one && names.length !== 1) throw new HttpError(400, "That one is one person");
-    if (entry.type === "exactly" && names.length !== entry.count) throw new HttpError(400, `That one is ${entry.count} people`);
     return (names as string[]).sort();
-  } finally {
-    client.release();
+  };
+  said.people = inCast(list);
+  if (rec.wants !== "any" && rec.wants !== "exactly" && said.people.length !== 1) throw new HttpError(400, "That one is one person");
+  if (rec.wants === "exactly" && said.people.length !== rec.count) throw new HttpError(400, `That one is ${rec.count} people`);
+  if (rec.wants === "votes") {
+    const v = Number(body.votes);
+    if (!Number.isInteger(v) || v < 1 || v > 99) throw new HttpError(400, "votes: how many they have now, 1 or more");
+    said.votes = v;
+  } else if (rec.wants === "amount") {
+    const a = Number(body.amount);
+    if (!Number.isInteger(a) || a < 1 || a > 1_000_000) throw new HttpError(400, "amount: a whole number, 1 or more");
+    said.units = a;
+  } else if (rec.wants === "member") {
+    const m = words(body.member);
+    if (!m || m.length > 40) throw new HttpError(400, "member: which of the two, by first name");
+    said.member = m;
+  } else if (rec.wants === "whom") {
+    said.on = inCast(strings(body.on));
+    if (said.on.includes(said.people[0])) throw new HttpError(400, "On someone else");
   }
+  return said;
 }
 
 /**
  * Add a result at a moment (or agree with the same one already in: one result, at the latest moment), as one of Score it's
- * entries. `replaces`: one of yours it changes (taken back in the same step: approach B, tap another to change it).
+ * entries. `replaces`: one of yours it changes (taken back in the same step: approach B, tap another to change it; a vote read
+ * is your count going up).
  */
-export async function addLiveResult(
-  user: SessionUser,
-  seasonId: string,
-  couchId: string | null,
-  nIn: unknown,
-  body: { entry?: unknown; moment?: unknown; out?: unknown; people?: unknown; at?: unknown; mode?: unknown; replaces?: unknown },
-  now = new Date()
-): Promise<{ id: string; agreed: boolean }> {
+export async function addLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: AddBody, now = new Date()): Promise<{ id: string; agreed: boolean }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = msParam(body.at, "at");
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
   if ((await researchFacts(seasonId, n)) !== null) throw new HttpError(409, `Episode ${n}'s results are in, so its draft is research's now`);
   const mode = body.mode === "live" ? "live" : "stream";
-  const rec = await recordOf(seasonId, body);
-  const people = await peopleOf(seasonId, rec.entry, rec.kind, body.people);
+  const book = await scoreBook(seasonId);
+  if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
+  const got = liveRecord(entryShapes(book.blocks as never), book.aliases as never, waysOf(book), body);
+  if ("error" in got) throw new HttpError(got.error[0], got.error[1]);
+  const rec = got.record;
+  const said = await saidOf(seasonId, n, rec, body);
+  const slot = rec.slot && rec.slotByPerson ? `${rec.slot}:${said.people[0]}` : rec.slot;
   const replaces = typeof body.replaces === "string" && isUuid(body.replaces) ? body.replaces : null;
   const client = await pool.connect();
   try {
@@ -141,13 +144,14 @@ export async function addLiveResult(
     }
     // Every tap on the couch's, not only those you may see: the same result is one, whoever shares their watch along.
     const { results } = await couchResults(seasonId, n, couch, user.id, { db: client, all: true });
-    const match = agreesWith(results, { kind: rec.kind, moment: rec.moment, method: rec.method, people, segment: rec.segment, at: Math.min(at, aired) }, rec.eachTime);
+    const add = { kind: rec.kind, moment: rec.moment, method: rec.method, segment: rec.segment, onMoment: rec.onMoment, ...said };
+    const match = agreesWith(results, { ...add, at: Math.min(at, aired) }, rec.eachTime);
     let id = match?.id ?? null;
     if (!id) {
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, method, people, segment, slot, units)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-        [seasonId, n, couch, rec.entry.key, rec.kind, rec.moment, rec.method, people, rec.segment, rec.slot, rec.eachTime ? 1 : null]
+        `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, method, people, segment, slot, units, group_name, on_people, on_moment, member, votes)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
+        [seasonId, n, couch, rec.entry, rec.kind, rec.moment, rec.method, said.people, rec.segment, slot, said.units, said.group, said.on, said.on.length ? rec.onMoment : null, said.member, said.votes]
       );
       id = rows[0].id;
     }
@@ -201,11 +205,21 @@ export async function takeBackLiveResult(user: SessionUser, seasonId: string, co
   return { ok: true };
 }
 
-/** Open a covered result, or hide one for yourself alone (approach B: Hide Jordan's for me). */
+/** Open a covered result, or hide one for yourself alone (approach B: Hide Jordan's for me); one of research's too. */
 export async function markLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, mark: unknown, now = new Date()) {
   if (mark !== "reveal" && mark !== "hide") throw new HttpError(400, "reveal or hide");
-  await resultFor(user, seasonId, couchId, nIn, resultId, now);
   const col = mark === "reveal" ? "revealed_at" : "hidden_at";
+  if (RESEARCH_ITEM.test(resultId)) {
+    if (!isUuid(seasonId)) throw new HttpError(404, "Result not found");
+    const { n } = await watchAccess(user, seasonId, couchId, nIn, now);
+    await pool.query(
+      `INSERT INTO live_research_marks (season_id, episode, item, user_id, ${col}) VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (season_id, episode, item, user_id) DO UPDATE SET ${col} = COALESCE(live_research_marks.${col}, now())`,
+      [seasonId, n, resultId, user.id]
+    );
+    return { ok: true };
+  }
+  await resultFor(user, seasonId, couchId, nIn, resultId, now);
   await pool.query(
     `INSERT INTO live_result_marks (result_id, user_id, ${col}) VALUES ($1, $2, now())
      ON CONFLICT (result_id, user_id) DO UPDATE SET ${col} = COALESCE(live_result_marks.${col}, now())`,

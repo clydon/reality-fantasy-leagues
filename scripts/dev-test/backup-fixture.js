@@ -213,6 +213,8 @@ async function up(pool) {
   )).id;
   await pool.query(`INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, 1800000, 'stream'), ($1, $3, 1810000, 'live')`, [live, ann, me]);
   await pool.query(`INSERT INTO live_result_marks (result_id, user_id, revealed_at) VALUES ($1, $2, now())`, [live, me]);
+  // And one of research's results nobody scored (0458), opened by the tester.
+  await pool.query(`INSERT INTO live_research_marks (season_id, episode, item, user_id, revealed_at) VALUES ($1, 1, 'rs_00000000000000000001', $2, now())`, [season, me]);
 
   console.log(`[zt] backup fixture up: group ${groupId}, ${leagues.length} linked leagues + zt-outside, every backed-up table filled`);
   return { groupId, leagues };

@@ -1,25 +1,37 @@
 import { createHash } from "crypto";
-import { reaching, type LiveResult, type ResearchFact, type Seen, type Viewer } from "@/lib/game/live-results";
+import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
+import {
+  placesOf,
+  reaching,
+  researchItems,
+  researchReaching,
+  type Judging,
+  type LiveResult,
+  type ResearchFact,
+  type Seen,
+  type Viewer,
+} from "@/lib/game/live-results";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
 
-// Community scoring, the read (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; migration 0457). Watch
-// along's poll (watch-along.ts watchRead) carries what reaches you when it asks (`rv`): the couch's results (from people on it who
-// share their watch along reactions, or their play in your together session, as its reactions are) and your own, judged against
-// research's results once they're in; and nothing (null) while the version it has still holds. The writes are
-// live-results-write.ts. Nothing here is a final result.
+// Community scoring, the read (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; migrations 0457,
+// 0458). Watch along's poll (watch-along.ts watchRead) carries what reaches you when it asks (`rv`): the couch's results (from
+// people on it who share their watch along reactions, or their play in your together session, as its reactions are) and your
+// own, judged against research's results once they're in, with research's results nobody scored placed among them; and nothing
+// (null) while the version it has still holds. The writes are live-results-write.ts. Nothing here is a final result.
 
 /** A result as it reaches you, with who added it by name for its faces. */
 export interface LiveSeen extends Seen {
   names: string[];
 }
 
-/** Where your watch along is: your clock (ms into the episode, never past what's aired) and your together session, if any. */
+/** Where your watch along is: your clock (ms into the episode, never past what's aired), your together session, the episode's end (ms). */
 export interface LiveView {
   at: number;
   session: string | null;
+  end: number;
 }
 
 interface TapRow {
@@ -32,6 +44,11 @@ interface TapRow {
   segment: string | null;
   slot: string | null;
   units: number | null;
+  group_name: string | null;
+  on_people: string[];
+  on_moment: string | null;
+  member: string | null;
+  votes: number | null;
   user_id: string;
   runtime_ms: number;
   mode: "stream" | "live";
@@ -51,6 +68,54 @@ const TAP_TOGETHER = `($5::uuid IS NOT NULL AND t.confirmed_at >= (SELECT create
 const TAP_SEEN = `(t.user_id = $4 OR ($3::uuid IS NOT NULL AND t.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $3::uuid)
   AND (${sharesSql("reactions", "t.user_id", "r.season_id")} OR (${sharesSql("play", "t.user_id", "r.season_id")} AND ${TAP_TOGETHER}))))`;
 
+/** One of research's results nobody scored, as the read names it: never what it is (the cover names nothing). */
+export const RESEARCH_ITEM = /^rs_[0-9a-f]{20}$/;
+const researchItemId = (seasonId: string, n: number, key: string) => `rs_${createHash("sha1").update(`${seasonId}:${n}:${key}`).digest("hex").slice(0, 20)}`;
+
+// The parts of a season's rulebook Score it reads (its blocks and aliases; one rulebook a season, rulebooks_one_per_season),
+// kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
+const BOOK_KEPT_MS = 30_000;
+export type ScoreBook = { blocks: unknown; aliases: unknown } | null;
+const bookKept = new Map<string, { at: number; book: ScoreBook }>();
+export async function scoreBook(seasonId: string): Promise<ScoreBook> {
+  const kept = bookKept.get(seasonId);
+  if (kept && Date.now() - kept.at < BOOK_KEPT_MS) return kept.book;
+  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown }>(
+    "SELECT blocks, aliases FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
+    [seasonId]
+  );
+  const book = rows[0] ?? null;
+  bookKept.delete(seasonId);
+  bookKept.set(seasonId, { at: Date.now(), book });
+  if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
+  return book;
+}
+
+/** A rulebook's ways out, as Score it names them. */
+export function waysOf(book: ScoreBook): { id: string; name: string }[] {
+  const ways = (book?.blocks as { waysOut?: unknown } | undefined)?.waysOut;
+  return (Array.isArray(ways) ? ways : [])
+    .filter((w): w is { id: string; name?: unknown } => !!w && typeof w === "object" && typeof (w as { id?: unknown }).id === "string")
+    .map((w) => ({ id: w.id, name: typeof w.name === "string" ? w.name : w.id }));
+}
+
+/**
+ * Everyone in the game at episode n (nobody research had leave before it) and their group then: their first, or the one research
+ * last moved them to by n (a swap, the merge; none: playing alone). One small query, as research has the season's groups.
+ */
+export async function groupsAt(seasonId: string, n: number): Promise<Map<string, string | null>> {
+  const { rows } = await pool.query<{ name: string; grp: string | null }>(
+    `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
+              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $2
+              ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
+       FROM season_cast c
+      WHERE c.season_id = $1 AND NOT EXISTS (SELECT 1 FROM season_decisions e WHERE e.season_id = c.season_id AND e.kind = 'elimination'
+              AND e.status = 'accepted' AND e.castaway_name = c.name AND e.episode_number < $2)`,
+    [seasonId, n]
+  );
+  return new Map(rows.map((r) => [r.name, r.grp]));
+}
+
 /**
  * A couch's results on an episode (none: yours alone), as the rules read them, and who added each by name: the taps you may see,
  * or with `all` every tap on the couch's (the write's agreeing: the same result is one, whoever can see whose taps).
@@ -63,7 +128,7 @@ export async function couchResults(
   opts: { db?: Pick<PoolClient, "query">; all?: boolean; session?: string | null } = {}
 ): Promise<{ results: LiveResult[]; names: Map<string, string> }> {
   const { rows } = await (opts.db ?? pool).query<TapRow>(
-    `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units,
+    `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
             t.user_id, t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at, COALESCE(u.username, u.name) AS name
        FROM live_results r
        JOIN live_result_taps t ON t.result_id = r.id
@@ -75,7 +140,10 @@ export async function couchResults(
   const names = new Map<string, string>();
   for (const r of rows) {
     names.set(r.user_id, r.name);
-    const res = byId.get(r.id) ?? { id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units, taps: [] };
+    const res = byId.get(r.id) ?? {
+      id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units,
+      group: r.group_name, on: r.on_people, onMoment: r.on_moment, member: r.member, votes: r.votes, taps: [],
+    };
     res.taps.push({ userId: r.user_id, at: r.runtime_ms, mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime(), takenBack: !!r.taken_back_at });
     byId.set(r.id, res);
   }
@@ -131,38 +199,62 @@ async function sessionPeople(session: string | null): Promise<Viewer["together"]
   return rows[0] ? { people: new Set(rows[0].people ?? []), since: new Date(rows[0].since).getTime() } : null;
 }
 
+/** Research's results nobody scored, as they reach you: placed by the season's rulebook, covered until you open one. */
+async function researchSeen(userId: string, seasonId: string, n: number, results: LiveResult[], research: ResearchFact[], answered: Set<string>, ctx: Judging, view: LiveView): Promise<Seen[]> {
+  const book = await scoreBook(seasonId);
+  if (!book || !book.blocks) return [];
+  const placeOf = placesOf(entryShapes(book.blocks as never), book.aliases as never, waysOf(book));
+  const items = researchItems(research, results, placeOf, view.end, answered, ctx).map((it) => ({ ...it, id: researchItemId(seasonId, n, it.key) }));
+  if (!items.length) return [];
+  const { rows } = await pool.query<{ item: string; revealed_at: Date | null; hidden_at: Date | null }>(
+    "SELECT item, revealed_at, hidden_at FROM live_research_marks WHERE season_id = $1 AND episode = $2 AND user_id = $3",
+    [seasonId, n, userId]
+  );
+  return researchReaching(items, {
+    at: view.at,
+    revealed: new Set(rows.filter((m) => m.revealed_at).map((m) => m.item)),
+    hidden: new Set(rows.filter((m) => m.hidden_at).map((m) => m.item)),
+  });
+}
+
 /**
  * What reaches you now on episode n: the couch's results and your own, through your clock, watching together or not; covered
  * until you open one, never one you've hidden, never a draft research proved wrong that you hadn't seen (one you'd opened or
- * added stays, marked, so it's corrected in front of you).
+ * added stays, marked, so it's corrected in front of you); and once research's results are in, those nobody scored.
  */
 export async function liveResultsRead(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<LiveSeen[]> {
-  const { results, names } = await couchResults(seasonId, n, couchId, userId, { session: view.session });
-  if (!results.length) return [];
-  const [marks, research, answered, together] = await Promise.all([
-    pool.query<{ result_id: string; revealed_at: Date | null; hidden_at: Date | null }>(
-      "SELECT result_id, revealed_at, hidden_at FROM live_result_marks WHERE user_id = $1 AND result_id = ANY($2::uuid[])",
-      [userId, results.map((r) => r.id)]
-    ),
-    researchFacts(seasonId, n),
+  const [{ results, names }, research] = await Promise.all([couchResults(seasonId, n, couchId, userId, { session: view.session }), researchFacts(seasonId, n)]);
+  if (!results.length && !research?.length) return [];
+  const [marks, answered, together, ctx] = await Promise.all([
+    results.length
+      ? pool.query<{ result_id: string; revealed_at: Date | null; hidden_at: Date | null }>(
+          "SELECT result_id, revealed_at, hidden_at FROM live_result_marks WHERE user_id = $1 AND result_id = ANY($2::uuid[])",
+          [userId, results.map((r) => r.id)]
+        )
+      : Promise.resolve({ rows: [] as { result_id: string; revealed_at: Date | null; hidden_at: Date | null }[] }),
     answeredEvents(seasonId),
     sessionPeople(view.session),
+    // A group's win is judged by research's groups at the episode (a swap tonight included).
+    research && results.some((r) => r.group) ? groupsAt(seasonId, n).then((groupOf): Judging => ({ groupOf })) : Promise.resolve({} as Judging),
   ]);
   const revealed = new Set(marks.rows.filter((m) => m.revealed_at).map((m) => m.result_id));
   const hidden = new Set(marks.rows.filter((m) => m.hidden_at).map((m) => m.result_id));
   const mine = new Set(results.filter((r) => r.taps.some((t) => t.userId === userId && !t.takenBack)).map((r) => r.id));
-  const seen = reaching(results, { userId, at: view.at, together, revealed, hidden }, research, answered, new Set([...revealed, ...mine]));
-  return seen.map((s) => ({ ...s, names: s.by.map((id) => names.get(id) ?? "") }));
+  const seen = reaching(results, { userId, at: view.at, together, revealed, hidden }, research, answered, new Set([...revealed, ...mine]), ctx);
+  const theirs = research?.length ? await researchSeen(userId, seasonId, n, results, research, answered, ctx, view) : [];
+  return [...seen, ...theirs].sort((a, b) => a.at - b.at).map((s) => ({ ...s, names: s.by.map((id) => names.get(id) ?? "") }));
 }
 
 /**
  * What the read would send you now, as a version: it changes when a tap reaches you on your clock (the count of those that
- * have: for the same taps, that count is which ones) or anything you'd be sent changes (a tap, a take back, who shares, your
- * marks, research's results). One row of a few dozen bytes, so watch along's poll asks it each 5 s and reads the results only
- * when it moves. The delay here is the rules' tapDelay: yours and your together session's at once, the rest LATE_MS.
+ * have: for the same taps, that count is which ones), when your clock passes the end of a segment the couch scored in or the
+ * episode's (where research's results nobody scored are placed), or when anything you'd be sent changes (a tap, a take back,
+ * who shares, your marks, research's results). One row of a few dozen bytes, so watch along's poll asks it each 5 s and reads
+ * the results only when it moves. The delay here is the rules' tapDelay: yours and your together session's at once, the rest
+ * LATE_MS.
  */
 export async function liveResultsVersion(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<string> {
-  const { rows } = await pool.query<{ taps: string; marks: string; research: string }>(
+  const { rows } = await pool.query<{ taps: string; marks: string; rmarks: string; ends: string; over: boolean; research: string }>(
     `SELECT
        (SELECT concat_ws(':', count(*), count(DISTINCT r.id),
                  count(*) FILTER (WHERE t.taken_back_at IS NULL AND t.runtime_ms + CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN 0 ELSE $7::int END <= $6::int),
@@ -170,10 +262,16 @@ export async function liveResultsVersion(userId: string, seasonId: string, n: nu
           FROM live_results r JOIN live_result_taps t ON t.result_id = r.id WHERE ${ON_EPISODE} AND ${TAP_SEEN}) AS taps,
        (SELECT concat_ws(':', count(*), extract(epoch FROM max(greatest(m.revealed_at, m.hidden_at))))
           FROM live_result_marks m JOIN live_results r ON r.id = m.result_id WHERE m.user_id = $4 AND ${ON_EPISODE}) AS marks,
+       (SELECT concat_ws(':', count(*), extract(epoch FROM max(greatest(m.revealed_at, m.hidden_at))))
+          FROM live_research_marks m WHERE m.season_id = $1 AND m.episode = $2 AND m.user_id = $4) AS rmarks,
+       (SELECT count(*) FROM (SELECT max(t.runtime_ms) FILTER (WHERE t.taken_back_at IS NULL) AS last
+          FROM live_results r JOIN live_result_taps t ON t.result_id = r.id WHERE ${ON_EPISODE} AND ${TAP_SEEN} AND r.segment IS NOT NULL GROUP BY r.segment) s
+         WHERE s.last + $7::int <= $6::int) AS ends,
+       ($6::int >= $8::int) AS over,
        (SELECT md5(coalesce(string_agg(concat_ws(':', kind, castaway_name, event_type, method), ';' ORDER BY kind, castaway_name, event_type, method), ''))
           FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')) AS research`,
-    [seasonId, n, couchId, userId, view.session, Math.floor(view.at), LATE_MS]
+    [seasonId, n, couchId, userId, view.session, Math.floor(view.at), LATE_MS, Math.floor(view.end)]
   );
   const r = rows[0];
-  return createHash("sha1").update(`${r.taps}|${r.marks}|${r.research}`).digest("base64url").slice(0, 16);
+  return createHash("sha1").update(`${r.taps}|${r.marks}|${r.rmarks}|${r.ends}|${r.over}|${r.research}`).digest("base64url").slice(0, 16);
 }

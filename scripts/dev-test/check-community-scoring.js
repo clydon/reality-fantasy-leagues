@@ -14,9 +14,14 @@
 //     with riley's tap alone, and jordan with both;
 //   - the refusals: sam (behind, on 3) on Episode 6 (403), Episode 5 (its results are in: 409), a moment that hasn't aired (409),
 //     something the show doesn't score (400), two people for one winner (400), a name not in the cast (400);
-//   - research's results in for Episode 6 (made-up accepted results: jordan's pick won Immunity and fire-making): riley's drafts
-//     reach her marked contradicted and not counting; her fire-making, sent to jordan covered and never opened, never reaches
-//     him again; jordan's own Immunity agrees; scoring Episode 6 is refused (409).
+//   - slice 2: alex scores Toka's tribe Immunity (the tribe, with its four still in), riley's Toka is the same result, a tribe
+//     that isn't in the game is refused; the votes read for C, vote by vote (jordan's count of two and riley's are one result),
+//     no votes isn't one, and C going home;
+//   - research's results in for Episode 6 (made-up accepted results: jordan's pick won Immunity and fire-making, Toka's four won
+//     tribe Immunity, C was voted out, A was safe with no votes): riley's drafts reach her marked contradicted and not counting;
+//     her fire-making, sent to jordan covered and never opened, never reaches him again; jordan's own Immunity, alex's Toka, the
+//     votes and C going home agree; A's safe with no votes, which nobody scored, reaches jordan as research's at Tribal
+//     Council's end and 30 s on (7:30, 8:00), covered, and opens with a tap; scoring Episode 6 is refused (409).
 // Puts everything back: the results scored here, the made-up results and Episode 6's air time.
 //
 //   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -52,8 +57,8 @@ const MIN = 60_000;
     const immunity = shapes.segments.flatMap((s) => s.entries).find((e) => e.key === "immunityChallenge");
     check(!!immunity && immunity.moments.length > 0, "the season's rulebook has Score it's Immunity entry", JSON.stringify(immunity));
     const won = immunity.moments[0];
-    const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name LIMIT 2", [sid]);
-    const [A, B] = cast.map((c) => c.name);
+    const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name LIMIT 3", [sid]);
+    const [A, B, C] = cast.map((c) => c.name);
     // Episode 6 on air, started ten minutes ago (weekly from the premiere: its sixth airing).
     await pool.query(
       `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '10 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '10 minutes')::time WHERE id = $1`,
@@ -158,19 +163,52 @@ const MIN = 60_000;
     r = await add("alex", { ...score, people: ["Nobody Example"], at: MIN });
     check(r.status === 400 && /cast/.test(r.body.error), "a name not in the cast: 400", JSON.stringify(r.body));
 
+    // ---------- slice 2: a tribe's win, votes vote by vote, who went home ----------
+    r = await add("alex", { entry: "immunityChallengeGroup", group: "toka", at: 6 * MIN, mode: "stream" });
+    const toka = r.body.id;
+    seen = await read("alex", 6 * MIN);
+    const tokaSeen = seen.find((s) => s.id === toka);
+    check(r.status === 200 && tokaSeen?.result?.group === "Toka" && tokaSeen.result.people.length === 4, "alex scores Toka's tribe Immunity: the tribe, and its four still in", JSON.stringify(tokaSeen));
+    r = await add("riley", { entry: "immunityChallengeGroup", group: "Toka", at: 6 * MIN + 5_000, mode: "stream" });
+    check(r.status === 200 && r.body.id === toka && r.body.agreed, "riley's Toka is the same result", JSON.stringify(r.body));
+    r = await add("alex", { entry: "immunityChallengeGroup", group: "Nowhere", at: 6 * MIN });
+    check(r.status === 400, "a tribe that isn't in the game: 400", JSON.stringify(r.body));
+    // The votes read for C: jordan counts one, then two; riley one, then two. Her count of two is his.
+    const vote = (who, votes, at, replaces) => add(who, { entry: "tribalCouncil", people: [C], votes, at, mode: "stream", ...(replaces ? { replaces } : {}) });
+    const j1 = (await vote("jordan", 1, 7 * MIN + 10_000)).body.id;
+    const j2 = (await vote("jordan", 2, 7 * MIN + 20_000, j1)).body.id;
+    const r1 = (await vote("riley", 1, 7 * MIN + 12_000)).body.id;
+    r = await vote("riley", 2, 7 * MIN + 22_000, r1);
+    check(r.status === 200 && r.body.id === j2 && r.body.agreed, "votes read: riley's count of two for C is jordan's", JSON.stringify(r.body));
+    r = await vote("jordan", 0, 7 * MIN + 20_000);
+    check(r.status === 400, "no votes isn't a vote read: 400", JSON.stringify(r.body));
+    r = await add("jordan", { entry: "tribalCouncil", out: true, people: [C], at: 7 * MIN + 30_000, mode: "stream" });
+    const outC = r.body.id;
+    seen = await read("alex", 9 * MIN);
+    const counted = seen.filter((s) => [j1, j2, r1].includes(s.id));
+    check(r.status === 200 && counted.length === 1 && counted[0].id === j2 && seen.some((s) => s.id === outC), "alex sees one count (two votes for C) and C going home", JSON.stringify(seen.filter((s) => [j1, j2, r1, outC].includes(s.id))));
+
     // ---------- research's results in ----------
     // riley scores fire-making too (7:00), which jordan is sent covered and never opens.
     r = await add("riley", { entry: "fireMaking", moment: "fireMakingWon", people: [A], at: 7 * MIN, mode: "stream" });
     const fire = r.body.id;
     seen = await read("jordan", 8 * MIN);
     check(r.status === 200 && seen.find((s) => s.id === fire)?.covered, "riley scores fire-making; it reaches jordan covered", JSON.stringify(r.body));
-    // Research's made-up results: jordan's pick won Immunity, and fire-making too.
+    // Research's made-up results: jordan's pick won Immunity, and fire-making too; Toka's four won tribe Immunity; C was voted
+    // out; A was safe with no votes.
     const eventOf = (moment) => (book.aliases && book.aliases.events && book.aliases.events[moment]) || moment;
-    for (const moment of [won, "fireMakingWon"]) {
+    const facts = [
+      ["event", B, "", eventOf(won)],
+      ["event", B, "", eventOf("fireMakingWon")],
+      ...tokaSeen.result.people.map((p) => ["event", p, "", "tribeImmunity"]),
+      ["elimination", C, "Voted Out", ""],
+      ["event", A, "", "zeroVotesSafe"],
+    ];
+    for (const [kind, who, method, type] of facts) {
       const { rows: ins } = await pool.query(
         `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
-         VALUES ($1, 6, false, 'event', $2, '', $3, 'accepted', now()) RETURNING id`,
-        [sid, B, eventOf(moment)]
+         VALUES ($1, 6, false, $2, $3, $4, $5, 'accepted', now()) RETURNING id`,
+        [sid, kind, who, method, type]
       );
       decisionIds.push(ins[0].id);
     }
@@ -180,11 +218,26 @@ const MIN = 60_000;
     seen = await read("jordan", 8 * MIN);
     check(!seen.some((s) => s.id === fire), "jordan never gets riley's fire-making (sent covered, never opened, then proved wrong)", JSON.stringify(seen));
     check(seen.find((s) => s.id === other)?.verdict === "agrees", "jordan's own Immunity agrees with research's", JSON.stringify(seen));
+    seen = await read("alex", 9 * MIN);
+    check(seen.find((s) => s.id === toka)?.verdict === "agrees", "research gave Toka's four tribe Immunity: alex's Toka agrees", JSON.stringify(seen.find((s) => s.id === toka)));
+    check(seen.find((s) => s.id === j2)?.verdict === "agrees" && seen.find((s) => s.id === outC)?.verdict === "agrees", "C's votes and C going home agree", JSON.stringify(seen.filter((s) => [j2, outC].includes(s.id))));
+    // Research's results nobody scored: A, safe with no votes, at Tribal Council's end (C going home, 7:30) and 30 s on.
+    const ours = (list) => list.filter((s) => s.research && s.at === 8 * MIN);
+    seen = await read("jordan", 8 * MIN - 1);
+    check(!ours(seen).length, "research's results nobody scored: at 7:59.999 none at Tribal Council's end yet", JSON.stringify(seen.filter((s) => s.research)));
+    const rv1 = await readV("jordan", 8 * MIN, "");
+    const safe = ours(rv1.results)[0];
+    check(!!safe && safe.covered && !safe.result && !safe.by.length && /^rs_/.test(safe.id), "at 8:00 one reaches jordan: research's, covered, nobody's", JSON.stringify(rv1.results.filter((s) => s.research)));
+    r = await act("jordan", safe?.id, { action: "reveal" });
+    const rv2 = await readV("jordan", 8 * MIN, rv1.rv);
+    const opened = rv2.results?.find((s) => s.id === safe?.id);
+    check(r.status === 200 && rv2.rv !== rv1.rv && opened?.result?.moment === "zeroVotesSafe" && opened.result.people[0] === A, "opened with a tap: A, safe with no votes (and the version moved)", JSON.stringify(opened));
     r = await add("riley", { ...score, people: [B], at: 7 * MIN });
     check(r.status === 409 && /results are in/.test(r.body.error), "scoring Episode 6 once its results are in: 409", JSON.stringify(r.body));
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+    await pool.query("DELETE FROM live_research_marks WHERE season_id = $1", [sid]);
     if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
     await pool.end();
   }
