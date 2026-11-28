@@ -2,7 +2,7 @@
 // renders at --width (390 by default) of new-fixture.js's couch ("ZT Survivor 51") on Episode 6, put on air 30 minutes ago,
 // with results the couch scored through the real routes: riley's Reward (Savu), alex's chosen for Reward, jordan's Immunity (Toka), alex's Immunity (Dina,
 // a second answer: a split), and at Tribal jordan's two votes read for one castaway and who went home.
-// Shoots alex's watch along at 28:00: the live view; Reveal all; Score it's first question; the votes; the tribes; his own result
+// Shoots alex's watch along at 28:00: the live view; Reveal all; Score it's first question; the votes; the tribes; Savu landing; his own result
 // tapped (its picker, his lit); jordan's tapped (marked, Hide jordan's for me); the room; the clock. Then checks the controls
 // it moved (a comment from the reactions sheet, -10s from the clock sheet, End). --phase names the files
 // (before: run against the old screen; after: this one). Puts back what it changed: the results, the clock, the air time.
@@ -114,7 +114,10 @@ const MIN = 60_000;
     await sheet().locator('[data-tile="immunityChallengeGroup"]').click();
     await pg.waitForTimeout(600);
     await shot("score-tribes");
-    await closeSheet();
+    // Alex changes his to Savu: it lands (the line lit, the toast at the thumb, Another tribe won too).
+    await sheet().locator('[data-group="Savu"]').click();
+    await pg.locator("[data-landed]").waitFor({ timeout: 5000 });
+    await shot("landed");
     await pg.locator('[data-result][data-mine="1"] button').first().click();
     await pg.waitForTimeout(700);
     await shot("tap-yours");

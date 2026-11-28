@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Eye, Info, MessageCircle, Plus } from "lucide-react";
+import { Check, Eye, Info, MessageCircle, MoreHorizontal, Plus, Undo2 } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { LiveSeen, ScoreAdd, ScoreIt } from "../data";
@@ -25,21 +25,30 @@ export function entriesOf(sc: ScoreIt): Map<string, Found> {
   return out;
 }
 
-const shortSeg = (name: string) => name.replace(/ (Challenge|Competition|Ceremony)$/, "");
+/** A segment as a line names it ("Immunity", "Tribal Council"), and as the thumb does ("Tribal"). */
+const shortSeg = (name: string) => cap(name.replace(/\s+(challenge|competition|ceremony)$/i, ""));
+const thumbSeg = (name: string) => cap(name.replace(/\s+(challenge|competition|ceremony|council)$/i, ""));
+/** Someone by first name, as the mock names them (whole, when two share it). */
+export const firstOf = (sc: ScoreIt, name: string) => {
+  const f = name.split(" ")[0];
+  return sc.cast.filter((c) => c.name.split(" ")[0] === f).length > 1 ? name : f;
+};
+const lower1 = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 const ev = (sc: ScoreIt, id: string) => sc.events[id] ?? id;
 
-/** What a result says, in the show's words: who (or which group, or the night) and what. */
+/** What a result says, as the mock's lines do: what happened ("Dina won", "Mike voted out", "Jelly got 2 votes") and where. */
 export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: string; what: string } {
   const found = entriesOf(sc).get(r.entry);
   const seg = found?.seg ? shortSeg(found.seg.name) : "";
   const label = sc.labels[r.moment] ?? found?.entry.label ?? "";
-  if (r.kind === "elimination") return { who: r.people.join(", "), what: (r.method ?? "Out").toLowerCase() };
+  const names = r.people.map((n) => firstOf(sc, n)).join(", ");
+  if (r.kind === "elimination") return { who: `${names} ${(r.method ?? "out").toLowerCase()}`, what: seg || "Left the game" };
   if (r.group) return { who: `${r.group} won`, what: seg || label };
-  if (r.votes != null) return { who: r.people[0], what: `${r.votes} ${r.votes === 1 ? "vote" : "votes"}${seg ? ` · ${seg}` : ""}` };
-  if (r.on?.length) return { who: `${r.people[0]} on ${r.on.join(", ")}`, what: label };
-  if (r.member) return { who: r.member, what: `${seg || label} for ${r.people[0]}` };
+  if (r.votes != null) return { who: `${names} got ${r.votes} ${r.votes === 1 ? "vote" : "votes"}`, what: seg };
+  if (r.on?.length) return { who: `${names} → ${r.on.map((n) => firstOf(sc, n)).join(", ")}`, what: label };
+  if (r.member) return { who: `${r.member} did ${seg || label}`, what: names };
   if (!r.people.length) return { who: label || seg, what: seg && label ? seg : "the night" };
-  return { who: r.people.join(", "), what: r.units != null && r.units > 1 && found?.entry.type === "amount" ? `${label} · ${r.units}` : label };
+  return { who: `${names} ${lower1(label)}`, what: seg || (r.units != null && found?.entry.type === "amount" ? String(r.units) : "") };
 }
 
 // ---- faces ----
@@ -91,10 +100,19 @@ function Cover({ by, onReveal }: { by: { id: string; name: string }[]; onReveal:
   );
 }
 
-/** Who added it, as a line says it: you, or their name. */
-const byLine = (r: LiveSeen) => (r.mine ? (r.by.length > 1 ? `you and ${r.by.length - 1} more` : "you") : r.names.length > 1 ? `${r.names[0]} and ${r.names.length - 1} more` : r.names[0] ?? "");
+/** Who added it, as a line says it: you, or their face and "from" their name. */
+const byText = (r: LiveSeen) => (r.mine ? (r.by.length > 1 ? `you and ${r.by.length - 1} more` : "you") : r.names.length > 1 ? `${r.names[0]} and ${r.names.length - 1} more` : r.names[0] ?? "");
+function By({ r }: { r: LiveSeen }) {
+  if (r.mine) return <>{byText(r)}</>;
+  return (
+    <span className="inline-flex items-center gap-1 align-middle font-semibold text-foreground">
+      <Avatar id={r.by[0]} name={r.names[0] ?? ""} size={16} />
+      from {byText(r)}
+    </span>
+  );
+}
 
-function Line({ r, sc, onTap, onReveal }: { r: LiveSeen; sc: ScoreIt; onTap: (r: LiveSeen) => void; onReveal: (r: LiveSeen) => void }) {
+function Line({ r, sc, fresh, onTap, onReveal, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; onTap: (r: LiveSeen) => void; onReveal: (r: LiveSeen) => void; onAnother?: (r: LiveSeen) => void }) {
   const time = <span className="text-[13px] tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
   if (r.covered || !r.result) {
     return (
@@ -108,19 +126,27 @@ function Line({ r, sc, onTap, onReveal }: { r: LiveSeen; sc: ScoreIt; onTap: (r:
   const { who, what } = whatOf(x, sc);
   const wrong = r.verdict === "contradicts";
   return (
-    <li data-result={r.id} data-mine={r.mine ? "1" : "0"} data-verdict={r.verdict} className={`grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5 border-t border-border first:border-t-0 ${r.mine ? "-mx-4 bg-[rgba(244,242,248,.06)] px-4" : ""}`}>
-      {time}
-      <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
-        {x.group ? <GroupChip name={x.group} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
-        <span className={`min-w-0 flex-1 ${wrong ? "opacity-60" : ""}`}>
-          <b className={`block truncate text-[15px] font-semibold ${wrong ? "line-through" : ""}`}>{who}</b>
-          <small className="block truncate text-[12.5px] text-muted-foreground">
-            {what}
-            {" · "}
-            {r.research ? <span className="font-bold text-good">Research</span> : wrong ? <span className="font-bold text-live">research says otherwise</span> : r.verdict === "agrees" ? <span className="font-bold text-good">research agrees</span> : byLine(r)}
-          </small>
-        </span>
-      </button>
+    <li data-result={r.id} data-mine={r.mine ? "1" : "0"} data-verdict={r.verdict} className={`border-t border-border first:border-t-0 ${fresh ? "-mx-4 bg-[rgba(244,242,248,.08)] px-4" : ""}`}>
+      <div className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5">
+        {time}
+        <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
+          {x.group ? <GroupChip name={x.group} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
+          <span className={`min-w-0 flex-1 ${wrong ? "opacity-60" : ""}`}>
+            <b className={`block truncate text-[15px] font-semibold ${wrong ? "line-through" : ""}`}>{who}</b>
+            <small className="block truncate text-[12.5px] text-muted-foreground">
+              {what ? `${what} · ` : ""}
+              {r.research ? <span className="font-bold text-good">Research</span> : wrong ? <span className="font-bold text-live">research says otherwise</span> : r.verdict === "agrees" ? <span className="font-bold text-good">research agrees</span> : <By r={r} />}
+            </small>
+          </span>
+          {!r.research && <MoreHorizontal className="size-5 flex-none text-muted-foreground" aria-hidden />}
+        </button>
+      </div>
+      {fresh && r.mine && x.group && onAnother && (
+        <button type="button" data-another onClick={() => onAnother(r)} className="flex h-11 w-full items-center gap-2 border-t border-dashed border-border pl-[56px] text-[14.5px] font-bold">
+          <Plus className="size-4" aria-hidden />
+          Another {sc.words.group ?? "group"} won too
+        </button>
+      )}
     </li>
   );
 }
@@ -129,21 +155,22 @@ function Line({ r, sc, onTap, onReveal }: { r: LiveSeen; sc: ScoreIt; onTap: (r:
 function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSide: (r: LiveSeen) => void }) {
   const first = sides[0];
   const found = first.result ? entriesOf(sc).get(first.result.entry) : null;
-  const q = found ? (found.entry.type === "votes" && first.result?.kind === "elimination" ? "Who's out?" : found.entry.label) : "Which is right?";
+  const q = found ? (first.result?.kind === "elimination" ? "Who's out?" : first.result?.group ? `Which ${sc.words.group ?? "group"} won ${found.seg ? shortSeg(found.seg.name) : ""}?` : `${found.entry.label}?`) : "Which is right?";
   return (
     <li data-result-split={sides.length} className="grid min-h-14 grid-cols-[46px_1fr] items-start gap-x-2.5 border-t border-border py-2 first:border-t-0">
       <span className="pt-0.5 text-[13px] tabular-nums text-muted-foreground">{runtimeText(Math.max(...sides.map((s) => s.at)))}</span>
       <div className="min-w-0">
-        <p className="text-[13px] font-bold">
-          {q} <i className="font-semibold not-italic text-muted-foreground">{sides.length} answers</i>
+        <p className="flex items-baseline justify-between gap-2 text-[14px]">
+          <span className="truncate">{q}</span>
+          <b className="flex-none text-chyron">{sides.length} answers</b>
         </p>
         <div className="mt-1.5 flex gap-2">
           {sides.map((s) => (
-            <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[4px] p-1.5 text-left outline-1 -outline-offset-1 ${s.counts ? "bg-foreground text-background outline-foreground" : "outline-border"}`}>
-              {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={28} /> : null}
+            <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[6px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-chyron" : ""}`}>
+              {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
-                <b className="block truncate text-[13.5px]">{s.result ? whatOf(s.result, sc).who : ""}</b>
-                <small className={`block truncate text-[11.5px] ${s.counts ? "opacity-70" : "text-muted-foreground"}`}>{byLine(s)}</small>
+                <b className="block truncate text-[15px]">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
+                <small className="block truncate text-[12.5px] text-muted-foreground">{byText(s)}</small>
               </span>
             </button>
           ))}
@@ -154,9 +181,12 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
 }
 
 /** Tonight's results, newest first: five, the rest folded; one Reveal all when more than one waits. */
-export function ResultFeed({ results, sc, onTap, onReveal, onRevealAll, onSide }: {
+export function ResultFeed({ results, sc, fresh, onTap, onReveal, onRevealAll, onSide, onAnother }: {
   results: LiveSeen[];
   sc: ScoreIt;
+  /** The one you just scored: lit, with "Another tribe won too" under a group's win (Round 2g). */
+  fresh: string | null;
+  onAnother: (r: LiveSeen) => void;
   onTap: (r: LiveSeen) => void;
   onReveal: (r: LiveSeen) => void;
   onRevealAll: (rs: LiveSeen[]) => void;
@@ -197,7 +227,7 @@ export function ResultFeed({ results, sc, onTap, onReveal, onRevealAll, onSide }
       )}
       <ul>
         {shown.map((row) =>
-          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} onTap={onTap} onReveal={onReveal} />
+          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} onTap={onTap} onReveal={onReveal} onAnother={onAnother} />
         )}
       </ul>
       {rows.length > shown.length && (
@@ -224,7 +254,7 @@ export function Thumb({ sc, results, unread, opensAt, onRoom, onScore }: { sc: S
       {sc && (
         <button type="button" data-score-it onClick={onScore} disabled={!!opensAt} className="nd-press flex h-14 items-center justify-between rounded-[10px] bg-chyron px-4 text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
           <span className="type-caption text-[22px]">Score it</span>
-          <small className="text-[13px] font-semibold">{opensAt ? `opens at ${opensAt}` : next ? `next: ${shortSeg(next.name)}` : "what happened?"}</small>
+          <small className="text-[13px] font-semibold">{opensAt ? `opens at ${opensAt}` : next ? `next: ${thumbSeg(next.name)}` : "what happened?"}</small>
         </button>
       )}
     </div>
@@ -240,9 +270,9 @@ function nextSegment(sc: ScoreIt, results: LiveSeen[]): Seg | null {
 // ---- Score it ----
 
 /** Each answer type's miniature: a small drawing of the screen the tap opens (Round 2f). */
-function Mini({ type }: { type: Entry["type"] }) {
-  const f = "fill-foreground";
-  const e = "fill-none stroke-muted-foreground";
+function Mini({ type, on }: { type: Entry["type"]; on?: boolean }) {
+  const f = on ? "fill-background" : "fill-foreground";
+  const e = on ? "fill-none stroke-background/60" : "fill-none stroke-muted-foreground";
   const cells = (on: (i: number) => boolean) => [0, 1, 2].flatMap((i) => [<rect key={`a${i}`} x={2 + i * 14} y={2} width={11} height={11} rx={2} className={on(i) ? f : e} />, <rect key={`b${i}`} x={2 + i * 14} y={17} width={11} height={11} rx={2} className={on(i + 3) ? f : e} />]);
   const inner: Record<string, React.ReactNode> = {
     one: cells((i) => i === 1),
@@ -309,13 +339,14 @@ export interface ScoreActions {
 }
 
 /** Where Score it opens: its first question, or a result's own screen (approach B: the picker is the editor). */
-export type ScoreOpen = { k: "what" } | { k: "edit"; r: LiveSeen };
+export type ScoreOpen = { k: "what" } | { k: "edit"; r: LiveSeen; adding?: boolean };
 
 export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt; open: ScoreOpen | null; results: LiveSeen[]; onClose: () => void; act: ScoreActions }) {
   const entries = useMemo(() => entriesOf(sc), [sc]);
   const first: Step = { k: "what", seg: nextSegment(sc, results)?.id ?? sc.shapes.segments[0]?.id ?? null, who: null };
   const [trail, setTrail] = useState<Step[]>([first]);
   const [opened, setOpened] = useState<ScoreOpen | null>(null);
+  const [lastVoted, setLastVoted] = useState<string | null>(null);
   // A new open starts its own trail: the first question, or the edited result's screen.
   if (open !== opened) {
     setOpened(open);
@@ -356,7 +387,8 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
       await act.takeBack(isMine.id);
       return;
     }
-    await act.add({ entry: key, moment, ...body, ...(mine ? { replaces: mine.id } : {}) });
+    // Another won too (Round 2g): beside yours, never in its place.
+    await act.add({ entry: key, moment, ...body, ...(mine && !(open?.k === "edit" && open.adding) ? { replaces: mine.id } : {}) });
   };
 
   let body: React.ReactNode = null;
@@ -366,8 +398,12 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
 
   if (step.k === "what") {
     const seg = sc.shapes.segments.find((s) => s.id === step.seg) ?? null;
-    const list = (seg ? seg.entries : []).filter((e) => !step.who || takesOne(e));
-    const anyTime = sc.shapes.anyTime.filter((e) => !step.who || takesOne(e));
+    // The segment's moments, then the likeliest any-time ones as tiles up to four; the rest a short row (Round 2f).
+    const segList = (seg ? seg.entries : []).filter((e) => !step.who || takesOne(e));
+    const allAny = sc.shapes.anyTime.filter((e) => !step.who || takesOne(e));
+    const likely = allAny.filter((e) => !sc.labels[e.key] || e.type !== "one" || !/out|left|quit|evacuat|remov|depart/i.test(e.label));
+    const list = [...segList, ...likely.slice(0, Math.max(0, 4 - segList.length))];
+    const anyTime = allAny.filter((e) => !list.includes(e));
     const tap = async (e: Entry) => {
       const who = step.who;
       if (e.type === "lands" || e.type === "tally") return void (await act.add({ entry: e.key, moment: e.moments[0] }).then((id) => id && close()));
@@ -411,11 +447,11 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
           </div>
         )}
         <div className="grid grid-cols-2 gap-2" data-score-tiles>
-          {[...(step.who ? [...sc.shapes.segments.flatMap((s) => s.entries.filter(takesOne))] : list)].map((e) => (
-            <button key={e.key} type="button" data-tile={e.key} onClick={() => void tap(e)} className="nd-press flex min-h-[86px] flex-col items-start gap-1.5 rounded-[6px] bg-secondary p-3 text-left">
-              <Mini type={e.type} />
+          {[...(step.who ? [...sc.shapes.segments.flatMap((s) => s.entries.filter(takesOne))] : list)].map((e, i) => (
+            <button key={e.key} type="button" data-tile={e.key} data-hot={!step.who && i === 0 ? "1" : undefined} onClick={() => void tap(e)} className={`nd-press flex min-h-[86px] flex-col items-start gap-1.5 rounded-[6px] p-3 text-left ${!step.who && i === 0 ? "bg-foreground text-background" : "bg-secondary"}`}>
+              <Mini type={e.type} on={!step.who && i === 0} />
               <b className="type-caption text-[16px] leading-tight">{e.type === "group" ? `${sc.words.group ? cap(sc.words.group) : "Group"} won` : e.label}</b>
-              <small className="text-[12px] text-muted-foreground">{step.who ? (e.type === "whom" ? "on whom ›" : e.type === "amount" ? "how much ›" : e.type === "member" ? "which one ›" : "saves now") : `${ASKS[e.type]}${e.type === "group" ? ` ${sc.words.group ?? "group"}` : e.type === "exactly" ? ` ${e.count}` : ""} ›`}</small>
+              <small className={`text-[12px] ${!step.who && i === 0 ? "opacity-70" : "text-muted-foreground"}`}>{step.who ? (e.type === "whom" ? "on whom ›" : e.type === "amount" ? "how much ›" : e.type === "member" ? "which one ›" : "saves now") : `${ASKS[e.type]}${e.type === "group" ? ` ${sc.words.group ?? "group"}` : e.type === "exactly" ? ` ${e.count}` : ""} ›`}</small>
             </button>
           ))}
         </div>
@@ -442,7 +478,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
         {names.map((n) => (
           <button key={n} type="button" data-face={n} onClick={() => onPick(n)} className="nd-press flex flex-col items-center gap-1">
             <CastFace name={n} sc={sc} size={names.length <= 4 ? 96 : names.length <= 9 ? 76 : 62} mark={mark(n) ?? (badge(n) ? <b className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-chyron px-1 text-[11px] font-extrabold text-chyron-foreground">{badge(n)}</b> : null)} />
-            <span className="w-full truncate text-center text-[13px] font-semibold">{n}</span>
+            <span className="w-full truncate text-center text-[14px] font-semibold">{firstOf(sc, n)}</span>
           </button>
         ))}
       </div>
@@ -485,10 +521,37 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
         );
       } else if (e.type === "votes") {
         const counts = (n: string) => tonight(e.key).find((r) => r.mine && r.result!.votes != null && r.result!.people[0] === n);
+        const total = tonight(e.key).filter((r) => r.mine && r.result!.votes != null).reduce((t, r) => t + r.result!.votes!, 0);
+        // Who skipped it, by tonight's results you can see ("Savu and Dina won Immunity, so they skipped Tribal").
+        const rule = (e.who.except ?? []).find((x): x is { groupWonAt: string } => typeof x === "object" && "groupWonAt" in x);
+        const skipSeg = rule ? sc.shapes.segments.find((s) => s.id === rule.groupWonAt) : null;
+        const skipped = rule ? [...new Set(results.filter((r) => r.result?.group && !r.covered && r.verdict !== "contradicts" && r.result.segment === rule.groupWonAt).map((r) => r.result!.group!))] : [];
+        const one = [...new Set(names.map((n) => sc.cast.find((c) => c.name === n)?.group).filter(Boolean))];
         title = "Whose name?";
-        sub = "tap a face each time a vote is read";
-        body = <div className="flex flex-col gap-3">{why(because)}{grid(names, (n) => { const m = counts(n); void act.add({ entry: e.key, people: [n], votes: (m?.result?.votes ?? 0) + 1, ...(m ? { replaces: m.id } : {}) }); }, () => null, (n) => { const v = counts(n)?.result?.votes; return v ? String(v) : null; })}</div>;
-        foot = <button type="button" data-next-out onClick={() => go({ k: "out", key: e.key })} className="nd-press h-12 w-full rounded-[6px] bg-foreground text-[15px] font-bold text-background">Next: who&apos;s out</button>;
+        sub = `tap a face each time a vote is read${one.length === 1 ? ` · ${one[0]}` : ""}`;
+        const vote = async (n: string, by: 1 | -1) => {
+          const m = counts(n);
+          const k = (m?.result?.votes ?? 0) + by;
+          if (k <= 0) return m ? act.takeBack(m.id) : undefined;
+          await act.add({ entry: e.key, people: [n], votes: k, ...(m ? { replaces: m.id } : {}) });
+        };
+        body = (
+          <div className="flex flex-col gap-3">
+            {why(skipped.length && skipSeg ? `${skipped.join(" and ")} won ${shortSeg(skipSeg.name)}, so they skipped ${thumbSeg(found.seg?.name ?? e.label)}` : because)}
+            {grid(names, (n) => { setLastVoted(n); void vote(n, 1); }, () => null, (n) => { const v = counts(n)?.result?.votes; return v ? String(v) : null; })}
+          </div>
+        );
+        foot = (
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <button type="button" data-undo-vote disabled={!lastVoted} onClick={() => { if (lastVoted) void vote(lastVoted, -1); setLastVoted(null); }} className="flex h-12 items-center gap-2 rounded-[6px] bg-secondary px-4 text-[15px] font-bold disabled:opacity-40">
+              <Undo2 className="size-4" aria-hidden />
+              Undo last tap
+            </button>
+            <button type="button" data-next-out onClick={() => go({ k: "out", key: e.key })} className="nd-press h-12 rounded-[6px] bg-chyron text-[15px] font-bold text-chyron-foreground">
+              Next: who&apos;s out{total ? ` · ${total}` : ""}
+            </button>
+          </div>
+        );
       } else if (e.type === "any" || e.type === "count" || e.type === "tallyWho") {
         body = <div className="flex flex-col gap-3">{why(because)}{grid(withAnswers(names, list), (n) => { const m = list.find((r) => r.mine && r.result!.people.includes(n)); void (m && e.type === "any" ? act.takeBack(m.id) : act.add({ entry: e.key, moment, people: [n] })); }, (n) => markFor(list, n))}</div>;
         foot = (
@@ -515,8 +578,9 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
       const mine = list.find((r) => r.mine);
       const { names } = whoCan(sc, e.who, results);
       const most = Object.entries(voted).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const theirs = list.find((r) => !r.mine);
       title = "Who's out?";
-      sub = segName;
+      sub = theirs ? `${theirs.names[0]} put in ${firstOf(sc, theirs.result!.people[0])} at ${runtimeText(theirs.at)}` : segName;
       body = grid(withAnswers([...(most ? [most] : []), ...names.filter((n) => n !== most)], list), async (n) => { await one(e.key, "", { out: true, people: [n] }, list.find((r) => r.mine && r.result!.people.includes(n)), mine); close(); }, (n) => markFor(list, n), (n) => (voted[n] ? String(voted[n]) : null));
       foot = friendFoot;
     } else if (step.k === "whom") {

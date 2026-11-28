@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Crown, Eye, Flame, Grid3x3, Laugh, Pause, Play, Radio, Tv, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { Crown, Eye, Flame, Grid3x3, Laugh, Pause, Play, Radio, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   BEAT_MS,
@@ -65,7 +65,7 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { openBingo } from "./bingo";
-import { ResultFeed, ScoreItSheet, Thumb, type ScoreActions, type ScoreOpen } from "./live-view";
+import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
 
@@ -327,6 +327,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
   const [readLines, setReadLines] = useState(0);
+  // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
+  const [landed, setLanded] = useState<string | null>(null);
+  const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
   const [watchers, setWatchers] = useState<{ list: Watcher[]; at: number }>({ list: [], at: 0 });
   const running = phase === "on" && clock.since !== null;
@@ -847,7 +850,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
       try {
         const r = await scoreApi.add(seasonId, couchId, n, { ...body, at: clockAt(clockRef.current, wallClock()), mode });
         await refresh();
-        toast(r.agreed ? "Scored · the same as the couch's" : "Scored · the couch's draft until research", { undo: () => void scoreAct.takeBack(r.id) });
+        // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
+        if (body.votes != null) return r.id;
+        if (landedTimer.current) clearTimeout(landedTimer.current);
+        setLanded(r.id);
+        landedTimer.current = setTimeout(() => setLanded(null), 6000);
         return r.id;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -933,15 +940,16 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
       {/* The top (Round 2b): the episode and one word for the clock you're on, the clock as a chip you fix, and pause. */}
-      <header className="grid grid-cols-[40px_1fr_auto_44px] items-center gap-2.5 px-4 pt-2.5">
-        <button type="button" aria-label="Close" onClick={close} className="grid size-10 place-items-center rounded-[6px] hover:bg-card">
+      <header className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2.5 px-4 pt-2.5">
+        <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0">
-          <b className="type-caption block truncate text-[17px]">
-            {label} · Episode {n}
+          <b className="type-caption block truncate text-[19px]" title={label}>
+            Episode {n}
           </b>
-          <small data-watch-top className={`block truncate text-xs font-bold ${ad || paused ? "text-muted-foreground" : mode === "live" || together ? "text-live" : "text-good"}`}>
+          <small data-watch-top className="flex items-center gap-1.5 truncate text-[13px] text-muted-foreground">
+            <i className={`size-2 flex-none rounded-full ${ad || paused || counting ? "bg-muted-foreground" : mode === "live" || together ? "bg-live" : "bg-good"}`} aria-hidden />
             {stateWord}
             {together && withLine ? <span className="font-medium text-muted-foreground"> · {withLine}</span> : null}
             {held && (
@@ -959,16 +967,16 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
           {...(counting ? { "data-watch-countdown": Math.ceil((clock.since! - now) / 1000) } : {})}
           onClick={() => setSheet("time")}
           aria-label={`Your clock, ${runtimeText(pos)}. Set the time`}
-          className={`type-num h-10 rounded-[6px] bg-card px-3 text-[21px] tabular-nums ${counting ? "text-chyron" : paused || ad ? "opacity-45" : ""}`}
+          className={`type-num h-11 px-1 text-[34px] leading-none tabular-nums ${counting ? "text-chyron" : paused || ad ? "opacity-45" : ""}`}
         >
           {counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
         {mode === "live" && !together ? (
-          <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-[6px] ${ad ? "bg-chyron text-chyron-foreground" : "bg-card"}`}>
+          <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-full ${ad ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-border"}`}>
             {ad ? <Play className="size-5" aria-hidden /> : <Tv className="size-5" aria-hidden />}
           </button>
         ) : (
-          <button type="button" data-watch-pause onClick={pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[6px] bg-card disabled:opacity-50">
+          <button type="button" data-watch-pause onClick={pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
         )}
@@ -979,7 +987,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
         <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
         <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: pct(pos) }} />
         {shown.map((r) => (
-          <span key={r.id} data-pin className={`absolute top-1 h-[9px] w-[3px] -ml-px rounded-[1px] ${r.covered ? "bg-muted-foreground/60" : r.mine ? "bg-chyron" : "bg-foreground"}`} style={{ left: pct(r.at) }} />
+          <span key={r.id} data-pin className={`absolute top-[4.5px] -ml-1 size-2 rounded-full ${r.covered ? "bg-background outline-[1.5px] -outline-offset-[1.5px] outline-muted-foreground" : r.mine ? "bg-foreground" : "bg-muted-foreground"}`} style={{ left: pct(r.at) }} />
         ))}
         <span className="absolute top-0 h-[17px] w-[3px] -ml-px rounded-sm bg-chyron" style={{ left: pct(pos) }} />
       </div>
@@ -1029,6 +1037,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
           <ResultFeed
             results={shown}
             sc={sc}
+            fresh={landed}
+            onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
             onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
             onReveal={(r) => void reveal([r])}
             onRevealAll={(rs) => void reveal(rs)}
@@ -1063,7 +1073,34 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
       </div>
 
       {/* At the thumb (Round 2b): the room, and Score it naming the next moment. */}
-      <Thumb sc={sc} results={shown} unread={sheet === "room" ? 0 : unread} opensAt={phase === "on" && sc ? null : null} onRoom={openRoom} onScore={() => setScoreOpen({ k: "what" })} />
+      {sc && landed && shown.find((r) => r.id === landed)?.result && (
+        <div data-landed className="mx-4 mt-2 flex items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[15.5px]">
+              {(() => {
+                const x = shown.find((r) => r.id === landed)!.result!;
+                const w = whatOf(x, sc);
+                return x.group ? `${w.who} ${w.what}` : w.who;
+              })()}
+            </b>
+            <small className="block truncate text-[12.5px] text-plate-muted">Couch draft · research confirms by noon</small>
+          </span>
+          <button
+            type="button"
+            data-landed-undo
+            onClick={() => {
+              const id = landed;
+              setLanded(null);
+              void scoreAct.takeBack(id);
+            }}
+            className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"
+          >
+            <Undo2 className="size-4" aria-hidden />
+            Undo
+          </button>
+        </div>
+      )}
+      <Thumb sc={sc} results={shown} unread={sheet === "room" ? 0 : unread} opensAt={null} onRoom={openRoom} onScore={() => setScoreOpen({ k: "what" })} />
 
       {sc && <ScoreItSheet sc={sc} open={scoreOpen} results={shown} onClose={() => setScoreOpen(null)} act={scoreAct} />}
 
