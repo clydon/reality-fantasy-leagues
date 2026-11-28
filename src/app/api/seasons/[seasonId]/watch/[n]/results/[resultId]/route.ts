@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { apiRoute } from "@/lib/server/api-route";
+import { requireAuth } from "@/lib/server/auth-helpers";
+import { HttpError } from "@/lib/server/db";
+import { confirmLiveResult, markLiveResult, takeBackLiveResult } from "@/lib/server/live-results-write";
+
+// One scored result on episode n (docs/PLAN-community-scoring.md; live-results-write.ts), on a couch (`?couch=`):
+//   POST    { action: 'confirm', at, mode? }   confirm it (a side of a split, or a friend's you saw too): it counts now
+//   POST    { action: 'reveal' | 'hide' }       open it (it reached you covered), or hide it for yourself alone
+//   DELETE                                      take yours back
+type Params = { params: Promise<{ seasonId: string; n: string; resultId: string }> };
+
+export const POST = apiRoute(async (req, { params }: Params) => {
+  const { seasonId, n, resultId } = await params;
+  const user = await requireAuth(req);
+  const couch = new URL(req.url).searchParams.get("couch");
+  const body = (await req.json().catch(() => ({}))) as { action?: unknown; at?: unknown; mode?: unknown };
+  if (body.action === "confirm") return NextResponse.json(await confirmLiveResult(user, seasonId, couch, n, resultId, body));
+  if (body.action === "reveal" || body.action === "hide") return NextResponse.json(await markLiveResult(user, seasonId, couch, n, resultId, body.action));
+  throw new HttpError(400, "action must be confirm, reveal or hide");
+});
+
+export const DELETE = apiRoute(async (req, { params }: Params) => {
+  const { seasonId, n, resultId } = await params;
+  const user = await requireAuth(req);
+  return NextResponse.json(await takeBackLiveResult(user, seasonId, new URL(req.url).searchParams.get("couch"), n, resultId));
+});

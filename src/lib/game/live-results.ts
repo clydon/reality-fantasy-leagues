@@ -10,8 +10,9 @@ import { LATE_MS } from "./watch-along";
 // out (an elimination's method). Everyone who adds the same one agrees with it (no doubling), and it belongs at the latest
 // moment any of them gave (B1: never before it happened). A result in a `slot` has one answer: the segment's winner, who went
 // home, the nominees as a set. Two different answers in one slot are a split, and the most recently confirmed counts (B1b, with
-// approach B: adding your own confirms it, as does tapping a side). It reaches each person once their own clock is 30 s past its
-// moment (their own at once), covered until they tap it, never once they've hidden it. Once research's results for the episode
+// approach B: adding your own confirms it, as does tapping a side). Each tap reaches a person once their own clock is 30 s past
+// its moment (their own, and one made in their together session, at once), and someone else's result reaches them once its
+// latest tap has; covered until they tap it, never once they've hidden it. Once research's results for the episode
 // are in, a result they contradict stops counting and never reaches anyone who hasn't seen it; one they agree with reaches later
 // viewers as research's (the user, 2026-11-28). The draft standings are the engine's own scoring of a copy of the league with
 // the counting results added as facts (applyDecision, computeScores): never written into a league, never a final score.
@@ -131,11 +132,20 @@ export interface Viewer {
   userId: string;
   /** Where their clock is, ms into the episode. */
   at: number;
-  /** Watching together: what the others add reaches them at once (watch-along.ts). */
-  together?: boolean;
+  /**
+   * Watching together: who's in their session now and when it began (ms since 1970). What those people add in it reaches them at
+   * once, on the one clock, as their reactions do (watch-along.ts SAID_TOGETHER); anyone else's still 30 s after.
+   */
+  together?: { people: Set<string>; since: number } | null;
   /** The results they've opened, and the ones they've hidden. */
   revealed: Set<string>;
   hidden: Set<string>;
+}
+
+/** How long after its moment a tap reaches this viewer: at once if it's theirs or made in their together session, else LATE_MS. */
+export function tapDelay(t: LiveTap, viewer: Pick<Viewer, "userId" | "together">): number {
+  const together = viewer.together && viewer.together.people.has(t.userId) && t.confirmedAt >= viewer.together.since;
+  return t.userId === viewer.userId || together ? 0 : LATE_MS;
 }
 
 export interface Seen {
@@ -155,31 +165,44 @@ export interface Seen {
 }
 
 /**
- * What reaches a viewer now: their own through their clock, the couch's once their clock is 30 s past its moment (together, at
- * once); never one they've hidden, nor one research contradicts that they hadn't seen (a later viewer gets research's version).
- * `seenBefore`: the ids they'd already been sent (a contradicted one they saw live stays, marked, so it can be corrected).
+ * What reaches a viewer now. Each tap reaches them once their clock is past its moment and its delay (tapDelay); someone else's
+ * result once its latest tap has (B1: never before its moment), and theirs from their own tap, with what of the couch's has
+ * reached them (someone agreeing ahead of their clock never takes theirs away, nor shows early). Never one they've hidden, nor
+ * one research contradicts that they hadn't seen (a later viewer gets research's version). `seenBefore`: the ids they'd already
+ * been sent (a contradicted one they saw live stays, marked, so it can be corrected). Splits and the answer that counts are among
+ * what has reached them: an answer still ahead of their clock is no side yet (it would tell them early that someone disagrees),
+ * and one research proved wrong never counts.
  */
 export function reaching(results: LiveResult[], viewer: Viewer, research: ResearchFact[] | null, answered: Set<string>, seenBefore: Set<string> = new Set()): Seen[] {
-  const counts = counting(results);
-  const split = splits(results);
-  const out: Seen[] = [];
-  for (const r of results.filter(standing)) {
-    if (viewer.hidden.has(r.id)) continue;
-    const mine = live(r).some((t) => t.userId === viewer.userId);
-    const at = momentOf(r);
-    if (at > viewer.at - (mine || viewer.together ? 0 : LATE_MS)) continue;
-    const verdict = verdictOf(r, research, answered);
-    if (verdict === "contradicts" && !seenBefore.has(r.id)) continue;
-    const covered = !mine && !viewer.revealed.has(r.id);
-    const sides = r.slot ? split.get(r.slot) : undefined;
-    out.push({
-      id: r.id, at, by: [...new Set(live(r).map((t) => t.userId))], covered, mine, verdict,
-      counts: counts.has(r.id) && verdict !== "contradicts",
-      ...(covered ? {} : { result: { entry: r.entry, kind: r.kind, moment: r.moment, method: r.method ?? null, people: r.people, segment: r.segment, units: r.units ?? null } }),
-      ...(sides ? { split: sides.filter((id) => id !== r.id) } : {}),
-    });
+  const verdicts = new Map(results.map((r) => [r.id, verdictOf(r, research, answered)]));
+  const known = (t: LiveTap) => t.at + tapDelay(t, viewer) <= viewer.at;
+  const reached: LiveResult[] = [];
+  for (const r of results) {
+    if (!standing(r) || viewer.hidden.has(r.id)) continue;
+    const taps = live(r);
+    const mine = taps.some((t) => t.userId === viewer.userId && known(t));
+    // Someone else's waits for its latest tap (B1), unless they've opened it already: then someone agreeing later can't spoil
+    // anything, and it stays (at the taps that have reached them).
+    if (!mine && !(viewer.revealed.has(r.id) ? taps.some(known) : taps.every(known))) continue;
+    if (verdicts.get(r.id) === "contradicts" && !seenBefore.has(r.id)) continue;
+    // As it stands for them: only the taps that have reached them (all of them, unless it's theirs).
+    reached.push({ ...r, taps: taps.filter(known) });
   }
-  return out.sort((a, b) => a.at - b.at);
+  const counts = counting(reached.filter((r) => verdicts.get(r.id) !== "contradicts"));
+  const split = splits(reached);
+  return reached
+    .map((r): Seen => {
+      const mine = r.taps.some((t) => t.userId === viewer.userId);
+      const covered = !mine && !viewer.revealed.has(r.id);
+      const sides = r.slot ? split.get(r.slot) : undefined;
+      return {
+        id: r.id, at: momentOf(r), by: [...new Set(live(r).map((t) => t.userId))], covered, mine, verdict: verdicts.get(r.id)!,
+        counts: counts.has(r.id),
+        ...(covered ? {} : { result: { entry: r.entry, kind: r.kind, moment: r.moment, method: r.method ?? null, people: r.people, segment: r.segment, units: r.units ?? null } }),
+        ...(sides ? { split: sides.filter((id) => id !== r.id) } : {}),
+      };
+    })
+    .sort((a, b) => a.at - b.at);
 }
 
 /* ---- The draft standings ---- */

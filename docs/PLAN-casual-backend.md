@@ -188,7 +188,7 @@ broadcast time is read already (every sport's `at`, ESPN's wallclock) and src/li
 set (a synced clock runs on in real time from a play's moment, never a running game clock), with A15's windows, locks and
 stamps. Added for Round 2m's sync: `momentAtClock` (a typed period and game clock names the last play it reached) and
 `momentAtHalf` (baseball: a half-inning's first pitch). Left: A15's live calls themselves (BACKLOG 179, its own plan first);
-3.7's segment and time wait for PLAN-community-scoring.md.
+3.7's segment and time: built in PLAN-community-scoring.md's slice 1 (2026-11-28).
 
 ## Phase 3: the builds
 
@@ -232,7 +232,8 @@ members' teams meet; a friend's team plays and they've called it; a day of sever
 once a season), each dismissible (a dismissals table, per person and suggestion, so it never nags). The detection moves from
 C1-C4's features (rivalry.ts, calls.ts, lap.tsx's victory lap, season-call). A migration.
 
-**3.7 Community scoring: a live draft score while you watch** (the brief's Part B, as the user put it on 2026-11-27: "the ability
+**3.7 Community scoring: a live draft score while you watch** (slice 1, the engine and server, built 2026-11-28 on
+`casual-backend`: PLAN-community-scoring.md; slice 2 next; the screens wait for the designs) (the brief's Part B, as the user put it on 2026-11-27: "the ability
 for a score to be tracked live on reality and competition shows"). Plan it in its own page first (PLAN-community-scoring.md) with
 the brief's B1-B4. What the user described, and what it needs:
 - **A draft, never the final.** Research's results stay the final say (PLAN-results-settle.md's clock: the bot's answer, then

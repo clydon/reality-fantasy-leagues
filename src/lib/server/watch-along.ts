@@ -21,6 +21,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
 import { EVERYTHING, seenThrough, sharesSql } from "./guard";
+import { liveResultsRead, liveResultsVersion, type LiveSeen } from "./live-results";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -133,6 +134,12 @@ export interface WatchRead {
   now: Watcher[];
   /** With `together`: your together session's version, and the session when it's moved on from `sv` (step 13 part 3). */
   together?: { version: number | null; state: Together | null };
+  /**
+   * With `rv` (the version of them it has; empty: none yet): community scoring's results that reach you now (live-results.ts),
+   * the couch's and yours, covered until opened; null while `rv` still holds. `rv`: their version now, to send back.
+   */
+  results?: LiveSeen[] | null;
+  rv?: string;
 }
 
 /** Someone on the couch watching along right now, for the hub's On now (any of the couch's shows). */
@@ -258,6 +265,20 @@ async function couchOf(user: SessionUser, couchId: string | null): Promise<{ id:
   return { id: couchId, others: rows[0].n > 1, member: role !== "viewer" };
 }
 
+/**
+ * May this person score episode n live on this couch (community scoring, live-results-write.ts): the same checks as saying
+ * something (it's aired, it's theirs to watch), with the couch said to and how much of the episode has aired (ms).
+ */
+export async function watchAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number }> {
+  const n = episodeNumber(nIn);
+  const ctx = await context(user, seasonId, couchId, now, true);
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  if (!may.ok) throw new HttpError(may.status, may.error);
+  const aired = airedFor(ctx.schedule, n, now);
+  if (may.status === "soon" || aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
+  return { n, couch: ctx.couch, aired };
+}
+
 /** Who else on the couch is watching along right now (on the season, or one episode of it), as this viewer may be told. */
 async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?: number): Promise<Watcher[]> {
   if (!ctx.couch || !ctx.others || !ctx.member) return [];
@@ -337,7 +358,7 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown },
+  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -373,7 +394,8 @@ export async function watchRead(
     now: await others,
     ...(together ? { together: await together } : {}),
   };
-  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null };
+  const scoring = typeof q.rv === "string";
+  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "" } : {}) };
 
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
@@ -382,7 +404,7 @@ export async function watchRead(
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
         OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
-  const [{ rows }, pins, left] = await Promise.all([
+  const [{ rows }, pins, left, results] = await Promise.all([
     pool.query(
       `SELECT * FROM (
          SELECT r.id, r.runtime_ms, r.user_id, COALESCE(u.username, u.name) AS name, r.kind, r.text, r.gif, r.created_at
@@ -407,6 +429,9 @@ export async function watchRead(
           .then((r) => r.rows.map((x) => x.runtime_ms as number).reverse())
       : Promise.resolve(null),
     q.open ? couchCount(seasonId, n, ctx, user.id) : Promise.resolve(null),
+    // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
+    // session's at once), or nothing new while the version it has holds.
+    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null }, q.rv as string) : Promise.resolve(null),
   ]);
   return {
     ...base,
@@ -415,7 +440,14 @@ export async function watchRead(
     pins,
     count: left?.count ?? null,
     people: left?.people ?? null,
+    ...(results ?? {}),
   };
+}
+
+/** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has. */
+async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: { at: number; session: string | null }, had: string): Promise<{ results: LiveSeen[] | null; rv: string }> {
+  const rv = await liveResultsVersion(userId, seasonId, n, couch, view);
+  return { rv, results: rv === had ? null : await liveResultsRead(userId, seasonId, n, couch, view) };
 }
 
 /** Say something at a moment of an episode you're watching along: a comment, a quick reaction or a GIF. */

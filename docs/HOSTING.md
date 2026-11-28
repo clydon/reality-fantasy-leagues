@@ -116,7 +116,7 @@ measured; measure from Neon's usage a week after a change):
 | New design, Backstage › Results while a One tap runs (`/backstage/ways`) | 4 s, only while one runs | ~1 KB |
 | New design, an episode page while the bot adds a show change (`/api/seasons/[id]/show-changes/[n]`) | 4 s, only while it's added (~1-3 min) | under 1 KB |
 | New design, Make it a game while our bot asks (`/api/seasons/[id]/make?poll=1`) | 3 s, only while the bot asks (~2-4 min, once per show set up) | under 200 bytes (a version: one small row); the page reads the whole review (~10-20 KB) only when it moves |
-| New design, a watch along while its clock runs (`/api/seasons/[id]/watch/[n]?at=&since=&beat=1`) | 5 s, only while its clock runs and the tab is in front (not paused, not in an ad break, not before you start) | under 1 KB when nobody said anything new (a few small queries: your mark, the couch, the reactions since the runtime it has, through 30 s behind your clock, and since step 13 part 2 who else is on it now, a few rows by the heartbeats' index; its heartbeat is written only every 15 s or so, a small UPDATE); ~200 bytes a new comment, more for a GIF's link, ~150 bytes a person on it |
+| New design, a watch along while its clock runs (`/api/seasons/[id]/watch/[n]?at=&since=&beat=1`) | 5 s, only while its clock runs and the tab is in front (not paused, not in an ad break, not before you start) | under 1 KB when nobody said anything new (a few small queries: your mark, the couch, the reactions since the runtime it has, through 30 s behind your clock, and since step 13 part 2 who else is on it now, a few rows by the heartbeats' index; its heartbeat is written only every 15 s or so, a small UPDATE); ~200 bytes a new comment, more for a GIF's link, ~150 bytes a person on it; with `rv` (community scoring, once a screen asks: none does yet), one row of a few dozen bytes more (the results' version), and the results only when it moves (see Community scoring below) |
 | New design, a paused watch along's beat (`POST /api/seasons/[id]/watch/[n]/session` `{ beat }`, step 13 part 2) | 20 s, only while it's paused or in an ad break and in front, and for ten minutes at most after it stopped | a small UPDATE (the heartbeat) and who's on it now: under 1 KB |
 | New design, a together watch along's look (`GET /api/seasons/[id]/watch/[n]/together?plan=&v=&beat=1`; while its clock runs, the reactions read above with `together=&sv=` instead, step 13 part 3) | 3 s while you're in one and it's in front (the running read's 5 s becomes 3 s together); 30 s once it's sat stopped and unchanged ten minutes; nothing after an hour (until a tap or coming back to the tab) | a few bytes (its version) while nothing has moved: one small row by its key, and the heartbeat written every 15 s or so; ~1-2 KB when it has (who's in it, its clock, its last change, who else is on the episode) |
 | New design, the open draft room (`/api/seasons/[id]/draft?v=`) | 4 s while a turn-based draft is live; 15 s while a draft waits to start or people lock in a blind draft; not once it's done | ~1-2 KB (a hash check per game, a few small reads: your seat, queue and mark); the answer is 16 characters when nothing changed, else the draft (~10-20 KB) |
@@ -633,6 +633,19 @@ sweeps the table and nothing runs on a schedule. Who else is on it now comes bac
 the heartbeat), with Tonight's card (when the show opens) and from `/api/couches/[id]/now`, the hub's On now: read when the hub opens
 (and when you come back to it after 30 s), never polled, under 1 KB (the last minute's heartbeats on the couch, and each show's header).
 Not backed up: a session is a clock and a heartbeat, true for a minute.
+
+**Community scoring (casual backend 3.7, slice 1: PLAN-community-scoring.md)** adds no poll of its own, and nothing yet: watch
+along's read carries the couch's draft results only when its poll asks (`rv`, the version it has), and no screen asks until
+slice 3. When one does, each 5 s read adds one query returning a row of a few dozen bytes (the results' version: the taps that
+have reached you on your clock, the latest change, your marks, research's results for the episode), and the results only when
+that version moves: four small queries more (the couch's results with their taps, your marks, research's results, and the events
+research answers, kept 30 s a season and only their ids, never the ~30 KB rulebook), ~150 bytes a covered result and ~350 an
+open one. Scoring something is one transaction (a lock per couch and episode, a few small reads, an insert and an upsert; the
+season's rulebook blocks kept 30 s a season), at most 12 in ten seconds and 400 an episode, a person. A result is ~270 bytes
+with its index (`live_results`, migration 0457), ~200 a person who added it (`live_result_taps`) and ~130 a person who opened or
+hid it (`live_result_marks`): a couch of four scoring 30 results an episode of five weekly shows is about 2 MB a year. No push,
+nothing on a schedule. Backed up with the couch's games (`backup-leagues.js`): a draft is replaced by research's, but whose
+drafts research agreed with is what a scorer's trust would be earned from later.
 
 **Watching together (new design, step 13 part 3)** adds one poll, only while someone is in a together watch along with it open and in
 front. A planned night's watch along is one session for everyone in it (`watch_sessions` with `plan_id`, migration 0133: four small

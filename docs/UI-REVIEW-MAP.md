@@ -29,6 +29,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | How it plays (words) | The game in sentences | `src/lib/game/game-spec/describe.js`, `src/lib/game/game-words/` |
 | Join and catch up | Joining late, own-pace catch-up | `src/new/couch/join-game.tsx`, `src/new/show/pace-plate.tsx` |
 | Notifications | The one line a push says | `src/lib/server/push-events.ts` |
+| Watch along (Start watching's live view) | The episode as it plays: reactions, who's on, together; community scoring's Score it, its covered results and the draft standings (PLAN-community-scoring.md slice 3) | `src/new/show/watch-along.tsx`; its read `src/lib/server/watch-along.ts` (watchRead) |
 
 ## By kind of engine change
 
@@ -41,7 +42,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | **Pace, locks or spoilers** (who sees what when, own pace, live only) | The progress control; the reveal; Tonight's night at your mark (rows for whoever hasn't watched); every drill sheet; notifications' words | by hand; `tests/dst.test.js` for times |
 | **Who sees others' moves** (privacy, secret roles, lock-time reveals) | Tonight's everyone rows and news line; the game page's table; the episode and matchup sheets; waivers' everyone's moves | by hand |
 | **Spans and stages** (a game over some episodes, a game in stages) | Tonight's length words and its groups (one-episode first, then soonest to end); the Games tab's grouping and archive; the game page's stages | by hand |
-| **Results kept outside a game's state** (bingo, calls, trivia, answers) | Last time's Bingo and trivia expander (the moments that hit, who got bingo; each question, its answer, who got it right); the episode page; the reveal | by hand |
+| **Results kept outside a game's state** (bingo, calls, trivia, answers, community scoring's drafts) | Last time's Bingo and trivia expander (the moments that hit, who got bingo; each question, its answer, who got it right); the episode page; the reveal; the watch along's Score it, covered results and draft standings | by hand; `scripts/dev-test/check-community-scoring.js` for what reaches whom |
 | **A sport's capability** | The sport's own parts (sports keep their own components); the same rows above where a sport's game reaches them | by hand; the sport's checks |
 
 ## Tonight's row, by main block

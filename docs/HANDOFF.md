@@ -144,7 +144,13 @@ Newest first. The plan or archive section named holds the detail.
   (`entryShapes`, formats/rulebook-entry.js: who can answer named by tonight's results in the show's words, never "at risk"),
   the sports marker (`momentAtClock`, `momentAtHalf`), and Big Brother's rulebook as a library draft (its review fixes in
   BACKLOG 275). Plan: PLAN-casual-backend.md 2.8. A pick that puts people on the line builds only the moment it names (the
-  user's call; no league moved). Left: A15's live calls (179), 3.7 (its own plan).
+  user's call; no league moved). Left: A15's live calls (179).
+- **Community scoring, slice 1** (casual backend 3.7, PLAN-community-scoring.md; 2026-11-28, on `casual-backend`, not pushed):
+  the rules (src/lib/game/live-results.ts), the tables (migration 0457, applied locally), the read inside watch along (only when
+  its poll sends `rv`; null while their version holds) and the writes (`/api/seasons/[id]/watch/[n]/results`). Checks:
+  tests/live-results.test.js, scripts/dev-test/check-community-scoring.js (31), check-backup-restore.js, compare-totals (no
+  league moved). Next: slice 2 (votes vote by vote, a group's win, who then on whom, a team's member, research-only results in
+  the feed); the screens wait for the designs (BACKLOG 278).
 - **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
   app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's
   lengths, in two approaches (A calm, B motion). Story: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9. Papers:

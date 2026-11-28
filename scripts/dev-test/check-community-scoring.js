@@ -1,0 +1,196 @@
+// Dev-only check for community scoring, slice 1 (docs/PLAN-community-scoring.md; src/lib/game/live-results.ts,
+// src/lib/server/live-results.ts and live-results-write.ts; migration 0457), against the dev server, on new-fixture.js's couch
+// ("ZT Survivor 51": alex, riley, jordan and sam; results through Episode 5; sam on 3), with its season's rulebook made
+// (db/rulebooks.js ensureSeasonRulebook) and Episode 6 moved on air, started ten minutes ago. Through the API:
+//   - alex scores the Immunity winner at 5:00; riley scores the same at 5:20: one result (agreed), at 5:20 (B1);
+//   - what reaches whom: riley's own at once; jordan only 30 s past it (5:49.999 nothing, 5:50 it), covered (no moment, no
+//     names of who won it), and opened with a tap;
+//   - the poll's version (`rv`): the same version answers results null (nothing new), his clock reaching a tap moves it, and a
+//     poll that doesn't ask (today's watch along) gets no results at all;
+//   - two answers: jordan scores someone else for the same slot: a split, jordan's counting (the most recent); alex confirms his,
+//     and his counts again (B1b);
+//   - Hide it for me (gone from jordan's alone), taking yours back (the result stands while riley's stands);
+//   - agreeing whoever shares: jordan, watching privately, scores who sat out; riley's same is the same result, which alex sees
+//     with riley's tap alone, and jordan with both;
+//   - the refusals: sam (behind, on 3) on Episode 6 (403), Episode 5 (its results are in: 409), a moment that hasn't aired (409),
+//     something the show doesn't score (400), two people for one winner (400), a name not in the cast (400);
+//   - research's results in for Episode 6 (made-up accepted results: jordan's pick won Immunity and fire-making): riley's drafts
+//     reach her marked contradicted and not counting; her fire-making, sent to jordan covered and never opened, never reaches
+//     him again; jordan's own Immunity agrees; scoring Episode 6 is refused (409).
+// Puts everything back: the results scored here, the made-up results and Episode 6's air time.
+//
+//   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
+//
+// Needs the local database (refuses another), the dev server running this checkout, and migration 0457 applied (npm run migrate).
+require("dotenv").config({ path: ".env.local", quiet: true });
+const { Pool } = require("pg");
+const { api } = require("./browser");
+const fixture = require("./new-fixture");
+const { ensureSeasonRulebook, seasonRulebook } = require("../../db/rulebooks.js");
+const { entryShapes } = require("../../src/lib/game/formats/rulebook-entry.js");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-community-scoring runs against a local database only");
+let failures = 0;
+const check = (ok, what, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"} ${what}${ok ? "" : `  ${detail}`}`);
+  if (!ok) failures++;
+};
+const MIN = 60_000;
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  const fx = await fixture.up(pool);
+  const sid = fx.seasonId;
+  const couch = fx.couchId;
+  const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  const decisionIds = [];
+  try {
+    await ensureSeasonRulebook(pool, sid);
+    const book = await seasonRulebook(pool, sid);
+    const shapes = entryShapes(book.blocks);
+    const immunity = shapes.segments.flatMap((s) => s.entries).find((e) => e.key === "immunityChallenge");
+    check(!!immunity && immunity.moments.length > 0, "the season's rulebook has Score it's Immunity entry", JSON.stringify(immunity));
+    const won = immunity.moments[0];
+    const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name LIMIT 2", [sid]);
+    const [A, B] = cast.map((c) => c.name);
+    // Episode 6 on air, started ten minutes ago (weekly from the premiere: its sixth airing).
+    await pool.query(
+      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '10 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '10 minutes')::time WHERE id = $1`,
+      [sid]
+    );
+    const as = {};
+    for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
+    const add = (who, body, n = 6) => as[who].call("POST", `/api/seasons/${sid}/watch/${n}/results?couch=${couch}`, body);
+    const act = (who, id, body) => as[who].call("POST", `/api/seasons/${sid}/watch/6/results/${id}?couch=${couch}`, body);
+    const readV = async (who, at, rv) => {
+      const r = await as[who].call("GET", `/api/seasons/${sid}/watch/6?couch=${couch}&at=${at}&rv=${encodeURIComponent(rv)}`);
+      return r.status === 200 ? { results: r.body.results, rv: r.body.rv } : { status: r.status, body: r.body };
+    };
+    const read = async (who, at) => {
+      const v = await readV(who, at, "");
+      return v.status ? v : v.results;
+    };
+    const score = { entry: "immunityChallenge", moment: won, mode: "stream" };
+
+    // ---------- adding, and agreeing ----------
+    let r = await add("alex", { ...score, people: [A], at: 5 * MIN });
+    check(r.status === 200 && !!r.body.id && r.body.agreed === false, "alex scores the Immunity winner at 5:00", JSON.stringify(r.body));
+    const first = r.body.id;
+    r = await add("riley", { ...score, people: [A], at: 5 * MIN + 20_000 });
+    check(r.status === 200 && r.body.id === first && r.body.agreed === true, "riley scores the same at 5:20: one result, agreed", JSON.stringify(r.body));
+
+    // ---------- what reaches whom ----------
+    let seen = await read("riley", 6 * MIN);
+    const mine = Array.isArray(seen) && seen.find((s) => s.id === first);
+    check(!!mine && mine.mine && !mine.covered && mine.at === 5 * MIN + 20_000 && mine.result.people[0] === A, "riley's own reaches her at once, at the later moment (5:20)", JSON.stringify(seen));
+    seen = await read("jordan", 5 * MIN + 49_999);
+    check(Array.isArray(seen) && !seen.some((s) => s.id === first), "jordan at 5:49.999: nothing yet (30 s past its moment)", JSON.stringify(seen));
+    seen = await read("jordan", 5 * MIN + 50_000);
+    const covered = Array.isArray(seen) && seen.find((s) => s.id === first);
+    check(!!covered && covered.covered && !covered.result && covered.names.length === 2, "jordan at 5:50: it reaches him covered (its time and who added it, nothing else)", JSON.stringify(covered));
+    // The poll's version: nothing new while it holds; a tap reaching him on his clock moves it.
+    const v1 = await readV("jordan", 5 * MIN + 49_999, "");
+    const v2 = await readV("jordan", 5 * MIN + 49_999, v1.rv);
+    check(!!v1.rv && v2.results === null && v2.rv === v1.rv, "the same version again: results null, nothing new", JSON.stringify([v1, v2]));
+    const v3 = await readV("jordan", 5 * MIN + 50_000, v1.rv);
+    check(v3.rv !== v1.rv && Array.isArray(v3.results) && v3.results.some((s) => s.id === first), "his clock reaches it: the version moves, and it comes", JSON.stringify(v3));
+    const plain = await as.jordan.call("GET", `/api/seasons/${sid}/watch/6?couch=${couch}&at=${6 * MIN}`);
+    check(plain.status === 200 && !("results" in plain.body) && !("rv" in plain.body), "a poll that doesn't ask (today's watch along): no results", JSON.stringify(Object.keys(plain.body)));
+    r = await act("jordan", first, { action: "reveal" });
+    const v4 = await readV("jordan", 5 * MIN + 50_000, v3.rv);
+    check(v4.rv !== v3.rv && v4.results?.find((s) => s.id === first)?.covered === false, "opening it moves the version too", JSON.stringify(v4));
+    seen = await read("jordan", 6 * MIN);
+    check(r.status === 200 && seen.find((s) => s.id === first)?.result?.people?.[0] === A, "a tap opens it", JSON.stringify(seen));
+
+    // ---------- two answers ----------
+    r = await add("jordan", { ...score, people: [B], at: 5 * MIN + 40_000 });
+    const other = r.body.id;
+    check(r.status === 200 && other !== first, "jordan scores someone else for the same winner: a second answer", JSON.stringify(r.body));
+    seen = await read("alex", 7 * MIN);
+    const sideA = seen.find((s) => s.id === first);
+    const sideB = seen.find((s) => s.id === other);
+    check(!!sideA && !!sideB && sideA.split?.includes(other) && sideB.counts && !sideA.counts, "a split: both shown, jordan's counting (the most recently confirmed)", JSON.stringify(seen));
+    r = await act("alex", first, { action: "confirm", at: 6 * MIN });
+    seen = await read("alex", 7 * MIN);
+    check(r.status === 200 && seen.find((s) => s.id === first)?.counts && !seen.find((s) => s.id === other)?.counts, "alex confirms his: it counts again (B1b)", JSON.stringify(seen));
+
+    // ---------- hide, take back ----------
+    await act("jordan", first, { action: "hide" });
+    seen = await read("jordan", 7 * MIN);
+    const riley = await read("riley", 7 * MIN);
+    check(!seen.some((s) => s.id === first) && riley.some((s) => s.id === first), "Hide it for me: gone from jordan's, still riley's", JSON.stringify(seen));
+    r = await as.alex.call("DELETE", `/api/seasons/${sid}/watch/6/results/${first}?couch=${couch}`);
+    seen = await read("riley", 7 * MIN);
+    check(r.status === 200 && seen.some((s) => s.id === first), "alex takes his back: it stands while riley's does", JSON.stringify(r.body));
+    r = await as.alex.call("DELETE", `/api/seasons/${sid}/watch/6/results/${first}?couch=${couch}`);
+    check(r.status === 404, "taking back one that isn't yours (any more): 404", JSON.stringify(r.body));
+
+    // ---------- agreeing whoever shares ----------
+    const jordanId = fx.users.jordan;
+    await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [jordanId, sid]);
+    try {
+      const sat = { entry: "satOut", moment: "satOut", people: [A], mode: "stream" };
+      r = await add("jordan", { ...sat, at: 7 * MIN + 10_000 });
+      const sit = r.body.id;
+      r = await add("riley", { ...sat, at: 7 * MIN + 15_000 });
+      check(r.status === 200 && r.body.id === sit && r.body.agreed === true, "jordan watches privately; riley's same 'sat out' is his result, agreed", JSON.stringify(r.body));
+      seen = await read("alex", 8 * MIN);
+      const toAlex = seen.find((s) => s.id === sit);
+      check(!!toAlex && toAlex.names.length === 1 && toAlex.at === 7 * MIN + 15_000, "alex sees it with riley's tap alone (jordan's isn't shared)", JSON.stringify(toAlex));
+      seen = await read("jordan", 8 * MIN);
+      check(seen.find((s) => s.id === sit)?.names.length === 2, "jordan sees both taps", JSON.stringify(seen.find((s) => s.id === sit)));
+    } finally {
+      await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [jordanId, sid]);
+    }
+
+    // ---------- refusals ----------
+    r = await add("sam", { ...score, people: [A], at: MIN });
+    check(r.status === 403, "sam (behind, on 3) on Episode 6: 403", JSON.stringify(r.body));
+    r = await add("alex", { ...score, people: [A], at: MIN }, 5);
+    check(r.status === 409 && /results are in/.test(r.body.error), "Episode 5 (its results are in): 409", JSON.stringify(r.body));
+    r = await add("alex", { ...score, people: [A], at: 20 * MIN });
+    check(r.status === 409 && /hasn't aired/.test(r.body.error), "a moment that hasn't aired (20:00, ten minutes in): 409", JSON.stringify(r.body));
+    r = await add("alex", { entry: "nothingLikeIt", people: [A], at: MIN });
+    check(r.status === 400, "something the show doesn't score: 400", JSON.stringify(r.body));
+    r = await add("alex", { ...score, people: [A, B], at: MIN });
+    check(r.status === 400 && /one person/.test(r.body.error), "two people for one winner: 400", JSON.stringify(r.body));
+    r = await add("alex", { ...score, people: ["Nobody Example"], at: MIN });
+    check(r.status === 400 && /cast/.test(r.body.error), "a name not in the cast: 400", JSON.stringify(r.body));
+
+    // ---------- research's results in ----------
+    // riley scores fire-making too (7:00), which jordan is sent covered and never opens.
+    r = await add("riley", { entry: "fireMaking", moment: "fireMakingWon", people: [A], at: 7 * MIN, mode: "stream" });
+    const fire = r.body.id;
+    seen = await read("jordan", 8 * MIN);
+    check(r.status === 200 && seen.find((s) => s.id === fire)?.covered, "riley scores fire-making; it reaches jordan covered", JSON.stringify(r.body));
+    // Research's made-up results: jordan's pick won Immunity, and fire-making too.
+    const eventOf = (moment) => (book.aliases && book.aliases.events && book.aliases.events[moment]) || moment;
+    for (const moment of [won, "fireMakingWon"]) {
+      const { rows: ins } = await pool.query(
+        `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
+         VALUES ($1, 6, false, 'event', $2, '', $3, 'accepted', now()) RETURNING id`,
+        [sid, B, eventOf(moment)]
+      );
+      decisionIds.push(ins[0].id);
+    }
+    seen = await read("riley", 8 * MIN);
+    const theirs = seen.find((s) => s.id === first);
+    check(!!theirs && theirs.verdict === "contradicts" && !theirs.counts && seen.find((s) => s.id === fire)?.verdict === "contradicts", "research says jordan's pick won: riley's drafts reach her marked contradicted, not counting", JSON.stringify(seen));
+    seen = await read("jordan", 8 * MIN);
+    check(!seen.some((s) => s.id === fire), "jordan never gets riley's fire-making (sent covered, never opened, then proved wrong)", JSON.stringify(seen));
+    check(seen.find((s) => s.id === other)?.verdict === "agrees", "jordan's own Immunity agrees with research's", JSON.stringify(seen));
+    r = await add("riley", { ...score, people: [B], at: 7 * MIN });
+    check(r.status === 409 && /results are in/.test(r.body.error), "scoring Episode 6 once its results are in: 409", JSON.stringify(r.body));
+  } finally {
+    if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
+    await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+    if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+    await pool.end();
+  }
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exitCode = failures ? 1 : 0;
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

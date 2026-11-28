@@ -730,12 +730,24 @@ pick on your honour (ep.lateSet), every play's broadcast time. **Big Brother's r
 so its review should make these fixes, each seen right in one of the runs: the Power of Veto Competition is everyone's, not
 only the nominees'; the Veto Meeting's pickedBy is the Power of Veto Competition; the eviction takes part `atRisk` (so it
 asks only whoever's still nominated); the Nomination Ceremony's 3 holds only in the Blockbuster phase (leave picks out, or
-model the phases as the first run did). Left: A15's live calls (179, its own plan), 3.7's segment and time
-(PLAN-community-scoring.md).
+model the phases as the first run did). Left: A15's live calls (179, its own plan). A result's segment and time are 3.7's,
+built in PLAN-community-scoring.md's slice 1 (2026-11-28).
 **For the UI build:** Score it reads `entryShapes`; once a Big Brother season exists, review its moments at 390 on the desk's
 rulebook and points, the reveal and the person sheet. **Decided** (the user, 2026-11-28): a pick that puts people on the line
 builds only the moment it names, Picked (-0.5, danger); no league moved (compare-totals, production's 2026-11-21 backup and
 local).
+
+**278. Community scoring's screens** (PLAN-community-scoring.md slice 3; casual backend 3.7). Slice 1, the engine and server, is
+built (2026-11-28, branch `casual-backend`): watch along's read carries the couch's draft results when its poll sends `rv`, and
+no screen asks yet. Build them as Rounds 2l and 2n drew them (approach B, the mock casual-r2g/scoreb.part.js and react.part.js),
+then review each at 390 on a real Survivor episode (docs/UI-REVIEW-MAP.md: results kept outside a game's state; pace, locks and
+spoilers): Start watching's Score it (each entry from `entryShapes`), the feed's covered results and a tap to open, a split line
+and which side counts, Hide it for me, changing or taking yours back, and a refusal's words (not aired yet, its results are in,
+slow down); the game cards' draft standings, marked Draft (`draftStandings`, served with these screens in the shape the cards
+need); a draft research proved wrong, corrected in front of whoever saw it, and one it agreed with shown as research's; the reveal
+and the episode page where a night's draft and its final differ. The screens keep what has reached you until the read says it's
+gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the
+designs' approval]
 
 ### Research and the desk
 

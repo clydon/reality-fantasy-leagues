@@ -5,8 +5,8 @@
 // read: step 4); settings and notification prefs; rulebooks (the season's, with a show change and a suggested fix, a
 // league's own copy, a library starting point) and a line in the desk's history (step 6b part 2). Also the foreign
 // key cycles (the group's favourite league, a league's ruleset, a season's and a league's rulebook); and an answer the
-// couch gave for one of its own moments (step 6b part 3) and one league outside the group that a cast
-// change points at, so a --group backup has a reference to settle.
+// couch gave for one of its own moments (step 6b part 3), a draft result the couch scored live (community scoring, 0457), and
+// one league outside the group that a cast change points at, so a --group backup has a reference to settle.
 //
 //   node scripts/dev-test/backup-fixture.js up      create (or refresh) it, print the group id
 //   node scripts/dev-test/backup-fixture.js down    remove every row it made
@@ -205,6 +205,14 @@ async function up(pool) {
        ($1, 1, 120500, $4, NULL, 'fire', NULL, NULL)`,
     [season, ann, couch, me]
   );
+  // Community scoring (0457): ann's draft of Episode 1's Immunity winner, scored to the couch, the tester agreeing with it
+  // live, and the tester having opened it.
+  const live = (await one(
+    `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, people) VALUES ($1, 1, $2, 'immunityChallenge', 'event', 'individualImmunity', '{"Castaway 0"}') RETURNING id`,
+    [season, couch]
+  )).id;
+  await pool.query(`INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, 1800000, 'stream'), ($1, $3, 1810000, 'live')`, [live, ann, me]);
+  await pool.query(`INSERT INTO live_result_marks (result_id, user_id, revealed_at) VALUES ($1, $2, now())`, [live, me]);
 
   console.log(`[zt] backup fixture up: group ${groupId}, ${leagues.length} linked leagues + zt-outside, every backed-up table filled`);
   return { groupId, leagues };

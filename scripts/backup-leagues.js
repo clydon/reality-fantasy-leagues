@@ -27,6 +27,12 @@ const path = require("path");
 const { Pool } = require("pg");
 const C = require("./backup-common");
 
+// Community scoring's draft results (0457, casual backend 3.7) the group's: its couches' on its seasons' episodes, and its
+// people's on their own (no couch: whoever added it).
+const LIVE_RESULTS_IN = `season_id = ANY($S::uuid[]) AND (couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
+      OR (couch_id IS NULL AND id IN (SELECT result_id FROM live_result_taps
+        WHERE user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))))`;
+
 // Season-level rows hang off the leagues' seasons; in --group mode only those. A league names its season by
 // show slug and season number in its state (settings.showId, settings.wikiSeason).
 const GROUP_SLICES = {
@@ -119,6 +125,10 @@ const GROUP_SLICES = {
   // said watching on their own (no couch: only theirs).
   watch_reactions: `season_id = ANY($S::uuid[]) AND (couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
       OR (couch_id IS NULL AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))))`,
+  // Community scoring (0457): the group's draft results (LIVE_RESULTS_IN), who added each, and who opened or hid each.
+  live_results: LIVE_RESULTS_IN,
+  live_result_taps: `result_id IN (SELECT id FROM live_results WHERE ${LIVE_RESULTS_IN})`,
+  live_result_marks: `result_id IN (SELECT id FROM live_results WHERE ${LIVE_RESULTS_IN})`,
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))

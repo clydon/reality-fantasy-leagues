@@ -50,7 +50,9 @@ test("what reaches each person: their own at once, the couch's 30 s after its mo
   const ids = (seen) => seen.map((s) => s.id);
   assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN + 29_000), null, new Set())), [], "the couch's waits 30 s");
   assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN + 30_000), null, new Set())), ["t"]);
-  assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN, { together: true }), null, new Set())), ["t"], "watching together: at once");
+  assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN, { together: { people: new Set(["bo"]), since: 0 } }), null, new Set())), ["t"], "watching together: at once");
+  assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN, { together: { people: new Set(["cy"]), since: 0 } }), null, new Set())), [], "someone not in your session still waits 30 s");
+  assert.deepEqual(ids(L.reaching([mine, theirs], viewer(10 * MIN, { together: { people: new Set(["bo"]), since: 5 } }), null, new Set())), [], "scored before the session began: 30 s");
   const seen = L.reaching([mine, theirs], viewer(21 * MIN), null, new Set());
   assert.deepEqual(ids(seen), ["t", "m"], "yours at its moment, in episode order");
   // A friend's arrives covered: its time and who, nothing else (not even the moment).
@@ -59,6 +61,32 @@ test("what reaches each person: their own at once, the couch's 30 s after its mo
   const opened = L.reaching([theirs], viewer(21 * MIN, { revealed: new Set(["t"]) }), null, new Set())[0];
   assert.deepEqual([opened.covered, opened.result.moment], [false, "rewardWon"]);
   assert.deepEqual(L.reaching([theirs], viewer(21 * MIN, { hidden: new Set(["t"]) }), null, new Set()), [], "Hide it for me");
+});
+
+test("yours stays yours: someone agreeing ahead of your clock never takes it away, nor shows early", () => {
+  const savu = result("s", { people: ["Savu Example"], taps: [tap("ann", 5 * MIN, 1), tap("bo", 5 * MIN + 20_000, 2)] });
+  const viewer = (at) => ({ userId: "ann", at, revealed: new Set(), hidden: new Set() });
+  const at = (v) => L.reaching([savu], v, null, new Set()).map((s) => [s.at, s.by]);
+  assert.deepEqual(at(viewer(5 * MIN - 1)), [], "before your own tap: nothing (you went back)");
+  assert.deepEqual(at(viewer(5 * MIN + 5_000)), [[5 * MIN, ["ann"]]], "yours at your moment; Bo's agreeing is still ahead of you");
+  assert.deepEqual(at(viewer(5 * MIN + 50_000)), [[5 * MIN + 20_000, ["ann", "bo"]]], "Bo's has reached you: at the later moment, both");
+  // Someone else's waits for its latest tap (B1), whoever tapped first.
+  const cy = { userId: "cy", at: 5 * MIN + 30_000, revealed: new Set(), hidden: new Set() };
+  assert.deepEqual(L.reaching([savu], cy, null, new Set()), [], "Cy, 5:30: Bo's tap at 5:20 hasn't reached her");
+  assert.deepEqual(L.reaching([savu], { ...cy, at: 5 * MIN + 50_000 }, null, new Set()).map((s) => s.at), [5 * MIN + 20_000]);
+  // One Cy had opened when Ann's alone was in: Bo agreeing later never takes it away from her.
+  const opened = { ...cy, at: 5 * MIN + 40_000, revealed: new Set(["s"]) };
+  assert.deepEqual(L.reaching([savu], opened, null, new Set(["s"])).map((s) => [s.at, s.by]), [[5 * MIN, ["ann"]]]);
+});
+
+test("a split only among what's reached you: an answer still ahead of your clock is no side yet; one you hid is none", () => {
+  const eric = result("e", { slot: "immunity:won", people: ["Eric Example"], taps: [tap("bo", 20 * MIN, 100)] });
+  const jelly = result("j", { slot: "immunity:won", people: ["Jelly Example"], taps: [tap("cy", 20 * MIN + 40_000, 300)] });
+  const viewer = (at, o = {}) => ({ userId: "ann", at, revealed: new Set(), hidden: new Set(), ...o });
+  const sides = (seen) => seen.map((s) => [s.id, s.counts, s.split]);
+  assert.deepEqual(sides(L.reaching([eric, jelly], viewer(20 * MIN + 61_000), null, new Set())), [["e", true, undefined]], "Jelly's reaches you 9 s from now: Eric's alone, counting");
+  assert.deepEqual(sides(L.reaching([eric, jelly], viewer(20 * MIN + 70_000), null, new Set())), [["e", false, ["j"]], ["j", true, ["e"]]], "now both, and Jelly's (confirmed later) counts");
+  assert.deepEqual(sides(L.reaching([eric, jelly], viewer(20 * MIN + 70_000, { hidden: new Set(["j"]) }), null, new Set())), [["e", true, undefined]], "Hide Jelly's for me: Eric's counts for you");
 });
 
 test("research's results judge a draft one: agreeing reaches later viewers as research's; contradicted never reaches anyone who hadn't seen it", () => {
@@ -76,6 +104,10 @@ test("research's results judge a draft one: agreeing reaches later viewers as re
   assert.deepEqual(L.reaching([eric], later, wrong, answered), [], "a later viewer never gets a draft research proved wrong");
   const sawIt = L.reaching([eric], later, wrong, answered, new Set(["e"]))[0];
   assert.deepEqual([sawIt.verdict, sawIt.counts], ["contradicts", false], "someone who saw it live keeps it, marked, and it stops counting");
+  // A split research settled: the side it proved wrong, though confirmed last, never counts; the other side does.
+  const jelly = result("j", { slot: "immunity:won", people: ["Jelly Example"], taps: [tap("cy", 20 * MIN, 0)] });
+  const settled = L.reaching([eric, jelly], later, wrong, answered, new Set(["e", "j"]));
+  assert.deepEqual(settled.map((s) => [s.id, s.verdict, s.counts]), [["e", "contradicts", false], ["j", "agrees", true]]);
 });
 
 // A Survivor league of two, each owning castaways and starting two of them (an active roster).

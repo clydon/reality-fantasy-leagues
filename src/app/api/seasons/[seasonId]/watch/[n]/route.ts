@@ -11,6 +11,8 @@ import { sayAt, watchRead } from "@/lib/server/watch-along";
 //         runs, with `beat`: the poll is your watch along's heartbeat (step 13 part 2), and every answer says who else is on it now.
 //         Watching together (step 13 part 3), `together=<session>&sv=<version>`: the poll carries the session's version (and the
 //         session when it's moved on), and what its people said in it comes through your clock, without the 30 s wait.
+//         Community scoring (live-results.ts), `rv=<version>` (empty: none yet): the results that reach you and their version
+//         `rv`, or `results: null` while the version you sent holds. Without `rv`, no results.
 //   POST  { at, kind: 'text' | 'gif' | 'fire' | 'laugh' | 'eye' | 'crown', text?, gif? }: say something at that moment
 // 403 for an episode past your next one; 409 for one with no air time, or saying something before it's aired.
 type Params = { params: Promise<{ seasonId: string; n: string }> };
@@ -19,7 +21,7 @@ export const GET = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n } = await params;
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
-  return NextResponse.json(await watchRead(user, seasonId, q.get("couch"), n, { at: q.get("at"), since: q.get("since"), open: q.get("open") === "1", beat: q.get("beat") === "1", together: q.get("together"), sv: q.get("sv") }, !!gifsFor(req)));
+  return NextResponse.json(await watchRead(user, seasonId, q.get("couch"), n, { at: q.get("at"), since: q.get("since"), open: q.get("open") === "1", beat: q.get("beat") === "1", together: q.get("together"), sv: q.get("sv"), rv: q.get("rv") }, !!gifsFor(req)));
 });
 
 export const POST = apiRoute(async (req, { params }: Params) => {
