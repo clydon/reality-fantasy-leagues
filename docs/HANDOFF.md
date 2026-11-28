@@ -139,6 +139,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Casual first's backend, BACKLOG 275** (2026-11-28, branch `casual-backend` off `casual-r1`, 3 commits, not pushed):
+  Score it's engine gaps as opt-in rulebook refinements (picks, replaced, oneMember, onWhom, who, pickedBy), its answer types
+  (`entryShapes`, formats/rulebook-entry.js: who can answer named by tonight's results in the show's words, never "at risk"),
+  the sports marker (`momentAtClock`, `momentAtHalf`), and Big Brother's rulebook as a library draft (its review fixes in
+  BACKLOG 275). Plan: PLAN-casual-backend.md 2.8. Left: A15's live calls (179), 3.7 (its own plan). **Waits on the user:**
+  whether a pick that puts people on the line builds only the moment it names.
 - **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
   app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's
   lengths, in two approaches (A calm, B motion). Story: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9. Papers:
