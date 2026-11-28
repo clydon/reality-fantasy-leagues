@@ -760,7 +760,11 @@ src/lib/server/live-games.ts: your own copy of each league through the episode b
 can count added, ranked by game-view.ts tableOf), the move, then bars, then numbers, and each line's points for you in your first
 game. **3c built 2026-11-28:** each game's own picture (the Weekly Lineup's matchup, ranked by tonight's lineups; Outlast's
 teams, still in and out; the Survival Pool's picks with streaks), the table narrowed to who's around you with VS on the one
-compared (tap anyone), folding. Left: Bingo's card (no Bingo game on the test couch to build it against); Round 2n's reactions line and Round 2k's ways in after the
+compared (tap anyone), folding. **3d built 2026-11-28 (Rounds 2n and 2k, on the user's "continue here with 2n and 2k"):** the
+line above the thumb (the couch's latest at its moment), one-tap reactions after your result, the room (results as dividers); the
+start sheet (what locks when you start, from /api/seasons/[id]/watch/[n]/locks; Start; Join someone ahead; Set where you are),
+the countdown before airtime, and your night at the end. Left: Bingo's card (no Bingo game on the test couch to build it against);
+Tonight's Start watching card and Your games tonight (Round 2k's n-tonight, Tonight's own screen); Round 2n's reactions line and Round 2k's ways in after the
 user's review of them; Left the game as one chip (the mock's) where a show has several ways out; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are
 scripts/dev-test/story-live-view.js. The screens keep what has reached you until the read says it's
 gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the

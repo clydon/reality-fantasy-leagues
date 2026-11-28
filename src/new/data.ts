@@ -116,7 +116,8 @@ export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
 export type { LiveSeen } from "@/lib/server/live-results";
-export type { LiveGames } from "@/lib/server/live-games";
+export type { LiveGames, LiveLock } from "@/lib/server/live-games";
+import type { LiveLock } from "@/lib/server/live-games";
 export type { GifHit } from "@/lib/server/gifs";
 export type { Gif, ReactKind, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 export type { Profile } from "@/lib/server/profile";
@@ -2107,6 +2108,8 @@ export const watchApi = {
 /** Community scoring's Score it (docs/PLAN-community-scoring.md): its shapes for an episode, and the couch's draft results. */
 export const scoreApi = {
   shapes: (seasonId: string, couchId: string | null, episode: number) => get<ScoreIt>(seasonUrl(seasonId, `/watch/${episode}/score-it`, couchQuery(couchId))),
+  /** What locks when you start the episode: each of your games with a move for it, and what you've set (Round 2k). */
+  locks: (seasonId: string, couchId: string | null, episode: number) => get<{ locks: LiveLock[] }>(seasonUrl(seasonId, `/watch/${episode}/locks`, couchQuery(couchId))),
   add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
     post<{ id: string; agreed: boolean }>(seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   /** Confirm a side of a split, open a covered one, or hide one for yourself. */

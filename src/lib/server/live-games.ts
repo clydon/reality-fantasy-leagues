@@ -204,3 +204,38 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   });
   return { games, yours };
 }
+
+/** What locks when you start an episode (Round 2k's start sheet): each of your couch games on the season with a move for it, and what you've set. */
+export interface LiveLock {
+  leagueId: string;
+  name: string;
+  /** The castaways you've set (a lineup's starters, a pool's pick), empty when you haven't. */
+  set: string[];
+}
+
+export async function liveLocks(userId: string, seasonId: string, n: number, couchId: string | null): Promise<LiveLock[]> {
+  if (!couchId) return [];
+  const { rows: leagues } = await pool.query<{ id: string; name: string; player_id: string }>(
+    `SELECT l.id, l.name, m.player_id
+       FROM leagues l ${LEAGUE_SEASON_JOIN}
+       JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
+      WHERE ss.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND COALESCE(l.state->'settings'->>'archivedAt', '') = ''
+      ORDER BY l.created_at`,
+    [seasonId, couchId, userId]
+  );
+  if (!leagues.length) return [];
+  const states = await statesOf(leagues.map((l) => l.id));
+  const out: LiveLock[] = [];
+  for (const l of leagues) {
+    const view = StateLogic.GhostLogic.viewFor(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), l.player_id, n - 1);
+    const pieces = StateLogic.piecesOf(view);
+    const ep = (view.episodes ?? []).find((e) => e.number === n) ?? null;
+    const nameOf = (id: string) => view.castaways.find((c) => c.id === id)?.name ?? "";
+    if (pieces.hasActiveRoster) out.push({ leagueId: l.id, name: l.name, set: ep ? StateLogic.ActiveRosterLogic.lineupFor(view, ep.id, l.player_id).map(nameOf).filter(Boolean) : [] });
+    else if (pieces.hasWeeklyPicks) {
+      const pick = ep ? StateLogic.pickEmPickFor(view, ep.id, l.player_id) : null;
+      out.push({ leagueId: l.id, name: l.name, set: pick ? [nameOf(pick.castawayId)].filter(Boolean) : [] });
+    }
+  }
+  return out;
+}

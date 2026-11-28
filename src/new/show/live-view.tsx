@@ -255,14 +255,14 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
 export function Thumb({ sc, results, unread, opensAt, onRoom, onScore }: { sc: ScoreIt | null; results: LiveSeen[]; unread: number; opensAt: string | null; onRoom: () => void; onScore: () => void }) {
   const next = sc ? nextSegment(sc, results) : null;
   return (
-    <div className={`grid gap-2.5 px-4 pt-3 ${sc ? "grid-cols-[56px_1fr]" : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
-      <button type="button" data-room onClick={onRoom} aria-label="Reactions" className={`nd-press relative grid h-14 place-items-center rounded-[10px] bg-card ${sc ? "" : "grid-flow-col gap-2.5"}`}>
+    <div className={`grid gap-2.5 px-4 pt-3 ${sc || opensAt ? "grid-cols-[56px_1fr]" : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+      <button type="button" data-room onClick={onRoom} aria-label="Reactions" className={`nd-press relative grid h-14 place-items-center rounded-[10px] bg-card ${sc || opensAt ? "" : "grid-flow-col gap-2.5"}`}>
         <MessageCircle className="size-[22px]" aria-hidden />
-        {!sc && <span className="type-caption text-[20px]">React</span>}
+        {!sc && !opensAt && <span className="type-caption text-[20px]">React</span>}
         {unread > 0 && <i className="absolute right-1.5 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1 text-[11px] font-extrabold not-italic text-background">{unread}</i>}
       </button>
-      {sc && (
-        <button type="button" data-score-it onClick={onScore} disabled={!!opensAt} className="nd-press flex h-14 items-center justify-between rounded-[10px] bg-chyron px-4 text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
+      {(sc || opensAt) && (
+        <button type="button" data-score-it onClick={onScore} disabled={!!opensAt || !sc} className="nd-press flex h-14 items-center justify-between rounded-[10px] bg-chyron px-4 text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
           <span className="type-caption text-[22px]">Score it</span>
           <small className="text-[13px] font-semibold">{opensAt ? `opens at ${opensAt}` : next ? `next: ${thumbSeg(next.name)}` : "what happened?"}</small>
         </button>

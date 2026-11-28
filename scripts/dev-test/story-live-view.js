@@ -61,6 +61,8 @@ const MIN = 60_000;
     const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
     await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 2, at: 25 * MIN + 15_000, replaces: v1 });
     await add("jordan", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN });
+    // Riley says something at 27:00 (the line above the thumb, Round 2n).
+    await as.riley.call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at: 27 * MIN, kind: "text", text: "zt: Savu all the way" });
 
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
     closers.push(b.close);
@@ -84,10 +86,11 @@ const MIN = 60_000;
     };
     await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=6`, { waitUntil: "load" });
     await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
-    await pg.locator('[data-start="stream"]').click();
+    await pg.waitForTimeout(1500);
+    await shot("start");
+    // Already watching? Set where you are (Round 2k): 28:00 on his clock, then paused, so every still is the same moment.
+    await pg.locator('[data-start="set"]').click();
     await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
-    // 28:00 on his clock, then paused, so every still is the same moment.
-    await pg.locator('[data-watch-nudge="time"]').first().click();
     await sheet().locator("[data-watch-time]").fill("28:00");
     await sheet().getByRole("button", { name: "Set" }).click();
     await pg.waitForTimeout(800);
@@ -139,6 +142,9 @@ const MIN = 60_000;
     // The board moves, then its bars and numbers (about 1.5 s).
     await pg.waitForTimeout(1600);
     await shot("landed");
+    // Then the line is one-tap reactions to it (Round 2n).
+    await pg.locator("[data-quick]").waitFor({ timeout: 6000 });
+    await shot("quick");
     await pg.locator('[data-result][data-mine="1"] button').first().click();
     await pg.waitForTimeout(700);
     await shot("tap-yours");
@@ -175,6 +181,17 @@ const MIN = 60_000;
     check((await clockOf()) === before - 10, `-10s from the clock sheet (${before} to ${await clockOf()})`);
     await sheet().locator('[data-watch-nudge="end"]').click();
     check(await pg.locator("[data-watch-end]").waitFor({ timeout: 5000 }).then(() => true, () => false), "End the episode: the end");
+    await shot("end");
+    // Before it airs (Round 2k): Episode 6 at five minutes from now; Start counts down with you.
+    await pool.query(
+      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) + interval '5 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) + interval '5 minutes')::time WHERE id = $1`,
+      [sid]
+    );
+    await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=6`, { waitUntil: "load" });
+    await pg.locator('[data-start="soon"]').waitFor({ timeout: 30_000 });
+    await pg.locator('[data-start="soon"]').click();
+    check(await pg.locator("[data-watch-early]").waitFor({ timeout: 5000 }).then(() => true, () => false), "before it airs: the countdown");
+    await shot("early");
     if (fails) process.exitCode = 1;
     const over = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (over > 1) console.log(`WIDE: ${over}px wider than the screen`);
