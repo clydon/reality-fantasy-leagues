@@ -1,6 +1,6 @@
 // The strip settling (src/new/show/strip.tsx; the design round's step 3, the user's B3): a move made through the strip turns it
-// from due (yellow) to "All set for Ep N" with its one-off settle moment, and the behind question (step-through.tsx: one episode at a
-// time, the user's pick A of 2026-11-17) asks on a show you're behind on, and its Not yet holds on a second phone (kept on the server). On the zt_nd couch: riley has one Survival Pool pick due (alex's and jordan's lead with a
+// from due (yellow) to "All set for Ep N" with its one-off settle moment; on a show you're behind on, Tonight leads with Round 2k's
+// Start card instead (Catch up; Watched some already? Show results). On the zt_nd couch: riley has one Survival Pool pick due (alex's and jordan's lead with a
 // replacement, which opens the waivers screen); sam is two behind with results in.
 // Needs: the app on :3000 (npm run dev). Brings the couch up and takes it down (new-fixture.js); zt_nd rows only, never a real
 // account. Run: node scripts/dev-test/check-strip-settle.js [--out=.ui-atlas/stories/step3-tonight/settle] [--keep]
@@ -29,7 +29,7 @@ const check = (ok, what, extra = "") => {
     await p.waitForTimeout(2000);
     const u = await p.evaluate(() => [...document.querySelectorAll("a")].map((a) => a.href).find((h) => /\/show\/[^/]+\/tonight/.test(h)));
     await p.goto(u);
-    await p.locator("[data-progress]").first().waitFor({ timeout: 45000 });
+    await p.locator("[data-progress], [data-start-card]").first().waitFor({ timeout: 45000 });
     await p.waitForTimeout(1500);
   };
   // Riley: one pick due; make it through the strip and watch it settle.
@@ -67,36 +67,20 @@ const check = (ok, what, extra = "") => {
   } finally {
     await a.close();
   }
-  // Sam: two behind, results in: the behind question on the control's line, Yes in yellow (the pick waits on the reveal).
+  // Sam: two behind, results in. Since Round 2k Tonight leads with the Start card (start-card.tsx): Catch up in yellow, and Watched
+  // some already? Show results opening the one-at-a-time guard on its picker (check-step-through.js walks it).
   const s = await open({ user: "zt_nd_sam", pass: PASS, motion: "reduce" });
   try {
     await tonightOf(s.page);
     const p = s.page;
-    check((await p.locator("[data-ask-line]").count()) === 1, "sam's control asks about the next one: Seen Ep 4?", await p.locator("[data-progress]").innerText());
-    const yes = p.locator("[data-ask-yes]");
-    check((await yes.getAttribute("class"))?.includes("bg-chyron") === true, "Yes holds the yellow (the pick waits on the reveal)");
-    await p.screenshot({ path: path.join(OUT, "sam-asks.jpg"), type: "jpeg", quality: 82 });
-    // The answer shows at once and saves behind it: reload once the save has answered, or the reload's read can beat the write (a
-    // cold dev route takes over a second; BACKLOG 111 was this race, the save itself sound).
-    const saved = p.waitForResponse((r) => /\/api\/me\/follows\//.test(r.url()) && r.request().method() === "PUT", { timeout: 30000 });
-    await p.locator("[data-ask-later]").click();
-    check((await saved).ok(), "Not yet is saved");
-    await p.waitForTimeout(500);
-    check((await p.locator("[data-ask-line]").count()) === 0 && /Catching up/.test(await p.locator("[data-progress]").innerText()), "Not yet: catching up, no question");
-    await p.reload();
-    await p.locator("[data-progress]").first().waitFor({ timeout: 45000 });
-    await p.waitForTimeout(1500);
-    check((await p.locator("[data-ask-line]").count()) === 0, "Not yet is remembered until a new episode airs");
+    const card = (await p.locator('[data-start-card="several"]').innerText().catch(() => "")).replace(/\s+/g, " ");
+    check(/behind/i.test(card) && /Catch up/i.test(card), "sam's Tonight leads with the card: behind, Catch up", card);
+    check((await p.locator("[data-start-go]").getAttribute("class"))?.includes("bg-chyron") === true, "Catch up holds the yellow");
+    check(/Watched some already\? Show results/.test(await p.locator("[data-start-alt]").innerText().catch(() => "")), "and Watched some already? Show results");
+    check((await p.locator("[data-ask-line]").count()) === 0 && (await p.locator('[data-strip="due"]').count()) === 0, "no question line and no strip under it (its games list says the moves)");
+    await p.screenshot({ path: path.join(OUT, "sam-card.jpg"), type: "jpeg", quality: 82 });
   } finally {
     await s.close();
-  }
-  // Sam on a second phone (a new browser, nothing on the device): Not yet is kept with the mark on the server, so it doesn't ask.
-  const s2 = await open({ user: "zt_nd_sam", pass: PASS, motion: "reduce" });
-  try {
-    await tonightOf(s2.page);
-    check((await s2.page.locator("[data-ask-line]").count()) === 0 && /Catching up/.test(await s2.page.locator("[data-progress]").innerText()), "a second phone doesn't ask again (Not yet is on the server)");
-  } finally {
-    await s2.close();
   }
   if (!args.includes("--keep")) execFileSync("node", [path.join(__dirname, "new-fixture.js"), "down"], { stdio: "inherit" });
   console.log(bad ? `${bad} FAILED` : "ALL PASS");

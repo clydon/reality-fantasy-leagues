@@ -7,7 +7,10 @@
 // it moved (a comment from the reactions sheet, -10s from the clock sheet, End). --phase names the files
 // (before: run against the old screen; after: this one). Puts back what it changed: the results, the clock, the air time.
 //
-//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep]
+// Tonight first: alex's Start card on air (riley watching live, jordan 12:40 in, each a session through the real route), sam's
+// three behind; with --tonight, then alex's one behind (the airing put 2 hours back) and early (10 minutes ahead), and stops.
+//
+//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight]
 //
 // Needs the local database and the dev server (BASE, http://localhost:3000 by default) running this checkout.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -36,6 +39,8 @@ const MIN = 60_000;
   const couch = fx.couchId;
   const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
   const closers = [];
+  const sessions = [];
+  const as = {};
   let n = 0;
   try {
     await ensureSeasonRulebook(pool, sid);
@@ -46,7 +51,6 @@ const MIN = 60_000;
     );
     const { rows: toka } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
     const out1 = toka[0].name;
-    const as = {};
     for (const who of ["alex", "riley", "jordan"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const add = async (who, body) => {
       const r = await as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
@@ -84,6 +88,64 @@ const MIN = 60_000;
       await pg.keyboard.press("Escape");
       await pg.waitForTimeout(500);
     };
+    // Tonight, as alex (Episode 6 on air) and as sam (three behind), before the watch along. Riley's watching it live and jordan
+    // is 12:40 into it (the Start card's line).
+    for (const [who, body] of [["riley", { at: 30 * MIN, mode: "live", running: true, ad: false }], ["jordan", { at: 12 * MIN + 40_000, mode: "stream", running: false, ad: false }]]) {
+      const r = await as[who].call("POST", `/api/seasons/${sid}/watch/6/session?couch=${couch}`, body);
+      if (r.status === 200) sessions.push(who);
+    }
+    await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
+    await pg.waitForTimeout(3500);
+    await shot("tonight");
+    {
+      const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
+      closers.push(sb.close);
+      await sb.page.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      }));
+      await sb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
+      await sb.page.waitForTimeout(3500);
+      await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-behind.png`) });
+    }
+    if (args.includes("--tonight")) {
+      // One behind: Episode 6 aired two hours ago (over), alex through 5. Then early: it airs in 10 minutes.
+      for (const [name, shift] of [["tonight-one", "- interval '120 minutes'"], ["tonight-early", "+ interval '10 minutes'"]]) {
+        await pool.query(
+          `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) ${shift})::date - 35, air_time = ((now() AT TIME ZONE air_tz) ${shift})::time WHERE id = $1`,
+          [sid]
+        );
+        await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
+        await pg.waitForTimeout(3500);
+        await shot(name);
+        if (name === "tonight-one" && (await pg.locator("[data-start-alt]").count())) {
+          await pg.locator("[data-start-alt]").click();
+          await pg.waitForTimeout(900);
+          await shot("tonight-one-alt");
+          await closeSheet();
+        }
+        if (name === "tonight-one") {
+          // Sam, three behind with the results in: Catch up, or Watched some already? (the picker first).
+          const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
+          closers.push(sb.close);
+          await sb.page.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+            const st = document.createElement("style");
+            st.textContent = "nextjs-portal{display:none!important}";
+            document.head.appendChild(st);
+          }));
+          await sb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
+          await sb.page.waitForTimeout(3500);
+          await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-several.png`) });
+          if (await sb.page.locator("[data-start-alt]").count()) {
+            await sb.page.locator("[data-start-alt]").click();
+            await sb.page.waitForTimeout(900);
+            await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-upto.png`) });
+          }
+        }
+      }
+      return;
+    }
     await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=6`, { waitUntil: "load" });
     await pg.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 30_000 });
     await pg.waitForTimeout(1500);
@@ -198,6 +260,7 @@ const MIN = 60_000;
     if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
   } finally {
     for (const c of closers) await c().catch(() => {});
+    for (const who of sessions) await as[who].call("POST", `/api/seasons/${sid}/watch/6/session?couch=${couch}`, { at: 0, leave: true }).catch(() => {});
     if (!args.includes("--keep")) {
       await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
       if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);

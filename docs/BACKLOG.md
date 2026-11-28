@@ -677,6 +677,9 @@ out. Point it at Tonight's current way into Watch along (or Round 2's Start watc
 2's before shots. [S · checks] Since 3a (2026-11-28) the watch along is the live view: its `data-watch-*` hooks are kept, but
 the comment, quick reactions, GIF and Bingo are in the reactions sheet (`[data-room]`), and −10 s, +10 s, the mode and End in the
 clock's sheet (`[data-watch-nudge="time"]`); story-live-view.js opens it by `?page=watch&ep=` and checks those three.
+check-new-reveal.js is stale the same way (2026-11-28, run for 3e): it still looks for the dock and Up next's plate (both gone in
+the design round's step 3) and a Reveal on Tonight one behind (the behind question since 2026-11-17, the Start card since 3e), 8
+fails. check-keep-up.js's one fail (a 403 on a GIF read for Episode 3) happens on master too.
 
 ### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")
 
@@ -763,9 +766,15 @@ teams, still in and out; the Survival Pool's picks with streaks), the table narr
 compared (tap anyone), folding. **3d built 2026-11-28 (Rounds 2n and 2k, on the user's "continue here with 2n and 2k"):** the
 line above the thumb (the couch's latest at its moment), one-tap reactions after your result, the room (results as dividers); the
 start sheet (what locks when you start, from /api/seasons/[id]/watch/[n]/locks; Start; Join someone ahead; Set where you are),
-the countdown before airtime, and your night at the end. Left: Bingo's card (no Bingo game on the test couch to build it against);
-Tonight's Start watching card and Your games tonight (Round 2k's n-tonight, Tonight's own screen); Round 2n's reactions line and Round 2k's ways in after the
-user's review of them; Left the game as one chip (the mock's) where a show has several ways out; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are
+the countdown before airtime, and your night at the end. **3e built 2026-11-28 (the user's "continue here with the tonight
+card"; story https://claude.ai/artifact/BkBiGRGe87iuZbvigpWpB2):** Tonight's Start card (src/new/show/start-card.tsx: an hour
+before airtime Watch live, on air Start watching, one behind Start watching and Already watched it?, several behind Catch up with
+the episodes as dots and Watched some already? opening step-through's guard on its picker), who's on it, and Your games tonight
+(each game's picks, a lock only where picks lock, place or streak); it takes the progress control's and the strip's place on
+Tonight then, and starting the live view locks your moves (the strip's Lock in, server side). Any other time Tonight is as it was.
+Left: Bingo's card and row (no Bingo game on the test couch to build it against); Already watched it? Show the results while the
+results aren't in yet (nothing to show; the button waits for them); noticed, not fixed: a start before airtime doesn't lock your
+moves once it airs (the lock needs the episode aired; the countdown's start should lock at airtime); Left the game as one chip (the mock's) where a show has several ways out; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are
 scripts/dev-test/story-live-view.js. The screens keep what has reached you until the read says it's
 gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the
 designs' approval]

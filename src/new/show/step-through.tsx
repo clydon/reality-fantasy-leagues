@@ -167,6 +167,7 @@ export function StepGuard({
   latest,
   play,
   onReveal,
+  picker = false,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -176,14 +177,20 @@ export function StepGuard({
   latest: number;
   play: boolean;
   onReveal: (n: number) => void;
+  /** Open on the picker (Tonight's "Watched some already? Show results", Round 2k's o-upto), Back closing it. */
+  picker?: boolean;
 }) {
   const { go, busy } = useStepTo(show, seasonId, seen, play, onReveal);
   const air = useAirDates(open ? seasonId : null);
-  const [picking, setPicking] = useState(false);
+  const [asked, setPicking] = useState(false);
+  const picking = asked || picker;
   const [draft, setDraft] = useState(seen);
   // Closed, it opens next time on the question, not the picker.
   const change = (o: boolean) => {
-    if (!o) setPicking(false);
+    if (!o) {
+      setPicking(false);
+      setDraft(seen);
+    }
     onOpenChange(o);
   };
   const ep = show.words.ep;
@@ -201,7 +208,7 @@ export function StepGuard({
     <Sheet
       open={open}
       onOpenChange={change}
-      title={picking ? "Seen up to which?" : `Seen ${epName(show.words, next, "short")}?`}
+      title={picker ? "Watched some already?" : picking ? "Seen up to which?" : `Seen ${epName(show.words, next, "short")}?`}
       subtitle={[showLabel(show), !picking && on ? `aired ${on}` : null].filter(Boolean).join(" · ")}
     >
       {picking ? (
@@ -244,8 +251,8 @@ export function StepGuard({
               </Btn>
             </>
           )}
-          <button type="button" data-step-picker-back onClick={() => setPicking(false)} className="h-11 text-[15px] font-semibold text-muted-foreground">
-            Back
+          <button type="button" data-step-picker-back onClick={() => (picker ? change(false) : setPicking(false))} className="h-11 text-[15px] font-semibold text-muted-foreground">
+            {picker ? "I'll watch them here instead" : "Back"}
           </button>
         </div>
       ) : (

@@ -191,17 +191,17 @@ export function stripState(show: ShowData): StripState | null {
 
 /** The strip, and under it a runner's job when there's one (Settings Round 3b: manage/jobs.tsx RunnerLine, quiet, never a second
  *  yellow). */
-export function MovesStrip({ show, tab }: { show: ShowData; tab?: string }) {
+export function MovesStrip({ show, tab, night = true }: { show: ShowData; tab?: string; night?: boolean }) {
   return (
     <>
-      <PlayerStrip show={show} tab={tab} />
+      <PlayerStrip show={show} tab={tab} night={night} />
       <MomentVoteLine show={show} />
       <RunnerLine show={show} />
     </>
   );
 }
 
-function PlayerStrip({ show, tab }: { show: ShowData; tab?: string }) {
+function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night: boolean }) {
   const nav = useNav();
   const s = stripState(show);
   // The moment it's all set (the user's B3, 2026-11-15: "you're all set" as a moment, not a bar that vanishes): when the last due
@@ -216,7 +216,9 @@ function PlayerStrip({ show, tab }: { show: ShowData; tab?: string }) {
     const id = setTimeout(() => setSettled(false), 1400);
     return () => clearTimeout(id);
   }, [s?.tone]);
-  if (!s) return null;
+  // Tonight's Start card (start-card.tsx) has the night's games and their locks: the episode's strip would say them twice.
+  // Only a draft's (no episode of its own) stays under the card.
+  if (!s || (!night && s.tag !== "Draft")) return null;
   const seasonId = show.header?.seasonId ?? "";
   const go = () => {
     const open = show.moves.filter(isRequired);

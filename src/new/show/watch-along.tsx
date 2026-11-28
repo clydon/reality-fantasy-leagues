@@ -68,6 +68,8 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { openBingo } from "./bingo";
 import { GameCards } from "./live-cards";
+import { useLockIn, windowEpisode } from "./strip-night";
+import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
@@ -305,6 +307,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const seasonId = header.seasonId;
   const couchId = show.couch?.id ?? null;
   const label = showLabel(show);
+  const lockIn = useLockIn(header.seasonId);
   const card = useWatchCard(seasonId, couchId);
   const me = useMe().id;
   const refreshBingo = useRefreshBingo();
@@ -712,6 +715,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
     setMode(m);
     setAd(adOn);
     const t = Date.now();
+    // Starting is watching (Round 2k's start sheet: "These lock when you start"): your moves for it close in every game, on the
+    // server's lock, with the toast's Undo for a mis-tap. Before airtime there's no window yet to close.
+    if (!(since && since > t) && windowEpisode(show) === n) void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`);
     // Before it airs (Round 2k): the clock waits at 0 and starts itself at airtime.
     const c = since && since > t ? { at, since } : adOn ? { at, since: null } : runClock({ at, since: null }, t);
     setNow(t);

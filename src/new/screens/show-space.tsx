@@ -17,6 +17,7 @@ import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
 import { MovesStrip } from "../show/strip";
+import { SeasonLine, StartCard, useStartSituation } from "../show/start-card";
 import { RemindSheet } from "../show/remind";
 import { useMe } from "../session";
 import { Episodes } from "../show/episodes";
@@ -272,6 +273,10 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       .catch(() => undefined);
   }, [filling, mine, seasonId, qc]);
   const fillOn = !!f && (f.status === "going" || f.status === "stuck");
+  // Round 2k: on a night with an episode for you, Tonight leads with its Start card (show/start-card.tsx) in place of the progress
+  // control and the strip's night plate.
+  const sitAny = useStartSituation(show);
+  const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
 
   if (show.notFound) {
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
@@ -301,14 +306,16 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
           menu={ro ? <ReadOnlyMenu /> : <ShowMenu seasonId={seasonId} show={show} />}
-          below={ro ? <CouchLine show={show} /> : <ProgressControl show={show} />}
+          below={ro ? <CouchLine show={show} /> : sit ? undefined : <ProgressControl show={show} />}
+          seasonLine={sit ? <SeasonLine show={show} sit={sit} /> : undefined}
         />
       ) : (
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "h-[250px]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
-        {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} />}
+        {sit && <StartCard show={show} sit={sit} />}
+        {!ro && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
         {children}
       </main>
       <TabBar
