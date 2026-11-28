@@ -153,6 +153,33 @@ Newest first. The plan or archive section named holds the detail.
 - **Casual first, Round 1c: the designs checked against the engine** (2026-11-27): nothing infeasible; three Builds (the couch
   answering a sheet question, an A-or-B question, the rest of a week), the rest Small adds or Free. Story:
   https://claude.ai/artifact/Lzvds3GUAmVQZ2tYA9caoq. Paper: docs/design-round/casual-r1c-feasibility.md. Mock: .impeccable/mocks/casual-r1c/.
+- **Casual first, Rounds 2g to 2n: the live view's leftovers** (2026-11-28, branch `casual-r1`, committed docs; mocks and stories
+  are local, gitignored): the game cards at any size and named (Survival Pool by tonight's picks; the Weekly Lineup as the
+  Elevator with a matchup under it, folding the leaderboard away, head to head; Outlast named; every card solo), then BACKLOG
+  271-274 (the ways in and the end; Score it's undrawn pieces as approach B; sports live with syncing as a marker; Reactions,
+  Bingo and the Reddit game thread). Every decision: docs/design-round/decisions.md, 2026-11-28. Mock: .impeccable/mocks/casual-r2g/
+  (node build.js). Left: BACKLOG 275 (engine), 276 (the user's questions), 277 (Reddit: access tested, spec written).
+- **Casual first, Round 2: Start watching and the live view (shows)** (2026-11-27, branch `casual-r1`, uncommitted docs): Tonight's one button,
+  a start sheet, the live view led by your draft place, Score it, friends' results covered until tapped, Which is right?, the end.
+  Story: https://claude.ai/artifact/MZJgtbUeg1NHdfZueACku9. Papers: docs/design-round/casual-r2-spec.md, -first-view.md, -check.md.
+  The ways in (live from 10 minutes early, fell behind live, behind, partway, catching up) added to the story and the spec's
+  "The ways in"; backend 3.7 gained "Two clocks". Setting your place (type the seek bar's number like a timer) designed, checked
+  and in the story.
+  **Round 2b (the user: "getting cluttered")**: the live view down to five things (race strip, one Score it, game cards you
+  swipe, no tabs). Story: https://claude.ai/artifact/EGXXSJWNNk36ARbjoUpBgj. Papers: casual-r2b-spec.md, -check.md. Mock:
+  .impeccable/mocks/casual-r2b/ (node build.js joins mock.src.js, line.part, worm.part). The chart of the night was rejected;
+  **leaderboard options** (Ladder, Elevator, Podium at 1, 3 and 14 players): https://claude.ai/artifact/76dpS5n5z8RTrrnq4wQiUV,
+  mock .impeccable/mocks/casual-r2c/. **Picked: the Elevator with bars** (checked, one batch of fixes); next: put it into
+  the Round 2b mock in place of the chart (casual-r2b's worm.part), then the Round 2b questions. The leaderboard's moment is
+  move, bar, number, landing; other players' moves designed (blend-14other, -3other, -14down).
+  **Round 2d, Score it, every shape** (one sheet, either order, a draft bar): https://claude.ai/artifact/TNXWPrVvdCp5SYEgfJRi4t,
+  docs/design-round/casual-r2d-spec.md, mock .impeccable/mocks/casual-r2d/. **Replaced by Round 2e, Score it as a tap-through**
+  (one question per screen; Tribal as one entry): https://claude.ai/artifact/KYqr2s5fkzzUeEDzYxTeWp, casual-r2e-spec.md, mock
+  .impeccable/mocks/casual-r2e/ (tap.js, tap.css). **Round 2f, Score it for every show** (answer types with miniatures; Survivor,
+  Big Brother, The Challenge, The Amazing Race, SNL): https://claude.ai/artifact/VCwK3u9oXvnr35jzaFwphC, casual-r2f-spec.md,
+  mock .impeccable/mocks/casual-r2f/ (uni.js, uni.css). Waits on: designing Big Brother from the show before its rulebook.
+  Mock: .impeccable/mocks/casual-r2/. **Waits on the user:** keep the race strip, which game leads the board, tribe tiles as fills, what Hide does,
+  whether catching up holds a live game's seat.
 - **The backend for casual first: [PLAN-casual-backend.md](PLAN-casual-backend.md)** (2026-11-27, written, not started): for a backend
   session on branch `casual-backend`. Phases 1 (sports reads) and 2 (shows' sheets and stats from their structure) can start now;
   Phase 3's builds each name the user's decision they need.

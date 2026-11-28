@@ -2128,3 +2128,168 @@
   right?" and the most recent confirmed answer counting; if nobody answers by the next episode's airing, it's discarded (scored
   for nobody).
 - Rests on: docs/PLAN-casual-backend.md 3.8; docs/PLAN-casual-first.md Part B.
+
+## 2026-11-27 · Round 2's live view drawn for review (defaults until the user answers)
+- Decided by: Claude (Intent's spec, PFD's requirements, Impeccable's shape and craft B), after one check.
+- What: Tonight's one Start watching; a start sheet with one decision (your picks lock; Streaming or TV as one line; Start, or
+  Start at your friends' time); the live view led by your draft place in your first game, the other games on one line, a feed at
+  episode times, Score it at the thumb (segment, then who, from the rulebook), a friend's result covered until tapped, "Which is
+  right?" with equal answers, Picks, Reactions and Bingo as tabs, and an end that leads with the night's best result. The spoiler
+  rule: a number moves only from a result you can see uncovered and settled.
+- Why: the user's request and community scoring's rules (Part B); research of live fantasy, second-screen and crowd-sourced apps
+  (Sofascore's "awaiting confirmation" closest).
+- Rests on: docs/design-round/casual-r2-spec.md, -first-view.md, -check.md.
+
+## 2026-11-27 · Round 2's ways in: live (from 10 minutes early), behind, catching up, plus fell behind and partway
+- Decided by: the user named live, behind and catching up; Claude (default) added fell behind live and Set where you are, and left rewatching (Episodes tab) and too early outside the live view
+- Why: each is a different clock or a different results source; live shares the airing's clock (ads included), behind and catching up run their own; catching up shows research's final results, nothing to score
+- Rejected: one clock for everyone (a streamer's minute and the airing's differ by the ads, so a shared stamp spoils one way)
+- Rests on: docs/design-round/casual-r2-spec.md "The ways in"; PLAN-casual-backend.md 3.7 "Two clocks"
+
+## 2026-11-27 · Setting your place: type the number on your player's seek bar, like a timer
+- Decided by: Claude (default), after the user's direction that a player with ads shows a timestamp on its seek bar, and asked for the most intuitive, least cluttered way
+- Why: every player prints elapsed time at the left of its bar and people trust it; typing four digits beats any other entry while watching; one fix (tap the clock, type) covers every drift; the start sheet drops its streaming-or-recorded question
+- Rejected: audio fingerprinting (needs each episode's audio from a paid service); a wheel picker (slow, fiddly); syncing to the title card (no per-episode times); asking whether the bar counts ads (the app treats own-clock time as ad-free, so results are always late, never early)
+- Rests on: docs/design-round/casual-r2-spec.md "Setting your place"; casual-r2-check.md; second-screen sync research (Gracenote's audio API; manual sync as the basic option)
+
+## 2026-11-27 · A covered result is a fake blur: the same for every result, naming nothing
+- Decided by: the user ("The category could be a spoiler depending on the moment. Best to do a fake blur (completely illegible)")
+- Why: a cover saying "Tribal" or "An advantage" tells you something happened; a real blur of real content can leak by length or colour
+- Rejected: covers naming the moment (Discord's spoiler bar with a label); blurring the real line
+- Rests on: docs/design-round/casual-r2-spec.md (research section); the mock's GHOST cover
+
+## 2026-11-27 · The live view uncluttered: five things in the first view
+- Decided by: Claude (default), on the user's "Getting cluttered take a fresh pass at the design given all our requirements"
+- Why: fourteen things competed in Round 2's first view; every requirement keeps a place a tap away or folded into another
+- Rejected: tabs (Picks is a tap on your game, Reactions by Score it, Bingo a game card); the five-row table in the first view (a race strip instead); four permanent Score it buttons (one, naming the next moment); the other games' line (cards you swipe)
+- Rests on: docs/design-round/casual-r2b-spec.md; casual-r2b-check.md
+
+## 2026-11-27 · The game card's leaderboard is a chart of the night: a line per player, a step per result
+- Decided by: Claude (default), on the user's "the game leaderboard graphics are very uninspired ... data driven, graphical, beautiful, modern, and dopamine inducing"
+- Why: it answers who leads, where you are and how it happened in one look; each result is a step you watch draw itself; the family is Kalshi's price line and a cricket worm
+- Rejected: the dot strip (where, not how); a bar-chart race (where and how much, not how); steps at clock time (the newest result had no room to draw)
+- Rests on: docs/design-round/casual-r2b-check.md (the chart's check); .impeccable/mocks/casual-r2b/worm.part
+
+## 2026-11-27 · Leaderboard options for the game card: Ladder, Elevator, Podium (the chart of the night set aside)
+- Decided by: the user rejected the chart ("Not the best redesign. Give me several options"); the options are Claude's, the pick is the user's
+- Why: a scoring moment must animate, you must be easy to find, and it must work from 1 player to a dozen and more; solo ranks you among your own nights
+- Rejected: the chart of the night (spaghetti at 14; you are one line among many); the dot strip (uninspired)
+- Rests on: .impeccable/mocks/casual-r2c/ (study.js, study.css); the story https://claude.ai/artifact/76dpS5n5z8RTrrnq4wQiUV
+
+## 2026-11-27 · The game card's leaderboard is the Elevator with bars
+- Decided by: the user ("I like B overall, I just wish it had A's bars")
+- Why: you are held in the middle on the yellow plate at any size (1 to 14 and more); the people you pass stream down past you; the bars say how far apart everyone is; solo ranks you among your own nights
+- Rejected: the Ladder alone (long in big leagues); the Podium (hides most of a big league); the chart of the night
+- Rests on: .impeccable/mocks/casual-r2c/ (blend in study.js, its block in study.css); check reports .ui-atlas/stories/casual-r2c/check/; the story https://claude.ai/artifact/76dpS5n5z8RTrrnq4wQiUV
+
+## 2026-11-27 · The leaderboard's moment runs move, bar, number, landing; other players move in their own rows, quieter
+- Decided by: the user ("the move in the leaderboard before the bar fills up"; "the numbers should move afterwards too ... oh I moved up the leaderboard..how much"; "what other players moving looks like")
+- Why: the move is the surprise, the bar and the number are the "how much"; someone else's move is theirs (no chyron, no yellow); a lead change off your window shows in the pinned leader row
+- Rests on: .impeccable/mocks/casual-r2c/ (blend; scenarios down, other14, other3)
+
+## 2026-11-27 · Score it is one sheet for every shape, either order, with a draft bar
+- Decided by: Claude (default), on the user's "a moment not tied to a player, a moment for a player, a variable value ... player first then moment or moment first then player ... moments can have multiple players"
+- Why: one canvas (moments above, cast below) lets either order happen without a mode; several people means each tap adds and the sheet stays open; the draft bar shows and removes what was added; every shape's second step (how, order, amount) is on the same sheet
+- Rejected: a mode switch between orders; a Done that sends (taps land as they happen); tribe tiles as full fills
+- Rests on: docs/design-round/casual-r2d-spec.md; the engine's shapes (rulebook-schema.js, rulebook-moments.js); checks in .ui-atlas/stories/casual-r2d/check/
+
+## 2026-11-27 · Score it is a tap-through: one question per screen, Tribal as one entry
+- Decided by: Claude (default), on the user's "every tap meaningful and intuitive ... no one is going to score something if they can't quickly tap through"
+- Why: a tap that answers one question is never wasted or ambiguous; only possible answers show, big; Tribal's votes lead straight to who's out (the most-voted lit) and land as one toast, so "got votes" and "voted out" are never asked separately
+- Rejected: the one sheet of Round 2d (everything at once; a tap meant different things); a "how did he leave" step at Tribal (voted out is the default there; quit and medevac are "Left the game")
+- Rests on: docs/design-round/casual-r2e-spec.md; checks in .ui-atlas/stories/casual-r2e/check/ (PFD 73 vs the one sheet's 56; Impeccable 27/40)
+
+## 2026-11-27 · Score it is universal: a dozen answer types, each tile drawing the screen it opens
+- Decided by: Claude (default), on the user's "remember how universal this needs to be ... the Challenge, Amazing Race, Big Brother, SNL ... use informative graphics"
+- Why: every show's moments reduce to a dozen answer types (pick one, any, 2, a count, +1 here, votes then out, one of two, a team, the one on a team who did it, in order, who or didn't, who then whom, a tribe); a miniature of the next screen on each tile makes the tap predictable; the show's segments as quiet tabs say where we are; teams of two are one tile, split in two for the Roadblock
+- Rejected: moment icons as the tile's mark (they competed with what the tap asks); a progress rail (read as a progress bar, ticked by airing not scoring); a yes/no step before the Veto's who (one screen with "Didn't use it")
+- Rests on: docs/design-round/casual-r2f-spec.md; the Amazing Race, SNL and Challenge rulebooks; Big Brother from the show (no rulebook yet); checks in .ui-atlas/stories/casual-r2f/check/
+
+## 2026-11-27 · The joined live view: the board moves first, then the toast; no header chyron
+- Decided by: Claude (default), from the whole-screen check (backlog 269)
+- Why: at the scoring moment the chyron, the toast and the board all moved at once and the chyron hid close and pause; the toast already says what scored
+- Rejected: Undo on both the line and the toast (kept on the toast)
+- Rests on: .ui-atlas/stories/casual-r2g/check/check.md; mock .impeccable/mocks/casual-r2g/
+
+## 2026-11-27 · The other game cards: each game's own picture, one "you" rule
+- Decided by: Claude (default), backlog 270
+- Why: each game ranks by something different (a streak; a team's total; tonight's card and the season's lines), so each card draws that thing, while you stay on the yellow plate and others move in their own rows
+- Rejected: the Lineup's bars on every card (a streak and a team aren't totals); Bingo's season rank leading over tonight's card
+- Rests on: src/lib/game/game-spec/schema.js presets; sequence/index.js; bingo.ts; .ui-atlas/stories/casual-r2g/check/games.md
+
+## 2026-11-28 · The game cards use words any show can use, and hold any size of game
+- Decided by: the user ("at Tribal tonight is too show specific"; "someone could be on a 12 episode streak")
+- Why: a card says "at risk", the engine's set a result changes, never one show's word for it. The streak is one track the same width for everyone with a segment per pick, so 3 to 30 episodes fit at 390. Any number of players gets the Elevator's held window with the leader pinned. Outlast's faces overlap to fit and a big team's out ones fold into one grey count. Bingo shows the couch's cards up to four, else the three nearest a line and how many more
+- Rejected: a chain of links (12 already overflowed the row); a streak bar scaled to the couch's longest streak (it jumps when the leader's grows); naming the show's own word for at risk on the card
+- Rests on: game-spec/schema.js presets (survival-pool rank by streak, outlast draft each, weekly-bingo); bingo.ts (always 3x3); story https://claude.ai/artifact/GdQDTC3DP3j8VHETkQLEi1
+
+## 2026-11-28 · Survival Pool by tonight's picks; no "at risk"; the Weekly Lineup as a matchup
+- Decided by: the user ("can't see cast member names"; "at risk tonight doesn't always apply to every show"; lineup "inspiration from fantasy football style apps comparing others lineup")
+- Why: Survival Pool rows are the castaways picked tonight, named, with the couch's streak chips on them; a pick that goes out breaks every streak on it at once; streaks grow at the episode's end (the engine's survive: staysIn). The Lineup card is a rail of the couch in place order with totals, then your three against one person's three (default: the one you're chasing; tap to switch), each column sorted by tonight's points, then each bench. A pick is in or out; no at-risk state on any card. Check: PFD 66, Impeccable 25/40, one batch
+- Rejected: the streak track per person (names didn't fit); pairing castaways by slot order (reads as a head-to-head that doesn't exist)
+- Open: which leads the Lineup card, the matchup or the Elevator (approved earlier); a solo game's comparison; Outlast still shows faces only
+- Rests on: story https://claude.ai/artifact/WmBVJEHxP9wZtfXxejem3p; check .ui-atlas/stories/casual-r2h/check.md
+
+## 2026-11-28 · The Weekly Lineup card is the Elevator and the matchup in one
+- Decided by: the user asked for the combination ("can we not do a combination of the two?"); the layout is the agent's, awaiting the user's review
+- Why: the Elevator shows where you stand and how you moved; the matchup shows what everyone's castaways are doing. The Elevator's rows also pick who you're compared with (outlined, tagged VS; tap any row), so the matchup's chip row and You-vs-them bar went: they repeated the Elevator's places, totals and bars
+- Rejected: the matchup alone (places shrank to a chip row); the Elevator alone (no castaways); a five-row Elevator (too tall above the matchup, so three rows held on you, with the leader and anyone compared pinned when out of view)
+- Rests on: .impeccable/mocks/casual-r2g/games3.part.js; .ui-atlas/stories/casual-r2i (story https://claude.ai/artifact/LpRKCERLeBujmDxqdb17D5)
+
+## 2026-11-28 · Folded, the Weekly Lineup card hides the leaderboard and keeps the lineups; head to head shows each person's own matchup
+- Decided by: the user ("we fold away the leaderboard"; a tap compares with you; in a 1v1 game a tap shows their matchup, not against you)
+- Why: the place line above the lineups is the fold (▾ opens the leaderboard under it, so nothing above moves); each side's total tonight heads its column, since the leaderboard's totals are hidden when folded. Head to head ranks by record, which changes only when the episode ends, so its rows don't move tonight; the place line says how your matchup stands ("Beating Jordan by 0.5"), and a tap on your own row brings yours back
+- Rejected: folding to the leaderboard alone (the first reading, overturned by the user)
+- Rests on: .impeccable/mocks/casual-r2g/games3.part.js (o.folded, o.h2h, o.view); story https://claude.ai/artifact/LpRKCERLeBujmDxqdb17D5 v3
+
+## 2026-11-28 · Outlast uses the Weekly Lineup's card, named; every game card has a version for playing alone
+- Decided by: the user asked for today's leftovers (the solo Lineup, Outlast with names); the designs are the agent's, awaiting review
+- Why: one card shape for team games (place line that folds, a leaderboard that picks who you're compared with, two named columns) so a couch learns it once. Outlast's columns hold the castaways still in (worth and tribe), those out on a line below; a boot shows +1 on each, never an outline on all. Alone: the Lineup's leaderboard is your own nights and tonight is compared with your best; the Pool is your run and every pick by name (the earliest folded past eight); Outlast is your team; Bingo drops the couch's cards
+- Rejected: faces-only Outlast rows (names unreadable, the user's verdict on the Pool); a solo Lineup with no comparison (nothing to read your night against); solo head to head (it needs an opponent)
+- Rests on: .impeccable/mocks/casual-r2g/games4.part.js; story .ui-atlas/stories/casual-r2j
+
+## 2026-11-28 · The ways in and the end of the episode use the live view's look (backlog 271)
+- Decided by: the agent, awaiting the user's review (the user: "Continue here 271")
+- Why: Tonight leads with the episode and one yellow Start watching, then your games named as their cards name them (picks, place going in), with a lock only where picks lock (the Lineup, the Pool; never "3 games"). The start sheet shows only what locks, so it no longer asks how you're watching (the bar's number says it). Falling behind live is one line above your games (Back to live / Stay here); a sync folds the Lineup to "All level until you reveal"; catching up marks cards Final with React at the thumb. The end is your night, a line a game, then Reveal Episode 6 across all your games
+- Rejected: dropping the start sheet for a one-tap start (the lock is the honour moment; the sheet stays, shorter); redrawing the sync keypad (approved in Round 2, kept)
+- Rests on: .impeccable/mocks/casual-r2g/ways.part.js; story .ui-atlas/stories/casual-r2k
+
+## 2026-11-28 · Catching up has a results-only way: Show the results, and Watched some already? up to an episode
+- Decided by: the user asked for every way people catch up ("they already watched, so they want to reveal the results"); the layout is the agent's, awaiting review
+- Why: behind by one, Already watched it? Show the results sits under Start watching (also for skipping it); behind by several, Watched some already? ticks every episode up to the last one seen, then each episode's results come in turn (the app's one-at-a-time, with Up to…), Final, a recap a tap away, skippable to the latest; the rest are watched here with the clock. Partway on TV stays Set where you are
+- A pick never made for an episode already seen (the user, 2026-11-28: casual first, honour-based by default): pick who you would have, on your honour, marked to the couch as picked after it aired; skipping it is a miss. A game set to strict (pace 'strict', settings.lockAtAir) has no late pick: it says so and counts a miss
+- Rests on: .impeccable/mocks/casual-r2g/ways.part.js (upToSheet, epResults, missingPick); story .ui-atlas/stories/casual-r2k v2
+
+## 2026-11-28 · Score it's undrawn pieces (backlog 272)
+- Decided by: the agent, awaiting the user's review (the user: "272 now")
+- Why: a result is changed where it's seen: its feed line (or its checked moment in Score it) opens Change, Another won too, Change the time, Remove (yours, off the draft for everyone); a friend's opens Not what I saw (to Which is right?) or Hide it for me. Which is right? also ends a tap-through when your last tap meets a different answer. Big Brother's Veto asks who was saved (or She didn't use it), then the replacement, saying who can't be named. Starting with a person or a team, tiles say what the tap does now (saves now, with whom). A finishing order saves each place at its own time. With no connection a result is yours at once, marked Not sent, kept on the phone and sent when back
+- Rejected: a separate edit screen for results (the line and the chip are where people look); hiding ineligible nominees without saying why
+- Rests on: .impeccable/mocks/casual-r2g/score.part.js; story .ui-atlas/stories/casual-r2l
+
+## 2026-11-28 · Score it's undrawn pieces: approach B, without the swipes
+- Decided by: the user ("B everywhere except the less obvious swipe actions")
+- Why: fast entry. The picker is the editor: tap any result to reopen the screen it was made on, yours lit (tap another to change, a second to add, yours again to take it off), a friend's marked with their face (tap who you saw and it lands beside theirs as one split line, settled by a tap on either side or by research; Hide Jordan's for me under it). A disagreement never blocks. Big Brother's Veto and replacement share one screen; who and what share one screen, either first; a finishing order is In and Still racing; with no connection the line says sending and sends itself
+- Rejected: approach A (menus of actions, a blocking Which is right?, a door to start with a person); swipes to take off or hide (hidden gestures)
+- Rests on: .impeccable/mocks/casual-r2g/scoreb.part.js (r- frames); story .ui-atlas/stories/casual-r2l (spec-ab.json)
+
+## 2026-11-28 · Sports during a live game (backlog 273)
+- Decided by: the agent, awaiting the user's review (the user: "273 now")
+- Why: the same live view, with the game as its clock: score and quarter across the top, the game's progress pinned at each score. This game's call leads the cards (Round 1's two rows, ESPN's chance as underline and as a line through the game, the couch's split), then the season draft (players with tonight's lines) and the week's picks. Nothing to score, so the thumb holds the game's own live call when one opens at a moment (a drive's start: do they score? worth more the earlier), else React. Behind live: tap the last play you saw (the user, 2026-11-08); later plays and calls wait. The final is your game, a line a game; stat corrections Tuesday
+- Rejected: a Score it for sports (ESPN's results arrive by themselves); calls made by a host or the couch (the user, 2026-11-08: the game's own)
+- Open: which moments open a call per sport (a drive, an at-bat, a possession) is engine work with A15 (BACKLOG 179)
+- Rests on: .impeccable/mocks/casual-r2g/sports.part.js (real ESPN data, .ui-atlas/data-snapshot/2026-11-27-live); story .ui-atlas/stories/casual-r2m
+
+## 2026-11-28 · Sports: watching later, starting late, and an easy sync
+- Decided by: the agent, on the user's brief ("a night game that you had to sleep ... starting an hour late ... catch-up thru some innings ... an easy way to sync up"); awaiting review
+- Why: Watch later hides that game's score for you everywhere until you've watched (sports scores stay on for everyone else). Late, three ways in: from the start (your own clock; plays, calls and the score wait), catch me up then live (the key plays so far, with the score), or set where you are. Syncing matches what your screen shows, never the score: drag the game to it, labelled as a broadcast labels it (quarter and clock with down and distance; inning, outs, runners, batter), with jumps (kickoff, halftime, live), or one tap at a natural break ("Back from the break at 2nd 11:14?"). Your clock lags safely (skipping ads puts you ahead of it), so a sync only moves it on; Skip to live is always there
+- Supersedes for syncing: the list of last plays (still the sheet's fallback for a play-by-play-minded fan)
+- Then the user (2026-11-28): "Games with clocks can easily be synced up. But sports like baseball need something else. Like first pitch of the inning." So a clock sport types its period and clock (as a show's player bar); baseball picks the next half-inning on your screen and taps at its first pitch, and watching on, each next first pitch is one tap at the thumb. Dragging a timeline and the football break prompt are dropped
+- And (the user, 2026-11-28): the clock is not a running clock locally, it's a syncing tool. A game clock stops and starts, so nothing ticks on the phone: the typed clock or the tapped first pitch marks a play, and the plays after it are released at the gaps they had on the broadcast (ESPN's wallclock per play); the top shows the last play's clock. Skipping ads only puts you ahead of the app, never behind
+- Open: the engine needs each play's broadcast time (ESPN's wallclock) to run an own clock over a recorded game; part of A15
+- Rests on: .impeccable/mocks/casual-r2g/sportsb.part.js; story .ui-atlas/stories/casual-r2m v2
+
+## 2026-11-28 · Reactions, Bingo and the Reddit thread inside the live view (backlog 274, 277)
+- Decided by: the agent, awaiting the user's review (the user: "274 now"); the Reddit stream's rules are the user's (BACKLOG 277)
+- Why: one line above the thumb carries the room, a reaction at a time at its moment on your clock: the couch's first, the team's game thread between them for sports. After a result of yours it becomes one-tap reactions (four emoji, GIF). A tap opens the room: results or plays as dividers, reactions at their times, what's past your clock waiting, a short composer. Bingo is marked by tapping a square, stamped with your time; a scored moment that matches a square lights it as a suggestion; a friend's BINGO arrives in the line at its moment. The room filters subreddits (the other team's too) and masks swearing
+- Rejected: a Reactions tab (the room is a sheet over the live view, so the game stays in sight); reactions inline in the results feed (the feed stays the record of what happened)
+- Rests on: .impeccable/mocks/casual-r2g/react.part.js; story .ui-atlas/stories/casual-r2n

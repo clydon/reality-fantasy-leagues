@@ -671,6 +671,57 @@ Chargers' #0080c6 is 4.28:1, and white on the Orioles' #df4601 is 4.19:1, at 10-
 step until white reaches 4.5:1 (the mark stays the team's hue). Found by casual-first Round 1's check
 (.ui-atlas/stories/casual-r1/check/critique-b.md, 2026-11-27). [S · sports · UI]
 
+**268. check-new-watch-along.js's browser half is stale.** Its API half passes (all its cases, 2026-11-27); the browser half
+waits for Tonight's `[data-watch-card="4"]`, which the Tonight redesign (2026-11-21, "Tonight = the night") removed, and times
+out. Point it at Tonight's current way into Watch along (or Round 2's Start watching once built). Found by casual-first Round
+2's before shots. [S · checks]
+
+### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")
+
+Papers: docs/design-round/casual-r2*-spec.md; HANDOFF's Casual first entries. Each goes through Intent, PFD, Impeccable, one
+check, one batch, a screenshot story.
+
+**269. Join the pieces into the live view.** The Round 2b mock still shows the rejected chart and the old Score it buttons: put the
+Elevator with bars (.impeccable/mocks/casual-r2c/, blend) and the universal Score it (.impeccable/mocks/casual-r2f/) into it, and
+run one check on the whole screen. [M · design] **Done 2026-11-27:** joined, checked (PFD 61, Impeccable 27/40), one batch;
+story https://claude.ai/artifact/G9mRZK4Gp1Rhtxaajss7PV, mock .impeccable/mocks/casual-r2g/ (build.js joins the pieces). Open: two
+yellows (your row and Score it), the user's call.
+
+**270. The other game cards' leaderboards.** Only Weekly Lineup's card has the Elevator, its scoring moment and others' moves;
+Survival Pool, Outlast and Bingo are still plain cards. [M · design] **Done 2026-11-27:** each from its real rules (streak
+chains; a team's faces, +1 per castaway still in; your card tonight, Call BINGO), checked (PFD 62, Impeccable 26/40), one batch;
+story https://claude.ai/artifact/GdQDTC3DP3j8VHETkQLEi1, mock .impeccable/mocks/casual-r2g/ (games.part.js).
+
+**271. The end of the episode and the ways in, in the new look.** The end screen, Tonight's button, the start sheet, syncing
+and catching up were drawn in Round 2's earlier style (casual-r2-spec.md). [M · design] **Done 2026-11-28 (Round 2k):** Tonight
+names your games and locks only where picks lock; the start sheet shows only what locks; catching up every way (already watched:
+results only; Watched some already? up to an episode; a missed pick on your honour, a miss in a strict game); the end is your
+night. Story https://claude.ai/artifact/4SKEMkssNnJ3Mp2ip7vLgw, mock casual-r2g/ways.part.js.
+
+**272. Score it's undrawn pieces.** Changing or removing one of tonight's scored chips; "Which is right?" in the tap-through
+(drawn only for the old sheet); Big Brother's replacement nominee after the Veto; Start with a person or team beyond Survivor; a
+full finishing order; a tap that doesn't save (offline). [M · design] **Done 2026-11-28 (Round 2l, approach B, the user's pick
+without the swipes):** tap any result to open its picker (yours lit, a friend's marked); a disagreement lands as one split line;
+the Veto and replacement on one screen; who and what either first; In and Still racing; offline sends itself. A/B story
+https://claude.ai/artifact/BaMvsXVpVKMyAvBgmSFozr, mock casual-r2g/scoreb.part.js.
+
+**273. Sports during a live game.** Round 2 was shows only (sports results arrive by themselves): calls and the leaderboard while
+a game is on. [M · design] **Done 2026-11-28 (Round 2m):** the game as the clock, this game's call leading the cards, the
+game's own live call at the thumb, watching later (the score hidden for you), starting late three ways, and syncing as a marker,
+not a running clock (a clock sport types its clock; baseball taps a half-inning's first pitch). Real ESPN data. Story
+https://claude.ai/artifact/3YtN25k39NTX3g9TCogtCb, mock casual-r2g/sports.part.js, sportsb.part.js.
+
+**274. Reactions and Bingo inside the live view.** Still today's watch-along versions. [S-M · design] **Done 2026-11-28
+(Round 2n):** one line above the thumb (a reaction at a time at its moment; one-tap reactions after your result), the room as a
+sheet, Bingo by tapping a square (a scored moment suggests one), and 277's Reddit stream for sports. Story
+https://claude.ai/artifact/Q7c4ChhStjeFFnw7KDcNQC, mock casual-r2g/react.part.js.
+
+**275. The engine gaps Score it needs** (PLAN-casual-backend.md 2.8): how many a pick picks; a second person on a result; a moment
+on one member of a team; an "at risk" set a result changes; an optional person on a talk show's moment; a result's segment and
+time (3.7); Big Brother's rulebook. Added 2026-11-28 by the designs: head to head pairing for a show's Weekly Lineup (Round 2i);
+a pick made late on your honour, marked as such (Round 2k); sports live calls opening at a sport's moments and each play's
+broadcast time for syncing (A15, Round 2m). [M · engine]
+
 ### Research and the desk
 
 **92. Backstage says "All clear" above "Results · Episode 8 · 5 waiting".** Needs you lists waiting results only for episodes
@@ -732,6 +783,15 @@ plan the same in the stack table, the Limits table and Cost by size. [S · docs]
 ---
 
 ## Waiting on you
+
+**276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). Recommended answers first:
+1. Hiding a friend's result also takes it out of your own draft points? Recommended: yes.
+2. Catching up: a live game (Weekly Lineup) plays on without you, and you see its results as you reach them? Recommended: yes.
+3. Which game card leads when you play several? Recommended: your first game.
+4. Tribe tiles with a colour edge, not a full fill (the check's call)? Recommended: yes.
+5. Design Big Brother from the show before its rulebook? Recommended: yes.
+6. Round 1's: one question at a time or a list when making a game; picking from the stats table; a tap on any game card starts
+   a one-game pick'em (blocks backend 3.1); the four tabs.
 
 **249. A game's people vote on a change to its settings** (the user, 2026-11-20; first filed as 231 on branch results-settle,
 whose number master had already used, so it never reached this list). A general control, not a one-off: when a running game's
@@ -986,6 +1046,21 @@ Kept so they aren't lost. Each waits for a reason to pick it up.
   edit; the quick check using the rulebook's research checks.
 - **211.** Cast properties edges: an auction and a late joiner's pick ignore a team's needs; "promoted" or "demoted" for a job
   change.
+- **277.** Reddit game-day threads in a sports game's live view (the user, 2026-11-28): almost every team's subreddit runs one.
+  **Access works (tested 2026-11-28, read-only):** the user's existing installed app gets an app-only token (installed_client
+  grant; its ID in local settings and Vercel's env only, never the repo), 1,000 requests per 10 minutes. r/steelers' Broncos game
+  thread (6,356 comments) came back with each comment's time and score, and they line up with the plays: "TJ Watt has as many
+  touchdowns this year as DK" 23 seconds after his touchdown. So the sync is the marker's: a comment reaches you when you reach its
+  moment. **Synced by time, never by keywords** (the user): the thread's commenters watch live, so a comment's posting time is its
+  moment on the broadcast; you get comments posted up to where your marker is. **The user's spec (2026-11-28): a periodic stream, not the top few.** One comment every 6-10 s (a burst of up to 3 after
+  a big play), chosen from those around your moment: heavily downvoted dropped (start at -3), [deleted]/[removed] dropped,
+  upvoted preferred with a lean to the newest. Live, the same rules with a 15 s wait (the user: active threads vote fast;
+  thin votes at that age are a known constraint, not a problem to solve); behind live a comment arrives on its moment, votes settled. A swearing filter (masked, on by
+  default); GIFs and pictures inline; a link to each comment; the subreddit's badge (the other team's thread mixable). Our server
+  reads each watched thread once and shares it: newest 100 every ~20 s plus batched vote refreshes (/api/info, 100 ids a call),
+  about 5 requests a minute a thread, so ~20 games at once, only those someone is watching. **Still Reddit's call:** the free tier is for non-commercial use, so once
+  the app charges this needs Reddit's written agreement. Until built, an "Open r/steelers' game thread" link, offered only to
+  someone watching live (it spoils anyone behind).
 
 ---
 

@@ -145,6 +145,20 @@ so "Who's voted out of the Deck crew?" or a team-only question works. An engine 
 beside today's `sheetIn` (any answer: src/lib/server/season-games.ts:544, src/lib/game/game-view.ts:343) and lock-in
 (`episodes[].lockedIn[playerId]`, src/lib/game/types.ts:277, shown only for yourself at game-view.ts:520). Never the picks.
 
+**2.8 Score it's answer types, from the rulebook** (Round 2f, docs/design-round/casual-r2f-spec.md). Most of Score it derives
+from the compiled rulebook with no show-specific code: each moment's answer type (counted yesNo / eachTime / perUnit; places;
+a segment decided by a vote, head to head, a pick, a result; groupWin; unit pairs; a talk show's episode-level moments), who can
+answer (attendance, skippedBy, exceptWinners, needs) and the line saying why, the segments' order for the strip, ways out for
+who's out and how. The UI maps answer type to its picture once, for every show. What the engine can't express yet:
+- **How many a pick picks** (Big Brother's 2 nominees): `decidedBy: 'pick'` has no count. Add `picks: n`.
+- **Who, then to whom** (an Amazing Race U-Turn, an advantage played for someone): a result holds one person. Add a second
+  person to a result (the target).
+- **One member of a team** (the Roadblock): with `unit: 'pairs'` no moment attaches to one member. Allow a moment on a member.
+- **Saved from risk, and the replacement** (Big Brother's Veto meeting): no "at risk" set a result changes. Add one.
+- **An optional person on an episode moment** (SNL: which cast member broke): talk shows compile to episode-level only.
+- **A result's segment and time** (the strip's ticks; community scoring): already 3.7.
+- **Big Brother has no rulebook** in the library; with the first two above, the schema covers it.
+
 ## Phase 3: the builds
 
 In this order; each is a session or more. Ask the user the step's decision (above) before starting it.
@@ -210,11 +224,18 @@ the brief's B1-B4. What the user described, and what it needs:
   answer with who confirmed it and when; research settles.
 - **Covered until tapped:** a community result reaches each person hidden, and shows on a tap ("the ones that come in can be
   revealed with a tap"); the server sends it with a flag the screen covers, and keeps per person which they've revealed (so a
-  reload doesn't uncover them).
+  reload doesn't uncover them). The cover names nothing, not even the moment (the user, 2026-11-27: "the category could be a
+  spoiler"): a covered result carries only its id, its time and who added it; its moment and people come on the tap.
 - **Editable and removable:** whoever added a result can edit it; **anyone can remove any result from their own view** (a
   per-person hide, never deleting it for others).
 - **No spoilers:** a result pops in for each person only when their own watching reaches its episode time; someone behind gets
   it later, at that moment.
+- **Two clocks** (Round 2's ways in, docs/design-round/casual-r2-spec.md "The ways in"): live viewers share the airing's clock
+  (8:00 PM is 0:00, ads included); someone behind or catching up runs their own, set from the number on their player's bar
+  (which may or may not count ads: a recording's does, most streaming apps' don't). Save each result with which clock stamped
+  it, and treat an own-clock stamp as ad-free time (the earliest it could be on the airing's clock). An airing stamp reaches an own-clock viewer at the same minute,
+  which is late, never early. An own-clock stamp would reach a live viewer early (the airing's clock counts ads), so hold it
+  for live viewers until the airing's clock passes it plus the ads so far (an estimate per show's ad load). Decide the estimate in PLAN-community-scoring.md.
 - **The scorer:** the draft standings come from the same engine the real ones do (the game preview's scoring of made-up results,
   branch `preview`, is the nearest piece: reuse it, never a second scorer).
 - Nearest existing pieces: Weekly Calls' `episode_call_says` (src/lib/server/calls.ts:460), couch-answers.ts:15-19 and the
