@@ -138,14 +138,22 @@ function segmentMoments(s, blocks) {
   } else if (s.decidedBy === 'pick') {
     // How many it picks, when the rulebook says (Big Brother's 2 nominees: 2.8a), so research knows how many to name.
     const many = Number.isInteger(s.picks) ? ` (${s.picks} ${s.picks === 1 ? 'is' : 'are'} picked)` : '';
-    yes('Picked', `Picked at ${the(n)}`, 1, `was picked at ${the(n)}${many}`);
-    yes('PickedFirst', `Picked first at ${the(n)}`, 2, `was picked first at ${the(n)}`);
-    yes('NotPicked', `Not picked at ${the(n)}`, -1, `wasn't picked at ${the(n)}`);
+    if (s.onTheLine === 'atRisk') {
+      // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): being picked,
+      // in the pick's own words and scored as being put on the line; not picked first, not passed over, and not a second
+      // moment for the same fact (Big Brother's nominations, The Amazing Race's Driver's Seat).
+      yes('Picked', `Picked at ${the(n)}`, -0.5, `was picked at ${the(n)}${many}`);
+    } else {
+      yes('Picked', `Picked at ${the(n)}`, 1, `was picked at ${the(n)}${many}`);
+      yes('PickedFirst', `Picked first at ${the(n)}`, 2, `was picked first at ${the(n)}`);
+      yes('NotPicked', `Not picked at ${the(n)}`, -1, `wasn't picked at ${the(n)}`);
+    }
   }
 
   if (s.onTheLine === 'advantage') yes('EarnedAdvantage', `Earned an advantage at ${the(n)}`, 2);
   if (s.onTheLine === 'reward' && !/reward/i.test(n)) yes('SharedReward', `Shared the reward from ${the(n)}`, 0.5);
-  if (s.onTheLine === 'atRisk') yes('AtRisk', `Put at risk at ${the(n)}`, -0.5, `was put at risk at ${the(n)}`);
+  // A pick says it with its one moment (above); anything else that puts someone on the line, with this one.
+  if (s.onTheLine === 'atRisk' && s.decidedBy !== 'pick') yes('AtRisk', `Put at risk at ${the(n)}`, -0.5, `was put at risk at ${the(n)}`);
   return out;
 }
 
@@ -275,6 +283,8 @@ function derivedTags(m, blocks) {
     }
     if (seg.onTheLine === 'safety' && is(seg, 'Won')) return ['threat', 'safety'];
     if (seg.onTheLine === 'atRisk' && is(seg, 'AtRisk')) return ['danger'];
+    // Picked by a pick that puts them on the line (the nominations).
+    if (seg.decidedBy === 'pick' && seg.onTheLine === 'atRisk' && is(seg, 'Picked')) return ['danger'];
     // Saved from risk, and named in their place (a replaced pick: 2.8b).
     if (seg.decidedBy === 'pick' && seg.replaced === true && is(seg, 'Saved')) return ['safety'];
     if (seg.decidedBy === 'pick' && seg.replaced === true && is(seg, 'Replacement')) return ['danger'];

@@ -315,24 +315,6 @@
       {
         "id": "nominationCeremonyPicked",
         "label": "Picked at the Nomination Ceremony",
-        "defaultPoints": 1,
-        "tags": []
-      },
-      {
-        "id": "nominationCeremonyPickedFirst",
-        "label": "Picked first at the Nomination Ceremony",
-        "defaultPoints": 2,
-        "tags": []
-      },
-      {
-        "id": "nominationCeremonyNotPicked",
-        "label": "Not picked at the Nomination Ceremony",
-        "defaultPoints": -1,
-        "tags": []
-      },
-      {
-        "id": "nominationCeremonyAtRisk",
-        "label": "Put at risk at the Nomination Ceremony",
         "defaultPoints": -0.5,
         "tags": [
           "danger"
@@ -568,10 +550,7 @@
         "id": "segmentNominationceremony",
         "label": "Nomination Ceremony",
         "events": [
-          "nominationCeremonyPicked",
-          "nominationCeremonyPickedFirst",
-          "nominationCeremonyNotPicked",
-          "nominationCeremonyAtRisk"
+          "nominationCeremonyPicked"
         ]
       },
       {
@@ -721,24 +700,6 @@
           "type": "answer",
           "description": "Picked at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
           "note": "picked at the Nomination Ceremony"
-        },
-        {
-          "key": "nominationCeremonyPickedFirst",
-          "type": "answer",
-          "description": "Picked first at the Nomination Ceremony, this episode: yes, no, or unknown.",
-          "note": "picked first at the Nomination Ceremony"
-        },
-        {
-          "key": "nominationCeremonyNotPicked",
-          "type": "answer",
-          "description": "Not picked at the Nomination Ceremony, this episode: yes, no, or unknown.",
-          "note": "not picked at the Nomination Ceremony"
-        },
-        {
-          "key": "nominationCeremonyAtRisk",
-          "type": "answer",
-          "description": "Put at risk at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
-          "note": "put at risk at the Nomination Ceremony"
         },
         {
           "key": "powerOfVetoCompetitionWon",
@@ -945,9 +906,6 @@
         "leftTheGame",
         "headOfHouseholdCompetitionWon",
         "nominationCeremonyPicked",
-        "nominationCeremonyPickedFirst",
-        "nominationCeremonyNotPicked",
-        "nominationCeremonyAtRisk",
         "powerOfVetoCompetitionWon",
         "powerOfVetoCompetitionEarnedAdvantage",
         "vetoMeetingSaved",
@@ -1310,27 +1268,6 @@
             "is": "yes"
           },
           "award": "nominationCeremonyPicked"
-        },
-        {
-          "when": {
-            "answer": "nominationCeremonyPickedFirst",
-            "is": "yes"
-          },
-          "award": "nominationCeremonyPickedFirst"
-        },
-        {
-          "when": {
-            "answer": "nominationCeremonyNotPicked",
-            "is": "yes"
-          },
-          "award": "nominationCeremonyNotPicked"
-        },
-        {
-          "when": {
-            "answer": "nominationCeremonyAtRisk",
-            "is": "yes"
-          },
-          "award": "nominationCeremonyAtRisk"
         },
         {
           "when": {

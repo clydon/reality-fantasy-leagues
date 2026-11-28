@@ -25,7 +25,7 @@ function house() {
     season: { phases: [{ id: "game", name: "The game", starts: { type: "episode", n: 1 }, changes: [] }], finale: { decidedBy: "juryVote", finalists: 2 } },
     segments: [
       { id: "hoh", name: "Head of Household", decidedBy: "result", takesPart: "everyone", decides: "winner", onTheLine: "safety", often: "everyEpisode" },
-      { id: "noms", name: "Nominations", decidedBy: "pick", pickers: "onePerson", takesPart: "everyone", onTheLine: "atRisk", often: "everyEpisode", picks: 2, pickedBy: "hoh", momentsOff: ["nomsPicked", "nomsPickedFirst", "nomsNotPicked"] },
+      { id: "noms", name: "Nominations", decidedBy: "pick", pickers: "onePerson", takesPart: "everyone", onTheLine: "atRisk", often: "everyEpisode", picks: 2, pickedBy: "hoh" },
       { id: "vetoComp", name: "Veto competition", decidedBy: "result", takesPart: "everyone", decides: "winner", onTheLine: "advantage", often: "everyEpisode" },
       { id: "vetoMeeting", name: "Veto meeting", decidedBy: "pick", pickers: "onePerson", takesPart: "atRisk", onTheLine: "safety", often: "everyEpisode", replaced: true, pickedBy: "vetoComp" },
       { id: "eviction", name: "Eviction", decidedBy: "vote", voters: "cast", takesPart: "atRisk", onTheLine: "goingHome", often: "everyEpisode" },
@@ -91,24 +91,25 @@ test("each is checked where it applies, and one that doesn't fit is dropped, nev
   assert.match(blocksProblems(bad)[0].message, /a whole number from 1 to 20/);
 });
 
-test("a pick says how many it picks, and too many picked is checked (2.8a)", () => {
+test("a pick says how many it picks, and too many picked is checked (2.8a); one that puts them on the line builds only that", () => {
   const { data, problems, warnings } = compileRulebook(house(), { id: "house-test" });
   assert.deepEqual([problems, warnings], [[], []]);
-  // Being picked is being put at risk here: its question says how many.
-  assert.ok(!data.events.some((e) => e.id === "nomsPicked"));
-  const field = data.research.checklist.find((f) => f.key === "nomsAtRisk");
-  assert.match(field.description, /Nominations picks 2\.$/);
+  // A pick that puts whoever it picks on the line builds only the moment it names (the user, 2026-11-28): picked, in the pick's
+  // own words, scored as being put on the line; nothing for being picked first or passed over, and no second moment for it.
+  const ev = data.events.find((e) => e.id === "nomsPicked");
+  assert.deepEqual([ev.label, ev.defaultPoints, ev.tags], ["Picked at the Nominations", -0.5, ["danger"]]);
+  assert.ok(!data.events.some((e) => /^noms(PickedFirst|NotPicked|AtRisk)$/.test(e.id)));
+  assert.match(data.research.checklist.find((f) => f.key === "nomsPicked").description, /Nominations picks 2\.$/);
   const check = data.research.checks.find((k) => k.id === "nomsTooManyPicked");
-  assert.deepEqual(check.values, { picked: { count: yes("nomsAtRisk") } });
-  const payload = (n) => ({ castaways: ["Ann", "Bo", "Cy", "Di"].map((name, i) => person(name, { nomsAtRisk: i < n ? "yes" : "no" })) });
+  assert.deepEqual(check.values, { picked: { count: yes("nomsPicked") } });
+  const payload = (n) => ({ castaways: ["Ann", "Bo", "Cy", "Di"].map((name, i) => person(name, { nomsPicked: i < n ? "yes" : "no" })) });
   assert.deepEqual(episodeProblems([check], payload(2)), []);
   assert.deepEqual(episodeProblems([check], payload(3)), ["3 people marked as picked at Nominations, but it picks 2: check who was"]);
-  // With being picked a moment of its own, that's what's counted, and asked.
-  const plain = house();
-  delete plain.segments[1].momentsOff;
-  const own = compileRulebook(plain, { id: "house-test" }).data;
-  assert.match(own.research.checklist.find((f) => f.key === "nomsPicked").description, /Nominations picks 2\.$/);
-  assert.deepEqual(own.research.checks.find((k) => k.id === "nomsTooManyPicked").values, { picked: { count: yes("nomsPicked") } });
+  // A pick that doesn't put anyone on the line builds what it always did: picked, picked first, not picked.
+  const reward = house();
+  reward.segments[1] = { id: "noms", name: "Nominations", decidedBy: "pick", pickers: "onePerson", takesPart: "everyone", onTheLine: "reward", often: "everyEpisode", picks: 2 };
+  const plain = compileRulebook(reward, { id: "house-test" }).data;
+  assert.deepEqual(plain.events.filter((e) => /^noms/.test(e.id)).map((e) => [e.id, e.defaultPoints]), [["nomsPicked", 1], ["nomsPickedFirst", 2], ["nomsNotPicked", -1], ["nomsSharedReward", 0.5]]);
 });
 
 test("a saved one is replaced: Saved and Replacement, their rules, tags and check (2.8b)", () => {
@@ -128,10 +129,10 @@ test("a saved one is replaced: Saved and Replacement, their rules, tags and chec
   // Through research's own pipeline: nominated, saved, the replacement.
   const format = formatForRulebook(data);
   assert.deepEqual(staged(format, [
-    person("Ann Example", { nomsAtRisk: "yes", vetoMeetingSaved: "yes" }),
-    person("Bo Example", { nomsAtRisk: "yes" }),
+    person("Ann Example", { nomsPicked: "yes", vetoMeetingSaved: "yes" }),
+    person("Bo Example", { nomsPicked: "yes" }),
     person("Cy Example", { vetoMeetingReplacement: "yes" }),
-  ]), ["Ann Example nomsAtRisk", "Ann Example vetoMeetingSaved", "Bo Example nomsAtRisk", "Cy Example vetoMeetingReplacement"]);
+  ]), ["Ann Example nomsPicked", "Ann Example vetoMeetingSaved", "Bo Example nomsPicked", "Cy Example vetoMeetingReplacement"]);
 });
 
 test("one member of each team, and on whom: asked, recorded, and the other side's moment built (2.8c, 2.8d)", () => {
@@ -186,21 +187,21 @@ test("Score it's answer types: a house's nominations, Veto meeting and eviction,
   assert.ok(!("atRisk" in e), "no set of ours: who's eligible is named by tonight's results");
   assert.deepEqual(entriesOf(e, "hoh").map((x) => [x.type, x.moments]), [["one", ["hohWon"]]]);
   // Who did the Head of Household nominate? exactly 2.
-  assert.deepEqual(entriesOf(e, "noms").map((x) => [x.type, x.count, x.moments, x.picker]), [["exactly", 2, ["nomsAtRisk"], { wonAt: "hoh" }]]);
+  assert.deepEqual(entriesOf(e, "noms").map((x) => [x.type, x.count, x.moments, x.picker]), [["exactly", 2, ["nomsPicked"], { wonAt: "hoh" }]]);
   // The Veto meeting on one screen (Round 2l B): the Veto's winner saves one of the two, or nobody; then the Head of Household
   // names the replacement: not either of them, nor the two who were up.
   const save = entriesOf(e, "vetoMeeting")[0];
   assert.deepEqual([save.type, save.moments, save.picker], ["save", ["vetoMeetingSaved", "vetoMeetingReplacement"], { wonAt: "vetoComp" }]);
-  assert.deepEqual(save.who, { among: "named", named: { in: ["nomsAtRisk"], out: [] }, because: "Whoever was picked at the Nominations" });
+  assert.deepEqual(save.who, { among: "named", named: { in: ["nomsPicked"], out: [] }, because: "Whoever was picked at the Nominations" });
   assert.deepEqual(save.replacement, {
-    among: "everyone", except: [{ named: ["nomsAtRisk"] }, { wonAt: "hoh" }, { wonAt: "vetoComp" }],
+    among: "everyone", except: [{ named: ["nomsPicked"] }, { wonAt: "hoh" }, { wonAt: "vetoComp" }],
     because: "Not whoever won the Head of Household, whoever won the Veto competition or anyone picked at the Nominations", picker: { wonAt: "hoh" },
   });
   // The eviction: the two still up after the Veto meeting.
   const evict = entriesOf(e, "eviction")[0];
   assert.deepEqual([evict.type, evict.wayOut], ["votes", ["evicted"]]);
   assert.deepEqual(evict.who, {
-    among: "named", named: { in: ["nomsAtRisk", "vetoMeetingReplacement"], out: ["vetoMeetingSaved"] },
+    among: "named", named: { in: ["nomsPicked", "vetoMeetingReplacement"], out: ["vetoMeetingSaved"] },
     because: "Whoever was picked at the Nominations or named as the replacement at the Veto meeting, less whoever was saved at the Veto meeting",
   });
 });

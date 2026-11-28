@@ -165,7 +165,7 @@ compiles exactly as before (tests/rulebook-golden.test.js) and no league moves. 
 checks, its types, the moments it builds (rulebook-moments.js), the compiler, the rulebook prompt (rulebook-research.js) and
 a test.
 - **2.8a `picks`** (a pick segment): how many it picks (Big Brother's 2 nominees). The question says so, and a check reports more
-  picked than that.
+  picked than that. And a pick that puts people on the line builds only the moment it names, Picked (the user, 2026-11-28).
 - **2.8b `replaced`** (a pick among those at risk, for safety): whoever is saved is replaced (Big Brother's Veto meeting). Builds
   Saved and Replacement in place of Picked, Picked first and Not picked.
 - **2.8c `oneMember`** (a segment, a cast of pairs): one member of each team does it (The Amazing Race's Roadblock). Research is

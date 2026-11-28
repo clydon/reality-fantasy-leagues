@@ -733,9 +733,9 @@ asks only whoever's still nominated); the Nomination Ceremony's 3 holds only in 
 model the phases as the first run did). Left: A15's live calls (179, its own plan), 3.7's segment and time
 (PLAN-community-scoring.md).
 **For the UI build:** Score it reads `entryShapes`; once a Big Brother season exists, review its moments at 390 on the desk's
-rulebook and points, the reveal and the person sheet. **Open for you:** a pick that puts people on the line (Big Brother's
-nominations) still builds Picked, Picked first and Not picked, so on the draft not being nominated scores -1: build only the
-moment it names?
+rulebook and points, the reveal and the person sheet. **Decided** (the user, 2026-11-28): a pick that puts people on the line
+builds only the moment it names, Picked (-0.5, danger); no league moved (compare-totals, production's 2026-11-21 backup and
+local).
 
 ### Research and the desk
 

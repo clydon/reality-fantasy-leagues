@@ -338,24 +338,6 @@
       {
         "id": "driversSeatPicked",
         "label": "Picked at the Driver's Seat",
-        "defaultPoints": 1,
-        "tags": []
-      },
-      {
-        "id": "driversSeatPickedFirst",
-        "label": "Picked first at the Driver's Seat",
-        "defaultPoints": 2,
-        "tags": []
-      },
-      {
-        "id": "driversSeatNotPicked",
-        "label": "Not picked at the Driver's Seat",
-        "defaultPoints": -1,
-        "tags": []
-      },
-      {
-        "id": "driversSeatAtRisk",
-        "label": "Put at risk at the Driver's Seat",
         "defaultPoints": -0.5,
         "tags": [
           "danger"
@@ -562,10 +544,7 @@
         "id": "segmentDriversseat",
         "label": "Driver's Seat",
         "events": [
-          "driversSeatPicked",
-          "driversSeatPickedFirst",
-          "driversSeatNotPicked",
-          "driversSeatAtRisk"
+          "driversSeatPicked"
         ]
       },
       {
@@ -689,24 +668,6 @@
           "type": "answer",
           "description": "Picked at the Driver's Seat, this leg: yes, no, or unknown.",
           "note": "picked at the Driver's Seat"
-        },
-        {
-          "key": "driversSeatPickedFirst",
-          "type": "answer",
-          "description": "Picked first at the Driver's Seat, this leg: yes, no, or unknown.",
-          "note": "picked first at the Driver's Seat"
-        },
-        {
-          "key": "driversSeatNotPicked",
-          "type": "answer",
-          "description": "Not picked at the Driver's Seat, this leg: yes, no, or unknown.",
-          "note": "not picked at the Driver's Seat"
-        },
-        {
-          "key": "driversSeatAtRisk",
-          "type": "answer",
-          "description": "Put at risk at the Driver's Seat, this leg: yes, no, or unknown.",
-          "note": "put at risk at the Driver's Seat"
         },
         {
           "key": "pitStopFirst",
@@ -889,9 +850,6 @@
       "claims": [
         "leftTheGame",
         "driversSeatPicked",
-        "driversSeatPickedFirst",
-        "driversSeatNotPicked",
-        "driversSeatAtRisk",
         "pitStopFirst",
         "pitStopLast",
         "pitStopAtRisk",
@@ -945,27 +903,6 @@
             "is": "yes"
           },
           "award": "driversSeatPicked"
-        },
-        {
-          "when": {
-            "answer": "driversSeatPickedFirst",
-            "is": "yes"
-          },
-          "award": "driversSeatPickedFirst"
-        },
-        {
-          "when": {
-            "answer": "driversSeatNotPicked",
-            "is": "yes"
-          },
-          "award": "driversSeatNotPicked"
-        },
-        {
-          "when": {
-            "answer": "driversSeatAtRisk",
-            "is": "yes"
-          },
-          "award": "driversSeatAtRisk"
         },
         {
           "when": {
