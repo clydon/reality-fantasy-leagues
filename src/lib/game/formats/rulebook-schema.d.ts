@@ -33,6 +33,16 @@ export interface RulebookSegment {
   places?: "each" | "place";
   /** For a vote: the segment whose winning group doesn't take part in it (the tribe that wins immunity skips Tribal Council). */
   skippedBy?: string;
+  /** For a pick: how many it picks (Big Brother's 2 nominees), 1 to 20. */
+  picks?: number;
+  /** For a pick among those at risk, for safety: whoever is saved is replaced (Big Brother's Veto meeting). Builds Saved and
+   *  Replacement in place of Picked, Picked first and Not picked. */
+  replaced?: boolean;
+  /** For a cast of pairs: one member of each team does it (The Amazing Race's Roadblock); research says which, the team scores. */
+  oneMember?: boolean;
+  /** For one person picking: the segment whose winner picks (the Head of Household nominates; the Veto's winner holds the Veto
+   *  meeting), so a screen can say who ("Angela holds the Veto"). */
+  pickedBy?: string;
 }
 
 export interface RulebookWayOut {
@@ -55,6 +65,8 @@ export type RulebookTwist = { id: string; name: string; summary?: string; moment
       lasts: "untilPlayed" | "oneUse" | "oneEpisode";
       /** With cancelsVotes: "count" asks how many votes it cancelled, of whoever played one. */
       cancelled?: "yesNo" | "count";
+      /** With savesSomeone or hurtsSomeone: research says whom it was played on, and the other side's moment is built (a U-Turn). */
+      onWhom?: boolean;
     }
   | { type: "comeback"; who: "peopleWhoLeft" | "newPeople"; how: "winHeadToHead" | "viewersVote" | "theShow" }
   | {
@@ -81,6 +93,8 @@ export interface RulebookCustomMoment {
   exceptWinners?: boolean;
   /** G1 part 4, a season's added moment (formats/added-moments.js): the first episode research asks it about (yes or no, research's). */
   addedFrom?: number;
+  /** A talk show's moment that can be about one of the cast: research says which, if one (the night scores it either way). */
+  who?: "optional";
 }
 
 /** How research asks one question: its own words, whether a yes needs a source, or (with a type) a question asked besides;
@@ -221,7 +235,8 @@ export function pluralOf(word: string): string;
 export function hasGroupWin(segment: Partial<RulebookSegment> | null | undefined, blocks: Partial<RulebookBlocks> | null | undefined): boolean;
 /** Whether a segment has a winner: it builds "Won the <segment>". */
 export function winsOf(segment: Partial<RulebookSegment> | null | undefined): boolean;
-/** The optional refinements an item can carry (groupWin, places, skippedBy, winnerToo, cancelled, away, exceptWinners). */
+/** The optional refinements an item can carry (groupWin, places, skippedBy, winnerToo, cancelled, away, exceptWinners, picks,
+ *  replaced, oneMember, onWhom, who, pickedBy). */
 export const REFINEMENTS: string[];
 /** Takes out, in place, each refinement that doesn't go with its item; the item stays. */
 export function dropMisfitRefinements(blocks: unknown): { dropped: BlocksProblem[]; problems: BlocksProblem[] };

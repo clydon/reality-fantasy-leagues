@@ -12,10 +12,11 @@
 //               each person's values, season_cast.props)
 //     season:   { phases: [{ id, name, starts: { type, n? }, changes: [], summary? }], finale?: { decidedBy, finalists?, summary? } },
 //     segments: [{ id, name, summary?, decidedBy, voters?, pickers?, takesPart?, decides?, onTheLine?, often, phase?, momentsOff?,
-//                  groupWin?, places?, skippedBy? }],
+//                  groupWin?, places?, skippedBy?, picks?, replaced?, oneMember?, pickedBy? }],
 //     waysOut:  [{ id, name, means, cause?: { segment } | ownChoice | medical | removed | story, winnerToo? }],
-//     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled?, a side trip's away?) }],
+//     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
 //     customMoments: [{ id, label, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
+//                      who? (a talk show's: 'optional'),
 //                      addedFrom? (G1 part 4: a season's added moment, asked from that episode on: formats/added-moments.js) }],
 //       (uses: the key of a question the rulebook already asks, scored instead of asking one of its own:
 //       "−0.5 a vote received at the Round Table" on roundTableVotesReceived; docs/PLAN-maker-scoring.md)
@@ -37,7 +38,11 @@
 // always did: a group's win that counts as winning it (groupWin), 2nd and 3rd asked as a place (places), a group
 // that wins one segment skipping a vote (skippedBy), the winner scoring as a finalist too (winnerToo), cancelled
 // votes asked as a count (cancelled), a side trip that takes someone away from their group (away: exile), and a
-// moment the segment's winners can't have (exceptWinners).
+// moment the segment's winners can't have (exceptWinners). And what Score it needs (docs/PLAN-casual-backend.md 2.8,
+// BACKLOG 275): how many a pick picks (picks: Big Brother's 2 nominees), a pick among those at risk whose saved one is
+// replaced (replaced: the Veto meeting), one member of each team doing a segment (oneMember: the Roadblock), whom an
+// advantage was played on (onWhom: a U-Turn), which of a talk show's cast a moment was about (who: 'optional'), and whose
+// winner picks (pickedBy: the Head of Household nominates; the Veto's winner holds the Veto meeting).
 //
 // Every answer with fixed choices is an OPT list here, each option [value, label, help]: the editor shows
 // the label and help, the research prompt lists the values with the same help, and blocksProblems accepts
@@ -263,6 +268,10 @@ const OPT = {
     ['100', 'Each 100', ''],
     ['1000', 'Each 1,000', 'Each $1,000.'],
   ],
+  // A talk show's moment that can be about one of the cast (which cast member broke character): research says who, if one.
+  who: [
+    ['optional', 'Who it was, if one of the cast', "Research also says which of the cast it was, when it was one. The night scores it either way."],
+  ],
   answeredBy: [
     ['research', 'Research', 'Answered the morning after, from recaps.'],
     ['league', 'The league', "For things recaps won't mention. Someone in the league says when it happens."],
@@ -351,6 +360,8 @@ const QUESTIONS = {
     takesPart: 'Who takes part?', decides: 'What does it decide?', onTheLine: "What's on the line?", often: 'How often?', phase: 'Which phase?',
     moments: 'What it scores', addMoment: 'Add a moment to it',
     groupWin: 'When a group wins it', places: 'How are 2nd and 3rd known?', skippedBy: 'Does a winning group skip it?',
+    picks: 'How many does it pick?', replaced: "Is whoever's saved replaced?", oneMember: 'Does one member of each team do it?',
+    pickedBy: 'Whose winner picks?',
   },
   wayOut: { name: "What's it called?", means: 'What does it mean?', cause: 'What causes it?', points: 'Suggested points', winnerToo: 'Does the winner get it too?' },
   twist: {
@@ -358,11 +369,12 @@ const QUESTIONS = {
     roles: 'What are the roles?', revealed: 'When is it revealed?', canSwitch: 'Can someone switch?',
     oneIsCalled: "What's one called?", gotBy: 'How do they get it?', wonAt: 'Which segment?', does: 'What does it do?', lasts: 'How long does it last?',
     comebackWho: 'Who comes in?', comebackHow: 'How?', tripWho: 'Who goes?', canGet: 'What can they come back with?',
-    cancelled: 'How are cancelled votes known?', away: 'Does it take them away from their group?',
+    cancelled: 'How are cancelled votes known?', away: 'Does it take them away from their group?', onWhom: 'Is it known whom it was played on?',
   },
   moment: {
     label: 'What happens?', during: 'Where does it happen?', counted: 'How is it counted?', answeredBy: 'Who answers it?',
     reliability: 'How reliably do recaps report it?', points: 'Suggested points', exceptWinners: 'Leave out whoever won it?', per: 'Per how much?',
+    who: 'Can it be about one of the cast?',
   },
 };
 
@@ -427,6 +439,8 @@ function optionsFor(key, blocks) {
     const group = (blocks && blocks.cast && blocks.cast.groups && blocks.cast.groups.singular) || 'group';
     return segs.filter((s) => hasGroupWin(s, blocks)).map((s) => [s.id, `The ${group} that wins ${s.name}`, '']);
   }
+  // Whoever picks: the winner of one of the segments (the Head of Household nominates).
+  if (key === 'pickedBy') return segs.filter((s) => winsOf(s)).map((s) => [s.id, `Whoever wins ${s.name}`, '']);
   if (key === 'during') return [['anywhere', 'Anywhere', ''], ...segs.map((s) => [s.id, s.name, '']), ...list(blocks && blocks.twists).map((t) => [t.id, t.name, ''])];
   return OPT[key] || [];
 }
@@ -688,6 +702,19 @@ function blocksProblems(blocks) {
       if (s.decides !== 'topThree') add(`${at}.places`, `${name}: how 2nd and 3rd are known only goes with the top three`);
       else oneOf(`${at}.places`, name, 'places', s.places, 'how 2nd and 3rd are known');
     }
+    // What Score it needs (the header): how many a pick picks, a saved one replaced, one member of each team.
+    if (s.picks !== undefined) {
+      if (s.decidedBy !== 'pick') add(`${at}.picks`, `${name}: how many it picks only goes with someone picking`);
+      else if (!(Number.isInteger(s.picks) && s.picks >= 1 && s.picks <= 20)) add(`${at}.picks`, `${name}: how many it picks should be a whole number from 1 to 20`);
+    }
+    if (s.replaced !== undefined) {
+      if (typeof s.replaced !== 'boolean') add(`${at}.replaced`, `${name}: whether whoever's saved is replaced should be yes or no`);
+      else if (s.replaced && !(s.decidedBy === 'pick' && s.takesPart === 'atRisk' && s.onTheLine === 'safety')) add(`${at}.replaced`, `${name}: a replacement only goes with picking one of those at risk to keep them safe`);
+    }
+    if (s.oneMember !== undefined) {
+      if (typeof s.oneMember !== 'boolean') add(`${at}.oneMember`, `${name}: whether one member of each team does it should be yes or no`);
+      else if (s.oneMember && !(isObj(cast) && cast.unit === 'pairs')) add(`${at}.oneMember`, `${name}: one member of each team only goes with a cast of pairs`);
+    }
   }
   // A group that wins one segment skips a vote: a segment groups win, and not the vote itself.
   for (const s of segs) {
@@ -698,6 +725,15 @@ function blocksProblems(blocks) {
     // (Who votes, when it isn't one of the choices, is said already.)
     if (s.decidedBy !== 'vote' || (valuesOf('voters').includes(s.voters) && s.voters !== 'cast')) add(at, `${name}: a group skipping it only goes with a vote by the cast`);
     else if (!by || by === s || !hasGroupWin(by, blocks)) add(at, `${name}: the segment its skippers win isn't one a group wins`);
+  }
+  // Who picks: whoever won one of the segments (the Head of Household nominates; the Veto's winner holds the Veto meeting).
+  for (const s of segs) {
+    if (!isObj(s) || s.pickedBy === undefined) continue;
+    const at = `${loc('segments', s.id)}.pickedBy`;
+    const name = isText(s.name) ? s.name : 'A segment';
+    const by = segs.find((x) => isObj(x) && x.id === s.pickedBy);
+    if (s.decidedBy !== 'pick' || (valuesOf('pickers').includes(s.pickers) && s.pickers !== 'onePerson')) add(at, `${name}: whose winner picks only goes with one person picking`);
+    else if (!by || by === s || !winsOf(by)) add(at, `${name}: whoever picks should be the winner of one of the segments`);
   }
 
   // 4. Ways out.
@@ -755,6 +791,10 @@ function blocksProblems(blocks) {
       // An episode records who was away, not on which trip, so only one trip can be it.
       if (t.type === 'sideTrip' && t.away === 'yes' && twists.find((x) => isObj(x) && x.type === 'sideTrip' && x.away === 'yes') !== t) add(`${at}.away`, `${name}: only one side trip can take them away from their group`);
     }
+    if (t.onWhom !== undefined) {
+      if (typeof t.onWhom !== 'boolean') add(`${at}.onWhom`, `${name}: whether it's known whom it was played on should be yes or no`);
+      else if (t.onWhom && !(t.type === 'advantage' && list(t.does).some((d) => d === 'savesSomeone' || d === 'hurtsSomeone'))) add(`${at}.onWhom`, `${name}: whom it was played on only goes with an advantage that saves or hurts someone else`);
+    }
   }
 
   // Moments added by hand.
@@ -792,6 +832,11 @@ function blocksProblems(blocks) {
       const dangling = isObj(m.during) && m.during.segment !== undefined && !seg;
       if (typeof m.exceptWinners !== 'boolean') add(`${at}.exceptWinners`, `${name}: whether its winners are left out should be yes or no`);
       else if (m.exceptWinners && !dangling && !winsOf(seg)) add(`${at}.exceptWinners`, `${name}: leaving out the winners only goes with a moment during a segment someone wins`);
+    }
+    // A talk show's moments are about the night; one can also say which of the cast it was about (which cast member broke).
+    if (m.who !== undefined) {
+      if (kindOf(blocks) !== 'talk') add(`${at}.who`, `${name}: who it was about only goes with a talk, variety or awards show`);
+      else oneOf(`${at}.who`, name, 'who', m.who, 'who it can be about');
     }
   }
 
@@ -882,7 +927,7 @@ function blocksProblems(blocks) {
 }
 
 // The optional refinements an item can carry (the header), and where blocksProblems locates each one.
-const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners'];
+const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy'];
 const REFINED_AT = new RegExp(`^(segments|waysOut|twists|customMoments)\\[([^\\]]+)\\]\\.(${REFINEMENTS.join('|')})$`);
 
 /**

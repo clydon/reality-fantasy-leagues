@@ -29,13 +29,15 @@ const PRESETS = {
   scrubs: { show: "Scrubs", season: "its most recent season", episodes: { season: "1", numbers: [1, 12, 24] } },
   "snl-51": { show: "Saturday Night Live", season: "Season 51", expect: SAMPLES.snl, episodes: { season: "51", numbers: [1, 8, 15] } },
   "snl-52": { show: "Saturday Night Live", season: "Season 52, airing now", airing: true, expect: SAMPLES.snl, episodes: { season: "52", numbers: [1, 2, 3] } },
+  // Big Brother (US): Score it's nominations (picks) and Veto meeting (replaced), docs/PLAN-casual-backend.md 2.8f.
+  "big-brother": { show: "Big Brother", season: "its most recent season (the American edition)" },
 };
 
 // The nearest rulebook we have, as a starting point (--template).
 const TEMPLATES = {
   "amazing-race": BUILT_IN_BLOCKS.survivor.blocks, "the-challenge": BUILT_IN_BLOCKS.survivor.blocks, "real-housewives": SAMPLES.belowDeck,
   "below-deck": SAMPLES.pluribus, "world-series-2025-game-2": SAMPLES.formula1, "world-series-2026-game-2": SAMPLES.formula1,
-  scrubs: SAMPLES.pluribus, "snl-51": SAMPLES.formula1, "snl-52": SAMPLES.formula1,
+  scrubs: SAMPLES.pluribus, "snl-51": SAMPLES.formula1, "snl-52": SAMPLES.formula1, "big-brother": BUILT_IN_BLOCKS.survivor.blocks,
 };
 
 const UA = { "User-Agent": "GameYourShow/1.0 (+https://gameyourshow.com)" };
@@ -54,7 +56,9 @@ async function askBot(url, prompt, { maxWait = 420 } = {}) {
   const res = await fetch(`${url}/ask`, {
     method: "POST",
     headers: { ...UA, "Content-Type": "application/json", "X-API-Key": process.env.LLM_BROWSER_API_KEY },
-    body: JSON.stringify({ provider: "chatgpt", prompt, search: true, max_wait: maxWait }),
+    // keepalive: the bot sends spaces while ChatGPT works, then the JSON, so the VM's Cloudflare tunnel doesn't cut off an answer
+    // that takes over 100 s (HTTP 524), as src/lib/server/ask-bot.ts does. The JSON parse below skips the leading spaces.
+    body: JSON.stringify({ provider: "chatgpt", prompt, search: true, max_wait: maxWait, keepalive: true }),
     signal: AbortSignal.timeout((maxWait + 30) * 1000),
   });
   const body = await res.json().catch(() => ({}));

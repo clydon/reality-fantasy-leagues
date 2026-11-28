@@ -159,6 +159,37 @@ who's out and how. The UI maps answer type to its picture once, for every show. 
 - **A result's segment and time** (the strip's ticks; community scoring): already 3.7.
 - **Big Brother has no rulebook** in the library; with the first two above, the schema covers it.
 
+**2.8, step by step (BACKLOG 275, started 2026-11-28 on branch `casual-backend`).** Each gap is an opt-in refinement in
+rulebook-schema.js, like groupWin or skippedBy: absent, nothing changes, so every rulebook in the library and every season's
+compiles exactly as before (tests/rulebook-golden.test.js) and no league moves. Each one goes through the schema's options and
+checks, its types, the moments it builds (rulebook-moments.js), the compiler, the rulebook prompt (rulebook-research.js) and
+a test.
+- **2.8a `picks`** (a pick segment): how many it picks (Big Brother's 2 nominees). The question says so, and a check reports more
+  picked than that.
+- **2.8b `replaced`** (a pick among those at risk, for safety): whoever is saved is replaced (Big Brother's Veto meeting). Builds
+  Saved and Replacement in place of Picked, Picked first and Not picked.
+- **2.8c `oneMember`** (a segment, a cast of pairs): one member of each team does it (The Amazing Race's Roadblock). Research is
+  asked which member, recorded and scoring nothing; the team scores.
+- **2.8d `onWhom`** (an advantage that saves or hurts someone else): research asks on whom, and the other side's moment is built
+  (used it on someone; saved by someone else's), so one entry says who, then to whom (a U-Turn).
+- **2.8e `who: 'optional'`** (a talk show's moment): research is asked which cast member, if one; the night still scores it.
+- **2.8f Big Brother's rulebook** in the library, on 2.8a and 2.8b.
+- **2.8g Score it's answer types:** one pure function over the blocks (formats/rulebook-entry.js `entryShapes`) that says, for
+  each segment, twist and moment, what Score it asks and who can answer, so the UI maps each type to its picture once. Who
+  can answer is named by tonight's results in the show's own words ("Whoever was picked at the Nomination Ceremony, less
+  whoever was saved at the Veto Meeting"), never a set of ours called "at risk" (the user, 2026-11-28: it isn't every show's).
+- **2.8h `pickedBy`** (one person picking): the segment whose winner picks (the Head of Household nominates; the Veto's winner
+  holds the Veto meeting), so Round 2l B's Veto screen can say "Angela holds the Veto" and "Who does Taylor put up?".
+
+Found already in the engine (no step): head to head for a show's lineup game (game-spec rank.by `matchups`, a draft's on a
+show, with odd numbers and playoffs), and a pick made late on your honour (GhostLogic.lateWindow: a game that isn't strict keeps a
+seat's moves open late, and the episode records `ep.lateSet`, the couch's marker; a strict game locks at airtime). Each play's
+broadcast time is read already (every sport's `at`, ESPN's wallclock) and src/lib/sports/clock.ts is the marker model the user
+set (a synced clock runs on in real time from a play's moment, never a running game clock), with A15's windows, locks and
+stamps. Added for Round 2m's sync: `momentAtClock` (a typed period and game clock names the last play it reached) and
+`momentAtHalf` (baseball: a half-inning's first pitch). Left: A15's live calls themselves (BACKLOG 179, its own plan first);
+3.7's segment and time wait for PLAN-community-scoring.md.
+
 ## Phase 3: the builds
 
 In this order; each is a session or more. Ask the user the step's decision (above) before starting it.

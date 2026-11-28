@@ -252,6 +252,14 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     if (talk) {
       // Episode-level: did it happen tonight?
       if (m.ask) field({ key: m.ask.key, type: m.ask.type, ...(m.ask.type === 'answer' ? {} : { nullable: true }), description: m.ask.question, note: lowerFirst(m.label) }, episodeFields);
+      // And which of the cast it was, when it can be one of them (2.8e): recorded, scoring nothing; the night scores it.
+      if (m.ask && m.who === 'optional') {
+        const plural = (b.cast && typeof b.cast.plural === 'string' && b.cast.plural) || 'cast';
+        field({
+          key: `${m.id}Who`, type: 'string', nullable: true, note: `who: ${lowerFirst(m.label)}`,
+          description: `Who it was, if it was one of the ${plural}: their full name as in the cast list, more than one separated by commas. Null if it wasn't one of them or it isn't reported.`,
+        }, episodeFields);
+      }
       continue;
     }
     if (seg && seg.decidedBy === 'vote' && seg.voters === 'cast' && !m.custom && VOTE_SUFFIXES.some((x) => m.id === `${seg.id}${x}`)) continue; // below, per segment
@@ -288,7 +296,9 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       // (With the group's win switched off and not counted as winning, the plain question covers both, as it always did.)
       const alone = !!groups && !!seg && seg.takesPart === 'groupsThenEach' && m.id === `${seg.id}Won` &&
         (list(m.also).length > 0 || moments.some((x) => x.id === `${seg.id}GroupWon`));
-      field({ key: m.ask.key, type: 'answer', description: `${m.label}${alone ? ` on their own, not as part of a ${groups.singular}` : ''}, this ${part}: yes, no, or unknown.`, note: lowerFirst(m.label) });
+      // How many a pick picks (2.8a), on whoever it picks: picked, or put at risk when that's what being picked does.
+      const picked = !!seg && seg.decidedBy === 'pick' && seg.replaced !== true && Number.isInteger(seg.picks) && (m.id === `${seg.id}Picked` || m.id === `${seg.id}AtRisk`);
+      field({ key: m.ask.key, type: 'answer', description: `${m.label}${alone ? ` on their own, not as part of a ${groups.singular}` : ''}, this ${part}: yes, no, or unknown.${picked ? ` ${seg.name} picks ${seg.picks}.` : ''}`, note: lowerFirst(m.label) });
       own = Y(m.ask.key);
     } else if ((m.ask.type === 'integer' || m.ask.type === 'number') && m.ask.when) {
       field(askField(m.ask));
@@ -473,6 +483,26 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     }, episodeFields);
   }
 
+  // What Score it records beside a moment, scoring nothing of its own (docs/PLAN-casual-backend.md 2.8): which member of each
+  // team did a segment one member does (2.8c), and whom an advantage was played on (2.8d).
+  if (!talk && b.cast && b.cast.unit === 'pairs') {
+    for (const s of segs.filter((x) => isObj(x) && x.oneMember === true)) {
+      field({
+        key: `${s.id}Member`, type: 'string', nullable: true, note: `did ${s.name}`,
+        description: `Which member of this ${terms.castaway.toLowerCase()} did ${s.name} this ${part}: their first name. Null if they didn't take part or it isn't reported.`,
+      });
+    }
+  }
+  if (!talk) {
+    for (const t of twists.filter((x) => isObj(x) && x.type === 'advantage' && x.onWhom === true && list(x.does).some((d) => d === 'savesSomeone' || d === 'hurtsSomeone'))) {
+      const one = t.oneIsCalled || 'an advantage';
+      field({
+        key: `${t.id}PlayedOn`, type: 'string', nullable: true, note: `played ${one} on`,
+        description: `If this person played ${one} on someone else this ${part}: who, their full name as in the list. Null if they didn't.`,
+      });
+    }
+  }
+
   // The questions research asks besides, which score nothing of their own (what was found, anything else notable, whether
   // a vote was held): before the moments scored from a question, so one can be.
   for (const [key, q] of Object.entries(said)) {
@@ -569,6 +599,24 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       // A finishing place of 1 is a win.
       if (s.decides === 'topThree' && s.places === 'place' && asks(`${s.id}Place`) && asks(won)) {
         out.push({ id: `${s.id}FirstNotWon`, when: { all: [{ answer: qk(`${s.id}Place`), equals: 1 }, N(won)] }, say: `{name}: finished 1st in ${the(s.name)} but isn't marked as winning it` });
+      }
+      // More picked than it picks (2.8a): who's picked is asked as picked, or as put at risk when that's what being picked does.
+      if (s.decidedBy === 'pick' && s.replaced !== true && Number.isInteger(s.picks)) {
+        const pickedKey = asks(`${s.id}Picked`) ? `${s.id}Picked` : s.onTheLine === 'atRisk' && asks(`${s.id}AtRisk`) ? `${s.id}AtRisk` : null;
+        if (pickedKey) {
+          out.push({
+            id: `${s.id}TooManyPicked`, of: 'episode', values: { picked: { count: Y(pickedKey) } }, when: { value: 'picked', greaterThan: s.picks },
+            say: `{picked} people marked as picked at ${s.name}, but it picks ${s.picks}: check who was`,
+          });
+        }
+      }
+      // A replacement named with nobody saved (2.8b).
+      if (s.decidedBy === 'pick' && s.replaced === true && asks(`${s.id}Saved`) && asks(`${s.id}Replacement`)) {
+        out.push({
+          id: `${s.id}ReplacementNoSave`, of: 'episode', values: { saved: { count: Y(`${s.id}Saved`) }, replaced: { count: Y(`${s.id}Replacement`) } },
+          when: { all: [{ value: 'replaced', greaterThan: 0 }, { value: 'saved', equals: 0 }] },
+          say: `Someone is marked as the replacement at ${s.name}, but nobody as saved there: check both`,
+        });
       }
       if (!castVotes.includes(s) || !asks(`${s.id}Attended`)) continue;
       const [A, V, F] = ['Attended', 'VotesReceived', 'VotedFor'].map((x) => qk(`${s.id}${x}`));

@@ -720,7 +720,17 @@ https://claude.ai/artifact/Q7c4ChhStjeFFnw7KDcNQC, mock casual-r2g/react.part.js
 on one member of a team; an "at risk" set a result changes; an optional person on a talk show's moment; a result's segment and
 time (3.7); Big Brother's rulebook. Added 2026-11-28 by the designs: head to head pairing for a show's Weekly Lineup (Round 2i);
 a pick made late on your honour, marked as such (Round 2k); sports live calls opening at a sport's moments and each play's
-broadcast time for syncing (A15, Round 2m). [M · engine]
+broadcast time for syncing (A15, Round 2m). [M · engine] **Started 2026-11-28 on branch `casual-backend`
+(PLAN-casual-backend.md 2.8, step by step):** done: picks, replaced, oneMember, onWhom, who and pickedBy as opt-in rulebook
+refinements (nothing existing compiles differently); Score it's answer types, `entryShapes` (formats/rulebook-entry.js), with
+who can answer named by tonight's results in the show's own words, never "at risk" (the user); the sports marker
+(`momentAtClock`, `momentAtHalf` in src/lib/sports/clock.ts). Found already built: head to head for a show's lineup, a late
+pick on your honour (ep.lateSet), every play's broadcast time. Left: Big Brother's library draft (research varies run to
+run: saved as a draft for review), A15's live calls (179, its own plan), 3.7's segment and time (PLAN-community-scoring.md).
+**For the UI build:** Score it reads `entryShapes`; once a Big Brother season exists, review its moments at 390 on the desk's
+rulebook and points, the reveal and the person sheet. **Open for you:** a pick that puts people on the line (Big Brother's
+nominations) still builds Picked, Picked first and Not picked, so on the draft not being nominated scores -1: build only the
+moment it names?
 
 ### Research and the desk
 

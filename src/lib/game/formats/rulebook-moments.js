@@ -131,8 +131,14 @@ function segmentMoments(s, blocks) {
       yes('Bottom', `In the bottom at ${n}`, -1, `was in the bottom at ${n}`);
       yes('Saved', `Saved at ${n}`, 1, `was saved at ${n}`);
     }
+  } else if (s.decidedBy === 'pick' && s.replaced === true) {
+    // One of those at risk picked to be safe, and someone named in their place (Big Brother's Veto meeting: 2.8b).
+    yes('Saved', `Saved at ${the(n)}`, 1, `was the one saved at ${the(n)}`);
+    yes('Replacement', `Named as the replacement at ${the(n)}`, -0.5, `was named as the replacement at ${the(n)}, in place of whoever was saved`);
   } else if (s.decidedBy === 'pick') {
-    yes('Picked', `Picked at ${the(n)}`, 1, `was picked at ${the(n)}`);
+    // How many it picks, when the rulebook says (Big Brother's 2 nominees: 2.8a), so research knows how many to name.
+    const many = Number.isInteger(s.picks) ? ` (${s.picks} ${s.picks === 1 ? 'is' : 'are'} picked)` : '';
+    yes('Picked', `Picked at ${the(n)}`, 1, `was picked at ${the(n)}${many}`);
     yes('PickedFirst', `Picked first at ${the(n)}`, 2, `was picked first at ${the(n)}`);
     yes('NotPicked', `Not picked at ${the(n)}`, -1, `wasn't picked at ${the(n)}`);
   }
@@ -182,6 +188,9 @@ function twistMoments(t, blocks) {
     if (does.includes('hurtsSomeone')) yes('UsedAgainst', `Had ${one} used against them`, -1);
     if (does.includes('extraVote')) yes('ExtraVote', 'Cast an extra vote', 1);
     if (does.includes('skipsATask')) yes('SkippedTask', `Skipped a task with ${one}`, 1);
+    // On whom (2.8d): the other side of a save or a hurt, so one entry says who played it, then on whom (a U-Turn).
+    if (t.onWhom === true && does.includes('savesSomeone')) yes('SavedByOther', `Saved by ${one} someone else played`, 1, `was saved by ${one} someone else played`);
+    if (t.onWhom === true && does.includes('hurtsSomeone')) yes('PlayedOnSomeone', `Played ${one} on someone`, 1, `played ${one} on someone else`);
     if (t.lasts === 'untilPlayed') yes('WentHomeHolding', `Went home holding ${one}`, -1);
   } else if (t.type === 'comeback') {
     if (t.who === 'peopleWhoLeft') {
@@ -240,6 +249,8 @@ function customMoment(m, blocks) {
     ...(per ? { per } : {}),
     // G1 part 4: a season's added moment, asked from this episode on (formats/added-moments.js).
     ...(Number.isInteger(m.addedFrom) ? { addedFrom: m.addedFrom } : {}),
+    // A talk show's moment research also names one of the cast for, if it was one (2.8e).
+    ...(m.who === 'optional' ? { who: 'optional' } : {}),
   };
 }
 
@@ -264,6 +275,9 @@ function derivedTags(m, blocks) {
     }
     if (seg.onTheLine === 'safety' && is(seg, 'Won')) return ['threat', 'safety'];
     if (seg.onTheLine === 'atRisk' && is(seg, 'AtRisk')) return ['danger'];
+    // Saved from risk, and named in their place (a replaced pick: 2.8b).
+    if (seg.decidedBy === 'pick' && seg.replaced === true && is(seg, 'Saved')) return ['safety'];
+    if (seg.decidedBy === 'pick' && seg.replaced === true && is(seg, 'Replacement')) return ['danger'];
     return null;
   }
   const twist = m.from.twist ? list(blocks.twists).find((t) => t.id === m.from.twist) : null;

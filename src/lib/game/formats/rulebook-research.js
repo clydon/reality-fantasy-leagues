@@ -143,6 +143,10 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "groupWin": only when groups take part and someone wins it, ' + choices('groupWin'),
     '    "places": only when decides is topThree, ' + choices('places'),
     '    "skippedBy": only for a vote by the cast that a group\'s win keeps them out of: the id of the segment that group wins (the tribe that wins immunity skips Tribal Council)',
+    '    "picks": only when decidedBy is pick and it always picks the same number: how many, a whole number (Head of Household nominates 2)',
+    '    "replaced": true only for a pick among those at risk (takesPart atRisk) that keeps one safe (onTheLine safety), when someone else is then put in their place (the Veto meeting\'s replacement nominee)',
+    '    "oneMember": true only for a cast of pairs, when one member of each team does it alone (a Roadblock)',
+    '    "pickedBy": only when one person picks (pickers onePerson) and that person is whoever won an earlier segment: its id (the Head of Household nominates; the Veto\'s winner holds the Veto meeting)',
     '  } ],',
     '  "waysOut": [ how people leave the game or finish it (none for a talk show): {',
     '    "id", "name",',
@@ -159,6 +163,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '      "does": ' + choices('does', { many: true }) + ',',
     '      "lasts": ' + choices('lasts') + ',',
     '      "cancelled": only when it cancels votes, ' + choices('cancelled'),
+    '      "onWhom": true only when it saves or hurts someone else and recaps say whom it was played on (a U-Turn)',
     '    for comeback: "who": ' + choices('comebackWho') + ', "how": ' + choices('comebackHow'),
     '    for sideTrip: "oneIsCalled": "a journey", "who": ' + choices('tripWho') + ', "canGet": ' + choices('canGet', { many: true }) + ',',
     '      "away": (one side trip at most) ' + choices('away'),
@@ -171,6 +176,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "answeredBy": ' + choices('answeredBy'),
     '    "reliability": how reliably recaps report it, ' + choices('reliability') + ',',
     '    "exceptWinners": true when it happens during a segment someone wins and its winners can\'t have it (chosen to join a reward they didn\'t win)',
+    '    "who": only for a talk, variety or awards show, when the moment can be about one of the cast (which cast member broke character): ' + choices('who'),
     '  } ],',
     '  "leftOut": ["anything that didn\'t fit the choices above, one sentence each, no names or results"],',
     '  "phaseStarts": only for a season already under way: { "<phase id>": the episode it started in }, for the phases it has reached',
@@ -309,6 +315,7 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
   }
   for (const s of list(blocks.segments)) {
     if (isObj(s) && typeof s.skippedBy === 'string' && !segValues.has(s.skippedBy) && resolve('segments', s.skippedBy)) s.skippedBy = resolve('segments', s.skippedBy);
+    if (isObj(s) && typeof s.pickedBy === 'string' && !segValues.has(s.pickedBy) && resolve('segments', s.pickedBy)) s.pickedBy = resolve('segments', s.pickedBy);
     if (isObj(s) && typeof s.phase === 'string' && s.phase !== 'finale' && !new Set(byName.phases.values()).has(s.phase) && resolve('phases', s.phase)) s.phase = resolve('phases', s.phase);
   }
   for (const t of list(blocks.twists)) {

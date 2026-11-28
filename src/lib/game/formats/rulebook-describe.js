@@ -57,7 +57,8 @@ const STAKE_PHRASE = { nothing: 'nothing on the line', reward: 'for a reward', a
 /** The admin's one-liner for a segment: "Every episode · the cast votes · sends someone home". */
 function segmentLine(segment, blocks) {
   const s = segment || {};
-  const who = s.decidedBy === 'vote' ? `${lowerFirst(labelOf('voters', s.voters))} votes` : s.decidedBy === 'pick' ? `${lowerFirst(labelOf('pickers', s.pickers))} picks` : lowerFirst(decidedLine(s, blocks) || 'nothing decided');
+  const many = s.decidedBy === 'pick' && Number.isInteger(s.picks) ? ` ${s.picks}` : '';
+  const who = s.decidedBy === 'vote' ? `${lowerFirst(labelOf('voters', s.voters))} votes` : s.decidedBy === 'pick' ? `${lowerFirst(labelOf('pickers', s.pickers))} picks${many}` : lowerFirst(decidedLine(s, blocks) || 'nothing decided');
   return [oftenLine(s, blocks) || 'Every episode', who, STAKE_PHRASE[s.onTheLine || 'nothing']].join(' · ');
 }
 function lowerFirst(s) {
