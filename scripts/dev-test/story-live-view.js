@@ -117,6 +117,8 @@ const MIN = 60_000;
     // Alex changes his to Savu: it lands (the line lit, the toast at the thumb, Another tribe won too).
     await sheet().locator('[data-group="Savu"]').click();
     await pg.locator("[data-landed]").waitFor({ timeout: 5000 });
+    // The board moves, then its bars and numbers (about 1.5 s).
+    await pg.waitForTimeout(1600);
     await shot("landed");
     await pg.locator('[data-result][data-mine="1"] button').first().click();
     await pg.waitForTimeout(700);

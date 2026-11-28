@@ -116,6 +116,7 @@ export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
 export type { LiveSeen } from "@/lib/server/live-results";
+export type { LiveGames } from "@/lib/server/live-games";
 export type { GifHit } from "@/lib/server/gifs";
 export type { Gif, ReactKind, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 export type { Profile } from "@/lib/server/profile";

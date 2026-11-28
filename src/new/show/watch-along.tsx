@@ -50,6 +50,7 @@ import {
   type TogetherAnswer,
   type WatchRead,
   scoreApi,
+  type LiveGames,
   type LiveSeen,
   type ScoreIt,
 } from "../data";
@@ -65,6 +66,7 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { openBingo } from "./bingo";
+import { GameCards } from "./live-cards";
 import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
@@ -323,6 +325,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const [sc, setSc] = useState<ScoreIt | null>(null);
   const [scTried, setScTried] = useState(0);
   const [results, setResults] = useState<LiveSeen[]>([]);
+  const [games, setGames] = useState<LiveGames | null>(null);
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
@@ -434,6 +437,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
         if (id !== loads.current) return;
         if (r.results !== undefined) {
           if (r.results !== null) setResults(r.results);
+          if (r.games) setGames(r.games);
           rvRef.current = r.rv ?? "";
         }
         seeWatchers(r.now);
@@ -1033,11 +1037,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
 
       {/* Tonight's results, newest first (Round 2b): what the couch scored, covered until you tap it. */}
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
+        {games && <GameCards games={games.games} />}
         {sc && shown.length ? (
           <ResultFeed
             results={shown}
             sc={sc}
             fresh={landed}
+            yours={games?.yours ?? {}}
             onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
             onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
             onReveal={(r) => void reveal([r])}

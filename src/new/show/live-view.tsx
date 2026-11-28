@@ -105,14 +105,14 @@ const byText = (r: LiveSeen) => (r.mine ? (r.by.length > 1 ? `you and ${r.by.len
 function By({ r }: { r: LiveSeen }) {
   if (r.mine) return <>{byText(r)}</>;
   return (
-    <span className="inline-flex items-center gap-1 align-middle font-semibold text-foreground">
+    <span className="inline-flex min-w-0 items-center gap-1 align-middle font-semibold text-foreground">
       <Avatar id={r.by[0]} name={r.names[0] ?? ""} size={16} />
-      from {byText(r)}
+      <span className="truncate">from {byText(r)}</span>
     </span>
   );
 }
 
-function Line({ r, sc, fresh, onTap, onReveal, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; onTap: (r: LiveSeen) => void; onReveal: (r: LiveSeen) => void; onAnother?: (r: LiveSeen) => void }) {
+function Line({ r, sc, fresh, pts, onTap, onReveal, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; pts: number | null; onTap: (r: LiveSeen) => void; onReveal: (r: LiveSeen) => void; onAnother?: (r: LiveSeen) => void }) {
   const time = <span className="text-[13px] tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
   if (r.covered || !r.result) {
     return (
@@ -133,11 +133,14 @@ function Line({ r, sc, fresh, onTap, onReveal, onAnother }: { r: LiveSeen; sc: S
           {x.group ? <GroupChip name={x.group} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
           <span className={`min-w-0 flex-1 ${wrong ? "opacity-60" : ""}`}>
             <b className={`block truncate text-[15px] font-semibold ${wrong ? "line-through" : ""}`}>{who}</b>
-            <small className="block truncate text-[12.5px] text-muted-foreground">
-              {what ? `${what} · ` : ""}
-              {r.research ? <span className="font-bold text-good">Research</span> : wrong ? <span className="font-bold text-live">research says otherwise</span> : r.verdict === "agrees" ? <span className="font-bold text-good">research agrees</span> : <By r={r} />}
+            <small className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground">
+              {what && <span className="min-w-0 shrink truncate">{what} ·</span>}
+              <span className="flex min-w-0 shrink-[0.2] items-center truncate">
+                {r.research ? <span className="font-bold text-good">Research</span> : wrong ? <span className="font-bold text-live">research says otherwise</span> : r.verdict === "agrees" ? <span className="font-bold text-good">research agrees</span> : <By r={r} />}
+              </span>
             </small>
           </span>
+          {pts != null && <b data-pts className={`flex-none text-[14px] tabular-nums ${pts > 0 ? "text-good" : "text-live"}`}>{pts > 0 ? "+" : ""}{Number.isInteger(pts) ? `${pts}.0` : pts}</b>}
           {!r.research && <MoreHorizontal className="size-5 flex-none text-muted-foreground" aria-hidden />}
         </button>
       </div>
@@ -181,9 +184,11 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
 }
 
 /** Tonight's results, newest first: five, the rest folded; one Reveal all when more than one waits. */
-export function ResultFeed({ results, sc, fresh, onTap, onReveal, onRevealAll, onSide, onAnother }: {
+export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevealAll, onSide, onAnother }: {
   results: LiveSeen[];
   sc: ScoreIt;
+  /** What each result is worth to you in your first game (the line's +1.5). */
+  yours: Record<string, number>;
   /** The one you just scored: lit, with "Another tribe won too" under a group's win (Round 2g). */
   fresh: string | null;
   onAnother: (r: LiveSeen) => void;
@@ -227,7 +232,7 @@ export function ResultFeed({ results, sc, fresh, onTap, onReveal, onRevealAll, o
       )}
       <ul>
         {shown.map((row) =>
-          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} onTap={onTap} onReveal={onReveal} onAnother={onAnother} />
+          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} pts={yours[row.r.id] ?? null} onTap={onTap} onReveal={onReveal} onAnother={onAnother} />
         )}
       </ul>
       {rows.length > shown.length && (

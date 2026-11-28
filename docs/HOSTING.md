@@ -648,7 +648,9 @@ episode, one small query of its cast and research's changes), at most 12 in ten 
 with its index (`live_results`, migration 0457), ~200 a person who added it (`live_result_taps`) and ~130 a person who opened or
 hid it (`live_result_marks`), and ~130 a research result someone opened or hid (`live_research_marks`, migration 0458, which
 also adds five small columns to a result): a couch of four scoring 30 results an episode of five weekly shows is about 2 MB a year. No push,
-nothing on a schedule. Backed up with the couch's games (`backup-leagues.js`): a draft is replaced by research's, but whose
+nothing on a schedule. The live view's game cards (slice 3b) come with the results when they change: your games on the couch
+(one small query), each league's state kept 30 s on the server (20-45 KB each, so a couch of three is ~100 KB at most every 30 s,
+not every read), worked out on the server (no extra poll), ~150 bytes a player in the answer. Backed up with the couch's games (`backup-leagues.js`): a draft is replaced by research's, but whose
 drafts research agreed with is what a scorer's trust would be earned from later.
 
 **Watching together (new design, step 13 part 3)** adds one poll, only while someone is in a together watch along with it open and in

@@ -21,6 +21,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
 import { EVERYTHING, seenThrough, sharesSql } from "./guard";
+import { liveGames, type LiveGames } from "./live-games";
 import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
@@ -140,6 +141,8 @@ export interface WatchRead {
    */
   results?: LiveSeen[] | null;
   rv?: string;
+  /** With the results: your games on the couch as a draft of tonight from them (live-games.ts), and your points from each. */
+  games?: LiveGames | null;
 }
 
 /** Someone on the couch watching along right now, for the hub's On now (any of the couch's shows). */
@@ -395,7 +398,7 @@ export async function watchRead(
     ...(together ? { together: await together } : {}),
   };
   const scoring = typeof q.rv === "string";
-  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "" } : {}) };
+  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "", games: null } : {}) };
 
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
@@ -445,9 +448,11 @@ export async function watchRead(
 }
 
 /** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has. */
-async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: LiveView, had: string): Promise<{ results: LiveSeen[] | null; rv: string }> {
+async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: LiveView, had: string): Promise<{ results: LiveSeen[] | null; rv: string; games: LiveGames | null }> {
   const rv = await liveResultsVersion(userId, seasonId, n, couch, view);
-  return { rv, results: rv === had ? null : await liveResultsRead(userId, seasonId, n, couch, view) };
+  if (rv === had) return { rv, results: null, games: null };
+  const results = await liveResultsRead(userId, seasonId, n, couch, view);
+  return { rv, results, games: await liveGames(userId, seasonId, n, couch, results) };
 }
 
 /** Say something at a moment of an episode you're watching along: a comment, a quick reaction or a GIF. */

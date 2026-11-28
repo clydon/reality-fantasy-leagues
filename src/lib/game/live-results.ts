@@ -438,15 +438,22 @@ export function factsOf(r: LiveResult, episode: number, postMerge: boolean): Dec
 export function draftStandings(state: LeagueState, episode: number, results: LiveResult[], cast: CastRef = [], postMerge = false): { draft: boolean; rows: ReturnType<typeof StateLogic.computeScores> } {
   const ep = (state.episodes || []).find((e) => e.number === episode);
   if (ep && StateLogic.episodeHasResults(ep)) return { draft: false, rows: StateLogic.computeScores(state) };
-  const copy = structuredClone(state) as LeagueState;
   const counts = counting(results);
-  const counted = results.filter((x) => counts.has(x.id));
+  return { draft: true, rows: StateLogic.computeScores(draftState(state, episode, results.filter((x) => counts.has(x.id)), cast, postMerge)) };
+}
+
+/**
+ * A copy of a league with results that count added as research's facts would be (applyDecision): `counted`, the ones already
+ * judged to count (the live view's: what a viewer has uncovered or added, on their own copy of the league, GhostLogic.viewFor).
+ */
+export function draftState(state: LeagueState, episode: number, counted: Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes">[], cast: CastRef = [], postMerge = false): LeagueState {
+  const copy = structuredClone(state) as LeagueState;
   // Whoever went home didn't get votes and survive.
   const out = new Set(counted.filter((x) => x.kind === "elimination").flatMap((x) => x.people));
   // One fact a person and moment, as research reports one: a moment counted each time adds up its happenings (units).
   const facts = new Map<string, DecisionFact>();
   for (const r of counted) {
-    for (const f of factsOf(r, episode, postMerge)) {
+    for (const f of factsOf(r as LiveResult, episode, postMerge)) {
       if (r.votes != null && out.has(f.castaway_name)) continue;
       const key = `${f.kind}|${f.event_type}|${f.method}|${f.castaway_name}`;
       const had = facts.get(key);
@@ -455,5 +462,5 @@ export function draftStandings(state: LeagueState, episode: number, results: Liv
     }
   }
   for (const f of facts.values()) applyDecision(copy, f, cast);
-  return { draft: true, rows: StateLogic.computeScores(copy) };
+  return copy;
 }
