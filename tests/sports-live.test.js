@@ -107,6 +107,39 @@ test("a clock's game: the plays up to its moment, the last play at or before it 
   assert.deepEqual(end.score, { 5: 106, 20: 114 });
 });
 
+test("the marker from what a screen shows: a typed game clock names the last play it reached; baseball's half-inning its first pitch (the user, 2026-11-28)", () => {
+  const timeline = (name) => sportFor(load(name)).timeline(load(name));
+  // Football counts down: 2nd 3:47 is the last play in the 2nd whose clock had reached 3:47; nothing later shows.
+  const nfl = timeline("nfl-401872958");
+  const at = L.momentAtClock(nfl, 2, "3:47");
+  const last = L.playAt(nfl, at);
+  assert.equal(last.period, 2);
+  const secs = (c) => (c.includes(":") ? Number(c.split(":")[0]) * 60 + Number(c.split(":")[1]) : Number(c));
+  assert.ok(secs(last.clock) >= 3 * 60 + 47, "reached, never past");
+  const next = nfl[nfl.indexOf(last) + 1];
+  assert.ok(next.period !== 2 || secs(next.clock) < 3 * 60 + 47 || L.playMoment(next) === at, "the play after is past the screen");
+  // Before the period's first play: its start (the last play before it); a clock no play shows: null; nonsense: null.
+  assert.equal(L.momentAtClock(nfl, 2, "15:00"), L.playMoment(nfl[nfl.findIndex((p) => p.period === 2) - 1]));
+  assert.equal(L.momentAtClock(nfl, 9, "1:00"), null);
+  assert.equal(L.momentAtClock(nfl, 2, "soon"), null);
+  // Basketball's last minute is plain seconds ("41.3"); hockey counts up.
+  const nba = timeline("nba-401909093");
+  assert.ok(L.momentAtClock(nba, 4, "0:30") != null);
+  assert.equal(L.playAt(nba, L.momentAtClock(nba, 4, "0:30")).period, 4);
+  const nhl = timeline("nhl-401892547");
+  const up = L.playAt(nhl, L.momentAtClock(nhl, 2, "10:26", false));
+  assert.ok(up.period === 2 && secs(up.clock) <= 10 * 60 + 26);
+  // Baseball: the half's first play, its start; set there, the clock runs on in real time (a marker, not a running game clock).
+  const mlb = timeline("mlb-401907924");
+  const half = L.momentAtHalf(mlb, 2, "top");
+  assert.equal(half, L.playMoment(mlb.find((p) => p.period === 2 && p.half === "top")));
+  // ESPN stamps the half's start and its first pitch together, so the play at the marker is in that half (the pitch).
+  assert.deepEqual([L.playAt(mlb, half).period, L.playAt(mlb, half).half], [2, "top"]);
+  assert.equal(L.momentAtHalf(mlb, 30, "top"), null);
+  const w = T0 + 24 * 60 * MIN;
+  assert.equal(L.momentOf(L.setTo(L.live(), w, half), w + MIN), half + MIN);
+});
+
 test("GameState.score is seeded from the header's sides before the first play, in every recorded game (L1's Noticed)", () => {
   for (const { file, summary } of games) {
     const sport = sportFor(summary);

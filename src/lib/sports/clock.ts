@@ -109,6 +109,51 @@ export function playAt<P extends Pick<Play, "at">>(plays: P[], at: Moment): P | 
   return found;
 }
 
+/* ---- Setting the marker from what someone's screen shows (the user, 2026-11-28: "the clock is not a running clock locally,
+   it's just a syncing tool"; docs/design-round/decisions.md). Each names a play; the clock runs on from its moment in real time,
+   so the plays after it come at the gaps they had, whatever the game clock does between them (setTo). ---- */
+
+/** "12:22" as seconds, and a last minute as ESPN writes it ("41.3", basketball): null for anything else. */
+function clockSeconds(clock: string | null | undefined): number | null {
+  const t = String(clock ?? "").trim();
+  const m = /^(\d+):(\d{1,2})(?:\.\d+)?$/.exec(t);
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  const s = /^(\d{1,2})(?:\.\d+)?$/.exec(t);
+  return s ? Number(s[1]) : null;
+}
+
+/**
+ * A sport with a game clock: where someone's screen is, from the period and clock it shows. The last play in that period whose
+ * clock had reached it (at or below it for a clock that counts down: football, basketball; at or above it for one that counts
+ * up), so nothing past their screen is shown. Typed before the period's first play with a clock, it's the last play before the
+ * period (the period's start), else that first play; null when the period has no play with a clock (not reached yet).
+ */
+export function momentAtClock(plays: Pick<Play, "at" | "period" | "clock">[], period: number, clock: string, countsDown = true): Moment | null {
+  const want = clockSeconds(clock);
+  if (want == null) return null;
+  const inPeriod = plays.filter((p) => p.period === period && clockSeconds(p.clock) != null);
+  if (!inPeriod.length) return null;
+  let found: Pick<Play, "at"> | null = null;
+  for (const p of inPeriod) {
+    const s = clockSeconds(p.clock)!;
+    if (countsDown ? s >= want : s <= want) found = p;
+  }
+  if (found) return playMoment(found);
+  const first = plays.indexOf(inPeriod[0]);
+  const before = first > 0 ? playMoment(plays[first - 1]) : null;
+  return before ?? playMoment(inPeriod[0]);
+}
+
+/**
+ * Baseball (no clock): the first pitch of a half-inning, as someone taps it watching: that half's first play, so its plays come
+ * as they happened from there. ESPN's first is the half's own start ("Top of the 2nd inning"), stamped as it begins, a little
+ * before the pitch, so the clock can only fall a moment behind their screen, never ahead. Null when the half has no play yet.
+ */
+export function momentAtHalf(plays: Pick<Play, "at" | "period" | "half">[], inning: number, half: "top" | "bottom"): Moment | null {
+  const first = plays.find((p) => p.period === inning && p.half === half && playMoment(p) != null);
+  return first ? playMoment(first) : null;
+}
+
 /** The game on someone's clock at their real time `wall`: `sport.reduce` of the plays up to its moment (the end's Infinity:
  *  every play; a clock stored badly, NaN: none), `sides` 0-0 before the first. */
 export function stateOn(sport: TeamSport, plays: Play[], clock: GameClock, wall: number, sides: string[] = []): GameState {
