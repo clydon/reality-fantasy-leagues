@@ -75,7 +75,6 @@ export function ShowBar({
   title,
   below,
   progress,
-  seasonLine,
 }: {
   show: ShowBarShow;
   tall?: boolean;
@@ -85,8 +84,6 @@ export function ShowBar({
   title?: ReactNode;
   below?: ReactNode;
   progress?: ReactNode;
-  /** Tonight's line under the name in place of "Season 51" (the Start card's "Season 51 · you're up to Episode 5"). */
-  seasonLine?: ReactNode;
 }) {
   const season = show.seasonNumber ? `S${show.seasonNumber}` : null;
   // A wide image fills the tall bar under the same fade, so the name sits on its dark left; a poster keeps to the right.
@@ -95,8 +92,7 @@ export function ShowBar({
     <header
       // Night in both themes (step 15 part 4): it's the show's art, on its own dark plate; on Studio a dark band over the light page.
       className={`nd-showbar dark isolate z-20 flex flex-col overflow-hidden px-2 pb-2.5 pt-[calc(8px+env(safe-area-inset-top,0px))] text-white ${
-        // Without the progress control under the name (Tonight's Start card leads instead), the band is the name's height.
-        tall ? `relative ${below ? "min-h-[250px]" : "min-h-[176px]"} pb-4` : "sticky top-[var(--nd-top,0px)] min-h-[96px]"
+        tall ? "relative min-h-[250px] pb-4" : "sticky top-[var(--nd-top,0px)] min-h-[96px]"
       }`}
     >
       <ShowArt
@@ -136,8 +132,8 @@ export function ShowBar({
         <>
           <h1 className="type-caption mt-auto px-2 pt-6 text-[40px] leading-[.9] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
             {show.name.replace(/^The /, "")}
-            {(seasonLine || show.seasonNumber) && (
-              <small className="mt-1.5 block text-[15px] font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">{seasonLine ?? `Season ${show.seasonNumber}`}</small>
+            {show.seasonNumber && (
+              <small className="mt-1.5 block text-[15px] font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">Season {show.seasonNumber}</small>
             )}
           </h1>
           {below}

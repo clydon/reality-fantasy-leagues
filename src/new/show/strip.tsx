@@ -341,10 +341,10 @@ const first_ = first;
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** A row's verb, the Games tab's for the same move (your-move.ts): Set a lineup, Pick, Edit what's in, Claim a replacement. */
-const verbOf = (g: NightGroup) => (g.locked ? "Locked" : g.kind === "replace" ? "Claim" : g.due || g.open ? (g.kind === "pick" ? "Pick" : "Set") : "Edit");
+const verbOf = (g: NightGroup) => (g.kind === "none" ? "" : g.locked ? "Locked" : g.kind === "replace" ? "Claim" : g.due || g.open ? (g.kind === "pick" ? "Pick" : "Set") : "Edit");
 
 /** Something of yours here still to set. */
-const unsetIn = (g: NightGroup) => !g.locked && (g.due || g.open > 0);
+const unsetIn = (g: NightGroup) => g.kind !== "none" && !g.locked && (g.due || g.open > 0);
 
 /** What's still to set, in words, for Lock in's ask: "Pool Party · no pick", "Lineup League · 1 open slot". */
 const unsetWords = (g: NightGroup) =>
@@ -362,20 +362,31 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
   // A big lineup (a sport's nine) is counted, not named: its faces show four, the rest a "+N".
   const big = g.faces.length + g.open > 4;
   const words =
-    g.kind === "replace"
+    g.kind === "none"
+      ? (g.note ?? "")
+      : g.kind === "replace"
       ? `${g.left ?? "Someone"} left · pick who comes in`
       : big
         ? [`${g.faces.length} starting`, g.open ? `${g.open} open` : null].filter(Boolean).join(" · ")
         : [who.length ? names(who) : g.kind === "pick" ? "No pick yet" : "Nobody yet", g.kind === "lineup" && g.open ? `${g.open} open` : null].filter(Boolean).join(" · ");
   return (
     <button type="button" data-plate-row={g.kind} onClick={() => onGo(g)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}>
-      <span className={`type-caption block truncate text-[13px] tracking-[0.05em] ${muted}`}>{g.name}</span>
+      <span className="flex items-baseline gap-2">
+        <span className={`type-caption min-w-0 flex-1 truncate text-[13px] tracking-[0.05em] ${muted}`}>{g.name}</span>
+        {/* Where you stand going in (the Start card's plate: the user's pick, 2026-11-28, "Before you watch + places"). */}
+        {g.stat && (
+          <span data-plate-stat className="flex flex-none items-baseline gap-1">
+            <b className="type-num text-[17px] leading-none">{g.stat.big}</b>
+            <small className={`text-[12px] ${muted}`}>{g.stat.of}</small>
+          </span>
+        )}
+      </span>
       <span className="mt-1 flex items-center gap-2.5">
         <NightGroupTiles g={g} plate={plate} max={4} />
         {big && <span className={`type-num -ml-1 flex-none text-[14px] font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
         {/* Never cut: a long line of names takes a second line (the alert strip's rule: grow, don't truncate). */}
         <span className="min-w-0 flex-1 text-pretty text-[15px] font-semibold leading-snug">{words}</span>
-        <span className={`flex flex-none items-center gap-0.5 text-[14px] font-bold ${g.locked ? muted : ""}`}>
+        <span className={`flex flex-none items-center gap-0.5 text-[14px] font-bold ${g.locked || g.kind === "none" ? muted : ""}`}>
           {verbOf(g)}
           <ChevronRight className="size-4" aria-hidden />
         </span>
@@ -392,7 +403,7 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
  * server's lock: strip-night.ts useLockIn) and the plate gives way to the one-line locked strip, so it's tall only while you've
  * something to decide. Every other tab shows the one-line strip.
  */
-function NightPlate({ s, settled, seasonId }: { s: StripState; settled: boolean; seasonId: string }) {
+export function NightPlate({ s, settled, seasonId, lockable = true }: { s: StripState; settled: boolean; seasonId: string; lockable?: boolean }) {
   const nav = useNav();
   const lock = useLockIn(seasonId);
   const [ask, setAsk] = useState(false);
@@ -411,7 +422,7 @@ function NightPlate({ s, settled, seasonId }: { s: StripState; settled: boolean;
   const restGames = new Set(rest.map((g) => g.leagueId)).size;
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
-  const go = (g: NightGroup) => (g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
+  const go = (g: NightGroup) => (g.go ? g.go() : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
   const lockIn = () => {
     setAsk(false);
     void lock(n, `Locked in for ${s.night!.name ?? `Episode ${n}`}. ${s.night!.onAir ? "Enjoy the episode." : "Results when they're in."}`);
@@ -426,6 +437,8 @@ function NightPlate({ s, settled, seasonId }: { s: StripState; settled: boolean;
             <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : "All set"}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
+          {/* Before airtime there's no window to lock yet (the server's lock needs the episode aired). */}
+          {lockable && (
           <span className="flex flex-none items-center pr-2.5">
             <button
               type="button"
@@ -439,6 +452,7 @@ function NightPlate({ s, settled, seasonId }: { s: StripState; settled: boolean;
               Lock in
             </button>
           </span>
+          )}
         </div>
         {shown.map((g) => (
           <NightRow key={g.key} g={g} plate={due} onGo={go} />

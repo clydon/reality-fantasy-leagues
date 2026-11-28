@@ -10,7 +10,7 @@
 // Tonight first: alex's Start card on air (riley watching live, jordan 12:40 in, each a session through the real route), sam's
 // three behind; with --tonight, then alex's one behind (the airing put 2 hours back) and early (10 minutes ahead), and stops.
 //
-//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight]
+//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight] [--full]
 //
 // Needs the local database and the dev server (BASE, http://localhost:3000 by default) running this checkout.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -30,6 +30,8 @@ const phase = arg("phase", "after");
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("story-live-view runs against a local database only");
 const MIN = 60_000;
+// --full: Tonight's stills the whole page long (for an inventory of what it shows), not the first view.
+const FULL = args.includes("--full");
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -81,7 +83,7 @@ const MIN = 60_000;
     const shot = async (name) => {
       await Promise.race([b.settle(), pg.waitForTimeout(2500)]);
       await pg.waitForTimeout(400);
-      await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+      await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`), fullPage: FULL });
     };
     const sheet = () => pg.locator("[role=dialog][data-open]").last();
     const closeSheet = async () => {
@@ -107,7 +109,7 @@ const MIN = 60_000;
       }));
       await sb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       await sb.page.waitForTimeout(3500);
-      await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-behind.png`) });
+      await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-behind.png`), fullPage: FULL });
     }
     if (args.includes("--tonight")) {
       // One behind: Episode 6 aired two hours ago (over), alex through 5. Then early: it airs in 10 minutes.
@@ -136,7 +138,7 @@ const MIN = 60_000;
           }));
           await sb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
           await sb.page.waitForTimeout(3500);
-          await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-several.png`) });
+          await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-several.png`), fullPage: FULL });
           if (await sb.page.locator("[data-start-alt]").count()) {
             await sb.page.locator("[data-start-alt]").click();
             await sb.page.waitForTimeout(900);

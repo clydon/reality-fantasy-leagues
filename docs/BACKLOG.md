@@ -769,9 +769,11 @@ start sheet (what locks when you start, from /api/seasons/[id]/watch/[n]/locks; 
 the countdown before airtime, and your night at the end. **3e built 2026-11-28 (the user's "continue here with the tonight
 card"; story https://claude.ai/artifact/BkBiGRGe87iuZbvigpWpB2):** Tonight's Start card (src/new/show/start-card.tsx: an hour
 before airtime Watch live, on air Start watching, one behind Start watching and Already watched it?, several behind Catch up with
-the episodes as dots and Watched some already? opening step-through's guard on its picker), who's on it, and Your games tonight
-(each game's picks, a lock only where picks lock, place or streak); it takes the progress control's and the strip's place on
-Tonight then, and starting the live view locks your moves (the strip's Lock in, server side). Any other time Tonight is as it was.
+the episodes as dots and Watched some already? opening step-through's guard on its picker). Version 2, the same day, after the
+user's "you replaced too much": the header keeps your mark and the timeline (who's watching now as live faces on it), the card
+takes Watch along's place under it, and Before you watch stays the one games list (each game's place or streak added, a row for
+games with nothing to set; Lock in once it's aired); one yellow, the plate's while something's due. Starting the live view locks
+your moves (Lock in's server lock). Any other time Tonight is as it was.
 Left: Bingo's card and row (no Bingo game on the test couch to build it against); Already watched it? Show the results while the
 results aren't in yet (nothing to show; the button waits for them); noticed, not fixed: a start before airtime doesn't lock your
 moves once it airs (the lock needs the episode aired; the countdown's start should lock at airtime); Left the game as one chip (the mock's) where a show has several ways out; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are

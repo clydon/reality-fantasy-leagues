@@ -74,10 +74,10 @@ const check = (ok, what, extra = "") => {
     await tonightOf(s.page);
     const p = s.page;
     const card = (await p.locator('[data-start-card="several"]').innerText().catch(() => "")).replace(/\s+/g, " ");
-    check(/behind/i.test(card) && /Catch up/i.test(card), "sam's Tonight leads with the card: behind, Catch up", card);
+    check(/behind/i.test(await p.locator("[data-progress-mark]").first().innerText().catch(() => "")) && /Catch up/i.test(card), "sam's header says behind, the card under it Catch up", card);
     check((await p.locator("[data-start-go]").getAttribute("class"))?.includes("bg-chyron") === true, "Catch up holds the yellow");
     check(/Watched some already\? Show results/.test(await p.locator("[data-start-alt]").innerText().catch(() => "")), "and Watched some already? Show results");
-    check((await p.locator("[data-ask-line]").count()) === 0 && (await p.locator('[data-strip="due"]').count()) === 0, "no question line and no strip under it (its games list says the moves)");
+    check((await p.locator("[data-ask-line]").count()) === 0 && (await p.locator("[data-night-plate]").count()) === 1, "no question line; Before you watch under the card, for Episode 4");
     await p.screenshot({ path: path.join(OUT, "sam-card.jpg"), type: "jpeg", quality: 82 });
   } finally {
     await s.close();

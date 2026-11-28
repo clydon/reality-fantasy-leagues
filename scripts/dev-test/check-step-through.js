@@ -2,7 +2,7 @@
 // on step-fixture.js's couch through the real routes and pages at a phone's size. Since Round 2k (2026-11-28) Tonight's way in when
 // you're behind is the Start card (src/new/show/start-card.tsx: Catch up, and Watched some already? opening the guard on its picker;
 // one behind, Start watching and Already watched it? opening the guard). What it asserts, per situation:
-//   watch-2   riley watches ZT Traitors, through 8 of 10 out: the card says 2 behind, Episode 9, its dots; Watched some already? opens
+//   watch-2   riley watches ZT Traitors, through 8 of 10 out: the header says 2 behind over the timeline, the card Episode 9 and its dots; Watched some already? opens
 //             the picker listing 9 and 10 with dates; Recap Ep 9 to 10 moves the mark to 10 and plays Ep 9, whose end offers Ep 10's
 //             recap and your GIF slot; Skip to Ep 10 moves it to 10 and plays Ep 10; picking 9 is Yes, Ep 9: it moves it to 9, the
 //             end offers "I've seen Ep 10 too", and Back is Not yet (kept on the server), Tonight's card then one behind on Ep 10;
@@ -58,7 +58,9 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       let s = await tonight("riley", T);
       let p = s.page;
       const card = (await p.locator("[data-start-card]").innerText().catch(() => "")).replace(/\s+/g, " ");
-      check(/2 behind/i.test(card) && /Episode 9/i.test(card), "the card says 2 behind and names Episode 9", card);
+      const mark = (await p.locator("[data-progress-mark]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+      check(/2 behind/i.test(mark) && (await p.locator("[data-ruler]").count()) === 1, "the header keeps your mark (2 behind) and the timeline", mark);
+      check(/Episode 9/i.test(card) && /2 to go/.test(card), "the card names Episode 9, 2 to go", card);
       check((await p.locator("[data-start-dots] b").count()) === 2, "with a dot for each to go (9, 10)");
       check(/Watched some already\?$/.test((await p.locator("[data-start-alt]").innerText().catch(() => "")).trim()), "and Watched some already? (a show you watch: no results)");
       await toPicker(p);

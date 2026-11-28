@@ -155,8 +155,9 @@ Newest first. The plan or archive section named holds the detail.
   2b/2g) with tonight's results, Score it (Round 2f) and approach B (Round 2l). 3b, the game cards (the Elevator with bars) on
   draft standings served from your own copy of each league, built too. 3c, each game's own picture on its card (lineup,
   Outlast, pool), built too. 3d, Rounds 2n (reactions) and 2k (the start
-  sheet, the countdown, your night), built too. 3e, Tonight's Start card and Your games tonight (2k's n-tonight, the early,
-  one-behind and catching-up frames; story https://claude.ai/artifact/BkBiGRGe87iuZbvigpWpB2), built too. Next: Bingo's card
+  sheet, the countdown, your night), built too. 3e, Tonight's Start card (2k's n-tonight, the early, one-behind and catching-up
+  frames) merged with Tonight's header, timeline and Before you watch (version 2, the user's picks; story
+  https://claude.ai/artifact/BkBiGRGe87iuZbvigpWpB2), built, awaiting the user's review. Next: Bingo's card
   (needs a Bingo game on a test couch), then the user's review of slice 3 (BACKLOG 278).
 - **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
   app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's

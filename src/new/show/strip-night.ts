@@ -72,7 +72,13 @@ export interface NightGroup {
   colour: string;
   tab: MovesTab;
   /** "replace": someone of yours who left, owed a replacement (a waiver claim, due by its own time): their face, then the gap. */
-  kind: "lineup" | "pick" | "replace";
+  kind: "lineup" | "pick" | "replace" | "none";
+  /** "none" (Tonight's Start card, start-card.tsx: a game with nothing to set for the episode, an Outlast team, a bingo card): its
+   *  line in words ("Jenna and Lewis still in"), and the way into it. */
+  note?: string;
+  go?: () => void;
+  /** Where you stand going in ("1st" of 4, "5" in a row): the first row of each game carries it (the Start card's plate). */
+  stat?: { big: string; of: string } | null;
   /** Where a replacement is made (the waivers page): it isn't a tab of Your moves. */
   href?: string;
   /** A replacement's: whoever left, by first name (words only: the strip draws the empty place, never their face, which would

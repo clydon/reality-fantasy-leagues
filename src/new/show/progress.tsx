@@ -16,6 +16,8 @@ import { useCatchingUp } from "./behind-ask";
 import { useOpenWatch } from "./watch-along";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { stripState, WatchLockSheet } from "./strip";
+import { useWatchCard } from "../data";
+import type { StartSit } from "./start-card";
 import { openMoves } from "./moves";
 import { useLockIn, windowEpisode } from "./strip-night";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
@@ -83,13 +85,16 @@ const at = (seen: number, of: number) => (of <= 0 ? 0 : Math.min(1, Math.max(0, 
 /** Tonight's control, at the foot of the tall show bar over the art; `compact`, every other tab's line under the bar (step 3's
  *  spec, "On the other tabs it is the compact bar's line"; built in step 4): your mark and the one watching action, no ruler, no
  *  question (Tonight asks it). It replaces the spoiler line ("Spoiler-safe · you're up to Ep 3 · Change") and the bar's chip. */
-export function ProgressControl({ show, compact }: { show: ShowData; compact?: boolean }) {
+export function ProgressControl({ show, compact, startCard = null }: { show: ShowData; compact?: boolean; startCard?: StartSit | null }) {
   const me = useMe();
   const up = show.upNext;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   const now = useNow((t != null && ticks(t)) || (show.dropAt != null && ticks(show.dropAt)));
-  const words = progressWords(show, now);
-  const action = watchAction(show);
+  const words0 = progressWords(show, now);
+  // Under it, Tonight's Start card (start-card.tsx) says what's on and holds the action: the control keeps your mark and the timeline
+  // (the user's pick, 2026-11-28: "Header, card under it"), and what's next is the card's (each fact once).
+  const words = startCard ? { ...words0, next: null, live: false } : words0;
+  const action = startCard ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   // Episode night (strip-night.ts): Watch along is watching, so while your moves for the episode on air are open it says first that
@@ -121,6 +126,9 @@ export function ProgressControl({ show, compact }: { show: ShowData; compact?: b
   const couchId = show.readOnly ? null : (show.couch?.id ?? null);
   const seen = knownMark(show);
   const { known, quiet } = marksOf(show.people, { id: me.id, name: me.name, seen });
+  // Who's watching now (the user's pick: on the timeline): each face stands halfway into the episode they're watching, ringed live.
+  const watchCard = useWatchCard(show.header?.seasonId ?? null, show.readOnly ? null : (show.couch?.id ?? null), !!startCard && startCard.kind !== "early" && !show.solo);
+  const watching = new Map((startCard && startCard.kind !== "early" ? (watchCard.data?.now ?? []) : []).map((w) => [w.userId, w.episode] as const));
   // The ruler: every episode the season has (or what's aired, and the next one), the aired run solid.
   const total = Math.max(episodesOf(show), show.latestAired + (up ? 1 : 0), seen ?? 0, 1);
   const aired = Math.min(show.latestAired, total);
@@ -132,6 +140,8 @@ export function ProgressControl({ show, compact }: { show: ShowData; compact?: b
   const latest = show.latestAired;
   // At your own pace being behind is the point: nothing to ask.
   const behind = !!action && action.kind !== "live" && action.kind !== "pace" && seen != null && seen < latest;
+  // With the card, the run you haven't seen is still drawn on the timeline.
+  const mineOut = startCard ? (seen != null && seen < latest ? seen : null) : behind ? seen : null;
   const pace = paceReveal(show);
   const paced = usePaceReveal(show, pace);
   const [later, setLater] = useCatchingUp(seasonId, latest, show.notYet);
@@ -229,7 +239,8 @@ export function ProgressControl({ show, compact }: { show: ShowData; compact?: b
           words={show.words}
           couch={onRuler}
           onOpen={openWhereAll}
-          mine={behind ? seen : null}
+          mine={mineOut}
+          watching={watching}
         />
       )}
       {action && !behind && (
@@ -318,6 +329,7 @@ function Ruler({
   couch,
   onOpen,
   mine = null,
+  watching,
 }: {
   known: Where[];
   quietCount: number;
@@ -330,6 +342,8 @@ function Ruler({
   onOpen: () => void;
   /** Your mark while behind (step-through.tsx): the run from it to the latest aired is drawn dashed (out, unseen). */
   mine?: number | null;
+  /** Who's watching an episode along now (userId to episode): their face halfway into it, ringed live. */
+  watching?: Map<string, number>;
 }) {
   const [placed, setPlaced] = useState(false);
   useEffect(() => {
@@ -338,7 +352,11 @@ function Ruler({
   }, []);
   // Faces at one mark stand in a column: you at the foot, at most three, then "+n".
   const byMark = new Map<number, Where[]>();
-  for (const w of known) byMark.set(w.seen, [...(byMark.get(w.seen) ?? []), w]);
+  const on = (w: Where) => (!w.you && watching?.get(w.userId) === w.seen + 1 ? w.seen + 1 : null);
+  for (const w of known) {
+    const k = on(w) != null ? w.seen + 0.5 : w.seen;
+    byMark.set(k, [...(byMark.get(k) ?? []), w]);
+  }
   const stacks = [...byMark.entries()].map(([seen, people]) => ({ seen, people: [...people.filter((p) => p.you), ...people.filter((p) => !p.you)] }));
   const tall = Math.min(4, Math.max(...stacks.map((s) => s.people.length)));
   // Which ticks carry a number: the live or next one first, then the first and every second or fifth (an even run), then the last
@@ -356,7 +374,7 @@ function Ruler({
   const you = known.find((w) => w.you);
   const label = [
     you ? `You're through ${epName(words, you.seen, "short")}` : null,
-    ...known.filter((w) => !w.you).map((w) => `${w.name} ${w.seen}`),
+    ...known.filter((w) => !w.you).map((w) => (on(w) != null ? `${w.name} watching ${epName(words, on(w)!, "short")} now` : `${w.name} ${w.seen}`)),
     quietCount ? `${quietCount} not sharing` : null,
   ]
     .filter(Boolean)
@@ -411,7 +429,8 @@ function Ruler({
               <span
                 key={w.userId}
                 data-ruler-face={w.you ? "you" : w.name}
-                className={`rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,.45)] ${w.you ? "outline-2 outline-offset-1 outline-white" : ""} ${i ? "-mb-1.5" : ""}`}
+                data-ruler-watching={on(w) ?? undefined}
+                className={`rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,.45)] ${w.you ? "outline-2 outline-offset-1 outline-white" : on(w) != null ? "outline-2 outline-offset-1 outline-live" : ""} ${i ? "-mb-1.5" : ""}`}
                 style={{ zIndex: 10 - i }}
               >
                 <Avatar id={w.userId} name={w.name} size={face} />
