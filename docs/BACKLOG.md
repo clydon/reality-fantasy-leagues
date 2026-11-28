@@ -758,8 +758,9 @@ and approach B's editing; the reactions button opens today's reactions as a shee
 End. **3b built 2026-11-28:** your games on the couch as Elevator cards (src/new/show/live-cards.tsx; the server's
 src/lib/server/live-games.ts: your own copy of each league through the episode before, GhostLogic.viewFor, with the results you
 can count added, ranked by game-view.ts tableOf), the move, then bars, then numbers, and each line's points for you in your first
-game. Left: each game's own picture on its card (Survival Pool's picks, Outlast's teams, the Weekly Lineup's matchup and folding,
-Bingo: Round 2's game cards, their layout awaiting the user's review); Round 2n's reactions line and Round 2k's ways in after the
+game. **3c built 2026-11-28:** each game's own picture (the Weekly Lineup's matchup, ranked by tonight's lineups; Outlast's
+teams, still in and out; the Survival Pool's picks with streaks), the table narrowed to who's around you with VS on the one
+compared (tap anyone), folding. Left: Bingo's card (no Bingo game on the test couch to build it against); Round 2n's reactions line and Round 2k's ways in after the
 user's review of them; Left the game as one chip (the mock's) where a show has several ways out; the offline "sending" state (Round 2l B); the stills and the moved controls' checks are
 scripts/dev-test/story-live-view.js. The screens keep what has reached you until the read says it's
 gone (the plan's "Noticed, not fixed"). Notifications: none (the results ride the open watch along). [M-L · build, after the

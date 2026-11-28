@@ -28,7 +28,8 @@ export interface TeamEpisodeSlot {
 }
 export interface TeamEpisodeLine {
   c: Castaway;
-  items: { id: string; label: string; points: number }[];
+  /** Each scoring event: its id, its type (the season's event id), its words and its points. */
+  items: { id: string; type?: string; label: string; points: number }[];
   points: number;
 }
 export interface TeamEpisodeBreakdown {
@@ -55,7 +56,7 @@ export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId:
   const line = (c: Castaway): TeamEpisodeLine => {
     const items = evs
       .filter((e) => e.castawayId === c.id)
-      .map((e) => ({ id: e.id, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(state, e, ep.number) }));
+      .map((e) => ({ id: e.id, type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(state, e, ep.number) }));
     return { c, items, points: StateLogic.roundPoints(items.reduce((t, i) => t + i.points, 0)) };
   };
   const roster = rosterAtEpisode(state, playerId, ep.id);

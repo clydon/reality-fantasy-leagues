@@ -153,8 +153,8 @@ Newest first. The plan or archive section named holds the detail.
   check-backup-restore.js, compare-totals (slice 1: no league moved). **3a, the screens' first slice, built and awaiting the
   user's review** (story https://claude.ai/artifact/Cfo6mxsaJvtpo1xQX1Qm36): the watch along rebuilt as the live view (Round
   2b/2g) with tonight's results, Score it (Round 2f) and approach B (Round 2l). 3b, the game cards (the Elevator with bars) on
-  draft standings served from your own copy of each league, built too. Next: each game's own picture on its card, after the
-  user's review (BACKLOG 278).
+  draft standings served from your own copy of each league, built too. 3c, each game's own picture on its card (lineup,
+  Outlast, pool), built too. Next: Bingo's card; Rounds 2n and 2k after the user's review (BACKLOG 278).
 - **Casual first, Round 1: a sport is a show** (2026-11-27, branch `casual-r1`, uncommitted docs and dev scripts; nothing in the
   app built): the NFL's page in five situations, Schedule, a team, a game's sheet, MLB's calendar with a series, Start a game's
   lengths, in two approaches (A calm, B motion). Story: https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9. Papers:

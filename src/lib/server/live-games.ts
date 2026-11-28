@@ -1,5 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import { castawayPoints, teamOrder } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
+import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
 import { pool } from "./db";
@@ -25,12 +27,31 @@ export interface LiveGameRow {
   total: number;
 }
 
+/** One castaway on a card: their name, points, and what scored them tonight (a lineup's) or their group (a team's). */
+export interface LiveGameFace {
+  name: string;
+  points: number;
+  sub: string;
+  /** What scored most for them tonight (its event id): the card names it by its segment ("Reward"). */
+  event?: string;
+}
+
+/**
+ * Each game's own picture under its table (Round 2's game cards): a lineup's starters and bench tonight for everyone (compared
+ * two at a time), a team's castaways still in and out (Outlast), or tonight's picks with each streak (a Survival Pool).
+ */
+export type LiveGamePicture =
+  | { kind: "lineup"; players: { playerId: string; total: number; faces: LiveGameFace[]; bench: LiveGameFace[] }[] }
+  | { kind: "team"; players: { playerId: string; in: number; faces: LiveGameFace[]; out: LiveGameFace[] }[] }
+  | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean }[] };
+
 export interface LiveGame {
   leagueId: string;
   name: string;
   /** What `total` counts, in words for the card ("pts", "in a row"). */
   measure: string;
   rows: LiveGameRow[];
+  picture: LiveGamePicture | null;
 }
 
 /** What reaches the live view about your games: each card, and your points from each result (your first game's), by its id. */
@@ -70,6 +91,69 @@ async function statesOf(ids: string[]): Promise<Map<string, unknown>> {
   return new Map(ids.map((id) => [id, stateKept.get(id)?.state]));
 }
 
+/** A lineup game's table for tonight: each lineup's points this episode, ranked, ties sharing a place ("T2"). */
+function tonightOf(rows: TableRow[], picture: Extract<LiveGamePicture, { kind: "lineup" }>): TableRow[] {
+  const tonight = (id: string) => picture.players.find((p) => p.playerId === id)?.total ?? 0;
+  const sorted = [...rows].sort((a, b) => tonight(b.playerId) - tonight(a.playerId) || Number(b.you) - Number(a.you));
+  return sorted.map((r) => {
+    const t = tonight(r.playerId);
+    const place = 1 + sorted.filter((x) => tonight(x.playerId) > t).length;
+    const tied = sorted.filter((x) => tonight(x.playerId) === t).length > 1;
+    return { ...r, total: t, place, rank: `${tied ? "T" : ""}${place}` };
+  });
+}
+
+/** Each game's own picture on its card, from the draft of tonight. */
+function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePicture | null {
+  const pieces = StateLogic.piecesOf(draft);
+  const ep = (draft.episodes ?? []).find((e) => e.number === n) ?? null;
+  const nameOf = (id: string) => draft.castaways.find((c) => c.id === id)?.name ?? "";
+  const groupOf = (id: string) => {
+    const c = draft.castaways.find((x) => x.id === id);
+    return (c?.tribeId && draft.tribes?.find((t) => t.id === c.tribeId)?.name) || "";
+  };
+  if (pieces.hasActiveRoster) {
+    if (!ep) return null;
+    return {
+      kind: "lineup",
+      players: rows.map((r) => {
+        const b = teamEpisodeBreakdown(draft, ep.id, r.playerId);
+        const face = (l: (typeof b.started)[number]) => {
+          const why = [...l.items].filter((i) => i.points !== 0).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))[0];
+          return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}) };
+        };
+        return { playerId: r.playerId, total: b.total, faces: b.started.map(face), bench: b.benched.map(face) };
+      }),
+    };
+  }
+  if (pieces.hasWeeklyPicks && !StateLogic.PickEmLogic.byMoments(draft)) {
+    if (!ep) return null;
+    return {
+      kind: "picks",
+      picks: rows.map((r) => {
+        const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId);
+        // A pick who went home in the draft of tonight: their streak breaks (Round 2's Survival Pool card).
+        const out = !!pick && draft.castaways.find((c) => c.id === pick.castawayId)?.status !== "active";
+        return { playerId: r.playerId, castaway: pick ? nameOf(pick.castawayId) : null, streak: r.week ?? 0, out };
+      }),
+    };
+  }
+  if (pieces.hasRoster) {
+    const scores = StateLogic.computeScores(draft);
+    return {
+      kind: "team",
+      players: rows.map((r) => {
+        const row = scores.find((x) => x.playerId === r.playerId);
+        const team = teamOrder(row?.roster ?? []);
+        const face = (c: (typeof team)[number]) => ({ name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id) });
+        const inn = team.filter((c) => c.status === "active");
+        return { playerId: r.playerId, in: inn.length, faces: inn.map(face), out: [...team.filter((c) => c.status !== "active"), ...(row?.formerRoster ?? [])].map(face) };
+      }),
+    };
+  }
+  return null;
+}
+
 export async function liveGames(userId: string, seasonId: string, n: number, couchId: string | null, seen: LiveSeen[]): Promise<LiveGames> {
   if (!couchId) return { games: [], yours: {} };
   const [{ rows: leagues }, { rows: cast }, { rows: merged }] = await Promise.all([
@@ -97,7 +181,10 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
     const view = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
     const table = (with_: typeof counted): TableRow[] => tableOf(draftState(view, n, with_, cast, postMerge), l.player_id, () => null);
-    const rows = table(counted);
+    const draft = draftState(view, n, counted, cast, postMerge);
+    const picture = pictureOf(draft, n, tableOf(draft, l.player_id, () => null));
+    // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season.
+    const rows = picture?.kind === "lineup" ? tonightOf(tableOf(draft, l.player_id, () => null), picture) : tableOf(draft, l.player_id, () => null);
     // Your first game: what each result is worth to you (the line's +1.5), as the draft with it less the draft without it.
     if (i === 0) {
       const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;
@@ -110,7 +197,8 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     return {
       leagueId: l.id,
       name: l.name,
-      measure: measureOf(view),
+      measure: picture?.kind === "lineup" ? "tonight" : measureOf(view),
+      picture,
       rows: rows.map((r) => ({ playerId: r.playerId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total })),
     };
   });

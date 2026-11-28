@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Info } from "lucide-react";
-import type { LiveGames } from "../data";
+import { ChevronDown, ChevronUp, Info } from "lucide-react";
+import type { LiveGames, ScoreIt } from "../data";
+import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -12,6 +13,7 @@ import type { LiveGames } from "../data";
 
 type Game = LiveGames["games"][number];
 type Row = Game["rows"][number];
+type Picture = NonNullable<Game["picture"]>;
 
 const ROW = 44;
 const WINDOW = 5;
@@ -24,6 +26,13 @@ function windowOf(rows: Row[]): Row[] {
   const at = Math.max(0, rows.findIndex((r) => r.you));
   const start = Math.min(Math.max(1, at - 1), rows.length - (WINDOW - 1));
   return [rows[0], ...rows.slice(start, start + WINDOW - 1)];
+}
+
+/** Round 2's lineup and team cards: the table narrowed to whoever's just above you, you, and just below. */
+function nearOf(rows: Row[]): Row[] {
+  const at = Math.max(0, rows.findIndex((r) => r.you));
+  const start = Math.min(Math.max(0, at - 1), Math.max(0, rows.length - 3));
+  return rows.slice(start, start + 3);
 }
 
 /** A number that counts to its new value after the move (the user: "the numbers should move afterwards too"). */
@@ -55,11 +64,16 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game }: { game: Game }) {
+function Card({ game, sc }: { game: Game; sc: ScoreIt | null }) {
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
   const max = Math.max(1, ...rows.map((r) => r.total));
-  const shown = windowOf(rows);
+  const pic = sc ? game.picture : null;
+  // A lineup's or a team's card (Round 2i and 2j): the near table, one of them compared with you (tap anyone), and folding.
+  const near = pic?.kind === "lineup" || pic?.kind === "team";
+  const [vsId, setVsId] = useState<string | null>(null);
+  const [folded, setFolded] = useState(false);
+  const shown = near ? nearOf(rows) : windowOf(rows);
   // Where each row was: a row that moves slides to its new place first, then its bar and number move (move, bar, number).
   const was = useRef(new Map<string, number>());
   const [moving, setMoving] = useState(false);
@@ -79,6 +93,13 @@ function Card({ game }: { game: Game }) {
   const level = me ? rows.filter((r) => !r.you && r.total === me.total) : [];
   const gap = !me ? "" : above ? `${fmt(above.total - me.total)} behind ${above.name}` : level.length ? `level with ${level[0].name}` : below ? `${fmt(me.total - below.total)} ahead of ${below.name}` : "";
   const unit = game.measure === "pts" ? "" : ` ${game.measure}`;
+  const vs = near && me ? (rows.find((r) => r.playerId === vsId && !r.you) ?? above ?? rows.find((r) => !r.you) ?? null) : null;
+  // A pool's card says your streak and the best of the rest's.
+  const picks = pic?.kind === "picks" ? pic.picks : null;
+  const myStreak = picks?.find((p) => p.playerId === me?.playerId)?.streak ?? 0;
+  const best = picks ? [...picks].filter((p) => p.playerId !== me?.playerId).sort((a, b) => b.streak - a.streak)[0] : null;
+  const bestName = best ? rows.find((r) => r.playerId === best.playerId)?.name : null;
+  const line = picks ? `${myStreak} in a row${best && bestName ? ` · ${bestName} has ${best.streak}` : ""}` : gap;
   return (
     <section data-game-card={game.leagueId} className="w-[calc(100%-26px)] flex-none snap-start rounded-[12px] bg-card p-4">
       <header className="flex items-center justify-between gap-2">
@@ -95,29 +116,46 @@ function Card({ game }: { game: Game }) {
             <sup className="text-[20px]">{ord(me.place)}</sup>
           </span>
           <span className="pb-1 text-[15px] text-muted-foreground">of {rows.length}</span>
-          <span className="ml-auto truncate pb-1 text-[14px] text-muted-foreground">{gap}</span>
+          <span className="ml-auto truncate pb-1 text-[14px] text-muted-foreground">{line}</span>
+          {near && (
+            <button type="button" data-fold={folded ? "1" : "0"} onClick={() => setFolded((f) => !f)} aria-label={folded ? "Show the table" : "Fold the table away"} className="mb-0.5 grid size-8 flex-none place-items-center rounded-full bg-secondary">
+              {folded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
+            </button>
+          )}
         </div>
       )}
+      {picks && sc ? (
+        <Picks picks={picks} rows={rows} sc={sc} />
+      ) : folded ? null : (
       <ol className="relative mt-3" style={{ height: shown.length * ROW }} aria-label={`${game.name} standings`}>
         {shown.map((r, i) => (
           <li
             key={r.playerId}
             data-row={r.name}
             data-you={r.you ? "1" : undefined}
-            className={`absolute inset-x-0 grid grid-cols-[34px_24px_1fr_70px_44px] items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${r.you ? "z-[1] bg-chyron text-chyron-foreground" : "border-b border-border"}`}
+            data-vs={vs?.playerId === r.playerId ? "1" : undefined}
+            onClick={near && !r.you ? () => setVsId(r.playerId) : undefined}
+            className={`absolute inset-x-0 grid items-center gap-2 rounded-[6px] px-2 transition-[top] duration-[450ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${pic?.kind === "team" ? "grid-cols-[34px_24px_1fr_48px_40px]" : "grid-cols-[34px_24px_1fr_70px_44px]"} ${r.you ? "z-[1] bg-chyron text-chyron-foreground" : vs?.playerId === r.playerId ? "cursor-pointer outline-2 -outline-offset-2 outline-foreground" : near ? "cursor-pointer border-b border-border" : "border-b border-border"}`}
             style={{ top: i * ROW, height: ROW - (r.you ? 4 : 0), marginTop: r.you ? 2 : 0 }}
           >
             <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{r.rank}</span>
             <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#121018" : r.color, color: r.you ? "#ffc531" : undefined }}>
               {r.you ? "Y" : r.name[0]?.toUpperCase()}
             </span>
-            <span className={`truncate text-[15px] ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</span>
+            <span className={`flex min-w-0 items-center gap-1.5 text-[15px] ${r.you ? "font-extrabold" : ""}`}>
+              <span className="truncate">{r.you ? "You" : r.name}</span>
+              {vs?.playerId === r.playerId && <b className="flex-none rounded-full bg-foreground px-1.5 text-[11.5px] font-extrabold leading-[18px] text-background">VS</b>}
+            </span>
+            {pic?.kind === "team" ? (
+              <span className={`text-right text-[14px] font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
+            ) : (
             <span className={`h-2 overflow-hidden rounded-full ${r.you ? "bg-[#121018]/20" : "bg-secondary"}`}>
               <i
                 className={`block h-full rounded-full transition-[width] duration-[600ms] ease-[cubic-bezier(.22,1,.36,1)] motion-reduce:transition-none ${r.you ? "bg-[#121018]" : "bg-muted-foreground/70"}`}
                 style={{ width: `${(Math.max(0, r.total) / max) * 100}%`, transitionDelay: moving ? "450ms" : "0ms" }}
               />
             </span>
+            )}
             <span className={`text-right text-[15px] tabular-nums ${r.you ? "font-extrabold" : ""}`}>
               <Count value={r.total} delay={moving ? 900 : 300} />
               {unit && <span className="sr-only">{unit}</span>}
@@ -125,12 +163,108 @@ function Card({ game }: { game: Game }) {
           </li>
         ))}
       </ol>
+      )}
+      {near && !folded && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare {pic?.kind === "team" ? "teams" : "lineups"}</p>}
+      {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} />}
     </section>
   );
 }
 
+const pts = (n: number, whole: boolean) => (whole ? String(Math.round(n)) : fmt(n));
+
+/** Yours against theirs (Round 2i: "Yours 1.5 vs 3.0 Jordan's"): tonight's starters, or the team still in, side by side. */
+function Compare({ pic, me, vs, sc }: { pic: Picture; me: Row; vs: Row; sc: ScoreIt }) {
+  if (pic.kind === "picks") return null;
+  const whole = pic.kind === "team";
+  const mine = pic.players.find((p) => p.playerId === me.playerId);
+  const theirs = pic.players.find((p) => p.playerId === vs.playerId);
+  if (!mine || !theirs) return null;
+  const total = (p: typeof mine, r: Row) => ("total" in p ? p.total : r.total);
+  const extra = (p: typeof mine) => ("bench" in p ? p.bench : p.out);
+  const n = Math.max(mine.faces.length, theirs.faces.length);
+  const cell = (f: (typeof mine.faces)[number] | undefined, right: boolean) =>
+    f ? (
+      <div className={`flex min-w-0 items-center gap-2 rounded-[8px] bg-secondary p-2 ${right ? "flex-row-reverse text-right" : ""}`}>
+        <CastFace name={f.name} sc={sc} size={34} />
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[15px]">{firstOf(sc, f.name)}</b>
+          <small className="block truncate text-[12.5px] text-muted-foreground">{(f.event && segmentOfEvent(sc, f.event)) || f.sub}</small>
+        </span>
+        <span className="type-num flex-none self-start text-[17px]">{pts(f.points, whole)}</span>
+      </div>
+    ) : (
+      <div />
+    );
+  const word = pic.kind === "team" ? "out" : "bench";
+  const list = (fs: (typeof mine.faces)) => (fs.length ? fs.map((f) => `${firstOf(sc, f.name)} ${pts(f.points, whole)}`).join(" · ") : "nobody");
+  return (
+    <div data-compare={vs.name} className="mt-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="flex items-baseline gap-2">
+          <b className="text-[15px] text-chyron">Yours</b>
+          <span className="type-num text-[34px] leading-none text-chyron">{pts(total(mine, me), whole)}</span>
+        </span>
+        <span className="text-[15px] font-bold text-muted-foreground">vs</span>
+        <span className="flex items-baseline gap-2">
+          <span className="type-num text-[34px] leading-none">{pts(total(theirs, vs), whole)}</span>
+          <b className="max-w-[110px] truncate text-[15px]">{vs.name}&apos;s</b>
+        </span>
+      </div>
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="contents">
+            {cell(mine.faces[i], false)}
+            {cell(theirs.faces[i], true)}
+          </div>
+        ))}
+      </div>
+      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[13.5px]">
+        <span className="min-w-0">
+          <b className="block text-muted-foreground">Your {word}</b>
+          <span className="block truncate">{list(extra(mine))}</span>
+        </span>
+        <span className="min-w-0 text-right">
+          <b className="block truncate text-muted-foreground">{vs.name}&apos;s {word}</b>
+          <span className="block truncate">{list(extra(theirs))}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A Survival Pool's card (Round 2h, the user: by tonight's picks): each pick's face and name, whose it is, and their streak. */
+function Picks({ picks, rows, sc }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; rows: Row[]; sc: ScoreIt }) {
+  return (
+    <div className="mt-3">
+      <b className="text-[14px] text-muted-foreground">Tonight&apos;s picks</b>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {picks.map((p) => {
+          const r = rows.find((x) => x.playerId === p.playerId);
+          if (!r) return null;
+          return (
+            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+              {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-[13px] font-bold">?</span>}
+              <span className="min-w-0">
+                <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : "No pick"}</b>
+                <small className={`block truncate text-[14px] ${r.you ? "" : "text-muted-foreground"}`}>{p.out ? `out · ${r.you ? "your" : `${r.name}'s`} streak ends` : r.you ? "your pick" : `${r.name}'s pick`}</small>
+              </span>
+              <span className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 ${r.you ? "bg-[#121018]/15" : "bg-background/40"}`}>
+                <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#ffffff" : r.color }}>
+                  {r.you ? "Y" : r.name[0]?.toUpperCase()}
+                </span>
+                <b className="text-[16px] tabular-nums">{p.out ? 0 : p.streak}</b>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3 text-[14px] text-muted-foreground">Streaks still going grow by 1 at the end</p>
+    </div>
+  );
+}
+
 /** Your games on this show as cards you swipe, the first in full and the next peeking; the dots say where you are. */
-export function GameCards({ games }: { games: LiveGames["games"] }) {
+export function GameCards({ games, sc }: { games: LiveGames["games"]; sc: ScoreIt | null }) {
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);
   if (!games.length) return null;
@@ -146,7 +280,7 @@ export function GameCards({ games }: { games: LiveGames["games"] }) {
         className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-4 [scrollbar-width:none]"
       >
         {games.map((g) => (
-          <Card key={g.leagueId} game={g} />
+          <Card key={g.leagueId} game={g} sc={sc} />
         ))}
       </div>
       {games.length > 1 && (

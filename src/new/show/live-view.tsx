@@ -34,6 +34,11 @@ export const firstOf = (sc: ScoreIt, name: string) => {
   return sc.cast.filter((c) => c.name.split(" ")[0] === f).length > 1 ? name : f;
 };
 const lower1 = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+/** The segment an event belongs to, as a line names it ("Reward"), or null for an event no segment records. */
+export function segmentOfEvent(sc: ScoreIt, event: string): string | null {
+  const seg = sc.shapes.segments.find((s) => s.entries.some((e) => e.moments.some((m) => ev(sc, m) === event)));
+  return seg ? shortSeg(seg.name) : null;
+}
 const ev = (sc: ScoreIt, id: string) => sc.events[id] ?? id;
 
 /** What a result says, as the mock's lines do: what happened ("Dina won", "Mike voted out", "Jelly got 2 votes") and where. */
@@ -54,7 +59,7 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
 // ---- faces ----
 
 /** One of the cast: their photo, else their initial; a group's colour along the bottom where it has one. */
-function CastFace({ name, sc, size = 40, mark }: { name: string; sc: ScoreIt; size?: number; mark?: React.ReactNode }) {
+export function CastFace({ name, sc, size = 40, mark }: { name: string; sc: ScoreIt; size?: number; mark?: React.ReactNode }) {
   const c = sc.cast.find((x) => x.name === name);
   const color = c?.group ? sc.groups.find((g) => g.name === c.group)?.color : null;
   return (

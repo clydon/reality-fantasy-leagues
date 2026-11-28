@@ -1037,7 +1037,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
 
       {/* Tonight's results, newest first (Round 2b): what the couch scored, covered until you tap it. */}
       <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
-        {games && <GameCards games={games.games} />}
+        {games && <GameCards games={games.games} sc={sc} />}
         {sc && shown.length ? (
           <ResultFeed
             results={shown}
