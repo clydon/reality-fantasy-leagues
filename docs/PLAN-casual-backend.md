@@ -271,7 +271,8 @@ the brief's B1-B4. What the user described, and what it needs:
   branch `preview`, is the nearest piece: reuse it, never a second scorer).
 - Nearest existing pieces: Weekly Calls' `episode_call_says` (src/lib/server/calls.ts:460), couch-answers.ts:15-19 and the
   watch-along clock. A migration (the results table, the per-person hides).
-- Starts with the next seasons, after Survivor 51's finale on Wed 2026-12-16, not partway through a real game (B4).
+- **Starts now** (the user, 2026-11-28, overturning B4's wait: results are drafts until research's come in). Its plan:
+  [PLAN-community-scoring.md](PLAN-community-scoring.md).
 
 **3.8 Research first; the couch only when research can't** (the user, 2026-11-27: "everything should be answered via research.
 Game that have obscure questions are later asked in the research. If it can't be answered, yes that's when we'll have to pose the

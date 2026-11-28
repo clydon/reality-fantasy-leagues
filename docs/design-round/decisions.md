@@ -2301,3 +2301,9 @@
 - Rejected: an "at risk" eligibility set (the user); a new decidedBy for the Veto meeting (a refinement of a pick says it); remodelling a pairs cast's members (the member is recorded, the team scores)
 - Then (the user, 2026-11-28: "yes, build only the moment it names"): a pick that puts people on the line builds one moment, Picked at <segment>, in the pick's own words, -0.5 by default and tagged danger; no Picked first, Not picked or Put at risk beside it. No built-in has such a pick; the library's two drafts (Big Brother, The Amazing Race) were recompiled; compare-totals against origin/master moved no league (production's 2026-11-21 backup, 10 leagues; the local database, 6)
 - Rests on: src/lib/game/formats/rulebook-{schema,moments,compile,research,describe,entry}.js; src/lib/sports/clock.ts; tests/rulebook-score-it.test.js, tests/sports-live.test.js
+
+## 2026-11-28 · Community scoring starts now, Survivor 51 included (B4)
+- Decided by: the user ("i dont think survivor 51 completion is blocking that since the results are drafts until the researched results come in")
+- Why: community results are only ever a draft; research's results replace them and stay the final say, so running beside a real game moves no final score
+- Rejected: waiting for Survivor 51's finale (B4's recommendation)
+- Rests on: docs/PLAN-community-scoring.md (the plan, for approval)
