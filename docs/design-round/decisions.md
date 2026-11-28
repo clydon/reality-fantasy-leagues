@@ -2307,3 +2307,9 @@
 - Why: community results are only ever a draft; research's results replace them and stay the final say, so running beside a real game moves no final score
 - Rejected: waiting for Survivor 51's finale (B4's recommendation)
 - Rests on: docs/PLAN-community-scoring.md (the plan, for approval)
+
+## 2026-11-28 · Community scoring: the couch's draft for now; a draft result research contradicts never reaches a later viewer
+- Decided by: the user, answering PLAN-community-scoring.md's two questions
+- Why: "for now itll default the couch" (later everyone watching the show, with calculated-trusted, untrusted and maybe incentivised scorers); "it matters only if its proven incorrect on final results. I dont want false draft scoring to appear for people watching on their own pace if we know its incorrect": once research's results are in, a contradicted draft result stops counting and never reaches anyone who hasn't seen it; an agreeing one reaches later viewers as research's, at the couch's moment
+- Rejected: a show-wide draft now; "you tapped" kept visible after research (B2's recommendation, reworded by the user's rule)
+- Rests on: docs/PLAN-community-scoring.md

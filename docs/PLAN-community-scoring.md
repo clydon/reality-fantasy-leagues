@@ -1,6 +1,6 @@
 # Plan: community scoring, a live draft score while you watch (casual backend 3.7)
 
-> **Status (2026-11-28): a plan for the user's approval.** Written on branch `casual-backend` (docs/PLAN-casual-backend.md 3.7
+> **Status (2026-11-28): planned, its two questions answered by the user; slice 1 next.** Written on branch `casual-backend` (docs/PLAN-casual-backend.md 3.7
 > asked for this page first). Nothing built yet. The designs it serves are Round 2 to 2n's (docs/design-round/decisions.md,
 > 2026-11-27 and 2026-11-28): the live view, Score it as approach B, results covered until tapped.
 
@@ -39,13 +39,20 @@ say and replace the draft. Nothing here ever moves a final score.
 - **What a result is: Score it's answer types** (`entryShapes`, src/lib/game/formats/rulebook-entry.js, plan 2.8g): each entry
   says the moments it records, whether its answer is one (a winner, the one out) or many, and who can be the answer.
 
-## Open (a recommendation with each)
+## Answered (2026-11-28)
 
-1. **Who shares a draft: the couch, or everyone watching the show?** *Rec: the couch.* The designs show friends' faces, the
-   reactions it rides with are the couch's, and "most recent confirmed wins" is a rule for friends, not strangers. The table
-   keeps the season and episode, so sharing across couches later ("with a higher user base") is a switch, not a rebuild.
-2. **B2, taps after research's results are in.** *Rec:* research's results replace the draft for everyone; a tap after that is
-   kept as "you tapped" and no longer counts.
+- **Who shares a draft: the couch, for now** (the user: "I'll eventually want this from everyone watching the show. The plan
+  will be to have calculated-trusted scorers, untrusted scorer, and maybe incentives scorers via free subscriptions. But for now
+  itll default the couch"). The tables keep the season and episode, so a show-wide draft is a switch; who's trusted, and how
+  much, is that later step's (a scorer's trust, earned from how often research agreed with them).
+- **When research's results are in** (the user: "it matters only if its proven incorrect on final results. I dont want false
+  draft scoring to appear for people watching on their own pace if we know its incorrect"). Once research's results for the
+  episode are in (the bot's answer, then the final at noon: PLAN-results-settle.md), a draft result they **contradict** never
+  reaches anyone who hasn't seen it yet, and stops counting; one they **agree** with reaches later viewers as research's, at
+  the moment the couch gave it (research's results carry no episode time of their own). A research result nobody scored
+  reaches a later viewer at the end of its segment's time if anyone's is known, else at the episode's end. A result added after
+  research's are in counts for nothing. Contradicted is judged only on what research answers: a moment the league answers (a
+  talk show's, `answeredBy: 'league'`) stays the couch's (3.8 settles those).
 
 ## The tables (migration 0457, or the next free number at merge; additive)
 
@@ -67,9 +74,11 @@ say and replace the draft. Nothing here ever moves a final score.
   take it back (yours); `POST .../results/[id]/mark` `{ reveal | hide }`. Each checks the season's rulebook: the moment is one of
   its events, the people are in its cast and still in, the entry's who allows them (entryShapes), the episode has aired and is
   yours to watch (guard.ts), and research hasn't settled it (B2).
-- **Draft standings:** `draftStandings(state, episode, results)`: none while the episode has research's results (the draft is
-  then research's own); else the couch's counting results as facts on a copy, `applyDecision` each, `computeScores`. Marked
-  Draft everywhere; its own key, never written into a league's state.
+- **Draft standings:** `draftStandings(state, episode, results)`: research's own once its results for the episode are in;
+  until then the couch's counting results as facts on a copy, `applyDecision` each, `computeScores`. Marked Draft everywhere;
+  never written into a league's state.
+- **Research's results in:** each draft result is judged against them (agrees, contradicts, or not research's to answer); the
+  read sends a later viewer research's version at the couch's moment, and never a contradicted one (Answered, above).
 
 ## Slices
 
