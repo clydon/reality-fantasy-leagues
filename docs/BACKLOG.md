@@ -725,8 +725,13 @@ broadcast time for syncing (A15, Round 2m). [M · engine] **Started 2026-11-28 o
 refinements (nothing existing compiles differently); Score it's answer types, `entryShapes` (formats/rulebook-entry.js), with
 who can answer named by tonight's results in the show's own words, never "at risk" (the user); the sports marker
 (`momentAtClock`, `momentAtHalf` in src/lib/sports/clock.ts). Found already built: head to head for a show's lineup, a late
-pick on your honour (ep.lateSet), every play's broadcast time. Left: Big Brother's library draft (research varies run to
-run: saved as a draft for review), A15's live calls (179, its own plan), 3.7's segment and time (PLAN-community-scoring.md).
+pick on your honour (ep.lateSet), every play's broadcast time. **Big Brother's rulebook is in the library as a draft**
+(library/big-brother.rulebook.json; it reaches the desk's Drafts with the next backfill). Research varied over three runs,
+so its review should make these fixes, each seen right in one of the runs: the Power of Veto Competition is everyone's, not
+only the nominees'; the Veto Meeting's pickedBy is the Power of Veto Competition; the eviction takes part `atRisk` (so it
+asks only whoever's still nominated); the Nomination Ceremony's 3 holds only in the Blockbuster phase (leave picks out, or
+model the phases as the first run did). Left: A15's live calls (179, its own plan), 3.7's segment and time
+(PLAN-community-scoring.md).
 **For the UI build:** Score it reads `entryShapes`; once a Big Brother season exists, review its moments at 390 on the desk's
 rulebook and points, the reveal and the person sheet. **Open for you:** a pick that puts people on the line (Big Brother's
 nominations) still builds Picked, Picked first and Not picked, so on the draft not being nominated scores -1: build only the

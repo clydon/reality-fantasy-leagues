@@ -10,6 +10,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../index.js */
 const LIBRARY = {
   'below-deck': require('./below-deck.rulebook.json'),
+  'big-brother': require('./big-brother.rulebook.json'),
   'saturday-night-live': require('./saturday-night-live.rulebook.json'),
   scrubs: require('./scrubs.rulebook.json'),
   'the-amazing-race': require('./the-amazing-race.rulebook.json'),

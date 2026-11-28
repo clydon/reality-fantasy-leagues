@@ -1,0 +1,1571 @@
+{
+  "id": "big-brother",
+  "show": "Big Brother (American edition)",
+  "status": "draft",
+  "researched": {
+    "for": "Big Brother, its most recent season (the American edition)",
+    "on": "2026-11-28",
+    "by": "ChatGPT with web search, through the ask-AI bot (scripts/dev-test/check-rulebook-prompt.js)",
+    "castChecked": false
+  },
+  "leftOut": [
+    "The BB Time Capsule is a recurring viewer-influenced twist in which a selected Houseguest attempts a private challenge that can award a returning power or impose a punishment; the available twist categories cannot accurately represent its combination of advantages, punishments, secrecy and viewer selection.",
+    "The BB Time Capsule's possible powers include the Replay, Mystery Competitor, Never-Not Pass, BB Bribe, Diamond Power of Veto and Coin of Destiny, while its possible punishments are separate from the ordinary eviction mechanics.",
+    "The BB Block Buster is a recurring additional elimination mechanism in which three nominees compete for safety before the house vote, rather than a conventional two-nominee eviction format.",
+    "The season includes special themed competitions, temporary divisions of the Houseguests and other one-time game-changing events that do not constitute permanent groups or regular segments.",
+    "Double Eviction nights compress multiple rounds of Head of Household, nominations, veto and eviction gameplay into one broadcast.",
+    "The jury consists of the final seven evicted Houseguests and is sequestered with limited access to game footage.",
+    "America's Favorite Houseguest is a separate viewer-selected award and does not determine the season's competition winner.",
+    "Big Brother: Unlocked is a companion aftershow featuring additional footage, interviews and commentary rather than a regular segment of the competition.",
+    "Houseguests can receive Have-Not status and associated food and living-condition restrictions, which are not represented by the available segment or twist categories.",
+    "The final Head of Household competition is divided into three parts, with the last part determining who casts the final eviction vote.",
+    "The available segment choices cannot precisely represent the special final eviction decision made by the final Head of Household."
+  ],
+  "blocks": {
+    "schema": 1,
+    "kind": "competition",
+    "show": "Big Brother (American edition)",
+    "tagline": "Houseguests compete for power, safety and the final vote",
+    "premise": "A group of Houseguests live together in a monitored house, isolated from the outside world, while competing in challenges and navigating alliances, nominations and eviction votes. Each week, a Head of Household gains power, three Houseguests are nominated, and the Power of Veto and BB Block Buster provide opportunities for safety before an eviction vote. The game ends with two finalists facing a jury vote to determine the winner.",
+    "cast": {
+      "unit": "people",
+      "singular": "Houseguest",
+      "plural": "Houseguests",
+      "usualSize": 17,
+      "groups": null,
+      "properties": []
+    },
+    "season": {
+      "phases": [
+        {
+          "id": "openingGame",
+          "name": "Opening Game",
+          "starts": {
+            "type": "episode",
+            "n": 1
+          },
+          "changes": [],
+          "summary": "Houseguests compete individually for Head of Household power, nominate fellow Houseguests and attempt to survive the weekly eviction cycle while navigating the changing social game."
+        },
+        {
+          "id": "juryPhase",
+          "name": "Jury Phase",
+          "starts": {
+            "type": "remaining",
+            "n": 9
+          },
+          "changes": [
+            "juryStarts"
+          ],
+          "summary": "Evicted Houseguests begin forming the jury, which observes selected competitions and ceremonies before eventually deciding which of the finalists deserves to win."
+        },
+        {
+          "id": "endgame",
+          "name": "Endgame",
+          "starts": {
+            "type": "remaining",
+            "n": 3
+          },
+          "changes": [
+            "segmentsChange"
+          ],
+          "summary": "The final three compete in a three-part Head of Household competition, and the winner gains the power to determine the final eviction and select the two finalists."
+        }
+      ],
+      "finale": {
+        "decidedBy": "juryVote",
+        "finalists": 2,
+        "summary": "The final two Houseguests address the jury, which casts individual votes to choose the winner of the season's grand prize."
+      }
+    },
+    "segments": [
+      {
+        "id": "headOfHouseholdCompetition",
+        "name": "Head of Household Competition",
+        "summary": "Houseguests compete in a challenge for the Head of Household title, granting the winner safety from eviction and the authority to nominate three Houseguests.",
+        "decidedBy": "result",
+        "takesPart": "everyone",
+        "decides": "winner",
+        "onTheLine": "safety",
+        "often": "everyEpisode"
+      },
+      {
+        "id": "nominationCeremony",
+        "name": "Nomination Ceremony",
+        "summary": "The Head of Household selects three Houseguests to be nominated for eviction and placed on the block.",
+        "decidedBy": "pick",
+        "pickers": "onePerson",
+        "takesPart": "everyone",
+        "onTheLine": "atRisk",
+        "often": "everyEpisode",
+        "picks": 3,
+        "pickedBy": "headOfHouseholdCompetition"
+      },
+      {
+        "id": "powerOfVetoCompetition",
+        "name": "Power of Veto Competition",
+        "summary": "The Head of Household, the three nominees and additional Houseguests selected by random draw compete for the Power of Veto, which can be used to remove a nominee from the block.",
+        "decidedBy": "result",
+        "takesPart": "atRisk",
+        "decides": "winner",
+        "onTheLine": "advantage",
+        "often": "everyEpisode"
+      },
+      {
+        "id": "vetoMeeting",
+        "name": "Veto Meeting",
+        "summary": "The Power of Veto holder decides whether to use the power to remove a nominee, after which the Head of Household generally selects a replacement nominee.",
+        "decidedBy": "pick",
+        "pickers": "onePerson",
+        "takesPart": "atRisk",
+        "onTheLine": "safety",
+        "often": "everyEpisode",
+        "replaced": true
+      },
+      {
+        "id": "bbBlockBuster",
+        "name": "BB Block Buster",
+        "summary": "The three nominees compete in an individual challenge, with the winner earning immediate safety and the remaining nominees facing the eviction vote.",
+        "decidedBy": "result",
+        "takesPart": "atRisk",
+        "decides": "winner",
+        "onTheLine": "safety",
+        "often": "everyEpisode"
+      },
+      {
+        "id": "evictionVote",
+        "name": "Eviction Vote",
+        "summary": "Eligible Houseguests privately cast votes in the Diary Room to evict one of the remaining nominees, with the Head of Household publicly breaking a tie if necessary.",
+        "decidedBy": "vote",
+        "voters": "cast",
+        "takesPart": "everyone",
+        "onTheLine": "goingHome",
+        "often": "everyEpisode"
+      },
+      {
+        "id": "finalHeadOfHouseholdCompetition",
+        "name": "Final Head of Household Competition",
+        "summary": "The final three compete in a three-part Head of Household competition, with the ultimate winner gaining the power to cast the final eviction vote.",
+        "decidedBy": "result",
+        "takesPart": "everyone",
+        "decides": "winner",
+        "onTheLine": "safety",
+        "often": "onePhase",
+        "phase": "endgame"
+      }
+    ],
+    "waysOut": [
+      {
+        "id": "evictedByHouseVote",
+        "name": "Evicted by House Vote",
+        "means": "out",
+        "cause": {
+          "segment": "evictionVote"
+        }
+      },
+      {
+        "id": "voluntaryDeparture",
+        "name": "Voluntary Departure",
+        "means": "out",
+        "cause": "ownChoice"
+      },
+      {
+        "id": "removedFromGame",
+        "name": "Removed from the Game",
+        "means": "out",
+        "cause": "removed"
+      },
+      {
+        "id": "finalist",
+        "name": "Finalist",
+        "means": "finalist",
+        "winnerToo": true
+      },
+      {
+        "id": "seasonWinner",
+        "name": "Season Winner",
+        "means": "winner"
+      }
+    ],
+    "twists": [
+      {
+        "id": "diamondPowerOfVeto",
+        "name": "Diamond Power of Veto",
+        "summary": "A special version of the Power of Veto allows its holder to remove a nominee and personally choose the replacement nominee, bypassing the usual replacement-selection authority of the Head of Household.",
+        "type": "advantage",
+        "oneIsCalled": "Diamond Power of Veto",
+        "gotBy": "chosenByShow",
+        "does": [
+          "savesSomeone",
+          "hurtsSomeone"
+        ],
+        "lasts": "oneUse",
+        "onWhom": true
+      }
+    ],
+    "customMoments": [
+      {
+        "id": "receivedZeroVotes",
+        "label": "Received zero eviction votes",
+        "counted": "yesNo",
+        "answeredBy": "research",
+        "reliability": "reliable"
+      },
+      {
+        "id": "formedAlliance",
+        "label": "Formed an alliance",
+        "counted": "eachTime",
+        "answeredBy": "research",
+        "reliability": "usually"
+      },
+      {
+        "id": "madeShowmance",
+        "label": "Started a showmance",
+        "counted": "yesNo",
+        "answeredBy": "research",
+        "reliability": "usually"
+      },
+      {
+        "id": "wonAmericaFavoriteVote",
+        "label": "Received America's Favorite Houseguest votes",
+        "counted": "yesNo",
+        "answeredBy": "research",
+        "reliability": "patchy"
+      },
+      {
+        "id": "receivedPunishment",
+        "label": "Received a punishment",
+        "counted": "eachTime",
+        "answeredBy": "research",
+        "reliability": "usually"
+      },
+      {
+        "id": "completedSecretTask",
+        "label": "Completed a secret task",
+        "counted": "eachTime",
+        "answeredBy": "research",
+        "reliability": "usually"
+      },
+      {
+        "id": "wonTimeCapsuleChallenge",
+        "label": "Won a BB Time Capsule challenge",
+        "counted": "yesNo",
+        "answeredBy": "research",
+        "reliability": "reliable"
+      },
+      {
+        "id": "receivedBribe",
+        "label": "Received a BB Bribe offer",
+        "counted": "eachTime",
+        "answeredBy": "research",
+        "reliability": "usually"
+      },
+      {
+        "id": "acceptedBribe",
+        "label": "Accepted a BB Bribe",
+        "counted": "yesNo",
+        "answeredBy": "research",
+        "reliability": "reliable"
+      }
+    ],
+    "leftOut": [
+      "The BB Time Capsule is a recurring viewer-influenced twist in which a selected Houseguest attempts a private challenge that can award a returning power or impose a punishment; the available twist categories cannot accurately represent its combination of advantages, punishments, secrecy and viewer selection.",
+      "The BB Time Capsule's possible powers include the Replay, Mystery Competitor, Never-Not Pass, BB Bribe, Diamond Power of Veto and Coin of Destiny, while its possible punishments are separate from the ordinary eviction mechanics.",
+      "The BB Block Buster is a recurring additional elimination mechanism in which three nominees compete for safety before the house vote, rather than a conventional two-nominee eviction format.",
+      "The season includes special themed competitions, temporary divisions of the Houseguests and other one-time game-changing events that do not constitute permanent groups or regular segments.",
+      "Double Eviction nights compress multiple rounds of Head of Household, nominations, veto and eviction gameplay into one broadcast.",
+      "The jury consists of the final seven evicted Houseguests and is sequestered with limited access to game footage.",
+      "America's Favorite Houseguest is a separate viewer-selected award and does not determine the season's competition winner.",
+      "Big Brother: Unlocked is a companion aftershow featuring additional footage, interviews and commentary rather than a regular segment of the competition.",
+      "Houseguests can receive Have-Not status and associated food and living-condition restrictions, which are not represented by the available segment or twist categories.",
+      "The final Head of Household competition is divided into three parts, with the last part determining who casts the final eviction vote.",
+      "The available segment choices cannot precisely represent the special final eviction decision made by the final Head of Household."
+    ]
+  },
+  "compiled": {
+    "id": "big-brother",
+    "name": "Big Brother (American edition)",
+    "exitMethods": [
+      "Evicted by House Vote",
+      "Voluntary Departure",
+      "Removed from the Game",
+      "Finalist",
+      "Season Winner",
+      "Other"
+    ],
+    "terms": {
+      "castaway": "Houseguest",
+      "tribe": "Group"
+    },
+    "winnerExitMethod": "Season Winner",
+    "endgameExitMethods": [
+      "Finalist",
+      "Season Winner"
+    ],
+    "events": [
+      {
+        "id": "headOfHouseholdCompetitionWon",
+        "label": "Won the Head of Household Competition",
+        "defaultPoints": 2,
+        "tags": [
+          "threat",
+          "safety"
+        ]
+      },
+      {
+        "id": "nominationCeremonyPicked",
+        "label": "Picked at the Nomination Ceremony",
+        "defaultPoints": 1,
+        "tags": []
+      },
+      {
+        "id": "nominationCeremonyPickedFirst",
+        "label": "Picked first at the Nomination Ceremony",
+        "defaultPoints": 2,
+        "tags": []
+      },
+      {
+        "id": "nominationCeremonyNotPicked",
+        "label": "Not picked at the Nomination Ceremony",
+        "defaultPoints": -1,
+        "tags": []
+      },
+      {
+        "id": "nominationCeremonyAtRisk",
+        "label": "Put at risk at the Nomination Ceremony",
+        "defaultPoints": -0.5,
+        "tags": [
+          "danger"
+        ]
+      },
+      {
+        "id": "powerOfVetoCompetitionWon",
+        "label": "Won the Power of Veto Competition",
+        "defaultPoints": 2,
+        "tags": []
+      },
+      {
+        "id": "powerOfVetoCompetitionEarnedAdvantage",
+        "label": "Earned an advantage at the Power of Veto Competition",
+        "defaultPoints": 2,
+        "tags": []
+      },
+      {
+        "id": "vetoMeetingSaved",
+        "label": "Saved at the Veto Meeting",
+        "defaultPoints": 1,
+        "tags": [
+          "safety"
+        ]
+      },
+      {
+        "id": "vetoMeetingReplacement",
+        "label": "Named as the replacement at the Veto Meeting",
+        "defaultPoints": -0.5,
+        "tags": [
+          "danger"
+        ]
+      },
+      {
+        "id": "bbBlockBusterWon",
+        "label": "Won the BB Block Buster",
+        "defaultPoints": 2,
+        "tags": [
+          "threat",
+          "safety"
+        ]
+      },
+      {
+        "id": "evictionVoteZeroVotes",
+        "label": "Zero votes at Eviction Vote",
+        "defaultPoints": 0.5,
+        "tags": [
+          "safe",
+          "safety"
+        ]
+      },
+      {
+        "id": "evictionVoteSurvivedVotes",
+        "label": "Received votes at Eviction Vote and survived",
+        "defaultPoints": 1,
+        "tags": [
+          "danger",
+          "safety"
+        ]
+      },
+      {
+        "id": "evictionVoteVotedWithMajority",
+        "label": "Voted with the majority",
+        "defaultPoints": 0.5,
+        "tags": [
+          "safe"
+        ]
+      },
+      {
+        "id": "evictionVoteVotedAgainstMajority",
+        "label": "Voted against the majority",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "finalHeadOfHouseholdCompetitionWon",
+        "label": "Won the Final Head of Household Competition",
+        "defaultPoints": 2,
+        "tags": [
+          "threat",
+          "safety"
+        ]
+      },
+      {
+        "id": "diamondPowerOfVetoGot",
+        "label": "Got Diamond Power of Veto",
+        "defaultPoints": 2,
+        "tags": []
+      },
+      {
+        "id": "diamondPowerOfVetoPlayed",
+        "label": "Played Diamond Power of Veto",
+        "defaultPoints": 1,
+        "tags": []
+      },
+      {
+        "id": "diamondPowerOfVetoSavedSomeone",
+        "label": "Used Diamond Power of Veto to save someone",
+        "defaultPoints": 1,
+        "tags": []
+      },
+      {
+        "id": "diamondPowerOfVetoUsedAgainst",
+        "label": "Had Diamond Power of Veto used against them",
+        "defaultPoints": -1,
+        "tags": []
+      },
+      {
+        "id": "diamondPowerOfVetoSavedByOther",
+        "label": "Saved by Diamond Power of Veto someone else played",
+        "defaultPoints": 1,
+        "tags": []
+      },
+      {
+        "id": "diamondPowerOfVetoPlayedOnSomeone",
+        "label": "Played Diamond Power of Veto on someone",
+        "defaultPoints": 1,
+        "tags": []
+      },
+      {
+        "id": "evictedByHouseVote",
+        "label": "Evicted by House Vote",
+        "defaultPoints": -3,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "voluntaryDeparture",
+        "label": "Voluntary Departure",
+        "defaultPoints": -3,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "removedFromGame",
+        "label": "Removed from the Game",
+        "defaultPoints": -3,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "finalist",
+        "label": "Finalist",
+        "defaultPoints": 2,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "seasonWinner",
+        "label": "Season Winner",
+        "defaultPoints": 5,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "finaleJuryVote",
+        "label": "Each jury vote received",
+        "defaultPoints": 0.5,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "finaleNoJuryVotes",
+        "label": "Finalist with no jury votes",
+        "defaultPoints": -2,
+        "implied": true,
+        "tags": []
+      },
+      {
+        "id": "receivedZeroVotes",
+        "label": "Received zero eviction votes",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "formedAlliance",
+        "label": "Formed an alliance",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "madeShowmance",
+        "label": "Started a showmance",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "wonAmericaFavoriteVote",
+        "label": "Received America's Favorite Houseguest votes",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "receivedPunishment",
+        "label": "Received a punishment",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "completedSecretTask",
+        "label": "Completed a secret task",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "wonTimeCapsuleChallenge",
+        "label": "Won a BB Time Capsule challenge",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "receivedBribe",
+        "label": "Received a BB Bribe offer",
+        "defaultPoints": 0,
+        "tags": []
+      },
+      {
+        "id": "acceptedBribe",
+        "label": "Accepted a BB Bribe",
+        "defaultPoints": 0,
+        "tags": []
+      }
+    ],
+    "eventCategories": [
+      {
+        "id": "segmentHeadofhouseholdcompetition",
+        "label": "Head of Household Competition",
+        "events": [
+          "headOfHouseholdCompetitionWon"
+        ]
+      },
+      {
+        "id": "segmentNominationceremony",
+        "label": "Nomination Ceremony",
+        "events": [
+          "nominationCeremonyPicked",
+          "nominationCeremonyPickedFirst",
+          "nominationCeremonyNotPicked",
+          "nominationCeremonyAtRisk"
+        ]
+      },
+      {
+        "id": "segmentPowerofvetocompetition",
+        "label": "Power of Veto Competition",
+        "events": [
+          "powerOfVetoCompetitionWon",
+          "powerOfVetoCompetitionEarnedAdvantage"
+        ]
+      },
+      {
+        "id": "segmentVetomeeting",
+        "label": "Veto Meeting",
+        "events": [
+          "vetoMeetingSaved",
+          "vetoMeetingReplacement"
+        ]
+      },
+      {
+        "id": "segmentBbblockbuster",
+        "label": "BB Block Buster",
+        "events": [
+          "bbBlockBusterWon"
+        ]
+      },
+      {
+        "id": "segmentEvictionvote",
+        "label": "Eviction Vote",
+        "events": [
+          "evictionVoteZeroVotes",
+          "evictionVoteSurvivedVotes",
+          "evictionVoteVotedWithMajority",
+          "evictionVoteVotedAgainstMajority"
+        ]
+      },
+      {
+        "id": "segmentFinalheadofhouseholdcompetition",
+        "label": "Final Head of Household Competition",
+        "events": [
+          "finalHeadOfHouseholdCompetitionWon"
+        ]
+      },
+      {
+        "id": "twistDiamondpowerofveto",
+        "label": "Diamond Power of Veto",
+        "events": [
+          "diamondPowerOfVetoGot",
+          "diamondPowerOfVetoPlayed",
+          "diamondPowerOfVetoSavedSomeone",
+          "diamondPowerOfVetoUsedAgainst",
+          "diamondPowerOfVetoSavedByOther",
+          "diamondPowerOfVetoPlayedOnSomeone"
+        ]
+      },
+      {
+        "id": "leaving",
+        "label": "Ways out",
+        "events": [
+          "evictedByHouseVote",
+          "voluntaryDeparture",
+          "removedFromGame"
+        ]
+      },
+      {
+        "id": "endgame",
+        "label": "Endgame",
+        "events": [
+          "finalist",
+          "seasonWinner",
+          "finaleJuryVote",
+          "finaleNoJuryVotes"
+        ]
+      },
+      {
+        "id": "other",
+        "label": "Other moments",
+        "events": [
+          "receivedZeroVotes",
+          "formedAlliance",
+          "madeShowmance",
+          "wonAmericaFavoriteVote",
+          "receivedPunishment",
+          "completedSecretTask",
+          "wonTimeCapsuleChallenge",
+          "receivedBribe",
+          "acceptedBribe"
+        ]
+      }
+    ],
+    "recap": [
+      {
+        "label": "Head of Household Competition",
+        "events": [
+          "headOfHouseholdCompetitionWon"
+        ]
+      },
+      {
+        "label": "BB Block Buster",
+        "events": [
+          "bbBlockBusterWon"
+        ]
+      },
+      {
+        "label": "Final Head of Household Competition",
+        "events": [
+          "finalHeadOfHouseholdCompetitionWon"
+        ]
+      }
+    ],
+    "hasMerge": false,
+    "hasGroups": false,
+    "wiki": {
+      "version": 1,
+      "voteSections": [],
+      "guideSections": [],
+      "missingVotesNote": "no vote or elimination table found: who left will come from research",
+      "missingGuideNote": "no episode guide found: who left will come from research",
+      "eventTypes": [],
+      "routineEliminations": 1
+    },
+    "research": {
+      "checklist": [
+        {
+          "key": "name",
+          "type": "string",
+          "description": "The houseguest's full name, exactly as given in the list you were sent."
+        },
+        {
+          "key": "leftTheGame",
+          "type": "answer",
+          "description": "Did this person leave the game permanently in THIS episode?"
+        },
+        {
+          "key": "exitMethod",
+          "type": "exitMethod",
+          "nullable": true,
+          "description": "How they left, if they left. Null if they did not leave."
+        },
+        {
+          "key": "headOfHouseholdCompetitionWon",
+          "type": "answer",
+          "description": "Won the Head of Household Competition, this episode: yes, no, or unknown.",
+          "note": "won the Head of Household Competition"
+        },
+        {
+          "key": "nominationCeremonyPicked",
+          "type": "answer",
+          "description": "Picked at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
+          "note": "picked at the Nomination Ceremony"
+        },
+        {
+          "key": "nominationCeremonyPickedFirst",
+          "type": "answer",
+          "description": "Picked first at the Nomination Ceremony, this episode: yes, no, or unknown.",
+          "note": "picked first at the Nomination Ceremony"
+        },
+        {
+          "key": "nominationCeremonyNotPicked",
+          "type": "answer",
+          "description": "Not picked at the Nomination Ceremony, this episode: yes, no, or unknown.",
+          "note": "not picked at the Nomination Ceremony"
+        },
+        {
+          "key": "nominationCeremonyAtRisk",
+          "type": "answer",
+          "description": "Put at risk at the Nomination Ceremony, this episode: yes, no, or unknown. Nomination Ceremony picks 3.",
+          "note": "put at risk at the Nomination Ceremony"
+        },
+        {
+          "key": "powerOfVetoCompetitionWon",
+          "type": "answer",
+          "description": "Won the Power of Veto Competition, this episode: yes, no, or unknown.",
+          "note": "won the Power of Veto Competition"
+        },
+        {
+          "key": "powerOfVetoCompetitionEarnedAdvantage",
+          "type": "answer",
+          "description": "Earned an advantage at the Power of Veto Competition, this episode: yes, no, or unknown.",
+          "note": "earned an advantage at the Power of Veto Competition"
+        },
+        {
+          "key": "vetoMeetingSaved",
+          "type": "answer",
+          "description": "Saved at the Veto Meeting, this episode: yes, no, or unknown.",
+          "note": "saved at the Veto Meeting"
+        },
+        {
+          "key": "vetoMeetingReplacement",
+          "type": "answer",
+          "description": "Named as the replacement at the Veto Meeting, this episode: yes, no, or unknown.",
+          "note": "named as the replacement at the Veto Meeting"
+        },
+        {
+          "key": "bbBlockBusterWon",
+          "type": "answer",
+          "description": "Won the BB Block Buster, this episode: yes, no, or unknown.",
+          "note": "won the BB Block Buster"
+        },
+        {
+          "key": "finalHeadOfHouseholdCompetitionWon",
+          "type": "answer",
+          "description": "Won the Final Head of Household Competition, this episode: yes, no, or unknown.",
+          "note": "won the Final Head of Household Competition"
+        },
+        {
+          "key": "diamondPowerOfVetoGot",
+          "type": "answer",
+          "description": "Got Diamond Power of Veto, this episode: yes, no, or unknown.",
+          "note": "got Diamond Power of Veto"
+        },
+        {
+          "key": "diamondPowerOfVetoPlayed",
+          "type": "answer",
+          "description": "Played Diamond Power of Veto, this episode: yes, no, or unknown.",
+          "note": "played Diamond Power of Veto"
+        },
+        {
+          "key": "diamondPowerOfVetoSavedSomeone",
+          "type": "answer",
+          "description": "Used Diamond Power of Veto to save someone, this episode: yes, no, or unknown.",
+          "note": "used Diamond Power of Veto to save someone"
+        },
+        {
+          "key": "diamondPowerOfVetoUsedAgainst",
+          "type": "answer",
+          "description": "Had Diamond Power of Veto used against them, this episode: yes, no, or unknown.",
+          "note": "had Diamond Power of Veto used against them"
+        },
+        {
+          "key": "diamondPowerOfVetoSavedByOther",
+          "type": "answer",
+          "description": "Saved by Diamond Power of Veto someone else played, this episode: yes, no, or unknown.",
+          "note": "saved by Diamond Power of Veto someone else played"
+        },
+        {
+          "key": "diamondPowerOfVetoPlayedOnSomeone",
+          "type": "answer",
+          "description": "Played Diamond Power of Veto on someone, this episode: yes, no, or unknown.",
+          "note": "played Diamond Power of Veto on someone"
+        },
+        {
+          "key": "receivedZeroVotes",
+          "type": "answer",
+          "description": "Received zero eviction votes, this episode: yes, no, or unknown.",
+          "note": "received zero eviction votes"
+        },
+        {
+          "key": "formedAlliance",
+          "type": "integer",
+          "nullable": true,
+          "description": "This episode, how many times did each person: formed an alliance? This person's number; 0 if none, null if unknown.",
+          "note": "formed an alliance"
+        },
+        {
+          "key": "madeShowmance",
+          "type": "answer",
+          "description": "Started a showmance, this episode: yes, no, or unknown.",
+          "note": "started a showmance"
+        },
+        {
+          "key": "wonAmericaFavoriteVote",
+          "type": "answer",
+          "description": "Received America's Favorite Houseguest votes, this episode: yes, no, or unknown.",
+          "note": "received America's Favorite Houseguest votes"
+        },
+        {
+          "key": "receivedPunishment",
+          "type": "integer",
+          "nullable": true,
+          "description": "This episode, how many times did each person: received a punishment? This person's number; 0 if none, null if unknown.",
+          "note": "received a punishment"
+        },
+        {
+          "key": "completedSecretTask",
+          "type": "integer",
+          "nullable": true,
+          "description": "This episode, how many times did each person: completed a secret task? This person's number; 0 if none, null if unknown.",
+          "note": "completed a secret task"
+        },
+        {
+          "key": "wonTimeCapsuleChallenge",
+          "type": "answer",
+          "description": "Won a BB Time Capsule challenge, this episode: yes, no, or unknown.",
+          "note": "won a BB Time Capsule challenge"
+        },
+        {
+          "key": "receivedBribe",
+          "type": "integer",
+          "nullable": true,
+          "description": "This episode, how many times did each person: received a BB Bribe offer? This person's number; 0 if none, null if unknown.",
+          "note": "received a BB Bribe offer"
+        },
+        {
+          "key": "acceptedBribe",
+          "type": "answer",
+          "description": "Accepted a BB Bribe, this episode: yes, no, or unknown.",
+          "note": "accepted a BB Bribe"
+        },
+        {
+          "key": "evictionVoteAttended",
+          "type": "answer",
+          "description": "Was this person at Eviction Vote this episode, able to be voted for?",
+          "note": "at Eviction Vote"
+        },
+        {
+          "key": "evictionVoteVotesReceived",
+          "type": "integer",
+          "nullable": true,
+          "description": "How many votes this person got at Eviction Vote: 0 if they were there and got none, null if they weren't there.",
+          "note": "votes at Eviction Vote"
+        },
+        {
+          "key": "evictionVoteVotedFor",
+          "type": "string",
+          "nullable": true,
+          "description": "Who this person voted for at Eviction Vote, their full name as in the list; null if they didn't vote.",
+          "note": "voted for at Eviction Vote"
+        },
+        {
+          "key": "juryVotesReceived",
+          "type": "integer",
+          "nullable": true,
+          "description": "Finalists only: how many jury votes they received. Null for everyone else."
+        },
+        {
+          "key": "diamondPowerOfVetoPlayedOn",
+          "type": "string",
+          "nullable": true,
+          "note": "played Diamond Power of Veto on",
+          "description": "If this person played Diamond Power of Veto on someone else this episode: who, their full name as in the list. Null if they didn't."
+        },
+        {
+          "key": "notableTwist",
+          "type": "string",
+          "nullable": true,
+          "note": "{value}",
+          "description": "Any other notable, checkable thing that happened to this person this episode, in one short phrase. Null if nothing."
+        },
+        {
+          "key": "sources",
+          "type": "stringList",
+          "description": "URLs you actually read that support the answers above for THIS person. Empty only if every answer is 'unknown'."
+        },
+        {
+          "key": "confidence",
+          "type": "enum",
+          "values": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "high: a source states it plainly. medium: a source implies it. low: pieced together or a single weak source."
+        }
+      ],
+      "episodeFields": [
+        {
+          "key": "phaseStarted",
+          "type": "enum",
+          "values": [
+            "endgame"
+          ],
+          "nullable": true,
+          "description": "Did one of these parts of the season begin in THIS episode? endgame: Endgame (The final three compete in a three-part Head of Household competition, and the winner gains the power to determine the final eviction and select the two finalists.). Null if none did."
+        }
+      ],
+      "searchHint": [
+        "Search for this episode's recap and any reporting on Head of Household Competition, Nomination Ceremony, Power of Veto Competition, Veto Meeting, BB Block Buster, Eviction Vote, Final Head of Household Competition, what happened to each person, and who left.",
+        "Then answer the checklist for every person above."
+      ],
+      "claims": [
+        "leftTheGame",
+        "headOfHouseholdCompetitionWon",
+        "nominationCeremonyPicked",
+        "nominationCeremonyPickedFirst",
+        "nominationCeremonyNotPicked",
+        "nominationCeremonyAtRisk",
+        "powerOfVetoCompetitionWon",
+        "powerOfVetoCompetitionEarnedAdvantage",
+        "vetoMeetingSaved",
+        "vetoMeetingReplacement",
+        "bbBlockBusterWon",
+        "finalHeadOfHouseholdCompetitionWon",
+        "diamondPowerOfVetoGot",
+        "diamondPowerOfVetoPlayed",
+        "diamondPowerOfVetoSavedSomeone",
+        "diamondPowerOfVetoUsedAgainst",
+        "diamondPowerOfVetoSavedByOther",
+        "diamondPowerOfVetoPlayedOnSomeone",
+        "receivedZeroVotes",
+        "madeShowmance",
+        "wonAmericaFavoriteVote",
+        "wonTimeCapsuleChallenge",
+        "acceptedBribe",
+        "evictionVoteAttended"
+      ],
+      "checks": [
+        {
+          "id": "headOfHouseholdCompetitionWonVotedOut",
+          "of": "episode",
+          "values": {
+            "votedOut": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "leftTheGame",
+                    "is": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Evicted by House Vote"
+                  }
+                ]
+              }
+            }
+          },
+          "when": {
+            "not": {
+              "value": "votedOut",
+              "greaterThan": 1
+            }
+          },
+          "who": {
+            "all": [
+              {
+                "answer": "headOfHouseholdCompetitionWon",
+                "is": "yes"
+              },
+              {
+                "answer": "leftTheGame",
+                "is": "yes"
+              },
+              {
+                "answer": "exitMethod",
+                "is": "Evicted by House Vote"
+              }
+            ]
+          },
+          "each": true,
+          "say": "{name}: went home ({exitMethod}) despite winning the Head of Household Competition"
+        },
+        {
+          "id": "nominationCeremonyTooManyPicked",
+          "of": "episode",
+          "values": {
+            "picked": {
+              "count": {
+                "answer": "nominationCeremonyPicked",
+                "is": "yes"
+              }
+            }
+          },
+          "when": {
+            "value": "picked",
+            "greaterThan": 3
+          },
+          "say": "{picked} people marked as picked at Nomination Ceremony, but it picks 3: check who was"
+        },
+        {
+          "id": "vetoMeetingReplacementNoSave",
+          "of": "episode",
+          "values": {
+            "saved": {
+              "count": {
+                "answer": "vetoMeetingSaved",
+                "is": "yes"
+              }
+            },
+            "replaced": {
+              "count": {
+                "answer": "vetoMeetingReplacement",
+                "is": "yes"
+              }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "value": "replaced",
+                "greaterThan": 0
+              },
+              {
+                "value": "saved",
+                "equals": 0
+              }
+            ]
+          },
+          "say": "Someone is marked as the replacement at Veto Meeting, but nobody as saved there: check both"
+        },
+        {
+          "id": "bbBlockBusterWonVotedOut",
+          "of": "episode",
+          "values": {
+            "votedOut": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "leftTheGame",
+                    "is": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Evicted by House Vote"
+                  }
+                ]
+              }
+            }
+          },
+          "when": {
+            "not": {
+              "value": "votedOut",
+              "greaterThan": 1
+            }
+          },
+          "who": {
+            "all": [
+              {
+                "answer": "bbBlockBusterWon",
+                "is": "yes"
+              },
+              {
+                "answer": "leftTheGame",
+                "is": "yes"
+              },
+              {
+                "answer": "exitMethod",
+                "is": "Evicted by House Vote"
+              }
+            ]
+          },
+          "each": true,
+          "say": "{name}: went home ({exitMethod}) despite winning the BB Block Buster"
+        },
+        {
+          "id": "evictionVoteVotesWhileAway",
+          "when": {
+            "all": [
+              {
+                "answer": "evictionVoteAttended",
+                "is": "no"
+              },
+              {
+                "answer": "evictionVoteVotesReceived",
+                "greaterThan": 0
+              }
+            ]
+          },
+          "say": "{name}: {evictionVoteVotesReceived} votes against someone who wasn't at Eviction Vote"
+        },
+        {
+          "id": "evictionVoteNoVotesFound",
+          "of": "episode",
+          "values": {
+            "attending": {
+              "count": {
+                "answer": "evictionVoteAttended",
+                "is": "yes"
+              }
+            },
+            "attendingWithVotes": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "evictionVoteAttended",
+                    "is": "yes"
+                  },
+                  {
+                    "not": {
+                      "answer": "evictionVoteVotesReceived",
+                      "equals": 0
+                    }
+                  }
+                ]
+              }
+            },
+            "anyVotes": {
+              "count": {
+                "answer": "evictionVoteVotesReceived",
+                "greaterThan": 0
+              }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "value": "attending",
+                "greaterThan": 0
+              },
+              {
+                "value": "attendingWithVotes",
+                "equals": 0
+              },
+              {
+                "value": "anyVotes",
+                "equals": 0
+              }
+            ]
+          },
+          "who": {
+            "answer": "evictionVoteAttended",
+            "is": "yes"
+          },
+          "set": {
+            "evictionVoteVotesReceived": null
+          },
+          "say": "Everyone at Eviction Vote was given zero votes, so the vote counts look missing (cleared, nobody marked safe)"
+        },
+        {
+          "id": "evictionVoteVoteCount",
+          "of": "episode",
+          "values": {
+            "voters": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "evictionVoteAttended",
+                    "is": "yes"
+                  },
+                  {
+                    "answer": "evictionVoteVotedFor",
+                    "present": true
+                  }
+                ]
+              }
+            },
+            "against": {
+              "sum": "evictionVoteVotesReceived"
+            },
+            "votedOut": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "leftTheGame",
+                    "is": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Evicted by House Vote"
+                  }
+                ]
+              }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "value": "voters",
+                "greaterThan": 0
+              },
+              {
+                "value": "against",
+                "greaterThan": 0
+              },
+              {
+                "not": {
+                  "value": "against",
+                  "equals": {
+                    "value": "voters"
+                  }
+                }
+              },
+              {
+                "not": {
+                  "value": "votedOut",
+                  "greaterThan": 1
+                }
+              }
+            ]
+          },
+          "say": "{against} votes counted against people, but {voters} people at Eviction Vote are recorded voting: check who was there"
+        },
+        {
+          "id": "finalHeadOfHouseholdCompetitionWonVotedOut",
+          "of": "episode",
+          "values": {
+            "votedOut": {
+              "count": {
+                "all": [
+                  {
+                    "answer": "leftTheGame",
+                    "is": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Evicted by House Vote"
+                  }
+                ]
+              }
+            }
+          },
+          "when": {
+            "not": {
+              "value": "votedOut",
+              "greaterThan": 1
+            }
+          },
+          "who": {
+            "all": [
+              {
+                "answer": "finalHeadOfHouseholdCompetitionWon",
+                "is": "yes"
+              },
+              {
+                "answer": "leftTheGame",
+                "is": "yes"
+              },
+              {
+                "answer": "exitMethod",
+                "is": "Evicted by House Vote"
+              }
+            ]
+          },
+          "each": true,
+          "say": "{name}: went home ({exitMethod}) despite winning the Final Head of Household Competition"
+        }
+      ],
+      "holdings": [
+        {
+          "twist": "diamondPowerOfVeto",
+          "name": "Diamond Power of Veto",
+          "oneIsCalled": "Diamond Power of Veto"
+        }
+      ]
+    },
+    "rules": {
+      "research": [
+        {
+          "when": {
+            "answer": "headOfHouseholdCompetitionWon",
+            "is": "yes"
+          },
+          "award": "headOfHouseholdCompetitionWon"
+        },
+        {
+          "when": {
+            "answer": "nominationCeremonyPicked",
+            "is": "yes"
+          },
+          "award": "nominationCeremonyPicked"
+        },
+        {
+          "when": {
+            "answer": "nominationCeremonyPickedFirst",
+            "is": "yes"
+          },
+          "award": "nominationCeremonyPickedFirst"
+        },
+        {
+          "when": {
+            "answer": "nominationCeremonyNotPicked",
+            "is": "yes"
+          },
+          "award": "nominationCeremonyNotPicked"
+        },
+        {
+          "when": {
+            "answer": "nominationCeremonyAtRisk",
+            "is": "yes"
+          },
+          "award": "nominationCeremonyAtRisk"
+        },
+        {
+          "when": {
+            "answer": "powerOfVetoCompetitionWon",
+            "is": "yes"
+          },
+          "award": "powerOfVetoCompetitionWon"
+        },
+        {
+          "when": {
+            "answer": "powerOfVetoCompetitionEarnedAdvantage",
+            "is": "yes"
+          },
+          "award": "powerOfVetoCompetitionEarnedAdvantage"
+        },
+        {
+          "when": {
+            "answer": "vetoMeetingSaved",
+            "is": "yes"
+          },
+          "award": "vetoMeetingSaved"
+        },
+        {
+          "when": {
+            "answer": "vetoMeetingReplacement",
+            "is": "yes"
+          },
+          "award": "vetoMeetingReplacement"
+        },
+        {
+          "when": {
+            "answer": "bbBlockBusterWon",
+            "is": "yes"
+          },
+          "award": "bbBlockBusterWon"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoGot",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoGot"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoPlayed",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoPlayed"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoSavedSomeone",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoSavedSomeone"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoUsedAgainst",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoUsedAgainst"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoSavedByOther",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoSavedByOther"
+        },
+        {
+          "when": {
+            "answer": "diamondPowerOfVetoPlayedOnSomeone",
+            "is": "yes"
+          },
+          "award": "diamondPowerOfVetoPlayedOnSomeone"
+        },
+        {
+          "when": {
+            "answer": "receivedZeroVotes",
+            "is": "yes"
+          },
+          "award": "receivedZeroVotes"
+        },
+        {
+          "when": {
+            "answer": "formedAlliance",
+            "greaterThan": 0
+          },
+          "award": "formedAlliance",
+          "per": "formedAlliance"
+        },
+        {
+          "when": {
+            "answer": "madeShowmance",
+            "is": "yes"
+          },
+          "award": "madeShowmance"
+        },
+        {
+          "when": {
+            "answer": "wonAmericaFavoriteVote",
+            "is": "yes"
+          },
+          "award": "wonAmericaFavoriteVote"
+        },
+        {
+          "when": {
+            "answer": "receivedPunishment",
+            "greaterThan": 0
+          },
+          "award": "receivedPunishment",
+          "per": "receivedPunishment"
+        },
+        {
+          "when": {
+            "answer": "completedSecretTask",
+            "greaterThan": 0
+          },
+          "award": "completedSecretTask",
+          "per": "completedSecretTask"
+        },
+        {
+          "when": {
+            "answer": "wonTimeCapsuleChallenge",
+            "is": "yes"
+          },
+          "award": "wonTimeCapsuleChallenge"
+        },
+        {
+          "when": {
+            "answer": "receivedBribe",
+            "greaterThan": 0
+          },
+          "award": "receivedBribe",
+          "per": "receivedBribe"
+        },
+        {
+          "when": {
+            "answer": "acceptedBribe",
+            "is": "yes"
+          },
+          "award": "acceptedBribe"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "answer": "evictionVoteAttended",
+                "is": "yes"
+              },
+              {
+                "answer": "evictionVoteVotesReceived",
+                "equals": 0
+              },
+              {
+                "answer": "leftTheGame",
+                "isNot": "yes"
+              }
+            ]
+          },
+          "award": "evictionVoteZeroVotes"
+        },
+        {
+          "when": {
+            "all": [
+              {
+                "answer": "evictionVoteVotesReceived",
+                "greaterThan": 0
+              },
+              {
+                "answer": "leftTheGame",
+                "isNot": "yes"
+              }
+            ]
+          },
+          "award": "evictionVoteSurvivedVotes"
+        },
+        {
+          "when": {
+            "answer": "leftTheGame",
+            "isNot": "yes"
+          },
+          "builtIn": "votedForLeaver",
+          "vote": "evictionVoteVotedFor",
+          "exitMethod": "Evicted by House Vote",
+          "award": "evictionVoteVotedWithMajority",
+          "otherwise": "evictionVoteVotedAgainstMajority"
+        }
+      ],
+      "implied": [
+        {
+          "whenExit": "Evicted by House Vote",
+          "award": "evictedByHouseVote"
+        },
+        {
+          "whenExit": "Voluntary Departure",
+          "award": "voluntaryDeparture"
+        },
+        {
+          "whenExit": "Removed from the Game",
+          "award": "removedFromGame"
+        },
+        {
+          "whenExit": [
+            "Finalist",
+            "Season Winner"
+          ],
+          "award": "finalist"
+        },
+        {
+          "whenExit": "Season Winner",
+          "award": "seasonWinner"
+        },
+        {
+          "whenExit": [
+            "Finalist",
+            "Season Winner"
+          ],
+          "award": "finaleJuryVote",
+          "per": "juryVotes"
+        },
+        {
+          "whenExit": [
+            "Finalist",
+            "Season Winner"
+          ],
+          "when": {
+            "fact": "juryVotes",
+            "equals": 0
+          },
+          "award": "finaleNoJuryVotes"
+        }
+      ]
+    }
+  }
+}
