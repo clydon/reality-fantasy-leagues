@@ -97,7 +97,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   // caught-up card (`upCard`: Tonight may show it; docs/PLAN-tonight-e.md).
   const covered = !!startCard || (upCard && !!upNextCardFor(show, null, now));
   const words = covered ? { ...words0, next: null, live: false } : words0;
-  // Arriving on Tonight with a card (chapters.tsx): the run draws and the marks settle and rise as the card's mark flies down.
+  // Arriving on Tonight with a card (chapters.tsx): the run draws and the marks settle and rise, once.
   const arriving = useArrival(show.header?.seasonId ?? null, !compact && covered);
   const action = startCard ? null : watchAction(show);
   const openReveal = useOpenReveal();

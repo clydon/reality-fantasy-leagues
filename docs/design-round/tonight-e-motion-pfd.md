@@ -32,7 +32,7 @@ All of them use DESIGN.md's ease-out, `cubic-bezier(.16,1,.3,1)`.
 - The timeline's solid run draws from 1 to your episode.
 - The filled chip settles onto your episode.
 - The outlined chip rises onto the next one.
-- A copy of the outlined chip travels from the timeline down into the card and becomes the card's mark (the one moment of delight that carries meaning).
+- ~~A copy of the outlined chip travels from the timeline down into the card and becomes the card's mark.~~ Taken out on the user's word, 2026-11-29: the card's mark is simply there.
 - The card's kicker and title come in under it.
 - When you're behind, the episode dots (4 5 6) come in one after another, 60 ms apart.
 - The button is already there, still.

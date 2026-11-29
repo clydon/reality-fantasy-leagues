@@ -2367,3 +2367,9 @@
 - Why: the page is read at a glance, and an order that flips by situation makes you work out the night first. Tonight has three parts, each headed by the timeline's own mark: the episode up next (outlined, ringed red while on air; "Tonight" only when it airs tonight, else "Up next") with everything you can do; You last watched · Episode N (filled, a darker chapter whose heading pins) with the Out plate, your games' results or the couch's games, stat of the week, GIF, Discuss and recap; the season so far (the timeline's solid run) heading Stats, then Play it for someone with no game. Caught up, the next episode is a short card (its day and time, Watch along) and the last episode sits right under it. Motion per docs/design-round/tonight-e-motion-pfd.md: the next episode's mark travels from the timeline into the card; one loop (the live ring); tap a timeline mark to go to its chapter
 - Rejected: A, B (black and white: the user disliked it), C and D on their own; today's caught-up order (Last time above Next)
 - Rests on: story https://claude.ai/artifact/6D5FYyWtzGSjTFyfHhf9H5 version 2; docs/design-round/tonight-split-spec.md, tonight-e-evaluation.md, tonight-e-motion-pfd.md
+
+## 2026-11-29 · Tonight's card mark no longer flies in from the timeline
+- Decided by: the user ("One thing I don't like is the animation that drags the episode number from the timeline to the start watching area")
+- Why: the user disliked it on seeing the built story. The card's mark is simply there with the card; its words still rise in beside it. The rest of E's motion stays: the timeline's run draws and its marks settle on arrival, the live ring breathes, the pinned heading's mark settles, the chapter's rows rise in once, Stats' run fills
+- Rejected: keeping the flight; replacing it with another arrival beat for the mark (not asked for)
+- Rests on: story https://claude.ai/artifact/Kd4P732XoYziMutstATaSC

@@ -1047,8 +1047,8 @@ html[data-nav="right"] .nd-dock {
 }
 
 /* ---------- Tonight as marked chapters (docs/PLAN-tonight-e.md, docs/design-round/tonight-e-motion-pfd.md) ----------
-   One authored moment: on arriving, the card's mark travels from the timeline into the card (start-card.tsx: a copy flown with
-   the Web Animations API), the timeline's marks settling and rising as it leaves. One loop: the ring around the episode that's on,
+   On arriving, once: the timeline's run draws and its marks settle and rise; the card's words rise in beside its mark (the mark
+   flying in from the timeline was taken out on the user's word, 2026-11-29). One loop: the ring around the episode that's on,
    paused off screen. The darker chapter's mark settles as its heading pins; its first rows rise in once; the season's run fills.
    Transform and opacity only; none of it under reduced motion, where the page is the still design. */
 .nd-ep-mark-live::after {
@@ -1069,20 +1069,6 @@ html[data-nav="right"] .nd-dock {
   opacity: 0;
   pointer-events: none;
 }
-.nd-ep-ghost {
-  position: fixed;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  border: 2.5px solid var(--foreground);
-  border-radius: 7px;
-  color: var(--foreground);
-  pointer-events: none;
-  transform-origin: 0 0;
-}
-.nd-ep-ghost[data-live] {
-  border-color: var(--live);
-}
 @media (prefers-reduced-motion: no-preference) {
   [data-paused="false"].nd-ep-mark-live::after {
     animation: nd-ep-breathe 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.4s infinite;
@@ -1098,13 +1084,10 @@ html[data-nav="right"] .nd-dock {
     transform-origin: left center;
     animation: nd-ep-draw 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .nd-ep-landing {
-    animation: nd-ep-land 260ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
-  }
-  .nd-ep-landing + div > * {
+  .nd-ep-arriving + div > * {
     animation: nd-ep-up 340ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
   }
-  .nd-ep-landing + div > :nth-child(2) {
+  .nd-ep-arriving + div > :nth-child(2) {
     animation-delay: 440ms;
   }
   [data-pinned] [data-mark="you"] {
@@ -1157,19 +1140,6 @@ html[data-nav="right"] .nd-dock {
 @keyframes nd-ep-draw {
   from {
     transform: scaleX(0);
-  }
-}
-@keyframes nd-ep-land {
-  0% {
-    opacity: 0;
-  }
-  1% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-  100% {
-    opacity: 1;
-    transform: none;
   }
 }
 @keyframes nd-ep-up {

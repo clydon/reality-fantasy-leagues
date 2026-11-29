@@ -13,7 +13,7 @@ import type { ShowData } from "../screens/show-space";
 // The motion (docs/design-round/tonight-e-motion-pfd.md; its CSS at the end of new.css): transform and opacity only, none under
 // reduced motion.
 
-// (A check's motion "off", scripts/dev-test/motion.js, also skips the flight, as it does the Tune in's.)
+// (A check's motion "off", scripts/dev-test/motion.js, also skips the scripted motion, as it does the Tune in's.)
 const still = () => typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches || (window as { __ndMotion?: string }).__ndMotion === "off";
 
 // Arriving on a show's Tonight plays once a visit to the app (a reload plays it again; a tab switch back doesn't).
@@ -35,43 +35,8 @@ export function useArrival(key: string | null, on: boolean): boolean {
   return first;
 }
 
-/**
- * The one authored moment: a copy of the timeline's chip for the card's episode flies down into the card and becomes its mark (the
- * mark lands as the copy ends: `.nd-ep-landing`). Nothing when the timeline's chip isn't on screen, or under reduced motion.
- */
-function useFlight(mark: React.RefObject<HTMLSpanElement | null>, arriving: boolean, live: boolean) {
-  useEffect(() => {
-    const to = mark.current;
-    if (!arriving || !to || still() || window.scrollY > 40) return;
-    const from = document.querySelector<HTMLElement>('[data-ruler-chip="next"], [data-ruler-chip="live"]');
-    if (!from) return;
-    const a = from.getBoundingClientRect();
-    const b = to.getBoundingClientRect();
-    if (!a.width || !b.width) return;
-    const g = document.createElement("span");
-    g.className = "nd-ep-ghost type-num text-[25px] font-extrabold leading-none [font-stretch:62%]";
-    if (live) g.dataset.live = "";
-    g.textContent = to.textContent;
-    Object.assign(g.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-    document.body.appendChild(g);
-    const fromT = `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`;
-    const run = g.animate(
-      [
-        { transform: fromT, opacity: 0 },
-        // A softer start than the page's ease-out, so the trip is seen, not jumped.
-        { transform: fromT, opacity: 1, offset: 0.05, easing: "cubic-bezier(.5,0,.15,1)" },
-        { transform: "none", opacity: 1, offset: 0.95 },
-        { transform: "none", opacity: 0 },
-      ],
-      { duration: 600, delay: 260, fill: "both" }
-    );
-    run.finished.then(() => g.remove(), () => g.remove());
-    return () => {
-      run.cancel();
-      g.remove();
-    };
-  }, [mark, arriving, live]);
-}
+// (The card's mark flying down from the timeline on arrival was taken out on the user's word, 2026-11-29: decisions.md. The card's
+// mark is simply there with the card; its words rise in beside it, `.nd-ep-arriving`.)
 
 /** The ring around the episode that's on breathes only while it's on screen. */
 function usePaused(ref: React.RefObject<HTMLSpanElement | null>, on: boolean) {
@@ -84,10 +49,9 @@ function usePaused(ref: React.RefObject<HTMLSpanElement | null>, on: boolean) {
   }, [ref, on]);
 }
 
-/** A chapter's mark, as the header's timeline draws that episode. `arriving`: the card's mark on arrival (it's flown in). */
+/** A chapter's mark, as the header's timeline draws that episode. `arriving`: the card's mark on arrival (the card's words rise in). */
 export function Mark({ kind, n, live = false, span, arriving = false }: { kind: "next" | "you" | "run"; n?: number; live?: boolean; span?: string; arriving?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
-  useFlight(ref, arriving && kind === "next", live);
   usePaused(ref, live);
   // The season's run fills from 1 to your episode once it's in view.
   const [filled, setFilled] = useState(false);
@@ -127,7 +91,7 @@ export function Mark({ kind, n, live = false, span, arriving = false }: { kind: 
       aria-hidden
       className={`nd-ep-mark type-num relative grid size-[46px] flex-none place-items-center rounded-[7px] text-[25px] font-extrabold leading-none [font-stretch:62%] ${
         kind === "you" ? "bg-foreground text-background" : `border-[2.5px] ${live ? "nd-ep-mark-live border-live" : "border-foreground"} text-foreground`
-      } ${arriving && kind === "next" ? "nd-ep-landing" : ""}`}
+      } ${arriving && kind === "next" ? "nd-ep-arriving" : ""}`}
     >
       {n}
     </span>

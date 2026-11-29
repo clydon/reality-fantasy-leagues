@@ -1,10 +1,11 @@
 // Dev-only check: Tonight's motion as marked chapters (docs/PLAN-tonight-e.md slice 4, docs/design-round/tonight-e-motion-pfd.md).
 // On new-fixture.js's ZT Survivor 51 with Episode --ep on air (--ago minutes in), signed in as alex at --width:
-//   arrive   the card's mark flies in from the timeline once (a copy, .nd-ep-ghost), the timeline arrives (data-arrive), the
-//            card's mark lands; every animation touches only transform and opacity (the house rule, motion.js offProps).
+//   arrive   the timeline arrives once (data-arrive) and the card's words rise in beside its mark (.nd-ep-arriving); nothing
+//            flies from the timeline into the card (taken out 2026-11-29: no .nd-ep-ghost); every animation touches only
+//            transform and opacity (the house rule, motion.js offProps).
 //   pin      scrolled into You last watched, its heading pins (data-pinned) and the chapter's rows below the first view rise in.
-//   again    Episodes and back to Tonight: no second flight (once a visit).
-//   reduce   with reduced motion: no flight, nothing moving but opacity, no row left hidden.
+//   again    Episodes and back to Tonight: no second arrival (once a visit).
+//   reduce   with reduced motion: nothing moving but opacity, no row left hidden.
 // Puts back the season's air time after. Local database only; touches only zt rows; nothing real.
 //
 //   node scripts/dev-test/check-tonight-motion.js [--ep=6] [--ago=30] [--width=390] [--film=<dir> [--who=alex] [--name=tonight-on]]
@@ -101,11 +102,9 @@ const countGhosts = () => {
     await b.page.goto(url, { waitUntil: "load" });
     await b.page.locator("[data-start-card], [data-up-next-card]").first().waitFor({ timeout: 30000 });
     await b.page.waitForTimeout(2000);
-    // Dev runs effects twice (StrictMode): the first copy is taken away at once, so a flight is one or two copies, added together.
-    const flown = await b.page.evaluate(() => window.__ghosts);
-    check(flown >= 1 && flown <= 2, `arrive: the card's mark flies in from the timeline (${flown})`);
-    check((await b.page.locator("[data-ruler][data-arrive]").count()) === 1, "arrive: the timeline arrives with it");
-    check((await b.page.locator(".nd-ep-landing").count()) === 1, "arrive: the card's mark lands");
+    check((await b.page.evaluate(() => window.__ghosts)) === 0, "arrive: nothing flies from the timeline into the card");
+    check((await b.page.locator("[data-ruler][data-arrive]").count()) === 1, "arrive: the timeline arrives");
+    check((await b.page.locator(".nd-ep-arriving").count()) === 1, "arrive: the card's words rise in beside its mark");
     await b.page.locator("[data-chapter-head]").evaluate((el) => window.scrollTo(0, el.closest("section").getBoundingClientRect().top + window.scrollY + 2));
     await b.page.waitForTimeout(600);
     check((await b.page.locator("[data-chapter-head][data-pinned]").count()) === 1, "pin: You last watched's heading pins");
@@ -122,7 +121,7 @@ const countGhosts = () => {
     await b.page.locator('a[href$="/tonight"]').first().click();
     await b.page.locator("[data-start-card], [data-up-next-card]").first().waitFor({ timeout: 30000 });
     await b.page.waitForTimeout(1500);
-    check((await b.page.evaluate(() => window.__ghosts)) === flown, "again: back on Tonight, no second flight");
+    check((await b.page.locator("[data-ruler][data-arrive]").count()) === 0, "again: back on Tonight, no second arrival");
     check(b.errors.length === 0, `no page errors${b.errors.length ? `: ${b.errors.slice(0, 3).join(" | ")}` : ""}`);
 
     // reduce: the still design.
@@ -134,7 +133,6 @@ const countGhosts = () => {
     await r.page.waitForTimeout(1500);
     await r.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await r.page.waitForTimeout(800);
-    check((await r.page.evaluate(() => window.__ghosts)) === 0, "reduce: no flight");
     check((await r.page.locator(".nd-ep-pre").count()) === 0, "reduce: no row hidden for a rise");
     const moved = (await r.motion.seen()).filter((x) => x.props.some((p) => p !== "opacity"));
     check(moved.length === 0, `reduce: nothing moves${moved.length ? `: ${moved.map((x) => `${x.name} on ${x.target}`).join("; ")}` : ""}`);
