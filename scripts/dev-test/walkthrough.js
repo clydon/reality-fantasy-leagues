@@ -490,7 +490,9 @@ async function moreWorld(pool, fx) {
       { you: "Tap Episode 4's row (the last one I've seen)", expect: "Episode 4 chosen; a clear go button (show its results)", do: (p) => p.locator("[role=dialog]").getByText("Aired · not seen yet").first().click({ timeout: 8000 }), wait: 2000 },
       { you: "Tap Yes, Ep 4", expect: "Episode 4's reveal starts, full screen", do: (p) => p.locator("[role=dialog] button", { hasText: "Yes, Ep 4" }).first().click({ timeout: 8000 }), wait: 4000 },
       { you: "Phone Back mid-reveal", expect: "Out of the reveal; it says whether Episode 4 counts as revealed", do: phoneBack, wait: 2500 },
-      { you: "Look at Tonight", expect: "Either still through Ep 3 (and Show results again), or through Ep 4: consistent with what the reveal said", do: async () => console.log(`    [sam is revealed through Episode ${await seen()}]`) },
+      { you: "Look at Tonight", expect: "Through Ep 4, and a row offering Episode 4's reveal (I left it early)", do: async () => console.log(`    [sam is revealed through Episode ${await seen()}]`), check: async (x, bf, p) => (await p.locator('[data-left-reveal="4"]').count()) === 1 },
+      { you: "Tap Watch it", expect: "Episode 4's reveal again", do: (p) => p.locator("[data-left-reveal-watch]").click({ timeout: 8000 }), wait: 3500, check: (x) => /page=reveal/.test(x.path) },
+      { you: "Phone Back", expect: "Tonight; the row's gone (I chose to watch it)", do: phoneBack, wait: 2500, check: async (x, bf, p) => /\/tonight$/.test(x.path) && (await p.locator("[data-left-reveal]").count()) === 0 },
     ]);
 
     await scenario("catchup-back", "Catch up, then back out", "Catch up starts the next episode: backing out leaves nothing started.", sam, [

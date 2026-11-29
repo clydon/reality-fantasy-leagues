@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, Eye, Send } from "lucide-react";
+import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
 import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
@@ -39,6 +39,40 @@ import { resultWords, WinnerFaces } from "./whats-on";
 // moving from where it stood that night (show_follows.early_night). Nothing new to spoil: who went home was seen already.
 
 let asked: { n: number; replay: boolean } | null = null;
+
+// A reveal left before its end (the phone's back, a closed page: BACKLOG 291): kept in this browser so Tonight can offer it again
+// (LeftRevealRow), until it's watched or set aside. Skip isn't leaving: it goes to the end. A per-viewer convenience: lost, nothing
+// breaks (the Episodes tab replays any reveal).
+const leftKey = (seasonId: string) => `gys.reveal-left:${seasonId}`;
+export function leftReveal(seasonId: string): number | null {
+  try {
+    const v = Number(localStorage.getItem(leftKey(seasonId)));
+    return Number.isInteger(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+function setLeftReveal(seasonId: string, n: number | null) {
+  try {
+    if (n) localStorage.setItem(leftKey(seasonId), String(n));
+    else localStorage.removeItem(leftKey(seasonId));
+  } catch {
+    /* storage off: Tonight just won't offer it */
+  }
+  leftListeners.forEach((l) => l());
+}
+const leftListeners = new Set<() => void>();
+export function useLeftReveal(seasonId: string): [number | null, () => void] {
+  const n = useSyncExternalStore(
+    (l) => {
+      leftListeners.add(l);
+      return () => leftListeners.delete(l);
+    },
+    () => leftReveal(seasonId),
+    () => null
+  );
+  return [n, () => setLeftReveal(seasonId, null)];
+}
 const listeners = new Set<() => void>();
 
 function ask(n: number, replay = false) {
@@ -174,6 +208,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         onClose={onClose}
+        onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
+        onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
         end={
           r && (
             <>
@@ -263,6 +299,8 @@ function Beats({
   art,
   end,
   onClose,
+  onLeftEarly,
+  onEnd,
 }: {
   name: string;
   season: number | null;
@@ -275,6 +313,10 @@ function Beats({
   art?: { seasonId: string; artUrl: string | null } | null;
   end: ReactNode;
   onClose: () => void;
+  /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
+  onLeftEarly?: () => void;
+  /** Its last beat reached: an earlier left-early note for it goes. */
+  onEnd?: () => void;
 }) {
   const [k, setK] = useState(0);
   // A swipe sideways (the user, 2026-11-02: "swipe backwards"): right goes back a beat, left on, like a story; a tap still goes on.
@@ -303,6 +345,26 @@ function Beats({
     : [];
   const last = beats.length > 0 && k >= beats.length - 1;
   const at = Math.min(k, Math.max(0, beats.length - 1));
+  // Whether its end was ever reached, read when it closes: left before it, Tonight offers it again.
+  const ended = useRef(false);
+  const ready = useRef(false);
+  const leftRef = useRef(onLeftEarly);
+  const endRef = useRef(onEnd);
+  useEffect(() => {
+    leftRef.current = onLeftEarly;
+    endRef.current = onEnd;
+    ready.current = !!r;
+    if (last && !ended.current) {
+      ended.current = true;
+      endRef.current?.();
+    }
+  });
+  useEffect(
+    () => () => {
+      if (ready.current && !ended.current) leftRef.current?.();
+    },
+    []
+  );
 
   const opening = !!r && beats[at]?.key === "open" && !!art?.artUrl;
   return (
@@ -1390,5 +1452,38 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
       </div>
       {drill.sheets}
     </Sheet>
+  );
+}
+
+/**
+ * A reveal you left before its end (BACKLOG 291: Back on its first slide, and Tonight had moved on to the next episode with no way
+ * back to it): one quiet row under Tonight's card, its reveal again (a replay: it writes nothing) or set aside.
+ */
+export function LeftRevealRow({ show }: { show: ShowData }) {
+  const seasonId = show.header?.seasonId ?? "";
+  const [n, forget] = useLeftReveal(seasonId);
+  const open = useOpenReveal();
+  if (!seasonId || !n) return null;
+  const word = show.words?.episode ?? "Episode";
+  return (
+    <div data-left-reveal={n} className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-card py-1.5 pl-3.5 pr-1.5">
+      <p className="min-w-0 flex-1 text-[14px] leading-snug">
+        <b className="font-semibold">{word} {n}&rsquo;s reveal</b> <span className="text-muted-foreground">· you left it early</span>
+      </p>
+      <button
+        type="button"
+        data-left-reveal-watch
+        onClick={() => {
+          forget();
+          open(n, { replay: true });
+        }}
+        className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge"
+      >
+        Watch it
+      </button>
+      <button type="button" aria-label="Not now" onClick={forget} className="grid size-11 flex-none place-items-center text-muted-foreground">
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
   );
 }

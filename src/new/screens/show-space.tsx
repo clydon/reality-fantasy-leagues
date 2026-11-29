@@ -24,7 +24,7 @@ import { Episodes } from "../show/episodes";
 import { Roster } from "../show/roster";
 import { Games } from "../show/games";
 import { HowItWorksPage } from "../show/how-it-works";
-import { MorningSheet, RevealScreen } from "../show/reveal";
+import { LeftRevealRow, MorningSheet, RevealScreen } from "../show/reveal";
 import { ShowStatsPage } from "../show/stats";
 import { Tonight } from "../show/tonight";
 import { WaiverOverlays } from "../show/waivers";
@@ -313,6 +313,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
+        {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
+        {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
         {sit && <StartCard show={show} sit={sit} />}
         {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
         {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}
