@@ -125,6 +125,10 @@ const check = (ok, what, detail = "") => {
 
     // reddit (slices 3-4): the line above the thumb brings the game thread; a few more, then the room's Reddit layer: none buried,
     // deleted or unmasked.
+    // Covered until you've said where you are (the user, 2026-11-29: spoiled while setting the clock); I'm caught up shows it.
+    const covered = await p.locator("[data-reddit-cover]").waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(covered && (await p.locator("[data-reddit-line]").count()) === 0, "reddit: covered until you've said where you are");
+    if (covered) await p.locator("[data-reddit-cover]").click();
     const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(lined, "reddit: the line above the thumb shows the game thread");
     await p.waitForTimeout(16000);
@@ -134,6 +138,9 @@ const check = (ok, what, detail = "") => {
     const redditSaid = await p.locator("[data-room-reddit] li").allTextContents();
     check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `reddit: the room's layer, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
     await shot("room-reddit");
+    // Each comment stamped by the game (the user, 2026-11-29): "Q2 3:12", "Top 5", "Pre" before the first play.
+    const stamps = await p.locator("[data-reddit-stamp]").allTextContents();
+    check(stamps.length > 0 && stamps.every((t) => /^(Q\d|OT|Top|Bot|Pre|1st|2nd|3rd|\d)/.test(t.trim())), `reddit: each comment says the game's time (${stamps.slice(0, 3).join(", ")})`);
     // Both teams' threads (the user, 2026-11-29): a switch a side beside swearing's; hiding one leaves only the other's comments.
     const sides = await p.locator("[data-reddit-side]").evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-side")));
     check(sides.length === 2, `reddit: both teams' threads, a switch each (${sides.join(", ")})`);
@@ -189,7 +196,10 @@ const check = (ok, what, detail = "") => {
       check(at === `${half === "top" ? "Top" : "Bot"} ${inning}`, `sync: at its first pitch the game is at ${which} (${at})`);
     } else {
       await p.locator('[data-sport-period="1"]').click();
-      await p.locator("[data-sport-clock-input]").fill("9:00");
+      // A phone's number pad has no colon: the digits alone, the colon put in.
+      await p.locator("[data-sport-clock-input]").pressSequentially("900");
+      const typed = await p.locator("[data-sport-clock-input]").inputValue();
+      check(typed === "9:00", `sync: 900 typed reads 9:00 (${typed})`);
       await shot("sync-clock");
       await p.locator("[data-sport-clock-set]").click();
       await p.waitForTimeout(700);

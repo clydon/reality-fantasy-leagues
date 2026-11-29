@@ -165,6 +165,21 @@ function scoringOf(plays: Play[], sides: string[]): { play: Play; by: string | n
   return out;
 }
 
+/** The game's time at a moment: the last play's at or before it ("Q2 3:12"), null before the first. */
+function gameTimeAt(league: string, plays: Play[], at: number): string | null {
+  let best: Play | null = null;
+  let bestAt = -Infinity;
+  for (const p of plays) {
+    if (p.final) continue;
+    const m = playMoment(p);
+    if (m != null && m <= at && m >= bestAt) {
+      best = p;
+      bestAt = m;
+    }
+  }
+  return best ? whenOf(league, best) : null;
+}
+
 /** Where a play happened, as a scorebug says it: "Q2 4:52", "Top 3rd". */
 function whenOf(league: string, p: Play): string {
   if (p.half) return `${p.half === "top" ? "Top" : "Bot"} ${p.period}`;
@@ -204,6 +219,10 @@ function countsDown(plays: Play[], period: number): boolean {
 
 const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ? "Top" : "Bottom"} ${ordinalOf(inning)}`;
 
+// Reddit's thread waits until you've said where you are (the user, 2026-11-29: spoiled by it while setting the clock on a stream
+// behind live): live, from the start, a clock or a half-inning set, or its own Show it ("I'm caught up"). Per game, for the visit.
+const redditOkFor = new Set<string>();
+
 function SportLive({ league, event, onClose }: { league: string; event: string; onClose: () => void }) {
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
@@ -212,6 +231,11 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const [room, setRoom] = useState(false);
   const [all, setAll] = useState(false);
   const [sync, setSync] = useState(false);
+  const [redditOk, setRedditOkState] = useState(() => redditOkFor.has(event));
+  const okReddit = () => {
+    redditOkFor.add(event);
+    setRedditOkState(true);
+  };
   // Watching it later (decisions.md 2026-11-28): a game whose score is hidden from you (watching it as if live, or Sports scores
   // hidden) runs on your own clock, chosen first; anyone else is live, and can set their clock if their stream is behind.
   const recordings = useSportsRecordings().data?.recordings;
@@ -331,6 +355,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
     setWaitHalf(null);
     setClock(live());
     setSync(false);
+    okReddit();
   };
   // Baseball watching on: the next half-inning after yours, once it has begun live, is one tap at its first pitch.
   const nextHalf = (() => {
@@ -428,7 +453,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
             <h2 className="type-caption text-[26px] leading-none">How are you watching?</h2>
             <p className="text-[14px] leading-snug text-muted-foreground">Nothing about the game shows until you choose.</p>
             {firstMoment != null && (
-              <StartChoice data="start" title="From the start" line="Your own clock: the plays and the score wait for your stream" onClick={() => setClock(startAt(firstMoment, Date.now()))} />
+              <StartChoice data="start" title="From the start" line="Your own clock: the plays and the score wait for your stream" onClick={() => (setClock(startAt(firstMoment, Date.now())), okReddit())} />
             )}
             <StartChoice data="catch-up" title="Catch me up, then live" line="The scores so far, then the game as it happens" onClick={goLive} />
             <StartChoice data="where" title="Set where you are" line={baseball ? "Pick the half-inning on your screen, tap at its first pitch" : "Type the period and the clock on your screen"} onClick={() => setSync(true)} />
@@ -499,7 +524,20 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
             <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
           </button>
         )}
-        {clock && reddit && (
+        {/* Covered until you've said where you are; gone while you're saying it (the sync sheet). */}
+        {clock && reddit && !sync && !redditOk && (reddit.threads.length > 0 || reddit.comments.length > 0) && (
+          <button
+            type="button"
+            data-reddit-cover
+            onClick={okReddit}
+            className="nd-press flex min-h-11 w-full items-center gap-2 rounded-[4px] bg-card px-3 text-left text-[13.5px]"
+          >
+            <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">Reddit</span>
+            <span className="min-w-0 flex-1 text-muted-foreground">Its thread can be ahead of your screen</span>
+            <span className="flex-none font-semibold underline underline-offset-[3px]">I&rsquo;m caught up</span>
+          </button>
+        )}
+        {clock && reddit && !sync && redditOk && (
           <RedditLine
             pool={sidePool}
             threads={reddit.threads.map((t) => t.sub)}
@@ -531,7 +569,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         </button>
       </div>
       {(couch || said.length > 0) && (
-        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said.filter((c) => !hiddenSides.includes(c.sub))} sides={{ subs: threadSubs, hidden: hiddenSides, toggle: (s) => toggleSide(s, threadSubs) }} />
+        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said.filter((c) => !hiddenSides.includes(c.sub))} stamp={(at) => gameTimeAt(league, game.plays, at)} sides={{ subs: threadSubs, hidden: hiddenSides, toggle: (s) => toggleSide(s, threadSubs) }} />
       )}
       <SyncSheet
         open={sync}
@@ -548,6 +586,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
                 setWaitHalf(null);
                 setClock(startAt(firstMoment, Date.now()));
                 setSync(false);
+                okReddit();
               }
             : null
         }
@@ -555,6 +594,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
           setWaitHalf(null);
           setClock(setTo(clock ?? live(), Date.now(), at));
           setSync(false);
+          okReddit();
         }}
         onHalf={(inning, half) => {
           const at = momentAtHalf(game.plays, inning, half);
@@ -563,6 +603,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
           setClock({ mode: "synced", at: at - 1000, wall: Date.now(), running: false });
           setWaitHalf({ inning, half });
           setSync(false);
+          okReddit();
         }}
         onPause={clock?.mode === "synced" ? () => setClock(clock.running ? pause(clock, Date.now()) : resume(clock, Date.now())) : null}
       />
@@ -656,7 +697,11 @@ function SyncSheet(p: {
               <input
                 data-sport-clock-input
                 value={text}
-                onChange={(e) => setText(e.target.value.replace(/[^\d:.]/g, "").slice(0, 5))}
+                // Digits alone, the colon put in as you type ("323" is 3:23): a phone's number pad has no colon (the user, 2026-11-29).
+                onChange={(e) => {
+                  const d = e.target.value.replace(/\D/g, "").slice(0, 4);
+                  setText(d.length > 2 ? `${d.slice(0, -2)}:${d.slice(-2)}` : d);
+                }}
                 inputMode="numeric"
                 placeholder="11:14"
                 aria-label="The clock on your screen"
@@ -959,7 +1004,7 @@ const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** The couch's room for this game, as a sheet over the live view (Round 2n: the game stays in sight); what's said goes to its thread. */
-function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit, sides }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[]; sides?: { subs: string[]; hidden: string[]; toggle: (sub: string) => void } }) {
+function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit, sides, stamp }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[]; sides?: { subs: string[]; hidden: string[]; toggle: (sub: string) => void }; stamp?: (at: number) => string | null }) {
   const room = useLeagueRoom(league, open ? couchId : null).data;
   const act = useRoomActions(league, couchId);
   // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it to you (never past your moment).
@@ -1008,6 +1053,8 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, 
           <ol data-room-reddit className="flex flex-col gap-3">
             {[...reddit].reverse().map((c) => (
               <li key={c.id} className="flex items-start gap-2.5">
+                {/* Where the game was when it was said (the user, 2026-11-29: short timestamps by the game): "Q2 3:12", "Top 5". */}
+                {stamp && <span data-reddit-stamp className="type-num w-[52px] flex-none pt-1 text-[12.5px] text-muted-foreground">{stamp(c.at) ?? "Pre"}</span>}
                 <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
                 <span className="min-w-0 flex-1 text-[15px] leading-snug">{shownText(c.body)}</span>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
