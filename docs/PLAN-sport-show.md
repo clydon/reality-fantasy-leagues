@@ -41,6 +41,7 @@ or fade it; your team's season not called: the season call's row), each pointing
 dismissible for good: `/api/sports/suggested` and migration 0459 (sports_suggestion_dismissals), applied locally only. The victory
 lap stays its own card above. Checked in check-sport-week.js (31). Left of slice 5: ESPN's chance as the underline (1.4), TBD times
 (1.6), the season series, the bye in words, a day of several games as a suggestion, and the Games tab's repaint.
+Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real renders at 390, before and after); waiting on the user's look.
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
    record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on
