@@ -64,13 +64,7 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ### Walkthrough round 1: Back, undo and mis-taps (2026-11-29; one fixing session)
 
 Found by playing the app like a person on a phone (docs/WALKTHROUGH.md round 1; `scripts/dev-test/walkthrough.js` replays
-every scenario). Round 2 (2026-11-29, branch sports-polish) fixed or closed all but 284, which waits on the user's pick.
-
-**284. Toasts cover the top bar.** Start's "Locked in for Episode 6. Enjoy it. Undo" sits over the live view's X and clock for
-its 10 seconds, the moment someone who mis-tapped wants out; Follow's toast covers a league's header the same way. Place them
-clear of the top controls, or shorter (src/new/ui/toast.tsx). Scenarios score-cancel, follow-mistake. [S · ui] **Waits on the
-user** (asked in the story https://claude.ai/artifact/JvJWQQnUd1ZtpfpwtPXSSj): every toast at the bottom above the tab bar, a
-lower third (recommended), or the top kept with the live view's shortened and placed under its bar.
+every scenario). Round 2 (2026-11-29, branch sports-polish) fixed or closed every one: the group is done.
 
 Grouped so each group is about one session. Take them in any order.
 
@@ -1172,6 +1166,8 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **286** done (sports-polish, ff3098b3): a tab's step back matches the whole address, so Schedule opens the league's.
 - **283** done (sports-polish, 2c0ec273): the live view's X goes back to the page it came from.
 - **281, 290** done (sports-polish, d0e91a79): closing Your moves saves what you chose and says so; the strip counts every move.
+- **284** done (sports-polish, 2026-11-29; the user took the recommendation): toasts rise from the bottom, a lower third, just
+  above whatever holds the screen's bottom (a tab bar, the live view's controls), so the top bar is never covered.
 - **289** dropped (2026-11-29): End lands on Your night with Keep watching right there, so a mis-tap costs one tap; no ask needed.
 - **243** done (Settings Round 4, branch settings-r4, 2026-11-21): How it plays says when a moment the show adds mid-season counts
   (the game's choice, else the show's default) and that an empty slot fills from the bench; tests/settings-r4-words.test.js.

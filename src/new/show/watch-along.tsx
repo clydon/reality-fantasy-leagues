@@ -1125,7 +1125,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
 
       {/* At the thumb (Round 2b): the room, and Score it naming the next moment. */}
       {sc && landed && shown.find((r) => r.id === landed)?.result && (
-        <div data-landed className="mx-4 mt-2 flex items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
+        <div data-landed data-toast-floor className="mx-4 mt-2 flex items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15.5px]">
               {(() => {

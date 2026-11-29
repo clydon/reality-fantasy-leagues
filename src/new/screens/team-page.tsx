@@ -907,7 +907,7 @@ function SchedRow({
         {week ? (
           <span data-sched-week={week} className="flex w-[64px] flex-none flex-col justify-center gap-0.5">
             <span className="type-caption text-[14px] tracking-[0.03em]">{week}</span>
-            <span className={`text-[12px] ${g.at && dayOf(g.at) === "Today" ? "font-bold text-foreground" : "text-muted-foreground"}`}>{g.at ? `${dayOf(g.at) === "Today" ? "Today" : weekday(g.at)} ${shortDate(g.at)}` : "TBD"}</span>
+            <span className={`text-[12px] ${g.at && dayOf(g.at) === "Today" ? "font-bold text-foreground" : "text-muted-foreground"}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : `${weekday(g.at)} ${shortDate(g.at)}`) : "TBD"}</span>
           </span>
         ) : (
           <span className="flex w-[50px] flex-none flex-col justify-center gap-0.5">

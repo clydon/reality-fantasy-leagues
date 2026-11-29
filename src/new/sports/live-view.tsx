@@ -478,7 +478,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
       </div>
 
       {/* The thumb: a half-inning's first pitch when you're waiting on one (baseball), else React, the couch's room for this game. */}
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-[#0b0a10] via-[#0b0a10] to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-6">
+      <div data-toast-floor className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-[#0b0a10] via-[#0b0a10] to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-6">
         {pitch && (
           <button
             type="button"

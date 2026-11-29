@@ -255,7 +255,7 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
 export function Thumb({ sc, results, unread, opensAt, onRoom, onScore }: { sc: ScoreIt | null; results: LiveSeen[]; unread: number; opensAt: string | null; onRoom: () => void; onScore: () => void }) {
   const next = sc ? nextSegment(sc, results) : null;
   return (
-    <div className={`grid gap-2.5 px-4 pt-3 ${sc || opensAt ? "grid-cols-[56px_1fr]" : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+    <div data-toast-floor className={`grid gap-2.5 px-4 pt-3 ${sc || opensAt ? "grid-cols-[56px_1fr]" : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
       <button type="button" data-room onClick={onRoom} aria-label="Reactions" className={`nd-press relative grid h-14 place-items-center rounded-[10px] bg-card ${sc || opensAt ? "" : "grid-flow-col gap-2.5"}`}>
         <MessageCircle className="size-[22px]" aria-hidden />
         {!sc && !opensAt && <span className="type-caption text-[20px]">React</span>}
