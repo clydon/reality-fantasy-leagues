@@ -14,6 +14,7 @@ import { EpisodeGifSheets } from "@/new/show/react";
 import { TriviaSheets } from "@/new/show/trivia";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
+import { SportLivePage } from "@/new/sports/live-view";
 import { TourBack } from "@/new/tour/back";
 import { RememberPage } from "@/new/last-page";
 import { Suspense } from "react";
@@ -51,6 +52,10 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <CouchSheets />
       <WatchingSheets />
       <SportsSheets />
+      {/* A sport's live view over any page (docs/PLAN-live-view.md slice 1). */}
+      <Suspense fallback={null}>
+        <SportLivePage />
+      </Suspense>
       <StartGameSheets />
       <PlanSheets />
       <EpisodeGifSheets />

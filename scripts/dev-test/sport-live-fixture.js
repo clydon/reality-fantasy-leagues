@@ -1,0 +1,126 @@
+// Dev-only fixture: a real NFL game replayed as if it's on now, for a sport's live view (docs/PLAN-live-view.md slices 1-2). The
+// stand-in ESPN (fake-espn.js) answers a recorded game (tests/fixtures/espn/nfl-401872958.json, 49ers and Cardinals) as of a replay
+// clock that runs in real time (or faster) from `into` minutes after its first play, renamed onto a stand-in league so nothing it
+// makes is a real league's: "football/zt-live", the "ZT 49ers" at home to the "ZT Cardinals". On new-fixture.js's couch (alex, riley,
+// jordan, sam), alex starts a Pick'em on the game before it "starts" (through the real route: POST /api/sports/start), and then
+// the game is moved to having started `into` minutes ago, as a live Sunday has it.
+//
+//   const live = require("./sport-live-fixture");
+//   const world = await live.up(pool, { into: 70, speed: 1 });   // into: minutes past the first play; speed: 1 real time, 60 fast
+//   world.headers  ({ "x-gys-sports": <stand-in> }: give it to browser.js open() so the app's sports reads go to the stand-in)
+//   world.league, world.event, world.home, world.away, world.couchId, world.replay (fake-espn's: .at(), .set(at), .pause())
+//   world.stateAt(ms) (the recording's GameState at a replay moment, from the app's own sport code: what a check expects)
+//   await live.down(pool, world)
+//
+// Needs the dev server (BASE) running this checkout, and a local database (refused otherwise). Every row is keyed on the
+// football/zt-live league (its league show, season, games, events, follows, chat) and new-fixture's zt_nd_ people; down removes them,
+// and up clears any left by a run that died. Shares new-fixture's couch: never run beside another check on it.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const { api: signIn } = require("./browser");
+const fixture = require("./new-fixture");
+const fakeEspn = require("./fake-espn");
+const { bounds } = require("./espn-replay");
+
+const LEAGUE = "football/zt-live";
+const RECORDING = "nfl-401872958.json";
+const MIN = 60_000;
+const H = 60 * MIN;
+
+/** Every row of the fixture's own (the league's show and everything on it), and new-fixture's people's settings put back. */
+async function cleanup(pool) {
+  const { rows: shows } = await pool.query("SELECT id, slug FROM shows WHERE sports_league LIKE $1", [`%:${LEAGUE}`]);
+  if (shows.length) {
+    await pool.query("DELETE FROM leagues WHERE state->'settings'->>'showId' = ANY($1::text[])", [shows.map((s) => s.slug)]);
+    await pool.query("DELETE FROM season_events WHERE league = $1", [LEAGUE]);
+    await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
+  }
+  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [LEAGUE]);
+  for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [LEAGUE]).catch(() => {});
+  await pool.query("DELETE FROM chat_messages WHERE sports_league = $1", [LEAGUE]);
+  await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+}
+
+/** The recording on the stand-in league, its teams' names marked ZT. */
+function recording() {
+  const s = structuredClone(require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", RECORDING)));
+  const event = String(s._recorded?.event ?? "401872958");
+  s._recorded = { ...s._recorded, league: LEAGUE, event };
+  for (const c of s.header.competitions[0].competitors) {
+    const t = c.team;
+    t.displayName = `ZT ${t.displayName.split(" ").slice(-1)[0]}`;
+    t.shortDisplayName = t.displayName.replace(/^ZT /, "");
+  }
+  return { s, event };
+}
+
+async function up(pool, { into = 70, speed = 1 } = {}) {
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("sport-live-fixture runs against a local database only");
+  await cleanup(pool);
+  const fx = await fixture.up(pool);
+  const { s, event } = recording();
+  const comp = s.header.competitions[0];
+  const homeC = comp.competitors.find((c) => c.homeAway === "home");
+  const awayC = comp.competitors.find((c) => c.homeAway === "away");
+  const colours = Object.fromEntries((require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", "nfl-teams.json")).sports?.[0]?.leagues?.[0]?.teams ?? []).map((x) => [x.team.id, x.team.color]));
+  const team = (c) => ({ id: String(c.team.id), name: c.team.displayName, short: c.team.shortDisplayName, location: `ZT ${c.team.location ?? ""}`.trim(), abbreviation: c.team.abbreviation, league: LEAGUE, color: colours[c.team.id] ?? null, roster: [] });
+  const teams = [team(homeC), team(awayC)];
+  // Before it starts, so a game can be started on it; moved to started below.
+  const ev = { league: LEAGUE, id: event, at: new Date(Date.now() + 2 * H).toISOString(), home: teams[0].id, away: teams[1].id, state: "pre", network: "FOX" };
+  const D = 24 * H;
+  const day = (ms) => `${new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T08:00Z`;
+  const w = Date.now() - 3 * D;
+  const weeks = Array.from({ length: 18 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, from: day(w + (i - 11) * 7 * D), to: day(w + (i - 10) * 7 * D) }));
+  const espn = await fakeEspn.start({
+    teams,
+    leagues: [{ league: LEAGUE, name: "ZT Live Football", short: "ZTLF" }],
+    events: [ev],
+    calendars: { [LEAGUE]: { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] } },
+  });
+  const headers = { "x-gys-sports": espn.url };
+  const { pool: appPool } = jiti("../../src/lib/server/db.ts");
+  const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");
+  await leagueShow(appPool, "espn", LEAGUE, "", null, { name: "ZT Live Football", short: "ZTLF" });
+  const alex = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers });
+  const started = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: "pickem", tell: false });
+  if (started.status !== 200) throw new Error(`couldn't start a Pick'em on the game: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
+  // Now it's on: started `into` minutes before the replay's moment, the stand-in and the stored rows agreeing.
+  const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
+  const b = bounds(s, sport);
+  const from = b.first + into * MIN;
+  const kickoff = new Date(Date.now() - into * MIN).toISOString();
+  Object.assign(ev, { at: kickoff, state: "in" });
+  await pool.query("UPDATE sports_events SET starts_at = $2, state = 'in' WHERE league = $1", [LEAGUE, kickoff]).catch(() => {});
+  await pool.query("UPDATE season_events SET starts_at = $2 WHERE league = $1", [LEAGUE, kickoff]);
+  // The game's episode airs at the kickoff too (the season's page reads it: Tonight, the strip).
+  await pool.query(
+    `UPDATE season_episodes ep SET air_at = $2 FROM season_events e WHERE e.league = $1 AND ep.season_id = e.season_id AND ep.number = e.episode`,
+    [LEAGUE, kickoff]
+  );
+  await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  const r = espn.replay(s, { speed, from });
+  return {
+    espn,
+    headers,
+    league: LEAGUE,
+    event,
+    home: teams[0],
+    away: teams[1],
+    couchId: fx.couchId,
+    seasonId: started.body.seasonId ?? null,
+    leagueId: started.body.leagueId ?? null,
+    replay: r,
+    stateAt: (at) => sport.reduce(sport.timeline(require("./espn-replay").asOf(s, at, { sport })), at, teams.map((t) => t.id)),
+    appPool,
+  };
+}
+
+async function down(pool, world) {
+  await world?.espn?.close().catch(() => {});
+  await world?.appPool?.end?.().catch(() => {});
+  await cleanup(pool);
+  await fixture.down(pool);
+}
+
+module.exports = { up, down, LEAGUE };

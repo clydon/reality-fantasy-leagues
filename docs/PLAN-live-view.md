@@ -24,6 +24,16 @@ at its moment on your clock, so someone behind never sees what's ahead.
 
 ## Slices (each its own commit; tsc, eslint and the focused checks per slice)
 
+Done: slice 1 (2026-11-29). `src/new/sports/live-view.tsx` (SportLive; SportLivePage over any page, `?page=live&league=&event=`,
+mounted in the app's frame; SportLiveForEpisode for a sports season), the frame shared with the show's (`src/new/ui/live-layer.tsx`).
+Ways in: a game's sheet (Watch along while it's on, its score yours to see), and a sports season's Tonight (its Start card and
+Watch along open the show's watch along, which hands a sport's season here; the reverse read `GET /api/sports/game/seasons?season=&
+episode=`). The cards are your games on the game (`/api/sports/mine`), their tables from `useSeasonsGames`, scored live by the
+server (live-lines.ts), asked every 30 s. The room: the couch's league room for the game, as a sheet. Checked by
+`scripts/dev-test/check-sport-live.js` (15 checks) on `scripts/dev-test/sport-live-fixture.js` (a recorded NFL game replayed as if
+on now, on the stand-in league football/zt-live).
+
+
 1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
    marks, score, period and clock from `GameClock`; the progress bar, each score a pin. The feed: plays newest first (scoring
    plays as lines, the rest folded). The cards: your sports games on that event (today's game views) and the couch's call on it
@@ -68,3 +78,8 @@ at its moment on your clock, so someone behind never sees what's ahead.
 - Reddit's free tier is for non-commercial use: once the app charges, this needs Reddit's written agreement (BACKLOG 277).
 
 ## Noticed, not fixed
+
+- A league's slate is several games an episode: its Watch along opens the one that started last; a chooser between them is undrawn.
+- The pins take the scoring side's colour; two red teams (the Cardinals and the 49ers) can't be told apart on the bar.
+- A sports season's Start card on Tonight says "Start watching" as a show's does; its words and its sheet's (Join someone ahead,
+  Set where you are) are a show's until slice 2 designs a game's.

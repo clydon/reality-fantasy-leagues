@@ -61,6 +61,8 @@ import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
+import { Layer } from "../ui/live-layer";
+import { SportLiveForEpisode } from "../sports/live-view";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
@@ -211,7 +213,10 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
   const episode = asked ?? card.data?.episode ?? null;
   if (!mounted || !page.open || !show.header) return null;
   return createPortal(
-    episode ? (
+    episode && show.header.show.kind === "sport" ? (
+      // A sport's season: the game itself, live (docs/PLAN-live-view.md slice 1), not a clock beside the TV.
+      <SportLiveForEpisode seasonId={show.header.seasonId} episode={episode} onClose={page.close} />
+    ) : episode ? (
       <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} onClose={page.close} />
     ) : (
       <Layer>
@@ -228,15 +233,6 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
       </Layer>
     ),
     document.body
-  );
-}
-
-function Layer({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    // Night in both themes (step 15 part 4), like a player's screen: you're watching TV.
-    <div role="dialog" aria-modal="true" aria-label="Watch along" data-watch-along className={`dark nd-fixed-x nd-wa-in fixed inset-y-0 z-[72] flex flex-col overflow-hidden bg-[#0b0a10] text-foreground ${className}`}>
-      {children}
-    </div>
   );
 }
 

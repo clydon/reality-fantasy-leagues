@@ -57,7 +57,7 @@ const SPORT = (league: string) => league.split("/")[0];
 const ORD = ["", "first", "second", "third", "fourth"];
 
 /** The period as a scorebug writes it: Q3, P2, OT, Half; ESPN's own words where the sport has no short form yet (A1b). */
-function periodOf(league: string, period: number | null, half: boolean, detail: string | null): { short: string; words: string } {
+export function periodOf(league: string, period: number | null, half: boolean, detail: string | null): { short: string; words: string } {
   const sport = SPORT(league);
   if (half) return { short: "Half", words: "halftime" };
   if (period != null && (sport === "football" || sport === "basketball")) {

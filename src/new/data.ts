@@ -360,6 +360,24 @@ export function useSeasonGames(seasonId: string, couchId: string | null, enabled
   });
 }
 
+/** useSeasonGames for several seasons at once (yours: no couch), each asked again every `every` ms while it's set: a sport's live
+ *  view's cards, scored live by the server (sports/live-lines.ts). The same cache as useSeasonGames(seasonId, null). */
+export function useSeasonsGames(seasonIds: string[], every: number | false) {
+  return useQueries({
+    queries: seasonIds.map((seasonId) => ({
+      queryKey: ["new-design", "games", seasonId, null],
+      queryFn: () =>
+        get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${seasonId}/games?running=1`).then((r) => {
+          markBotSeats((r.games ?? []).flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
+          return r;
+        }),
+      refetchInterval: every,
+      refetchIntervalInBackground: false,
+      staleTime: 15_000,
+    })),
+  });
+}
+
 export type { ArchivedGame, SeasonRecord };
 export interface ArchivePage {
   seenThrough: number | null;
@@ -2306,6 +2324,17 @@ export function useLeagueStandings(league: string, enabled = true) {
     queryFn: () => get<{ standings: Standings | null }>(`/api/sports/league/standings?league=${encodeURIComponent(league)}`),
     enabled,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** The real games an episode of a sports season is (/api/sports/game/seasons?season=&episode=; docs/PLAN-live-view.md slice 1), by
+ *  start: its Watch along opens the game's live view. */
+export function useEpisodeGames(seasonId: string | null, episode: number | null) {
+  return useQuery({
+    queryKey: ["new-design", "episode-games", seasonId, episode],
+    queryFn: () => get<{ games: { league: string; event: string; startsAt: string | null }[] }>(`/api/sports/game/seasons?season=${seasonId}&episode=${episode}`),
+    enabled: !!seasonId && episode != null,
+    staleTime: 60_000,
   });
 }
 

@@ -11,6 +11,7 @@ import { joinable, JoinGameSheet } from "../couch/join-game";
 import { GameBug } from "./game-bug";
 import { MoreAction, OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
 import { AskSheet } from "./scorebug";
+import { useOpenSportLive } from "./live-view";
 import { clockOf, dayOf, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { WatchingRow } from "./fan-call";
@@ -67,6 +68,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const nav = useNav();
   const [asking, setAsking] = useState<WeekGame | null>(null);
   const [joining, setJoining] = useState<JoinGame | null>(null);
+  const openLive = useOpenSportLive();
   const [chosen, setChosen] = useState("pickem");
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
@@ -134,6 +136,12 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
       )}
       {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch). */}
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
+      {/* The live view (docs/PLAN-live-view.md slice 1): while it's on and its score is yours to see. Watching it later is slice 2. */}
+      {started && !called && !g.final && g.state !== "post" && sc.open && !sc.recording && (
+        <div data-game-live className="mt-4">
+          <PlayPlate data="game-live" title="Watch along" line="The plays, your games and the couch's room, live" onClick={() => openLive(s.league, g.id)} />
+        </div>
+      )}
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
       {couch && g.final && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
 

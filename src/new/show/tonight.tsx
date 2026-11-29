@@ -592,7 +592,9 @@ function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData
             <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
             <span className="min-w-0 flex-1">
               <b className="block text-[15px] font-semibold">Watch along</b>
-              <small className="block text-[13px] text-muted-foreground">Opens at airtime · a clock beside your TV, the couch&rsquo;s reactions in step</small>
+              <small className="block text-[13px] text-muted-foreground">
+                {show.header.show.kind === "sport" ? "Opens at kickoff · the plays, your games and the couch’s room" : "Opens at airtime · a clock beside your TV, the couch’s reactions in step"}
+              </small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
