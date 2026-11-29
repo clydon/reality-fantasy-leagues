@@ -40,6 +40,32 @@ the backlog's sports groups.
   card's data whole on WeekGame (split, records, line, network, TBD), nothing worked out in the page that the server knows.
   List what moves to the server; do it before step 1.
 
+**Step 0 as built (2026-11-29, branch sports-polish).** 279, 280 and 287 done (3ae4e7ed): a take-back takes you out of the call's
+game, handing it to the next caller, and a call's game nobody calls is deleted; a football game is named by the league calendar's
+week (sportsGameNames reads the request's providers at start, so the stand-in world names it too); DELETE /api/sports/suggested
+and the dismissal toast's Undo. The walkthrough checks all three.
+
+**The audit** (`node scripts/dev-test/page-reads.js`, the stand-in world at 390):
+
+| Screen | Requests | Kinds | Notes |
+|---|---|---|---|
+| This week | 21 | 20 | laps read twice; Suggested worked out in the page from week, couch, calls, own and dismissals |
+| Schedule | 16 | 16 | |
+| A team's schedule | 17 | 16 | calls read twice |
+| A game's sheet (the tap) | 6 | 6 | `/api/sports/start?count` is 8 KB, the biggest read on any sports screen |
+| A team's month + series sheet | 19 | 17 | the week read three times |
+
+Every read is small and quick (none over 310 ms locally). The app-wide ones (home, profile, league art, team pictures, mine) are
+shared with every screen and stay. The league's own, private ones (couch teams, calls, own calls, laps, follows, watching,
+recordings, chat latest, unread and counts, suggestions) are what the page stitches together.
+
+**Recommendation, before step 1:** one private read for a league's screens, `GET /api/sports/league/page?league&couch` (no-store),
+holding the couch's teams and fans, your follows, the week's calls and splits, your own calls, the laps, watching and recordings,
+the chat's latest, unread and counts, and **Suggested worked out on the server** (with the dismissals applied). The public reads
+stay separate and edge-cached as now: the week (`/api/sports/week`), standings, the league's now, a team's schedule. Each card's
+data then comes whole from the week plus the page read, and the redesign steps touch only components. The duplicate reads (laps,
+calls, the week on the series sheet) go with it.
+
 **1. The game card and the call** (likely a mini design): the split bar that moves the page (288), where the couch's split
 lives, the pills before, during and after a game, TBD, hidden scores. Every NFL screen uses this card, so it goes first.
 
