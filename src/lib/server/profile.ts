@@ -36,6 +36,8 @@ export interface Profile {
   /** Sports scores too (user_settings.hide_sports_scores, U1's sports slice): a sports game that's begun says only when it started
    *  until you tap its Show the score. Off by default: sports stay live. */
   hideSportsScores: boolean;
+  /** Swearing in Reddit's comments shown as written (user_settings.reddit_swearing, 0463); false masks it, the default. */
+  redditSwearing: boolean;
   /** Appearance (step 15 part 4): Night, Studio or Match phone. */
   theme: Theme;
   /** "Survivor 49": the first season you played, for the me card's "since". */
@@ -60,7 +62,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, false) AS sports_hidden,
+      `SELECT u.username, u.name, u.email, s.colour, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, false) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -85,6 +87,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     picture: r.picture == null ? null : Number(r.picture),
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
+    redditSwearing: !!r.reddit_swearing,
     theme: isTheme(r.theme) ? r.theme : DEFAULT_THEME,
     since: first[0] ? `${(first[0].name as string).replace(/^The /, "")}${first[0].season_number ? ` ${first[0].season_number}` : ""}` : null,
     notify,
@@ -149,7 +152,7 @@ function mayChange(session: Session) {
  */
 export async function saveSettings(
   session: Session,
-  body: { colour?: unknown; hideScores?: unknown; hideSportsScores?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
+  body: { colour?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
 ): Promise<void> {
   mayChange(session);
   if (body.notify !== undefined) {
@@ -173,6 +176,11 @@ export async function saveSettings(
     if (typeof body.hideSportsScores !== "boolean") throw new HttpError(400, "hideSportsScores must be true or false");
     args.push(body.hideSportsScores);
     sets.push(`hide_sports_scores = $${args.length}`);
+  }
+  if ("redditSwearing" in body) {
+    if (typeof body.redditSwearing !== "boolean") throw new HttpError(400, "redditSwearing must be true or false");
+    args.push(body.redditSwearing);
+    sets.push(`reddit_swearing = $${args.length}`);
   }
   if ("hubCouch" in body) {
     // Which couch the hub shows (settings Round 2, C25): one you're on.

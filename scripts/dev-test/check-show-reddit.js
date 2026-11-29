@@ -83,6 +83,12 @@ const check = (ok, what, detail = "") => {
     const text = (await p.locator("[data-reddit-line]").textContent()) ?? "";
     check(!/buried|shit/i.test(text), `line: nothing buried, swearing masked (${text.slice(0, 60)})`);
     await p.screenshot({ path: path.join(OUT, "show-line.png") });
+    // The room's Reddit layer (a tap on the line): what the line's brought, each at its place in the episode.
+    await p.locator("[data-reddit-line] button").first().click();
+    await p.locator('[data-room-layer="reddit"]').click({ timeout: 10000 });
+    const layer = await p.locator("[data-room-reddit] li").count();
+    check(layer >= 1, `room: its Reddit layer lists what the line brought (${layer})`);
+    await p.screenshot({ path: path.join(OUT, "show-room-reddit.png") });
     // The watch along's Score it read answers 409 for this fixture's episode (community scoring's, not Reddit's: PLAN-live-view.md's
     // Noticed list), so it's left out here.
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

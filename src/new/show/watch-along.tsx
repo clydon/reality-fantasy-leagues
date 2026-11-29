@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronUp, Crown, Eye, Flame, Grid3x3, Laugh, Lock, Pause, Play, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronUp, Crown, ExternalLink, Eye, Flame, Grid3x3, Laugh, Lock, Pause, Play, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   BEAT_MS,
@@ -64,7 +64,7 @@ import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
-import { RedditLine, SportLiveForEpisode } from "../sports/live-view";
+import { RedditLine, SportLiveForEpisode, SwearSwitch, useRedditText } from "../sports/live-view";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
@@ -1243,6 +1243,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
         onReact={(k) => void say(k)}
         onGif={() => setSheet("gif")}
         onTakeBack={(r) => void takeBack(r)}
+        reddit={redditSaid}
+        airAt={reddit?.airAt ?? null}
+        live={mode === "live" && !together}
       />
       <GifSheet
         open={sheet === "gif"}
@@ -1304,8 +1307,17 @@ function RoomSheet(p: {
   onReact: (k: ReactKind) => void;
   onGif: () => void;
   onTakeBack: (r: Reaction) => void;
+  /** Reddit's line so far (Reddit for shows), each at its place in the episode (its time less `airAt`). */
+  reddit: RedditComment[];
+  airAt: number | null;
+  /** Watching the airing live: a comment's time is the airing's, ads and all, so it's said as a time of day, not a place in the
+   *  episode (which leaves the ads out and would read ahead of you). */
+  live: boolean;
 }) {
   type Item = { at: number; key: string; divider?: string; r?: Reaction };
+  // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it (never past your place).
+  const [layer, setLayer] = useState<"couch" | "reddit">("couch");
+  const text = useRedditText();
   const items: Item[] = [
     ...(p.sc ? p.results.map((r) => { const w = whatOf(r.result!, p.sc!); return { at: r.at, key: `d${r.id}`, divider: r.result!.group ? `${w.who} ${w.what}` : w.who }; }) : []),
     ...p.lines.map((r) => ({ at: r.runtimeMs, key: r.id, r })),
@@ -1362,6 +1374,39 @@ function RoomSheet(p: {
           {p.scopeLine}
         </p>
       )}
+      {p.reddit.length > 0 && p.airAt != null && (
+        <div role="group" aria-label="Who's talking" className="mb-3 flex gap-2">
+          {(["couch", "reddit"] as const).map((l) => (
+            <button
+              key={l}
+              type="button"
+              data-room-layer={l}
+              aria-pressed={layer === l}
+              onClick={() => setLayer(l)}
+              className={`h-11 rounded-full px-4 text-[14px] font-semibold ${layer === l ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+            >
+              {l === "couch" ? "The couch" : `Reddit · ${p.reddit.length}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {layer === "reddit" && p.airAt != null && <SwearSwitch />}
+      {layer === "reddit" && p.airAt != null ? (
+        <ol data-room-reddit className="flex flex-col gap-3">
+          {[...p.reddit].reverse().map((c) => (
+            <li key={c.id} className="flex items-start gap-2.5">
+              <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
+              <span className="min-w-0 flex-1 text-[15px] leading-snug">{text(c.body)}</span>
+              <span className="flex-none pt-0.5 text-[13px] tabular-nums text-muted-foreground">
+                {p.live ? new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : runtimeText(Math.max(0, c.at - p.airAt!))}
+              </span>
+              <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="-my-2 grid size-11 flex-none place-items-center text-muted-foreground">
+                <ExternalLink className="size-4" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ol>
+      ) : (
       <ul data-watch-stream className="flex flex-col gap-2.5">
         {items.length === 0 && <li className="text-[13px] text-muted-foreground">Nothing said yet at this point.</li>}
         {items.map((it) =>
@@ -1397,6 +1442,7 @@ function RoomSheet(p: {
           )
         )}
       </ul>
+      )}
       {p.bingo && (
         <button type="button" data-watch-bingo onClick={p.bingo} className="mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-[3px] text-[13px] font-bold outline-1 -outline-offset-1 outline-input">
           <Grid3x3 className="size-4" aria-hidden />

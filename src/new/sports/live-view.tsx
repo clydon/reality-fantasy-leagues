@@ -8,7 +8,7 @@ import { behind, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment,
 import { sportOf } from "@/lib/sports";
 import { LiveGame } from "@/lib/sports/live";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
-import { redditWindow, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
@@ -696,6 +696,39 @@ function SyncSheet(p: {
 const SWEARS = /\b(motherf\w*|f+u+c+k+\w*|sh+i+t+\w*|bitch\w*|cunts?|assholes?|dickheads?|bastards?|piss(ed)?)\b/gi;
 export const masked = (t: string) => t.replace(SWEARS, (w) => w[0] + "•".repeat(Math.max(1, w.length - 1)));
 
+/** Reddit's text as you've chosen to see it: swearing masked (the default), or as written (Profile.redditSwearing, migration 0463). */
+export function useRedditText(): (t: string) => string {
+  const shown = useProfile().data?.redditSwearing === true;
+  return shown ? (t) => t : masked;
+}
+
+/** The room's Reddit layer's switch for swearing: hidden (the default) or shown as written; saved to your account. */
+export function SwearSwitch() {
+  const p = useProfile().data;
+  const after = useAfterProfile();
+  const [busy, setBusy] = useState(false);
+  if (!p) return null;
+  const shown = p.redditSwearing;
+  return (
+    <button
+      type="button"
+      data-reddit-swearing={shown ? "shown" : "hidden"}
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await after(await profileApi.save({ redditSwearing: !shown }));
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="flex h-11 items-center gap-1 self-start text-[13px] text-muted-foreground"
+    >
+      Swearing {shown ? "shown" : "hidden"} · <span className="font-semibold text-foreground underline underline-offset-[3px]">{shown ? "Hide it" : "Show it"}</span>
+    </button>
+  );
+}
+
 /**
  * The line above the thumb (Round 2n; BACKLOG 277, the user's spec): Reddit's game thread a comment at a time, every 6 to 10 s (a burst
  * of up to three after a score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted
@@ -726,6 +759,7 @@ export function RedditLine(p: {
   });
   const burst = useRef(0);
   const kick = useRef<() => void>(() => {});
+  const text = useRedditText();
   useEffect(() => {
     let t = 0;
     const tick = () => {
@@ -776,9 +810,9 @@ export function RedditLine(p: {
   }
   return (
     <div data-reddit-line={c.id} data-reddit-at={c.at} className="flex min-h-[52px] items-center gap-2 rounded-[4px] bg-card pl-3">
-      <button type="button" onClick={p.onOpen} aria-label={`r/${c.sub}: ${masked(c.body)}. The room`} className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
+      <button type="button" onClick={p.onOpen} aria-label={`r/${c.sub}: ${text(c.body)}. The room`} className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
         <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
-        <span className="line-clamp-2 min-w-0 text-[14px] leading-snug">{masked(c.body)}</span>
+        <span className="line-clamp-2 min-w-0 text-[14px] leading-snug">{text(c.body)}</span>
       </button>
       <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
         <ExternalLink className="size-4" aria-hidden />
@@ -877,6 +911,7 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, 
   const act = useRoomActions(league, couchId);
   // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it to you (never past your moment).
   const [layer, setLayer] = useState<"couch" | "reddit">(couchId ? "couch" : "reddit");
+  const shownText = useRedditText();
   const lines = useMemo(() => (room?.messages ?? []).filter((m) => m.event === event), [room, event]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -910,12 +945,13 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, 
             ))}
           </div>
         )}
+        {layer === "reddit" && <SwearSwitch />}
         {layer === "reddit" ? (
           <ol data-room-reddit className="flex flex-col gap-3">
             {[...reddit].reverse().map((c) => (
               <li key={c.id} className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
-                <span className="min-w-0 flex-1 text-[15px] leading-snug">{masked(c.body)}</span>
+                <span className="min-w-0 flex-1 text-[15px] leading-snug">{shownText(c.body)}</span>
                 <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
                   <ExternalLink className="size-4" aria-hidden />
                 </a>

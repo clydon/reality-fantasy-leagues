@@ -134,6 +134,14 @@ const check = (ok, what, detail = "") => {
     const redditSaid = await p.locator("[data-room-reddit] li").allTextContents();
     check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `reddit: the room's layer, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
     await shot("room-reddit");
+    // Swearing (migration 0463): Show it shows the comment as written; Hide it masks it again (alex left as before).
+    if (redditSaid.some((t) => /f•••/.test(t))) {
+      await p.locator('[data-reddit-swearing="hidden"]').click();
+      const shownAs = await p.locator("[data-room-reddit]").getByText(/what the fuck/).waitFor({ timeout: 10000 }).then(() => true, () => false);
+      await p.locator('[data-reddit-swearing="shown"]').click();
+      const hiddenAgain = await p.locator("[data-room-reddit]").getByText(/what the f•••/).waitFor({ timeout: 10000 }).then(() => true, () => false);
+      check(shownAs && hiddenAgain, "reddit: Show it shows swearing as written, Hide it masks it again");
+    }
     await p.locator('[data-room-layer="couch"]').click();
     await p.locator("[data-sport-room-input]").fill("What a drive");
     await p.keyboard.press("Enter");

@@ -102,8 +102,7 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
   post-episode, day-after, survey or megathread one, posted from three hours before airtime to one after, the nearest). Found for real
   on 2026-11-29: "Survivor 51 | E10 | Eastern Time Discussion" in r/survivor. The watch along shares its line above the thumb between
   the couch's line and Reddit's (whichever said something later at your place): live, your moment is now (the airing's time, ads and
-  all); on your own clock, the airtime plus your place. Checked by `scripts/dev-test/check-show-reddit.js`. Left: the show's room has
-  no Reddit layer (a tap opens the couch's room), and The Traitors (USA)'s episode 12 thread wasn't found in a read-only try (its
+  all); on your own clock, the airtime plus your place. Checked by `scripts/dev-test/check-show-reddit.js`. Left: The Traitors (USA)'s episode 12 thread wasn't found in a read-only try (its
   airtime there was guessed; worth a look with its real season).
 - The watch along's Score it read answers 409 for new-fixture's Episode 6 on air (community scoring's; seen by check-show-reddit.js,
   which leaves it out).
@@ -118,7 +117,9 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
   a read): synced to the first quarter, the read stops 47 minutes short of live; further in, it goes on a piece at a time; with the view
   closed, no asks at all. Left: replies under a comment aren't kept (top-level only, as the line shows); votes are as
   asked (no `/api/info` refresh).
-- Swearing is masked always: the setting to turn it off isn't built.
+- ~~Swearing is masked always~~: a switch on each room's Reddit layer since 2026-11-29 ("Swearing hidden · Show it"; your account's,
+  user_settings.reddit_swearing, migration 0463; masked by default). The show's room has its Reddit layer too (live, each comment said
+  by its time of day: its place in the episode would count the ads and read ahead of you).
 - Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT` before this reaches production (docs/HOSTING.md).
 
 - check-new-watch-along.js waits for Tonight's old Watch along card (`data-watch-card`), which Tonight hasn't drawn since d91c6807:

@@ -1329,6 +1329,7 @@ export const profileApi = {
     colour?: string | null;
     hideScores?: boolean;
     hideSportsScores?: boolean;
+    redditSwearing?: boolean;
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     theme?: Theme;
