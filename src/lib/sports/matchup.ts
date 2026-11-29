@@ -28,6 +28,8 @@ export interface Game {
     winner: boolean | null;
   }[];
   odds?: Odds | null;
+  /** Its time isn't set yet (ESPN's timeValid false): `at` holds its day only (docs/PLAN-casual-backend.md 1.6). */
+  tbd?: boolean;
 }
 
 /** A sportsbook's line (src/lib/server/sports/types.ts Odds). */

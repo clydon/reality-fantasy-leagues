@@ -47,7 +47,8 @@ const shortDate = (iso: string) => {
 const weekday = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" });
 const seasonKey = (league: string, team: string) => `season:${league}/${team}`;
 /** Its time, or "TBD": ESPN lists a game whose time isn't set yet at midnight in the East (real MLB's road games, an NFL flex game). */
-const timeOf = (iso: string) => (new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) === "12:00 AM" ? "TBD" : clockOf(iso));
+// A time not set: ESPN's flag (tbd), else midnight Eastern, the time it gives one (an answer cached before the flag was kept has none).
+const timeOf = (iso: string, tbd?: boolean) => (tbd || new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) === "12:00 AM" ? "TBD" : clockOf(iso));
 const RIVALS = 3;
 
 /** The screen: the bar, then the page, or its loading, failed and no-such-team states. */
@@ -487,7 +488,7 @@ function PlayNext({ g, busy, quiet, onPlay }: { g: Game; busy: boolean; quiet?: 
   // The game first, then a short day (a weekday within the week, else the date), so the line holds one line at 390 (the check).
   const d = g.at ? dayOf(g.at) : null;
   const day = !g.at ? "time to be set" : /,/.test(d!) ? shortDate(g.at) : d!;
-  const when = !g.at ? day : timeOf(g.at) === "TBD" ? `${day}, time to be set` : `${day} ${clockOf(g.at)}`;
+  const when = !g.at ? day : timeOf(g.at, g.tbd) === "TBD" ? `${day}, time to be set` : `${day} ${clockOf(g.at)}`;
   const title = d === "Today" ? "Play the game tonight" : "Play the next game";
   const line = `Pick'em ${versus(g)} · ${when} · tells the couch`;
   // C2: outlined while your own call on this game is the page's yellow.
@@ -857,7 +858,7 @@ function SchedRow({
   const status = g.calledOff ? (
     <span className="text-[13px] font-semibold text-muted-foreground">Postponed</span>
   ) : !sc.started ? (
-    <span className="type-num text-[14px] font-bold">{g.at ? timeOf(g.at) : "TBD"}</span>
+    <span className="type-num text-[14px] font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
   ) : !open ? (
     <span className="text-[13px] font-semibold text-muted-foreground">{live ? "Started" : "Played"}</span>
   ) : live ? (

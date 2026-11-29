@@ -655,8 +655,8 @@ episode 20's statLines and follow where his line comes from. Found while checkin
 `timeValid: false`, and readScoreboard (src/lib/server/sports/espn.ts) doesn't read `timeValid`, so wherever the app shows the
 game's time it would say 12:00 AM. 7 of the Yankees' 27 June 2027 games are still TBD. Fix: carry it on SportsEvent and say "TBD".
 For casual-first Round 1 to take with its MLB calendar (PLAN-casual-first.md). Found by the data snapshot (DATA-SNAPSHOT.md,
-2026-11-27). [S · sports] **Done 2026-11-29 (casual-backend, not pushed):** the scoreboard's timeValid is kept; the week's card says
-its day and TBD. The team schedule keeps its midnight-Eastern guess (its own read has no flag).
+2026-11-27). [S · sports] **Done 2026-11-29 (casual-backend, not pushed):** the scoreboard's timeValid is kept; the week's card and a
+team's schedule say TBD (a cached answer without the flag falls back to the midnight-Eastern guess).
 
 **266. "Play this week's games" after the week's first kickoff starts next week (read from the code, not yet run).** The button
 (src/new/sports/sheets.tsx LeagueStart) shows while any of the week's games is still to come, saying "Pick'em on every game still

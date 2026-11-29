@@ -13,7 +13,8 @@
 //   hidden    with Hide sports scores on, the live card says Started, no score, and Show the score
 //   schedule  (slice 3a) four tabs, This week · Schedule · Games · Chat; an old Scores link lands on Schedule; Your teams shows only the
 //             Eagles' games; a card's top line opens the game's sheet
-//   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there; Every team goes back; a
+//   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there (the Giants', its game
+//             with no time set saying TBD); Every team goes back; a
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
 //   suggested (slice 5) the week's two rivalries as suggestions; Call it brings the card into view; a dismissed one stays gone
 //   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
@@ -248,6 +249,8 @@ const check = (ok, what, detail = "") => {
     await p.goto(`${BASE}/league/${FB}/team/9313`, { waitUntil: "load" });
     const old = await p.locator('[data-team-schedule="9313"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(old && /\/schedule\?team=9313/.test(p.url()), `team: an old team link lands on the Giants' schedule (${p.url().replace(BASE, "")})`);
+    const tbdRow = await p.locator('[data-team-schedule="9313"] [data-sched-row="93204"]').first().textContent({ timeout: 10000 }).catch(() => "");
+    check(/TBD/.test(tbdRow ?? ""), `team: the Giants' schedule says TBD for a time not set (${(tbdRow ?? "").replace(/\s+/g, " ").slice(0, 60)})`);
     await p.locator("[data-schedule-all]").click();
     await p.waitForURL((u) => !/team=/.test(String(u)), { timeout: 15000 }).catch(() => {});
     check(!/team=/.test(p.url()) && /\/schedule/.test(p.url()), "team: Every team goes back to the league's schedule");

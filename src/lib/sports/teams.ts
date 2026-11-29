@@ -241,6 +241,8 @@ export interface ScheduleGame {
   result: "W" | "L" | "T" | null;
   /** Over without being played (postponed or cancelled: ESPN lists a postponed game's makeup as a game of its own). */
   calledOff: boolean;
+  /** Its time isn't set yet: `at` holds its day only. */
+  tbd?: boolean;
 }
 
 /** Games in a row against one opponent, close together (one game where the sport doesn't play series). */
@@ -289,6 +291,7 @@ export function scheduleOf(team: string, schedule: Game[], opts: { against?: str
       score,
       result,
       calledOff: g.state === "post" && !done,
+      ...(g.tbd ? { tbd: true } : {}),
     };
   });
   // Series of the games played or to play: a game called off is in no series.
