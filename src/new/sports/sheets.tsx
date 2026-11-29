@@ -20,7 +20,7 @@ import { GameBug } from "./game-bug";
 
 export type SportsView =
   | { kind: "team"; league: string; team: string }
-  | { kind: "game"; league: string; team: string; game: string }
+  | { kind: "game"; league: string; team: string; game: string; back?: SportsView }
   /** A series (docs/PLAN-sport-show.md slice 4): its games, and Start a game on it. */
   | { kind: "series"; league: string; team: string; games: string[] }
   | { kind: "start"; target: SportTarget; back?: SportsView };
@@ -70,6 +70,8 @@ export function SportsSheets() {
         open={!!browse}
         onOpenChange={close}
         title={title}
+        // Opened from the series sheet: its back arrow (and the phone's back) goes there (docs/PLAN-sports-polish.md step 3).
+        back={browse?.back ? { label: "The series", onClick: () => openSports(browse.back!) } : undefined}
       >
         {browse && <GameFromSchedule league={browse.league} team={browse.team} game={browse.game} />}
       </Sheet>
@@ -122,7 +124,7 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
           <div key={g.id} data-series-game={g.id}>
             {/* Its day over it: the bug says only the time. */}
             {g.at && <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{dayOf(g.at, now)}</p>}
-            <GameBug g={g} s={s} now={now} onAsk={() => openSports({ kind: "game", league, team, game: g.id })} />
+            <GameBug g={g} s={s} now={now} back={{ kind: "series", league, team, games }} onAsk={() => openSports({ kind: "game", league, team, game: g.id, back: { kind: "series", league, team, games } })} />
           </div>
         ))}
       </div>

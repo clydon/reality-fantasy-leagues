@@ -3,7 +3,7 @@
 import { useCouchTeams, useCurrentCouch, useHome, useMySportsGames, useSportsRecordings, type TeamSchedule, type WeekGame } from "../data";
 import { bugStateOf, Scorebug, type Bug, type Fan } from "./scorebug";
 import { useHideSports, useShownScores } from "./scores";
-import { useLeagueWeek } from "./sheets";
+import { useLeagueWeek, type SportsView } from "./sheets";
 import { eastDay } from "@/lib/sports/team-season";
 
 // One of a team's games as the shared scorebug (docs/PLAN-sports-couch.md B2 and B4; round 1's R3: one game row everywhere): the team's
@@ -13,7 +13,7 @@ import { eastDay } from "@/lib/sports/team-season";
 type Game = TeamSchedule["games"][number];
 
 /** A team's game as the shared scorebug (wide): its clock, network and line from the league's week read when it's there. */
-export function GameBug({ g, s, now, onAsk, onOpened }: { g: Game; s: TeamSchedule; now: number; onAsk: (g: WeekGame) => void; onOpened?: () => void }) {
+export function GameBug({ g, s, now, onAsk, onOpened, back }: { g: Game; s: TeamSchedule; now: number; onAsk: (g: WeekGame) => void; onOpened?: () => void; back?: SportsView }) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
@@ -33,5 +33,5 @@ export function GameBug({ g, s, now, onAsk, onOpened }: { g: Game; s: TeamSchedu
   const due = !!p && !!home?.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
   const hidden = !!recordings?.some((r) => r.game === g.id) || (hide && !shown.has(g.id));
   const bug: Bug = { g: wg, bucket: bugStateOf(wg, hidden, now), fans: [fans.get(wg.sides[0].id) ?? [], fans.get(wg.sides[1].id) ?? []], played: p, due };
-  return <Scorebug bug={bug} meId={home?.user.id ?? ""} now={now} onAsk={() => onAsk(wg)} onOpened={onOpened} wide grouped finalsOpen pollOnScreen />;
+  return <Scorebug bug={bug} meId={home?.user.id ?? ""} now={now} onAsk={() => onAsk(wg)} onOpened={onOpened} back={back} wide grouped finalsOpen pollOnScreen />;
 }

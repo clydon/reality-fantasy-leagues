@@ -189,6 +189,8 @@ const ROW_ICON: Record<string, string> = { who: "teams", compete: "trophy", bets
 /** Where this start came from, and what it can change: the episode on now (Include it), where an own-pace game starts, Run it back's
  *  game, the tour's practice, the view to open on (Describe's See it). */
 export interface StartCtx {
+  /** The first step's back: the sheet Start a game was opened from (start-game.tsx StartTarget.back). */
+  back?: (() => void) | null;
   late: boolean;
   setLate: (on: boolean) => void;
   catchUp: number | null;
@@ -509,6 +511,16 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   let body: ReactNode = null;
   let foot: ReactNode = null;
 
+  if (level.k === "gallery" && start.back) {
+    const from = start.back;
+    backTo = {
+      label: "Back",
+      onClick: () => {
+        onOpenChange(false);
+        from();
+      },
+    };
+  }
   if (level.k === "gallery") {
     body = (
       <GalleryBody

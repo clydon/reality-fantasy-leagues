@@ -108,3 +108,8 @@ covers it.
 ## Noticed, not fixed
 
 (Steps add what they notice and leave alone here, with who takes it.)
+
+- check-sheet-back.js waits for Settings' "How each game works" row, which the settings overhaul moved: it fails at its first
+  step on master too. For whoever owns settings' checks.
+- check-show-back.js waits for Tonight's `[data-night-line]`, gone since Tonight E: it fails after its first check on master too.
+  For whoever owns Tonight's checks. The walkthrough's Back scenarios cover sheets meanwhile.

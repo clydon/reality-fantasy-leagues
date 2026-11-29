@@ -18,7 +18,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { teamBg } from "./parts";
 import { clockOf, dayOf, noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
-import { openSports } from "./sheets";
+import { openSports, type SportsView } from "./sheets";
 import type { StripBucket } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useTeamPicture } from "../ui/team-pictures";
@@ -98,6 +98,7 @@ export function Scorebug({
   onAsk,
   wide,
   onOpened,
+  back,
   grouped,
   finalsOpen,
   pollOnScreen,
@@ -108,6 +109,8 @@ export function Scorebug({
   onAsk: () => void;
   wide?: boolean;
   onOpened?: () => void;
+  /** The sheet it was tapped in (the series sheet): the game's sheet goes back to it (docs/PLAN-sports-polish.md step 3). */
+  back?: SportsView;
   grouped?: boolean;
   finalsOpen?: boolean;
   pollOnScreen?: boolean;
@@ -320,7 +323,7 @@ export function Scorebug({
       type="button"
       ref={ref as React.Ref<HTMLButtonElement>}
       {...data}
-      onClick={() => (onOpened?.(), openSports({ kind: "game", league: g.league, team: team.id, game: g.id }))}
+      onClick={() => (onOpened?.(), openSports({ kind: "game", league: g.league, team: team.id, game: g.id, ...(back ? { back } : {}) }))}
       className={className}
     >
       {body}

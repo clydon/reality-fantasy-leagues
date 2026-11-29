@@ -39,6 +39,8 @@ export type StartTarget = {
   /** C4 (solo): open straight on one of the gallery's games (its base's id), with this many computer players in it. */
   base?: string | null;
   bots?: number | null;
+  /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
+  back?: (() => void) | null;
 };
 
 type Store = { target: StartTarget | null; n: number };
@@ -122,7 +124,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null }}
+      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null }}
     />
   );
 }

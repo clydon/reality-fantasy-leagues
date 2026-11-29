@@ -24,7 +24,7 @@ import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
 // The installed app's floor (components/phone-back.tsx) stays under the page: a sheet opening while "Press back again
 // to exit" is up puts the page back above the floor first. scripts/dev-test/check-sheet-back.js checks it in a browser.
 
-type Open = { id: string; close: () => void; leaving: boolean; put: boolean };
+type Open = { id: string; close: () => void; leaving: boolean; put: boolean; reput?: boolean };
 
 /** Open sheets, oldest first. */
 const stack: Open[] = [];
@@ -276,10 +276,15 @@ export function leaveThroughSheets(): number {
 }
 
 /** A sheet's entry while it's open; a back closes it through `close`. */
-export function useSheetHistory(open: boolean, close: () => void) {
+export function useSheetHistory(open: boolean, close: () => void, back?: () => void) {
   const closeRef = useRef(close);
+  // `back`: the sheet's own back arrow (a step inside it, or the sheet it came from). The phone's back does what the arrow does
+  // (docs/PLAN-sports-polish.md step 3; BACKLOG 282, 285): one back, one level. A sheet still up after it (a step back inside
+  // it) puts its entry back, so the next back works the same way; one that went (back to the sheet it came from) is gone.
+  const backRef = useRef(back);
   useEffect(() => {
     closeRef.current = close;
+    backRef.current = back;
   });
   const entry = useRef<Open | null>(null);
   useEffect(() => {
@@ -289,7 +294,19 @@ export function useSheetHistory(open: boolean, close: () => void) {
       // Strict Mode's second run: the entry stays.
       s.leaving = false;
     } else {
-      s = { id: `${LOAD}.${++count}`, close: () => closeRef.current(), leaving: false, put: false };
+      const made: Open = {
+        id: `${LOAD}.${++count}`,
+        close: () => {
+          const step = backRef.current;
+          if (!step) return closeRef.current();
+          // Whether the sheet stays up is known once React has drawn the step: the effect below puts its entry back then.
+          made.reput = true;
+          step();
+        },
+        leaving: false,
+        put: false,
+      };
+      s = made;
       entry.current = s;
       const top = stack.at(-1);
       if (top?.leaving && top.put && pendingPops === 0 && sheetOf(window.history.state) === top.id) {
@@ -305,6 +322,7 @@ export function useSheetHistory(open: boolean, close: () => void) {
     }
     const mine = s;
     return () => {
+      mine.reput = false;
       mine.leaving = true;
       queueMicrotask(() => {
         if (!mine.leaving) return;
@@ -313,4 +331,13 @@ export function useSheetHistory(open: boolean, close: () => void) {
       });
     };
   }, [open]);
+  // A back that stepped inside the sheet (it's still up, drawn after the step): its entry back on the history.
+  useEffect(() => {
+    const s = entry.current;
+    if (!open || !s?.reput || s.leaving || stack.includes(s)) return;
+    s.reput = false;
+    s.put = false;
+    stack.push(s);
+    put(s);
+  });
 }

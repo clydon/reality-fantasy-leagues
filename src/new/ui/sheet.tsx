@@ -55,7 +55,7 @@ export function Sheet({
   const popupRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const swipe = useSheetSwipe({ sheetRef: popupRef, scrimRef, onClose: () => onOpenChange(false) });
-  useSheetHistory(open, () => onOpenChange(false));
+  useSheetHistory(open, () => onOpenChange(false), back?.onClick);
   const head = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const ghosts = useRef<HTMLDivElement>(null);

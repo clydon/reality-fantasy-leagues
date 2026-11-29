@@ -46,6 +46,8 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
           couchId,
           length: target.kind === "team" && target.when.kind === "next" ? "next" : target.kind === "team" && target.when.kind === "season" ? "season" : null,
           ...(target.kind === "team" && target.base ? { base: target.base, bots: target.bots ?? null } : {}),
+          // Its first step goes back to the sheet it came from (a game's), as the phone's back does (docs/PLAN-sports-polish.md step 3).
+          back: onBack ?? null,
         });
       },
       (e: Error) => !gone && setError(e.message)
