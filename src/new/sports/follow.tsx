@@ -14,7 +14,7 @@ import { toast } from "../ui/toast";
 /** Follow / Following, 44 px tall and one width either way (the line beside it never jumps). `label` is what it follows, for the
  *  spoken name ("Follow the NFL"). Following is a quiet raised fill with a check, a state (the check: a filled foreground pill was
  *  the loudest thing on the sheet after the yellow); Follow an outline. */
-export function FollowToggle({ on, onClick, label, disabled, data }: { on: boolean; onClick: () => void; label: string; disabled?: boolean; data?: string }) {
+export function FollowToggle({ on, onClick, label, disabled, data, named }: { on: boolean; onClick: () => void; label: string; disabled?: boolean; data?: string; named?: boolean }) {
   return (
     <button
       type="button"
@@ -26,7 +26,10 @@ export function FollowToggle({ on, onClick, label, disabled, data }: { on: boole
       className={`nd-press inline-flex min-h-11 min-w-[7.5rem] flex-none items-center justify-center gap-1 rounded-full px-3.5 text-[14px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground disabled:opacity-60 ${on ? "bg-secondary text-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {on && <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden />}
+      {/* `named`: says what it follows ("Follow the Cowboys"), where another Follow is on screen (the league's, on a team's
+          schedule: docs/PLAN-sports-polish.md step 4). */}
       {on ? "Following" : "Follow"}
+      {named ? ` ${label}` : ""}
     </button>
   );
 }

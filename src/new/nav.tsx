@@ -98,7 +98,9 @@ export function NavLink({ channel, onClick, ...props }: ComponentProps<typeof Li
         }
         // A replace to the page right behind (the tab you jumped over from, a finished page's way out): back to it, so
         // the history never has a page twice in a row (a dead press of back).
-        const behind = props.replace && !href.includes("?") ? stepsBack((p) => p === href) : null;
+        // The whole address must match: the Schedule tab is never "the page behind" when that was a team's schedule (?team=),
+        // or the tab would open on the team (docs/PLAN-sports-polish.md step 4, BACKLOG 286).
+        const behind = props.replace && !href.includes("?") ? stepsBack((p) => p === href, undefined, true) : null;
         if (behind) {
           replacing = false;
           e.preventDefault();
@@ -141,9 +143,10 @@ type Entries = EventTarget & { currentEntry: { index: number } | null; entries()
  * gone sheet's, a closed pushed page's) and the pages `through` lets by (Home from a show passes over the show's own),
  * stopping at any other. Null when it isn't there. Without the browser's Navigation API: the page before only.
  */
-function stepsBack(match: (path: string) => boolean, through?: (path: string) => boolean): { steps: number; path: string } | null {
+function stepsBack(match: (path: string) => boolean, through?: (path: string) => boolean, whole = false): { steps: number; path: string } | null {
   const nav = (window as unknown as { navigation?: Entries }).navigation;
-  if (!nav?.currentEntry) return previousPath && match(previousPath) ? { steps: 1, path: previousPath } : null;
+  // `whole`: match the entry's path with its query ("/league/x/schedule?team=1" isn't "/league/x/schedule").
+  if (!nav?.currentEntry) return !whole && previousPath && match(previousPath) ? { steps: 1, path: previousPath } : null;
   const entries = nav.entries();
   const here = window.location.pathname;
   // The page's own entry, under the open sheets' (sheet-history.ts).
@@ -151,8 +154,9 @@ function stepsBack(match: (path: string) => boolean, through?: (path: string) =>
   for (let i = page - 1; i >= 0; i--) {
     const url = entries[i]?.url;
     if (!url) return null;
-    const path = new URL(url).pathname;
-    if (match(path)) return { steps: page - i, path };
+    const u = new URL(url);
+    const path = u.pathname;
+    if (match(whole ? path + u.search : path)) return { steps: page - i, path };
     if (path !== here && !through?.(path)) return null;
   }
   return null;

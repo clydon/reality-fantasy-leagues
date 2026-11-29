@@ -131,7 +131,7 @@ export function TeamSchedulePane({ league, team, against, onAll }: { league: str
           <ChevronLeft className="size-4" aria-hidden />
           Every team
         </button>
-        {s && <FollowToggle on={f.on} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />}
+        {s && <FollowToggle on={f.on} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" named />}
       </div>
       {sched.isLoading ? (
         <div aria-busy className="mt-2 flex animate-pulse flex-col gap-3">
@@ -423,6 +423,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         s={s}
         games={games}
         byes={byes.map((b) => ({ label: b.label, from: b.from }))}
+        weeks={daily ? [] : (lnow?.weeks ?? [])}
         daily={daily}
         now={now}
         told={told}
@@ -581,6 +582,8 @@ function Schedule(props: {
   s: TeamSchedule;
   games: Game[];
   byes: { label: string; from: string }[];
+  /** A weekly league's weeks (football's), so each game says its week ("Wk 13"), as a team's site lists its season. */
+  weeks: { label: string; from: string; to: string }[];
   daily: boolean;
   now: number;
   told: boolean;
@@ -642,6 +645,13 @@ function Schedule(props: {
   const before = against ? [] : keys.filter((k) => k < focus);
   const after = against ? keys : keys.filter((k) => k >= focus);
   const series = useMemo(() => seriesPlaces(games), [games]);
+  // Football's week of a game, from the league's calendar ("Week 13" as "Wk 13"; a playoff round by its own name).
+  const weekOf = (g: Game) => {
+    if (!g.at || !props.weeks.length) return null;
+    const d = eastDay(g.at);
+    const w = props.weeks.find((x) => d >= x.from.slice(0, 10) && d <= x.to.slice(0, 10));
+    return w ? w.label.replace(/^Week /, "Wk ") : null;
+  };
   const runs = useMemo(() => (daily ? runsOf(games) : []), [daily, games]);
   const runAt = new Map<string, Run>(runs.map((r) => [r.games[0], r]));
   const earlierCount = before.reduce((n, k) => n + months.get(k)!.filter((x) => x.kind === "game").length, 0);
@@ -702,6 +712,7 @@ function Schedule(props: {
                 })()}
                 <SchedRow
                   g={it.g}
+                  week={weekOf(it.g)}
                   league={league}
                   next={it.g.id === props.nextId}
                   place={against ? null : (series.get(it.g.id) ?? null)}
@@ -827,6 +838,7 @@ function RunLine({ run, now, games, canStart, onStart }: { run: Run; now: number
 /** A schedule row: the scorebug's one-side form (the date, the opponent, the bug's status column), the next game's on a raised panel. */
 function SchedRow({
   g,
+  week = null,
   league,
   next,
   place,
@@ -839,6 +851,8 @@ function SchedRow({
   onOpen,
 }: {
   g: Game;
+  /** Football's week ("Wk 13"): said first, its day and date under it. */
+  week?: string | null;
   league: string;
   next: boolean;
   place: { i: number; n: number } | null;
@@ -890,10 +904,17 @@ function SchedRow({
         onClick={onOpen}
         className={`nd-press relative flex min-h-[60px] items-stretch gap-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${next ? "-mx-2 w-[calc(100%+16px)] rounded-[4px] bg-secondary px-2" : "w-full"}`}
       >
-        <span className="flex w-[50px] flex-none flex-col justify-center gap-0.5">
-          <span className={`text-[13px] font-bold ${g.at && dayOf(g.at) === "Today" ? "text-foreground" : ""}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : weekday(g.at)) : "TBD"}</span>
-          <span className="text-[12px] text-muted-foreground">{g.at ? shortDate(g.at) : ""}</span>
-        </span>
+        {week ? (
+          <span data-sched-week={week} className="flex w-[64px] flex-none flex-col justify-center gap-0.5">
+            <span className="type-caption text-[14px] tracking-[0.03em]">{week}</span>
+            <span className={`text-[12px] ${g.at && dayOf(g.at) === "Today" ? "font-bold text-foreground" : "text-muted-foreground"}`}>{g.at ? `${dayOf(g.at) === "Today" ? "Today" : weekday(g.at)} ${shortDate(g.at)}` : "TBD"}</span>
+          </span>
+        ) : (
+          <span className="flex w-[50px] flex-none flex-col justify-center gap-0.5">
+            <span className={`text-[13px] font-bold ${g.at && dayOf(g.at) === "Today" ? "text-foreground" : ""}`}>{g.at ? (dayOf(g.at) === "Today" ? "Today" : weekday(g.at)) : "TBD"}</span>
+            <span className="text-[12px] text-muted-foreground">{g.at ? shortDate(g.at) : ""}</span>
+          </span>
+        )}
         <span className="relative flex w-[30px] flex-none items-center">
           {later ? <i aria-hidden className="absolute -top-px bottom-1/2 left-[14px] w-px bg-muted-foreground/50" /> : <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />}
         </span>
