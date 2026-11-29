@@ -88,8 +88,8 @@ from the journey: the hint is "Call" beside each empty ring, not a top-line line
 This week's order: your teams' games (the live one leading), the couch's, your games here, More to play (your team's season call
 and a week of Pick'em), the room, Every team. Rivalry and back-or-fade suggestions went (the card is the call and shows who's on
 each side); a one-game call is its card, never a row in Your games here. Story of steps 1-2:
-https://claude.ai/artifact/PRtBd1VnVLNYk7bfsruck8 (two questions in it: two sets of faces a row; the word Call). Waiting on the
-user's look.
+https://claude.ai/artifact/PRtBd1VnVLNYk7bfsruck8 (two questions in it: two sets of faces a row; the word Call). **The user, 2026-11-29: both
+fine** (the fans' nameplates and the callers' faces stay; "Call" stays beside each empty ring).
 
 **2. This week** (a mini design): the page has grown (Your move, Your games here, Play this week's games, Suggested, Your teams,
 the couch's teams, Every team). Lay-of-the-land and busy tests at 390 on game day and midweek; Suggested's undo (287).
