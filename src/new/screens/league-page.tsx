@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, MessageCircle, Settings, TableProperties, Trophy, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, MessageCircle, Settings, Trophy, type LucideIcon } from "lucide-react";
 import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useRoomLatest, useSportsRecordings, useYourTeams, useLaps, useOwnCalls, type WeekGame } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
@@ -20,7 +20,7 @@ import { Avatar } from "../ui/bars";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
 import { SportsLabel } from "../sports/parts";
 import { begun, clockOf, useHideSports, useNow, useShownScores } from "../sports/scores";
-import { LeagueGameRows, LeagueStart, useLeagueGames, useLeagueWeek } from "../sports/sheets";
+import { LeagueGameRows, LeagueStart, openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
@@ -36,9 +36,8 @@ import { LeagueSettingsPage, useLeagueSettings } from "../settings/league-page";
 
 const TABS: Record<LeagueTab, { label: string; icon: LucideIcon }> = {
   week: { label: "This week", icon: CalendarDays },
-  scores: { label: "Scores", icon: ListOrdered },
+  schedule: { label: "Schedule", icon: ListOrdered },
   games: { label: "Games", icon: Trophy },
-  standings: { label: "Standings", icon: TableProperties },
   chat: { label: "Chat", icon: MessageCircle },
 };
 
@@ -190,9 +189,8 @@ export function LeagueTabScreen({ league, tab }: { league: string; tab: LeagueTa
   return (
     <div data-league-tab={tab} key={tab} className="px-4">
       {tab === "week" && <ThisWeek league={league} name={name} now={now} />}
-      {tab === "scores" && <LeagueScores league={league} name={name} lnow={now} loading={loading} />}
+      {tab === "schedule" && <LeagueScores league={league} name={name} lnow={now} loading={loading} />}
       {tab === "games" && <LeagueGames league={league} name={name} lnow={now} />}
-      {tab === "standings" && <LeagueStandings league={league} name={name} lnow={now} />}
       {tab === "chat" && <LeagueChat league={league} name={name} lnow={now} />}
     </div>
   );
@@ -229,30 +227,18 @@ function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame
   return { g, more: next.filter((x) => x !== g).length };
 }
 
-function ThisWeek({ league, name, now: lnow }: { league: string; name: string; now: LeagueNow | null }) {
+/**
+ * A league's game cards, drawn alike on This week and Schedule (docs/PLAN-sport-show.md slices 1-3): each with the call on it (the
+ * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
+ * top line opening the game's sheet. `games`: the cards on the page (their teams are what the calls read their finals from).
+ */
+export function useGameCards(league: string, games: WeekGame[]): (g: WeekGame) => ReactNode {
   const now = useNow();
-  const { teams, solo, meId, ready } = useTableTeams(league);
-  const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
+  const { teams, solo, meId } = useTableTeams(league);
   const couchId = useCurrentCouch(useHome().data)?.id ?? null;
-  const [allCouch, setAllCouch] = useState(false);
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
   const fansOf = (id: string) => (solo ? [] : (teams.find((t) => t.id === id)?.followers ?? []));
-  // Each team's game this week (on now, else its next, else its last), one card a game: yours first, then the couch's.
-  const order = (g: WeekGame) => (begun(g, now) && g.state !== "post" && !g.final ? 0 : !begun(g, now) ? 1 : 2);
-  const cardsOf = (list: Team[], skip: Set<string>) => {
-    const out: WeekGame[] = [];
-    for (const t of list) {
-      const g = weekGameOf(t.id, week.games, now).g;
-      if (g && !skip.has(g.id) && !out.some((x) => x.id === g.id)) out.push(g);
-    }
-    // The live one leads on game day; then what's to come by kickoff; then what's been played.
-    return out.sort((a, b) => order(a) - order(b) || (Date.parse(a.at ?? "") || 0) - (Date.parse(b.at ?? "") || 0));
-  };
-  const yours = cardsOf(mine, new Set());
-  const couchCards = solo ? [] : cardsOf(teams.filter((t) => !mine.includes(t)), new Set(yours.map((g) => g.id)));
-  const onCards = [...yours, ...couchCards];
-  // The calls on them: the couch's one-game Pick'ems (any member's tap), or solo your own calls.
-  const callsQ = useCallGames(solo ? null : couchId, league, [...new Set(onCards.flatMap((g) => g.sides.map((s) => s.id)))]);
+  const callsQ = useCallGames(solo ? null : couchId, league, [...new Set(games.flatMap((g) => g.sides.map((s) => s.id)))]);
   const ownQ = useOwnCalls(league, mine.map((t) => t.id), solo);
   const callOn = useGameCall(couchId, league);
   const ownPick = useOwnPick(league);
@@ -267,7 +253,43 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
     }
     return couchId ? (side: string | null) => callOn({ event: g.id, team: g.sides[1].id, side }) : null;
   };
-  const card = (g: WeekGame) => <GameCard key={g.id} g={g} now={now} meId={meId} call={callOf(g)} fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]} onCall={onCallOf(g)} />;
+  const cardOf = (g: WeekGame) => (
+    <GameCard
+      key={g.id}
+      g={g}
+      now={now}
+      meId={meId}
+      call={callOf(g)}
+      fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]}
+      onCall={onCallOf(g)}
+      onOpen={() => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
+    />
+  );
+  return cardOf;
+}
+
+function ThisWeek({ league, name, now: lnow }: { league: string; name: string; now: LeagueNow | null }) {
+  const now = useNow();
+  const { teams, solo, meId, ready } = useTableTeams(league);
+  const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
+  const couchId = useCurrentCouch(useHome().data)?.id ?? null;
+  const [allCouch, setAllCouch] = useState(false);
+  const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
+  // Each team's game this week (on now, else its next, else its last), one card a game: yours first, then the couch's.
+  const order = (g: WeekGame) => (begun(g, now) && g.state !== "post" && !g.final ? 0 : !begun(g, now) ? 1 : 2);
+  const cardsOf = (list: Team[], skip: Set<string>) => {
+    const out: WeekGame[] = [];
+    for (const t of list) {
+      const g = weekGameOf(t.id, week.games, now).g;
+      if (g && !skip.has(g.id) && !out.some((x) => x.id === g.id)) out.push(g);
+    }
+    // The live one leads on game day; then what's to come by kickoff; then what's been played.
+    return out.sort((a, b) => order(a) - order(b) || (Date.parse(a.at ?? "") || 0) - (Date.parse(b.at ?? "") || 0));
+  };
+  const yours = cardsOf(mine, new Set());
+  const couchCards = solo ? [] : cardsOf(teams.filter((t) => !mine.includes(t)), new Set(yours.map((g) => g.id)));
+  const onCards = [...yours, ...couchCards];
+  const card = useGameCards(league, onCards);
   // C3: your victory lap, when a team of yours just won (where Suggested will hold it: docs/PLAN-sport-show.md slice 5).
   const lapsQ = useLaps(solo ? null : couchId, league, mine.map((t) => t.id));
   const openLap = useOpenLap(lapsQ.data?.open);

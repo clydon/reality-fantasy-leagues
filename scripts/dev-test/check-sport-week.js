@@ -10,7 +10,9 @@
 //             split says 1; riley taps the other side in his own browser: the same game (one league on the event), the split 1-1;
 //             alex taps his side again: taken back; a call on a game that's begun is refused (409)
 //   hidden    with Hide sports scores on, the live card says Started, no score, and Show the score
-// Shots (--out, else the temp folder) at --width: week, week-called, week-hidden.
+//   schedule  (slice 3a) four tabs, This week · Schedule · Games · Chat; an old Scores link lands on Schedule; Your teams shows only the
+//             Eagles' games; a card's top line opens the game's sheet
+// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, week-hidden.
 //
 //   node scripts/dev-test/check-sport-week.js [--width=390] [--out=<dir>] [--keep]
 //
@@ -149,6 +151,29 @@ const check = (ok, what, detail = "") => {
     check(back, "call: alex's same tap takes it back (1-0)");
     const late = await who.alex.call("POST", `/api/sports/call?couch=${fx.couchId}`, { league: FB, event: "93202", team: "9311", side: "9311" });
     check(late.status === 409, `call: a game that's begun is refused (${late.status})`);
+
+    // schedule (slice 3a): four tabs; an old Scores link lands on Schedule; the chips; a card's top line opens its sheet
+    const tabs = await p.locator("nav[aria-label] a, [data-league-tabs] a").evaluateAll((els) => els.map((e) => (e.textContent || "").trim()).filter(Boolean));
+    check(["This week", "Schedule", "Games", "Chat"].every((t) => tabs.some((x) => x.includes(t))) && !tabs.some((x) => /Scores|Standings/.test(x)), `schedule: the tabs are This week · Schedule · Games · Chat (${tabs.join(", ")})`);
+    await p.goto(`${BASE}/league/${FB}/scores`, { waitUntil: "load" });
+    await p.waitForURL(/\/schedule/, { timeout: 15000 }).catch(() => {});
+    check(/\/schedule/.test(p.url()), `schedule: an old Scores link lands on Schedule (${p.url().replace(BASE, "")})`);
+    await p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 });
+    const allIds = await p.locator("[data-scores-day] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
+    await p.locator('[data-filter="yours"]').click();
+    await p.waitForTimeout(300);
+    const yourIds = await p.locator("[data-scores-day] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
+    const eagles = new Set(EVENTS.filter((e) => e.home === "9311" || e.away === "9311").map((e) => e.id));
+    check(yourIds.length > 0 && yourIds.every((id) => eagles.has(id)) && yourIds.length <= allIds.length, `schedule: Your teams shows only the Eagles' games (${yourIds.join(",")} of ${allIds.join(",")})`);
+    await shoot(p, "schedule-yours");
+    await p.locator('[data-filter="all"]').click();
+    // A game to come (a live one seen on its sheet counts as seen: scorebug.tsx noteSeen, and the hidden step below wants it unseen).
+    await p.locator('[data-scores-day] [data-game-card="93203"] [data-card-open]').click();
+    const sheet = await p.locator("[data-game-sheet]").waitFor({ timeout: 15000 }).then(() => true, () => false);
+    check(sheet, "schedule: a card's top line opens the game's sheet");
+    await p.keyboard.press("Escape");
+    await p.goto(url, { waitUntil: "load" });
+    await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
 
     // hidden
     await pool.query("INSERT INTO user_settings (user_id, hide_sports_scores) SELECT id, true FROM \"user\" WHERE username = $1 ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = true", [fixture.username("alex")]);

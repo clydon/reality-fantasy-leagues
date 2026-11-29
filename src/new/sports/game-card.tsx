@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
-import { Check, X as Cross } from "lucide-react";
+import { Check, ChevronRight, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
@@ -29,6 +29,7 @@ export function GameCard({
   call,
   fans,
   onCall,
+  onOpen,
 }: {
   g: WeekGame;
   now: number;
@@ -38,6 +39,8 @@ export function GameCard({
   fans: [Fan[], Fan[]];
   /** Make, change or take back your call (null: take it back); none where no call can be made. */
   onCall: ((side: string | null) => Promise<unknown>) | null;
+  /** Its top line opens the game's sheet (where to watch, the line, Start a game on it; Watch along while it's on). */
+  onOpen?: () => void;
 }) {
   const s = useGameScore(g);
   const begun = g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
@@ -115,7 +118,14 @@ export function GameCard({
 
   return (
     <article data-game-card={g.id} data-card-state={hidden ? "hidden" : live ? "live" : final ? "final" : "pre"} className="relative overflow-hidden rounded-[4px] bg-card px-3 pb-3 pt-2.5">
-      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px] text-muted-foreground">{top}</div>
+      {onOpen ? (
+        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground">
+          {top}
+          <ChevronRight className="size-4 flex-none" aria-hidden />
+        </button>
+      ) : (
+        <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px] text-muted-foreground">{top}</div>
+      )}
       {g.sides.map((x, i) => {
         const lost = final && !hidden && x.winner === false;
         const fansHere = fans[i] ?? [];

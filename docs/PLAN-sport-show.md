@@ -22,6 +22,11 @@ games here, the victory lap (until slice 5's Suggested), Your teams (On now · N
 (the Standings tab's table, until slice 3 gives its rows the team's schedule). The couch table, the rivalry and calls cards and
 Rivalries this season left This week. Checked by `scripts/dev-test/check-sport-week.js` (15 checks; a stand-in league,
 football/zt-week).
+Done: slice 3a (2026-11-29). The tabs are This week · Schedule · Games · Chat (routes.ts LEAGUE_TABS; an old Scores or Standings
+link redirects to Schedule). Schedule is league-scores.tsx: the week or day switcher, chips All · Your teams · Couch's, the games a
+day at a time as game cards (league-page.tsx `useGameCards`, shared with This week; a card's top line opens the game's sheet).
+Left for 3b: one team's schedule (football by week with the bye; a daily sport's month calendar with series bands), the team page
+going, This week's team rows opening it, and the division or conference picker.
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
    record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on

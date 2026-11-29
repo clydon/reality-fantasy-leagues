@@ -1,11 +1,11 @@
 "use client";
 
-// A league's Scores (docs/PLAN-sports-couch.md B1, session 2; the design: docs/design-round/league-scores-spec.md, -first-view.md,
-// -shape.md): the league's own front page, any week (football) or game day (the NBA, NHL, MLB, soccer) of its season, now by
-// default. A sticky switcher under the league's bar, then the couch's games (solo: your teams') and every other game a day at a
-// time, each the shared game row (the hub's scorebug, full width: sports/scorebug.tsx). Kickoff order everywhere, never by state,
-// so where a game sits tells nothing to someone hiding scores. Finals show their score (the sports pages' rule, B1's decision 2);
-// hidden, a game that has begun says Started, its eye asks, and one Show scores shows the chosen week's.
+// A league's Schedule (Casual first Round 1: docs/design-round/casual-r1-spec.md "Schedule"; docs/PLAN-sport-show.md slice 3; it was
+// Scores, docs/PLAN-sports-couch.md B1): the league's By Week (football) or by day (the NBA, NHL, MLB, soccer), now by default. A
+// sticky switcher under the league's bar, filter chips (All · Your teams · Couch's), then the games a day at a time, each the game
+// card (sports/game-card.tsx: a call in a tap before kickoff; its top line opens the game's sheet). Kickoff order everywhere, never
+// by state, so where a game sits tells nothing to someone hiding scores. Finals show their score (the sports pages' rule, B1's
+// decision 2); hidden, a game that has begun says Started with Show the score, and one Show scores shows the chosen week's.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Eye, MessageCircle } from "lucide-react";
@@ -15,10 +15,10 @@ import { paths } from "../routes";
 import { SportsLabel } from "../sports/parts";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { AskSheet, bugStateOf, Scorebug, type Bug, type Fan } from "../sports/scorebug";
+import type { Fan } from "../sports/scorebug";
 import { begun, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
-import { useTableTeams } from "./league-page";
+import { useGameCards, useTableTeams } from "./league-page";
 import type { LeagueNow } from "@/lib/sports/league-now";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -152,30 +152,25 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
   const known = useHideSportsKnown();
   const shownNow = useShownScores();
   const talk = useRoomCounts(league, useCurrentCouch(home)?.id ?? null).data?.counts ?? {};
-  const [asking, setAsking] = useState<WeekGame | null>(null);
   const [showing, setShowing] = useState(false);
+  const [filter, setFilter] = useState<"all" | "yours" | "couch">("all");
 
   const days = week.days.filter((d) => d.day >= step.from && d.day <= step.to);
   const games = days.flatMap((d) => d.games);
   const recorded = new Set((recordings ?? []).map((r) => r.game));
   const played = new Map((mine ?? []).filter((m) => m.league === league).map((m) => [m.event, m]));
   const fansBy = new Map(teams.map((t) => [t.id, t.followers as Fan[]]));
-  const hiddenOf = (g: WeekGame) => recorded.has(g.id) || (hide && !shownNow.has(g.id));
-  const bugOf = (g: WeekGame): Bug => {
-    const p = played.get(g.id) ?? null;
-    const due = !!p && !!home?.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
-    return { g, bucket: bugStateOf(g, hiddenOf(g), now), fans: [fansBy.get(g.sides[0].id) ?? [], fansBy.get(g.sides[1].id) ?? []], played: p, due };
-  };
+  const yoursOf = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => (fansBy.get(s.id) ?? []).some((f) => f.id === meId));
   const ours = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => fansBy.has(s.id));
-  const couch = games.filter(ours);
+  const keep = (g: WeekGame) => (filter === "yours" ? yoursOf(g) : filter === "couch" ? ours(g) : true);
+  const card = useGameCards(league, games);
   // Hidden games that have begun (not ones you're watching as if live: those wait for "I've watched it").
   const hiddenBegun = games.filter((g) => begun(g, now) && !recorded.has(g.id) && hide && !shownNow.has(g.id));
   const label = byDay ? (step.from === today ? "today" : `${weekdayOf(step.from)} ${md(step.from)}`) : step.label;
 
-  // `dated`: a row outside the day headings (the couch's games, in a week) says its day (the check: "2:39 PM" with no day).
-  const row = (g: WeekGame, dated = false) => (
+  const row = (g: WeekGame) => (
     <li key={g.id}>
-      <Scorebug bug={bugOf(g)} meId={meId} now={now} onAsk={() => setAsking(g)} wide grouped={!dated} finalsOpen pollOnScreen />
+      {card(g)}
       {/* The couch's talk about it, a link into its thread (BACKLOG 254 q): a count, never a word, so nothing about the game shows. */}
       {!!talk[g.id] && (
         <NavLink
@@ -226,25 +221,34 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
         </p>
       ) : (
         <>
-          {couch.length > 0 && (
-            <section data-scores-couch={couch.length}>
-              <SportsLabel>{solo ? "Your teams’ games" : "The couch’s games"}</SportsLabel>
-              <ul className="flex flex-col gap-2">{couch.map((g) => row(g, !byDay))}</ul>
-            </section>
-          )}
+          {/* Filters (the user's note: "filterable by team/division/league"): every game, your teams', the couch's. */}
+          <div role="group" aria-label="Which games" data-schedule-filter={filter} className="mt-3 flex gap-2">
+            {(solo ? (["all", "yours"] as const) : (["all", "yours", "couch"] as const)).map((f) => (
+              <button
+                key={f}
+                type="button"
+                data-filter={f}
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+                className={`nd-press h-11 rounded-full px-4 text-[14px] font-semibold ${filter === f ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+              >
+                {f === "all" ? "All" : f === "yours" ? "Your teams" : "Couch’s"}
+              </button>
+            ))}
+          </div>
           {days.map((d) => {
-            const rest = d.games.filter((g) => !ours(g));
-            if (!rest.length) return null;
+            const shown = d.games.filter(keep);
+            if (!shown.length) return null;
             return (
               <section key={d.day} data-scores-day={d.day}>
-                <SportsLabel>{couch.length && byDay ? "Every other game" : dayName(d.day)}</SportsLabel>
-                <ul className="flex flex-col gap-2">{rest.map((g) => row(g))}</ul>
+                <SportsLabel>{dayName(d.day)}</SportsLabel>
+                <ul className="flex flex-col gap-2">{shown.map((g) => row(g))}</ul>
               </section>
             );
           })}
+          {!games.some(keep) && <p data-schedule-none className="mt-4 text-[14px] text-muted-foreground">{filter === "yours" ? "None of your teams play" : "None of the couch’s teams play"} {byDay ? "this day" : "this week"}.</p>}
         </>
       )}
-      <AskSheet g={asking} onClose={() => setAsking(null)} />
       <Sheet open={showing} onOpenChange={setShowing} title={`Show ${byDay ? (step.from === today ? "today's" : `${weekdayOf(step.from)}'s`) : `${step.label}'s`} scores?`} subtitle={`${hiddenBegun.length} ${hiddenBegun.length === 1 ? "game has" : "games have"} started`}>
         <div data-show-scores-ask className="flex flex-col gap-2.5 pb-1">
           <Btn
