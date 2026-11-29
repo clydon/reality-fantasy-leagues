@@ -112,8 +112,13 @@ export async function couchCalls(viewer: SessionUser, couchId: string, league: s
   return games;
 }
 
-/** Make, change or take back your call, back or fade (starting the call's game on a fan's first call, and joining you to it). */
-export async function pickCall(user: SessionUser, couchId: string, body: Record<string, unknown>, opts: Opts = {}): Promise<CallGame | null> {
+/**
+ * Make, change or take back your call, back or fade (starting the call's game on a fan's first call, and joining you to it).
+ * `anyone` (docs/PLAN-casual-backend.md 3.1; Round 1's game card, docs/PLAN-sport-show.md slice 1): a call from any game card by
+ * anyone on the couch. The first tap starts the couch's one-game Pick'em on that game, a later one joins it, and anyone changes or
+ * takes back theirs until kickoff: no fan's call first, and no call that stands once backed.
+ */
+export async function pickCall(user: SessionUser, couchId: string, body: Record<string, unknown>, opts: Opts & { anyone?: boolean } = {}): Promise<CallGame | null> {
   const league = typeof body.league === "string" ? body.league.toLowerCase() : "";
   const event = typeof body.event === "string" ? body.event : "";
   const team = typeof body.team === "string" ? body.team : "";
@@ -128,8 +133,8 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
   const pair = finals.get(event)?.teams;
   if (!pair) throw new HttpError(404, "That game isn't on their schedule");
   if (side !== null && !pair.includes(side)) throw new HttpError(400, "Pick one of the game's two teams");
-  const mineTeams = (await couchTeams(user.id, couchId)).filter((t) => t.league === league && pair.includes(t.id) && t.followers.some((f) => f.id === user.id));
-  const fan = mineTeams.length > 0;
+  const anyone = opts.anyone === true;
+  const fan = anyone || (await couchTeams(user.id, couchId)).some((t) => t.league === league && pair.includes(t.id) && t.followers.some((f) => f.id === user.id));
 
   const client = await pool.connect();
   let game: CallGame | null = null;
@@ -139,7 +144,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
     if (!game && side === null) return null;
     if (!game) {
       if (!fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");
-      const name = `${(user as { username?: string | null }).username || user.name}'s call`.slice(0, 60);
+      const name = anyone ? "Call it" : `${(user as { username?: string | null }).username || user.name}'s call`.slice(0, 60);
       const started = await startSport(user, couchId, { league, team, games: [event], game: "call", name, tell: false, only: true }, opts);
       const { rows } = await pool.query("SELECT episode, starts_at FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
       const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
@@ -147,7 +152,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
     }
     if (game.begun) throw new HttpError(409, "It's started: calls closed at kickoff");
     const caller = game.picks[0] ?? null;
-    if (caller && caller.userId === user.id && game.picks.length > 1 && side !== caller.side) throw new HttpError(409, "It's been backed: your call stands");
+    if (!anyone && caller && caller.userId === user.id && game.picks.length > 1 && side !== caller.side) throw new HttpError(409, "It's been backed: your call stands");
     if (!caller && !fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");
     const { rows: member } = await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
     if (!member.length) await joinGame(user, couchId, game.leagueId, {});

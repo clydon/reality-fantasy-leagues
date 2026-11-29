@@ -1,0 +1,176 @@
+// Dev-only check of a league's This week as a show (docs/PLAN-sport-show.md slices 1-2; the design docs/design-round/casual-r1-spec.md):
+// the game card and a call in a tap, and This week in the spec's order, on a stand-in league (fake-espn.js, by the x-gys-sports
+// header; the real ESPN is never asked): "football/zt-week", four ZT teams. alex follows the Eagles, riley the Cowboys, jordan the
+// Giants (new-fixture.js's couch). The Eagles are on now at the Jets; next the Cowboys visit the Eagles (in two days); the Giants
+// host the Cowboys in three; last week the Eagles beat the Giants.
+//   order     This week: Your teams (the Eagles' live card first, "On now · 1"), the couch's teams (the Cowboys', the Giants'), then
+//             Every team; nothing wider than the screen
+//   card      a live card shows the score and LIVE; a card to come has a pill a side and the day, time and channel
+//   call      alex taps a pill on a game to come: the couch's one-game Pick'em on it is started (POST /api/sports/call) and the
+//             split says 1; riley taps the other side in his own browser: the same game (one league on the event), the split 1-1;
+//             alex taps his side again: taken back; a call on a game that's begun is refused (409)
+//   hidden    with Hide sports scores on, the live card says Started, no score, and Show the score
+// Shots (--out, else the temp folder) at --width: week, week-called, week-hidden.
+//
+//   node scripts/dev-test/check-sport-week.js [--width=390] [--out=<dir>] [--keep]
+//
+// Needs the dev server (BASE) running this checkout; a local database. Rows: the league's (football/zt-week: its show, seasons,
+// games, events, follows, chat) and the stand-in's cache rows, removed at the start and the end; new-fixture's couch, brought up and
+// taken down. Never run beside another check on new-fixture's couch.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { Pool } = require("pg");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const { open, api: signIn, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+const fakeEspn = require("./fake-espn");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const W = Number(arg("width", "390"));
+const OUT = arg("out", path.join(os.tmpdir(), "check-sport-week"));
+fs.mkdirSync(OUT, { recursive: true });
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-sport-week runs against a local database only");
+
+const FB = "football/zt-week";
+const H = 3600_000;
+const D = 24 * H;
+const now = Date.now();
+const at = (ms) => new Date(Math.round((now + ms) / 60_000) * 60_000).toISOString();
+const roster = (base, positions) => positions.map((p, i) => ({ id: `${base}${i}`, name: `ZT ${p} ${base}${i}`, position: p }));
+const TEAMS = [
+  { id: "9311", name: "ZT Eagles", short: "Eagles", location: "ZT Philadelphia", abbreviation: "ZPHI", league: FB, color: "004c54", roster: roster("93110", ["QB", "WR", "RB"]) },
+  { id: "9312", name: "ZT Cowboys", short: "Cowboys", location: "ZT Dallas", abbreviation: "ZDAL", league: FB, color: "041e42", roster: roster("93120", ["QB", "WR", "RB"]) },
+  { id: "9313", name: "ZT Giants", short: "Giants", location: "ZT New York", abbreviation: "ZNYG", league: FB, color: "0b2265", roster: roster("93130", ["QB", "WR", "RB"]) },
+  { id: "9314", name: "ZT Jets", short: "Jets", location: "ZT New Jersey", abbreviation: "ZNYJ", league: FB, color: "125740", roster: roster("93140", ["QB", "WR", "RB"]) },
+];
+const EVENTS = [
+  { league: FB, id: "93201", at: at(-7 * D), home: "9311", away: "9313", state: "post", score: [24, 17] },
+  { league: FB, id: "93202", at: at(-1 * H), home: "9314", away: "9311", state: "in", score: [10, 14], records: ["5-5", "7-3"], network: "FOX", clock: { period: 3, display: "6:41", detail: "6:41 - 3rd", possession: "9311", down: "2nd & 7" } },
+  { league: FB, id: "93203", at: at(2 * D), home: "9311", away: "9312", state: "pre", records: ["7-3", "6-4"], network: "CBS", odds: { details: "ZPHI -3.5", overUnder: 44.5, spread: -3.5 } },
+  { league: FB, id: "93204", at: at(3 * D), home: "9313", away: "9312", state: "pre", network: "NBC" },
+  { league: FB, id: "93205", at: at(9 * D), home: "9312", away: "9314", state: "pre" },
+];
+function calendar() {
+  const day = (ms) => `${new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T08:00Z`;
+  const w = now - 3 * D;
+  const weeks = Array.from({ length: 18 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, from: day(w + (i - 11) * 7 * D), to: day(w + (i - 10) * 7 * D) }));
+  return { [FB]: { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] } };
+}
+
+async function cleanup(pool) {
+  const { rows: shows } = await pool.query("SELECT id, slug FROM shows WHERE sports_league LIKE $1", [`%:${FB}`]);
+  if (shows.length) {
+    await pool.query("DELETE FROM leagues WHERE state->'settings'->>'showId' = ANY($1::text[])", [shows.map((s) => s.slug)]);
+    await pool.query("DELETE FROM season_events WHERE league = $1", [FB]);
+    await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
+  }
+  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [FB]);
+  for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [FB]).catch(() => {});
+  await pool.query("DELETE FROM chat_messages WHERE sports_league = $1", [FB]);
+  await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  await pool.query("UPDATE user_settings SET hide_sports_scores = false WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt_nd_%')");
+}
+
+let failed = 0;
+const check = (ok, what, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail ? `  (${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 300)})` : ""}`);
+  if (!ok) failed++;
+};
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  await cleanup(pool);
+  const fx = await fixture.up(pool);
+  const espn = await fakeEspn.start({ teams: TEAMS, leagues: [{ league: FB, name: "ZT Week Football", short: "ZTWF" }], events: EVENTS, calendars: calendar() });
+  const headers = { "x-gys-sports": espn.url };
+  const { pool: appPool } = jiti("../../src/lib/server/db.ts");
+  const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");
+  await leagueShow(appPool, "espn", FB, "", null, { name: "ZT Week Football", short: "ZTWF" });
+  const browsers = [];
+  try {
+    const who = {};
+    for (const [name, team] of [["alex", "9311"], ["riley", "9312"], ["jordan", "9313"]]) {
+      who[name] = await signIn({ user: fixture.username(name), pass: fixture.PASSWORD, headers });
+      const f = await who[name].call("POST", "/api/sports/follow", { league: FB, team, follow: true });
+      if (f.status !== 200) throw new Error(`${name} couldn't follow ${team}: ${f.status}`);
+    }
+    const url = `${BASE}/league/${FB}/week`;
+    const shoot = (p, name) => p.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: true });
+    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers });
+    browsers.push(b);
+    const p = b.page;
+    await p.goto(url, { waitUntil: "load" });
+    await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+
+    // order
+    const sections = await p.locator("[data-your-teams], [data-couch-teams], [data-every-team]").evaluateAll((els) => els.map((e) => Object.keys(e.dataset)[0]));
+    check(sections.join(",") === "yourTeams,couchTeams,everyTeam", `order: Your teams, the couch's teams, Every team (${sections.join(",")})`);
+    const yourFirst = await p.locator("[data-your-teams] [data-game-card]").first().getAttribute("data-game-card");
+    check(yourFirst === "93202", `order: the Eagles' live game leads Your teams (${yourFirst})`);
+    check((await p.getByText("On now · 1").count()) === 1, "order: On now · 1 heads Your teams");
+    const couchIds = await p.locator("[data-couch-teams] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
+    check(couchIds.includes("93203") && couchIds.includes("93204"), `order: the couch's teams' games (${couchIds.join(",")})`);
+    // card
+    check((await p.locator('[data-game-card="93202"][data-card-state="live"] [data-card-score]').count()) === 2, "card: the live game shows both scores");
+    check((await p.locator('[data-game-card="93203"] [data-card-pill]').count()) === 2, "card: a game to come has a pill a side");
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(over <= 0, "order: nothing wider than the screen", `${over} px`);
+    await shoot(p, "week");
+
+    // call
+    await p.locator('[data-game-card="93203"] [data-card-pill="Eagles"]').click();
+    const split1 = await p.locator('[data-game-card="93203"] [data-card-split="0-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    check(split1, "call: alex's tap is his call, the split 0-1 (Cowboys 0, Eagles 1)");
+    const r = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers });
+    browsers.push(r);
+    await r.page.goto(url, { waitUntil: "load" });
+    await r.page.locator('[data-game-card="93203"] [data-card-pill="Cowboys"]').click({ timeout: 30000 });
+    const split2 = await r.page.locator('[data-game-card="93203"] [data-card-split="1-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    check(split2, "call: riley's tap joins the same game, the split 1-1");
+    // The card shows a tap at once; the server's answer follows (read until it's in, 10 s at most).
+    let callGames = [];
+    for (let i = 0; i < 20; i++) {
+      const calls = await who.alex.call("GET", `/api/sports/calls?couch=${fx.couchId}&league=${encodeURIComponent(FB)}&teams=9311,9312`);
+      callGames = (calls.body.games ?? []).filter((g) => g.event === "93203" && g.kind === "call");
+      if (callGames[0]?.picks.length === 2) break;
+      await new Promise((res) => setTimeout(res, 500));
+    }
+    check(callGames.length === 1 && callGames[0].picks.length === 2, `call: one game on the event, two picks (${callGames.length} games)`, JSON.stringify(callGames.map((g) => g.picks)));
+    await p.reload({ waitUntil: "load" });
+    await p.locator('[data-game-card="93203"] [data-card-split="1-1"]').waitFor({ timeout: 20000 }).catch(() => {});
+    await shoot(p, "week-called");
+    await p.locator('[data-game-card="93203"] [data-card-pill="Eagles"]').click();
+    const back = await p.locator('[data-game-card="93203"] [data-card-split="1-0"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    check(back, "call: alex's same tap takes it back (1-0)");
+    const late = await who.alex.call("POST", `/api/sports/call?couch=${fx.couchId}`, { league: FB, event: "93202", team: "9311", side: "9311" });
+    check(late.status === 409, `call: a game that's begun is refused (${late.status})`);
+
+    // hidden
+    await pool.query("INSERT INTO user_settings (user_id, hide_sports_scores) SELECT id, true FROM \"user\" WHERE username = $1 ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = true", [fixture.username("alex")]);
+    await p.reload({ waitUntil: "load" });
+    const hid = await p.locator('[data-game-card="93202"][data-card-state="hidden"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(hid && (await p.locator('[data-game-card="93202"] [data-card-score]').count()) === 0, "hidden: the live card says Started, no score");
+    check((await p.locator('[data-game-card="93202"] [data-show-score]').count()) === 1, "hidden: Show the score on the card");
+    await shoot(p, "week-hidden");
+    check(b.errors.length === 0 && r.errors.length === 0, `no page errors${[...b.errors, ...r.errors].length ? `: ${[...b.errors, ...r.errors].slice(0, 3).join(" | ")}` : ""}`);
+  } finally {
+    for (const x of browsers) await x.close().catch(() => {});
+    await espn.close();
+    await appPool.end?.().catch(() => {});
+    if (!args.includes("--keep")) {
+      await cleanup(pool);
+      await fixture.down(pool);
+    }
+    await pool.end();
+  }
+  console.log(`${failed ? `${failed} failed` : "all passed"} · shots in ${OUT}`);
+  process.exitCode = failed ? 1 : 0;
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

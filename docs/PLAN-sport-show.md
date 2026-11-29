@@ -1,0 +1,57 @@
+# Plan: a sport is a show, built (Casual first, Round 1)
+
+The user, 2026-11-29: "Let's do the views first then reddit." The design is Round 1, approved: approach B (motion, 2026-11-27), the
+open questions answered "yes to all" on 2026-11-29 (decisions.md: a tap on a side starts the couch's one-game Pick'em; four tabs).
+Branch `casual-backend`, after the sports live view (PLAN-live-view.md slices 1-2); Reddit (its slices 3-4) comes after this.
+
+## Read first
+
+- The design: docs/design-round/casual-r1-spec.md (the screens, the drill tree's verdicts, the build steps), casual-r1-first-view.md,
+  -shape.md, -check.md; the mock .impeccable/mocks/casual-r1/ (B), story https://claude.ai/artifact/BDYDrDs5Y4BG8EgDsfFxj9.
+- The backend steps it needs: docs/PLAN-casual-backend.md 1.4 (chances), 1.6 (TBD times), 1.8 (the couch's split), 3.1 (a call
+  from any game card), 3.3 (the rest of a week), 3.4 (lengths as data), 3.6 (suggestions).
+- Today's screens: src/new/screens/league-page.tsx (This week), league-scores.tsx, league-standings.tsx, league-games.tsx,
+  league-chat.tsx, team-page.tsx; src/new/sports/ (the scorebug, the game's sheet in team.tsx, the calls and rivalries).
+
+## Slices (each its own commit; tsc, eslint and the focused checks per slice)
+
+Done: slices 1 and 2 (2026-11-29, one commit). The card: `src/new/sports/game-card.tsx` (GameCard; the pill fills by a scale from
+the tap, transform and opacity only). The call: `POST /api/sports/call` (calls.ts pickCall's `anyone`: no fan's call first, no call
+that stands once backed; named "Call it"), `useGameCall`; solo, `useOwnPick`. This week (league-page.tsx ThisWeek): Your move, Your
+games here, the victory lap (until slice 5's Suggested), Your teams (On now · N), the couch's teams (folded after three), Every team
+(the Standings tab's table, until slice 3 gives its rows the team's schedule). The couch table, the rivalry and calls cards and
+Rivalries this season left This week. Checked by `scripts/dev-test/check-sport-week.js` (15 checks; a stand-in league,
+football/zt-week).
+
+1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
+   record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on
+   a pill is your call: the first on the couch starts the couch's one-game Pick'em on that game and answers it, a later one joins
+   it, your side again takes it back (backend 3.1, `POST /api/sports/call`); solo, your own call. After a call the pills carry the
+   couch's split (backend 1.8). Live: score, period, clock, down; pills locked. Final: the winner bold, your call ✓ or ✗. Hidden
+   scores: Started 3:00 PM with an eye; calls stay. Check: check-game-call.js (two members tap, one game; take-back; solo; the lock
+   at kickoff).
+2. **This week, in the spec's order.** Your move (the strip's plate; a call due is the card itself); Your games here (three
+   descriptors, where you stand, shortest first, folded after three); Your teams' cards (the live one leading on game day); the
+   couch's teams' cards with each fan's nameplate (folded after three); Every team, standings-style in the league's groups with a
+   Division · Conference switch and the couch's nameplates, a row opening that team's schedule. Nobody following: the ask above the
+   list, Follow on each row. Solo: no couch parts.
+3. **Schedule, replacing Scores and Standings; no team pages.** The league's by week (football) or day (daily sports), filter
+   chips All · Your teams · Couch's and a division or conference picker; one team's (a team row, the picker): its head (record,
+   Follow, its fans), football's season by week, a daily sport's month calendar (Sunday to Saturday) with each series a band, the
+   month's list under it. The tabs become This week · Schedule · Games · Chat; the team route opens the filtered schedule.
+4. **The game sheet, the series sheet, lengths shortest first.** A game's sheet: the card large, where to watch, the line, Start a
+   game on its lengths shortest first (backend 3.4's ladder: one game, the series, the day or week, the rest of a week (3.3), a
+   month, the playoffs, the season last and plain); the series sheet (its games, Start a game on this series). The live game's
+   sheet keeps Watch along (PLAN-live-view.md).
+5. **Suggested and the small adds.** At most two suggestions, dismissible, fitting this week (backend 3.6: rivalries, a fan's call,
+   a day of several games, the season call), replacing C1-C4's built-in cards; ESPN's chance as the underline (1.4); TBD times (1.6);
+   the season series, standing in words, the bye. The Games tab repainted (three descriptors, shortest first).
+6. **The story**: real renders at 390 of the spec's situations (game day, midweek, scores hidden, solo, nobody following), the
+   Schedule (NFL by week, MLB's calendar with a series), the sheets; before and after. Published as an Artifact; then pause.
+
+## Noticed, not fixed
+
+- check-sports-couch.js's This week checks (the couch table, a rivalry card, the calls card) describe the page before slice 2; they
+  move with slice 3's tabs (Scores and Standings go too).
+- The couch's split shows on both pills and in the bar under them: the spec draws both; worth a look in the story.
+- The stand-in leagues have no standings (fake-espn's `standings` option), so Every team says ESPN has none in the checks.

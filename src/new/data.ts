@@ -2576,6 +2576,28 @@ export function useCallPick(couchId: string | null, league: string) {
   );
 }
 
+/** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap
+ *  starts the couch's one-game Pick'em on the game, a later one joins it; side null takes yours back. The calls read put in place. */
+export function useGameCall(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useCallback(
+    async (body: { event: string; team: string; side: string | null }) => {
+      const r = await post<{ game: import("@/lib/sports/fan-call").CallGame | null }>(`/api/sports/call?couch=${couchId}`, { league, ...body });
+      client.setQueriesData<{ games: import("@/lib/sports/fan-call").CallGame[] }>({ queryKey: ["new-design", "calls", couchId, league] }, (old) => {
+        if (!old) return old;
+        const prev = old.games.find((g) => g.event === body.event && g.kind === "call");
+        const rest = old.games.filter((g) => !(g.event === body.event && g.kind === "call"));
+        return { games: r.game ? [...rest, { ...r.game, winner: prev?.winner ?? r.game.winner, teams: prev?.teams ?? r.game.teams }] : rest };
+      });
+      void client.invalidateQueries({ queryKey: ["new-design", "calls", couchId, league] });
+      void client.invalidateQueries({ queryKey: HOME_KEY });
+      void client.invalidateQueries({ queryKey: ["new-design", "my-sports-games"] });
+      return r.game;
+    },
+    [client, couchId, league]
+  );
+}
+
 /** C4 (solo): your own calls on some teams this season, your season calls, and the teams' regular seasons. */
 export type OwnRead = import("@/lib/server/sports/own").OwnRead;
 export function useOwnCalls(league: string, teams: string[], enabled = true) {

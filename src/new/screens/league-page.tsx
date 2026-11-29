@@ -2,34 +2,34 @@
 
 // A league's page (docs/PLAN-sports-couch.md B1; the design: docs/design-round/league-page-spec.md, -first-view.md, -shape.md): its
 // own page, reached from the league's card in Your shows and search's league row, with its tabs under a bar of its own. This week
-// is the couch in the league this week, in the first-view order PFD set: your due move (the one yellow), this week's rivalry, the
-// couch's teams ranked by record; then rivalries this season, your games, and the rest of the league one row into Scores. Scores,
+// is a sport as a show (Casual first Round 1: docs/design-round/casual-r1-spec.md; docs/PLAN-sport-show.md slice 2), in the spec's
+// order: your move (the one yellow), your games here, Suggested (the victory lap until slice 5), your teams' game cards (the live one
+// leading), the couch's teams' (folded after three), and every team. A card's pill is a call in a tap (sports/game-card.tsx). Scores,
 // Games, Standings and Chat are their own files (league-scores.tsx, league-games.tsx, league-standings.tsx, league-chat.tsx).
 //
-// Every result on it (a record, a form tick, a score, a rivalry's winner, the table's order) goes through Hide sports scores: with it
-// on, none shows, the table is ordered yours first then by fans, and Show records shows them all for the visit (showScore).
+// Every result on it (a record, a score, the table) goes through Hide sports scores: a card says Started with Show the score, and the
+// table holds itself until shown (league-standings.tsx).
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Eye, ListOrdered, MessageCircle, Settings, TableProperties, Trophy, type LucideIcon } from "lucide-react";
-import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useLeagueArt, useLeagueTeams, useRivalryGames, useRoomBadge, useRoomLatest, useSportsRecordings, useWatching, useYourTeams, useLaps, useOwnCalls, type Watching, type WeekGame } from "../data";
+import { usePathname } from "next/navigation";
+import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, MessageCircle, Settings, TableProperties, Trophy, type LucideIcon } from "lucide-react";
+import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useRoomLatest, useSportsRecordings, useYourTeams, useLaps, useOwnCalls, type WeekGame } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
-import { Avatar, Faces } from "../ui/bars";
+import { Avatar } from "../ui/bars";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
-import { SportsLabel, TeamMark } from "../sports/parts";
-import { begun, clockOf, dayOf, showScore, useGameScore, useHideSports, useNow, useShownScores } from "../sports/scores";
-import { LeagueGameRows, LeagueStart, openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
-import { pairRecord, rankTeams, recordWords, rivalriesOf, rivalryRecords, type Fan, type Rivalry, type TeamForm } from "@/lib/sports/couch-table";
-import { RivalryCard } from "../sports/rivalry";
-import { CallsCard, callEntries, matchOfWeek, useCallGames, type CallMatch } from "../sports/fan-call";
+import { SportsLabel } from "../sports/parts";
+import { begun, clockOf, useHideSports, useNow, useShownScores } from "../sports/scores";
+import { LeagueGameRows, LeagueStart, useLeagueGames, useLeagueWeek } from "../sports/sheets";
+import type { Fan } from "@/lib/sports/couch-table";
+import { useCallGames } from "../sports/fan-call";
+import { GameCard, type CardCall } from "../sports/game-card";
 import { LapCard, useOpenLap } from "../sports/lap";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { LeagueScores } from "./league-scores";
 import { LeagueGames } from "./league-games";
 import { LeagueStandings } from "./league-standings";
 import { LeagueChat } from "./league-chat";
-import { teamKeyOf } from "@/lib/sports/team-badge";
 import { artInUse } from "@/lib/sports/league-art";
 import { ShowArt } from "../ui/show-bar";
 import { LeagueSettingsPage, useLeagueSettings } from "../settings/league-page";
@@ -232,142 +232,88 @@ function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame
 function ThisWeek({ league, name, now: lnow }: { league: string; name: string; now: LeagueNow | null }) {
   const now = useNow();
   const { teams, solo, meId, ready } = useTableTeams(league);
-  const formsQ = useLeagueTeams(
-    league,
-    teams.map((t) => t.id),
-    ready
-  );
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
-  const hide = useHideSports();
-  const shown = useShownScores();
-  const forms = useMemo(() => new Map((formsQ.data?.teams ?? []).map((f) => [f.id, f])), [formsQ.data]);
-  const results = [...forms.values()].flatMap((f) => [...f.form.map((x) => x.id), ...f.meetings.filter((m) => m.final).map((m) => m.id)]);
-  const weekBegun = week.games.filter((g) => begun(g, now));
-  // Hidden until every result on the page is shown (Show records shows them all at once).
-  const hidden = hide && [...results, ...weekBegun.map((g) => g.id)].some((id) => !shown.has(id));
-  const rivalries = rivalriesOf(teams, forms, meId);
-  const inWeek = new Set(week.games.map((g) => g.id));
-  const thisWeek = rivalries.filter((r) => inWeek.has(r.id));
-  const live = thisWeek.find((r) => {
-    const g = week.games.find((x) => x.id === r.id);
-    return g && begun(g, now) && g.state !== "post" && !g.final;
-  });
-  // C1: a card for each of this week's rivalries, two at most (the rest in Rivalries this season): on now, then the next to come,
-  // then the last played (its result is the story: a final mustn't vanish because another rivalry is still to come).
-  const upcoming = thisWeek.filter((r) => r !== live && (!r.at || Date.parse(r.at) > now));
-  const played = thisWeek.filter((r) => r !== live && !upcoming.includes(r)).reverse();
-  const shownRivalries = [...(live ? [live] : []), ...upcoming, ...played].slice(0, 2);
   const couchId = useCurrentCouch(useHome().data)?.id ?? null;
-  const yellowTaken = useLeagueGames(league).moves.length > 0;
-  const call = useSearchParams().get("call");
-  // C2: this week's calls (a couch team's game that isn't a rivalry), under the rivalries. Yours may take the page's one yellow
-  // when neither the move strip nor a rivalry you're a fan in (with your call still to make) holds it.
-  const callsQ = useCallGames(solo ? null : couchId, league, teams.map((t) => t.id));
-  // C4: solo, your own calls on your teams (no couch: nobody backs them).
-  const ownQ = useOwnCalls(league, teams.filter((t) => t.followers.some((f) => f.id === meId)).map((t) => t.id), solo);
-  const callsRead = solo ? ownQ : callsQ;
-  const callGames = (solo ? ownQ.data?.calls : callsQ.data?.games) ?? [];
-  const watching = useWatching(solo ? null : couchId, league).data?.watching ?? [];
-  const rivalryPicks = useRivalryGames(solo ? null : couchId, league).data?.games ?? [];
-  const rivalryYellow = shownRivalries.some((r) => r.fans.some((f) => f.id === meId) && !(r.at && Date.parse(r.at) <= now) && !rivalryPicks.find((g) => g.event === r.id)?.picks.some((x) => x.userId === meId && x.side));
-  const entries = callEntries({
-    matches: week.games.map(matchOfWeek).filter((m): m is CallMatch => !!m),
-    teams,
-    calls: callGames,
-    meId,
-    rivalryIds: new Set(thisWeek.map((r) => r.id)),
-    now,
-  });
-  // Solo (C4), once called: what you called ("You called Lions, above").
-  const sideShort = (e: (typeof entries)[number], id: string) => (e.m.home.id === id ? e.m.home.short : e.m.away.short);
-  const callAbove = new Map(entries.map((e) => [e.m.id, solo && e.call ? `You called ${sideShort(e, e.call.side)}, above` : `${e.call ? (e.call.userId === meId ? "Your" : `${e.fan.name}’s`) : "Your"} call, above`]));
-  // C3: your victory lap, when a team of yours just won (the newest unanswered; nothing while its result is hidden from you).
-  const lapsQ = useLaps(solo ? null : couchId, league, teams.filter((t) => t.followers.some((f) => f.id === meId)).map((t) => t.id));
-  const openLap = useOpenLap(lapsQ.data?.open);
-  const rest = week.games.filter((g) => !g.sides.some((s) => teams.some((t) => t.id === s.id)));
-  const showAll = () => {
-    for (const id of results) showScore(id);
-    for (const g of weekBegun) showScore(g.id, league);
+  const [allCouch, setAllCouch] = useState(false);
+  const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
+  const fansOf = (id: string) => (solo ? [] : (teams.find((t) => t.id === id)?.followers ?? []));
+  // Each team's game this week (on now, else its next, else its last), one card a game: yours first, then the couch's.
+  const order = (g: WeekGame) => (begun(g, now) && g.state !== "post" && !g.final ? 0 : !begun(g, now) ? 1 : 2);
+  const cardsOf = (list: Team[], skip: Set<string>) => {
+    const out: WeekGame[] = [];
+    for (const t of list) {
+      const g = weekGameOf(t.id, week.games, now).g;
+      if (g && !skip.has(g.id) && !out.some((x) => x.id === g.id)) out.push(g);
+    }
+    // The live one leads on game day; then what's to come by kickoff; then what's been played.
+    return out.sort((a, b) => order(a) - order(b) || (Date.parse(a.at ?? "") || 0) - (Date.parse(b.at ?? "") || 0));
   };
+  const yours = cardsOf(mine, new Set());
+  const couchCards = solo ? [] : cardsOf(teams.filter((t) => !mine.includes(t)), new Set(yours.map((g) => g.id)));
+  const onCards = [...yours, ...couchCards];
+  // The calls on them: the couch's one-game Pick'ems (any member's tap), or solo your own calls.
+  const callsQ = useCallGames(solo ? null : couchId, league, [...new Set(onCards.flatMap((g) => g.sides.map((s) => s.id)))]);
+  const ownQ = useOwnCalls(league, mine.map((t) => t.id), solo);
+  const callOn = useGameCall(couchId, league);
+  const ownPick = useOwnPick(league);
+  const callOf = (g: WeekGame): CardCall | null => {
+    const c = solo ? ownQ.data?.calls.find((x) => x.event === g.id) : callsQ.data?.games.find((x) => x.event === g.id && x.kind === "call");
+    return c ? { picks: c.picks, winner: c.winner } : null;
+  };
+  const onCallOf = (g: WeekGame) => {
+    if (solo) {
+      const team = g.sides.find((s) => mine.some((t) => t.id === s.id))?.id;
+      return team ? (side: string | null) => ownPick({ team, event: g.id, side }) : null;
+    }
+    return couchId ? (side: string | null) => callOn({ event: g.id, team: g.sides[1].id, side }) : null;
+  };
+  const card = (g: WeekGame) => <GameCard key={g.id} g={g} now={now} meId={meId} call={callOf(g)} fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]} onCall={onCallOf(g)} />;
+  // C3: your victory lap, when a team of yours just won (where Suggested will hold it: docs/PLAN-sport-show.md slice 5).
+  const lapsQ = useLaps(solo ? null : couchId, league, mine.map((t) => t.id));
+  const openLap = useOpenLap(lapsQ.data?.open);
+  const loading = !ready || week.loading;
+  const live = onCards.filter((g) => order(g) === 0).length;
+  const shownCouch = allCouch ? couchCards : couchCards.slice(0, 3);
   return (
     <div data-this-week>
       <MoveStrip league={league} />
+      <YourGamesHere league={league} name={name} lnow={lnow} />
       {!solo && couchId && (
         <LapCard lap={openLap} laps={lapsQ.data?.laps ?? []} league={league} couchId={couchId} meId={meId} gifs={!!lapsQ.data?.gifs} fansOf={(id) => teams.find((t) => t.id === id)?.followers ?? []} />
       )}
-      {shownRivalries.map((r, i) => (
-        <RivalryCard
-          key={r.id}
-          r={r}
-          g={week.games.find((x) => x.id === r.id) ?? null}
-          teams={teams}
-          forms={forms}
-          hidden={hidden}
-          league={league}
-          meId={meId}
-          couchId={solo ? null : couchId}
-          // One yellow a page: the move strip's, else the first card you're a fan in (its call).
-          yellowTaken={yellowTaken || shownRivalries.slice(0, i).some((x) => x.fans.some((f) => f.id === meId))}
-          record={{ ...pairRecord(rivalries, r.fans[0], r.fans[1]), since: null }}
-          openCall={call === r.id}
-          heading={i ? "Also this week" : undefined}
-        />
-      ))}
-      {(solo || couchId) && (
-        <CallsCard
-          league={league}
-          entries={entries}
-          calls={callGames}
-          loading={callsRead.isLoading}
-          failed={callsRead.isError}
-          retry={() => void callsRead.refetch()}
-          hidden={hidden}
-          meId={meId}
-          couchId={solo ? null : couchId}
-          yellowFree={!yellowTaken && !rivalryYellow}
-          watching={watching}
-        />
+      <section data-your-teams={yours.length} className="mt-2">
+        <SportsLabel aside={live ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><i className="size-2 rounded-full bg-live" aria-hidden />On now · {live}</span> : null}>
+          Your teams
+        </SportsLabel>
+        {loading && !yours.length ? (
+          <div aria-busy className="h-[150px] animate-pulse rounded-[4px] bg-card" />
+        ) : !mine.length ? (
+          // Nobody followed yet: the ask, above the team list whose rows follow.
+          <p data-follow-ask className="rounded-[4px] bg-card px-3.5 py-3 text-[15px] leading-snug">
+            Follow a team: its games come here and on your scores strip. Every team is below.
+          </p>
+        ) : !yours.length ? (
+          <p className="text-[14px] text-muted-foreground">{lnow && !lnow.on ? "The off-season: no games this week." : league.startsWith("football/") ? "A bye this week." : "No games this week."}</p>
+        ) : (
+          <div className="flex flex-col gap-2">{yours.map(card)}</div>
+        )}
+      </section>
+      {couchCards.length > 0 && (
+        <section data-couch-teams={couchCards.length} className="mt-2">
+          <SportsLabel>The couch&rsquo;s teams</SportsLabel>
+          <div className="flex flex-col gap-2">{shownCouch.map(card)}</div>
+          {couchCards.length > shownCouch.length && (
+            <button type="button" data-couch-more onClick={() => setAllCouch(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold">
+              {couchCards.length - shownCouch.length} more of the couch&rsquo;s games <ChevronRight className="size-4" aria-hidden />
+            </button>
+          )}
+        </section>
       )}
-      <CouchTable
-        league={league}
-        name={name}
-        teams={teams}
-        forms={forms}
-        games={week.games}
-        solo={solo}
-        meId={meId}
-        hidden={hidden}
-        loading={!ready || (teams.length > 0 && formsQ.isLoading) || week.loading}
-        failed={formsQ.isError}
-        weekFailed={week.error}
-        retry={() => void (formsQ.isError && formsQ.refetch(), week.error && week.refetch())}
-        rivalryIds={shownRivalries.map((r) => r.id)}
-        callAbove={callAbove}
-        watching={watching}
-        onShow={hide && hidden ? showAll : null}
-        weekly={league.startsWith("football/")}
-        off={!!lnow && !lnow.on}
-        now={now}
-      />
-      <SeasonRivalries rivalries={rivalries.filter((r) => !shownRivalries.some((x) => x.id === r.id))} teams={teams} hidden={hidden} meId={meId} league={league} />
-      <YourGamesHere league={league} name={name} lnow={lnow} />
       <RoomLine league={league} />
-      {rest.length > 0 && (
-        <NavLink
-          href={paths.league(league, "scores")}
-          replace
-          data-league-rest
-          className="nd-press mt-6 flex min-h-[60px] items-center gap-3 border-y border-border py-2 focus-visible:outline-2 focus-visible:outline-foreground"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] font-semibold">The rest of {lnow?.week ?? "this week"}</span>
-            <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">
-              {rest.length} more {rest.length === 1 ? "game" : "games"} in {name} · Scores
-            </span>
-          </span>
-          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-        </NavLink>
-      )}
+      <section data-every-team className="mt-2">
+        <SportsLabel>Every team</SportsLabel>
+        <LeagueStandings league={league} name={name} lnow={lnow} />
+      </section>
     </div>
   );
 }
@@ -402,245 +348,6 @@ function MoveStrip({ league }: { league: string }) {
         </span>
       </button>
     </section>
-  );
-}
-
-/** A game's words from one team's side: "Sun 1:00 PM vs Cowboys", "On now · 14–10 at Jets", "W 24–17 vs Cowboys", "Started 1:00 PM". */
-function useSideWords(g: WeekGame | null, team: string): { text: string; live: boolean } {
-  const s = useGameScore(g);
-  if (!g) return { text: "", live: false };
-  const us = g.sides.find((x) => x.id === team);
-  const them = g.sides.find((x) => x.id !== team);
-  const vs = `${us?.home ? "vs" : "at"} ${them?.short ?? ""}`;
-  if (!s.started) return { text: `${g.at ? `${dayOf(g.at)} ${clockOf(g.at)}` : "Time to be set"} ${vs}`, live: false };
-  if (!s.open) return { text: `${s.when} ${vs}`, live: false };
-  const score = us?.score != null && them?.score != null ? `${us.score}–${them.score}` : "";
-  if (g.state === "post" || g.final) {
-    const r = us?.winner ? "W" : them?.winner ? "L" : us?.score != null && us.score === them?.score ? "T" : "";
-    return { text: `${[r, score].filter(Boolean).join(" ")} ${vs}`.trim(), live: false };
-  }
-  return { text: `On now · ${score} ${vs}`.trim(), live: true };
-}
-
-/** The couch's teams ranked by record: standings rows of two lines, yours on the raised row. */
-function CouchTable(p: {
-  league: string;
-  name: string;
-  teams: Team[];
-  forms: Map<string, TeamForm>;
-  games: WeekGame[];
-  solo: boolean;
-  meId: string;
-  hidden: boolean;
-  loading: boolean;
-  failed: boolean;
-  weekFailed: boolean;
-  retry: () => void;
-  /** The rivalries drawn above as cards: their teams' rows say so instead of repeating the game. */
-  rivalryIds: string[];
-  /** C2: the games in This week's calls, and what their rows say instead ("Jordan's call, above"). */
-  callAbove: Map<string, string>;
-  /** Who's watching each game now (C2). */
-  watching: Watching[];
-  onShow: (() => void) | null;
-  weekly: boolean;
-  off: boolean;
-  now: number;
-}) {
-  const { teams, forms, meId, hidden } = p;
-  const ranked = rankTeams(teams, forms, meId, hidden || p.failed);
-  const title = p.solo ? "Your teams" : "The couch’s teams";
-  return (
-    <section data-couch-table={teams.length} className="mt-2">
-      <SportsLabel
-        aside={
-          p.onShow ? (
-            <button type="button" data-show-records onClick={p.onShow} className="nd-press -my-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-[13px] font-semibold text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
-              <Eye className="size-4" aria-hidden /> Show records
-            </button>
-          ) : !hidden && teams.length > 1 ? (
-            <span className="text-[13px] text-muted-foreground">By record</span>
-          ) : null
-        }
-      >
-        {title}
-      </SportsLabel>
-      {p.loading && !teams.length ? (
-        <div aria-busy className="flex animate-pulse flex-col gap-2">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[60px] rounded-[3px] bg-card" />
-          ))}
-        </div>
-      ) : !teams.length ? (
-        <p data-couch-table-empty className="text-[14px] leading-snug text-muted-foreground">
-          {p.solo ? `You don’t follow a team in ${p.name} yet.` : `Nobody on the couch follows a ${p.name} team yet.`}{" "}
-          <NavLink href={paths.league(p.league, "scores")} replace data-find-team className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-            Find a team in this week&rsquo;s games
-          </NavLink>
-        </p>
-      ) : (
-        <ol className="flex flex-col">
-          {ranked.map(({ team, place }) => (
-            <TeamRow
-              key={team.id}
-              t={team}
-              place={teams.length > 1 ? place : null}
-              ranked={teams.length > 1 && ranked.some((x) => x.place != null)}
-              leader={place === 1 && teams.length > 1}
-              form={hidden ? undefined : forms.get(team.id)}
-              week={weekGameOf(team.id, p.games, p.now)}
-              weekFailed={p.weekFailed}
-              rivalry={p.games.some((g) => p.rivalryIds.includes(g.id) && g.sides.some((s) => s.id === team.id))}
-              callAbove={(() => {
-                const g = weekGameOf(team.id, p.games, p.now).g;
-                return g ? (p.callAbove.get(g.id) ?? null) : null;
-              })()}
-              watching={p.watching}
-              solo={p.solo}
-              meId={meId}
-              weekly={p.weekly}
-              off={p.off}
-              league={p.league}
-            />
-          ))}
-        </ol>
-      )}
-      {(p.failed || p.weekFailed) && teams.length > 0 && (
-        <p data-table-failed className="mt-2 flex items-center gap-2 text-[13px] text-muted-foreground">
-          {p.weekFailed ? "This week’s games didn’t load." : "Records didn’t load."}
-          <button type="button" onClick={p.retry} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px]">
-            Try again
-          </button>
-        </p>
-      )}
-    </section>
-  );
-}
-
-function TeamRow({ t, place, ranked, leader, form, week, weekFailed, rivalry, callAbove, watching, solo, meId, weekly, off, league }: { t: Team; place: number | null; leader: boolean; form: TeamForm | undefined; week: { g: WeekGame | null; more: number }; weekFailed: boolean; ranked: boolean; rivalry: boolean; callAbove: string | null; watching: Watching[]; solo: boolean; meId: string; weekly: boolean; off: boolean; league: string }) {
-  const words = useSideWords(week.g, t.id);
-  const yours = t.followers.some((f) => f.id === meId);
-  const record = form ? recordWords(form) : null;
-  const more = week.more ? ` · +${week.more} more this week` : "";
-  const game = weekFailed ? "" : rivalry ? `Rivalry, above${more}` : callAbove ? `${callAbove}${more}` : week.g ? `${words.text}${more}` : off ? "Off-season" : weekly ? "Bye" : "No games this week";
-  const above = rivalry || !!callAbove;
-  // C2: who's watching its game now (faces after the words, three at most).
-  const watchers = words.live && week.g ? watching.filter((w) => w.game === week.g!.id) : [];
-  const fans = t.followers.map((f) => (f.id === meId ? "you" : f.name));
-  return (
-    <li>
-      <button
-        type="button"
-        data-couch-team={t.id}
-        data-yours={yours || undefined}
-        onClick={() => openSports({ kind: "team", league, team: t.id })}
-        aria-label={[`${place ? `${place}. ` : ""}${t.short}`, record, !solo && fans.length ? `followed by ${fans.join(", ")}` : null, game].filter(Boolean).join(". ")}
-        className={`nd-press grid w-full ${ranked ? "grid-cols-[22px_30px_1fr_auto]" : "grid-cols-[30px_1fr_auto]"} items-center gap-x-2.5 gap-y-1 rounded-[3px] px-2 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${yours && !solo ? "bg-secondary" : "border-b border-border"}`}
-      >
-        {/* The leader's place in bold foreground, never yellow: yellow is yours or now, and the leader may not be yours (the check). */}
-        {ranked && <span className={`type-num text-center text-[15px] ${leader ? "font-bold text-foreground" : "text-muted-foreground"}`}>{place ?? ""}</span>}
-        <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={teamKeyOf(league, t.id)} />
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-[16px] font-bold">{t.short}</span>
-          {!solo && <Faces marks={t.followers.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={20} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
-        </span>
-        <span className="type-num text-right text-[19px] leading-none">{record ?? ""}</span>
-        {ranked && <span />}
-        <span className="col-span-3 flex min-w-0 items-center gap-2">
-          {form && form.form.length > 0 && <FormTicks form={form.form} />}
-          <span className={`flex min-w-0 items-center gap-1.5 text-[13px] ${words.live && !above ? "text-foreground" : "text-muted-foreground"}`}>
-            {words.live && !above && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
-            <span className="truncate">{game}</span>
-            {!above && watchers.length > 0 && <Faces marks={watchers.map((w) => ({ userId: w.userId, name: w.name, you: w.userId === meId }))} size={16} max={3} ground={yours && !solo ? "var(--secondary)" : "var(--background)"} />}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
-/** The last five, oldest first: a tinted W, an outlined L, a half-filled T (the team sheet's form strip, small). */
-function FormTicks({ form }: { form: TeamForm["form"] }) {
-  return (
-    <span className="flex flex-none gap-[3px]" role="img" aria-label={`Last ${form.length}: ${form.map((f) => f.result).join(", ")}`} data-form>
-      {form.map((f) => (
-        <span
-          key={f.id}
-          aria-hidden
-          className={`grid h-[18px] w-[17px] place-items-center rounded-[2px] text-[12px] font-extrabold leading-none outline-1 -outline-offset-1 ${
-            f.result === "W" ? "bg-good text-good-foreground outline-transparent dark:bg-good/15 dark:text-(--nd-good)" : f.result === "T" ? "bg-[linear-gradient(90deg,var(--secondary)_50%,transparent_50%)] text-foreground outline-border" : "text-muted-foreground outline-border"
-          }`}
-        >
-          {f.result}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** The couch's rivalries this season: each fan's record at the head; the next two to come and the last two played, the rest folded. */
-function SeasonRivalries({ rivalries, teams, hidden, meId, league }: { rivalries: Rivalry[]; teams: Team[]; hidden: boolean; meId: string; league: string }) {
-  const who = (f: Fan) => (f.id === meId ? "you" : f.name);
-  const [all, setAll] = useState(false);
-  const now = useNow();
-  if (!rivalries.length) return null;
-  const played = rivalries.filter((r) => r.at && Date.parse(r.at) <= now);
-  const coming = rivalries.filter((r) => !r.at || Date.parse(r.at) > now);
-  const shown = all ? [...coming, ...[...played].reverse()] : [...coming.slice(0, 2), ...played.slice(-2).reverse()];
-  const rec = hidden ? [] : rivalryRecords(rivalries).slice(0, 3);
-  return (
-    <section data-season-rivalries={rivalries.length} className="mt-2">
-      <SportsLabel>Rivalries this season</SportsLabel>
-      {/* Each fan's record in the couch's rivalries, under the heading (beside it, it squeezed the heading onto two lines). */}
-      {rec.length > 0 && (
-        <p data-rivalry-records className="-mt-1 mb-1 truncate text-[13px] text-muted-foreground">
-          {rec.map((x) => `${who(x.fan) === "you" ? "You" : x.fan.name} ${x.w}–${x.l}${x.t ? `–${x.t}` : ""}`).join(" · ")}
-        </p>
-      )}
-      <ul>
-        {shown.map((r) => (
-          <SeasonRivalryRow key={r.id} r={r} teams={teams} hidden={hidden} who={who} league={league} />
-        ))}
-      </ul>
-      {shown.length < rivalries.length && (
-        <button type="button" data-rivalries-all onClick={() => setAll(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
-          All {rivalries.length} <ChevronRight className="size-4" aria-hidden />
-        </button>
-      )}
-    </section>
-  );
-}
-
-function SeasonRivalryRow({ r, teams, hidden, who, league }: { r: Rivalry; teams: Team[]; hidden: boolean; who: (f: Fan) => string; league: string }) {
-  const s = useGameScore({ id: r.id, at: r.at, state: r.state, final: r.final });
-  const open = s.open && !hidden;
-  const a = teams.find((t) => t.id === r.away);
-  const b = teams.find((t) => t.id === r.home);
-  const done = open && r.final && r.score;
-  const won = done ? (r.winner === r.away ? 0 : r.winner === r.home ? 1 : null) : null;
-  // "You over Riley", "Riley over you", "Sam vs Jordan".
-  const cap = (x: string) => (x.startsWith("you") ? `Y${x.slice(1)}` : x);
-  const people = cap(done && won != null ? `${who(r.fans[won])} over ${who(r.fans[1 - won])}` : `${who(r.fans[0])} vs ${who(r.fans[1])}`);
-  // Winner first, as "Jordan over Sam" reads.
-  const right = done ? (won === 1 ? `${r.score![1]}–${r.score![0]}` : `${r.score![0]}–${r.score![1]}`) : s.started && !open ? "Started" : r.at ? clockOf(r.at) : "";
-  return (
-    <li data-season-rivalry={r.id} className="border-b border-border">
-      <button type="button" onClick={() => openSports({ kind: "game", league, team: r.home, game: r.id })} className="nd-press flex min-h-[56px] w-full items-center gap-3 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-      <span className="w-[74px] flex-none text-[13px] font-bold">{r.at ? dayOf(r.at) : "To be set"}</span>
-      {/* Side by side, not overlapped: the overlap cut a four-letter code's last letter (BACKLOG 254 j). */}
-      <span className="flex flex-none gap-1">
-        <TeamMark abbr={a?.abbreviation ?? a?.short.slice(0, 3)} color={a?.color} size="xs" team={a && teamKeyOf(league, a.id)} />
-        <TeamMark abbr={b?.abbreviation ?? b?.short.slice(0, 3)} color={b?.color} size="xs" team={b && teamKeyOf(league, b.id)} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold">
-          {a?.short} at {b?.short}
-        </span>
-        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{people}</span>
-      </span>
-      <span className="type-num flex-none text-[15px] text-muted-foreground">{right}</span>
-      </button>
-    </li>
   );
 }
 
