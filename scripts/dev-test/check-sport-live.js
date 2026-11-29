@@ -175,20 +175,39 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(11000);
     const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
     check(Number.isFinite(lineAt) && lineAt < world.replay.at() - 5 * 60_000, `sync: the line's comment is from your moment, not live's (${Math.round((world.replay.at() - lineAt) / 60_000)} min before live)`);
-    // From the kept copy (migration 0461), read once whole: the stand-in gives 50 a read, so all of the thread so far (by the replay's
-    // moment) means its "more" pieces came too (/api/morechildren).
-    await new Promise((res) => setTimeout(res, 3000));
-    const upTo = world.replay.at();
-    const total = (world.reddit.comments.ztthread1 || []).filter((c) => c.at <= upTo - 60_000).length;
-    const kept = await pool.query("SELECT count(*)::int AS n, (SELECT backfilled_at IS NOT NULL FROM reddit_threads WHERE id = 'ztthread1') AS back FROM reddit_comments WHERE thread_id = 'ztthread1'");
-    check(kept.rows[0].back && kept.rows[0].n >= total - 2 && world.reddit.asked.includes("/api/morechildren"), `sync: the thread kept whole, its more pieces too (${kept.rows[0].n} kept of ${total}+)`);
+    // From the kept copy (migrations 0461-0462), read in order only as far as you've got (the stand-in gives 50 a read: half an hour of
+    // this thread): the read stops near your moment, not at the end.
+    const readTo = async () => (await pool.query("SELECT extract(epoch FROM read_to) * 1000 AS t, backfilled_at IS NOT NULL AS done FROM reddit_threads WHERE id = 'ztthread1'")).rows[0] ?? {};
+    const early = await readTo();
+    // (Football syncs back to the first quarter, far from live; baseball only a half-inning, so its read reaches nearly live: rightly.)
+    if (SPORT !== "mlb") check(early.t != null && Number(early.t) < world.replay.at() - 20 * 60_000 && !early.done, `sync: the thread read only as far as you've got (${Math.round((world.replay.at() - Number(early.t)) / 60_000)} min short of live)`);
+    else check(early.t != null, "sync: the thread read as far as you've got");
     check((await p.locator("[data-sport-waiting]").count()) === 1, "sync: what's still to reach you waits, said once");
     check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
     const behindScore = await p.locator("[data-sport-score]").allTextContents();
     check(behindScore.every((x, i) => Number(x) <= Number(shown[i])), `sync: the score at your moment is never ahead of live (${behindScore.join("-")}, live ${shown.join("-")})`);
     await wide("synced");
     await shot("synced");
-    await p.locator("[data-sport-skip]").click();
+    if (SPORT !== "mlb") {
+      // Further in (Q2 2:00): the read goes on, a "more" piece at a time (/api/morechildren), to just past you.
+      await p.locator("[data-sport-sync]").click();
+      await p.locator('[data-sport-period="2"]').click();
+      await p.locator("[data-sport-clock-input]").fill("2:00");
+      await p.locator("[data-sport-clock-set]").click();
+      await p.waitForTimeout(25000);
+      const later = await readTo();
+      check(world.reddit.asked.includes("/api/morechildren") && Number(later.t) > Number(early.t), `sync: further in, the read goes on a piece at a time (${Math.round((Number(later.t) - Number(early.t)) / 60_000)} min more)`);
+      // Nobody watching: the read pauses (no asks of Reddit's thread while the view's closed).
+      await p.goto(`${BASE}/league/${world.league}/schedule`, { waitUntil: "load" });
+      const asks = world.reddit.asked.filter((x) => x.startsWith("/comments/") || x === "/api/morechildren").length;
+      await p.waitForTimeout(25000);
+      const after = world.reddit.asked.filter((x) => x.startsWith("/comments/") || x === "/api/morechildren").length;
+      check(after === asks, `sync: nobody watching, the read pauses (${after - asks} asks while closed)`);
+      await p.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
+      // Back on your clock, near live now: Skip to live from the clock's sheet.
+      await p.locator("[data-sport-sync]").click({ timeout: 30000 });
+      await p.locator("[data-sport-live]").click({ timeout: 10000 });
+    } else await p.locator("[data-sport-skip]").click();
     await p.waitForTimeout(500);
     check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: Skip to live is live again");
     await p.locator("[data-sport-live-top] button[aria-label='Close']").click();

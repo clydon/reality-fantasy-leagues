@@ -109,12 +109,14 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
   which leaves it out).
 - ~~Behind live, only the newest 100 comments~~: the stored copy built 2026-11-29 (migration 0461, reddit_threads and reddit_comments:
   trimmed, no usernames, kept 3 days: the user, 2026-11-29, nobody watches much past 48 hours). Each live read is kept (a busy game
-  thread's 20 s are within its newest 100, so a thread watched live is kept whole); a thread first asked for behind live is read once,
-  whole: 500 top-level comments oldest first, then the rest of its "more" stub 100 a request (/api/morechildren, 500 ms apart, up to
-  6,000 in all), the one asking waiting only for the first piece. The user's point (2026-11-29): 100 is Reddit's limit a request, not a
-  thread's. Someone behind asks `&from=&to=` (their moment, whole minutes: viewers near one moment share an answer at the edge).
-  Checked: with the stand-in giving 50 a read, the thread is kept whole (its more pieces too), and the sync back to the first quarter
-  brings a comment from the kept copy. Left: replies under a comment aren't kept (top-level only, as the line shows); votes are as
+  thread's 20 s are within its newest 100, so a thread watched live is kept whole). Behind live, a thread is read in order only as far
+  as someone's got (the user, 2026-11-29: read on demand, pause when nobody's watching; migration 0462, reddit_threads.more_ids and
+  read_to): Reddit can't give comments by time, only in order, in pieces (500 top-level oldest first, then its "more" stub's ids, 100 a
+  request: /api/morechildren), so the next piece is read only once someone's within 5 minutes of where the read's got (3 pieces a
+  request at most), one reader a thread at a time (a lock), and nothing's read while nobody asks. Someone behind asks `&from=&to=`
+  (their moment, whole minutes: viewers near one moment share an answer at the edge). Checked (check-sport-live.js, the stand-in at 50
+  a read): synced to the first quarter, the read stops 47 minutes short of live; further in, it goes on a piece at a time; with the view
+  closed, no asks at all. Left: replies under a comment aren't kept (top-level only, as the line shows); votes are as
   asked (no `/api/info` refresh).
 - Swearing is masked always: the setting to turn it off isn't built.
 - Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT` before this reaches production (docs/HOSTING.md).
