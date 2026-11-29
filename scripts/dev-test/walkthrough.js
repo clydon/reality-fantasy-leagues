@@ -1,0 +1,445 @@
+// Dev-only: a human-like walkthrough. Scenarios a person would play out on a phone (390 by default), mistakes and second
+// thoughts included: a mis-tap, the phone's Back mid-way, Escape or a tap outside a sheet, closing something half-done. Each step
+// says what someone would naturally expect and records what happened (where the page went, the history Back would use, the
+// sheets open, any message on screen, the scroll, page errors) with a screenshot, so a fixing session can work from the notes.
+// Where a step's expectation can be read from the page it gets a verdict ("as expected" / "NOT as expected"); the rest say
+// "look" (judge from the shot). Not a pass/fail check: it never stops at a surprise, it writes it down.
+//
+//   node scripts/dev-test/walkthrough.js [--world=show,sports] [--only=<scenario ids, comma-separated>] [--width=390]
+//                                        [--out=<dir>] [--keep]
+//
+// Writes <out>/walkthrough.md (a table a scenario) and <out>/walkthrough.json, and the shots beside them (default out: the temp
+// folder's walkthrough/). Worlds:
+//   show    new-fixture.js's couch ("ZT Survivor 51", alex), Episode 6 put on air 30 minutes ago; puts the air time back after.
+//   sports  sport-week-world.js's stand-in leagues (football/zt-week, baseball/zt-week) on the same couch.
+// Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
+// brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
+// Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { Pool } = require("pg");
+const { open, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+const world = require("./sport-week-world");
+const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const W = Number(arg("width", "390"));
+const OUT = arg("out", path.join(os.tmpdir(), "walkthrough"));
+const WORLDS = arg("world", "show,sports").split(",");
+const ONLY = arg("only", "") ? arg("only", "").split(",") : null;
+fs.mkdirSync(OUT, { recursive: true });
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("walkthrough runs against a local database only");
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The recorder.
+
+/** What's on the page now, as a person would notice it. */
+async function observe(p) {
+  return p
+    .evaluate(() => {
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0";
+      };
+      const text = (el) => (el?.textContent || "").replace(/\s+/g, " ").trim();
+      const dialogs = [...document.querySelectorAll("[role=dialog]")]
+        .filter(vis)
+        .map((d) => (d.getAttribute("aria-label") || text(d.querySelector("h1,h2,h3,[id$=title]")) || text(d).slice(0, 40)).slice(0, 60));
+      const heads = [...document.querySelectorAll("h1,h2")].filter(vis).slice(0, 3).map((h) => text(h).slice(0, 50));
+      const toasts = [...document.querySelectorAll("[role=status],[role=alert],[data-toast],[data-sonner-toast]")]
+        .filter(vis)
+        .map((t) => text(t).slice(0, 90))
+        .filter(Boolean);
+      return { path: location.pathname + location.search, hist: history.length, scrollY: Math.round(scrollY), dialogs, heads, toasts, wide: document.documentElement.scrollWidth - innerWidth };
+    })
+    .catch((e) => ({ path: p.url().replace(/^https?:\/\/[^/]+/, ""), hist: 0, scrollY: 0, dialogs: [], heads: [], toasts: [], wide: 0, err: String(e).slice(0, 80) }));
+}
+
+/** What changed, in words. */
+function describe(a, b) {
+  const out = [];
+  out.push(a.path === b.path ? `stayed on ${short(a.path)}` : `went to ${short(a.path)}`);
+  out.push(a.dialogs.length ? `open: ${a.dialogs.map((d) => `"${d}"`).join(", ")}` : "no sheet open");
+  if (a.toasts.length) out.push(`says: ${a.toasts.map((t) => `"${t}"`).join(", ")}`);
+  if (a.hist !== b.hist) out.push(`history ${b.hist}→${a.hist}`);
+  if (Math.abs(a.scrollY - b.scrollY) > 40) out.push(`scroll ${b.scrollY}→${a.scrollY}`);
+  if (a.wide > 1) out.push(`${a.wide}px wider than the screen`);
+  return out.join("; ");
+}
+const short = (u) => u.replace(/\/show\/[0-9a-f-]{36}/, "/show/<s51>").replace(/\/league\//, "/league/");
+
+const results = [];
+let shotN = 0;
+
+/** One scenario: steps run in order; a step that can't find its control ends the scenario with that written down. */
+async function scenario(id, title, why, b, steps) {
+  if (ONLY && !ONLY.includes(id)) return;
+  const sc = { id, title, why, steps: [] };
+  results.push(sc);
+  console.log(`\n== ${id}: ${title}`);
+  const p = b.page;
+  let errs = b.errors.length;
+  for (const st of steps) {
+    const before = await observe(p);
+    let failed = null;
+    try {
+      await st.do(p, before);
+    } catch (e) {
+      failed = String(e.message || e).split("\n")[0].slice(0, 160);
+    }
+    await p.waitForTimeout(st.wait ?? 900);
+    const after = await observe(p);
+    const file = `${String(++shotN).padStart(3, "0")}-${id}.png`;
+    await p.screenshot({ path: path.join(OUT, file) }).catch(() => {});
+    const newErrs = b.errors.slice(errs);
+    errs = b.errors.length;
+    let verdict = "look";
+    if (failed) verdict = "couldn't do it";
+    else if (st.check) {
+      try {
+        verdict = (await st.check(after, before, p)) ? "as expected" : "NOT as expected";
+      } catch (e) {
+        verdict = `look (${String(e.message).slice(0, 60)})`;
+      }
+    }
+    const row = { you: st.you, expect: st.expect, happened: failed ? `couldn't: ${failed}` : describe(after, before), verdict, shot: file, errors: newErrs.slice(0, 3), after };
+    sc.steps.push(row);
+    console.log(`  ${verdict.padEnd(16)} ${st.you}  →  ${row.happened}${newErrs.length ? `  [page errors: ${newErrs.length}]` : ""}`);
+    if (failed && !st.optional) break;
+  }
+}
+
+const phoneBack = async (p) => {
+  await p.goBack({ waitUntil: "commit", timeout: 8000 }).catch(() => {});
+};
+const tapOutside = async (p) => p.mouse.click(W / 2, 40);
+const dialogOpen = (o) => o.dialogs.length > 0;
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The show world: alex on the couch's Survivor, Episode 6 on air.
+
+async function showWorld(pool, fx) {
+  const sid = fx.seasonId;
+  const couch = fx.couchId;
+  const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  const alexId = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [fixture.username("alex")])).rows[0].id;
+  const clean = async () => {
+    await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+    await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND user_id = $2", [sid, alexId]).catch(() => {});
+    // The couch's watch sessions and plans on the season (the couch is the fixture's: only zt rows).
+    await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND couch_id = $2", [sid, couch]).catch(() => {});
+    await pool.query("DELETE FROM watch_plans WHERE season_id = $1 AND couch_id = $2", [sid, couch]).catch(() => {});
+  };
+  const myResults = async () => (await pool.query("SELECT count(*)::int AS n FROM live_result_taps t JOIN live_results r ON r.id = t.result_id WHERE r.season_id = $1 AND t.user_id = $2 AND t.taken_back_at IS NULL", [sid, alexId])).rows[0].n;
+  await clean();
+  // Score it reads the season's rulebook (the live-view story does the same).
+  await ensureSeasonRulebook(pool, sid);
+  await pool.query(
+    `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::time WHERE id = $1`,
+    [sid]
+  );
+  const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
+  await b.page.context().addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+    })
+  );
+  const tonight = `${BASE}/show/${sid}/tonight`;
+  const watch = `${BASE}/show/${sid}/tonight?page=watch&ep=6`;
+  try {
+    await scenario("hub-show", "Open the show from the hub, then go back", "The first thing anyone does; Back should feel like a browser's.", b, [
+      { you: "Open the app (Home)", expect: "The hub, my couch's show on it", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 2500 },
+      { you: "Scroll down a little", expect: "The page scrolls", do: (p) => p.mouse.wheel(0, 400) },
+      { you: "Tap the show", expect: "The show opens on Tonight", do: (p) => p.locator('a[href*="/show/"]').first().click(), wait: 2500, check: (a) => /\/show\//.test(a.path) },
+      { you: "Phone Back", expect: "Home again, where I'd scrolled to", do: phoneBack, wait: 1500, check: (a) => /\/home/.test(a.path) },
+    ]);
+
+    const startBtn = (p) => p.locator("button", { hasText: /^\s*Start watching\s*$/i }).first();
+    const startOverlay = (p) => p.locator("[data-watch-start] [data-start]").first();
+    /** Into the live view, watching: through the Start overlay when it's there. */
+    const watching = async (p) => {
+      await p.goto(watch, { waitUntil: "load" });
+      await p.waitForTimeout(2500);
+      if (await startOverlay(p).isVisible().catch(() => false)) {
+        await startOverlay(p).click();
+        // Its "Locked in … Undo" sits over the top bar for 10 s: wait it out, as someone would.
+        await p.waitForTimeout(11000);
+      }
+    };
+    const startCard = async (p) => ((await startBtn(p).count()) ? "Start watching" : ((await p.locator("[data-start-card], [data-tonight-start]").first().textContent().catch(() => "")) || "").slice(0, 60));
+
+    await scenario("start-back", "Tap Start watching, then back out", "A mis-tap on Start: nothing should be locked or started.", b, [
+      { you: "Open Tonight", expect: "Tonight, Episode 6 on air, Start watching", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap Start watching", expect: "It asks first (what locks, how I'm watching)", do: (p) => startBtn(p).click({ timeout: 8000 }), wait: 2500 },
+      { you: "Phone Back", expect: "Tonight again; nothing locked, nothing started", do: phoneBack, wait: 2500, check: (a) => /\/tonight$/.test(a.path) },
+      { you: "Look at Tonight", expect: "Still Start watching; Before you watch still open to change", do: (p) => p.waitForTimeout(300), check: async (a, bf, p) => (await startCard(p)) === "Start watching" },
+      { you: "Tap Start watching, then the sheet's X", expect: "Back to Tonight (the X undoes the tap)", do: async (p) => {
+        await startBtn(p).click({ timeout: 8000 });
+        await p.waitForTimeout(2000);
+        await p.locator("[data-watch-start] button[aria-label=Close]").first().click({ timeout: 6000 });
+      }, wait: 2500, check: (a) => /\/tonight$/.test(a.path) },
+    ]);
+
+    await scenario("pick-back", "Open a pick from Before you watch, then back out", "Peeking at a pick must change nothing.", b, [
+      { you: "Open Tonight", expect: "Before you watch: Survival Pool, No pick yet", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap Survival Pool's Pick", expect: "Who to pick", do: (p) => p.getByText("No pick yet").first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Answer 'Not yet' (I haven't started)", expect: "The picks wake up", do: (p) => p.locator("[role=dialog] button", { hasText: "Not yet" }).first().click({ timeout: 6000 }), wait: 1200 },
+      { you: "Tap Danny", expect: "Danny's my pick (saved, or waiting on a confirm)", do: (p) => p.locator("[role=dialog]").getByText("Danny", { exact: true }).first().click({ timeout: 6000 }), wait: 1500 },
+      { you: "Phone Back", expect: "The sheet closes; if I hadn't confirmed, nothing's picked", do: phoneBack, wait: 2000, check: (a) => /\/tonight$/.test(a.path) && !dialogOpen(a) },
+      { you: "Look at Survival Pool", expect: "It says plainly whether a pick was saved", do: (p) => p.waitForTimeout(300) },
+    ]);
+
+    await scenario("score-cancel", "Open Score it, then change my mind", "Opening a sheet and backing out must save nothing.", b, [
+      { you: "Start watching (through the Start sheet)", expect: "The live view, the episode running", do: watching, wait: 1500 },
+      { you: "Tap Score it", expect: "A sheet: what happened?", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), check: dialogOpen },
+      { you: "Escape", expect: "The sheet closes, the live view as it was", do: (p) => p.keyboard.press("Escape"), check: (a) => !a.dialogs.some((d) => /score/i.test(d)) },
+      { you: "Tap Score it again", expect: "The sheet again", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }) },
+      { you: "Tap the Immunity tab, then Tribe won", expect: "Its choices: which tribe", do: async (p) => {
+        await p.locator("[data-score-segments] [role=tab]", { hasText: "Immunity" }).first().click({ timeout: 8000 });
+        await p.locator('[data-tile="immunityChallengeGroup"]').first().click({ timeout: 8000 });
+      } },
+      { you: "Phone Back (changed my mind)", expect: "One step back (the tiles), or the sheet closes; still in the live view; nothing scored", do: phoneBack, check: async (a) => /page=watch/.test(a.path) && (await myResults()) === 0 },
+      { you: "Phone Back again", expect: "The sheet closes if still open; still in the live view", do: phoneBack, check: (a) => /page=watch/.test(a.path) },
+    ]);
+
+    await scenario("score-undo", "Score something, then take it back", "A mis-tap on a result: it has to come off easily.", b, [
+      { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
+      { you: "Score it › Immunity › a tribe", expect: "It's scored: I see it land", do: async (p) => {
+        await p.locator("[data-score-it]").first().click({ timeout: 8000 });
+        await p.locator("[data-score-segments] [role=tab]", { hasText: "Immunity" }).first().click({ timeout: 8000 });
+        await p.locator('[data-tile="immunityChallengeGroup"]').first().click({ timeout: 8000 });
+        await p.waitForTimeout(600);
+        await p.locator("[data-group]").first().click({ timeout: 8000 });
+      }, wait: 2000, check: async () => (await myResults()) === 1 },
+      { you: "Tap my result", expect: "Options for it, one takes it back", do: (p) => p.locator('[data-result][data-mine="1"] button').first().click({ timeout: 8000 }) },
+      { you: "Take it back", expect: "It's gone; maybe an Undo", do: (p) => p.locator("[role=dialog] button", { hasText: /take.*back|remove|undo|not this|wrong/i }).first().click({ timeout: 6000 }), wait: 1500, check: async () => (await myResults()) === 0 },
+    ]);
+
+    await scenario("say-draft", "Start a comment, then close without sending", "Typing half a thought and getting distracted: is the draft kept?", b, [
+      { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
+      { you: "Tap the chat icon, then the comment box", expect: "Reactions, a box to write in", do: async (p) => {
+        await p.locator("[data-room]").first().click({ timeout: 8000 });
+        await p.locator("[data-watch-say]").first().click({ timeout: 8000 });
+      } },
+      { you: "Type 'zt: wait what'", expect: "It's typed", do: (p) => p.keyboard.type("zt: wait what") },
+      { you: "Tap outside (the dimmed page)", expect: "It closes, nothing sent", do: tapOutside },
+      { you: "Open the chat icon again", expect: "My draft is still in the box", do: (p) => p.locator("[data-room]").first().click({ timeout: 8000 }), check: async (a, b2, p) => (await p.locator("[data-watch-say]").first().inputValue().catch(() => "")).includes("wait what") },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape") },
+    ]);
+
+    await scenario("room-back", "Open the room, then Back", "Back on a sheet should close the sheet, not leave the screen.", b, [
+      { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
+      { you: "Tap the chat icon", expect: "Reactions open", do: (p) => p.locator("[data-room]").first().click({ timeout: 8000 }) },
+      { you: "Phone Back", expect: "Reactions close; still in the live view", do: phoneBack, check: (a) => /page=watch/.test(a.path) },
+    ]);
+
+    await scenario("clock-cancel", "Open the clock, nudge it, then close", "Fiddling with my place and backing out.", b, [
+      { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
+      { you: "Tap the time", expect: "The clock sheet", do: (p) => p.locator("[data-watch-clock], [data-watch-time]").first().click({ timeout: 8000 }) },
+      { you: "Tap -10s", expect: "My place moves back 10 s", do: (p) => p.locator("[data-watch-back]").first().click({ timeout: 6000 }) },
+      { you: "Escape", expect: "Closes; it's clear whether the 10 s stuck", do: (p) => p.keyboard.press("Escape") },
+    ]);
+
+    await scenario("end-mistake", "End watching by mistake", "Ending is a big step: a mis-tap shouldn't throw away my place.", b, [
+      { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
+      { you: "Tap the time, then End", expect: "It asks first (or ends with an Undo)", do: async (p) => {
+        await p.locator("[data-watch-time], [data-watch-clock]").first().click({ timeout: 8000 });
+        await p.waitForTimeout(800);
+        await p.locator("[role=dialog] button", { hasText: /^\s*End/ }).first().click({ timeout: 6000 });
+      }, wait: 1500 },
+      { you: "Phone Back", expect: "If it asked: the question goes, still watching. If it ended: back to watching where I was", do: phoneBack, wait: 2000 },
+    ]);
+
+    await scenario("watch-leave", "Leave the live view with its back arrow, then phone Back", "Two ways back should agree.", b, [
+      { you: "Open Tonight, then Start watching › Start", expect: "The live view", do: async (p) => {
+        await p.goto(tonight, { waitUntil: "load" });
+        await p.waitForTimeout(2500);
+        await startBtn(p).click({ timeout: 8000 }).catch(() => {});
+        await p.waitForTimeout(2000);
+        if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click();
+      }, wait: 2500 },
+      { you: "Tap the live view's X (top left)", expect: "Tonight", do: (p) => p.locator("header button[aria-label=Close]").first().click({ timeout: 12000 }), wait: 2000, check: (a) => /\/tonight$/.test(a.path) },
+      { you: "Look at Tonight", expect: "It says I'm watching, with a way back in", do: (p) => p.waitForTimeout(300) },
+      { you: "Phone Back", expect: "Where I was before Tonight (not the live view again)", do: phoneBack, wait: 2000, check: (a) => !/page=watch/.test(a.path) },
+    ]);
+
+    await scenario("start-game-back", "Start a game, then back out part-way", "Making a game is a few steps: Back goes one step; closing asks or keeps my choices.", b, [
+      { you: "Open the show's Games tab", expect: "My games, a way to start one", do: (p) => p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap Start a one-episode game", expect: "Start a game opens", do: (p) => p.getByText("Start a one-episode game").first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Tap Outlast", expect: "The next step", do: (p) => p.locator("[role=dialog]").getByText("Outlast", { exact: true }).first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Phone Back", expect: "The step before, my place kept", do: phoneBack, wait: 2000 },
+      { you: "Phone Back again", expect: "Out of Start a game, back on Games", do: phoneBack, wait: 2000, check: (a) => /\/games/.test(a.path) && !dialogOpen(a) },
+    ]);
+  } finally {
+    await b.close().catch(() => {});
+    if (!args.includes("--keep")) {
+      await clean();
+      if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// The sports world: the stand-in leagues, alex following the Eagles.
+
+async function sportsWorld(pool, fx) {
+  const w = await world.up(pool, fixture);
+  const { FB, MB } = world;
+  const week = `${BASE}/league/${FB}/week`;
+  const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
+  await b.page.context().addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+    })
+  );
+  const pill = (p, game, i) => p.locator(`[data-game-card="${game}"] [data-card-pill]`).nth(i);
+  const myCall = async () => {
+    const r = await w.who.alex.call("GET", `/api/sports/calls?couch=${fx.couchId}&league=${encodeURIComponent(FB)}&teams=9311,9312`);
+    const me = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [fixture.username("alex")])).rows[0].id;
+    const g = (r.body?.games ?? []).find((x) => x.event === "93203");
+    return g?.picks.find((x) => x.userId === me)?.side ?? null;
+  };
+  const openWeek = (p) => p.goto(week, { waitUntil: "load" }).then(() => p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }));
+  try {
+    await scenario("call-undo", "Call a game, then take it back", "A mis-tap on a side: tapping it again should undo it.", b, [
+      { you: "Open the league's This week", expect: "This week: my Eagles first", do: openWeek, wait: 1500 },
+      { you: "Tap the Eagles' pill on Cowboys at Eagles", expect: "It's my call; the split shows", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9311" },
+      { you: "Tap it again", expect: "My call's taken back", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === null },
+    ]);
+
+    await scenario("call-switch", "Call one side, then switch", "Changing my mind before kickoff should be one tap.", b, [
+      { you: "Open This week", expect: "This week", do: openWeek, wait: 1500 },
+      { you: "Tap the Cowboys", expect: "My call: Cowboys", do: (p) => pill(p, "93203", 0).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9312" },
+      { you: "Tap the Eagles", expect: "My call moves to the Eagles (no error, no second call)", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9311" },
+      { you: "Tap the Eagles again", expect: "Taken back", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === null },
+    ]);
+
+    await scenario("sheet-back", "Open a game's sheet, then Back", "Back on a sheet closes it, and I'm where I was.", b, [
+      { you: "Open This week, scroll to Cowboys at Eagles", expect: "This week", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93203"]').scrollIntoViewIfNeeded();
+      }, wait: 1200 },
+      { you: "Tap the card's top line", expect: "The game's sheet", do: (p) => p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 }), wait: 1500, check: dialogOpen },
+      { you: "Phone Back", expect: "The sheet closes; This week at the same place", do: phoneBack, wait: 1500, check: (a, bf) => !dialogOpen(a) && /\/week/.test(a.path) && Math.abs(a.scrollY - bf.scrollY) < 60 },
+      { you: "Open it again, tap outside", expect: "Closes the same way", do: async (p) => {
+        await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
+        await p.waitForTimeout(1200);
+        await tapOutside(p);
+      }, wait: 1200, check: (a) => !dialogOpen(a) },
+    ]);
+
+    await scenario("sheet-start-back", "From a game's sheet into Start a game, then Back", "Peeking at making a game and backing out should return to the sheet.", b, [
+      { you: "Open This week, the Cowboys at Eagles sheet", expect: "The sheet: Start a game on…", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
+      }, wait: 1500, check: dialogOpen },
+      { you: "Tap Start a game on This game", expect: "Start a game, the game filled in", do: (p) => p.locator('[data-open-row="start-game"]').first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Phone Back", expect: "Back to the game's sheet (or This week); nothing made", do: phoneBack, wait: 2000, check: (a) => /\/week/.test(a.path) },
+      { you: "Phone Back again", expect: "If the sheet was there, it closes; still This week", do: phoneBack, wait: 1500 },
+    ]);
+
+    await scenario("picker", "Schedule's division picker: open, dismiss, choose, move on", "A filter should never surprise me: dismissing changes nothing, choosing holds.", b, [
+      { you: "Open the Schedule tab", expect: "This week's games, All", do: (p) => p.goto(`${BASE}/league/${FB}/schedule`, { waitUntil: "load" }).then(() => p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 })), wait: 1200 },
+      { you: "Tap Division", expect: "A list of divisions", do: (p) => p.locator('[data-filter="group"]').click({ timeout: 8000 }), check: dialogOpen },
+      { you: "Phone Back without choosing", expect: "The list closes; still All", do: phoneBack, check: async (a, bf, p) => !dialogOpen(a) && (await p.locator('[data-filter="all"]').getAttribute("aria-pressed")) === "true" },
+      { you: "Choose ZTW North", expect: "Only the Jets' game; the chip says ZTW North", do: async (p) => {
+        await p.locator('[data-filter="group"]').click();
+        await p.locator('[data-pick="g:zt-w-n"]').click({ timeout: 8000 });
+      }, check: async (a, bf, p) => ((await p.locator('[data-filter="group"]').textContent()) ?? "").includes("North") },
+      { you: "Tap next week", expect: "Next week's Jets games, still filtered", do: (p) => p.locator("[data-step]").nth(1 + 0).evaluate((el) => {
+        const all = [...document.querySelectorAll("[data-step]")];
+        const i = all.findIndex((x) => x.getAttribute("aria-pressed") === "true" || x.getAttribute("aria-current"));
+        (all[i + 1] || all[1]).click();
+      }), wait: 2000, check: async (a, bf, p) => ((await p.locator('[data-filter="group"]').textContent().catch(() => "")) ?? "").includes("North") },
+      { you: "Phone Back", expect: "The week before (or out of Schedule)? Unclear: noted either way", do: phoneBack, wait: 1500 },
+    ]);
+
+    await scenario("team-back", "A team's schedule from Every team, then Back", "Back should land where I tapped, not the top.", b, [
+      { you: "Open This week, scroll to Every team", expect: "The table", do: async (p) => {
+        await openWeek(p);
+        await p.locator("[data-every-team]").scrollIntoViewIfNeeded();
+      }, wait: 1500 },
+      { you: "Tap the Cowboys' row", expect: "The Cowboys' schedule", do: (p) => p.locator('[data-every-team] [data-standing-row="9312"]').click({ timeout: 8000 }), wait: 2000, check: (a) => /team=9312/.test(a.path) },
+      { you: "Phone Back", expect: "This week, at Every team where I was", do: phoneBack, wait: 2000, check: (a) => /\/week/.test(a.path) && a.scrollY > 300 },
+    ]);
+
+    await scenario("follow-mistake", "Follow a team by mistake, then unfollow", "A follow is easy to undo, right there.", b, [
+      { you: "Open the Jets' schedule", expect: "The Jets, a Follow button", do: (p) => p.goto(`${BASE}/league/${FB}/schedule?team=9314`, { waitUntil: "load" }).then(() => p.locator('[data-team-schedule="9314"]').waitFor({ timeout: 20000 })), wait: 1200 },
+      { you: "Tap Follow (the team's)", expect: "Following; says so", do: (p) => p.locator('[data-team-schedule="9314"] button', { hasText: /^Follow/ }).first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Tap it again", expect: "Unfollowed; nothing else changed", do: (p) => p.locator('[data-team-schedule="9314"] button', { hasText: /Following|Unfollow/ }).first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Look at This week", expect: "The Jets aren't in Your teams", do: openWeek, wait: 1500 },
+    ]);
+
+    await scenario("suggest-dismiss", "Dismiss a suggestion by mistake", "Dismissed 'for good' on one mis-tap: is there a way back?", b, [
+      { you: "Open This week", expect: "Suggested: a rivalry or two", do: openWeek, wait: 2000 },
+      { you: "Tap a suggestion's X", expect: "It goes, with an Undo for a moment", do: (p) => p.locator("[data-suggest-dismiss]").first().click({ timeout: 8000 }), wait: 1200, check: (a) => a.toasts.some((t) => /undo/i.test(t)) },
+    ]);
+
+    await scenario("tabs-back", "Move between the league's tabs, then Back", "Back after tabs: one tab back, or out of the league?", b, [
+      { you: "Open This week", expect: "This week", do: openWeek, wait: 1200 },
+      { you: "Tap Schedule", expect: "Schedule", do: (p) => p.locator("nav a", { hasText: "Schedule" }).first().click({ timeout: 8000 }), wait: 1500, check: (a) => /\/schedule/.test(a.path) },
+      { you: "Tap Games", expect: "Games", do: (p) => p.locator("nav a", { hasText: "Games" }).first().click({ timeout: 8000 }), wait: 1500, check: (a) => /\/games/.test(a.path) },
+      { you: "Phone Back", expect: "Out to where I came from before the league (tabs aren't history), or Schedule: noted", do: phoneBack, wait: 1500 },
+    ]);
+
+    await scenario("live-back", "Open the live game, then Back", "Watching along and leaving shouldn't lose the page I came from.", b, [
+      { you: "Open This week", expect: "The Eagles' live card first", do: openWeek, wait: 1200 },
+      { you: "Tap the live card", expect: "The game's live view or its sheet", do: (p) => p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 }), wait: 2500 },
+      { you: "Phone Back", expect: "This week, as I left it", do: phoneBack, wait: 2000, check: (a) => /\/week/.test(a.path) && !dialogOpen(a) },
+    ]);
+
+    await scenario("baseball-series", "A team's month, a series, then Back twice", "Two levels deep, Back unwinds one at a time.", b, [
+      { you: "Open the Yankees' schedule", expect: "Their month, the Orioles series a band", do: (p) => p.goto(`${BASE}/league/${MB}/schedule?team=9411`, { waitUntil: "load" }).then(() => p.locator("[data-sched-monthview]").waitFor({ timeout: 20000 })), wait: 1500 },
+      { you: "Tap the series row", expect: "The series sheet", do: (p) => p.locator("[data-series-row]").first().click({ timeout: 8000 }), wait: 1500, check: dialogOpen },
+      { you: "Tap one of its games", expect: "That game's sheet (with a way back to the series)", do: (p) => p.locator("[data-series-sheet] [data-series-game] button").first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Phone Back", expect: "The series sheet again", do: phoneBack, wait: 1500 },
+      { you: "Phone Back", expect: "The month, no sheet", do: phoneBack, wait: 1500, check: (a) => !dialogOpen(a) && /team=9411/.test(a.path) },
+    ]);
+  } finally {
+    await b.close().catch(() => {});
+    await w.close();
+    if (!args.includes("--keep")) await world.cleanup(pool);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
+
+function writeNotes() {
+  const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
+  for (const sc of results) {
+    md.push(`## ${sc.id}: ${sc.title}`, "", sc.why, "", "| # | You do | You'd expect | What happened | Verdict | Shot |", "|---|---|---|---|---|---|");
+    sc.steps.forEach((s, i) => md.push(`| ${i + 1} | ${s.you} | ${s.expect} | ${s.happened.replace(/\|/g, "/")}${s.errors.length ? ` · page error: ${s.errors[0].slice(0, 80).replace(/\|/g, "/")}` : ""} | ${s.verdict} | ${s.shot} |`));
+    md.push("");
+  }
+  fs.writeFileSync(path.join(OUT, "walkthrough.md"), md.join("\n"));
+  fs.writeFileSync(path.join(OUT, "walkthrough.json"), JSON.stringify(results, null, 2));
+}
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  await world.cleanup(pool);
+  const fx = await fixture.up(pool);
+  try {
+    if (WORLDS.includes("show")) await showWorld(pool, fx);
+    if (WORLDS.includes("sports")) await sportsWorld(pool, fx);
+  } finally {
+    writeNotes();
+    if (!args.includes("--keep")) await fixture.down(pool);
+    await pool.end();
+  }
+  const n = results.flatMap((s) => s.steps);
+  console.log(`\n${n.length} steps: ${n.filter((s) => s.verdict === "as expected").length} as expected, ${n.filter((s) => s.verdict === "NOT as expected").length} not, ${n.filter((s) => s.verdict.startsWith("couldn")).length} couldn't, the rest to look at · ${path.join(OUT, "walkthrough.md")}`);
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

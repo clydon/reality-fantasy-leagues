@@ -1,0 +1,57 @@
+# Human-like walkthroughs
+
+A walkthrough plays the app the way a person does on a phone, mistakes included: a mis-tap, the phone's Back part-way
+through, Escape or a tap outside a sheet, closing something half-done, changing one's mind. Each step says what someone would
+naturally expect and records what happened. It isn't a pass/fail check. It writes down every surprise, and the surprises
+become backlog items for a fixing session.
+
+**Run it:** `node scripts/dev-test/walkthrough.js [--world=show,sports] [--only=<ids>] [--width=390] [--out=<dir>]`, against a dev
+server (BASE) running this checkout and the local database. It writes `walkthrough.md` (a table per scenario: you do, you'd
+expect, what happened, a verdict, the shot) and `walkthrough.json` beside the screenshots. Worlds: `show` is new-fixture's couch
+on ZT Survivor 51 with Episode 6 on air; `sports` is `scripts/dev-test/sport-week-world.js`'s stand-in football and baseball
+leagues. Verdicts: "as expected" or "NOT as expected" where the page can say so, "look" where only the screenshot can.
+Add a scenario by adding an entry to the script's list. Screenshots stay local: they hold castaway photos.
+
+## Round 1 (2026-11-29, 390 px, master bf544832)
+
+28 scenarios over Tonight, the live view, Score it, Your moves, Start a game, a league's This week, Schedule, a team's schedule
+and the game and series sheets. The fixes are BACKLOG 279-290 ("Walkthrough round 1"), worst first. What held up and what
+was only noticed are below.
+
+### What went wrong
+
+| # | Where | You'd expect | What happened |
+|---|---|---|---|
+| 279 | This week, a call's pill tapped twice | The second tap undoes the mis-tap completely | The pick goes, but the couch's one-game Pick'em the first tap made stays. Your move then nags "Fill in your sheet", and Your games here lists "Call it · Cowboys at Eagles" |
+| 280 | That leftover game | Named for this week (Week 12) | Named "Cowboys at Eagles, Week 3" |
+| 281 | Tonight › Survival Pool's Pick › Not yet › Danny, then the phone's Back | Asked whether to save Danny, or Danny kept as a draft | The sheet closes and the choice is gone without a word. A Save button had appeared ("Saving doesn't lock anything") |
+| 282 | Start a game › Outlast › Set it up, then the phone's Back | The step before (Choose a game), my choice kept | The whole of Start a game closes. From a game's sheet: Choose a game › Back closes both sheets instead of returning to the game's sheet |
+| 283 | The live view's X, then the phone's Back | Back goes to wherever I was before Tonight | Back reopens the live view (the X goes forward to Tonight instead of back). Back on Your night (after End) stays on Your night |
+| 284 | Just after Start, and after Follow | The live view's X and clock are there to use | "Locked in for Episode 6. Enjoy it. Undo" sits over the top bar for 10 seconds; Follow's toast covers the league's header the same way |
+| 285 | A sheet opened from a sheet | Back unwinds one level at a time | Series › a game's sheet: no way back to the series, and Back or X close both. Score it › Immunity › "Which tribe won?": Back closes Score it entirely, not back to the tiles |
+| 286 | The league's Schedule tab, after looking at the Jets | The league's schedule | The Jets' schedule (the tab reopens the last team looked at) |
+| 287 | Suggested's X, tapped by mistake | It goes, with an Undo for a moment | Gone for good, no Undo |
+| 288 | A call's pill | The page stays put | The split bar appears under the card (and goes on a take-back), moving everything below by about 80 px each tap |
+| 289 | End (in the clock sheet) | It asks first, or ends with an Undo | Ends at once on Your night. Keep watching is there, so it's recoverable, but there's no question and no Undo |
+| 290 | Before you watch, Episode 6 | One count of what's left to set, everywhere | Tonight: "2 to set" (Outlast's claim and Survival Pool's pick). The Games tab's strip: "1 to set · Replace Carter", though its Survival Pool row says "Pick a survivor for Episode 6". The Start sheet lists Lineup League and Pool Party, not Outlast |
+
+### What held up
+
+- Start watching, then Back or the Start sheet's X: back on Tonight, nothing locked, still Start watching.
+- Your moves asks "Have you started watching Episode 6?" before any pick can change. A good guard.
+- A game's sheet: Back and a tap outside both close it, and This week keeps its place. Back from a team's schedule returns
+  to Every team where it was.
+- The division picker: Back without choosing leaves All; a chosen division holds across weeks.
+- A call switched from one side to the other in one tap, and a tap on the same side took it back.
+- A half-typed comment is still in the box after closing Reactions and opening it again.
+- Score it: Escape closes it with nothing saved; a picked tribe says "tap yours to take it off".
+- Ending is recoverable with Keep watching.
+
+### Noticed, not filed
+
+- After a pick, Score it's sheet stays open, so the result landing behind it isn't seen. Worth a design question when 285 is
+  fixed, not a bug on its own.
+- The Jets' season says "Nothing played yet" while their game is live.
+- The stand-in baseball league's header says "Week 5 · 2026"; check a real MLB league before calling it wrong.
+- A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
+- The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
