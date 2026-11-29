@@ -17,9 +17,17 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master, bf544832, deployed 2026-11-29)
+## Live (production = origin/master, sports-polish, deployed 2026-11-29)
 
 Newest first. The plan or archive section named holds the detail.
+- **Sports polish, NFL first, and walkthrough rounds 1-3** (2026-11-29, branch sports-polish, pushed on the user's word; no
+  migration). [PLAN-sports-polish.md](PLAN-sports-polish.md) steps 0-6: the game card's row is the call (no split row), This week
+  in the order you'd ask (your team's game first, More to play after), a game's sheet leads with its card, the phone's back steps
+  one level in every sheet, the Schedule tab opens the league's, football schedules by week, the live view's X goes back, toasts
+  rise from the bottom above the screen's floor, Every team lists the teams where there are no standings, Your moves keeps a pick
+  on close, a reveal left early is offered again, Start a game keeps a setup left part-way. Human-like walkthroughs:
+  scripts/dev-test/walkthrough.js (`--world=show,sports,more`) and [WALKTHROUGH.md](WALKTHROUGH.md); BACKLOG 279-292 closed.
+  Stories: https://claude.ai/artifact/PRtBd1VnVLNYk7bfsruck8 and https://claude.ai/artifact/JvJWQQnUd1ZtpfpwtPXSSj.
 - **casual-backend: Tonight E, the live view with Reddit, community scoring, a sport as a show** (2026-11-29, pushed bf544832,
   a fast-forward of master; migrations 0457-0463, rehearsed on a copy of production that day, rollback snapshot Neon
   `pre-casual-2026-11-29`, 7 days). Tonight mock E (PLAN-tonight-e.md). One live view for a show's episode and a sports game, two
