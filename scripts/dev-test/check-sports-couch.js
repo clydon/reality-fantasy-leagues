@@ -476,7 +476,9 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
   await shot("7-league-follow-row");
 
   // Search: the basketball league's row, Follow in the chevron's slot.
-  await page.goto(BASE + "/home?page=guide", { waitUntil: "networkidle" });
+  // Its button, not the network going quiet (the hub's sports reads stay open: see the guide's step in browserChecks).
+  await page.goto(BASE + "/home?page=guide", { waitUntil: "load" });
+  await page.locator("[data-guide-add]").first().waitFor({ timeout: 30000 });
   await page.evaluate(() => document.querySelector("[data-guide-add]")?.scrollIntoView());
   await page.click("[data-guide-add]");
   await page.click('[data-search-scope="all"]');
@@ -503,8 +505,8 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
       const bar = `[data-league-bar="${BB}"] [data-follow-toggle]`;
       await page.locator(`${bar}[aria-pressed="true"]`).waitFor({ timeout: 15000 }).catch(() => {});
       check((await page.getAttribute(bar, "aria-pressed").catch(() => null)) === "true", "its page opens, Following in its bar");
-      const empty = await page.locator("[data-couch-table-empty]").waitFor({ timeout: 15000 }).then(() => true, () => false);
-      check(empty, "no team followed there: This week says nobody on the couch follows one");
+      const empty = await page.locator("[data-follow-ask]").waitFor({ timeout: 15000 }).then(() => true, () => false);
+      check(empty, "no team followed there: This week asks you to follow one");
       await page.click(bar);
       await page.locator(`${bar}[aria-pressed="false"]`).waitFor({ timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(400);
@@ -516,7 +518,9 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
 
   // Your team: a second team in the league offers Make them your team; made, it says so.
   await me.call("POST", "/api/sports/follow", { league: FB, team: "9302", follow: true });
-  await page.goto(BASE + "/home?page=guide", { waitUntil: "networkidle" });
+  // Its button, not the network going quiet (the hub's sports reads stay open: see the guide's step in browserChecks).
+  await page.goto(BASE + "/home?page=guide", { waitUntil: "load" });
+  await page.locator("[data-guide-add]").first().waitFor({ timeout: 30000 });
   await page.evaluate(() => document.querySelector("[data-guide-add]")?.scrollIntoView());
   await page.click("[data-guide-add]");
   await page.click('[data-search-scope="all"]');
@@ -613,9 +617,10 @@ async function browserChecks(pool, headers, couch) {
       });
       check(early.bucket === "started" && !/14 to 10|third quarter/.test(early.label), "before the profile answers: the strip's game on says Started, no score", early);
       await page.goto(BASE + `/league/${FB}/week`, { waitUntil: "load" });
-      await page.locator("[data-couch-table]").waitFor({ timeout: 8000 });
-      const table = (await page.textContent("[data-couch-table]")) ?? "";
-      check(!/\b\d{1,2}[–-]\d{1,2}\b/.test(table), "before the profile answers: a league's table shows no record", table.slice(0, 160));
+      // A league as a show (docs/PLAN-sport-show.md): This week's game cards, no record on any of them yet.
+      await page.locator("[data-this-week] [data-game-card]").first().waitFor({ timeout: 8000 });
+      const records = await page.locator("[data-this-week] [data-card-record]").count();
+      check(records === 0, "before the profile answers: This week's cards show no record", records);
     } finally {
       release();
       await page.unroute("**/api/me/profile", hold);
@@ -673,15 +678,15 @@ async function browserChecks(pool, headers, couch) {
     await page.locator(`[data-league-card="${FB}"]`).click();
     const paged = await page.locator(`[data-league-bar="${FB}"]`).waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(paged && page.url().endsWith(`/league/${FB}/week`), "a tap opens the league's page on This week", page.url());
-    await page.locator('[data-couch-team="9301"]').waitFor({ timeout: 20000 }).catch(() => {});
+    // A league as a show (docs/PLAN-sport-show.md slice 2): your games here, then your teams' cards (the Eagles' live game).
+    await page.locator('[data-your-teams] [data-game-card="93103"]').waitFor({ timeout: 20000 }).catch(() => {});
     const lead = await page.evaluate(() => {
-      const t = document.querySelector("[data-couch-table]");
-      const y = document.querySelector("[data-league-yours]");
-      const w = document.querySelector("[data-league-start]");
+      const g = document.querySelector("[data-league-games]");
+      const y = document.querySelector("[data-your-teams]");
       const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return { mine: !!document.querySelector('[data-couch-team="9301"][data-yours]'), rows: y?.querySelectorAll("[data-open-row]").length ?? 0, order: after(t, y) && after(y, w) };
+      return { mine: !!document.querySelector('[data-your-teams] [data-game-card="93103"]'), rows: g?.querySelectorAll("[data-open-row]").length ?? 0, order: after(g, y) };
     });
-    check(lead.mine && (only !== null || (lead.rows > 0 && lead.order)), "This week: your team's row, then your games in the league, then starting one", lead);
+    check(lead.mine && (only !== null || (lead.rows > 0 && lead.order)), "This week: your games in the league, then your team's game card", lead);
     await wide("the league's page");
     await shot("6b-league-page");
     // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its gear opens Your settings for the league,
@@ -710,22 +715,23 @@ async function browserChecks(pool, headers, couch) {
     await page.evaluate(async (fb) => fetch("/api/me/league-art", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ league: fb, art: null }) }), FB);
     await page.goBack();
     await page.locator(`[data-league-bar="${FB}"]`).waitFor({ timeout: 10000 }).catch(() => {});
-    await page.click('nav[aria-label="League"] a[href$="/scores"]');
-    check(await page.locator("[data-scores-switcher]").waitFor({ timeout: 15000 }).then(() => true, () => false), "its Scores tab: the week switcher");
-    await page.locator('[data-league-scores] [data-bug="93103"]').waitFor({ timeout: 15000 }).catch(() => {});
+    await page.click('nav[aria-label="League"] a[href$="/schedule"]');
+    check(await page.locator("[data-scores-switcher]").waitFor({ timeout: 15000 }).then(() => true, () => false), "its Schedule tab: the week switcher");
+    await page.locator('[data-league-scores] [data-game-card="93103"]').waitFor({ timeout: 15000 }).catch(() => {});
     const sc = await page.evaluate(() => {
       const chosen = document.querySelector('[data-step][aria-pressed="true"]');
-      const bug = document.querySelector('[data-league-scores] [data-bug="93103"]');
-      return { now: chosen?.hasAttribute("data-now"), bucket: bug?.getAttribute("data-bucket"), h: bug ? Math.round(bug.getBoundingClientRect().height) : 0, w: bug ? Math.round(bug.getBoundingClientRect().width) : 0, label: bug?.getAttribute("aria-label") ?? "" };
+      const card = document.querySelector('[data-league-scores] [data-game-card="93103"]');
+      const scores = [...(card?.querySelectorAll("[data-card-score]") ?? [])].map((e) => e.textContent?.trim()).join("-");
+      return { now: chosen?.hasAttribute("data-now"), state: card?.getAttribute("data-card-state"), w: card ? Math.round(card.getBoundingClientRect().width) : 0, scores };
     });
-    check(sc.now && sc.bucket === "live" && sc.h === 72 && sc.w > 300 && /14 to 10/.test(sc.label), "Scores opens on this week, the game on now a full-width scorebug with its score", sc);
+    check(sc.now && sc.state === "live" && sc.w > 300 && sc.scores === "14-10", "Schedule opens on this week, the game on now a full-width card with its score", sc);
     const prev = await page.evaluate(() => {
       const all = [...document.querySelectorAll("[data-step]")];
       const i = all.findIndex((e) => e.hasAttribute("data-now"));
       all[i - 1]?.click();
       return all[i - 1]?.getAttribute("data-step");
     });
-    const last = await page.locator('[data-league-scores] [data-bug="93102"]').waitFor({ timeout: 15000 }).then(() => page.locator('[data-league-scores] [data-bug="93102"]').getAttribute("data-bucket"), () => null);
+    const last = await page.locator('[data-league-scores] [data-game-card="93102"]').waitFor({ timeout: 15000 }).then(() => page.locator('[data-league-scores] [data-game-card="93102"]').getAttribute("data-card-state"), () => null);
     check(!!prev && last === "final", "the week before: its final", { prev, last });
     await page.click("[data-scores-now]");
     check(await page.locator('[data-step][aria-pressed="true"][data-now]').waitFor({ timeout: 5000 }).then(() => true, () => false), "This week takes it back to now");
@@ -743,23 +749,24 @@ async function browserChecks(pool, headers, couch) {
     check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season row hands off to Start a game");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
-    // Standings (B1 session 4): the table, your team's row raised with its record; a row opens its splits, and the team's page (B2).
-    await page.click('nav[aria-label="League"] a[href$="/standings"]');
-    const rowAt = page.locator('[data-standing-row="9301"]');
+    // Every team on This week (docs/PLAN-sport-show.md: Standings folded in): the table, your team's row raised with its record; a row
+    // opens the team's schedule (no team pages).
+    await page.goto(BASE + `/league/${FB}/week`, { waitUntil: "load" });
+    const rowAt = page.locator('[data-every-team] [data-standing-row="9301"]');
     const drawn = await rowAt.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    // Its face and raise come with the couch's follows (a read of its own): wait for them.
+    await page.locator('[data-every-team] [data-standing-row="9301"][data-yours]').waitFor({ timeout: 15000 }).catch(() => {});
     const sr = drawn ? await page.evaluate(() => {
       const r = document.querySelector('[data-standing-row="9301"]');
       return { yours: r?.hasAttribute("data-yours"), label: r?.getAttribute("aria-label") ?? "", h: r?.getBoundingClientRect().height, rows: document.querySelectorAll("[data-standing-row]").length };
     }) : null;
-    check(!!sr && sr.yours && /W-L \d+-\d+/.test(sr.label) && sr.rows === 4 && sr.h >= 44 && sr.h <= 64, "its Standings tab: four rows, the Eagles yours with their record (faces on the line under the name)", sr);
-    await wide("the Standings tab");
+    check(!!sr && sr.yours && /W-L \d+-\d+/.test(sr.label) && sr.rows === 4 && sr.h >= 44 && sr.h <= 64, "Every team: four rows, the Eagles yours with their record (faces on the line under the name)", sr);
+    await wide("This week's Every team");
     await shot("standings");
     await rowAt.click();
-    check(await page.locator('[data-standings-splits="9301"]').waitFor({ timeout: 5000 }).then(() => true, () => false), "a row opens its splits in place");
-    await page.click('[data-standings-team="9301"]');
-    check(await page.locator('[data-team-page="' + FB + '/9301"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Open the Eagles: the team's page");
-    await page.click("[data-team-back]");
-    check(await page.locator('[data-standing-row="9301"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "the team's Back returns to Standings");
+    check(await page.locator('[data-team-schedule="9301"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "a row opens the Eagles' schedule");
+    await page.goBack();
+    check(await page.locator('[data-every-team] [data-standing-row="9301"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Back returns to This week");
     // Chat (B1 session 5): the room, its thread chip for the game on now; then hidden (below) folds the thread's talk.
     await page.click('nav[aria-label="League"] a[href$="/chat"]');
     const roomUp = await page.locator("[data-league-chat] [data-msg]").first().waitFor({ timeout: 15000 }).then(() => true, () => false);
@@ -772,9 +779,9 @@ async function browserChecks(pool, headers, couch) {
     await page.evaluate(() => sessionStorage.removeItem("gys-shown-scores"));
     await pool.query("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = (SELECT id FROM \"user\" WHERE username = $1)", [fixture.username("alex")]);
     // Standings hidden: one Show over the whole table, no row and no record drawn.
-    await page.goto(BASE + `/league/${FB}/standings`, { waitUntil: "load" });
-    const tableHeld = await page.locator("[data-standings-hidden]").waitFor({ timeout: 15000 }).then(() => true, () => false);
-    check(tableHeld && (await page.locator("[data-standing-row]").count()) === 0 && !/\b\d+-\d+\b/.test((await page.textContent("[data-league-tab]")) ?? ""), "scores hidden: the Standings tab holds the whole table behind one Show");
+    await page.goto(BASE + `/league/${FB}/week`, { waitUntil: "load" });
+    const tableHeld = await page.locator("[data-every-team] [data-standings-hidden]").waitFor({ timeout: 15000 }).then(() => true, () => false);
+    check(tableHeld && (await page.locator("[data-standing-row]").count()) === 0 && !/\b\d+-\d+\b/.test((await page.textContent("[data-every-team]")) ?? ""), "scores hidden: Every team holds the whole table behind one Show");
     // Chat hidden: Riley's talk in the game's thread since kickoff is one fold; Show the score lets it out.
     await page.goto(BASE + `/league/${FB}/chat`, { waitUntil: "load" });
     const folded = await page.locator('[data-room-fold="93103"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
@@ -800,31 +807,35 @@ async function browserChecks(pool, headers, couch) {
     });
     check(order !== false, "a team the words name comes above the shows");
     await shot("1-search");
-    // A team from search opens its page (B2), Add left behind.
+    // A team from search opens its schedule (no team pages: docs/PLAN-sport-show.md slice 3b), Add left behind.
     await page.click('[data-hit-kind="team"]');
-    await page.waitForSelector("[data-team-page]", { timeout: 20000 });
-    await page.waitForSelector("[data-team-now] [data-bug]", { timeout: 15000 });
-    const live = await page.textContent("[data-team-now]");
-    check(/Started/.test(live) && !/14|10–|–10/.test(live), "scores hidden: the game on now says only when it started", live);
+    await page.waitForSelector('[data-team-schedule="9301"]', { timeout: 20000 });
+    await page.waitForSelector("[data-team-plate]", { timeout: 15000 });
+    check(/\/schedule\?team=9301/.test(page.url()), "a team from search opens the league's Schedule filtered to it", page.url());
     check(!(await page.$("[data-season-strip]")) && !!(await page.$("[data-season-hidden]")), "scores hidden: the season held behind Show the season");
     const plate = await page.textContent("[data-team-plate]");
     check(!/\d+–\d+/.test(plate), "scores hidden: no record on the plate", plate);
-    check(!/\b(W|L) \d|\d+–\d+/.test((await page.textContent("[data-team-schedule]")) ?? ""), "scores hidden: no result in the schedule");
-    check(!!(await page.$('[data-play="next"]')), "Play the next game is there");
-    const yellows = await page.$$eval("[data-team-page] .bg-chyron", (els) => els.length);
-    check(yellows === 1, "one yellow on the team's page", yellows);
-    await wide("the team's page");
+    check(!/\b(W|L) \d|\d+–\d+/.test((await page.textContent("section[data-team-schedule]")) ?? ""), "scores hidden: no result in the schedule");
+    await wide("a team's schedule");
     await shot("2-team-hidden");
-    await page.click("[data-team-now] [data-bug]");
-    await page.locator("[data-show-fresh]").click({ timeout: 10000 }).catch(() => {});
-    await page.waitForFunction(() => /14/.test(document.querySelector("[data-team-now]")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
-    check(/14/.test(await page.textContent("[data-team-now]")), "Show the score lets that game's score out", (await page.textContent("[data-team-now]"))?.slice(0, 80));
-    await page.keyboard.press("Escape");
     await page.click("[data-show-season]");
     check(await page.locator("[data-season-strip]").waitFor({ timeout: 5000 }).then(() => true, () => false), "Show the season draws the season's bars");
     // Start a game on (docs/PLAN-start-a-game-redo.md B1): the team's games added, then the same gallery as a show's on that season,
     // every game opening on just the next one (what The next game picked).
-    await page.click('[data-open-row="scope-next"]');
+    // The next game's sheet (from its schedule row): Start a game on, This game (docs/PLAN-sport-show.md slice 4).
+    // A card's top line always opens the sheet (a schedule row of a game you play opens its game's page).
+    await page.goto(BASE + `/league/${FB}/schedule`, { waitUntil: "load" });
+    await page.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 });
+    // 93105, the Eagles' game nine days on (the API half's starts move 93104 along): step the weeks until it's there.
+    for (let k = 1; k <= 3 && !(await page.locator('[data-game-card="93105"]').count()); k++) {
+      await page.evaluate((n) => {
+        const all = [...document.querySelectorAll("[data-step]")];
+        all[all.findIndex((e) => e.hasAttribute("data-now")) + n]?.click();
+      }, k);
+      await page.waitForTimeout(1500);
+    }
+    await page.locator('[data-game-card="93105"] [data-card-open]').click({ timeout: 15000 });
+    await page.click('[data-start-on] [data-open-row="start-game"]', { timeout: 15000 });
     await page.waitForSelector("[data-gallery=gallery]", { timeout: 30000 });
     const sq = page.locator('[data-gallery-base="sp-squares"], [data-gallery-lead="sp-squares"]').first();
     await sq.scrollIntoViewIfNeeded();
@@ -832,12 +843,8 @@ async function browserChecks(pool, headers, couch) {
     await page.waitForSelector("[data-gallery=base]", { timeout: 15000 });
     const card = await page.textContent("[data-gallery-title]");
     check(/Squares/i.test(card), "the game's screen names the game picked", card.slice(0, 80));
-    check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "Start a game…'s Next game: it opens on just the next game");
-    await wide("Start a game on a team");
+    await wide("Start a game on a game");
     await shot("3-start");
-    await page.locator("[data-gallery-option=length-rest]").click();
-    check(/Every game left/.test(await page.textContent("[data-gallery-length]")), "the rest reads as its games (Every game left)");
-    await page.locator("[data-gallery-option=length-next]").click();
     await page.click("[data-gallery-start]");
     await page.waitForURL(/\/game\//, { timeout: 20000 });
     await page.waitForSelector("[data-game-title]", { timeout: 20000 });

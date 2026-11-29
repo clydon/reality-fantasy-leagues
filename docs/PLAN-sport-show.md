@@ -71,8 +71,10 @@ Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real ren
 
 ## Noticed, not fixed
 
-- check-sports-couch.js still checks the page before this plan (the couch table, rivalry and calls cards, the Scores and Standings
-  tabs, the team page): rewrite it against check-sport-week.js's parts before the branch's push.
+- ~~check-sports-couch.js checks the page before this plan~~: moved to the new pages 2026-11-29 (This week's cards, Schedule, Every
+  team, a team's schedule, Start a game on from a card's sheet); its API half passes whole. Two of its browser checks fail for reasons
+  older than this plan: "no page errors" catches its own refused league-art request (a 400 it sends on purpose), and "Settings: Sports
+  scores too, on" looks for a `data-setting` attribute the settings overhaul renamed. For whoever owns those.
 - Migration 0459 needs the push's rehearsal (the deploy routine) like 0457 and 0458.
 
 - Slice 4's ladder is the lengths Start a game already takes (one game, a run of games, the league's slate, the team's season):
