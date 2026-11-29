@@ -36,7 +36,7 @@ import { RemindRow } from "./remind";
 import { SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
 import { TonightNights } from "./whats-on";
-import { EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
+import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
 import { PastChapter } from "./chapters";
 import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
@@ -84,6 +84,7 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
           {playing && <FillItIn seasonId={seasonId} show={show} />}
           <LastTime seasonId={seasonId} show={show} open={drill.open} />
           <YourNight show={show} open={drill.open} inChapter />
+          <CouchGames show={show} open={drill.open} />
         </PastChapter>
       ) : (
         playing && <FillItIn seasonId={seasonId} show={show} />

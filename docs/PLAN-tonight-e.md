@@ -57,6 +57,8 @@ Add `tonight-e` parts to `scripts/dev-test/check-motion.js`.
 
 Done: slices 1 and 2 in one commit (the chapters and the marks), except the timeline's chips as buttons (see Noticed). The marks'
 class is `nd-ep-mark` (`nd-mark` is nav.tsx's view-transition boundary: position fixed, 1 px, invisible).
+Done: slice 3, with no server change: `?others=1` (couchOthers) already reads the couch's games you don't play at your own mark
+(`CouchGames` in night.tsx). Play it stays for someone with a game to join: while the episode's on, the Join rows aren't on the page.
 
 1. **The chapters, moved.** Reorder Tonight into the three parts: NextEpisode's contents above, LastTime + AfterEpisode + Fill it in +
    YourNight inside the rail chapter with its pinned heading, Stats with the run mark, Play it last. Drop OnTonight's and Last time's

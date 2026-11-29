@@ -7,7 +7,7 @@ import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { GAME_NAMES } from "@/lib/server/league-season";
-import { useCouchGames, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
+import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
 import { gameInk, ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -838,6 +838,70 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         )}
       </div>
     </Block>
+  );
+}
+
+// ---------- the couch's games, for someone who watches ----------
+
+/**
+ * In You last watched, for someone who plays no game on the show (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
+ * the couch's games"): the couch's games here that are still on, each read at your own mark by the server (couchOthers, the castaway
+ * sheet's read), so nothing past the episode you've seen. A row a game: its night in its own words ("sam had the night", "jordan's
+ * pick went home"), who leads; it opens to everyone's standing. A game you could still join says so; joining is above, with the
+ * next episode.
+ */
+export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => void }) {
+  const n = latestSeen(show);
+  const seasonId = show.header?.seasonId ?? "";
+  const couchId = show.couch?.id ?? null;
+  const playing = show.games.some((g) => g.yourRole);
+  const on = !playing && !!n && !!couchId && !show.solo && !show.readOnly;
+  const others = useCouchOthers(seasonId, on ? couchId : null);
+  const joins = useCouchGames(couchId, on);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (!on || !n) return null;
+  const games = (others.data?.games ?? []).filter((g) => !g.stageOf && !oneGame(g));
+  if (!games.length) return null;
+  const joinable = new Set((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing && (j.mode === "open" || (j.mode === "ask" && !!j.you?.letIn))).map((j) => j.leagueId));
+  return (
+    <section data-couch-games={n} className="mt-[22px] px-4">
+      <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">The couch&rsquo;s games</p>
+      {games.map((g) => {
+        const counted = countedYet(g);
+        const news = g.through === n && g.plays.episodes.includes(n) && counted ? couchNews(g, n) : null;
+        const lead = counted ? g.table.filter((r) => r.place === 1) : [];
+        const line = news?.words ?? (counted ? `${g.table.length} playing` : "Not started yet");
+        const name = GAME_NAMES[g.gameName] ?? g.gameName;
+        return (
+          <Row
+            key={g.leagueId}
+            data={{ "data-couch-game": g.leagueId }}
+            open={opened === g.leagueId}
+            opens={counted && g.table.length > 0}
+            onToggle={() => setOpened((o) => (o === g.leagueId ? null : g.leagueId))}
+            name={name}
+            dot={gameInk(g.gameName)}
+            length={lengthOf(g, show, n)}
+            second={
+              <small className={`min-w-0 truncate text-[13px] ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                {line}
+                {joinable.has(g.leagueId) && <span className="font-normal text-muted-foreground"> · open to join</span>}
+              </small>
+            }
+            right={
+              lead.length > 0 && (
+                <span className="flex flex-col items-end leading-none">
+                  <b className="type-caption whitespace-nowrap text-[19px]">{lead.length === 1 ? first(lead[0].name) : `${lead.length} tied`}</b>
+                  <small className="mt-1 text-[12px] text-muted-foreground">{lead.length === 1 ? "leads" : "for first"}</small>
+                </span>
+              )
+            }
+          >
+            <Everyone g={g} n={n} open={open} ranked names={show.words.names} />
+          </Row>
+        );
+      })}
+    </section>
   );
 }
 
