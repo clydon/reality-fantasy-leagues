@@ -2631,7 +2631,17 @@ export function useSuggestDismissed() {
     },
     [client]
   );
-  return { dismissed: new Set(q.data?.dismissed ?? []), known: q.isFetched, dismiss };
+  // The dismissal's Undo (BACKLOG 287): it's back at once, and on the server.
+  const restore = useCallback(
+    async (key: string) => {
+      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: (d?.dismissed ?? []).filter((k) => k !== key) }));
+      await fetch("/api/sports/suggested", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) }).catch(() =>
+        client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] })
+      );
+    },
+    [client]
+  );
+  return { dismissed: new Set(q.data?.dismissed ?? []), known: q.isFetched, dismiss, restore };
 }
 
 /** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap

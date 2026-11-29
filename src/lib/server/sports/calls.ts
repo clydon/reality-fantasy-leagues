@@ -8,6 +8,9 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
 import { answerQuestions } from "../answers";
+import { takeOut } from "../backstage-members";
+import { deleteLeague } from "../end-game";
+import { setLeagueRole } from "../roles";
 import { seasonGames } from "./find";
 import { sportsProviders } from "./index";
 import { startSport } from "./start";
@@ -162,7 +165,27 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
   }
   const { rows: ep } = await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [game.seasonId, event]);
   await answerQuestions(user, game.seasonId, game.leagueId, { episode: ep[0]?.episode, answers: { winner: side } }, now);
-  const after = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
+  let after = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
+  // A take-back undoes the tap whole (docs/PLAN-sports-polish.md step 0, BACKLOG 279): you're out of the call's game, so it never
+  // asks you to fill in its sheet, and a call's game nobody's calling any more is gone (restorable, as any deleted game is).
+  if (side === null && after && !after.picks.some((p) => p.userId === user.id)) {
+    const who = (user as { username?: string | null }).username || user.name;
+    if (!after.picks.length) {
+      await deleteLeague(user, { leagueId: game.leagueId, gameName: "the call", couchId, seasonId: game.seasonId, text: `${who} took back the only call, so the game went` });
+      return null;
+    }
+    await stepOut(user, game.leagueId, after.picks[0].userId, `${who} took back their call`);
+    after = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
+  }
   if (after) after.teams = pair;
   return after;
+}
+
+/** Out of a call's game, handing it on first when you run it alone (a game always has a Commissioner): the next caller runs it. */
+async function stepOut(user: SessionUser, leagueId: string, next: string, text: string): Promise<void> {
+  const { rows } = await pool.query("SELECT user_id, role FROM league_memberships WHERE league_id = $1", [leagueId]);
+  const me = rows.find((r) => r.user_id === user.id);
+  if (!me) return;
+  if (me.role === "commissioner" && rows.filter((r) => r.role === "commissioner").length === 1) await setLeagueRole(leagueId, next, "commissioner");
+  await takeOut(leagueId, user.id, { actor: user.id, batch: crypto.randomUUID(), text });
 }

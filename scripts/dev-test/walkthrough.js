@@ -309,17 +309,24 @@ async function sportsWorld(pool, fx) {
     const g = (r.body?.games ?? []).find((x) => x.event === "93203");
     return g?.picks.find((x) => x.userId === me)?.side ?? null;
   };
+  /** Whether the couch still has a call game on Cowboys at Eagles (BACKLOG 279: a take-back of the only call ends it). */
+  const callGame = async () => {
+    const r = await w.who.alex.call("GET", `/api/sports/calls?couch=${fx.couchId}&league=${encodeURIComponent(FB)}&teams=9311,9312`);
+    return (r.body?.games ?? []).some((x) => x.event === "93203" && x.kind === "call");
+  };
   const openWeek = (p) => p.goto(week, { waitUntil: "load" }).then(() => p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }));
   try {
     await scenario("call-undo", "Call a game, then take it back", "A mis-tap on a side: tapping it again should undo it.", b, [
       { you: "Open the league's This week", expect: "This week: my Eagles first", do: openWeek, wait: 1500 },
       { you: "Tap the Eagles' pill on Cowboys at Eagles", expect: "It's my call; the split shows", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9311" },
       { you: "Tap it again", expect: "My call's taken back", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === null },
+      { you: "Reload This week", expect: "No game left behind: no Your move, nothing in Your games here", do: openWeek, wait: 2000, check: async (a, bf, p) => !(await callGame()) && (await p.locator("[data-league-yours]").count()) === 0 },
     ]);
 
     await scenario("call-switch", "Call one side, then switch", "Changing my mind before kickoff should be one tap.", b, [
       { you: "Open This week", expect: "This week", do: openWeek, wait: 1500 },
       { you: "Tap the Cowboys", expect: "My call: Cowboys", do: (p) => pill(p, "93203", 0).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9312" },
+      { you: "Reload: look at Your games here", expect: "The call's game named for this week (Week 12, the league's)", do: openWeek, wait: 2000, check: async (a, bf, p) => /Week 12/.test((await p.locator("[data-league-yours]").textContent().catch(() => "")) ?? "") },
       { you: "Tap the Eagles", expect: "My call moves to the Eagles (no error, no second call)", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9311" },
       { you: "Tap the Eagles again", expect: "Taken back", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === null },
     ]);
@@ -383,6 +390,7 @@ async function sportsWorld(pool, fx) {
     await scenario("suggest-dismiss", "Dismiss a suggestion by mistake", "Dismissed 'for good' on one mis-tap: is there a way back?", b, [
       { you: "Open This week", expect: "Suggested: a rivalry or two", do: openWeek, wait: 2000 },
       { you: "Tap a suggestion's X", expect: "It goes, with an Undo for a moment", do: (p) => p.locator("[data-suggest-dismiss]").first().click({ timeout: 8000 }), wait: 1200, check: (a) => a.toasts.some((t) => /undo/i.test(t)) },
+      { you: "Tap Undo", expect: "It's back", do: (p) => p.locator("button", { hasText: /^\s*Undo\s*$/ }).first().click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-suggestion]").count()) > 0 },
     ]);
 
     await scenario("tabs-back", "Move between the league's tabs, then Back", "Back after tabs: one tab back, or out of the league?", b, [

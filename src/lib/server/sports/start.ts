@@ -176,6 +176,6 @@ export async function startSport(
     bots: body.bots,
     level: body.level,
     made: { sport: game },
-  }, now);
+  }, now, { providers: opts.providers });
   return { ...started, seasonId, season: seasonName, game: gameName };
 }

@@ -18,6 +18,7 @@ import { SeasonCallRow } from "../sports/season-call";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { Avatar } from "../ui/bars";
+import { toast } from "../ui/toast";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
 import { SportsLabel } from "../sports/parts";
 import { begun, clockOf, useHideSports, useNow, useShownScores } from "../sports/scores";
@@ -353,7 +354,7 @@ type Suggestion = { key: string; kind: "rivalry" | "call"; text: string; go: str
  */
 function Suggested({ league, games, teams, solo, meId, now }: { league: string; games: WeekGame[]; teams: Team[]; solo: boolean; meId: string; now: number }) {
   const couchId = useCurrentCouch(useHome().data)?.id ?? null;
-  const { dismissed, known, dismiss } = useSuggestDismissed();
+  const { dismissed, known, dismiss, restore } = useSuggestDismissed();
   // The season call's how-it's-going is a result: held while you hide sports scores.
   const hide = useHideSports();
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
@@ -404,7 +405,10 @@ function Suggested({ league, games, teams, solo, meId, now }: { league: string; 
                 </button>
               </div>
             )}
-            <button type="button" data-suggest-dismiss={x.key} aria-label="Not now: don't suggest it again" onClick={() => void dismiss(x.key)} className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground">
+            <button type="button" data-suggest-dismiss={x.key} aria-label="Not now: don't suggest it again" onClick={() => {
+                void dismiss(x.key);
+                toast("Won't suggest it again", { undo: () => void restore(x.key) });
+              }} className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground">
               <X className="size-4" aria-hidden />
             </button>
           </div>

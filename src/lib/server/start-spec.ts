@@ -2,6 +2,7 @@ import { after } from "next/server";
 import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
+import type { SportsProvider } from "./sports/types";
 import { addBot, botsPlay, MAX_BOTS, type BotLevel } from "@/lib/game/computer-players";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
@@ -151,7 +152,7 @@ export async function startFromSpec(
   couchId: string | null,
   body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown },
   now = new Date(),
-  o: { origin?: string; bot?: string } = {}
+  o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
   const late = body.late === true;
@@ -234,7 +235,7 @@ export async function startFromSpec(
   // (`typed`: the person typed the name, sent as typed: true. The sheet sends its base's name on every start and has no field to type
   // one yet, so a sent name alone isn't typed: the branch review, 2026-11-19.)
   // A team's game by what it is ("Week 11 at Bengals": sports/game-names.ts), never "Game 10" (the user, 2026-11-23).
-  const label = only ? ((await sportsGameNames([seasonId])).get(seasonId)?.[one as number]?.long ?? null) : null;
+  const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? null) : null;
   const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim());
   const starter = (user as { username?: string | null }).username || user.name;
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
