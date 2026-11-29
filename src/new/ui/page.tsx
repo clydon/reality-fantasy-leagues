@@ -15,6 +15,21 @@ let openedHere: string | null = null;
 
 /** Whether `key`'s page is open, and opening or closing it. `owns`: query params that are the page's own (a stats
  *  page's `?stat=`), set by showWith and dropped with it. */
+/** How far back the page `to` is, passing only this pushed page's own entries (`?page=key`); null when it isn't right there or
+ *  the browser can't say (no Navigation API). */
+function stepsTo(to: string, key: string): number | null {
+  const nav = (window as unknown as { navigation?: { currentEntry: { index: number } | null; entries(): { url: string | null }[] } }).navigation;
+  if (!nav?.currentEntry) return null;
+  const entries = nav.entries();
+  for (let i = nav.currentEntry.index - 1; i >= 0; i--) {
+    const u = entries[i]?.url;
+    if (!u) return null;
+    if (u === to) return nav.currentEntry.index - i;
+    if (new URL(u).searchParams.get("page") !== key) return null;
+  }
+  return null;
+}
+
 export function usePushedPage(key: string, owns: string[] = []) {
   const params = useSearchParams();
   const push = (extra: Record<string, string>) => {
@@ -32,16 +47,24 @@ export function usePushedPage(key: string, owns: string[] = []) {
     },
     showWith: push,
     close() {
-      // Opened by a tap here: going back is closing it. Opened from a link or a reload: just drop it from the URL.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("page");
+      for (const k of owns) url.searchParams.delete(k);
+      // Opened by a tap here: going back is closing it.
       if (openedHere === key) {
         openedHere = null;
         window.history.back();
-      } else {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("page");
-        for (const k of owns) url.searchParams.delete(k);
-        window.history.replaceState(null, "", url);
+        return;
       }
+      // Opened by a link from the page under it (Tonight's Start watching): back to that page, past any entries of this one
+      // (docs/PLAN-sports-polish.md step 5, BACKLOG 283), so the phone's back from there doesn't open it again.
+      const steps = stepsTo(url.href, key);
+      if (steps) {
+        window.history.go(-steps);
+        return;
+      }
+      // Opened from elsewhere or a reload: just drop it from the URL.
+      window.history.replaceState(null, "", url);
     },
   };
 }
