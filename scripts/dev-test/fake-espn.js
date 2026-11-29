@@ -36,7 +36,7 @@
 //   //             odds?: { details: "ZPH -2.5", overUnder: 237.5, spread: -2.5, provider? } (on the scoreboard while "pre"),
 //   //             bestOf? (a playoff series' most games: the scoreboard's series.totalCompetitions, as ESPN's 2026 playoffs list it),
 //             records?: [home, away] (each side's season record, "6-2": the scoreboard's competitors[].records[0].summary),
-//             network? ("FOX": the scoreboard's broadcasts[].names), clock?: { period, display: "6:41", detail?: "6:41 - 3rd",
+//             tbd? (its time isn't set yet: the scoreboard's timeValid false), network? ("FOX": the scoreboard's broadcasts[].names), clock?: { period, display: "6:41", detail?: "6:41 - 3rd",
 //             possession?: teamId, down?: "2nd & 7" } (a game on: the scoreboard's status, and a summary with football's
 //             possession and down and distance even without a box: the scores strip's live read, /api/sports/now),
 //   //             box?: { [teamId]: { labels: ["D", "G"], rows: [{ id, name, position, stats: ["21", "2"] }] }
@@ -139,6 +139,7 @@ async function start(opts = {}) {
             { homeAway: "away", team: rawTeam(away), score: e.score ? String(e.score[1]) : "0", winner: e.state === "post" && e.score ? e.score[1] > e.score[0] : undefined, ...recordOf(e, 1) },
           ],
           ...(e.network ? { broadcasts: [{ market: "national", names: [e.network] }] } : {}),
+          ...(e.tbd ? { timeValid: false } : {}),
           ...(e.odds && e.state === "pre" ? { odds: [line(e.odds)] } : {}),
         },
       ],

@@ -138,6 +138,8 @@ export interface SportsEvent {
   leagueName?: LeagueName | null;
   /** Who shows it, national first ("FOX"), as the scoreboard lists them; an answer cached before has none. */
   networks?: string[];
+  /** Its time isn't set yet (ESPN's timeValid false): `at` holds its day only. Absent when set (or not said). */
+  tbd?: boolean;
   /** While it's on: its period and clock as the scoreboard had them (minutes old: the scores strip's live read is fresher). */
   clock?: { period: number | null; display: string | null; detail: string | null; half: boolean } | null;
 }

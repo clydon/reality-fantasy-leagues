@@ -98,7 +98,8 @@ strikes; hockey's power play (team and time left). Served by /api/sports/now as 
 budget).
 
 **1.6 Times not set yet.** Read ESPN's `timeValid` into SportsEvent (espn.ts:223-263 doesn't; tennis.ts:364 does) so a TBD game
-says TBD, not 12:00 AM (midnight Eastern is 04:00Z in summer and 05:00Z in winter). BACKLOG 265.
+says TBD, not 12:00 AM (midnight Eastern is 04:00Z in summer and 05:00Z in winter). BACKLOG 265. **Done 2026-11-29:** SportsEvent.tbd
+from the scoreboard; This week's card says "Wed · TBD" (check-sport-week.js). The team schedule still guesses from midnight Eastern.
 
 **1.7 A team's alternate colour.** Keep ESPN's `alternateColor` beside `color` (the team list read): the designs draw a team's
 line in its alternate where the main colour is too dark (the Steelers' gold).

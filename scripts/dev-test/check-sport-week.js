@@ -5,7 +5,8 @@
 // host the Cowboys in three; last week the Eagles beat the Giants.
 //   order     This week: Your teams (the Eagles' live card first, "On now · 1"), the couch's teams (the Cowboys', the Giants'), then
 //             Every team; nothing wider than the screen
-//   card      a live card shows the score and LIVE; a card to come has a pill a side and the day, time and channel
+//   card      a live card shows the score and LIVE; a card to come has a pill a side and the day, time and channel; a game whose
+//             time isn't set (the Giants', ESPN's timeValid false) says its day and TBD, never a time
 //   call      alex taps a pill on a game to come: the couch's one-game Pick'em on it is started (POST /api/sports/call) and the
 //             split says 1; riley taps the other side in his own browser: the same game (one league on the event), the split 1-1;
 //             alex taps his side again: taken back; a call on a game that's begun is refused (409)
@@ -63,7 +64,7 @@ const EVENTS = [
   { league: FB, id: "93201", at: at(-7 * D), home: "9311", away: "9313", state: "post", score: [24, 17] },
   { league: FB, id: "93202", at: at(-1 * H), home: "9314", away: "9311", state: "in", score: [10, 14], records: ["5-5", "7-3"], network: "FOX", clock: { period: 3, display: "6:41", detail: "6:41 - 3rd", possession: "9311", down: "2nd & 7" } },
   { league: FB, id: "93203", at: at(2 * D), home: "9311", away: "9312", state: "pre", records: ["7-3", "6-4"], network: "CBS", odds: { details: "ZPHI -3.5", overUnder: 44.5, spread: -3.5 } },
-  { league: FB, id: "93204", at: at(3 * D), home: "9313", away: "9312", state: "pre", network: "NBC" },
+  { league: FB, id: "93204", at: at(3 * D), home: "9313", away: "9312", state: "pre", network: "NBC", tbd: true },
   { league: FB, id: "93205", at: at(9 * D), home: "9312", away: "9314", state: "pre" },
 ];
 const MB_TEAMS = [
@@ -156,6 +157,8 @@ const check = (ok, what, detail = "") => {
     // card
     check((await p.locator('[data-game-card="93202"][data-card-state="live"] [data-card-score]').count()) === 2, "card: the live game shows both scores");
     check((await p.locator('[data-game-card="93203"] [data-card-pill]').count()) === 2, "card: a game to come has a pill a side");
+    const tbdWhen = await p.locator('[data-game-card="93204"] [data-card-when="tbd"]').textContent().catch(() => "");
+    check(/TBD$/.test(tbdWhen ?? "") && !/\d:\d\d/.test(tbdWhen ?? ""), `card: a time not set says its day and TBD (${tbdWhen})`);
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(over <= 0, "order: nothing wider than the screen", `${over} px`);
     await shoot(p, "week");

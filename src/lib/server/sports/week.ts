@@ -38,6 +38,8 @@ export interface WeekGame {
   network: string | null;
   /** The line in words before it starts ("LAC by 3": matchup.ts lineWords), never the book's name. */
   line: string | null;
+  /** Its time isn't set yet (docs/PLAN-casual-backend.md 1.6): the card says its day and TBD, never a made-up time. */
+  tbd?: boolean;
   /** While it's on, its period and clock as the scoreboard had them (minutes old: the strip asks /api/sports/now for fresher). */
   clock: { period: number | null; display: string | null; detail: string | null; half: boolean } | null;
 }
@@ -87,6 +89,7 @@ function gameOf(e: SportsEvent): WeekGame | null {
     network: e.networks?.[0] ?? null,
     line: e.state === "pre" ? lineWords(e.odds?.details) : null,
     clock: e.state === "in" ? (e.clock ?? null) : null,
+    tbd: e.tbd === true,
   };
 }
 

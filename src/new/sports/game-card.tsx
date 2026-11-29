@@ -106,7 +106,7 @@ export function GameCard({
     top = (
       <>
         <span>
-          <b className="font-semibold text-foreground">{g.at ? `${dayOf(g.at, now)} ${clockOf(g.at)}` : "Time to be set"}</b>
+          <b data-card-when={g.tbd ? "tbd" : undefined} className="font-semibold text-foreground">{g.at ? (g.tbd ? `${dayOf(g.at, now)} · TBD` : `${dayOf(g.at, now)} ${clockOf(g.at)}`) : "Time to be set"}</b>
           {g.network ? ` · ${g.network}` : ""}
         </span>
         {g.line && <span>{g.line}</span>}
