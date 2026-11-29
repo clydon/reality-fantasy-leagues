@@ -64,7 +64,7 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ### Walkthrough round 1: Back, undo and mis-taps (2026-11-29; one fixing session)
 
 Found by playing the app like a person on a phone (docs/WALKTHROUGH.md round 1; `scripts/dev-test/walkthrough.js` replays
-every scenario, so rerun it after the fixes). Worst first. All live in production since bf544832.
+every scenario, so rerun it after the fixes). Worst first. All live in production since bf544832. **The sports ones (279, 280, 282, 284-288) are taken in [PLAN-sports-polish.md](PLAN-sports-polish.md)'s order, NFL first; a redesign there can close one without a fix.**
 
 **279. Taking back a call leaves its game behind.** On a league's This week, the first tap on a pill starts the couch's one-game
 Pick'em on that game and answers it; tapping the same pill again removes the pick but not the game. Your move then says "Fill

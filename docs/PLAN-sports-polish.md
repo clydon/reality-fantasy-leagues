@@ -1,0 +1,62 @@
+# Sports polish: NFL first
+
+**Status (2026-11-29):** a plan, not started. The next work after the casual-backend release (bf544832), before anything else in
+the backlog's sports groups.
+
+## The direction (the user, 2026-11-29)
+
+- **Sports first, the NFL above all.** Fix and redesign the NFL's screens before the rest of the walkthrough's findings.
+- **Everything clear to the user, nothing cluttered, the information they'd most likely want shown.** Beautiful and cohesive:
+  one family of screens, not a set of separately polished parts.
+- **Fixes and mini design sessions together.** A fix that leaves what's noticed first unchanged is just a fix. When a simple
+  fix can't solve the problem (what's noticed first, the load, what the screen is for), the step becomes a mini design
+  session.
+- **Backend tidy first, so the redesign is mostly frontend.** The data each screen needs comes from one tidy read, and the
+  rules (a call's game, its week, a dismissal) live on the server, so the design steps only move pixels.
+- **A redesign can make an earlier finding moot.** When a redesign removes the screen or the behaviour a finding was about,
+  close the finding against the redesign; don't fix it first.
+
+## How a step runs
+
+1. **Baseline:** run the walkthrough's sports world on the step's surface (`node scripts/dev-test/walkthrough.js --world=sports`,
+   docs/WALKTHROUGH.md). Add the step's scenarios first if they're missing, as a person would play them: game day, midweek,
+   scores hidden, solo, nobody following, the mis-taps.
+2. **Fix or design.** If the fix leaves what's noticed first unchanged, fix it and check. Otherwise run a mini design session:
+   - the three skills once each (docs/DESIGN-PROCESS.md): Intent (what the screen is for, what goes), PFD (what's noticed
+     first, the load), Impeccable (craft, in the Lower Third world);
+   - real data first (docs/DATA-SNAPSHOT.md), a familiar app's way of doing the job (MLB.com, fantasy apps) before inventing;
+   - one check, one batch of fixes.
+3. **Show the user.** A design step's before and after go into a screenshot story at 390 (several steps' worth in one story, so
+   the pauses are few), then pause for the user's look. A plain fix needs no story; it shows in the next one.
+4. **Rerun the walkthrough**, update docs/WALKTHROUGH.md (its round, what's closed), and close the BACKLOG items.
+
+## The order
+
+**0. The backend, tidy** (no screens change)
+- BACKLOG 279: taking back the only call on a game ends the couch game it started (no game left with nobody in it).
+- BACKLOG 280: a call's game is named for the league's own week.
+- BACKLOG 287's server half: a dismissed suggestion can be brought back (undo).
+- An audit of what This week, Schedule, a team's schedule and a game's sheet each read: one read a screen where it can be, the
+  card's data whole on WeekGame (split, records, line, network, TBD), nothing worked out in the page that the server knows.
+  List what moves to the server; do it before step 1.
+
+**1. The game card and the call** (likely a mini design): the split bar that moves the page (288), where the couch's split
+lives, the pills before, during and after a game, TBD, hidden scores. Every NFL screen uses this card, so it goes first.
+
+**2. This week** (a mini design): the page has grown (Your move, Your games here, Play this week's games, Suggested, Your teams,
+the couch's teams, Every team). Lay-of-the-land and busy tests at 390 on game day and midweek; Suggested's undo (287).
+
+**3. A game's sheet and Start a game from it** (a mini design): the sheet leads with the card, not the scorebug; Start a game
+on, shortest first; Back steps back one level into and out of Start a game (282, 285).
+
+**4. Schedule and a team's schedule** (fixes, then a look): the Schedule tab opens the league's (286); football's team
+schedule by week with the bye in words; one Follow on a team's page; Follow's toast clear of the header (284).
+
+**5. The live game** (the sports live view): Back and its X agree (283's sports side); the walkthrough's live scenarios.
+
+**6. Then the other sports, then the rest** of round 1 (the show's 281, 283-285, 289, 290), each closed by a redesign where one
+covers it.
+
+## Noticed, not fixed
+
+(Steps add what they notice and leave alone here, with who takes it.)
