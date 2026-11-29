@@ -36,14 +36,14 @@ test("a league's page (sports-couch B1): its own path, depth 1, its tabs sideway
   const L = "/league/football/nfl";
   assert.ok(R.isNewDesignRoute(`${L}/week`));
   assert.equal(R.paths.league("football/nfl"), `${L}/week`);
-  assert.equal(R.paths.league("basketball/nba", "scores"), "/league/basketball/nba/scores");
+  assert.equal(R.paths.league("basketball/nba", "schedule"), "/league/basketball/nba/schedule");
   assert.equal(R.depthOf(`${L}/week`), 1);
-  assert.equal(R.navKind(`${L}/week`, `${L}/scores`), "left");
+  assert.equal(R.navKind(`${L}/week`, `${L}/schedule`), "left");
   assert.equal(R.navKind(`${L}/games`, `${L}/week`), "right");
   // Another league's tab is a crossfade at the same depth, not a slide.
-  assert.equal(R.navKind(`${L}/week`, "/league/basketball/nba/scores"), "fade");
+  assert.equal(R.navKind(`${L}/week`, "/league/basketball/nba/schedule"), "fade");
   assert.equal(R.navKind("/home", `${L}/week`), "push");
-  assert.equal(R.upFrom(`${L}/scores`), "/home");
+  assert.equal(R.upFrom(`${L}/schedule`), "/home");
   assert.ok(R.isLeagueTab("week") && !R.isLeagueTab("tonight"));
 });
 
