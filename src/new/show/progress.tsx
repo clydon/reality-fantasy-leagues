@@ -17,7 +17,7 @@ import { useOpenWatch } from "./watch-along";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { stripState, WatchLockSheet } from "./strip";
 import { useWatchCard } from "../data";
-import type { StartSit } from "./start-card";
+import { upNextCardFor, type StartSit } from "./start-card";
 import { openMoves } from "./moves";
 import { useLockIn, windowEpisode } from "./strip-night";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
@@ -85,15 +85,17 @@ const at = (seen: number, of: number) => (of <= 0 ? 0 : Math.min(1, Math.max(0, 
 /** Tonight's control, at the foot of the tall show bar over the art; `compact`, every other tab's line under the bar (step 3's
  *  spec, "On the other tabs it is the compact bar's line"; built in step 4): your mark and the one watching action, no ruler, no
  *  question (Tonight asks it). It replaces the spoiler line ("Spoiler-safe · you're up to Ep 3 · Change") and the bar's chip. */
-export function ProgressControl({ show, compact, startCard = null }: { show: ShowData; compact?: boolean; startCard?: StartSit | null }) {
+export function ProgressControl({ show, compact, startCard = null, upCard = false }: { show: ShowData; compact?: boolean; startCard?: StartSit | null; upCard?: boolean }) {
   const me = useMe();
   const up = show.upNext;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   const now = useNow((t != null && ticks(t)) || (show.dropAt != null && ticks(show.dropAt)));
   const words0 = progressWords(show, now);
   // Under it, Tonight's Start card (start-card.tsx) says what's on and holds the action: the control keeps your mark and the timeline
-  // (the user's pick, 2026-11-28: "Header, card under it"), and what's next is the card's (each fact once).
-  const words = startCard ? { ...words0, next: null, live: false } : words0;
+  // (the user's pick, 2026-11-28: "Header, card under it"), and what's next is the card's (each fact once). The same with the
+  // caught-up card (`upCard`: Tonight may show it; docs/PLAN-tonight-e.md).
+  const covered = !!startCard || (upCard && !!upNextCardFor(show, null, now));
+  const words = covered ? { ...words0, next: null, live: false } : words0;
   const action = startCard ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
@@ -240,6 +242,8 @@ export function ProgressControl({ show, compact, startCard = null }: { show: Sho
           couch={onRuler}
           onOpen={openWhereAll}
           mine={mineOut}
+          yourEp={seen != null && seen >= 1 ? seen : null}
+          upEp={startCard?.n ?? (covered && up ? up.number : null)}
           watching={watching}
         />
       )}
@@ -329,6 +333,8 @@ function Ruler({
   couch,
   onOpen,
   mine = null,
+  yourEp = null,
+  upEp = null,
   watching,
 }: {
   known: Where[];
@@ -342,6 +348,11 @@ function Ruler({
   onOpen: () => void;
   /** Your mark while behind (step-through.tsx): the run from it to the latest aired is drawn dashed (out, unseen). */
   mine?: number | null;
+  /** The episode you last watched: its number a filled chip, as Tonight's You last watched chapter is marked (docs/PLAN-tonight-e.md);
+   *  the next or live one's an outlined chip, as the card's mark is. */
+  yourEp?: number | null;
+  /** The episode Tonight's card is about (the Start card's, or the one up next): an outlined chip, red while it's on. */
+  upEp?: number | null;
   /** Who's watching an episode along now (userId to episode): their face halfway into it, ringed live. */
   watching?: Map<string, number>;
 }) {
@@ -365,9 +376,11 @@ function Ruler({
   const gap = Math.max(1, Math.ceil(total / 9));
   const chosen: number[] = [];
   // Behind: the first out episode carries its number, before the rest are spaced around it.
-  for (const n of [live, next, mine != null && mine < aired ? mine + 1 : null, 1, ...Array.from({ length: total }, (_, i) => i + 1).filter((k) => k % every === 0), total, aired]) {
+  for (const n of [upEp, yourEp, live, next, mine != null && mine < aired ? mine + 1 : null, 1, ...Array.from({ length: total }, (_, i) => i + 1).filter((k) => k % every === 0), total, aired]) {
     if (n == null || n < 1 || n > total || chosen.includes(n)) continue;
-    if (chosen.some((c) => Math.abs(c - n) < gap)) continue;
+    // The two marks (your episode, and the card's) always carry their numbers, side by side if need be.
+    const marked = n === upEp || n === yourEp;
+    if (chosen.some((c) => Math.abs(c - n) < gap && !(marked && (c === upEp || c === yourEp)))) continue;
     chosen.push(n);
   }
   const labelled = (n: number) => chosen.includes(n);
@@ -406,11 +419,21 @@ function Ruler({
             <i
               className={`mx-auto block w-px ${isLive ? "h-[11px] w-[3px] bg-live" : isNext ? "h-[11px] border-l-2 border-dashed border-white" : n <= aired ? "h-[11px] bg-white/85" : "h-[7px] mt-[2px] bg-white/35"}`}
             />
-            {labelled(n) && (
-              <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
-                {n}
-              </small>
-            )}
+            {labelled(n) &&
+              (n === yourEp || n === upEp ? (
+                <small
+                  data-ruler-chip={n === yourEp ? "you" : isLive ? "live" : "next"}
+                  className={`type-num mt-0.5 block min-w-[19px] rounded-[3px] px-[3px] py-[2px] text-center text-[11px] font-extrabold leading-none ${
+                    n === yourEp ? "bg-white text-[#121018]" : `outline-[1.5px] -outline-offset-[1.5px] ${isLive ? "outline-live" : "outline-white"} text-white`
+                  }`}
+                >
+                  {n}
+                </small>
+              ) : (
+                <small className={`type-num mt-0.5 block text-center text-[11px] leading-none ${isLive ? "font-bold text-live" : isNext ? "font-bold text-white" : out(n) ? "font-bold text-white" : n <= aired ? "text-white/80" : "text-white/55"}`}>
+                  {n}
+                </small>
+              ))}
           </span>
         );
       })}

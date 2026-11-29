@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
-import { airTime, calm, justAired, ticks } from "../clock";
+import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
@@ -37,6 +37,8 @@ import { SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
 import { TonightNights } from "./whats-on";
 import { EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
+import { PastChapter } from "./chapters";
+import { upNextCardFor, useStartSituation, type StartSit } from "./start-card";
 import { headlineAgrees, keepCounts, namesAnyone } from "@/lib/game/recap-text";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
@@ -55,28 +57,50 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
   const [catchUp, setCatchUp] = useState<GameView | null>(null);
   // A castaway on Tonight opens their sheet over it (the drill pass, 2026-11-17), through the one drill.
   const drill = useGameDrill(show);
+  const sit = useStartSituation(show);
+  // Marked chapters (docs/PLAN-tonight-e.md): the episode up next and what you can do, then You last watched (a darker chapter that
+  // only looks back), then the season so far. The same order every night. The Start card (or the caught-up card) and Before you
+  // watch open the first part from the show space (show-space.tsx); it carries on here.
+  const seen = latestSeen(show);
+  const after = afterEpisodeOf(show);
+  const afterIsPast = after != null && after === seen;
   return (
     <>
       <BingoLink show={show} />
+      <DropPlate show={show} />
+      {!playing && <SeenItCard show={show} />}
+      {!playing && <Following show={show} />}
       {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
       {playing && <OwnPacePlates show={show} />}
       {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
       <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />
-      <DropPlate show={show} />
-      {!playing && <SeenItCard show={show} />}
-      {!playing && <Following show={show} />}
       {playing && <RemindRow seasonId={seasonId} show={show} />}
-      {playing && <FillItIn seasonId={seasonId} show={show} />}
+      {!afterIsPast && <AfterEpisode show={show} />}
       <OnTonight show={show} />
-      <AfterEpisode show={show} />
-      <LastTime seasonId={seasonId} show={show} open={drill.open} />
-      <YourNight show={show} open={drill.open} />
-      <NextEpisode seasonId={seasonId} show={show} />
+      <NextEpisode seasonId={seasonId} show={show} sit={sit} />
+      {seen != null && show.header ? (
+        <PastChapter show={show} n={seen}>
+          {afterIsPast && <AfterEpisode show={show} />}
+          {playing && <FillItIn seasonId={seasonId} show={show} />}
+          <LastTime seasonId={seasonId} show={show} open={drill.open} />
+          <YourNight show={show} open={drill.open} inChapter />
+        </PastChapter>
+      ) : (
+        playing && <FillItIn seasonId={seasonId} show={show} />
+      )}
       <StatsCard seasonId={seasonId} show={show} />
       {!playing && (!show.solo || !show.ready) && <PlayIt show={show} />}
       {drill.sheets}
     </>
   );
+}
+
+/** The episode AfterEpisode is about (its results on their way, early ones in, or the morning update), if it shows. */
+function afterEpisodeOf(show: ShowData): number | null {
+  const eps = show.episodes;
+  if (!eps || !show.plays || show.upNext?.live) return null;
+  if (eps.reveal) return eps.reveal.stage === "early" ? eps.reveal.episode : null;
+  return eps.waiting?.episode ?? eps.final?.episode ?? null;
 }
 
 /** Before a streaming season drops (step 14; the mock's b-dropbox): every episode at once, when, the countdown (calm days, then
@@ -299,7 +323,9 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
   const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
   const outs = (e?.out ?? []).map((c) => c.name);
   return (
-    <Block title={`Last time · ${epName(show.words, n, "tag")}`} aside={e?.stage === "early" ? "Early results" : undefined}>
+    // Inside You last watched (chapters.tsx), whose heading names the episode.
+    <section className="mt-4 px-4">
+      {e?.stage === "early" && <p className="mb-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">Early results</p>}
       <div data-last-time={n} className="flex flex-col gap-3">
         {(e?.out ?? []).map((c) => (
           <button key={c.id} type="button" data-last-out={c.name} data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
@@ -350,7 +376,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
         {/* Bingo and trivia come with every episode for everyone who follows it: one quiet row, opened in place (night.tsx). */}
         <EpisodeExtras show={show} n={n} />
       </div>
-    </Block>
+    </section>
   );
 }
 
@@ -528,7 +554,7 @@ function toCall(show: ShowData): number | null {
  * rows (predictions, Call it, finales, polls, how your calls went) stay off until a session on extras brings them back (the user,
  * 2026-11-09).
  */
-function NextEpisode({ seasonId, show }: { seasonId: string; show: ShowData }) {
+function NextEpisode({ seasonId, show, sit }: { seasonId: string; show: ShowData; sit: StartSit | null }) {
   const me = useMe();
   const up = show.upNext;
   const openWatch = useOpenWatch();
@@ -548,17 +574,28 @@ function NextEpisode({ seasonId, show }: { seasonId: string; show: ShowData }) {
   if (!show.plays && show.seenThrough != null && show.seenThrough < show.latestAired) return null;
   const plans = (show.home?.plans ?? []).filter((p) => p.couchId === couchId && p.seasonId === seasonId);
   const together = !show.solo && couchId && !plans.some((p) => p.episode === up.number);
+  // In the part about the episode up next (docs/PLAN-tonight-e.md), so no heading: its card above (the Start card an hour before
+  // airtime, else the caught-up card) names it and holds Watch along. Catching up, the card is an earlier episode's: a small label
+  // says this is the next airing's.
+  const covered = sit ? sit.n === up.number : !!upNextCardFor(show, null, now);
   return (
-    <Block title={`Next · ${epName(show.words, up.number, "tag")}`}>
-      <div data-next-episode={up.number} className="flex flex-col">
-        <button type="button" data-next-watch onClick={() => openWatch(up.number)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-          <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-semibold">Watch along</b>
-            <small className="block text-[13px] text-muted-foreground">Opens at airtime · a clock beside your TV, the couch&rsquo;s reactions in step</small>
-          </span>
-          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-        </button>
+    <section data-next-episode={up.number} className="mt-3.5 px-4">
+      {!covered && (
+        <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          {epName({ ...show.words, ep: show.words.episode }, up.number, "tag")} {t != null ? `airs ${airDay(t, now)}` : "is next"}
+        </p>
+      )}
+      <div className="flex flex-col">
+        {!covered && (
+          <button type="button" data-next-watch onClick={() => openWatch(up.number)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
+            <Tv className="size-5 flex-none text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-[15px] font-semibold">Watch along</b>
+              <small className="block text-[13px] text-muted-foreground">Opens at airtime · a clock beside your TV, the couch&rsquo;s reactions in step</small>
+            </span>
+            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        )}
         {couchId && <PlanPlates plans={plans} me={me.id} />}
         {together && (
           <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
@@ -581,8 +618,16 @@ function NextEpisode({ seasonId, show }: { seasonId: string; show: ShowData }) {
         {more && seen && <CallResultRow target={{ seasonId, couchId, episode: seen, label: showLabel(show), solo: show.solo }} need="mine" />}
         {more && seen && sheets.map((g) => <SheetResultRow key={g.leagueId} target={{ seasonId, leagueId: g.leagueId, episode: seen, game: g.name }} />)}
       </div>
-    </Block>
+    </section>
   );
+}
+
+/** "Sat", or "tonight" / "tomorrow" when it's that close. */
+function airDay(t: number, now: number): string {
+  const d = dayDiff(t, now);
+  if (d === 0) return "tonight";
+  if (d === 1) return "tomorrow";
+  return new Date(t).toLocaleString("en-US", { weekday: "short" });
 }
 
 /** A prediction still open (off with the other extras: see NextEpisode). */
@@ -629,13 +674,14 @@ function BingoLink({ show }: { show: ShowData }) {
   return null;
 }
 
-/** While the episode's on (the mock's during phase): your bingo card, tick it as it happens. */
+/** While the episode's on (the mock's during phase): your bingo card, tick it as it happens. Under the episode's card, in the part
+ *  that's about it, so no heading of its own (it used to say "Ep N · On air" over nothing else). */
 function OnTonight({ show }: { show: ShowData }) {
   const up = show.upNext;
   if (!up?.live || toBingo(show) !== up.number || !show.header) return null;
   return (
-    <Block title={epName(show.words, up.number, "tag")} aside="On air">
+    <section data-on-tonight={up.number} className="mt-3.5 px-4">
       <BingoRow target={bingoTarget(show, up.number)} />
-    </Block>
+    </section>
   );
 }

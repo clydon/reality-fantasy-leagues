@@ -55,6 +55,9 @@ Add `tonight-e` parts to `scripts/dev-test/check-motion.js`.
 
 ## Slices (each its own commit; tsc + eslint + the focused checks per slice)
 
+Done: slices 1 and 2 in one commit (the chapters and the marks), except the timeline's chips as buttons (see Noticed). The marks'
+class is `nd-ep-mark` (`nd-mark` is nav.tsx's view-transition boundary: position fixed, 1 px, invisible).
+
 1. **The chapters, moved.** Reorder Tonight into the three parts: NextEpisode's contents above, LastTime + AfterEpisode + Fill it in +
    YourNight inside the rail chapter with its pinned heading, Stats with the run mark, Play it last. Drop OnTonight's and Last time's
    own headings. `show-space.tsx` keeps the Start card and the strip above `children`; they're the top of the first part, so the part
@@ -75,3 +78,9 @@ Add `tonight-e` parts to `scripts/dev-test/check-motion.js`.
 
 - Caught up, today puts Last time above Next (slice 1 fixes it).
 - A watcher sees an empty "EP 4 · On air" heading today (slice 1 fixes it).
+- The timeline is one button (Where everyone is), so its chips can't be buttons inside it; tapping a chip to reach its chapter waits
+  for the ruler's tap areas to be split (the chapter heading opens its episode meanwhile).
+- `check-new-stats.js` fails four Cast tab checks (Your team, who's out says when, a face's story) with or without this work
+  (run 2026-11-28 with the changes stashed): not this plan's, for whoever owns the Cast tab.
+- The user's :3000 dev server served the new JS but not new Tailwind classes on 2026-11-28; a second server (NEXT_DIST_DIR=.next-e,
+  port 3013) had them. Shots for this plan were taken on :3013.

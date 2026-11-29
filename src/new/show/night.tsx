@@ -769,7 +769,9 @@ const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type
 /** Block 4: the night in two groups, the shortest first (the user, 2026-11-21): the one-episode games that played it, each led by who
  *  won, and the longer games, soonest to end first, each led by its name and length. Someone who only watches has none of it (bingo
  *  and trivia come with every episode: Last time's EpisodeExtras). */
-export function YourNight({ show, open }: { show: ShowData; open: (d: Door) => void }) {
+/** `inChapter`: inside Tonight's You last watched chapter (docs/PLAN-tonight-e.md), whose heading names the episode: a small
+ *  "Your games" label instead of its own heading. */
+export function YourNight({ show, open, inChapter = false }: { show: ShowData; open: (d: Door) => void; inChapter?: boolean }) {
   const n = latestSeen(show);
   const playing = show.games.some((g) => g.yourRole);
   const [all, setAll] = useState(false);
@@ -800,7 +802,8 @@ export function YourNight({ show, open }: { show: ShowData; open: (d: Door) => v
   const short = quick.length > 0;
   return (
     // Early results (the final ones land at noon the next day): every number here is so far, said once.
-    <Block title={`Your night · ${epName(show.words, n, "tag")}`} aside={early ? "So far" : undefined}>
+    <Block title={inChapter ? undefined : `Your night · ${epName(show.words, n, "tag")}`} aside={early ? "So far" : undefined} className={inChapter ? "!mt-[22px]" : ""}>
+      {inChapter && <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">Your games{early ? " · so far" : ""}</p>}
       <div data-your-night={n} className="flex flex-col">
         {short && (
           <div data-night-group="one-episode">

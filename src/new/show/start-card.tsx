@@ -22,6 +22,8 @@ import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { useOpenWatch } from "./watch-along";
 import { GAME_NAMES } from "@/lib/server/league-season";
+import { Tv } from "lucide-react";
+import { Mark } from "./chapters";
 
 // Tonight's way in (Round 2k: .impeccable/mocks/casual-r2g/ways.part.js tonight2, frames n-tonight, n-early-tonight, o-behind1,
 // o-behind3, o-upto; decisions.md 2026-11-28 "The ways in and the end of the episode use the live view's look" and "Catching up
@@ -126,11 +128,21 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   return (
     <>
       <section data-start-card={sit.kind} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
-        <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[.08em] text-muted-foreground">
-          {sit.kind === "live" && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
-          {kicker}
-        </p>
-        <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, sit.n)}</h2>
+        {/* Led by the timeline's mark for its episode (docs/PLAN-tonight-e.md): outlined, ringed red while it's on. "Tonight" only
+            when it airs tonight; otherwise it's what's up next for you. */}
+        <div className="flex items-center gap-[13px]">
+          <Mark kind="next" n={sit.n} live={sit.kind === "live"} />
+          <div className="min-w-0">
+            <p className={`flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[.08em] ${sit.kind === "live" ? "text-live" : "text-muted-foreground"}`}>
+              {sit.kind === "live" && <i className="size-2 flex-none rounded-full bg-live" aria-hidden />}
+              <span className="truncate">
+                {sit.kind === "live" || sit.kind === "early" ? "Tonight" : "Up next"}
+                {sit.kind === "several" ? "" : ` · ${kicker}`}
+              </span>
+            </p>
+            <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, sit.n)}</h2>
+          </div>
+        </div>
         {sit.kind === "several" && <EpisodeDots from={sit.n} to={sit.latest} />}
         <button
           type="button"
@@ -176,12 +188,71 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   );
 }
 
+/**
+ * Caught up with nothing on yet (docs/PLAN-tonight-e.md): the episode up next as a short card in the Start card's place, so the
+ * page opens on the next episode every night. Null whenever the Start card shows, and wherever it never would (a sport, your own
+ * pace, a streaming drop, read-only).
+ */
+export function upNextCardFor(show: ShowData, sit: StartSit | null, now: number): { n: number; at: number | null; today: boolean } | null {
+  if (sit || show.readOnly || !show.header || show.header.show.kind === "sport") return null;
+  if (!show.following && !show.plays) return null;
+  if (show.ownPace || show.dropAt != null || paceReveal(show)) return null;
+  const up = show.upNext;
+  const seen = knownMark(show);
+  if (!up || up.live || seen == null || seen < show.latestAired) return null;
+  const at = up.airAt ? Date.parse(up.airAt) : null;
+  return { n: up.number, at, today: at != null && dayDiff(at, now) === 0 };
+}
+
+export function UpNextCard({ show }: { show: ShowData }) {
+  const sit = useStartSituation(show);
+  const now = useNow(false);
+  const openWatch = useOpenWatch();
+  const card = upNextCardFor(show, sit, now);
+  if (!card) return null;
+  const d = card.at != null ? dayDiff(card.at, now) : null;
+  const when =
+    card.at == null || d == null
+      ? null
+      : d === 0
+        ? hourOf(card.at)
+        : d === 1
+          ? `Tomorrow ${hourOf(card.at)}`
+          : `${dayOf(card.at)} ${hourOf(card.at)}${d > 1 ? ` · in ${d} days` : ""}`;
+  const short = card.at == null ? null : `${d === 0 ? "at" : d === 1 ? "tomorrow" : dayOf(card.at)} ${hourOf(card.at).replace(/\s?[AP]M$/, "")}`;
+  return (
+    <section data-up-next-card={card.n} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
+      <div className="flex items-center gap-[13px]">
+        <Mark kind="next" n={card.n} />
+        <div className="min-w-0">
+          <p className="truncate text-[12px] font-extrabold uppercase tracking-[.08em] text-muted-foreground">
+            {card.today ? "Tonight" : "Up next"}
+            {when ? ` · ${when}` : ""}
+          </p>
+          <h2 className="type-caption mt-1 text-[40px] leading-[.9]">{epName(show.words, card.n)}</h2>
+        </div>
+      </div>
+      <button
+        type="button"
+        data-up-next-watch={card.n}
+        onClick={() => openWatch(card.n)}
+        className="nd-press mt-3 flex h-14 w-full items-center gap-2.5 rounded-[10px] px-4 outline-[1.5px] -outline-offset-[1.5px] outline-input"
+      >
+        <span className="grid size-[30px] flex-none place-items-center rounded-full bg-secondary">
+          <Tv className="size-4" aria-hidden />
+        </span>
+        <span className="type-caption whitespace-nowrap text-[24px]">Watch along{short ? ` ${short}` : ""}</span>
+      </button>
+    </section>
+  );
+}
+
 /** o-behind3's dots: the episodes to go, the next one lit; a long run shows its first few and how many more. */
 function EpisodeDots({ from, to }: { from: number; to: number }) {
   const n = to - from + 1;
   const shown = Math.min(n, n > 5 ? 4 : 5);
   return (
-    <p data-start-dots className="mt-2.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+    <p data-start-dots className="ml-[59px] mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground">
       {Array.from({ length: shown }, (_, i) => (
         <b key={i} className={`grid size-7 place-items-center rounded-full text-[13px] ${i ? "bg-secondary text-foreground" : "bg-foreground text-background"}`}>
           {from + i}

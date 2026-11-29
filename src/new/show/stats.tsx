@@ -12,6 +12,8 @@ import { BoardRow, placeOf, placeWord, statColour } from "./cast-sheet";
 import { goneHome } from "./finish";
 import { useGameDrill } from "./game-sheets";
 import { Face } from "./parts";
+import { Mark } from "./chapters";
+import { epName } from "@/lib/game/show-words";
 
 // Cast stats, no game needed (the mock's stats.js; docs/PLAN-new-design.md step 3): Tonight's Stats card (the stat of
 // the week, two short boards, then every stat), and the stats page it opens, "<Show> stats", every stat sorted (the
@@ -117,10 +119,14 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
   const two = d.featured.slice(1, 3).map((k) => statOf(d, k));
   const count = d.stats.length - 1;
   return (
-    <section data-stats-card className="mx-4 mb-2 mt-[26px]">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="type-caption text-[24px]">Stats</h2>
-        <span className="text-[13px] text-muted-foreground">Up to Episode {d.through} · no game needed</span>
+    <section data-stats-card id="tonight-season" className="mx-4 mb-2 mt-[26px]">
+      {/* The season so far (docs/PLAN-tonight-e.md): headed by the timeline's own run, from 1 to the episode its numbers count to. */}
+      <div className="mb-3.5 flex items-center gap-[13px]">
+        <Mark kind="run" span={d.through > 1 ? `1–${d.through}` : "1"} />
+        <span>
+          <h2 className="type-caption text-[30px] leading-none">Stats</h2>
+          <small className="mt-[3px] block text-[13px] text-muted-foreground">The season so far · up to {epName({ ...show.words, ep: show.words.episode }, d.through, "tag")}</small>
+        </span>
       </div>
       {two.length > 0 && (
         <div className="grid grid-cols-2 gap-3.5">
