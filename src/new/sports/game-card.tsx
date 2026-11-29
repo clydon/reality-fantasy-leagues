@@ -1,26 +1,31 @@
 "use client";
 
-import { useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
-import { TeamMark, teamBg } from "./parts";
+import { TeamMark } from "./parts";
 import { periodOf } from "./scorebug";
 import { clockOf, dayOf, ShowScore, useGameScore } from "./scores";
 
-// The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1): one part for This week,
-// Schedule and the sheets. Two rows, a side each (its mark, name and record, the couch's fans under the name), then the score or a
-// pill. Before kickoff a pill is your call: one tap in, the same tap out (the couch's one-game Pick'em: POST /api/sports/call; solo,
-// your own call). After a call the couch's split runs under the rows, faces either side. Live: the score, period and clock, and
-// football's down and distance; the pills are locked. Final: the winner bold, your call ✓ or ✗. A game hidden from you says only when
-// it started, with Show the score: calls stay, since they aren't results.
+// The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1), redesigned in
+// docs/PLAN-sports-polish.md step 1 (docs/design-round/sports-polish-card-journey.md): the row is the button. Two rows, a side
+// each (its mark, name and record, the couch's fans under the name) and one slot on the right that holds the side's number: before
+// kickoff the couch's calls on it (faces and a count) and a ring, after kickoff its score. Before kickoff a tap on a row is your
+// call (the couch's one-game Pick'em: POST /api/sports/call; solo, your own); the same tap takes it back, the other row switches.
+// Your row sits on a lighter plate with its ring filled; live and final keep a dot by your side's score, ✓ or ✗ once it's final.
+// What a tap did is said in the top line for a moment, in place of the time; nothing on the page moves. A game hidden from you says
+// only when it started, with Show the score: calls stay, since they aren't results.
 
 export type Fan = { id: string; name: string };
 
 /** A call's state on a card: every pick on the couch (or yours alone, solo) and, once final, the winner. */
 export type CardCall = { picks: CallPick[]; winner: string | null };
+
+/** How long the top line says what a tap did before it shows the time again. */
+const SAY_MS = { first: 4000, other: 2200 } as const;
 
 export function GameCard({
   g,
@@ -30,6 +35,7 @@ export function GameCard({
   fans,
   onCall,
   onOpen,
+  solo = false,
 }: {
   g: WeekGame;
   now: number;
@@ -41,6 +47,8 @@ export function GameCard({
   onCall: ((side: string | null) => Promise<unknown>) | null;
   /** Its top line opens the game's sheet (where to watch, the line, Start a game on it; Watch along while it's on). */
   onOpen?: () => void;
+  /** No couch: your own call, no faces or counts. */
+  solo?: boolean;
 }) {
   const s = useGameScore(g);
   const begun = g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
@@ -52,18 +60,34 @@ export function GameCard({
   const situation = on && on.status === "in" ? on : null;
   // A tap shows at once; the read catches up (and a refusal puts it back).
   const [pending, setPending] = useState<{ side: string | null } | null>(null);
+  // What the last tap did, said in the top line for a moment (docs/design-round/sports-polish-card-journey.md, Copy).
+  const [said, setSaid] = useState<string | null>(null);
+  const sayTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(sayTimer.current), []);
+  const say = (text: string, ms: number) => {
+    clearTimeout(sayTimer.current);
+    setSaid(text);
+    sayTimer.current = setTimeout(() => setSaid(null), ms);
+  };
   const picks = call?.picks ?? [];
   const mine = pending ? pending.side : (picks.find((p) => p.userId === meId)?.side ?? null);
   const shownPicks = pending ? [...picks.filter((p) => p.userId !== meId), ...(pending.side ? [{ userId: meId, name: "You", side: pending.side }] : [])] : picks;
   const canCall = !!onCall && !begun;
   const tap = async (side: string) => {
-    if (!onCall || !canCall) return;
-    const next = mine === side ? null : side;
+    if (!onCall || !canCall || pending) return;
+    const was = mine;
+    const next = was === side ? null : side;
+    const team = g.sides.find((x) => x.id === side);
     setPending({ side: next });
     try {
       await onCall(next);
+      if (next === null) say("Call taken back", SAY_MS.other);
+      else if (was) say(`Switched to the ${team?.short ?? "other side"}`, SAY_MS.other);
+      else say(solo ? "Your call · saved" : "Your call · the couch sees it", SAY_MS.first);
     } catch (e) {
-      toast((e as Error).message || "Couldn't make that call");
+      const why = (e as Error).message || "";
+      if (/start|kickoff|closed/i.test(why)) say("Calls closed at kickoff", SAY_MS.first);
+      else toast("Your call didn't go through. Try again.", { quiet: true });
     } finally {
       setPending(null);
     }
@@ -74,7 +98,13 @@ export function GameCard({
   const winner = call?.winner ?? (final ? (g.sides.find((x) => x.winner)?.id ?? null) : null);
 
   let top: React.ReactNode;
-  if (hidden)
+  if (said)
+    top = (
+      <span data-card-said className="font-semibold text-foreground">
+        {said}
+      </span>
+    );
+  else if (hidden)
     top = (
       <span>
         <b className="font-semibold text-foreground">{s.recording ? "Watching" : "Started"} {g.at ? clockOf(g.at) : ""}</b>
@@ -115,22 +145,38 @@ export function GameCard({
 
   const counts = g.sides.map((x) => shownPicks.filter((p) => p.side === x.id));
   const total = counts[0].length + counts[1].length;
+  const label = (i: number) => {
+    const x = g.sides[i];
+    const n = counts[i].length - (mine === x.id ? 1 : 0);
+    const others = solo || !n ? "" : ` ${n} on the couch ${n === 1 ? "has" : "have"} too.`;
+    return mine === x.id ? `Your call: the ${x.short}.${others} Tap to take it back.` : `Call the ${x.short}.${solo || !counts[i].length ? "" : ` ${counts[i].length} on the couch called them.`}`;
+  };
 
   return (
-    <article data-game-card={g.id} data-card-state={hidden ? "hidden" : live ? "live" : final ? "final" : "pre"} className="relative overflow-hidden rounded-[4px] bg-card px-3 pb-3 pt-2.5">
+    <article
+      data-game-card={g.id}
+      data-card-state={hidden ? "hidden" : live ? "live" : final ? "final" : "pre"}
+      data-card-split={total ? `${counts[0].length}-${counts[1].length}` : undefined}
+      className="relative overflow-hidden rounded-[4px] bg-card px-3 pb-2 pt-2.5"
+    >
       {onOpen ? (
         <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground">
-          {top}
+          <span aria-live="polite" className="flex min-w-0 flex-1 items-center justify-between gap-2">
+            {top}
+          </span>
           <ChevronRight className="size-4 flex-none" aria-hidden />
         </button>
       ) : (
-        <div className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px] text-muted-foreground">{top}</div>
+        <div aria-live="polite" className="mb-1.5 flex min-h-6 items-baseline justify-between gap-2 text-[13px] text-muted-foreground">
+          {top}
+        </div>
       )}
       {g.sides.map((x, i) => {
         const lost = final && !hidden && x.winner === false;
+        const yours = mine === x.id;
         const fansHere = fans[i] ?? [];
-        return (
-          <div key={x.id} className={`grid min-h-[50px] grid-cols-[40px_1fr_auto] items-center gap-x-2.5 ${i ? "border-t border-border" : ""}`}>
+        const body = (
+          <>
             <TeamMark abbr={x.abbreviation} color={x.color} size="md" team={`team:${g.league}:${x.id}`} />
             <div className="min-w-0 py-1">
               <div className="flex items-baseline gap-[7px]">
@@ -149,109 +195,79 @@ export function GameCard({
               )}
             </div>
             {!begun && onCall ? (
-              <Pill label={x.short} mine={mine === x.id} n={total ? counts[i].length : null} disabled={!canCall} onTap={() => void tap(x.id)} />
+              <CallSlot callers={counts[i]} yours={yours} solo={solo} meId={meId} />
             ) : begun && !hidden ? (
-              <span data-card-score={x.id} className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-muted-foreground" : ""}`}>
-                {scoreOf(i)}
+              <span data-card-score={x.id} className="flex items-center justify-end gap-2">
+                {mine === x.id && !final && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />}
+                {mine === x.id && final && winner && (winner === x.id ? <Check data-card-result="right" className="size-4 stroke-[3] text-good" aria-label="Your call: right" /> : <Cross data-card-result="wrong" className="size-4 stroke-[3] text-muted-foreground" aria-label="Your call: wrong" />)}
+                <span className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-muted-foreground" : ""}`}>{scoreOf(i)}</span>
               </span>
             ) : (
-              <span />
+              <span className="flex justify-end">{mine === x.id && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />}</span>
+            )}
+          </>
+        );
+        const grid = "relative grid min-h-[54px] grid-cols-[40px_1fr_auto] items-center gap-x-2.5";
+        return (
+          <div key={x.id} className={i ? "border-t border-border" : ""}>
+            {!begun && onCall ? (
+              <button
+                type="button"
+                data-card-side={x.id}
+                data-card-pill={x.short}
+                aria-pressed={yours}
+                aria-label={label(i)}
+                disabled={!!pending && pending.side !== null && !yours}
+                onClick={() => void tap(x.id)}
+                className={`nd-press ${grid} isolate -mx-1.5 w-[calc(100%+12px)] rounded-[3px] px-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}
+              >
+                {/* Your side's plate: it fades in (opacity only), under the row's content (the row is its own stacking context). */}
+                <span aria-hidden className={`pointer-events-none absolute inset-0 -z-10 rounded-[3px] bg-secondary transition-opacity duration-200 ease-out motion-reduce:transition-none ${yours ? "opacity-100" : "opacity-0"}`} />
+                {body}
+              </button>
+            ) : (
+              <div className={grid}>{body}</div>
             )}
           </div>
         );
       })}
       {hidden ? (
-        <div className="mt-2 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
+        <div className="mt-1 flex min-h-9 items-center justify-between gap-2 text-[13px] text-muted-foreground">
           <span>{total ? "Calls stay: they aren't results" : ""}</span>
           {!s.recording && <ShowScore id={g.id} league={g.league} />}
         </div>
       ) : null}
-      {total > 0 && <Split g={g} counts={counts} winner={final && !hidden ? winner : null} mine={mine} />}
     </article>
   );
 }
 
-/** A side's pill: your call on it. Filled from where you tapped (a scale from the tap: transform only), the couch's count once called. */
-function Pill({ label, mine, n, disabled, onTap }: { label: string; mine: boolean; n: number | null; disabled: boolean; onTap: () => void }) {
-  const [origin, setOrigin] = useState("50% 50%");
-  const down = (e: PointerEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setOrigin(`${(((e.clientX - r.left) / r.width) * 100).toFixed(0)}% ${(((e.clientY - r.top) / r.height) * 100).toFixed(0)}%`);
-  };
+/**
+ * A side's slot before kickoff: the couch's calls on it (up to three faces, yours first, and the count) and a ring, filled when
+ * it's your call. Nobody's called it: "Call" beside the empty ring. Fixed width, so a call never moves the card or the page.
+ */
+function CallSlot({ callers, yours, solo, meId }: { callers: CallPick[]; yours: boolean; solo: boolean; meId: string }) {
+  const shown = [...callers.filter((p) => p.userId === meId), ...callers.filter((p) => p.userId !== meId)].slice(0, 3);
   return (
-    <button
-      type="button"
-      data-card-pill={label}
-      aria-pressed={mine}
-      aria-label={mine ? `Your call: ${label}. Tap to take it back` : `Call ${label}`}
-      disabled={disabled}
-      onPointerDown={down}
-      onClick={onTap}
-      className={`relative grid h-11 w-[92px] place-items-center overflow-hidden rounded-[4px] border-[1.5px] disabled:opacity-60 ${mine ? "border-foreground text-background" : "border-edge text-foreground"}`}
-    >
-      <span
-        aria-hidden
-        className="absolute inset-0 bg-foreground transition-[transform,opacity] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none"
-        style={{ transformOrigin: origin, transform: mine ? "scale(1.4)" : "scale(0)", opacity: mine ? 1 : 0, borderRadius: "999px" }}
-      />
-      <span className="type-caption relative z-[1] text-[15px] tracking-[.03em]">{label}</span>
-      {n != null && n > 0 && <span className="type-num absolute right-1.5 top-1 z-[1] text-[11px] font-extrabold">{n}</span>}
-    </button>
-  );
-}
-
-/** The couch's calls on a game: faces either side of a bar split by side; once final, the right side says so. */
-function Split({ g, counts, winner, mine }: { g: WeekGame; counts: CallPick[][]; winner: string | null; mine: string | null }) {
-  const total = counts[0].length + counts[1].length;
-  const side = (i: number, left: boolean) => {
-    const x = g.sides[i];
-    const right = winner === x.id;
-    const label = (
-      <span className={`type-caption inline-flex items-center gap-0.5 text-[14px] ${right ? "text-good" : "text-foreground"}`}>
-        {left && right && <Check className="size-[15px] stroke-[3]" aria-hidden />}
-        {left ? `${x.abbreviation ?? x.short} ${counts[i].length}` : `${counts[i].length} ${x.abbreviation ?? x.short}`}
-        {!left && right && <Check className="size-[15px] stroke-[3]" aria-hidden />}
-      </span>
-    );
-    const faces = (
-      <span className="flex">
-        {counts[i].slice(0, 4).map((p) => (
-          <span key={p.userId} className="-mr-1.5 last:mr-0">
-            <Avatar id={p.userId} name={p.name} size={20} />
+    <span data-card-slot={callers.length} className="relative z-[1] flex w-[96px] items-center justify-end gap-2">
+      {!solo && callers.length > 0 ? (
+        <>
+          <span className="flex">
+            {shown.map((p) => (
+              <span key={p.userId} className="roll-in -ml-1.5 rounded-full ring-2 ring-card first:ml-0">
+                <Avatar id={p.userId} name={p.name} size={20} />
+              </span>
+            ))}
           </span>
-        ))}
-      </span>
-    );
-    return left ? (
-      <>
-        {faces}
-        {label}
-      </>
-    ) : (
-      <>
-        {label}
-        {faces}
-      </>
-    );
-  };
-  const yours = mine ? g.sides.find((x) => x.id === mine) : null;
-  return (
-    <div data-card-split={`${counts[0].length}-${counts[1].length}`} className="mt-2.5 border-t border-border pt-2.5">
-      <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-        {side(0, true)}
-        <span className="flex h-1.5 flex-1 gap-0.5 overflow-hidden rounded-[3px] bg-background">
-          {g.sides.map((x, i) => (
-            <i key={x.id} className="block h-full" style={{ width: `${(100 * counts[i].length) / total}%`, background: teamBg(x.color) }} />
-          ))}
-        </span>
-        {side(1, false)}
-      </div>
-      {yours && winner && (
-        <p data-card-result={winner === mine ? "right" : "wrong"} className={`mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold ${winner === mine ? "text-good" : "text-muted-foreground"}`}>
-          {winner === mine ? <Check className="size-4" aria-hidden /> : <Cross className="size-4" aria-hidden />}
-          Your call: {yours.short}
-        </p>
+          <span key={callers.length} className="count-roll type-num min-w-[14px] text-right text-[17px] leading-none tabular-nums">
+            {callers.length}
+          </span>
+        </>
+      ) : (
+        !yours && <span className="text-[13px] font-semibold text-muted-foreground">Call</span>
       )}
-    </div>
+      <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none ${yours ? "border-foreground" : "border-edge"}`}>
+        <span className={`size-[10px] rounded-full bg-foreground transition-[transform,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${yours ? "scale-100 opacity-100" : "scale-0 opacity-0"}`} />
+      </span>
+    </span>
   );
 }

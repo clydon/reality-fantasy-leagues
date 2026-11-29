@@ -109,13 +109,13 @@ const check = (ok, what, detail = "") => {
 
     // call
     await p.locator('[data-game-card="93203"] [data-card-pill="Eagles"]').click();
-    const split1 = await p.locator('[data-game-card="93203"] [data-card-split="0-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const split1 = await p.locator('[data-game-card="93203"][data-card-split="0-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(split1, "call: alex's tap is his call, the split 0-1 (Cowboys 0, Eagles 1)");
     const r = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers });
     browsers.push(r);
     await r.page.goto(url, { waitUntil: "load" });
     await r.page.locator('[data-game-card="93203"] [data-card-pill="Cowboys"]').click({ timeout: 30000 });
-    const split2 = await r.page.locator('[data-game-card="93203"] [data-card-split="1-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const split2 = await r.page.locator('[data-game-card="93203"][data-card-split="1-1"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(split2, "call: riley's tap joins the same game, the split 1-1");
     // The card shows a tap at once; the server's answer follows (read until it's in, 10 s at most).
     let callGames = [];
@@ -127,10 +127,10 @@ const check = (ok, what, detail = "") => {
     }
     check(callGames.length === 1 && callGames[0].picks.length === 2, `call: one game on the event, two picks (${callGames.length} games)`, JSON.stringify(callGames.map((g) => g.picks)));
     await p.reload({ waitUntil: "load" });
-    await p.locator('[data-game-card="93203"] [data-card-split="1-1"]').waitFor({ timeout: 20000 }).catch(() => {});
+    await p.locator('[data-game-card="93203"][data-card-split="1-1"]').waitFor({ timeout: 20000 }).catch(() => {});
     await shoot(p, "week-called");
     await p.locator('[data-game-card="93203"] [data-card-pill="Eagles"]').click();
-    const back = await p.locator('[data-game-card="93203"] [data-card-split="1-0"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const back = await p.locator('[data-game-card="93203"][data-card-split="1-0"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(back, "call: alex's same tap takes it back (1-0)");
     const late = await who.alex.call("POST", `/api/sports/call?couch=${fx.couchId}`, { league: FB, event: "93202", team: "9311", side: "9311" });
     check(late.status === 409, `call: a game that's begun is refused (${late.status})`);

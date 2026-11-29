@@ -584,9 +584,19 @@
 .chip-land {
   animation: chip-land 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* The game card's count when a call changes it (docs/design-round/sports-polish-card-journey.md): the new number rolls up into
+   place; the card never moves around it. */
+@keyframes count-roll {
+  0% { transform: translateY(55%); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.count-roll {
+  animation: count-roll 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
   .roll-in,
   .seg-lit,
+  .count-roll,
   .chip-land { animation: none; }
   .roll-sweep { animation: none; display: none; }
 }

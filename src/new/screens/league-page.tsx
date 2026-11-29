@@ -267,6 +267,7 @@ export function useGameCards(league: string): (g: WeekGame) => ReactNode {
       fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]}
       onCall={onCallOf(g)}
       onOpen={() => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
+      solo={solo}
     />
   );
   return cardOf;
