@@ -102,6 +102,15 @@ schedule by week with the bye in words; one Follow on a team's page; Follow's to
 
 **5. The live game** (the sports live view): Back and its X agree (283's sports side); the walkthrough's live scenarios.
 
+**Steps 3 to 5 as built (2026-11-29, 49fdfc8e, 8ea0fead, ff3098b3, 2c0ec273).** One rule for every sheet: the phone's back does what
+the sheet's own back arrow does, one level at a time (sheet-history.ts; a sheet still up after it keeps its history entry): a game's
+sheet › Start a game › back is the game's sheet; the series › a game › back is the series; Score it's and Start a game's own steps
+unwind one by one (BACKLOG 282, 285). A game's sheet leads with its card, the same as This week's, without its open line. The
+Schedule tab opens the league's: a tab's step back to the page behind matches the whole address (nav.tsx; BACKLOG 286). A
+football team's schedule says each game's week (Wk 13) over its day and date; its Follow names the team. The live view's X goes
+back to the page it came from, however it was opened (ui/page.tsx; BACKLOG 283). Story of steps 3-5:
+https://claude.ai/artifact/JvJWQQnUd1ZtpfpwtPXSSj, with one question (where toasts sit: BACKLOG 284). Waiting on the user's look.
+
 **6. Then the other sports, then the rest** of round 1 (the show's 281, 283-285, 289, 290), each closed by a redesign where one
 covers it.
 
