@@ -1,0 +1,69 @@
+# Plan: the live view for shows and sports, with Reddit's comments
+
+The user, 2026-11-29: "move on to the live view page making sure it works for both shows and sports (We also want to get the
+reddit comments in)". Branch `casual-backend`, after Tonight E (PLAN-tonight-e.md).
+
+## Read first
+
+- The designs: Round 2b's live view and 2l/2n's Score it, reactions and room (built for shows: BACKLOG 278, slices 3a-3e);
+  Round 2m, sports during a game (story `.ui-atlas/stories/casual-r2m`, mock `.impeccable/mocks/casual-r2g/sports.part.js` and
+  `sportsb.part.js`); Round 2n, reactions, Bingo and the Reddit thread (story `casual-r2n`, mock `react.part.js`).
+- Decisions: docs/design-round/decisions.md, 2026-11-28 "Sports during a live game", "Sports: watching later, starting late, and
+  an easy sync", "Reactions, Bingo and the Reddit thread inside the live view"; BACKLOG 277 (Reddit's rules, the user's).
+- Today's code: the live view is the watch along (`src/new/show/watch-along.tsx`, 1,759 lines; its parts in `live-view.tsx` and
+  `live-cards.tsx`), a show's only. Sports have no live view: a game's sheet, "I'm watching" (`/api/sports/watching`) and
+  ESPN's live data through our proxy (`src/lib/server/sports/live-proxy.ts`: shared at the edge, nothing in Neon), read by
+  `src/lib/sports/live.ts` (`GameClock`, every play with ESPN's `wallclock`).
+
+## The end goal
+
+One live view, two clocks. A show's runs on the episode's time (as built). A sport's runs on the game: score and period across the
+top, the game's progress with each score pinned, plays as the feed, this game's call and your sports games as the cards, React at
+the thumb. Both carry one line above the thumb with the room: the couch's reactions and, between them, Reddit's live thread, each
+at its moment on your clock, so someone behind never sees what's ahead.
+
+## Slices (each its own commit; tsc, eslint and the focused checks per slice)
+
+1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
+   marks, score, period and clock from `GameClock`; the progress bar, each score a pin. The feed: plays newest first (scoring
+   plays as lines, the rest folded). The cards: your sports games on that event (today's game views) and the couch's call on it
+   (BACKLOG 3.1's call, where it exists). The thumb: React (the room, as the show's). Reuses the watch along's frame (`Layer`,
+   the room sheet, the wake lock), not a copy: the frame takes a clock, the show's or the game's.
+2. **Watching later and syncing** (decisions 2026-11-28): Watch later hides that game's score for you everywhere until you've
+   watched; late, three ways in (from the start, catch me up then live, set where you are). A clock sport types its period and
+   clock; baseball picks the next half-inning and taps at its first pitch (`momentAtClock`, `momentAtHalf`, built). Nothing ticks:
+   the plays after the mark are released at the gaps they had on the broadcast (`wallclock`). Skip to live always there. The
+   final: your game, a line a game.
+3. **Reddit's reader** (server). Finding the thread: a team's subreddit's game thread (a map of team to subreddit, NFL, NBA,
+   MLB and NHL first; the thread by its title and date); a show's live episode thread, where its subreddit runs one (a
+   season's subreddit and title pattern, editable on the desk). Reading it: an app-only token (installed client grant; the ID
+   only in `.env.local` and Vercel's env as `REDDIT_CLIENT_ID`, never the repo), one shared read a thread, only threads
+   someone's watching: the newest 100 every ~20 s and vote refreshes through `/api/info` (100 ids a call), about 5 requests a
+   minute a thread, shared at the edge like the live proxy. Behind live: once the game or episode ends, a trimmed copy of the
+   thread (each comment's id, time, score, text and media link; no usernames) is kept for 30 days for whoever watches later
+   (~0.3 MB a thread). Rate limit 1,000 requests a 10 minutes, so ~20 threads at once; past that, the busiest first.
+4. **Reddit in the live view** (shows and sports). The stream is the user's spec (BACKLOG 277): one comment every 6-10 s, a burst
+   of up to 3 after a big play, chosen from those around your moment; -3 and below dropped, deleted and removed dropped, upvoted
+   preferred with a lean to the newest; live waits 15 s for votes; behind, a comment arrives on its moment with its votes
+   settled. Swearing masked (on by default), GIFs and pictures inline, a link to each comment, the subreddit's badge (the other
+   team's thread mixable). It rides the line above the thumb between the couch's reactions, and the room shows it as its own
+   layer, filterable. Until a thread's found: an "Open r/… game thread" link, offered only to someone watching live.
+5. **The game's own live calls** (A15, BACKLOG 179): its own plan first; until then the thumb holds React for sports.
+6. **The story**: real renders at 390 of a show (Survivor 51 on the test couch) and a sport (an NFL game replayed by
+   `fake-espn`), live, behind and synced, with Reddit's line and room; the motion filmed. Published as an Artifact; then pause.
+
+## Decisions it assumes
+
+| Assumption | Why | Ask before |
+|---|---|---|
+| Shows get Reddit's thread too, where the show's subreddit runs a live episode thread | The user's "reddit comments in" for a live view that "works for both" | Slice 3 |
+| Rounds 2m and 2n are the designs to build, as drawn, with their later changes (typed clock, first pitch) | The user's "move on to the live view" after both rounds | Slice 1 |
+| Comments behind live come from a trimmed copy kept 30 days in Neon | Reddit's API can't ask for a thread's comments by time; a 6,000-comment thread takes ~15-60 calls once | Slice 3 |
+| Sports first ship without live calls (React at the thumb) | A15 needs its own plan; the view stands without it | Slice 1 |
+
+## Waits on the user
+
+- Reddit's app ID: it isn't on this machine (not in `.env.local` or the local settings). Slices 1 and 2 don't need it.
+- Reddit's free tier is for non-commercial use: once the app charges, this needs Reddit's written agreement (BACKLOG 277).
+
+## Noticed, not fixed

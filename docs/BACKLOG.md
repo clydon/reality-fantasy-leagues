@@ -848,7 +848,9 @@ plan the same in the stack table, the Limits table and Cost by size. [S · docs]
 
 ## Waiting on you
 
-**276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). Recommended answers first:
+**276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). **Answered 2026-11-29** (the user: "yes to all
+except big brother"; decisions.md): 1-4 yes, 5 no (Big Brother's rulebook review first), 6 as the Round 1 specs drew them.
+Recommended answers first:
 1. Hiding a friend's result also takes it out of your own draft points? Recommended: yes.
 2. Catching up: a live game (Weekly Lineup) plays on without you, and you see its results as you reach them? Recommended: yes.
 3. Which game card leads when you play several? Recommended: your first game.

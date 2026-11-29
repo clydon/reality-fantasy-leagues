@@ -2373,3 +2373,9 @@
 - Why: the user disliked it on seeing the built story. The card's mark is simply there with the card; its words still rise in beside it. The rest of E's motion stays: the timeline's run draws and its marks settle on arrival, the live ring breathes, the pinned heading's mark settles, the chapter's rows rise in once, Stats' run fills
 - Rejected: keeping the flight; replacing it with another arrival beat for the mark (not asked for)
 - Rests on: story https://claude.ai/artifact/Kd4P732XoYziMutstATaSC
+
+## 2026-11-29 · Casual first Round 2's questions answered (BACKLOG 276)
+- Decided by: the user ("To #3 yes to all except big brother")
+- Why: hiding a friend's result also takes it out of your own draft points; catching up, a live game (Weekly Lineup) plays on without you and you see its results as you reach them; the first game you play leads the game cards; tribe tiles take a colour edge, not a full fill. Round 1's, as their specs drew them: making a game asks one question at a time (casual-r1b-spec.md); a row in the stats table picks; a tap on a game card's pill starts the couch's one-game Pick'em (casual-r1-spec.md open question 1); four tabs, This week · Schedule · Games · Chat (open question 3)
+- Rejected: designing Big Brother from the show before its rulebook (the user's no): its rulebook's review on the desk comes first (BACKLOG 275's fixes)
+- Rests on: BACKLOG 276; stories in casual-r1-spec.md, casual-r1b-spec.md and the Round 2 stories

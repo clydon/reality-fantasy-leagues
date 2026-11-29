@@ -139,6 +139,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
+  not started): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
+  live proxy. Waits on: Reddit's app ID in .env.local for slices 3-4. Before it on the branch, Tonight E is built (PLAN-tonight-e.md)
+  and BACKLOG 276 is answered (decisions.md 2026-11-29).
 - **Casual first's backend, BACKLOG 275** (2026-11-28, branch `casual-backend` off `casual-r1`, 3 commits, not pushed):
   Score it's engine gaps as opt-in rulebook refinements (picks, replaced, oneMember, onWhom, who, pickedBy), its answer types
   (`entryShapes`, formats/rulebook-entry.js: who can answer named by tonight's results in the show's words, never "at risk"),
