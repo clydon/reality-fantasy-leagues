@@ -125,7 +125,32 @@ export interface Play {
   /** Part of a shootout after extra time (hockey's; soccer's penalties in L5): its goals and saves aren't the game's, and its
    *  winner's one goal comes at its end. */
   shootout?: boolean;
+  /** Where the game stands once it's happened, for the live view's strip under the score (the user, 2026-11-29: "that field
+   *  view" for every major sport). Each sport's reader sets its own; a sport without one leaves it out. */
+  spot?: Spot;
 }
+
+/** A shot's place: ESPN's coordinate, kept as given (basketball: x 0-50 across the court, y feet out from the baseline; hockey:
+ *  x -100 to 100 down the rink, y -42.5 to 42.5 across it). */
+export interface ShotAt {
+  x: number;
+  y: number;
+  /** Basketball: it went in. Hockey: a goal. */
+  made: boolean;
+}
+
+/** Where a game stands after a play (Play.spot), each sport's own. */
+export type Spot =
+  /** Football: who has the ball for the next snap, where (yards from the home side's goal line), its down and distance (none
+   *  for a kickoff or a try), and the drive's start. */
+  | { sport: "football"; ball: string | null; yardLine: number | null; down: number | null; distance: number | null; driveFrom: number | null; drivePlays: number }
+  /** Baseball: who's on (first, second, third), the outs, the count after the pitch, and who's pitching to whom. */
+  | { sport: "baseball"; bases: [boolean, boolean, boolean]; outs: number; balls: number; strikes: number; pitcher: string | null; batter: string | null }
+  /** Basketball: who has the ball after it (null while it's loose), and the shot's place if it was one. */
+  | { sport: "basketball"; ball: string | null; shot: ShotAt | null }
+  /** Hockey: the side on a power play (null at even strength; absent: the play didn't say), and the shot's place if it was one
+   *  on goal or a goal. */
+  | { sport: "hockey"; powerPlay?: string | null; shot: ShotAt | null };
 
 /** One side of a game in a box score. */
 export interface BoxTeam {
@@ -259,6 +284,8 @@ export interface EspnPlay {
   // Basketball's.
   shootingPlay?: boolean;
   pointsAttempted?: number;
+  /** Basketball's and hockey's: where it happened (a shot's spot); ESPN's -214748340 when nowhere. */
+  coordinate?: { x?: number; y?: number };
   // Hockey's: the scoring or shooting side's strength ("power-play"), and the net ("empty-net").
   strength?: { abbreviation?: string };
   shotInfo?: { abbreviation?: string };
@@ -268,7 +295,7 @@ export interface EspnPlay {
   /** ESPN's yards for it (college: an intentional grounding's loss, which its text doesn't say). */
   statYardage?: number;
   /** Where it ended (college: its yard line after "to the ALA43"). */
-  end?: { team?: { id?: string | number }; yardLine?: number };
+  end?: { team?: { id?: string | number }; yardLine?: number; down?: number; distance?: number };
 }
 
 export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : null);
@@ -277,6 +304,13 @@ export const idOf = (v: unknown): string => str(v) ?? "";
 export const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" && /^[+-]?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
+};
+
+/** A shot's place from ESPN's coordinate (Spot), null when it has none (ESPN's -214748340 for a play that happened nowhere). */
+export const shotAt = (p: EspnPlay, made: boolean): ShotAt | null => {
+  const x = num(p.coordinate?.x);
+  const y = num(p.coordinate?.y);
+  return x != null && y != null && Math.abs(x) < 1000 && Math.abs(y) < 1000 ? { x, y, made } : null;
 };
 
 /** A made-attempted pair from ESPN's "6-10" (or "27/40"), else null. */

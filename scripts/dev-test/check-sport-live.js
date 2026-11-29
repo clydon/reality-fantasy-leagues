@@ -6,13 +6,16 @@
 //             is (a quarter and its clock); Live
 //   bar       a pin for every score so far
 //   cards     alex's Pick'em on the game as a card (its name, alex's place)
-//   feed      the scores, newest first, one line each; Every play lists the plays and goes back
-//   room      React opens the couch's room for this game over the view; what alex says lands in it (and in the game's thread)
+//   strip     the sport's strip under the score (live-strip.tsx): football's field and its line of scrimmage, baseball's count
+//   split     the game about 60% of the space, the chat 40%
+//   feed      every play, newest first, by default; Just the scores narrows it to the scores, and back
+//   chat      Reddit's game threads come into the chat, stamped by the game; the filter hides a side, Reddit or swearing (a dot
+//             while something's left out); the live calls button is disabled and says they're coming; what alex says lands in it
 //   back      Back closes the view onto the sheet's page; nothing wider than the screen; no page errors
 //   sync      (slice 2) alex's stream is behind: football types Q1 9:00, baseball picks a half-inning and taps at its first pitch; the
 //             game goes there on alex's own clock, what's still to reach them waits, the cards hold their tables; Skip to live
 //   as if     riley watching it as if live (POST /api/sports/recordings): asked how first, nothing shown; From the start is 0-0
-// Shots (--out, else the temp folder): way-in, season-tonight, live, every-play, room, sync-clock or sync-first-pitch, synced,
+// Shots (--out, else the temp folder): way-in, season-tonight, live, scores, chat-filter, live-calls, chat, sync-clock or sync-first-pitch, synced,
 // as-if-live, from-the-start, at --width. --sport=nfl (49ers-Cardinals, the default) or mlb (Red Sox at Yankees).
 //
 //   node scripts/dev-test/check-sport-live.js [--sport=nfl|mlb] [--into=70] [--width=390] [--out=<dir>] [--keep]
@@ -66,6 +69,14 @@ const check = (ok, what, detail = "") => {
     }
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers: world.headers });
     const p = b.page;
+    // The dev server's badge sits on the chat's filter at the bottom left (production has none).
+    await p.context().addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const s = document.createElement("style");
+        s.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(s);
+      });
+    });
     // The way in for a game you play: its season's Tonight opens the game's live view (not a show's clock).
     await p.goto(`${BASE}/show/${world.seasonId}/tonight`, { waitUntil: "load" });
     const go = p.getByRole("button", { name: /^(Start watching|Watch live|Watch along)/i }).first();
@@ -111,68 +122,96 @@ const check = (ok, what, detail = "") => {
     check(Math.abs(pins - scoredSoFar) <= 1, `bar: a pin a score (${pins}, expected ${scoredSoFar})`);
     const card = await p.locator("[data-sport-card]").first().waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(card, "cards: alex's Pick'em on the game is a card");
-    const lines = await p.locator("[data-sport-feed] [data-sport-play][data-scored]").count();
-    check(lines >= 1 && Math.abs(lines - scoredSoFar) <= 1, `feed: the scores as lines (${lines})`);
+    // The feed opens on every play (the user, 2026-11-29); Just the scores narrows it to the scores, and back.
+    const every = await p.locator("[data-sport-feed] [data-sport-play]").count();
+    check(every > scoredSoFar, `feed: every play by default (${every})`);
+    // The strip under the score (live-strip.tsx): football's field with its line of scrimmage, baseball's count.
+    const strip = SPORT === "mlb" ? "baseball" : "football";
+    check((await p.locator(`[data-sport-strip="${strip}"]`).count()) === 1, `strip: the ${strip === "baseball" ? "diamond" : "field"} under the score`);
+    if (strip === "football") {
+      const down = ((await p.locator("[data-sport-down]").textContent({ timeout: 1000 }).catch(() => "")) ?? "").trim();
+      check((await p.locator("[data-sport-los]").count()) === 1 && (!down || /^(1st|2nd|3rd|4th) & (\d+|Goal)$/.test(down)), `strip: the line of scrimmage, and the down (${down || "none: a kick"})`);
+    } else {
+      const count = ((await p.locator("[data-sport-count]").textContent()) ?? "").trim();
+      check(/^[0-3]–[0-2]$/.test(count), `strip: the count (${count})`);
+    }
+    // The split: the game about 60% of the space, the chat 40%.
+    const top = await p.locator("[data-sport-top]").boundingBox();
+    const chat = await p.locator("[data-sport-chat]").boundingBox();
+    const share = top && chat ? top.height / (top.height + chat.height) : 0;
+    check(share > 0.52 && share < 0.68, `split: the game about 60% (${Math.round(share * 100)}%)`);
     await wide("live");
     await shot("live");
-
     await p.locator("[data-sport-all]").click();
-    const every = await p.locator("[data-sport-feed] [data-sport-play]").count();
-    check(every > lines, `feed: Every play lists the plays (${every})`);
-    await shot("every-play");
+    const lines = await p.locator("[data-sport-feed] [data-sport-play][data-scored]").count();
+    check(lines >= 1 && Math.abs(lines - scoredSoFar) <= 1 && (await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, `feed: Just the scores, the scores as lines (${lines})`);
+    await shot("scores");
     await p.locator("[data-sport-all]").click();
-    check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, "feed: and back to just the scores");
+    check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === every, "feed: and back to every play");
 
-    // reddit (slices 3-4): the line above the thumb brings the game thread; a few more, then the room's Reddit layer: none buried,
-    // deleted or unmasked.
-    const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 20000 }).then(() => true, () => false);
-    check(lined, "reddit: the line above the thumb shows the game thread");
+    // The chat (the user, 2026-11-29): Reddit's game threads come into it a comment at a time, none buried, deleted or unmasked.
+    const reddit = p.locator("[data-sport-chat] [data-chat-reddit]");
+    const came = await reddit.first().waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(came, "chat: Reddit's game thread comes into the chat");
     await p.waitForTimeout(16000);
-    await p.locator("[data-sport-react]").click();
-    await p.locator("[data-sport-room]").waitFor({ timeout: 10000 });
-    await p.locator('[data-room-layer="reddit"]').click({ timeout: 5000 }).catch(() => {});
-    const redditSaid = await p.locator("[data-room-reddit] li").allTextContents();
-    check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `reddit: the room's layer, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
-    await shot("room-reddit");
-    // Each comment stamped by the game (the user, 2026-11-29): "Q2 3:12", "Top 5", "Pre" before the first play.
-    const stamps = await p.locator("[data-reddit-stamp]").allTextContents();
-    check(stamps.length > 0 && stamps.every((t) => /^(Q\d|OT|Top|Bot|Pre|1st|2nd|3rd|\d)/.test(t.trim())), `reddit: each comment says the game's time (${stamps.slice(0, 3).join(", ")})`);
-    // Both teams' threads (the user, 2026-11-29): a switch a side beside swearing's; hiding one leaves only the other's comments.
+    const redditSaid = await reddit.allTextContents();
+    check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `chat: Reddit's comments, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
+    // Each stamped by the game (the user, 2026-11-29): "Q2 3:12", "Top 5", "Pre" before the first play.
+    const stamps = await p.locator("[data-sport-chat] [data-reddit-stamp]").allTextContents();
+    check(stamps.length > 0 && stamps.every((t) => /^(Q\d|OT|Top|Bot|Pre|1st|2nd|3rd|\d)/.test(t.trim())), `chat: each comment says the game's time (${stamps.slice(0, 3).join(", ")})`);
+
+    // The filter: whose threads (both teams', a chip each), Reddit on or off, swearing; a dot while something's left out.
+    await p.locator("[data-chat-filter]").click();
+    await p.locator("[data-chat-filter-panel]").waitFor({ timeout: 5000 });
     const sides = await p.locator("[data-reddit-side]").evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-side")));
-    check(sides.length === 2, `reddit: both teams' threads, a switch each (${sides.join(", ")})`);
+    check(sides.length === 2, `filter: both teams' threads, a chip each (${sides.join(", ")})`);
+    await p.waitForTimeout(400);
+    await shot("chat-filter");
     if (sides.length === 2) {
       await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
       await p.waitForTimeout(600);
-      const left = await p.locator("[data-room-reddit] li").allTextContents();
-      check(left.every((t) => !t.includes(`r/${sides[1]}`)), `reddit: hiding r/${sides[1]} takes its comments out of the room (${left.length} left)`);
-      await shot("room-reddit-side");
-      // The line then brings only the side still shown.
-      await p.keyboard.press("Escape");
-      const other = await p.locator("[data-reddit-line]").getByText(`r/${sides[0]}`).first().waitFor({ timeout: 30000 }).then(() => true, () => false);
-      const hiddenOnLine = await p.locator("[data-reddit-line]").getByText(`r/${sides[1]}`).count();
-      check(other && hiddenOnLine === 0, `reddit: the line then brings r/${sides[0]}'s, none of r/${sides[1]}'s`);
-      await p.locator("[data-reddit-line] button").first().click();
-      await p.locator('[data-room-layer="reddit"]').click({ timeout: 10000 }).catch(() => {});
+      check((await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[1]}"]`).count()) === 0, `filter: hiding r/${sides[1]} takes its comments out of the chat`);
+      check((await p.locator("[data-chat-filtered]").count()) === 1, "filter: the button's dot says something's left out");
+      await p.locator("[data-chat-filter]").click();
+      const before = await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[0]}"]`).count();
+      const more = await p.waitForFunction(([sub, n]) => document.querySelectorAll(`[data-sport-chat] [data-chat-reddit="${sub}"]`).length > n, [sides[0], before], { timeout: 60000 }).then(() => true, () => false);
+      check(more && (await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[1]}"]`).count()) === 0, `filter: the chat then brings r/${sides[0]}'s, none of r/${sides[1]}'s`);
+      await p.locator("[data-chat-filter]").click();
       await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
+      await p.waitForTimeout(300);
+      check((await p.locator("[data-chat-filtered]").count()) === 0, `filter: showing r/${sides[1]} again takes the dot off`);
     }
-    // Swearing (migration 0463): Show it shows the comment as written; Hide it masks it again (alex left as before).
-    if (redditSaid.some((t) => /f•••/.test(t))) {
-      await p.locator('[data-reddit-swearing="hidden"]').click();
-      const shownAs = await p.locator("[data-room-reddit]").getByText(/what the fuck/).waitFor({ timeout: 10000 }).then(() => true, () => false);
-      await p.locator('[data-reddit-swearing="shown"]').click();
-      const hiddenAgain = await p.locator("[data-room-reddit]").getByText(/what the f•••/).waitFor({ timeout: 10000 }).then(() => true, () => false);
-      check(shownAs && hiddenAgain, "reddit: Show it shows swearing as written, Hide it masks it again");
-    }
-    await p.locator('[data-room-layer="couch"]').click();
-    await p.locator("[data-sport-room-input]").fill("What a drive");
-    await p.keyboard.press("Enter");
-    const said = await p.locator("[data-sport-room] li", { hasText: "What a drive" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-    check(said, "room: what alex says lands in the game's room");
-    const { rows } = await pool.query("SELECT event FROM chat_messages WHERE sports_league = $1 AND body->>'text' = $2", [world.league, "What a drive"]).catch(() => ({ rows: [] }));
-    check(rows.length === 0 || rows[0].event === world.event, "room: in the game's thread");
-    await shot("room");
-    await p.keyboard.press("Escape");
+    await p.locator('[data-chat-switch="reddit"]').click();
     await p.waitForTimeout(400);
+    check((await p.locator("[data-sport-chat] [data-chat-reddit]").count()) === 0 && (await p.locator("[data-chat-filtered]").count()) === 1, "filter: Reddit off takes its comments out, the dot on");
+    await p.locator('[data-chat-switch="reddit"]').click();
+    await p.waitForTimeout(400);
+    check((await p.locator("[data-sport-chat] [data-chat-reddit]").count()) > 0 && (await p.locator("[data-chat-filtered]").count()) === 0, "filter: Reddit on brings them back, the dot off");
+    // Swearing (migration 0463): shown as written, then masked again (alex left as before).
+    if (redditSaid.some((t) => /f•••/.test(t))) {
+      await p.locator('[data-chat-switch="swearing"]').click();
+      const shownAs = await p.locator("[data-sport-chat]").getByText(/what the fuck/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+      await p.locator('[data-chat-switch="swearing"]').click();
+      const hiddenAgain = await p.locator("[data-sport-chat]").getByText(/what the f•••/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+      check(shownAs && hiddenAgain, "filter: swearing shown as written, then masked again");
+    }
+    await p.locator("[data-chat-filter]").click();
+    // The game's live calls: there, and disabled until they exist; a tap says they're coming.
+    await p.locator("[data-live-calls]").click({ force: true });
+    const note = ((await p.locator("[data-live-calls-note]").textContent({ timeout: 5000 }).catch(() => "")) ?? "").trim();
+    check((await p.locator('[data-live-calls][aria-disabled="true"]').count()) === 1 && /Coming soon/i.test(note), "chat: live calls, disabled, say they're coming soon");
+    await p.waitForTimeout(400);
+    await shot("live-calls");
+    await p.locator("[data-live-calls]").click({ force: true });
+    // What alex says lands in the chat, on the right, stamped.
+    await p.locator("[data-sport-chat-input]").fill("What a drive");
+    await p.keyboard.press("Enter");
+    const said = await p.locator("[data-chat-mine]", { hasText: "What a drive" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+    check(said, "chat: what alex says lands in the chat, as theirs");
+    const { rows } = await pool.query("SELECT sports_event FROM chat_messages WHERE sports_league = $1 AND text = $2 ORDER BY created_at DESC LIMIT 1", [world.league, "What a drive"]).catch(() => ({ rows: [] }));
+    check(rows.length === 1 && rows[0].sports_event === world.event, "chat: in the game's thread");
+    await wide("chat");
+    await shot("chat");
     // Slice 2: alex's stream is behind live. Set where you are from the screen, never the score; Skip to live comes back.
     await p.locator("[data-sport-sync]").click();
     await p.locator("[data-sport-sync-sheet]").waitFor({ timeout: 10000 });
@@ -203,10 +242,12 @@ const check = (ok, what, detail = "") => {
       check(/^Q1 (9|10|11|12|13|14|15):\d\d$/.test(at), `sync: typing Q1 9:00 puts the game there (${at})`);
     }
     check((await p.locator('[data-sport-clock="synced"]').count()) === 1, "sync: on your own clock");
-    // Behind, the line's comments are from your moment, not live's (a comment arrives when your clock reaches it).
+    // Behind, the chat's comments are from your moment, not live's: those said while live go out of sight, and new ones arrive
+    // when your clock reaches them.
     await p.waitForTimeout(11000);
-    const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
-    check(Number.isFinite(lineAt) && lineAt < world.replay.at() - 5 * 60_000, `sync: the line's comment is from your moment, not live's (${Math.round((world.replay.at() - lineAt) / 60_000)} min before live)`);
+    const ats = (await p.locator("[data-sport-chat] [data-chat-reddit]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter(Number.isFinite);
+    const newest = ats.length ? Math.max(...ats) : NaN;
+    check(Number.isFinite(newest) && newest < world.replay.at() - 5 * 60_000, `sync: the chat's comments are from your moment, not live's (the newest ${Math.round((world.replay.at() - newest) / 60_000)} min before live)`);
     // From the kept copy (migrations 0461-0462), read in order only as far as you've got (the stand-in gives 50 a read: half an hour of
     // this thread): the read stops near your moment, not at the end.
     const readTo = async () => (await pool.query("SELECT extract(epoch FROM read_to) * 1000 AS t, backfilled_at IS NOT NULL AS done FROM reddit_threads WHERE id = 'ztthread1'")).rows[0] ?? {};

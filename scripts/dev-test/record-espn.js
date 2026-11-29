@@ -95,14 +95,15 @@ const CLOCKED = { id: true, text: true, period: { number: true, displayValue: tr
 const PLAYS = {
   // Baseball counts runs from scoreValue and outs from outs, never a play's score (an at-bat's start carries its end's); college's
   // types have no slug, only their text ("Strike Looking"), and its stat crew's games are checked against the score after each.
-  baseball: { ...PLAY, type: { type: true, text: true }, scoreValue: true, atBatId: true, summaryType: true, atBatPitchNumber: true, outs: true, awayScore: true, homeScore: true },
+  baseball: { ...PLAY, type: { type: true, text: true }, scoreValue: true, atBatId: true, summaryType: true, atBatPitchNumber: true, outs: true, awayScore: true, homeScore: true, resultCount: { balls: true, strikes: true } },
   // Basketball reads a play by its type's text and its shot flags; its people have no roles.
-  basketball: { ...CLOCKED, type: { id: true, text: true }, participants: [{ athlete: { id: true } }], shootingPlay: true, pointsAttempted: true },
+  basketball: { ...CLOCKED, type: { id: true, text: true }, participants: [{ athlete: { id: true } }], shootingPlay: true, pointsAttempted: true, coordinate: { x: true, y: true } },
   // Hockey by its type's abbreviation (a penalty's minutes), its people's roles, and a goal's strength and net.
-  hockey: { ...CLOCKED, type: { id: true, text: true, abbreviation: true, penaltyMinutes: true, penaltyType: true }, participants: [{ athlete: { id: true }, type: true }], strength: { abbreviation: true }, shotInfo: { abbreviation: true } },
+  hockey: { ...CLOCKED, type: { id: true, text: true, abbreviation: true, penaltyMinutes: true, penaltyType: true }, participants: [{ athlete: { id: true }, type: true }], strength: { abbreviation: true }, shotInfo: { abbreviation: true }, coordinate: { x: true, y: true } },
+  // The live view's strip (sport.ts Spot): a pitch's count after it, a shot's spot, where a football play ended and the next snap.
   // Football reads a play's text (its people are only there), the score after it, and who had the ball on which down where;
   // college's also where it ended (its text's team codes) and ESPN's yards for it (an intentional grounding's loss).
-  football: { id: true, type: { text: true }, text: true, awayScore: true, homeScore: true, period: { number: true }, clock: { displayValue: true }, wallclock: true, start: { team: { id: true }, down: true, distance: true, yardLine: true }, end: { yardLine: true }, statYardage: true },
+  football: { id: true, type: { text: true }, text: true, awayScore: true, homeScore: true, period: { number: true }, clock: { displayValue: true }, wallclock: true, start: { team: { id: true }, down: true, distance: true, yardLine: true }, end: { team: { id: true }, down: true, distance: true, yardLine: true }, statYardage: true },
   any: { ...PLAY, awayScore: true, homeScore: true, clock: { displayValue: true }, scoringPlay: true, scoreValue: true, team: { id: true } },
 };
 const sportSlug = league.split("/")[0];

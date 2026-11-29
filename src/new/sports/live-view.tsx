@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { Clock3, ExternalLink, MessageCircle, Send, X } from "lucide-react";
+import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { LiveGame } from "@/lib/sports/live";
@@ -15,16 +15,19 @@ import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { TeamMark } from "./parts";
+import { SpotStrip, type Side } from "./live-strip";
 import { periodOf } from "./scorebug";
 import { showScore, useHideSports, useShownScores } from "./scores";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
-// where the game is; under it the game so far, each score a pin; your games on this game as cards you swipe (each one's table,
-// scored live by the server: sports/live-lines.ts); the plays, newest first, the scores as lines; React at the thumb, the couch's
-// room for this game as a sheet over the view, so the game stays in sight. Results arrive by themselves: nothing to score.
+// where the game is; under it the game so far, each score a pin, and the sport's strip (live-strip.tsx: the field, the diamond,
+// the court, the rink). Then the split (the user, 2026-11-29; .impeccable/mocks/live-split/index.html): on top, 60%, your games
+// on this game as cards you swipe (each one's table, scored live by the server: sports/live-lines.ts) and every play, newest
+// first; below, 40%, one chat, the couch's messages on their plates with Reddit's game threads between them, all held to your
+// moment, and the chat's input with its filter and the game's live calls (disabled until A15). Results arrive by themselves.
 // Watching later and syncing (slice 2): a game hidden from you runs on your own clock, chosen first (from the start, catch me up
-// then live, or set where you are); syncing matches your screen, never the score. The game's own calls (A15) wait for their plan.
+// then live, or set where you are); syncing matches your screen, never the score.
 
 const noop = () => () => {};
 
@@ -108,9 +111,7 @@ function useLiveGame(league: string, event: string): LiveGame | null {
   return game;
 }
 
-/** A side as the top and the feed draw it: its name, code and colour (the colours from its schedule: a summary has none). */
-type Side = { id: string; name: string; short: string; abbr: string | null; color: string | null; home: boolean };
-
+/** The sides as the top and the feed draw them: name, code and colour (the colours from its schedule: a summary has none). */
 function useSides(league: string, game: LiveGame | null): Side[] {
   const teams = game?.teams ?? [];
   const home = teams.find((t) => t.home) ?? teams[1] ?? null;
@@ -224,8 +225,8 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const sides = useSides(league, game);
   const home = useHome().data;
   const couch = useCurrentCouch(home);
-  const [room, setRoom] = useState(false);
-  const [all, setAll] = useState(false);
+  // Every play by default (the user, 2026-11-29); Just the scores narrows it.
+  const [all, setAll] = useState(true);
   const [sync, setSync] = useState(false);
   // Watching it later (decisions.md 2026-11-28): a game whose score is hidden from you (watching it as if live, or Sports scores
   // hidden) runs on your own clock, chosen first; anyone else is live, and can set their clock if their stream is behind.
@@ -254,15 +255,10 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   }, [running]);
   // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
   const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
-  // Reddit's game threads (slices 3-4): the teams' subreddits' threads, and what the line has said so far (the room lists it).
-  // Behind live, the kept copy around your moment (whole minutes); live, the newest.
+  // Reddit's game threads (slices 3-4): the teams' subreddits' threads, brought into the chat a comment at a time. Behind live,
+  // the kept copy around your moment (whole minutes); live, the newest.
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
   const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
-  const [said, setSaid] = useState<RedditComment[]>([]);
-  // Whose threads you're reading (the room's side switches): the line and the room leave a hidden side out.
-  const [hiddenSides, toggleSide] = useRedditSides(event);
-  const threadSubs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
-  const sidePool = (reddit?.comments ?? []).filter((c) => !hiddenSides.includes(c.sub));
   if (!game) {
     return (
       <Layer label="Live">
@@ -395,7 +391,6 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
             {clock?.mode === "live" && !atEnd && started && <i className="size-2 flex-none rounded-full bg-live" aria-hidden />}
             {clock?.mode === "synced" && <i className={`size-2 flex-none rounded-full ${clock.running ? "bg-good" : "bg-muted-foreground"}`} aria-hidden />}
             {stateWord}
-            {sit?.down && !atEnd ? ` · ${sit.down}` : ""}
           </small>
         </div>
         <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
@@ -421,6 +416,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         {!atEnd && scoresOpen && <span className="absolute top-0 -ml-px h-[17px] w-[3px] rounded-sm bg-chyron" style={{ left: `${bar * 100}%` }} />}
       </div>
 
+      {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
+      {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} />}
+
       {/* Behind live: what's still to reach you, and the way back to live. */}
       {clock?.mode === "synced" && left > 0 && (
         <div data-sport-waiting={left} className="mx-4 mt-2 flex min-h-11 items-center gap-2 text-[13px] text-muted-foreground">
@@ -436,7 +434,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         </div>
       )}
 
-      <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto pb-28">
+      {/* The split (60/40): the game on top, the chat below. Before you've chosen how you're watching, the choice alone. */}
+      {/* Its last line fades at the seam rather than being cut. */}
+      <div data-sport-top className={`relative mt-2 min-h-0 overflow-y-auto ${clock ? "flex-[3_1_0] pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1 pb-3"}`}>
         {!clock ? (
           // Watching it later (Round 2m v2, "An hour late, the game on"): three ways in, nothing of the game shown until you pick.
           <section data-sport-start className="mx-4 mt-4 flex flex-col gap-2.5">
@@ -496,58 +496,46 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         )}
       </div>
 
-      {/* The thumb: a half-inning's first pitch when you're waiting on one (baseball), else React, the couch's room for this game. */}
-      <div data-toast-floor className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-gradient-to-t from-[#0b0a10] via-[#0b0a10] to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-6">
-        {pitch && (
-          <button
-            type="button"
-            data-sport-first-pitch={waitHalf ? "waiting" : "next"}
-            onClick={() => {
-              const at = momentAtHalf(game.plays, pitch.inning, pitch.half);
-              if (at == null) return;
-              setWaitHalf(null);
-              setClock(startAt(at, Date.now()));
-            }}
-            className="nd-press flex h-14 w-full flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
-          >
-            <span className="type-caption text-[19px] leading-none">Tap at its first pitch</span>
-            <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
-          </button>
-        )}
-        {/* Live until you set your place (the user's pick, 2026-11-29: no warning); out of the way while you're setting it. */}
-        {clock && reddit && !sync && (
-          <RedditLine
-            pool={sidePool}
-            threads={reddit.threads.map((t) => t.sub)}
-            subs={reddit.subs}
-            live={clock.mode === "live"}
-            moment={(pool, wall) => {
-              if (clock.mode !== "live") return momentOf(clock, wall);
-              // Live: the newest thing known (the last play, the newest comment), never past now: a replayed game's are older than now.
-              const lastAt = last ? playMoment(last) : null;
-              const newest = Math.max(lastAt ?? -Infinity, ...pool.map((x) => x.at));
-              return Math.min(wall, Number.isFinite(newest) ? newest : wall);
-            }}
-            scored={scores.length}
-            said={said}
-            onSay={(c) => setSaid((x) => [...x, c].slice(-80))}
-            onOpen={() => setRoom(true)}
-          />
-        )}
-        <button
-          type="button"
-          data-sport-react
-          disabled={!couch || !clock}
-          onClick={() => setRoom(true)}
-          className="nd-press flex h-14 w-full items-center justify-center gap-2.5 rounded-[4px] bg-plate text-[17px] font-bold text-plate-foreground disabled:opacity-50"
-        >
-          <MessageCircle className="size-5" aria-hidden />
-          <span className="type-caption text-[19px]">React</span>
-          <small className="text-[13px] font-semibold opacity-70">{couch ? "the couch's room" : "on a couch"}</small>
-        </button>
-      </div>
-      {(couch || said.length > 0) && (
-        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said.filter((c) => !hiddenSides.includes(c.sub))} stamp={(at) => gameTimeAt(league, game.plays, at)} sides={{ subs: threadSubs, hidden: hiddenSides, toggle: (s) => toggleSide(s, threadSubs) }} />
+      {clock && (
+        <LiveChat
+          league={league}
+          event={event}
+          eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
+          name={name}
+          couchId={couch?.id ?? null}
+          reddit={reddit}
+          live={clock.mode === "live"}
+          moment={m}
+          momentAt={(pool, wall) => {
+            if (clock.mode !== "live") return momentOf(clock, wall);
+            // Live: the newest thing known (the last play, the newest comment), never past now: a replayed game's are older than now.
+            const lastAt = last ? playMoment(last) : null;
+            const newest = Math.max(lastAt ?? -Infinity, ...pool.map((x) => x.at));
+            return Math.min(wall, Number.isFinite(newest) ? newest : wall);
+          }}
+          scored={scores.length}
+          paused={sync}
+          stamp={(at) => gameTimeAt(league, game.plays, at)}
+          where={started && last ? whenOf(league, last) : null}
+          above={
+            pitch && (
+              <button
+                type="button"
+                data-sport-first-pitch={waitHalf ? "waiting" : "next"}
+                onClick={() => {
+                  const at = momentAtHalf(game.plays, pitch.inning, pitch.half);
+                  if (at == null) return;
+                  setWaitHalf(null);
+                  setClock(startAt(at, Date.now()));
+                }}
+                className="nd-press mx-3 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
+              >
+                <span className="type-caption text-[19px] leading-none">Tap at its first pitch</span>
+                <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
+              </button>
+            )
+          }
+        />
       )}
       <SyncSheet
         open={sync}
@@ -802,37 +790,31 @@ export function SwearSwitch() {
   );
 }
 
-/**
- * The line above the thumb (Round 2n; BACKLOG 277, the user's spec): Reddit's game thread a comment at a time, every 6 to 10 s (a burst
- * of up to three after a score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted
- * preferred with a lean to the newest. Live, a comment waits 15 s for its votes; behind, it arrives on its moment. Your moment: your
- * own clock's, or live's (the newest thing known, the last play or the newest comment, never past now). Nothing
- * past it ever shows. A tap opens the room on Reddit's layer. No thread yet: a link to the subreddit's game threads, only to someone
- * live (it would spoil anyone behind).
- */
-export function RedditLine(p: {
+/** What paces Reddit's comments in: the pool, your moment, what's been said. */
+type RedditPace = {
   pool: RedditComment[];
-  threads: string[];
-  subs: string[];
   /** Live (a comment waits 15 s for its votes; the no-thread link shows), or your own clock. */
   live: boolean;
   /** Your moment in the thread's time (ms) at the wall time `now`, given what's been read: a game's clock, or an episode's airtime
-   *  plus where you are in it. Read in the line's own timer, never while drawing. */
+   *  plus where you are in it. Read in the pacer's own timer, never while drawing. */
   moment: (pool: RedditComment[], now: number) => number;
   scored: number;
   said: RedditComment[];
   onSay: (c: RedditComment) => void;
-  onOpen: () => void;
-  /** Drawn elsewhere for now (the show's couch line is newer): it keeps choosing, and shows nothing. */
-  hidden?: boolean;
-}) {
+};
+
+/**
+ * Reddit's game thread a comment at a time (Round 2n; BACKLOG 277, the user's spec): every 6 to 10 s (a burst of up to three after a
+ * score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted preferred with a lean to
+ * the newest. Live, a comment waits 15 s for its votes; behind, it arrives on its moment. Nothing past your moment ever comes.
+ */
+export function useRedditPacer(p: RedditPace) {
   const ref = useRef(p);
   useEffect(() => {
     ref.current = p;
   });
   const burst = useRef(0);
   const kick = useRef<() => void>(() => {});
-  const text = useRedditText();
   useEffect(() => {
     let t = 0;
     const tick = () => {
@@ -863,6 +845,25 @@ export function RedditLine(p: {
     }
     scoredWas.current = p.scored;
   }, [p.scored]);
+}
+
+/**
+ * The line above the thumb (Round 2n; BACKLOG 277, the user's spec): Reddit's game thread a comment at a time, every 6 to 10 s (a burst
+ * of up to three after a score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted
+ * preferred with a lean to the newest. Live, a comment waits 15 s for its votes; behind, it arrives on its moment. Your moment: your
+ * own clock's, or live's (the newest thing known, the last play or the newest comment, never past now). Nothing
+ * past it ever shows. A tap opens the room on Reddit's layer. No thread yet: a link to the subreddit's game threads, only to someone
+ * live (it would spoil anyone behind).
+ */
+export function RedditLine(p: RedditPace & {
+  threads: string[];
+  subs: string[];
+  onOpen: () => void;
+  /** Drawn elsewhere for now (the show's couch line is newer): it keeps choosing, and shows nothing. */
+  hidden?: boolean;
+}) {
+  useRedditPacer(p);
+  const text = useRedditText();
   const c = p.said[p.said.length - 1];
   if (p.hidden) return null;
   if (!c) {
@@ -978,101 +979,291 @@ function YourGames({ league, event, sides, on, held }: { league: string; event: 
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-/** The couch's room for this game, as a sheet over the live view (Round 2n: the game stays in sight); what's said goes to its thread. */
-function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit, sides, stamp }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[]; sides?: { subs: string[]; hidden: string[]; toggle: (sub: string) => void }; stamp?: (at: number) => string | null }) {
-  const room = useLeagueRoom(league, open ? couchId : null).data;
-  const act = useRoomActions(league, couchId);
-  // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it to you (never past your moment).
-  const [layer, setLayer] = useState<"couch" | "reddit">(couchId ? "couch" : "reddit");
-  const shownText = useRedditText();
-  const lines = useMemo(() => (room?.messages ?? []).filter((m) => m.event === event), [room, event]);
-  const [text, setText] = useState("");
+// Reddit's game threads shown or not, per game for the visit (the chat's filter; the couch's messages always show).
+const redditOff = new Set<string>();
+const offListeners = new Set<() => void>();
+function useRedditOff(event: string): [boolean, () => void] {
+  const off = useSyncExternalStore(
+    (l) => {
+      offListeners.add(l);
+      return () => offListeners.delete(l);
+    },
+    () => redditOff.has(event),
+    () => false
+  );
+  const toggle = () => {
+    if (redditOff.has(event)) redditOff.delete(event);
+    else redditOff.add(event);
+    offListeners.forEach((l) => l());
+  };
+  return [off, toggle];
+}
+
+/** Where in the game you were when you said something (your own clock's moment), kept for the visit: yours show at it. */
+const saidAtMoment = new Map<string, number>();
+
+/** A switch row of the chat's filter. */
+function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: string; label: string; line: string; on: boolean; busy?: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} data-chat-switch={data} disabled={busy} onClick={onToggle} className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-border text-left last:border-b-0">
+      <span className="min-w-0">
+        <b className="block text-[15px] font-semibold">{label}</b>
+        <small className="block text-[12.5px] text-muted-foreground">{line}</small>
+      </span>
+      <span aria-hidden className={`relative h-[26px] w-11 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-edge"}`}>
+        <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
+      </span>
+    </button>
+  );
+}
+
+type ChatItem =
+  | { kind: "couch"; id: string; at: number; name: string; userId: string | null; text: string; mine: boolean; fresh: boolean }
+  | { kind: "reddit"; id: string; at: number; c: RedditComment; fresh: boolean };
+
+/**
+ * The chat under the game (the user, 2026-11-29: "instead of React it's Chat"): the couch's messages, always on, each on a plate
+ * with the person's face and name, and Reddit's game threads between them, one timeline in game-time order, newest at the
+ * bottom, all held to your moment. Yours sit on the right, stamped where you were. Under it the input, with a filter (swearing,
+ * Reddit on or off, whose threads; a dot while something's left out) and the game's live calls, shown and disabled until they
+ * exist (A15, BACKLOG 179: "Coming soon").
+ */
+function LiveChat(p: {
+  league: string;
+  event: string;
+  eventAt: string | null;
+  name: string;
+  couchId: string | null;
+  reddit: { threads: { sub: string }[]; subs: string[]; comments: RedditComment[] } | undefined;
+  live: boolean;
+  /** Your moment now (Infinity live). */
+  moment: number;
+  momentAt: (pool: RedditComment[], wall: number) => number;
+  scored: number;
+  /** Setting where you are: nothing new comes, and the chat's out of sight (it could be ahead of your screen). */
+  paused: boolean;
+  stamp: (at: number) => string | null;
+  /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
+  where: string | null;
+  above?: React.ReactNode;
+}) {
+  const room = useLeagueRoom(p.league, p.couchId).data;
+  const act = useRoomActions(p.league, p.couchId);
+  const text = useRedditText();
+  const profile = useProfile().data;
+  const afterProfile = useAfterProfile();
+  const [swearBusy, setSwearBusy] = useState(false);
+  const [hiddenSides, toggleSide] = useRedditSides(p.event);
+  const [off, toggleOff] = useRedditOff(p.event);
+  const [said, setSaid] = useState<RedditComment[]>([]);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState<"filter" | "calls" | null>(null);
+  const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
+  const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
+  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
+
+  // What's arrived since the chat opened rises in; what was there when it opened doesn't.
+  const [openedAt] = useState(() => Date.now());
+  const me = room?.you.userId ?? null;
+  const items: ChatItem[] = [];
+  for (const m of room?.messages ?? []) {
+    if (m.event !== p.event) continue;
+    const mine = !!me && m.userId === me;
+    const at = saidAtMoment.get(m.id) ?? Date.parse(m.at);
+    // Someone else's waits for your moment (said when they were there or later); yours are always yours.
+    if (!mine && !p.live && at > p.moment) continue;
+    items.push({ kind: "couch", id: m.id, at, name: m.name, userId: m.userId, text: m.text, mine, fresh: Date.parse(m.at) > openedAt });
+  }
+  // Reddit's too: one said while you were live is out of sight once you've set your place earlier in the game.
+  if (!off) for (const c of said) if (!hiddenSides.includes(c.sub) && (p.live || c.at <= p.moment)) items.push({ kind: "reddit", id: c.id, at: c.at, c, fresh: true });
+  items.sort((a, b) => a.at - b.at);
+
+  // Held at the bottom while you're there; read back and it stays put, with a way down when something new comes.
+  const list = useRef<HTMLOListElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [leftAt, setLeftAt] = useState(0);
+  const count = items.length;
+  const missed = atBottom ? 0 : count - leftAt;
+  useEffect(() => {
+    const el = list.current;
+    if (el && atBottom) el.scrollTop = el.scrollHeight;
+  }, [count, atBottom]);
+  const down = () => {
+    const el = list.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setAtBottom(true);
+  };
+
   const send = async () => {
-    const t = text.trim();
-    if (!t || busy) return;
+    const t = draft.trim();
+    if (!t || busy || !p.couchId) return;
     setBusy(true);
     try {
-      await act.post(t, undefined, { event, eventAt, eventName: name });
-      setText("");
+      const line = await act.post(t, undefined, { event: p.event, eventAt: p.eventAt, eventName: p.name });
+      if (!p.live && Number.isFinite(p.moment)) saidAtMoment.set(line.id, p.moment);
+      setDraft("");
+      setAtBottom(true);
     } finally {
       setBusy(false);
     }
   };
+  const filtered = off || hiddenSides.length > 0;
+  const shownSwearing = profile?.redditSwearing === true;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="The room" subtitle={name}>
-      <div data-sport-room className="flex flex-col gap-3 pb-1">
-        {reddit.length > 0 && couchId && (
-          <div role="group" aria-label="Who's talking" className="flex gap-2">
-            {(["couch", "reddit"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                data-room-layer={l}
-                aria-pressed={layer === l}
-                onClick={() => setLayer(l)}
-                className={`h-11 rounded-full px-4 text-[14px] font-semibold ${layer === l ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
-              >
-                {l === "couch" ? "The couch" : `Reddit · ${reddit.length}`}
-              </button>
-            ))}
-          </div>
-        )}
-        {layer === "reddit" && (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            {sides && <SideSwitch subs={sides.subs} hidden={sides.hidden} onToggle={sides.toggle} />}
-            <SwearSwitch />
-          </div>
-        )}
-        {layer === "reddit" ? (
-          <ol data-room-reddit className="flex flex-col gap-3">
-            {[...reddit].reverse().map((c) => (
-              <li key={c.id} className="flex items-start gap-2.5">
-                {/* Where the game was when it was said (the user, 2026-11-29: short timestamps by the game): "Q2 3:12", "Top 5". */}
-                {stamp && <span data-reddit-stamp className="type-num w-[52px] flex-none pt-1 text-[12.5px] text-muted-foreground">{stamp(c.at) ?? "Pre"}</span>}
-                <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
-                <span className="min-w-0 flex-1 text-[15px] leading-snug">{shownText(c.body)}</span>
-                <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
+    <>
+      {/* The seam between the game and the talk. */}
+      <div aria-hidden className="h-px flex-none bg-border" />
+      <div className="relative flex min-h-0 flex-[2_1_0] flex-col">
+        <ol
+          ref={list}
+          data-sport-chat
+          aria-label="Chat"
+          aria-live="polite"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+            if (bottom === atBottom) return;
+            setAtBottom(bottom);
+            if (!bottom) setLeftAt(count);
+          }}
+          className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)] ${p.paused ? "invisible" : ""}`}
+        >
+          {/* Short of a full pane, the newest still sit just above the input. */}
+          <li aria-hidden className="mt-auto" />
+          {!items.length && (
+            <li data-sport-chat-empty className="px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+              {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
+              {p.live && !subs.length && p.reddit?.subs[0] && !off && (
+                <a
+                  data-reddit-open={p.reddit.subs[0]}
+                  href={`https://www.reddit.com/r/${p.reddit.subs[0]}/search/?q=${encodeURIComponent('title:"game thread"')}&restrict_sr=1&sort=new`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 flex h-11 items-center gap-2 font-semibold text-foreground"
+                >
                   <ExternalLink className="size-4" aria-hidden />
+                  Open r/{p.reddit.subs[0]}&rsquo;s game thread
                 </a>
-              </li>
-            ))}
-          </ol>
-        ) : lines.length ? (
-          <ol className="flex flex-col gap-2.5">
-            {lines.slice(-40).map((m) => (
-              <li key={m.id} className="flex items-start gap-2.5">
-                <Avatar id={m.userId ?? m.id} name={m.name} size={28} />
-                <span className="min-w-0">
-                  <b className="text-[13px]">{m.name}</b>
-                  <span className="block text-[15px] leading-snug">{m.text}</span>
+              )}
+            </li>
+          )}
+          {items.map((it) => {
+            const when = p.stamp(it.at) ?? "Pre";
+            if (it.kind === "reddit") {
+              return (
+                <li key={`r:${it.id}`} data-chat-reddit={it.c.sub} data-reddit-at={it.c.at} className={`grid grid-cols-[50px_1fr] gap-2 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
+                  <span data-reddit-stamp className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>
+                  <span className="min-w-0 text-[14.5px] leading-[1.35]">
+                    <a href={it.c.url} target="_blank" rel="noopener noreferrer" aria-label={`r/${it.c.sub}, on Reddit`} className="mr-1.5 inline-block rounded-[3px] bg-[#ff4500] px-1.5 py-px align-[1px] text-[10.5px] font-extrabold text-white">
+                      r/{it.c.sub}
+                    </a>
+                    {text(it.c.body)}
+                  </span>
+                </li>
+              );
+            }
+            if (it.mine) {
+              return (
+                <li key={`c:${it.id}`} data-chat-couch data-chat-mine className={`flex flex-col items-end gap-0.5 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
+                  <span className="max-w-[78%] rounded-[10px_10px_2px_10px] bg-card px-2.5 py-1.5 text-[14.5px] leading-[1.35]">{it.text}</span>
+                  <small className="text-[11.5px] text-muted-foreground">You · {when}</small>
+                </li>
+              );
+            }
+            return (
+              <li key={`c:${it.id}`} data-chat-couch className={`grid grid-cols-[50px_1fr] gap-2 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
+                <span className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>
+                {/* The couch's own, on a plate: a face and a name, so it never reads as Reddit's. */}
+                <span className="min-w-0 rounded-[8px] bg-chyron/[.09] px-2.5 py-1.5 outline-1 -outline-offset-1 outline-chyron/30">
+                  <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
+                    <Avatar id={it.userId ?? it.id} name={it.name} size={20} />
+                    {it.name}
+                  </span>
+                  <span className="mt-0.5 block text-[14.5px] leading-[1.35]">{it.text}</span>
                 </span>
               </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="text-[14px] text-muted-foreground">Nobody&rsquo;s said anything about this game yet.</p>
-        )}
-        {couchId && layer === "couch" && <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <input
-            data-sport-room-input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={`Say something about ${name}`}
-            maxLength={500}
-            className="h-12 min-w-0 flex-1 rounded-[4px] bg-card px-3 text-[16px] outline-1 -outline-offset-1 outline-border"
-          />
-          <button type="submit" aria-label="Send" disabled={!text.trim() || busy} className="grid size-12 flex-none place-items-center rounded-[4px] bg-plate text-plate-foreground disabled:opacity-50">
-            <Send className="size-5" aria-hidden />
+            );
+          })}
+        </ol>
+        {missed > 0 && (
+          <button type="button" data-chat-new onClick={down} className="nd-press absolute bottom-2 left-1/2 h-9 -translate-x-1/2 rounded-full bg-plate px-3.5 text-[13px] font-bold text-plate-foreground shadow-lg">
+            New messages
           </button>
-        </form>}
+        )}
       </div>
-    </Sheet>
+
+      {p.above}
+
+      {/* A tap outside a panel closes it. */}
+      {panel && <button type="button" aria-label="Close" onClick={() => setPanel(null)} className="absolute inset-0 z-10 cursor-default" />}
+      {panel === "filter" && (
+        <div data-chat-filter-panel role="dialog" aria-label="What shows in the chat" className="absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+72px)] z-20 rounded-[12px] bg-card px-3 pb-1 pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]">
+          {profile && (
+            <FilterSwitch
+              data="swearing"
+              label="Swearing"
+              line={shownSwearing ? "Shown as written" : "Hidden: f••• for the word"}
+              on={shownSwearing}
+              busy={swearBusy}
+              onToggle={async () => {
+                setSwearBusy(true);
+                try {
+                  await afterProfile(await profileApi.save({ redditSwearing: !shownSwearing }));
+                } finally {
+                  setSwearBusy(false);
+                }
+              }}
+            />
+          )}
+          <FilterSwitch data="reddit" label="Reddit's game threads" line="The couch's messages always show" on={!off} onToggle={toggleOff} />
+          {!off && subs.length > 1 && (
+            <div className="flex min-h-[52px] items-center justify-between gap-3">
+              <b className="text-[15px] font-semibold">Whose threads</b>
+              <SideSwitch subs={subs} hidden={hiddenSides} onToggle={(s) => toggleSide(s, subs)} />
+            </div>
+          )}
+        </div>
+      )}
+      {panel === "calls" && (
+        <div data-live-calls-note role="dialog" aria-label="Live calls" className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+72px)] right-3 z-20 w-[260px] rounded-[12px] bg-card px-3.5 py-3 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]">
+          <span className="text-[10.5px] font-extrabold uppercase tracking-[.08em] text-chyron">Coming soon</span>
+          <b className="mt-0.5 block text-[15px]">Live calls</b>
+          <p className="mt-0.5 text-[14px] leading-snug">Call what happens next from right where you are, like the next drive or this at-bat. Your couch sees it when they reach this moment.</p>
+        </div>
+      )}
+
+      {/* The input: the filter, what you say, the game's live calls (not yet), send. */}
+      <form
+        data-toast-floor
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+        className="relative z-20 grid flex-none grid-cols-[44px_1fr_44px_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
+      >
+        <button type="button" data-chat-filter aria-label="What shows in the chat" aria-expanded={panel === "filter"} onClick={() => setPanel((x) => (x === "filter" ? null : "filter"))} className={`relative grid size-11 place-items-center rounded-[10px] ${panel === "filter" ? "bg-foreground text-background" : "bg-card"}`}>
+          <SlidersHorizontal className="size-5" aria-hidden />
+          {filtered && <i data-chat-filtered aria-label="Something's filtered" className="absolute right-[7px] top-[7px] size-2 rounded-full bg-chyron shadow-[0_0_0_2px_var(--card)]" />}
+        </button>
+        <input
+          data-sport-chat-input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          disabled={!p.couchId}
+          placeholder={!p.couchId ? "Chat's for a couch's games" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
+          maxLength={500}
+          aria-label="Chat"
+          className="h-11 min-w-0 rounded-full bg-card px-4 text-[16px] outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
+        />
+        <button type="button" data-live-calls aria-disabled="true" aria-label="Live calls: coming soon" aria-expanded={panel === "calls"} onClick={() => setPanel((x) => (x === "calls" ? null : "calls"))} className={`grid size-11 place-items-center rounded-full outline-[1.5px] -outline-offset-[1.5px] outline-dashed ${panel === "calls" ? "bg-card text-foreground outline-muted-foreground" : "text-muted-foreground/70 outline-edge"}`}>
+          <Gamepad2 className="size-[22px]" aria-hidden />
+        </button>
+        <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
+          <Send className="size-5" aria-hidden />
+        </button>
+      </form>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
 // reader, through the same drives frame, readDrives): its vocabulary and ESPN's readers.
@@ -1218,6 +1218,9 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
   const score: Record<string, number> = Object.fromEntries(teams.map((t) => [t.id, 0]));
   const out: Play[] = [];
   let first = true;
+  // Each drive's start and its snaps so far (the live view's strip).
+  const driveFrom = new Map<string, number>();
+  const driveSnaps = new Map<string, number>();
   for (let i = 0; i < raw.length; i++) {
     const { p, drive } = raw[i];
     const text = (str(p.text) ?? "").replace(/\s+/g, " ");
@@ -1246,6 +1249,25 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
       if (scored > 0) add(defenseId(other(t.id) ?? ""), { PA: Math.max(0, scored - (notAllowed[t.id] ?? 0)) });
     }
     Object.assign(score, after);
+    // Where the next snap is: the next play's start, else where this one ended (live, before the next is known), else its own
+    // start. A next play on another drive (after a punt, a score, a turnover) starts that drive.
+    // A drive starts at its first snap (ESPN files the kickoff in the receiving side's drive).
+    if (drive && !driveFrom.has(drive) && num(p.start?.down) && num(p.start?.yardLine) != null) driveFrom.set(drive, num(p.start?.yardLine)!);
+    if (drive && num(p.start?.down)) driveSnaps.set(drive, (driveSnaps.get(drive) ?? 0) + 1);
+    const next = raw.slice(i + 1).find((x) => num(x.p.start?.yardLine) != null) ?? null;
+    const to = next?.p.start ?? (num(p.end?.yardLine) != null ? p.end : p.start);
+    const same = !next || next.drive === drive;
+    const down = num(to?.down) || null;
+    const spot: Spot = {
+      sport: "football",
+      ball: idOf(to?.team?.id) || offense,
+      yardLine: num(to?.yardLine),
+      down,
+      distance: down ? num(to?.distance) : null,
+      driveFrom: same ? (driveFrom.get(drive) ?? (down ? num(to?.yardLine) : null)) : down ? num(to?.yardLine) : null,
+      // Placed at its own start (nothing later known yet: a recording without ESPN's end), it's the drive before this snap.
+      drivePlays: same ? Math.max(0, (driveSnaps.get(drive) ?? 0) - (to === p.start && num(p.start?.down) ? 1 : 0)) : 0,
+    };
     out.push({
       id: idOf(p.id) || `${i}`,
       at: str(p.wallclock),
@@ -1259,6 +1281,7 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
       people: [...people],
       score: { ...score },
       deltas: cleanDeltas(deltas),
+      spot,
     });
   }
   return inOrder(out);

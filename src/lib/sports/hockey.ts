@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 
 // Hockey (the NHL): its vocabulary and ESPN's readers.
 //
@@ -336,6 +336,10 @@ export class Hockey extends TeamSport {
         kind = "shootout-end";
       }
 
+      // The live view's strip: who's on a power play as this play says it (its strength is its own side's), and a shot's place.
+      const otherSide = team ? (teams.find((x) => x.id !== team)?.id ?? null) : null;
+      const pp = !team || inShootout ? undefined : strength === "power-play" ? team : strength === "short-handed" ? otherSide : strength === "even-strength" ? null : undefined;
+      const spot: Spot = { sport: "hockey", ...(pp !== undefined ? { powerPlay: pp } : {}), shot: !inShootout && (t === "shot-on-goal" || t === "goal") ? shotAt(p, t === "goal") : null };
       out.push({
         id: idOf(p.id) || `${i}`,
         at: str(p.wallclock),
@@ -350,6 +354,7 @@ export class Hockey extends TeamSport {
         score: { ...score },
         deltas: cleanDeltas(deltas),
         ...(inShootout ? { shootout: true } : {}),
+        spot,
       });
     }
     return inOrder(out);

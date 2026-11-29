@@ -487,6 +487,10 @@ export class Baseball extends TeamSport {
     // reaches three is unearned (the rules' 9.16(a)).
     let chances = 0;
     let bases: (string | null)[] = [null, null, null];
+    // The at-bat's count and batter (the live view's strip): ESPN's count after a pitch where it says, else counted here.
+    let balls = 0;
+    let strikes = 0;
+    let hitter: string | null = null;
     const runners = new Map<string, Runner>();
     // Who ran for whom: ESPN's at-bat starts (and sometimes its play-results) still show the one a pinch runner replaced.
     const ranFor = new Map<string, string>();
@@ -518,6 +522,7 @@ export class Baseball extends TeamSport {
         people: [...new Set((p.participants ?? []).map((x) => idOf(x.athlete?.id)).filter(Boolean))],
         score: { ...score },
         deltas: clean,
+        spot: { sport: "baseball", bases: [!!bases[0], !!bases[1], !!bases[2]], outs, balls: Math.min(3, balls), strikes: Math.min(2, strikes), pitcher: pitcherOf.get(fielding()) ?? null, batter: hitter },
       });
     };
     const add = (deltas: Record<string, Stats>, who: string | null, d: Stats) => {
@@ -550,6 +555,8 @@ export class Baseball extends TeamSport {
         chances = 0;
         openedBy = null;
         bases = [null, null, null];
+        balls = strikes = 0;
+        hitter = null;
         runners.clear();
         emit(p, i, "inning", {}, batting());
         continue;
@@ -581,6 +588,8 @@ export class Baseball extends TeamSport {
           }
         }
         syncBases(basesOf(p));
+        balls = strikes = 0;
+        hitter = roleOf(p, "batter");
         emit(p, i, "at-bat", deltas, batting());
         continue;
       }
@@ -604,6 +613,11 @@ export class Baseball extends TeamSport {
           thrown.set(p.atBatId, log);
         }
         const inPlay = call === "strike" && !/^(?:strike|foul|bunted-foul|missed-bunt|swinging)/.test(type);
+        hitter = hitter ?? batter;
+        const after = p.resultCount;
+        if (after && num(after.balls) != null && num(after.strikes) != null) [balls, strikes] = [num(after.balls)!, num(after.strikes)!];
+        else if (call === "ball" || /^automatic-ball/.test(type)) balls++;
+        else if (/^automatic-strike/.test(type) || (call === "strike" && !inPlay && !(/^(?:foul|bunted-foul)/.test(type) && strikes >= 2))) strikes++;
         emit(p, i, call === "automatic" ? "automatic-ball" : inPlay ? "in-play" : call, deltas, batting());
         continue;
       }

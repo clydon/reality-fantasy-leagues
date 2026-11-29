@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
 
 // Basketball (the NBA and the WNBA; college basketball, its own feed, below): its vocabulary and ESPN's readers.
 //
@@ -263,6 +263,7 @@ export class Basketball extends TeamSport {
     const raw = summary.plays ?? [];
     const event = idOf(summary.header?.id);
     const score: Record<string, number> = Object.fromEntries(headerTeams(summary).map((t) => [t.id, 0]));
+    const sides = Object.keys(score);
     const out: Play[] = [];
     let possession = 0;
     let owner: string | null = null;
@@ -282,6 +283,9 @@ export class Basketball extends TeamSport {
         over = false;
       } else if (r.offense) over = false;
       if (made && points && team) score[team] = (score[team] ?? 0) + points;
+      // Who has the ball after it (the live view's strip): the other side once a possession ends, nobody's after a miss.
+      const shot = p.shootingPlay === true && r.kind !== "free-throw";
+      const ball = r.ends ? (sides.find((s) => s !== owner) ?? null) : p.shootingPlay === true && !made ? null : owner;
       out.push({
         id: idOf(p.id) || `${i}`,
         at: str(p.wallclock),
@@ -295,6 +299,7 @@ export class Basketball extends TeamSport {
         people: [...new Set(r.people)],
         score: { ...score },
         deltas: cleanDeltas(r.deltas),
+        spot: { sport: "basketball", ball, shot: shot ? shotAt(p, made) : null },
       });
       if (r.ends) over = true;
     }
