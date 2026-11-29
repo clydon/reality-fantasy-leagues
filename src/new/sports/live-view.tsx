@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { Clock3, MessageCircle, Send, X } from "lucide-react";
+import { Clock3, ExternalLink, MessageCircle, Send, X } from "lucide-react";
 import { behind, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { LiveGame } from "@/lib/sports/live";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
-import { useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import type { RedditComment } from "@/lib/server/reddit";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
@@ -238,6 +239,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   }, [running]);
   // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
   const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
+  // Reddit's game threads (slices 3-4): the teams' subreddits' threads, and what the line has said so far (the room lists it).
+  const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game).data;
+  const [said, setSaid] = useState<RedditComment[]>([]);
   if (!game) {
     return (
       <Layer label="Live">
@@ -489,6 +493,22 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
             <small className="text-[13px] font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
           </button>
         )}
+        {clock && reddit && (
+          <RedditLine
+            pool={reddit.comments}
+            threads={reddit.threads.map((t) => t.sub)}
+            subs={reddit.subs}
+            clock={clock}
+            lastAt={(() => {
+              const t = last ? playMoment(last) : null;
+              return t ?? null;
+            })()}
+            scored={scores.length}
+            said={said}
+            onSay={(c) => setSaid((x) => [...x, c].slice(-80))}
+            onOpen={() => setRoom(true)}
+          />
+        )}
         <button
           type="button"
           data-sport-react
@@ -501,7 +521,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
           <small className="text-[13px] font-semibold opacity-70">{couch ? "the couch's room" : "on a couch"}</small>
         </button>
       </div>
-      {couch && <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch.id} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} />}
+      {(couch || said.length > 0) && (
+        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said} />
+      )}
       <SyncSheet
         open={sync}
         onOpenChange={setSync}
@@ -665,6 +687,98 @@ function SyncSheet(p: {
   );
 }
 
+/** Swearing masked (on by default: BACKLOG 277), its first letter kept: "f•••". */
+const SWEARS = /\b(motherf\w*|f+u+c+k+\w*|sh+i+t+\w*|bitch\w*|cunts?|assholes?|dickheads?|bastards?|piss(ed)?)\b/gi;
+export const masked = (t: string) => t.replace(SWEARS, (w) => w[0] + "•".repeat(Math.max(1, w.length - 1)));
+
+/**
+ * The line above the thumb (Round 2n; BACKLOG 277, the user's spec): Reddit's game thread a comment at a time, every 6 to 10 s (a burst
+ * of up to three after a score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted
+ * preferred with a lean to the newest. Live, a comment waits 15 s for its votes; behind, it arrives on its moment. Your moment: your
+ * own clock's, or live's (the newest thing known, the last play or the newest comment, never past now). Nothing
+ * past it ever shows. A tap opens the room on Reddit's layer. No thread yet: a link to the subreddit's game threads, only to someone
+ * live (it would spoil anyone behind).
+ */
+function RedditLine(p: {
+  pool: RedditComment[];
+  threads: string[];
+  subs: string[];
+  clock: GameClock;
+  lastAt: number | null;
+  scored: number;
+  said: RedditComment[];
+  onSay: (c: RedditComment) => void;
+  onOpen: () => void;
+}) {
+  const ref = useRef(p);
+  useEffect(() => {
+    ref.current = p;
+  });
+  const burst = useRef(0);
+  const kick = useRef<() => void>(() => {});
+  useEffect(() => {
+    let t = 0;
+    const tick = () => {
+      const { pool, clock, lastAt, said, onSay } = ref.current;
+      const now = Date.now();
+      const live = clock.mode === "live";
+      // Live: the newest thing known (the last play, the newest comment), never past now: a replayed game's are older than now.
+      const newest = Math.max(lastAt ?? -Infinity, ...pool.map((c) => c.at));
+      const m = live ? Math.min(now, Number.isFinite(newest) ? newest : now) : momentOf(clock, now);
+      const cut = live ? m - 15_000 : m;
+      const seen = new Set(said.map((c) => c.id));
+      const lean = (c: RedditComment) => c.score + (c.at - m) / 30_000;
+      const pick = pool.filter((c) => c.at <= cut && c.at >= m - 180_000 && c.score > -3 && !seen.has(c.id)).sort((a, b) => lean(b) - lean(a))[0];
+      if (pick) onSay(pick);
+      const wait = burst.current > 0 ? (burst.current--, 2500) : 6000 + Math.random() * 4000;
+      t = window.setTimeout(tick, wait);
+    };
+    kick.current = () => {
+      window.clearTimeout(t);
+      tick();
+    };
+    t = window.setTimeout(tick, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+  // A score reached: up to three comments, quicker.
+  const scoredWas = useRef(p.scored);
+  useEffect(() => {
+    if (p.scored > scoredWas.current) {
+      burst.current = 3;
+      kick.current();
+    }
+    scoredWas.current = p.scored;
+  }, [p.scored]);
+  const c = p.said[p.said.length - 1];
+  if (!c) {
+    if (p.threads.length || p.clock.mode !== "live" || !p.subs.length) return null;
+    const sub = p.subs[0];
+    return (
+      <a
+        data-reddit-open={sub}
+        href={`https://www.reddit.com/r/${sub}/search/?q=${encodeURIComponent('title:"game thread"')}&restrict_sr=1&sort=new`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-11 items-center gap-2 text-[13px] font-semibold text-muted-foreground"
+      >
+        <ExternalLink className="size-4" aria-hidden />
+        Open r/{sub}&rsquo;s game thread
+      </a>
+    );
+  }
+  return (
+    <div data-reddit-line={c.id} data-reddit-at={c.at} className="flex min-h-[52px] items-center gap-2 rounded-[4px] bg-card pl-3">
+      <button type="button" onClick={p.onOpen} aria-label={`r/${c.sub}: ${masked(c.body)}. The room`} className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
+        <span className="flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
+        <span className="line-clamp-2 min-w-0 text-[14px] leading-snug">{masked(c.body)}</span>
+      </button>
+      <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
+        <ExternalLink className="size-4" aria-hidden />
+      </a>
+    </div>
+  );
+}
+
 /** ESPN's play text without its formation and its long snapper's and holder's names: "(Shotgun) B.Purdy pass … Center-J.Weeks,
  *  Holder-C.Waitman." reads "B.Purdy pass …". */
 const playWords = (t: string) =>
@@ -750,9 +864,11 @@ const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** The couch's room for this game, as a sheet over the live view (Round 2n: the game stays in sight); what's said goes to its thread. */
-function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string; event: string; eventAt: string | null; name: string }) {
+function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[] }) {
   const room = useLeagueRoom(league, open ? couchId : null).data;
   const act = useRoomActions(league, couchId);
+  // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it to you (never past your moment).
+  const [layer, setLayer] = useState<"couch" | "reddit">(couchId ? "couch" : "reddit");
   const lines = useMemo(() => (room?.messages ?? []).filter((m) => m.event === event), [room, event]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -770,7 +886,35 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name }
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="The room" subtitle={name}>
       <div data-sport-room className="flex flex-col gap-3 pb-1">
-        {lines.length ? (
+        {reddit.length > 0 && couchId && (
+          <div role="group" aria-label="Who's talking" className="flex gap-2">
+            {(["couch", "reddit"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                data-room-layer={l}
+                aria-pressed={layer === l}
+                onClick={() => setLayer(l)}
+                className={`h-11 rounded-full px-4 text-[14px] font-semibold ${layer === l ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+              >
+                {l === "couch" ? "The couch" : `Reddit · ${reddit.length}`}
+              </button>
+            ))}
+          </div>
+        )}
+        {layer === "reddit" ? (
+          <ol data-room-reddit className="flex flex-col gap-3">
+            {[...reddit].reverse().map((c) => (
+              <li key={c.id} className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
+                <span className="min-w-0 flex-1 text-[15px] leading-snug">{masked(c.body)}</span>
+                <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="grid size-11 flex-none place-items-center text-muted-foreground">
+                  <ExternalLink className="size-4" aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ol>
+        ) : lines.length ? (
           <ol className="flex flex-col gap-2.5">
             {lines.slice(-40).map((m) => (
               <li key={m.id} className="flex items-start gap-2.5">
@@ -785,7 +929,7 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name }
         ) : (
           <p className="text-[14px] text-muted-foreground">Nobody&rsquo;s said anything about this game yet.</p>
         )}
-        <form
+        {couchId && layer === "couch" && <form
           className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
@@ -803,7 +947,7 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name }
           <button type="submit" aria-label="Send" disabled={!text.trim() || busy} className="grid size-12 flex-none place-items-center rounded-[4px] bg-plate text-plate-foreground disabled:opacity-50">
             <Send className="size-5" aria-hidden />
           </button>
-        </form>
+        </form>}
       </div>
     </Sheet>
   );

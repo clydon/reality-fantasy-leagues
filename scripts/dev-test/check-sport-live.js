@@ -46,13 +46,13 @@ const check = (ok, what, detail = "") => {
   let world = null;
   let b = null;
   try {
-    world = await live.up(pool, { into: INTO, sport: SPORT });
-    // The way in, as riley: a game you don't play opens its sheet from its bug (one you play opens its season's page).
+    world = await live.up(pool, { into: INTO, sport: SPORT, reddit: true });
+    // The way in, as riley: a game card's top line opens its sheet (the league's Schedule: docs/PLAN-sport-show.md).
     const rb = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers: world.headers });
     {
       const p = rb.page;
-      await p.goto(`${BASE}/league/${world.league}/scores`, { waitUntil: "load" });
-      const bug = p.locator(`[data-bug="${world.event}"]`).first();
+      await p.goto(`${BASE}/league/${world.league}/schedule`, { waitUntil: "load" });
+      const bug = p.locator(`[data-game-card="${world.event}"] [data-card-open]`).first();
       const hasBug = await bug.waitFor({ timeout: 30000 }).then(() => true, () => false);
       if (hasBug) await bug.click();
       const plate = p.locator('[data-game-live] button').first();
@@ -66,10 +66,8 @@ const check = (ok, what, detail = "") => {
     }
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers: world.headers });
     const p = b.page;
-    // The way in for a game you play: its bug opens its season's page, whose Tonight opens the game's live view (not a show's clock).
-    await p.goto(`${BASE}/league/${world.league}/scores`, { waitUntil: "load" });
-    await p.locator(`[data-bug="${world.event}"]`).first().click({ timeout: 30000 });
-    await p.waitForURL(/\/show\/[^/]+\/tonight/, { timeout: 30000 }).catch(() => {});
+    // The way in for a game you play: its season's Tonight opens the game's live view (not a show's clock).
+    await p.goto(`${BASE}/show/${world.seasonId}/tonight`, { waitUntil: "load" });
     const go = p.getByRole("button", { name: /^(Start watching|Watch live|Watch along)/i }).first();
     const goes = await go.waitFor({ timeout: 30000 }).then(() => true, () => false);
     await p.screenshot({ path: path.join(OUT, "season-tonight.png") });
@@ -83,7 +81,7 @@ const check = (ok, what, detail = "") => {
       check(over <= 0, `${what}: nothing wider than the screen`, `${over} px over`);
     };
 
-    await p.goto(`${BASE}/league/${world.league}/scores?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
+    await p.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
 
     // The view, once the first answer's in.
     await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
@@ -125,8 +123,18 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-sport-all]").click();
     check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, "feed: and back to just the scores");
 
+    // reddit (slices 3-4): the line above the thumb brings the game thread; a few more, then the room's Reddit layer: none buried,
+    // deleted or unmasked.
+    const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(lined, "reddit: the line above the thumb shows the game thread");
+    await p.waitForTimeout(16000);
     await p.locator("[data-sport-react]").click();
     await p.locator("[data-sport-room]").waitFor({ timeout: 10000 });
+    await p.locator('[data-room-layer="reddit"]').click({ timeout: 5000 }).catch(() => {});
+    const redditSaid = await p.locator("[data-room-reddit] li").allTextContents();
+    check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `reddit: the room's layer, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
+    await shot("room-reddit");
+    await p.locator('[data-room-layer="couch"]').click();
     await p.locator("[data-sport-room-input]").fill("What a drive");
     await p.keyboard.press("Enter");
     const said = await p.locator("[data-sport-room] li", { hasText: "What a drive" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
@@ -163,6 +171,10 @@ const check = (ok, what, detail = "") => {
       check(/^Q1 (9|10|11|12|13|14|15):\d\d$/.test(at), `sync: typing Q1 9:00 puts the game there (${at})`);
     }
     check((await p.locator('[data-sport-clock="synced"]').count()) === 1, "sync: on your own clock");
+    // Behind, the line's comments are from your moment, not live's (a comment arrives when your clock reaches it).
+    await p.waitForTimeout(11000);
+    const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
+    check(Number.isFinite(lineAt) && lineAt < world.replay.at() - 5 * 60_000, `sync: the line's comment is from your moment, not live's (${Math.round((world.replay.at() - lineAt) / 60_000)} min before live)`);
     check((await p.locator("[data-sport-waiting]").count()) === 1, "sync: what's still to reach you waits, said once");
     check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
     const behindScore = await p.locator("[data-sport-score]").allTextContents();
@@ -183,7 +195,7 @@ const check = (ok, what, detail = "") => {
       const q = later.page;
       const rec = await q.request.post(`${BASE}/api/sports/recordings`, { data: { game: world.event, league: world.league, on: true }, headers: { origin: BASE, ...world.headers } });
       check(rec.ok(), `as if live: riley watches it as if live (${rec.status()})`);
-      await q.goto(`${BASE}/league/${world.league}/scores?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
+      await q.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
       const asked = await q.locator("[data-sport-start]").waitFor({ timeout: 30000 }).then(() => true, () => false);
       const blank = (await q.locator("[data-sport-score]").allTextContents()).every((t) => t.trim() === "–");
       check(asked && blank, "as if live: it asks how you're watching first, no score shown");

@@ -2576,6 +2576,21 @@ export function useCallPick(couchId: string | null, league: string) {
   );
 }
 
+/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 20 s while
+ *  the live view's open (shared at the edge: one read a game, whoever's watching). */
+export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean) {
+  const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "" });
+  return useQuery({
+    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt],
+    queryFn: () => get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(`/api/reddit/game?${q}`),
+    enabled: on && !!startsAt && teams.length > 0,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    staleTime: 15_000,
+    retry: 1,
+  });
+}
+
 /** Suggested's dismissals (docs/PLAN-sport-show.md slice 5; /api/sports/suggested): the keys you've dismissed, and dismissing one
  *  (put in place at once; it never shows again, on any device). */
 export function useSuggestDismissed() {

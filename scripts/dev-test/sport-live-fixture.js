@@ -8,7 +8,8 @@
 //   const live = require("./sport-live-fixture");
 //   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play; speed: 1 real
 //                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals) or "mlb" (Red Sox at Yankees)
-//   world.headers  ({ "x-gys-sports": <stand-in> }: give it to browser.js open() so the app's sports reads go to the stand-in)
+//   world.headers  ({ "x-gys-sports": <stand-in> }: give it to browser.js open() so the app's sports reads go to the stand-in; with
+//                  `reddit: true`, "x-gys-reddit" too: fake-reddit.js, the home team's subreddit's game thread at the recording's times)
 //   world.league, world.event, world.home, world.away, world.couchId, world.replay (fake-espn's: .at(), .set(at), .pause())
 //   world.stateAt(ms) (the recording's GameState at a replay moment, from the app's own sport code: what a check expects)
 //   await live.down(pool, world)
@@ -22,6 +23,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
+const fakeReddit = require("./fake-reddit");
 const { bounds } = require("./espn-replay");
 
 // Each sport's recording on its own stand-in league (`sport`: "nfl", the default; "mlb" a Wild Card game, Red Sox at Yankees, for
@@ -62,7 +64,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into = 70, speed = 1, sport: which = "nfl" } = {}) {
+async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = false } = {}) {
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
   const LEAGUE = SP.league;
@@ -108,6 +110,29 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl" } = {}) {
   );
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   const r = espn.replay(s, { speed, from });
+  // reddit: the home team's subreddit's game thread (the stand-in league reads as the NFL's or MLB's: subreddits.ts), its comments at
+  // the recording's own times (a cheer just after each score, a line every 90 s from kickoff, one buried at -8, one deleted, one that
+  // swears), each there only once the replay has reached it (a comment isn't there before it's written).
+  let rd = null;
+  if (reddit) {
+    const sport2 = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
+    const plays = sport2.timeline(s);
+    const sub = jiti("../../src/lib/sports/subreddits.ts").subredditOf(LEAGUE, teams[0].abbreviation);
+    const tid = "ztthread1";
+    const list = [];
+    let was = {};
+    for (const p of plays) {
+      if (p.final || !p.at) continue;
+      if (teams.some((t) => (p.score[t.id] ?? 0) > (was[t.id] ?? 0))) list.push({ id: `zts${list.length}`, at: Date.parse(p.at) + 20_000, score: 60, body: `ZT cheer: what a score! (${list.length})` });
+      if (Object.keys(p.score).length) was = p.score;
+    }
+    for (let t = b.first, k = 0; t < b.last; t += 90_000, k++) list.push({ id: `ztf${k}`, at: t, score: (k % 7) + 1, body: `ZT line ${k}: come on ${teams[0].short}` });
+    list.push({ id: "ztbad", at: b.first + into * MIN - 120_000, score: -8, body: "ZT buried: this one's downvoted" });
+    list.push({ id: "ztdel", at: b.first + into * MIN - 100_000, score: 30, body: "[deleted]" });
+    list.push({ id: "ztswear", at: b.first + into * MIN - 90_000, score: 99, body: "ZT what the fuck was that call" });
+    rd = await fakeReddit.start({ threads: [{ sub, id: tid, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN }], comments: { [tid]: list }, upTo: () => r.at() });
+    headers["x-gys-reddit"] = rd.url;
+  }
   return {
     espn,
     headers,
@@ -119,6 +144,7 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl" } = {}) {
     seasonId: started.body.seasonId ?? null,
     leagueId: started.body.leagueId ?? null,
     replay: r,
+    reddit: rd,
     stateAt: (at) => sport.reduce(sport.timeline(require("./espn-replay").asOf(s, at, { sport })), at, teams.map((t) => t.id)),
     appPool,
   };
@@ -126,6 +152,7 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl" } = {}) {
 
 async function down(pool, world) {
   await world?.espn?.close().catch(() => {});
+  await world?.reddit?.close().catch(() => {});
   await world?.appPool?.end?.().catch(() => {});
   await cleanup(pool);
   await fixture.down(pool);

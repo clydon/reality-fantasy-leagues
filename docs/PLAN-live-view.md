@@ -40,6 +40,15 @@ tap. Plays after your mark arrive at their broadcast gaps (GameClock, synced); "
 cards hold their tables while you're behind (the server's are live's); the end on your own clock, I've watched it. Your clock is kept
 on the phone per game. The fixture takes `sport: "mlb"` (a Wild Card game) too; check-sport-live.js --sport=nfl|mlb (28 checks each).
 Story of slices 1-2: https://claude.ai/artifact/8Re4AKctg2eowArwrxxWe2 (real renders at 390, both sports); waiting on the user's look.
+Done: slices 3 and 4 for sports (2026-11-29). The reader (`src/lib/server/reddit.ts`, `/api/reddit/game`): each team's subreddit
+(`src/lib/sports/subreddits.ts`: the NFL, NBA, MLB and NHL by ESPN's codes), its game thread by title (a game thread naming one of the
+teams, not a pre- or post-game's or a catch-all's) and time (six hours before the start to two after), its newest 100 comments
+(deleted, removed and AutoModerator's left out), shared at the edge 20 s. Checked once against real Reddit on 2026-11-29 (a catch-all
+"Game Thread: Other Teams" found and since refused; the game threads weren't up yet, hours before kickoff). The line above the thumb
+(live-view.tsx RedditLine): a comment every 6-10 s from the three minutes up to your moment (a burst of three after a score), -3 and
+below dropped, upvoted first leaning newest, 15 s for votes live, swearing masked, a link to each; tapped, the room's Reddit layer.
+No thread yet, live: a link to the subreddit's game threads. Checked by check-sport-live.js with `scripts/dev-test/fake-reddit.js`
+(the fixture's `reddit: true`: comments at the recording's times, one buried, one deleted, one swearing), both sports.
 
 
 1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
@@ -86,6 +95,14 @@ Story of slices 1-2: https://claude.ai/artifact/8Re4AKctg2eowArwrxxWe2 (real ren
 - Reddit's free tier is for non-commercial use: once the app charges, this needs Reddit's written agreement (BACKLOG 277).
 
 ## Noticed, not fixed
+
+- Reddit for shows isn't built: a show's live episode thread needs its subreddit and title per season (the desk), then the same
+  reader and line in the show's watch along.
+- Behind live, only the newest 100 comments are there: a game watched well after its thread grew past 100 comments has nothing at its
+  moment until slice 3's stored copy (a trimmed copy kept 30 days, a migration) is built. Votes are as asked (no `/api/info`
+  refresh yet).
+- Swearing is masked always: the setting to turn it off isn't built.
+- Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT` before this reaches production (docs/HOSTING.md).
 
 - check-new-watch-along.js waits for Tonight's old Watch along card (`data-watch-card`), which Tonight hasn't drawn since d91c6807:
   it throws there, after its API checks pass (seen 2026-11-29; not this plan's).
