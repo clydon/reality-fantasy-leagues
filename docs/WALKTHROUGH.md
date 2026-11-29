@@ -47,6 +47,19 @@ was only noticed are below.
 - Score it: Escape closes it with nothing saved; a picked tribe says "tap yours to take it off".
 - Ending is recoverable with Keep watching.
 
+### Round 2 (2026-11-29, branch sports-polish, after docs/PLAN-sports-polish.md steps 0-6)
+
+The same scenarios and four more (a daily sport's This week, the call's game by week, the season call's Undo, a take-back by
+the result's own Undo): 100 steps, none not as expected. Every round 1 finding is fixed or closed (BACKLOG's closed list) except
+284, the toasts' place, which waits on the user. Changed by the redesigns rather than fixed: the split row (288) is gone with the
+card's row as the call; rivalry suggestions left This week (the card is the call and shows each side's fans).
+
+Found and fixed in round 2:
+
+- A league with no standings said "Every team is below" over nothing, so nobody could follow a team: Every team now lists the
+  league's teams (6a48425e).
+- Score it's result now lands with a bar and its own Undo ("Dina won Immunity · Undo"): the take-back the scenario looks for.
+
 ### Noticed, not filed
 
 - After a pick, Score it's sheet stays open, so the result landing behind it isn't seen. Worth a design question when 285 is

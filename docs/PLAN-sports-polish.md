@@ -111,6 +111,13 @@ football team's schedule says each game's week (Wk 13) over its day and date; it
 back to the page it came from, however it was opened (ui/page.tsx; BACKLOG 283). Story of steps 3-5:
 https://claude.ai/artifact/JvJWQQnUd1ZtpfpwtPXSSj, with one question (where toasts sit: BACKLOG 284). Waiting on the user's look.
 
+**Step 6 as built (2026-11-29, 6a48425e, d0e91a79).** The other sports: a baseball This week in the walkthrough found Every team
+empty where the provider has no standings; it now lists the league's teams (`/api/sports/league/teams?all=1`). A daily sport's
+"Week 5" header stays: it's the Monday-to-Sunday week the app counts on purpose (tests/sports-league-now.test.js), as fantasy
+apps run daily sports. The rest of round 1: closing Your moves saves what you chose (281), the strip counts every move (290),
+End stays as it is (289: Keep watching undoes it). Walkthrough round 2 in docs/WALKTHROUGH.md: none not as expected. Open: 284,
+the toasts' place, the user's pick.
+
 **6. Then the other sports, then the rest** of round 1 (the show's 281, 283-285, 289, 290), each closed by a redesign where one
 covers it.
 

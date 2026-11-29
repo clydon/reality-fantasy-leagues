@@ -64,55 +64,13 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ### Walkthrough round 1: Back, undo and mis-taps (2026-11-29; one fixing session)
 
 Found by playing the app like a person on a phone (docs/WALKTHROUGH.md round 1; `scripts/dev-test/walkthrough.js` replays
-every scenario, so rerun it after the fixes). Worst first. All live in production since bf544832. **The sports ones (279, 280, 282, 284-288) are taken in [PLAN-sports-polish.md](PLAN-sports-polish.md)'s order, NFL first; a redesign there can close one without a fix.**
-
-**279. Taking back a call leaves its game behind.** On a league's This week, the first tap on a pill starts the couch's one-game
-Pick'em on that game and answers it; tapping the same pill again removes the pick but not the game. Your move then says "Fill
-in your sheet" and Your games here lists it. A take-back that leaves the game with no picks and no one else in it should end
-the game too (POST /api/sports/call, src/lib/server/sports/calls.ts). Scenario call-undo. [S · sports]
-
-**280. That game is named for the wrong week.** The leftover Pick'em reads "Call it · Cowboys at Eagles, Week 3" in Week 12
-(the stand-in league; check how the call names its week). Scenario call-undo. [S · sports]
-
-**281. Back throws away an unsaved pick without a word.** Tonight › a Survival Pool Pick › Not yet › tap Danny: Danny is ticked
-and Save appears; the phone's Back closes Your moves and the choice is gone. Ask ("Save Danny for Episode 6?") or keep it as a
-draft. Check every sheet with its own Save the same way. Scenario pick-back. [S · show]
-
-**282. Back in Start a game closes all of it.** Choose a game › Outlast › Set it up, then Back: Start a game closes, losing
-the choice, where the step before is expected. From a game's sheet, Back on Choose a game closes both sheets instead of
-returning to the game's sheet. Back should step back like the sheet's own back arrow (src/new/couch/start-game.tsx,
-src/new/ui/sheet-history.ts). Scenarios start-game-back, sheet-start-back. [M · start]
-
-**283. The live view's X, then Back, reopens the live view.** The X goes forward to Tonight rather than back, so the phone's
-Back returns to the live view. It should go back when the live view was opened from Tonight. Back on Your night (after End)
-stays on Your night. (src/new/show/watch-along.tsx close.) Scenarios watch-leave, end-mistake. [S · show]
+every scenario). Round 2 (2026-11-29, branch sports-polish) fixed or closed all but 284, which waits on the user's pick.
 
 **284. Toasts cover the top bar.** Start's "Locked in for Episode 6. Enjoy it. Undo" sits over the live view's X and clock for
 its 10 seconds, the moment someone who mis-tapped wants out; Follow's toast covers a league's header the same way. Place them
-clear of the top controls, or shorter (src/new/ui/toast.tsx). Scenarios score-cancel, follow-mistake. [S · ui]
-
-**285. A sheet opened from a sheet doesn't unwind one level at a time.** The series sheet › a game: the game's sheet has no
-way back to the series, and Back or X close both. Score it › Immunity › "Which tribe won?": Back closes Score it, not back to
-the tiles. One Back, one level (the Sheet's `back` prop exists for this). Scenarios baseball-series, score-cancel. [M · ui]
-
-**286. The Schedule tab reopens the last team looked at.** After the Jets' schedule, tapping the league's Schedule tab shows
-the Jets again, not the league's schedule. A team's schedule is a drill-in: the tab should open the league's. Scenario
-tabs-back. [S · sports]
-
-**287. Dismissing a suggestion can't be undone.** Suggested's X removes it for good on one tap. Give the toast an Undo for a
-few seconds (league-page.tsx Suggested, /api/sports/suggested). Scenario suggest-dismiss. [S · sports]
-
-**288. A call moves the page.** The split bar appears under the card on a call and goes on a take-back, moving everything below
-by about 80 px each tap. Hold its height, or show the split inside the card's existing space (src/new/sports/game-card.tsx).
-Scenario call-undo. [S · sports]
-
-**289. End watching doesn't ask.** End (in the clock sheet) goes straight to Your night. Keep watching is there, so it's
-recoverable, but a toast with Undo or a one-line ask would match Start. Scenario end-mistake. [S · show]
-
-**290. "To set" counts disagree.** Episode 6: Tonight says "2 to set" (Outlast's claim, Survival Pool's pick). The Games tab's
-strip says "1 to set · Replace Carter" while its own Survival Pool row says "Pick a survivor for Episode 6". The Start sheet's
-"These lock when you start" lists Lineup League and Pool Party, not Outlast. One list of what's due, read everywhere. Scenarios
-start-back, start-game-back (their Tonight and Games shots). [S · show]
+clear of the top controls, or shorter (src/new/ui/toast.tsx). Scenarios score-cancel, follow-mistake. [S · ui] **Waits on the
+user** (asked in the story https://claude.ai/artifact/JvJWQQnUd1ZtpfpwtPXSSj): every toast at the bottom above the tab bar, a
+lower third (recommended), or the top kept with the live view's shortened and placed under its bar.
 
 Grouped so each group is about one session. Take them in any order.
 
@@ -1207,6 +1165,14 @@ longer depends on the wiki.)
 ## Closed since the cleanup
 
 One line each: the number, done or dropped, and the commit or the reason.
+- **279, 280, 287** done (branch sports-polish, 3ae4e7ed, 2026-11-29): a take-back of a call leaves you out of its game (gone when
+  nobody calls it); a football game is named by the league calendar's week; a dismissed suggestion has Undo.
+- **288** done by the redesign (sports-polish step 1, 9dacd025): the card's row is the call; no split row, so nothing moves.
+- **282, 285** done (sports-polish, 49fdfc8e): the phone's back does what a sheet's own back arrow does, one level at a time.
+- **286** done (sports-polish, ff3098b3): a tab's step back matches the whole address, so Schedule opens the league's.
+- **283** done (sports-polish, 2c0ec273): the live view's X goes back to the page it came from.
+- **281, 290** done (sports-polish, d0e91a79): closing Your moves saves what you chose and says so; the strip counts every move.
+- **289** dropped (2026-11-29): End lands on Your night with Keep watching right there, so a mis-tap costs one tap; no ask needed.
 - **243** done (Settings Round 4, branch settings-r4, 2026-11-21): How it plays says when a moment the show adds mid-season counts
   (the game's choice, else the show's default) and that an empty slot fills from the bench; tests/settings-r4-words.test.js.
 - **157, 164, 165, 166, 230** done (Settings Round 3b, branch settings-r3b, 2026-11-21; the user took every recommendation on its story):

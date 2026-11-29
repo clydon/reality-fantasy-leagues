@@ -219,8 +219,7 @@ async function showWorld(pool, fx) {
         await p.waitForTimeout(600);
         await p.locator("[data-group]").first().click({ timeout: 8000 });
       }, wait: 2000, check: async () => (await myResults()) === 1 },
-      { you: "Tap my result", expect: "Options for it, one takes it back", do: (p) => p.locator('[data-result][data-mine="1"] button').first().click({ timeout: 8000 }) },
-      { you: "Take it back", expect: "It's gone; maybe an Undo", do: (p) => p.locator("[role=dialog] button", { hasText: /take.*back|remove|undo|not this|wrong/i }).first().click({ timeout: 6000 }), wait: 1500, check: async () => (await myResults()) === 0 },
+      { you: "Tap Undo on the result's bar (\"Dina won Immunity · Undo\")", expect: "It's taken off", do: (p) => p.locator("button", { hasText: /^\s*Undo\s*$/ }).last().click({ timeout: 8000 }), wait: 2000, check: async () => (await myResults()) === 0 },
     ]);
 
     await scenario("say-draft", "Start a comment, then close without sending", "Typing half a thought and getting distracted: is the draft kept?", b, [
@@ -259,7 +258,9 @@ async function showWorld(pool, fx) {
     ]);
 
     await scenario("watch-leave", "Leave the live view with its back arrow, then phone Back", "Two ways back should agree.", b, [
-      { you: "Open Tonight, then Start watching › Start", expect: "The live view", do: async (p) => {
+      { you: "From Home, open Tonight, then Start watching › Start", expect: "The live view", do: async (p) => {
+        await p.goto(`${BASE}/home`, { waitUntil: "load" });
+        await p.waitForTimeout(1500);
         await p.goto(tonight, { waitUntil: "load" });
         await p.waitForTimeout(2500);
         await startBtn(p).click({ timeout: 8000 }).catch(() => {});
@@ -268,7 +269,7 @@ async function showWorld(pool, fx) {
       }, wait: 2500 },
       { you: "Tap the live view's X (top left)", expect: "Tonight", do: (p) => p.locator("header button[aria-label=Close]").first().click({ timeout: 12000 }), wait: 2000, check: (a) => /\/tonight$/.test(a.path) },
       { you: "Look at Tonight", expect: "It says I'm watching, with a way back in", do: (p) => p.waitForTimeout(300) },
-      { you: "Phone Back", expect: "Where I was before Tonight (not the live view again)", do: phoneBack, wait: 2000, check: (a) => !/page=watch/.test(a.path) },
+      { you: "Phone Back", expect: "Where I was before Tonight, Home (not the live view again)", do: phoneBack, wait: 2000, check: (a) => /\/home/.test(a.path) },
     ]);
 
     await scenario("start-game-back", "Start a game, then back out part-way", "Making a game is a few steps: Back goes one step; closing asks or keeps my choices.", b, [
