@@ -1045,3 +1045,146 @@ html[data-nav="right"] .nd-dock {
     animation: none;
   }
 }
+
+/* ---------- Tonight as marked chapters (docs/PLAN-tonight-e.md, docs/design-round/tonight-e-motion-pfd.md) ----------
+   One authored moment: on arriving, the card's mark travels from the timeline into the card (start-card.tsx: a copy flown with
+   the Web Animations API), the timeline's marks settling and rising as it leaves. One loop: the ring around the episode that's on,
+   paused off screen. The darker chapter's mark settles as its heading pins; its first rows rise in once; the season's run fills.
+   Transform and opacity only; none of it under reduced motion, where the page is the still design. */
+.nd-ep-mark-live::after {
+  content: "";
+  position: absolute;
+  inset: -2.5px;
+  border: 2.5px solid var(--live);
+  border-radius: 7px;
+  opacity: 0;
+  pointer-events: none;
+}
+.nd-ep-ping::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--foreground);
+  border-radius: 9px;
+  opacity: 0;
+  pointer-events: none;
+}
+.nd-ep-ghost {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid var(--foreground);
+  border-radius: 7px;
+  color: var(--foreground);
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.nd-ep-ghost[data-live] {
+  border-color: var(--live);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-paused="false"].nd-ep-mark-live::after {
+    animation: nd-ep-breathe 2.4s cubic-bezier(0.16, 1, 0.3, 1) 1.4s infinite;
+  }
+  [data-arrive] [data-ruler-chip="you"] {
+    animation: nd-ep-settle 320ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+  }
+  [data-arrive] [data-ruler-chip="next"],
+  [data-arrive] [data-ruler-chip="live"] {
+    animation: nd-ep-rise 320ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both;
+  }
+  [data-arrive] [data-ruler-run] {
+    transform-origin: left center;
+    animation: nd-ep-draw 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .nd-ep-landing {
+    animation: nd-ep-land 260ms cubic-bezier(0.16, 1, 0.3, 1) 800ms both;
+  }
+  .nd-ep-landing + div > * {
+    animation: nd-ep-up 340ms cubic-bezier(0.16, 1, 0.3, 1) 380ms both;
+  }
+  .nd-ep-landing + div > :nth-child(2) {
+    animation-delay: 440ms;
+  }
+  [data-pinned] [data-mark="you"] {
+    animation: nd-ep-settle 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .nd-ep-pre {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  .nd-ep-in {
+    transition:
+      opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-mark="run"]:not([data-filled]) .nd-runbar {
+    transform: scaleX(0);
+  }
+  [data-mark="run"] .nd-runbar {
+    transform-box: fill-box;
+    transform-origin: left center;
+    transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .nd-ep-ping::before {
+    animation: nd-ep-ping 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@keyframes nd-ep-breathe {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70%,
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes nd-ep-settle {
+  from {
+    transform: translateY(-8px);
+    opacity: 0;
+  }
+}
+@keyframes nd-ep-rise {
+  from {
+    transform: translateY(8px) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes nd-ep-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes nd-ep-land {
+  0% {
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nd-ep-up {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@keyframes nd-ep-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}

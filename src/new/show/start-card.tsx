@@ -23,7 +23,7 @@ import { upNextEpisode } from "./up-next";
 import { useOpenWatch } from "./watch-along";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";
-import { Mark } from "./chapters";
+import { Mark, useArrival } from "./chapters";
 
 // Tonight's way in (Round 2k: .impeccable/mocks/casual-r2g/ways.part.js tonight2, frames n-tonight, n-early-tonight, o-behind1,
 // o-behind3, o-upto; decisions.md 2026-11-28 "The ways in and the end of the episode use the live view's look" and "Catching up
@@ -88,6 +88,7 @@ function airedWords(t: number, now: number): string {
 /** The card and your games under it. */
 export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   const header = show.header!;
+  const arriving = useArrival(header.seasonId, true);
   const couchId = show.couch?.id ?? null;
   const card = useWatchCard(header.seasonId, couchId, true);
   const openWatch = useOpenWatch();
@@ -131,7 +132,7 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
         {/* Led by the timeline's mark for its episode (docs/PLAN-tonight-e.md): outlined, ringed red while it's on. "Tonight" only
             when it airs tonight; otherwise it's what's up next for you. */}
         <div className="flex items-center gap-[13px]">
-          <Mark kind="next" n={sit.n} live={sit.kind === "live"} />
+          <Mark kind="next" n={sit.n} live={sit.kind === "live"} arriving={arriving} />
           <div className="min-w-0">
             <p className={`flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[.08em] ${sit.kind === "live" ? "text-live" : "text-muted-foreground"}`}>
               {sit.kind === "live" && <i className="size-2 flex-none rounded-full bg-live" aria-hidden />}
@@ -209,6 +210,7 @@ export function UpNextCard({ show }: { show: ShowData }) {
   const now = useNow(false);
   const openWatch = useOpenWatch();
   const card = upNextCardFor(show, sit, now);
+  const arriving = useArrival(show.header?.seasonId ?? null, !!card);
   if (!card) return null;
   const d = card.at != null ? dayDiff(card.at, now) : null;
   const when =
@@ -223,7 +225,7 @@ export function UpNextCard({ show }: { show: ShowData }) {
   return (
     <section data-up-next-card={card.n} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
       <div className="flex items-center gap-[13px]">
-        <Mark kind="next" n={card.n} />
+        <Mark kind="next" n={card.n} arriving={arriving} />
         <div className="min-w-0">
           <p className="truncate text-[12px] font-extrabold uppercase tracking-[.08em] text-muted-foreground">
             {card.today ? "Tonight" : "Up next"}

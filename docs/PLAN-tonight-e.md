@@ -59,6 +59,9 @@ Done: slices 1 and 2 in one commit (the chapters and the marks), except the time
 class is `nd-ep-mark` (`nd-mark` is nav.tsx's view-transition boundary: position fixed, 1 px, invisible).
 Done: slice 3, with no server change: `?others=1` (couchOthers) already reads the couch's games you don't play at your own mark
 (`CouchGames` in night.tsx). Play it stays for someone with a game to join: while the episode's on, the Join rows aren't on the page.
+Done: slice 4: the motion (chapters.tsx's useArrival, the flight, the pin, the rise; new.css's Tonight block), checked by
+`scripts/dev-test/check-tonight-motion.js` (arrive, pin, again, reduce: 12 checks). Only the card's ring breathes; the timeline's
+chip stays still (the design round's open "two rings" item, settled that way).
 
 1. **The chapters, moved.** Reorder Tonight into the three parts: NextEpisode's contents above, LastTime + AfterEpisode + Fill it in +
    YourNight inside the rail chapter with its pinned heading, Stats with the run mark, Play it last. Drop OnTonight's and Last time's
@@ -86,3 +89,5 @@ Done: slice 3, with no server change: `?others=1` (couchOthers) already reads th
   (run 2026-11-28 with the changes stashed): not this plan's, for whoever owns the Cast tab.
 - The user's :3000 dev server served the new JS but not new Tailwind classes on 2026-11-28; a second server (NEXT_DIST_DIR=.next-e,
   port 3013) had them. Shots for this plan were taken on :3013.
+- The timeline's faces slide into place by `left` (progress.tsx `data-ruler-mark`, transition-[left]), against DESIGN.md's
+  transform-and-opacity rule; check-tonight-motion.js skips it. For whoever next touches the ruler.

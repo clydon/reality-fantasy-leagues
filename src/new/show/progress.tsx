@@ -18,6 +18,7 @@ import { paceReveal, usePaceReveal } from "./pace-plate";
 import { stripState, WatchLockSheet } from "./strip";
 import { useWatchCard } from "../data";
 import { upNextCardFor, type StartSit } from "./start-card";
+import { useArrival } from "./chapters";
 import { openMoves } from "./moves";
 import { useLockIn, windowEpisode } from "./strip-night";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
@@ -96,6 +97,8 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
   // caught-up card (`upCard`: Tonight may show it; docs/PLAN-tonight-e.md).
   const covered = !!startCard || (upCard && !!upNextCardFor(show, null, now));
   const words = covered ? { ...words0, next: null, live: false } : words0;
+  // Arriving on Tonight with a card (chapters.tsx): the run draws and the marks settle and rise as the card's mark flies down.
+  const arriving = useArrival(show.header?.seasonId ?? null, !compact && covered);
   const action = startCard ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
@@ -244,6 +247,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
           mine={mineOut}
           yourEp={seen != null && seen >= 1 ? seen : null}
           upEp={startCard?.n ?? (covered && up ? up.number : null)}
+          arriving={arriving}
           watching={watching}
         />
       )}
@@ -335,6 +339,7 @@ function Ruler({
   mine = null,
   yourEp = null,
   upEp = null,
+  arriving = false,
   watching,
 }: {
   known: Where[];
@@ -353,6 +358,8 @@ function Ruler({
   yourEp?: number | null;
   /** The episode Tonight's card is about (the Start card's, or the one up next): an outlined chip, red while it's on. */
   upEp?: number | null;
+  /** Arriving on Tonight (chapters.tsx useArrival): the run draws and the two marks settle and rise, once. */
+  arriving?: boolean;
   /** Who's watching an episode along now (userId to episode): their face halfway into it, ringed live. */
   watching?: Map<string, number>;
 }) {
@@ -402,7 +409,7 @@ function Ruler({
       {/* The track: the aired run solid, the rest faint; the next airing dashed, or live red. Behind: solid only to your
           mark, the run out past it dashed bright: what's out and unseen, seen at a glance (the first-view requirements' R2). */}
       <span className="absolute inset-x-0 h-[3px] rounded-full bg-white/22" style={{ top }} />
-      <span className="absolute left-0 h-[3px] rounded-full bg-white/85" style={{ top, width: `${at(mine ?? aired, total) * 100}%` }} />
+      <span data-ruler-run className="absolute left-0 h-[3px] rounded-full bg-white/85" style={{ top, width: `${at(mine ?? aired, total) * 100}%` }} />
       {mine != null && mine < aired && (
         <span
           data-ruler-out
@@ -477,6 +484,7 @@ function Ruler({
     <button
       type="button"
       data-ruler
+      data-arrive={arriving || undefined}
       onClick={onOpen}
       aria-label={`Where everyone is: ${label}`}
       className="nd-press -mx-1 mt-2 block w-[calc(100%+8px)] rounded-[4px] px-[18px] pb-1 text-left"
