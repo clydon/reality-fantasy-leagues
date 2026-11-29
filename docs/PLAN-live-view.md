@@ -39,6 +39,7 @@ half-innings, held for a tap at its first pitch (momentAtHalf); watching on, the
 tap. Plays after your mark arrive at their broadcast gaps (GameClock, synced); "N plays wait for you" with Skip to live; your games'
 cards hold their tables while you're behind (the server's are live's); the end on your own clock, I've watched it. Your clock is kept
 on the phone per game. The fixture takes `sport: "mlb"` (a Wild Card game) too; check-sport-live.js --sport=nfl|mlb (28 checks each).
+Story of slices 1-2: https://claude.ai/artifact/8Re4AKctg2eowArwrxxWe2 (real renders at 390, both sports); waiting on the user's look.
 
 
 1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
