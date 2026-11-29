@@ -108,11 +108,14 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
 - The watch along's Score it read answers 409 for new-fixture's Episode 6 on air (community scoring's; seen by check-show-reddit.js,
   which leaves it out).
 - ~~Behind live, only the newest 100 comments~~: the stored copy built 2026-11-29 (migration 0461, reddit_threads and reddit_comments:
-  trimmed, no usernames, kept 30 days). Each live read is kept (a busy game thread's 20 s are within its newest 100, so a thread
-  watched live is kept whole); a thread first asked for behind live is read once from its oldest (500 top-level comments). Someone
-  behind asks `&from=&to=` (their moment, whole minutes: viewers near one moment share an answer at the edge). Checked: the sync back to
-  the first quarter brings a comment from the kept copy (146 kept, beyond the newest 100). Left: a thread longer than 500 top-level
-  comments that nobody watched live keeps only its first 500; votes are as asked (no `/api/info` refresh).
+  trimmed, no usernames, kept 3 days: the user, 2026-11-29, nobody watches much past 48 hours). Each live read is kept (a busy game
+  thread's 20 s are within its newest 100, so a thread watched live is kept whole); a thread first asked for behind live is read once,
+  whole: 500 top-level comments oldest first, then the rest of its "more" stub 100 a request (/api/morechildren, 500 ms apart, up to
+  6,000 in all), the one asking waiting only for the first piece. The user's point (2026-11-29): 100 is Reddit's limit a request, not a
+  thread's. Someone behind asks `&from=&to=` (their moment, whole minutes: viewers near one moment share an answer at the edge).
+  Checked: with the stand-in giving 50 a read, the thread is kept whole (its more pieces too), and the sync back to the first quarter
+  brings a comment from the kept copy. Left: replies under a comment aren't kept (top-level only, as the line shows); votes are as
+  asked (no `/api/info` refresh).
 - Swearing is masked always: the setting to turn it off isn't built.
 - Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT` before this reaches production (docs/HOSTING.md).
 

@@ -133,7 +133,8 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
     list.push({ id: "ztbad", at: b.first + into * MIN - 120_000, score: -8, body: "ZT buried: this one's downvoted" });
     list.push({ id: "ztdel", at: b.first + into * MIN - 100_000, score: 30, body: "[deleted]" });
     list.push({ id: "ztswear", at: b.first + into * MIN - 90_000, score: 99, body: "ZT what the fuck was that call" });
-    rd = await fakeReddit.start({ threads: [{ sub, id: tid, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN }], comments: { [tid]: list }, upTo: () => r.at() });
+    // At most 50 a read (Reddit's 500, smaller), so keeping the thread whole takes its "more" pieces.
+    rd = await fakeReddit.start({ maxLimit: 50, threads: [{ sub, id: tid, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN }], comments: { [tid]: list }, upTo: () => r.at() });
     headers["x-gys-reddit"] = rd.url;
   }
   return {

@@ -2,18 +2,23 @@
 // view.md slices 3-4) without the real one. One origin answers both of Reddit's hosts, as reddit.ts asks them with a base:
 //   POST /api/v1/access_token          { access_token, expires_in }, whatever's sent
 //   GET  /r/:sub/search                that subreddit's threads, newest first, as Reddit's search lists them
-//   GET  /comments/:id                 [the thread, its comments newest first, or oldest with sort=old (up to `limit`)], each with created_utc, score, body,
+//   GET  /comments/:id                 [the thread, its comments newest first, or oldest with sort=old (up to `limit`, at most
+//                                      `maxLimit`; the rest in a "more" stub)], each with created_utc, score, body,
 //                                      permalink; only those posted by `upTo()` (a replay's moment: a comment isn't there before it's
 //                                      written)
 // Names start "ZT"; nothing here is anyone's.
 //
 //   const reddit = await require("./fake-reddit").start({ threads: [{ sub, id, title, created }], comments: { [id]: [{ id, at, score,
 //                                      body, author? }] }, upTo: () => ms });
+//   GET  /api/morechildren             { json: { data: { things } } }: the comments a "more" stub listed, up to 100 at a time
 //   reddit.url (the x-gys-reddit header's value), reddit.asked (each path asked), await reddit.close()
 const http = require("http");
 
 async function start(opts = {}) {
-  const r = { url: null, asked: [], threads: opts.threads || [], comments: opts.comments || {}, upTo: opts.upTo || (() => Infinity) };
+  // maxLimit: at most this many comments a read (Reddit's is 500 for a thread, 100 newest), the rest of the top level listed in a
+  // "more" stub, as Reddit does, for /api/morechildren.
+  const r = { url: null, asked: [], threads: opts.threads || [], comments: opts.comments || {}, upTo: opts.upTo || (() => Infinity), maxLimit: opts.maxLimit || 500 };
+  const comment = (t, c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan", parent_id: `t3_${t.id}` } });
   const json = (res, code, body) => {
     res.writeHead(code, { "Content-Type": "application/json" });
     res.end(JSON.stringify(body));
@@ -32,15 +37,25 @@ async function start(opts = {}) {
     if (m) {
       const t = r.threads.find((x) => x.id === m[1]);
       if (!t) return json(res, 404, { error: 404 });
-      const limit = Number(u.searchParams.get("limit") || 100);
+      const limit = Math.min(r.maxLimit, Number(u.searchParams.get("limit") || 100));
       const upTo = r.upTo();
       // sort=new (newest first, the default) or sort=old (oldest first: the reader's one read of a thread nobody watched live).
       const old = u.searchParams.get("sort") === "old";
-      const list = (r.comments[t.id] || []).filter((c) => c.at <= upTo).sort((a, b) => (old ? a.at - b.at : b.at - a.at)).slice(0, limit);
+      const all = (r.comments[t.id] || []).filter((c) => c.at <= upTo).sort((a, b) => (old ? a.at - b.at : b.at - a.at));
+      const list = all.slice(0, limit);
+      const rest = all.slice(limit).map((c) => c.id);
       return json(res, 200, [
         { kind: "Listing", data: { children: [{ kind: "t3", data: { id: t.id, title: t.title, subreddit: t.sub } }] } },
-        { kind: "Listing", data: { children: list.map((c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan" } })) } },
+        { kind: "Listing", data: { children: [...list.map((c) => comment(t, c)), ...(rest.length ? [{ kind: "more", data: { children: rest, parent_id: `t3_${t.id}`, count: rest.length } }] : [])] } },
       ]);
+    }
+    if (u.pathname === "/api/morechildren") {
+      const link = (u.searchParams.get("link_id") || "").replace(/^t3_/, "");
+      const t = r.threads.find((x) => x.id === link);
+      const ids = new Set((u.searchParams.get("children") || "").split(",").slice(0, 100));
+      if (!t) return json(res, 404, { error: 404 });
+      const things = (r.comments[t.id] || []).filter((c) => ids.has(c.id)).sort((a, b) => a.at - b.at).map((c) => comment(t, c));
+      return json(res, 200, { json: { errors: [], data: { things } } });
     }
     json(res, 404, { error: 404 });
   });

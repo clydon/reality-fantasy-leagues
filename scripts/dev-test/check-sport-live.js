@@ -175,9 +175,13 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(11000);
     const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
     check(Number.isFinite(lineAt) && lineAt < world.replay.at() - 5 * 60_000, `sync: the line's comment is from your moment, not live's (${Math.round((world.replay.at() - lineAt) / 60_000)} min before live)`);
-    // From the kept copy (migration 0461): older than the newest 100 the stand-in would give, read once from the thread's oldest.
+    // From the kept copy (migration 0461), read once whole: the stand-in gives 50 a read, so all of the thread so far (by the replay's
+    // moment) means its "more" pieces came too (/api/morechildren).
+    await new Promise((res) => setTimeout(res, 3000));
+    const upTo = world.replay.at();
+    const total = (world.reddit.comments.ztthread1 || []).filter((c) => c.at <= upTo - 60_000).length;
     const kept = await pool.query("SELECT count(*)::int AS n, (SELECT backfilled_at IS NOT NULL FROM reddit_threads WHERE id = 'ztthread1') AS back FROM reddit_comments WHERE thread_id = 'ztthread1'");
-    check(kept.rows[0].n > 100 && kept.rows[0].back, `sync: the thread's kept copy, read once from its oldest (${kept.rows[0].n} comments)`);
+    check(kept.rows[0].back && kept.rows[0].n >= total - 2 && world.reddit.asked.includes("/api/morechildren"), `sync: the thread kept whole, its more pieces too (${kept.rows[0].n} kept of ${total}+)`);
     check((await p.locator("[data-sport-waiting]").count()) === 1, "sync: what's still to reach you waits, said once");
     check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
     const behindScore = await p.locator("[data-sport-score]").allTextContents();

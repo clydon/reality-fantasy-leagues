@@ -127,7 +127,8 @@ function trimmed(t: RedditThread, list: Listing<Comment> | undefined): RedditCom
 
 /**
  * Kept for whoever watches later (migration 0461): the thread, and each comment read (its score as of this read). Now and then the
- * rows older than 30 days go. Never in the way of the read: a failure here is only logged.
+ * rows older than 3 days go (nobody watches a game or an episode much past 48 hours: the user). Never in the way of the read: a failure
+ * here is only logged.
  */
 async function keep(t: RedditThread, list: RedditComment[]): Promise<void> {
   try {
@@ -140,7 +141,7 @@ async function keep(t: RedditThread, list: RedditComment[]): Promise<void> {
            ON CONFLICT (thread_id, id) DO UPDATE SET score = EXCLUDED.score`,
         [t.id, list.map((c) => c.id), list.map((c) => c.at), list.map((c) => c.score), list.map((c) => c.body), list.map((c) => c.url)]
       );
-    if (Math.random() < 0.02) await pool.query("DELETE FROM reddit_threads WHERE created_at < now() - interval '30 days'");
+    if (Math.random() < 0.02) await pool.query("DELETE FROM reddit_threads WHERE created_at < now() - interval '3 days'");
   } catch (e) {
     console.error("[reddit] keep:", (e as Error).message);
   }
@@ -162,20 +163,50 @@ export async function newestComments(t: RedditThread, base?: string): Promise<Re
 }
 
 const backfilling = new Map<string, Promise<void>>();
+/** How many more pieces of a thread the one read takes after its first (100 comments each: up to 6,000 top-level in all). */
+const MORE_PIECES = 60;
+/** The wait between two pieces, so one thread's read is ~2 requests a second, well inside Reddit's 1,000 a 10 minutes. */
+const PIECE_GAP_MS = 500;
 
-/** A thread read once from its oldest (up to 500 top-level comments) and kept: for a later watch of a thread nobody read live. */
+type More = { kind?: string; data?: { children?: string[]; parent_id?: string } };
+
+/**
+ * A thread read whole, once, and kept: for a later watch of a thread nobody read live (a live read keeps it as it goes). Reddit gives
+ * at most 500 top-level comments a read, oldest first, and the rest as a "more" stub listing their ids; those come 100 a request
+ * (/api/morechildren), PIECE_GAP_MS apart. Resolves once the first piece is kept (the one asking waits only for it); the rest go on
+ * being kept behind it, and the thread is marked read once whole (or at MORE_PIECES).
+ */
 async function backfill(t: RedditThread, base?: string): Promise<void> {
   const { rows } = await pool.query("SELECT backfilled_at FROM reddit_threads WHERE id = $1", [t.id]);
   if (rows[0]?.backfilled_at) return;
   const key = `${base ?? ""}${t.id}`;
   const running = backfilling.get(key);
   if (running) return running;
-  const job = ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=old&limit=500&depth=1&raw_json=1`, base)
+  const link = `t3_${t.id}`;
+  const first = ask<[Listing<Post>, Listing<Comment> & { data?: { children?: More[] } }]>(`/comments/${encodeURIComponent(t.id)}?sort=old&limit=500&depth=1&raw_json=1`, base)
     .then(async ([, list]) => {
       await keep(t, trimmed(t, list));
+      // The rest of the top level: the "more" stub's ids, 100 a request.
+      const rest = (list?.data?.children ?? []).filter((c) => c.kind === "more" && (c as More).data?.parent_id === link).flatMap((c) => (c as More).data?.children ?? []);
+      return rest;
+    });
+  const job = first
+    .then(() => undefined)
+    .catch((e) => console.error("[reddit] backfill:", (e as Error).message));
+  // The rest behind the first piece (never awaited by a read), then the thread marked read.
+  void first
+    .then(async (rest) => {
+      for (let i = 0; i < Math.min(MORE_PIECES, Math.ceil(rest.length / 100)); i++) {
+        await new Promise((r) => setTimeout(r, PIECE_GAP_MS));
+        const ids = rest.slice(i * 100, i * 100 + 100);
+        const q = new URLSearchParams({ api_type: "json", link_id: link, children: ids.join(","), sort: "old", depth: "1", raw_json: "1" });
+        const got = await ask<{ json?: { data?: { things?: { kind?: string; data?: Comment & { parent_id?: string } }[] } } }>(`/api/morechildren?${q}`, base);
+        const top = (got.json?.data?.things ?? []).filter((x) => x.kind === "t1" && x.data?.parent_id === link);
+        await keep(t, trimmed(t, { data: { children: top } }));
+      }
       await pool.query("UPDATE reddit_threads SET backfilled_at = now() WHERE id = $1", [t.id]);
     })
-    .catch((e) => console.error("[reddit] backfill:", (e as Error).message))
+    .catch((e) => console.error("[reddit] backfill, the rest:", (e as Error).message))
     .finally(() => backfilling.delete(key));
   backfilling.set(key, job);
   return job;
