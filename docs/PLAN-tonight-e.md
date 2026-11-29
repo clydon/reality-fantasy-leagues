@@ -62,6 +62,8 @@ Done: slice 3, with no server change: `?others=1` (couchOthers) already reads th
 Done: slice 4: the motion (chapters.tsx's useArrival, the flight, the pin, the rise; new.css's Tonight block), checked by
 `scripts/dev-test/check-tonight-motion.js` (arrive, pin, again, reduce: 12 checks). Only the card's ring breathes; the timeline's
 chip stays still (the design round's open "two rings" item, settled that way).
+Done: slice 5, the story: https://claude.ai/artifact/Kd4P732XoYziMutstATaSC (real renders on :3013; the motion filmed with
+`check-tonight-motion.js --film`). Waiting on the user's look; nothing pushed.
 
 1. **The chapters, moved.** Reorder Tonight into the three parts: NextEpisode's contents above, LastTime + AfterEpisode + Fill it in +
    YourNight inside the rail chapter with its pinned heading, Stats with the run mark, Play it last. Drop OnTonight's and Last time's

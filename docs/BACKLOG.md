@@ -783,7 +783,7 @@ designs' approval]
   Tonight's two episodes told apart (the user, 2026-11-28: no glance tells "tonight" from the episode you last watched): mocks A-D
   (story https://claude.ai/artifact/746Cmr4o1nFm4GhkugSTJL), then E, marked chapters (https://claude.ai/artifact/6D5FYyWtzGSjTFyfHhf9H5),
   approved with the next episode on top every night and the couch's games for someone who watches (decisions.md, 2026-11-28).
-  Building per docs/PLAN-tonight-e.md. Open from its design round: the arrival runs ~0.9 s against 0.65 s; the darker chapter
+  Built per docs/PLAN-tonight-e.md (slices 1-5, 2026-11-28; story https://claude.ai/artifact/Kd4P732XoYziMutstATaSC), awaiting the user's look. Open from its design round: the arrival runs ~0.9 s against 0.65 s; the darker chapter
   starts below the first view for players; two in-step rings breathe while live.
 
 ### Research and the desk

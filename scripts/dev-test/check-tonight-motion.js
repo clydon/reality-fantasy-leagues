@@ -7,7 +7,10 @@
 //   reduce   with reduced motion: no flight, nothing moving but opacity, no row left hidden.
 // Puts back the season's air time after. Local database only; touches only zt rows; nothing real.
 //
-//   node scripts/dev-test/check-tonight-motion.js [--ep=6] [--ago=30] [--width=390]
+//   node scripts/dev-test/check-tonight-motion.js [--ep=6] [--ago=30] [--width=390] [--film=<dir> [--who=alex] [--name=tonight-on]]
+//
+// --film: instead of the checks, films --who's arrival on Tonight and a slow scroll down through You last watched to Stats and
+// back, with motion on, as <dir>/<name>.webm (a screenshot story's motion frame).
 //
 // Needs the dev server (BASE, http://localhost:3000 by default) running this checkout.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -51,6 +54,45 @@ const countGhosts = () => {
       [sid, AGO, EP]
     );
     const url = `${BASE}/show/${sid}/tonight`;
+
+    const FILM = arg("film", null);
+    if (FILM) {
+      const fs = require("fs");
+      const path = require("path");
+      fs.mkdirSync(FILM, { recursive: true });
+      const tmp = path.join(FILM, `.rec-${Date.now()}`);
+      const v = await open({ user: fixture.username(arg("who", "alex")), pass: fixture.PASSWORD, width: W, height: 844, motion: "on", video: tmp });
+      await v.page.context().addInitScript(countGhosts);
+      await v.page.goto(url, { waitUntil: "load" });
+      await v.page.locator("[data-start-card], [data-up-next-card]").first().waitFor({ timeout: 30000 });
+      await v.page.waitForTimeout(3200);
+      // Down slowly: the chapter's heading pins, its rows rise in, then Stats' run fills; then back to the top.
+      const top = await v.page.locator("[data-chapter='past']").evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const steps = async (to, ms) => {
+        const from = await v.page.evaluate(() => window.scrollY);
+        for (let i = 1; i <= 24; i++) {
+          await v.page.evaluate((y) => window.scrollTo(0, y), from + ((to - from) * i) / 24);
+          await v.page.waitForTimeout(ms / 24);
+        }
+      };
+      await steps(top - 300, 1400);
+      await steps(top + 2, 900);
+      await v.page.waitForTimeout(1400);
+      await steps(top + 650, 1400);
+      await v.page.waitForTimeout(1000);
+      await steps(await v.page.evaluate(() => document.body.scrollHeight - innerHeight), 1400);
+      await v.page.waitForTimeout(1600);
+      await steps(0, 1400);
+      await v.page.waitForTimeout(2200);
+      const video = v.page.video();
+      const saving = video ? video.saveAs(path.join(FILM, `${arg("name", "tonight-on")}.webm`)) : null;
+      await v.page.close();
+      await saving;
+      await v.close();
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      console.log(`FILMED ${path.join(FILM, `${arg("name", "tonight-on")}.webm`)}`);
+      return;
+    }
 
     // arrive, pin, again: motion on, every animation recorded.
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844, motion: "on", watch: true });
