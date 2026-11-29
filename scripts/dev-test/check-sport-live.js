@@ -261,6 +261,21 @@ const check = (ok, what, detail = "") => {
     check(behindScore.every((x, i) => Number(x) <= Number(shown[i])), `sync: the score at your moment is never ahead of live (${behindScore.join("-")}, live ${shown.join("-")})`);
     await wide("synced");
     await shot("synced");
+    // Leaving the app and coming back (the user, 2026-11-29): your clock runs on as if you'd never left. The page frozen as a
+    // phone freezes an app in the background, then again across a reload (the phone closed it): your moment moves by the time away.
+    const momentNow = async () => Number(await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment"));
+    const cdp = await p.context().newCDPSession(p);
+    const [m1, w1] = [await momentNow(), Date.now()];
+    await cdp.send("Page.setWebLifecycleState", { state: "frozen" });
+    await new Promise((r) => setTimeout(r, 12000));
+    await cdp.send("Page.setWebLifecycleState", { state: "active" });
+    await p.waitForTimeout(300);
+    const [m2, w2] = [await momentNow(), Date.now()];
+    check(Math.abs(m2 - m1 - (w2 - w1)) < 2500, `away: back from the background, your clock ran on (${Math.round((m2 - m1) / 1000)} s in ${Math.round((w2 - w1) / 1000)} s away)`);
+    await p.reload({ waitUntil: "load" });
+    await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 30000 });
+    const [m3, w3] = [await momentNow(), Date.now()];
+    check(Math.abs(m3 - m1 - (w3 - w1)) < 2500, `away: reopened, still on your clock, as far on as the time away (${Math.round((m3 - m1) / 1000)} s in ${Math.round((w3 - w1) / 1000)} s)`);
     if (SPORT !== "mlb") {
       // Further in (Q2 2:00): the read goes on, a "more" piece at a time (/api/morechildren), to just past you.
       await p.locator("[data-sport-sync]").click();

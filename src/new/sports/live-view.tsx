@@ -259,7 +259,18 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   useEffect(() => {
     if (!running) return;
     const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
+    // Back in the app (the user, 2026-11-29: "when I leave the PWA app and come back it's still synced as if I didn't pause"):
+    // your clock ran on in real time while you were away (kept on this phone: clockKey), so it's read again at once.
+    const back = () => document.visibilityState === "visible" && setNow(Date.now());
+    document.addEventListener("visibilitychange", back);
+    document.addEventListener("resume", back);
+    window.addEventListener("pageshow", back);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", back);
+      document.removeEventListener("resume", back);
+      window.removeEventListener("pageshow", back);
+    };
   }, [running]);
   // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
   const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
@@ -362,7 +373,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   return (
     <Layer label={`Live: ${name}`}>
       {/* The top (Round 2m): the two sides and their scores on your clock, where the game is, and which clock you're on. */}
-      <header data-sport-live-top className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5">
+      <header data-sport-live-top data-sport-moment={Number.isFinite(m) ? Math.round(m) : undefined} className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2 px-4 pt-2.5">
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
