@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from "react";
 import { ChevronRight, Eye } from "lucide-react";
-import { useLeagueStandings, useSportsRecordings } from "../data";
+import { useLeagueStandings, useLeagueTeamList, useSportsRecordings } from "../data";
 import { Faces } from "../ui/bars";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { clockOf, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
@@ -87,12 +87,7 @@ export function LeagueStandings({ league, name, lnow }: { league: string; name: 
         </button>
       </p>
     );
-  if (!s || !groups.length)
-    return (
-      <p data-standings-none className="mt-6 text-[14px] leading-snug text-muted-foreground">
-        ESPN has no standings for {name}.
-      </p>
-    );
+  if (!s || !groups.length) return <TeamList league={league} name={name} fansOf={(id) => byTeam.get(id)?.followers ?? []} meId={meId} />;
 
   return (
     <div data-standings={view} className="pb-4">
@@ -329,3 +324,43 @@ function Row(p: {
   );
 }
 
+/**
+ * Every team by name, where the provider has no standings (docs/PLAN-sports-polish.md step 6): a page that says "Every team is
+ * below" always has them, each row opening that team's schedule (where its Follow is), the couch's fans beside it.
+ */
+function TeamList({ league, name, fansOf, meId }: { league: string; name: string; fansOf: (id: string) => { id: string; name: string }[]; meId: string }) {
+  const q = useLeagueTeamList(league);
+  const teams = q.data?.teams ?? [];
+  if (q.isLoading) return <Skeleton />;
+  if (!teams.length)
+    return (
+      <p data-standings-none className="mt-6 text-[14px] leading-snug text-muted-foreground">
+        ESPN lists no teams for {name} yet.
+      </p>
+    );
+  return (
+    <ul data-team-list={teams.length} className="mt-2 flex flex-col">
+      {teams.map((t) => {
+        const fans = fansOf(t.id);
+        const yours = fans.some((f) => f.id === meId);
+        return (
+          <li key={t.id} className={yours ? "rounded-[3px] bg-secondary" : "border-b border-border"}>
+            <button
+              type="button"
+              data-standing-row={t.id}
+              data-yours={yours || undefined}
+              aria-label={`${t.name}${fans.length ? `, followed by ${fans.map((f) => (f.id === meId ? "you" : f.name)).join(", ")}` : ""}. Their schedule`}
+              onClick={() => openSports({ kind: "team", league, team: t.id })}
+              className="nd-press flex min-h-12 w-full items-center gap-2.5 rounded-[3px] px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+            >
+              <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={`team:${league}:${t.id}`} />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{t.name}</span>
+              {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
+              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -407,6 +407,12 @@ async function sportsWorld(pool, fx) {
       { you: "Phone Back", expect: "This week, as I left it", do: phoneBack, wait: 2000, check: (a) => /\/week/.test(a.path) && !dialogOpen(a) },
     ]);
 
+    await scenario("baseball-week", "A daily sport's This week", "Baseball plays every day: its week should read as days, the game card the same as football's.", b, [
+      { you: "Open the baseball league's This week", expect: "Your team's next game first, the card as football's", do: (p) => p.goto(`${BASE}/league/${MB}/week`, { waitUntil: "load" }), wait: 3500 },
+      { you: "Scroll down", expect: "The rest of the week, More to play, Every team", do: (p) => p.mouse.wheel(0, 700), wait: 1200 },
+      { you: "Open the Schedule tab", expect: "The league's games a day at a time", do: (p) => p.locator("nav a", { hasText: "Schedule" }).first().click({ timeout: 8000 }), wait: 2500, check: (a) => /\/schedule/.test(a.path) },
+    ]);
+
     await scenario("baseball-series", "A team's month, a series, then Back twice", "Two levels deep, Back unwinds one at a time.", b, [
       { you: "Open the Yankees' schedule", expect: "Their month, the Orioles series a band", do: (p) => p.goto(`${BASE}/league/${MB}/schedule?team=9411`, { waitUntil: "load" }).then(() => p.locator("[data-sched-monthview]").waitFor({ timeout: 20000 })), wait: 1500 },
       { you: "Tap the series row", expect: "The series sheet", do: (p) => p.locator("[data-series-row]").first().click({ timeout: 8000 }), wait: 1500, check: dialogOpen },

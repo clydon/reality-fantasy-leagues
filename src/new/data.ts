@@ -2350,6 +2350,17 @@ export function useGameSeasons(league: string, event: string | null) {
   });
 }
 
+/** A league's every team by name (/api/sports/league/teams?all=1): Every team where the provider has no standings. */
+export type LeagueTeam = { id: string; name: string; short: string; abbreviation: string | null; color: string | null };
+export function useLeagueTeamList(league: string, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "league-team-list", league],
+    queryFn: () => get<{ teams: LeagueTeam[] }>(`/api/sports/league/teams?league=${encodeURIComponent(league)}&all=1`),
+    enabled,
+    staleTime: 10 * 60_000,
+  });
+}
+
 export function useLeagueTeams(league: string, teams: string[], enabled = true) {
   const ids = [...new Set(teams)].sort().join(",");
   return useQuery({
