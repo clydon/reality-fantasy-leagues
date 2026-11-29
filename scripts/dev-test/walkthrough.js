@@ -12,6 +12,8 @@
 // folder's walkthrough/). Worlds:
 //   show    new-fixture.js's couch ("ZT Survivor 51", alex), Episode 6 put on air 30 minutes ago; puts the air time back after.
 //   sports  sport-week-world.js's stand-in leagues (football/zt-week, baseball/zt-week) on the same couch.
+//   more    (round 3, not in the default) the hub, a show's Games tab, Start a game's later steps and the reveal: alex, and sam
+//           two episodes behind; puts sam's reveals back after.
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -429,6 +431,81 @@ async function sportsWorld(pool, fx) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// Round 3's world: the hub, a show's Games tab, Start a game's later steps and the reveal, on new-fixture's couch (alex runs the
+// games; sam is revealed only through Episode 3, so Episodes 4 and 5 wait for him). Nothing aired is changed.
+
+async function moreWorld(pool, fx) {
+  const sid = fx.seasonId;
+  const hide = () =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+    });
+  const a = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
+  await a.page.context().addInitScript(hide);
+  const sam = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width: W, height: 844 });
+  await sam.page.context().addInitScript(hide);
+  const { rows: was } = await pool.query("SELECT league_id, results_seen_through FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE u.username = $1", [fixture.username("sam")]);
+  try {
+    const seen = async () => (await pool.query("SELECT min(results_seen_through)::int AS n FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE u.username = $1 AND m.league_id = ANY($2::uuid[])", [fixture.username("sam"), Object.values(fx.leagues).filter(Boolean).slice(0, 3)])).rows[0].n;
+    const tonight = `${BASE}/show/${sid}/tonight`;
+    const games = `${BASE}/show/${sid}/games`;
+    const showResults = (p) => p.locator("button, a", { hasText: /Show results/ }).first();
+
+    await scenario("hub-look", "The hub, first look", "What someone sees first, and whether a tap and Back keep their place.", a, [
+      { you: "Open the app", expect: "My couch, my shows, what's next (not grey boxes for long)", do: async (p) => {
+        await p.goto(`${BASE}/home`, { waitUntil: "load" });
+        await p.locator('a[href*="/show/"]').first().waitFor({ timeout: 20000 });
+      }, wait: 1500 },
+      { you: "Scroll down a screen", expect: "More of my shows and couches", do: (p) => p.mouse.wheel(0, 800), wait: 1200 },
+      { you: "Tap the show", expect: "Its Tonight", do: (p) => p.locator('a[href*="/show/"]').first().click({ timeout: 8000 }), wait: 2500, check: (x) => /\/show\//.test(x.path) },
+      { you: "Phone Back", expect: "The hub where I'd scrolled to", do: phoneBack, wait: 2000, check: (x, bf) => /\/home/.test(x.path) },
+    ]);
+
+    await scenario("games-tab", "A show's Games tab: into a game and back", "Opening a game from the list and coming back to the same place.", a, [
+      { you: "Open the Games tab", expect: "My games for Ep 6 and my longer games", do: (p) => p.goto(games, { waitUntil: "load" }), wait: 3000 },
+      { you: "Scroll to the longer games", expect: "Outlast, Weekly Lineup, Survival Pool", do: (p) => p.getByText("Your longer games", { exact: false }).first().scrollIntoViewIfNeeded(), wait: 800 },
+      { you: "Tap Weekly Lineup", expect: "That game's own page", do: (p) => p.getByText("Weekly Lineup", { exact: false }).first().click({ timeout: 8000 }), wait: 3000 },
+      { you: "Phone Back", expect: "The Games tab, where I was", do: phoneBack, wait: 2000, check: (x) => /\/games/.test(x.path) },
+    ]);
+
+    await scenario("wizard-deep", "Start a game, three steps in, then back out", "Choosing, changing a setting, then leaving: does it keep or ask?", a, [
+      { you: "Open the Games tab, Start a one-episode game", expect: "Choose a game", do: async (p) => {
+        await p.goto(games, { waitUntil: "load" });
+        await p.waitForTimeout(2500);
+        await p.getByText("Start a one-episode game").first().click({ timeout: 8000 });
+      }, wait: 2500, check: dialogOpen },
+      { you: "Tap Outlast", expect: "Set it up", do: (p) => p.locator("[role=dialog]").getByText("Outlast", { exact: true }).first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Tap the first setting row", expect: "That setting's choices", do: (p) => p.locator("[role=dialog] [data-gallery-rows] button, [role=dialog] [data-open-row]").first().click({ timeout: 8000 }), wait: 1800, optional: true },
+      { you: "Phone Back", expect: "Back to Set it up, my choice kept", do: phoneBack, wait: 1800, check: dialogOpen },
+      { you: "Tap the sheet's X", expect: "Closes, or asks whether to lose the setup", do: (p) => p.locator("[role=dialog] button[aria-label=Close]").last().click({ timeout: 6000 }), wait: 1800 },
+      { you: "Start a one-episode game again", expect: "Where I left off, or fresh, said plainly", do: (p) => p.getByText("Start a one-episode game").first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+
+    await scenario("reveal-back", "Reveal an episode, then back out part-way", "A reveal is a show: leaving it mid-way, is the episode revealed or not, and can I see it again?", sam, [
+      { you: "Open Tonight (through Ep 3)", expect: "Catch up, Watched some already? Show results", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
+      { you: "Tap Watched some already? Show results", expect: "Which episode I'm up to, or Episode 4's reveal", do: (p) => showResults(p).click({ timeout: 8000 }), wait: 2500 },
+      { you: "Tap Episode 4's row (the last one I've seen)", expect: "Episode 4 chosen; a clear go button (show its results)", do: (p) => p.locator("[role=dialog]").getByText("Aired · not seen yet").first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Tap Yes, Ep 4", expect: "Episode 4's reveal starts, full screen", do: (p) => p.locator("[role=dialog] button", { hasText: "Yes, Ep 4" }).first().click({ timeout: 8000 }), wait: 4000 },
+      { you: "Phone Back mid-reveal", expect: "Out of the reveal; it says whether Episode 4 counts as revealed", do: phoneBack, wait: 2500 },
+      { you: "Look at Tonight", expect: "Either still through Ep 3 (and Show results again), or through Ep 4: consistent with what the reveal said", do: async () => console.log(`    [sam is revealed through Episode ${await seen()}]`) },
+    ]);
+
+    await scenario("catchup-back", "Catch up, then back out", "Catch up starts the next episode: backing out leaves nothing started.", sam, [
+      { you: "Open Tonight", expect: "Catch up", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
+      { you: "Tap Catch up", expect: "It asks first (where I am, what locks)", do: (p) => p.locator("button", { hasText: /^\s*Catch up\s*$/i }).first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Phone Back", expect: "Tonight again, nothing started", do: phoneBack, wait: 2500, check: (x) => /\/tonight$/.test(x.path) },
+    ]);
+  } finally {
+    await a.close().catch(() => {});
+    await sam.close().catch(() => {});
+    if (!args.includes("--keep")) for (const r of was) await pool.query("UPDATE league_memberships m SET results_seen_through = $2 FROM \"user\" u WHERE u.id = m.user_id AND u.username = $3 AND m.league_id = $1", [r.league_id, r.results_seen_through, fixture.username("sam")]);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -448,6 +525,7 @@ function writeNotes() {
   try {
     if (WORLDS.includes("show")) await showWorld(pool, fx);
     if (WORLDS.includes("sports")) await sportsWorld(pool, fx);
+    if (WORLDS.includes("more")) await moreWorld(pool, fx);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);

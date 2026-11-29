@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 291.**
+  item takes the next free number: **the next is 293.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -60,6 +60,19 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ---
 
 ## Now: small and ready
+
+### Walkthrough round 3: the hub, Games, Start a game, the reveal (2026-11-29)
+
+Found by `node scripts/dev-test/walkthrough.js --world=more` (docs/WALKTHROUGH.md round 3).
+
+**291. A reveal left on its first slide is gone from Tonight.** Watched some already? › Ep 4 › Yes, Ep 4 starts Episode 4's reveal
+and counts it as revealed (right: you said you'd watched it). Back on its first slide leaves the reveal, and Tonight moves on to
+Episode 5 with nothing offering Episode 4's reveal again. Offer it where you are ("Ep 4's reveal · Watch it", until you've seen
+it or dismiss it). Scenario reveal-back. [S · show]
+
+**292. Closing Start a game mid-setup loses the setup.** Outlast › Set it up › the X, then Start a game again: it opens fresh on
+Choose a game, the setup gone without a word. Keep it for the visit (Choose a game leads with "Pick up where you left off:
+Outlast"), or ask before dropping it. A small design call. Scenario wizard-deep. [S · start]
 
 ### Walkthrough round 1: Back, undo and mis-taps (2026-11-29; one fixing session)
 

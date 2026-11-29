@@ -60,6 +60,20 @@ Found and fixed in round 2:
   league's teams (6a48425e).
 - Score it's result now lands with a bar and its own Undo ("Dina won Immunity · Undo"): the take-back the scenario looks for.
 
+## Round 3 (2026-11-29, branch sports-polish, `--world=more`)
+
+The hub, a show's Games tab, Start a game's later steps and the reveal: alex, and sam two episodes behind. 23 steps. Back held
+everywhere it was tried: the hub to a show and back, a game's page from the Games tab and back, a setting's choices inside Start a
+game and back to Set it up, Catch up and back. What went wrong:
+
+| # | Where | You'd expect | What happened |
+|---|---|---|---|
+| 291 | Tonight › Watched some already? › Ep 4 › Yes, Ep 4 › the reveal starts › Back on its first slide | Episode 4 counts as revealed (I said I'd watched it), and Tonight still offers its reveal, which I skipped | Tonight moves straight to Episode 5; nothing on it offers Episode 4's reveal again |
+| 292 | Start a game › Outlast › Set it up › the sheet's X, then Start a game again | My setup kept (or a question before losing it) | It closes without a word and opens fresh on Choose a game: the setup is gone |
+
+What held up: "Watched some already?" is clear (Tap the last one you've seen, a ring a row, then "Yes, Ep 4"); the reveal opens on
+"Last time on ZT Survivor" with Skip at the top right; Catch up asks before starting.
+
 ### Noticed, not filed
 
 - After a pick, Score it's sheet stays open, so the result landing behind it isn't seen. Worth a design question when 285 is
