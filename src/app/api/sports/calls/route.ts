@@ -23,6 +23,7 @@ export const GET = apiRoute(async (req) => {
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
   const league = (q.get("league") ?? "").toLowerCase();
+  // `teams` is optional: the calls' own events name theirs (docs/PLAN-sports-polish.md step 0).
   const teams = (q.get("teams") ?? "").split(",").filter(Boolean).slice(0, 16);
   return NextResponse.json({ games: await couchCalls(user, couchOf(req), league, teams, providersOf(req)) }, { headers: { "Cache-Control": "private, no-store" } });
 });

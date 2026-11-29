@@ -223,7 +223,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   // C2, the lone fan: the couch's calls in the league (this team's fans' record, the next game's call), who's watching.
   const couchId = f.couch?.id ?? null;
   const couchTeamsHere = (useCouchTeams(couchId).data?.teams ?? []).filter((t) => t.league === league && t.followers.length);
-  const callsQ = useCallGames(couchId, league, [...couchTeamsHere.map((t) => t.id), team]);
+  const callsQ = useCallGames(couchId, league);
   const calls = callsQ.data?.games ?? [];
   const watching = useWatching(couchId, league).data?.watching ?? [];
   const fans = couchTeamsHere.find((t) => t.id === team)?.followers ?? [];

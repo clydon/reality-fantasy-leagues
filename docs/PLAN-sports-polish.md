@@ -66,6 +66,14 @@ stay separate and edge-cached as now: the week (`/api/sports/week`), standings, 
 data then comes whole from the week plus the page read, and the redesign steps touch only components. The duplicate reads (laps,
 calls, the week on the series sheet) go with it.
 
+**What was built instead, for now (2026-11-29).** Read closer, most of the private reads are app-wide and already cached across
+screens (follows, recordings, mine, dismissals, the couch's teams): a bundle would mostly save a wait on a cold load, and the
+redesign of steps 1 and 2 will decide what This week needs. So the bundle waits for step 2, where it's shaped with the page.
+Done now: the couch's calls are one read a league (`/api/sports/calls?couch&league`: the calls' own events name their teams), and
+laps and your own calls take no list of teams on a league's screens (the server uses your followed teams), so none of the three
+waits on another read or is asked twice (page-reads: laps and calls once each on every screen). Left for step 2: Suggested worked
+out on the server, and the week read three times on the series sheet.
+
 **1. The game card and the call** (likely a mini design): the split bar that moves the page (288), where the couch's split
 lives, the pills before, during and after a game, TBD, hidden scores. Every NFL screen uses this card, so it goes first.
 

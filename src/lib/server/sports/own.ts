@@ -11,6 +11,7 @@ import { addGames, regularOf, seasonGames } from "./find";
 import { sportsProviders } from "./index";
 import { scopeTeams } from "./scope";
 import { startSport } from "./start";
+import { yourFollows } from "./team-follows";
 import type { SportsProvider } from "./types";
 
 // Solo (docs/PLAN-sports-couch.md C4; docs/design-round/solo-fan-spec.md): a fan's own games on a team (leagues.solo 'own', no couch).
@@ -105,7 +106,9 @@ async function eventsOf(seasonId: string): Promise<{ byEpisode: Map<number, { ev
 export async function ownCalls(user: SessionUser, league: string, teams: string[], opts: Opts = {}): Promise<OwnRead> {
   if (!LEAGUE.test(league)) throw new HttpError(400, "Say which league");
   const now = opts.now ?? new Date();
-  const asked = [...new Set(teams.filter((t) => ID.test(t)))].slice(0, MAX_TEAMS);
+  // No teams asked: your own in the league (docs/PLAN-sports-polish.md step 0).
+  const wanted = teams.length ? teams : (await yourFollows(user.id)).teams.filter((t) => t.league === league).map((t) => t.id);
+  const asked = [...new Set(wanted.filter((t) => ID.test(t)))].slice(0, MAX_TEAMS);
   const [games, seasons] = await Promise.all([ownGames(user.id, league), Promise.all(asked.map((t) => seasonOf(league, t, opts.providers)))]);
   const byTeam = new Map(asked.map((t, i) => [t, seasons[i]] as const));
   const out: OwnRead = { calls: [], seasons: [], schedules: {} };

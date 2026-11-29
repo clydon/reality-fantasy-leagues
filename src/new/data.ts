@@ -2507,7 +2507,7 @@ export type { LapResult } from "@/lib/server/league-chat";
 
 type LapsRead = { open: import("@/lib/server/sports/laps").OpenLap[]; laps: import("@/lib/server/sports/laps").Lap[]; gifs?: boolean };
 
-/** The victory lap (C3): your open laps among `teams` (the couch's teams you follow) and the couch's laps in the league. */
+/** The victory lap (C3): your open laps among `teams` (none: your own teams in the league, the server's) and the couch's laps. */
 export function useLaps(couchId: string | null, league: string, teams: string[]) {
   const ids = [...new Set(teams)].sort();
   return useQuery({
@@ -2546,13 +2546,13 @@ export function useLapActions(couchId: string | null, league: string) {
   return { take, takeBack };
 }
 
-/** The couch's call and rivalry games in a league this season (every winner pick, public), each with its teams and final. */
-export function useCallGames(couchId: string | null, league: string, teams: string[]) {
-  const ids = [...new Set(teams)].sort();
+/** The couch's call and rivalry games in a league this season (every winner pick, public), each with its teams and final: one read
+ *  a league, whatever teams a screen shows (the calls' own events name theirs: docs/PLAN-sports-polish.md step 0). */
+export function useCallGames(couchId: string | null, league: string) {
   return useQuery({
-    queryKey: ["new-design", "calls", couchId, league, ids.join(",")],
-    queryFn: () => get<{ games: import("@/lib/sports/fan-call").CallGame[] }>(`/api/sports/calls?couch=${couchId}&league=${encodeURIComponent(league)}&teams=${ids.join(",")}`),
-    enabled: !!couchId && ids.length > 0,
+    queryKey: ["new-design", "calls", couchId, league],
+    queryFn: () => get<{ games: import("@/lib/sports/fan-call").CallGame[] }>(`/api/sports/calls?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    enabled: !!couchId,
     staleTime: 30_000,
   });
 }
@@ -2666,14 +2666,15 @@ export function useGameCall(couchId: string | null, league: string) {
   );
 }
 
-/** C4 (solo): your own calls on some teams this season, your season calls, and the teams' regular seasons. */
+/** C4 (solo): your own calls on some teams this season, your season calls, and the teams' regular seasons. No teams: your own in
+ *  the league, worked out on the server (one read from the first render: docs/PLAN-sports-polish.md step 0). */
 export type OwnRead = import("@/lib/server/sports/own").OwnRead;
 export function useOwnCalls(league: string, teams: string[], enabled = true) {
   const ids = [...new Set(teams)].sort();
   return useQuery({
     queryKey: ["new-design", "own-calls", league, ids.join(",")],
     queryFn: () => get<OwnRead>(`/api/sports/own?league=${encodeURIComponent(league)}&teams=${ids.join(",")}`),
-    enabled: enabled && ids.length > 0,
+    enabled,
     staleTime: 30_000,
   });
 }

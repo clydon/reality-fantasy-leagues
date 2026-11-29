@@ -232,16 +232,18 @@ function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame
 /**
  * A league's game cards, drawn alike on This week and Schedule (docs/PLAN-sport-show.md slices 1-3): each with the call on it (the
  * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
- * top line opening the game's sheet. `games`: the cards on the page (their teams are what the calls read their finals from).
+ * top line opening the game's sheet. The couch's calls are one read a league (docs/PLAN-sports-polish.md step 0).
  */
-export function useGameCards(league: string, games: WeekGame[]): (g: WeekGame) => ReactNode {
+export function useGameCards(league: string): (g: WeekGame) => ReactNode {
   const now = useNow();
   const { teams, solo, meId } = useTableTeams(league);
-  const couchId = useCurrentCouch(useHome().data)?.id ?? null;
+  const homeData = useHome().data;
+  const couchId = useCurrentCouch(homeData)?.id ?? null;
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
   const fansOf = (id: string) => (solo ? [] : (teams.find((t) => t.id === id)?.followers ?? []));
-  const callsQ = useCallGames(solo ? null : couchId, league, [...new Set(games.flatMap((g) => g.sides.map((s) => s.id)))]);
-  const ownQ = useOwnCalls(league, mine.map((t) => t.id), solo);
+  const callsQ = useCallGames(solo ? null : couchId, league);
+  // Solo only once home has said there's no couch (`solo` reads true while it loads).
+  const ownQ = useOwnCalls(league, [], solo && !!homeData);
   const callOn = useGameCall(couchId, league);
   const ownPick = useOwnPick(league);
   const callOf = (g: WeekGame): CardCall | null => {
@@ -291,9 +293,9 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
   const yours = cardsOf(mine, new Set());
   const couchCards = solo ? [] : cardsOf(teams.filter((t) => !mine.includes(t)), new Set(yours.map((g) => g.id)));
   const onCards = [...yours, ...couchCards];
-  const card = useGameCards(league, onCards);
+  const card = useGameCards(league);
   // C3: your victory lap, when a team of yours just won (where Suggested will hold it: docs/PLAN-sport-show.md slice 5).
-  const lapsQ = useLaps(solo ? null : couchId, league, mine.map((t) => t.id));
+  const lapsQ = useLaps(solo ? null : couchId, league, []);
   const openLap = useOpenLap(lapsQ.data?.open);
   const loading = !ready || week.loading;
   const live = onCards.filter((g) => order(g) === 0).length;
@@ -358,8 +360,8 @@ function Suggested({ league, games, teams, solo, meId, now }: { league: string; 
   // The season call's how-it's-going is a result: held while you hide sports scores.
   const hide = useHideSports();
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
-  const calls = useCallGames(solo ? null : couchId, league, [...new Set(games.flatMap((g) => g.sides.map((x) => x.id)))]).data?.games ?? [];
-  const own = useOwnCalls(league, mine.map((t) => t.id), mine.length > 0);
+  const calls = useCallGames(solo ? null : couchId, league).data?.games ?? [];
+  const own = useOwnCalls(league, []);
   const year = new Date(now).getFullYear();
   const name = (f: Fan) => (f.id === meId ? "Your" : `${f.name}'s`);
   const list: Suggestion[] = [];

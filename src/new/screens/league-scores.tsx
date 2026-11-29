@@ -196,7 +196,7 @@ function ScoresList({ league, step, next, onNext, byDay, today, now, filter, set
   const yoursOf = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => (fansBy.get(s.id) ?? []).some((f) => f.id === meId));
   const ours = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => fansBy.has(s.id));
   const keep = (g: WeekGame) => (inGroup ? g.sides.some((x) => inGroup.has(x.id)) : filter === "yours" ? yoursOf(g) : filter === "couch" ? ours(g) : true);
-  const card = useGameCards(league, games);
+  const card = useGameCards(league);
   // Hidden games that have begun (not ones you're watching as if live: those wait for "I've watched it").
   const hiddenBegun = games.filter((g) => begun(g, now) && !recorded.has(g.id) && hide && !shownNow.has(g.id));
   const label = byDay ? (step.from === today ? "today" : `${weekdayOf(step.from)} ${md(step.from)}`) : step.label;

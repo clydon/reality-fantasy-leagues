@@ -8,7 +8,7 @@ import { postRoom, roomScope, type LapResult } from "../league-chat";
 import { couchPicked } from "./calls";
 import { seasonGames } from "./find";
 import { sportsProviders } from "./index";
-import { couchTeams } from "./team-follows";
+import { couchTeams, yourFollows } from "./team-follows";
 import type { SportsProvider } from "./types";
 
 // The victory lap (docs/PLAN-sports-couch.md C3; docs/design-round/victory-lap-spec.md; migration 0452): after a couch member's team
@@ -128,7 +128,9 @@ async function couchLaps(couchId: string, league: string, event: string | null =
 export async function readLaps(user: SessionUser, couchId: string, league: string, teams: string[], opts: Opts = {}): Promise<{ open: OpenLap[]; laps: Lap[] }> {
   if (!LEAGUE.test(league)) throw new HttpError(400, "Say which league");
   await requireCouch(user, couchId);
-  const [open, laps] = await Promise.all([openLapsOf(user, couchId, league, teams.filter((t) => ID.test(t)), opts), couchLaps(couchId, league)]);
+  // No teams asked: your own in the league (docs/PLAN-sports-polish.md step 0: a league's screens ask once, with no list of their own).
+  const mine = teams.length ? teams : (await yourFollows(user.id)).teams.filter((t) => t.league === league).map((t) => t.id);
+  const [open, laps] = await Promise.all([openLapsOf(user, couchId, league, mine.filter((t) => ID.test(t)), opts), couchLaps(couchId, league)]);
   return { open, laps };
 }
 

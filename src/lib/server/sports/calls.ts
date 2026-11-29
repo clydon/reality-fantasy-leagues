@@ -104,7 +104,14 @@ export async function couchCalls(viewer: SessionUser, couchId: string, league: s
   if (!LEAGUE.test(league)) throw new HttpError(400, "Say which league");
   await requireCouch(viewer, couchId);
   const now = opts.now ?? new Date();
-  const [games, finals] = await Promise.all([couchPicked(couchId, league, null, now), finalsOf(league, teams.filter((t) => ID.test(t)), opts.providers)]);
+  // The games' finals from their own two teams (each call's event names them: docs/PLAN-sports-polish.md step 0), with any teams
+  // asked for besides, so a league's screens read the couch's calls once, whatever teams they show.
+  const games = await couchPicked(couchId, league, null, now);
+  const { rows: sides } = games.length
+    ? await pool.query("SELECT DISTINCT jsonb_array_elements(teams)->>'id' AS id FROM season_events WHERE league = $1 AND event_id = ANY($2::text[]) AND jsonb_typeof(teams) = 'array'", [league, games.map((g) => g.event)])
+    : { rows: [] as { id: string | null }[] };
+  const all = [...new Set([...teams, ...sides.map((r) => r.id).filter((t): t is string => !!t)])].filter((t) => ID.test(t));
+  const finals = await finalsOf(league, all, opts.providers);
   for (const g of games) {
     const f = finals.get(g.event);
     if (f) {
