@@ -18,7 +18,7 @@
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
 //   suggested (slice 5) the week's two rivalries as suggestions; Call it brings the card into view; a dismissed one stays gone
 //   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
-//             (its three games, Start a game on this series)
+//             (its three games, the season series from last month's two finals, Start a game on this series)
 // Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, game-sheet, team-football, team-baseball,
 // series-sheet, week-hidden.
 //
@@ -74,6 +74,9 @@ const MB_TEAMS = [
   { id: "9413", name: "ZT Red Sox", short: "Red Sox", location: "ZT Boston", abbreviation: "ZBOS", league: MB, color: "bd3039", roster: roster("94130", ["P", "C", "SS"]) },
 ];
 const MB_EVENTS = [
+  // Last month's two meetings, both the Yankees': the series sheet's season series (Yankees lead 2-0).
+  { league: MB, id: "94191", at: at(-40 * D), home: "9411", away: "9412", state: "post", score: [5, 3] },
+  { league: MB, id: "94192", at: at(-39 * D), home: "9412", away: "9411", state: "post", score: [2, 6] },
   { league: MB, id: "94201", at: at(1 * D), home: "9411", away: "9412", state: "pre" },
   { league: MB, id: "94202", at: at(2 * D), home: "9411", away: "9412", state: "pre" },
   { league: MB, id: "94203", at: at(3 * D), home: "9411", away: "9412", state: "pre" },
@@ -276,6 +279,8 @@ const check = (ok, what, detail = "") => {
     const seriesGames = series ? await p.locator("[data-series-sheet]").getAttribute("data-series-sheet") : "";
     check(series && seriesGames === "94201,94202,94203", `series: its sheet holds the Orioles' three games (${seriesGames})`);
     check((await p.locator('[data-series-sheet] [data-play="series-start"]').count()) === 1, "series: Start a game on this series");
+    const seasonSeries = (await p.locator("[data-series-season]").textContent({ timeout: 10000 }).catch(() => "")) ?? "";
+    check(/Yankees lead 2.0/.test(seasonSeries), `series: the season series between them (${seasonSeries})`);
     await shoot(p, "series-sheet");
     await p.keyboard.press("Escape");
     await p.goto(url, { waitUntil: "load" });

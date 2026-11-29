@@ -39,8 +39,11 @@ Done: slice 5's Suggested (2026-11-29). This week's Suggested (league-page.tsx S
 what it reads (two couch members' teams meeting: call it together; a friend's call on their team's game you haven't called: back it
 or fade it; your team's season not called: the season call's row), each pointing at its card or holding the season call, each
 dismissible for good: `/api/sports/suggested` and migration 0459 (sports_suggestion_dismissals), applied locally only. The victory
-lap stays its own card above. Checked in check-sport-week.js (31). Left of slice 5: ESPN's chance as the underline (1.4), TBD times
-(1.6), the season series, the bye in words, a day of several games as a suggestion, and the Games tab's repaint.
+lap stays its own card above. Checked in check-sport-week.js (31). Left of slice 5: ESPN's chance as the underline (1.4), the bye in
+words, a day of several games as a suggestion, and the Games tab's repaint.
+Done: TBD times and the season series (2026-11-29). A game whose time ESPN hasn't set says its day and TBD (the week's card, a team's
+schedule). The series sheet says the season series ("Yankees lead 2–0": this regular season's finals against them, from the team's
+schedule; not said to someone hiding sports scores). Checked in check-sport-week.js (37).
 Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real renders at 390, before and after); waiting on the user's look.
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
