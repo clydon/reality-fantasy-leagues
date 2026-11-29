@@ -32,6 +32,13 @@ episode=`). The cards are your games on the game (`/api/sports/mine`), their tab
 server (live-lines.ts), asked every 30 s. The room: the couch's league room for the game, as a sheet. Checked by
 `scripts/dev-test/check-sport-live.js` (15 checks) on `scripts/dev-test/sport-live-fixture.js` (a recorded NFL game replayed as if
 on now, on the stand-in league football/zt-live).
+Done: slice 2 (2026-11-29). A game whose score is hidden from you (watching it as if live, or Sports scores hidden) asks How are you
+watching? first and shows nothing of it until you choose: From the start (your own clock), Catch me up, then live (the score shown
+everywhere), or Set where you are. The top's clock button (Where are you?): a clock sport's period and clock (momentAtClock), baseball's
+half-innings, held for a tap at its first pitch (momentAtHalf); watching on, the next half-inning's first pitch is the thumb's one
+tap. Plays after your mark arrive at their broadcast gaps (GameClock, synced); "N plays wait for you" with Skip to live; your games'
+cards hold their tables while you're behind (the server's are live's); the end on your own clock, I've watched it. Your clock is kept
+on the phone per game. The fixture takes `sport: "mlb"` (a Wild Card game) too; check-sport-live.js --sport=nfl|mlb (28 checks each).
 
 
 1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
@@ -79,6 +86,10 @@ on now, on the stand-in league football/zt-live).
 
 ## Noticed, not fixed
 
+- check-new-watch-along.js waits for Tonight's old Watch along card (`data-watch-card`), which Tonight hasn't drawn since d91c6807:
+  it throws there, after its API checks pass (seen 2026-11-29; not this plan's).
+- Behind live, your games' cards hold their tables: the phone could score them at your moment (sports/points.ts livePoints, the
+  game's spec and its holdings), a later step.
 - A league's slate is several games an episode: its Watch along opens the one that started last; a chooser between them is undrawn.
 - The pins take the scoring side's colour; two red teams (the Cardinals and the 49ers) can't be told apart on the bar.
 - A sports season's Start card on Tonight says "Start watching" as a show's does; its words and its sheet's (Join someone ahead,

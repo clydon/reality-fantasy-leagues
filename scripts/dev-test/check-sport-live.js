@@ -9,9 +9,13 @@
 //   feed      the scores, newest first, one line each; Every play lists the plays and goes back
 //   room      React opens the couch's room for this game over the view; what alex says lands in it (and in the game's thread)
 //   back      Back closes the view onto the sheet's page; nothing wider than the screen; no page errors
-// Shots (--out, else the temp folder): way-in, live, every-play, room, at --width.
+//   sync      (slice 2) alex's stream is behind: football types Q1 9:00, baseball picks a half-inning and taps at its first pitch; the
+//             game goes there on alex's own clock, what's still to reach them waits, the cards hold their tables; Skip to live
+//   as if     riley watching it as if live (POST /api/sports/recordings): asked how first, nothing shown; From the start is 0-0
+// Shots (--out, else the temp folder): way-in, season-tonight, live, every-play, room, sync-clock or sync-first-pitch, synced,
+// as-if-live, from-the-start, at --width. --sport=nfl (49ers-Cardinals, the default) or mlb (Red Sox at Yankees).
 //
-//   node scripts/dev-test/check-sport-live.js [--into=70] [--width=390] [--out=<dir>] [--keep]
+//   node scripts/dev-test/check-sport-live.js [--sport=nfl|mlb] [--into=70] [--width=390] [--out=<dir>] [--keep]
 //
 // Needs the dev server (BASE, http://localhost:3000 by default) running this checkout; a local database. Rows: the fixture's.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -25,7 +29,8 @@ const live = require("./sport-live-fixture");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const INTO = Number(arg("into", "70"));
+const SPORT = arg("sport", "nfl");
+const INTO = Number(arg("into", SPORT === "mlb" ? "90" : "70"));
 const W = Number(arg("width", "390"));
 const OUT = arg("out", path.join(os.tmpdir(), "check-sport-live"));
 fs.mkdirSync(OUT, { recursive: true });
@@ -41,7 +46,7 @@ const check = (ok, what, detail = "") => {
   let world = null;
   let b = null;
   try {
-    world = await live.up(pool, { into: INTO });
+    world = await live.up(pool, { into: INTO, sport: SPORT });
     // The way in, as riley: a game you don't play opens its sheet from its bug (one you play opens its season's page).
     const rb = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers: world.headers });
     {
@@ -92,7 +97,7 @@ const check = (ok, what, detail = "") => {
     const near = [world.stateAt(at - 60_000), world.stateAt(at + 60_000)].map((s) => [world.away.id, world.home.id].map((id) => String(s.score[id] ?? 0)).join("-"));
     check(shown.join("-") === expect.join("-") || near.includes(shown.join("-")), `top: the score is the replay's (${shown.join("-")}, expected ${expect.join("-")})`);
     const where = (await p.locator("[data-sport-where]").textContent()) ?? "";
-    check(/^(Q\d|OT|Halftime)/.test(where.trim()), `top: where the game is (${where.trim()})`);
+    check((SPORT === "mlb" ? /^(Top|Bot) \d+/ : /^(Q\d|OT|Halftime)/).test(where.trim()), `top: where the game is (${where.trim()})`);
     const pins = await p.locator("[data-sport-bar] [data-pin]").count();
     const scoredSoFar = (() => {
       let n = 0;
@@ -131,10 +136,70 @@ const check = (ok, what, detail = "") => {
     await shot("room");
     await p.keyboard.press("Escape");
     await p.waitForTimeout(400);
+    // Slice 2: alex's stream is behind live. Set where you are from the screen, never the score; Skip to live comes back.
+    await p.locator("[data-sport-sync]").click();
+    await p.locator("[data-sport-sync-sheet]").waitFor({ timeout: 10000 });
+    if (SPORT === "mlb") {
+      const halves = p.locator("[data-sport-half]");
+      const pickHalf = (await halves.count()) > 1 ? halves.nth(1) : halves.first();
+      const which = (await pickHalf.getAttribute("data-sport-half")) ?? "";
+      await pickHalf.click();
+      const waiting = await p.locator('[data-sport-first-pitch="waiting"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
+      check(waiting, `sync: picking ${which} holds the game for its first pitch, a tap at the thumb`);
+      await p.waitForTimeout(600);
+      await shot("sync-first-pitch");
+      await p.locator('[data-sport-first-pitch="waiting"]').click();
+      await p.waitForTimeout(700);
+      const [half, inning] = which.split("-");
+      const at = ((await p.locator("[data-sport-where]").textContent()) ?? "").trim();
+      check(at === `${half === "top" ? "Top" : "Bot"} ${inning}`, `sync: at its first pitch the game is at ${which} (${at})`);
+    } else {
+      await p.locator('[data-sport-period="1"]').click();
+      await p.locator("[data-sport-clock-input]").fill("9:00");
+      await shot("sync-clock");
+      await p.locator("[data-sport-clock-set]").click();
+      await p.waitForTimeout(700);
+      const at = ((await p.locator("[data-sport-where]").textContent()) ?? "").trim();
+      check(/^Q1 (9|10|11|12|13|14|15):\d\d$/.test(at), `sync: typing Q1 9:00 puts the game there (${at})`);
+    }
+    check((await p.locator('[data-sport-clock="synced"]').count()) === 1, "sync: on your own clock");
+    check((await p.locator("[data-sport-waiting]").count()) === 1, "sync: what's still to reach you waits, said once");
+    check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
+    const behindScore = await p.locator("[data-sport-score]").allTextContents();
+    check(behindScore.every((x, i) => Number(x) <= Number(shown[i])), `sync: the score at your moment is never ahead of live (${behindScore.join("-")}, live ${shown.join("-")})`);
+    await wide("synced");
+    await shot("synced");
+    await p.locator("[data-sport-skip]").click();
+    await p.waitForTimeout(500);
+    check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: Skip to live is live again");
     await p.locator("[data-sport-live-top] button[aria-label='Close']").click();
     await p.waitForTimeout(600);
     check((await p.locator("[data-sport-live-top]").count()) === 0 && !/page=live/.test(p.url()), "back: Close closes the view");
     check(b.errors.length === 0, `no page errors${b.errors.length ? `: ${b.errors.slice(0, 3).join(" | ")}` : ""}`);
+
+    // Watching it as if live (riley): nothing of the game shows until a way in is chosen; From the start runs your own clock.
+    const later = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers: world.headers });
+    try {
+      const q = later.page;
+      const rec = await q.request.post(`${BASE}/api/sports/recordings`, { data: { game: world.event, league: world.league, on: true }, headers: { origin: BASE, ...world.headers } });
+      check(rec.ok(), `as if live: riley watches it as if live (${rec.status()})`);
+      await q.goto(`${BASE}/league/${world.league}/scores?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
+      const asked = await q.locator("[data-sport-start]").waitFor({ timeout: 30000 }).then(() => true, () => false);
+      const blank = (await q.locator("[data-sport-score]").allTextContents()).every((t) => t.trim() === "–");
+      check(asked && blank, "as if live: it asks how you're watching first, no score shown");
+      check((await q.locator("[data-sport-feed], [data-sport-cards]").count()) === 0, "as if live: no plays and no tables before you choose");
+      await q.waitForTimeout(900);
+      await q.screenshot({ path: path.join(OUT, "as-if-live.png") });
+      await q.locator('[data-sport-way="start"]').click();
+      await q.waitForTimeout(800);
+      check((await q.locator('[data-sport-clock="synced"]').count()) === 1, "as if live: From the start runs your own clock");
+      const atStart = (await q.locator("[data-sport-score]").allTextContents()).join("-");
+      check(atStart === "0-0", `as if live: from the start it's 0-0 (${atStart})`);
+      await q.screenshot({ path: path.join(OUT, "from-the-start.png") });
+      check(later.errors.length === 0, `as if live: no page errors${later.errors.length ? `: ${later.errors.slice(0, 3).join(" | ")}` : ""}`);
+    } finally {
+      await later.close();
+    }
   } finally {
     await b?.close().catch(() => {});
     if (!args.includes("--keep")) await live.down(pool, world);
