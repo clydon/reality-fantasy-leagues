@@ -234,7 +234,7 @@ function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame
  * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
  * top line opening the game's sheet. The couch's calls are one read a league (docs/PLAN-sports-polish.md step 0).
  */
-export function useGameCards(league: string): (g: WeekGame) => ReactNode {
+export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: boolean }) => ReactNode {
   const now = useNow();
   const { teams, solo, meId } = useTableTeams(league);
   const homeData = useHome().data;
@@ -257,7 +257,8 @@ export function useGameCards(league: string): (g: WeekGame) => ReactNode {
     }
     return couchId ? (side: string | null) => callOn({ event: g.id, team: g.sides[1].id, side }) : null;
   };
-  const cardOf = (g: WeekGame) => (
+  // `inSheet`: drawn at the top of its own sheet, so no line to open it.
+  const cardOf = (g: WeekGame, o: { inSheet?: boolean } = {}) => (
     <GameCard
       key={g.id}
       g={g}
@@ -266,7 +267,7 @@ export function useGameCards(league: string): (g: WeekGame) => ReactNode {
       call={callOf(g)}
       fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]}
       onCall={onCallOf(g)}
-      onOpen={() => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
+      onOpen={o.inSheet ? undefined : () => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
       solo={solo}
     />
   );
@@ -322,7 +323,7 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
         ) : !yours.length ? (
           <p className="text-[14px] text-muted-foreground">{lnow && !lnow.on ? "The off-season: no games this week." : league.startsWith("football/") ? "A bye this week." : "No games this week."}</p>
         ) : (
-          <div className="flex flex-col gap-2">{yours.map(card)}</div>
+          <div className="flex flex-col gap-2">{yours.map((g) => card(g))}</div>
         )}
       </section>
       {!solo && couchId && (
@@ -331,7 +332,7 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
       {couchCards.length > 0 && (
         <section data-couch-teams={couchCards.length} className="mt-2">
           <SportsLabel>The couch&rsquo;s teams</SportsLabel>
-          <div className="flex flex-col gap-2">{shownCouch.map(card)}</div>
+          <div className="flex flex-col gap-2">{shownCouch.map((g) => card(g))}</div>
           {couchCards.length > shownCouch.length && (
             <button type="button" data-couch-more onClick={() => setAllCouch(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold">
               {couchCards.length - shownCouch.length} more of the couch&rsquo;s games <ChevronRight className="size-4" aria-hidden />

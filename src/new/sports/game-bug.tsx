@@ -12,6 +12,18 @@ import { eastDay } from "@/lib/sports/team-season";
 
 type Game = TeamSchedule["games"][number];
 
+/** A team's game as the league's week game (the game card's): its clock, network and line from the league's week read when it's
+ *  there, else made from the team's schedule. */
+export function useWeekGame(g: Game, s: TeamSchedule): WeekGame {
+  const day = g.at ? eastDay(g.at) : null;
+  const week = useLeagueWeek(s.league, day, day, !!day);
+  const fromWeek = week.games.find((x) => x.id === g.id) ?? null;
+  if (fromWeek) return fromWeek;
+  const us = { id: s.team.id, name: s.team.name, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null, home: g.home !== false, score: g.score ? String(g.score[0]) : null, winner: g.result === "W", record: null };
+  const them = { id: g.opponent?.id ?? "", name: g.opponent?.name ?? "To be decided", short: g.opponent?.short ?? "To be decided", abbreviation: g.opponent?.abbreviation ?? null, color: g.opponent?.color ?? null, home: g.home === false, score: g.score ? String(g.score[1]) : null, winner: g.result === "L", record: null };
+  return { id: g.id, league: s.league, leagueName: s.leagueName ?? s.league, at: g.at, state: g.state, final: g.final, called: g.calledOff ? "postponed" : null, note: g.note, sides: g.home === false ? [us, them] : [them, us], network: null, line: null, clock: null, ...(g.tbd ? { tbd: true } : {}) };
+}
+
 /** A team's game as the shared scorebug (wide): its clock, network and line from the league's week read when it's there. */
 export function GameBug({ g, s, now, onAsk, onOpened, back }: { g: Game; s: TeamSchedule; now: number; onAsk: (g: WeekGame) => void; onOpened?: () => void; back?: SportsView }) {
   const home = useHome().data;

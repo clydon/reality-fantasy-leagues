@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { ChevronRight, MessageCircle } from "lucide-react";
-import { useCouchGames, useCouchTeams, useGameSeasons, useHome, useLaps, useRoomCounts, useSportRail, type JoinGame, type TeamSchedule, type WeekGame } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSportRail, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { joinable, JoinGameSheet } from "../couch/join-game";
-import { GameBug } from "./game-bug";
+import { useWeekGame } from "./game-bug";
+import { useGameCards } from "../screens/league-page";
 import { OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
-import { AskSheet } from "./scorebug";
 import { useOpenSportLive } from "./live-view";
 import { clockOf, dayOf, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
@@ -61,15 +61,15 @@ export const versus = (g: Pick<Game, "home" | "opponent">) => `${g.home === fals
 export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule; onStart: (when: StartWhen) => void; onStarted?: () => void; onSlate?: () => void }) {
   const row = asRow(g);
   const now = useNow();
+  const wg = useWeekGame(g, s);
+  const card = useGameCards(s.league);
   const sc = useGameScore(row);
   const { couch } = useStartSport();
   const home = useHome().data;
   const meId = home?.user.id ?? "";
   const nav = useNav();
-  const [asking, setAsking] = useState<WeekGame | null>(null);
   const [joining, setJoining] = useState<JoinGame | null>(null);
   const openLive = useOpenSportLive();
-  const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
   const seasons = useGameSeasons(s.league, g.id).data?.seasons ?? [];
   const rail = (useSportRail(s.league, 1).data?.games ?? []).filter((t) => !t.why && t.id !== "bestBall").slice(0, 4);
@@ -84,17 +84,6 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
 
   const away = g.home === false ? s.team : g.opponent;
   const homeSide = g.home === false ? g.opponent : s.team;
-  // The couch line: whose team each side is, in names (faces ride on the bug; the name carries it: many have no photo).
-  const fansOf = (id: string | undefined) => (id ? (couchTeams.find((t) => t.league === s.league && t.id === id)?.followers ?? []) : []);
-  const sideWords = (t: typeof away) => {
-    if (!t) return "To be decided";
-    const f = fansOf(t.id);
-    const you = f.some((x) => x.id === meId);
-    const others = f.filter((x) => x.id !== meId).map((x) => x.name);
-    const theirs = others.length === 1 ? `${others[0]}'s` : others.length === 2 ? `${others[0]} and ${others[1]}'s` : others.length ? `${others[0]} and ${others.length - 1} others'` : "";
-    return you ? (theirs ? `Your and ${theirs} ${t.short}` : `Your ${t.short}`) : theirs ? `${theirs} ${t.short}` : t.short;
-  };
-  const couchLine = fansOf(away?.id).length || fansOf(homeSide?.id).length ? `${sideWords(away)} at ${sideWords(homeSide)}` : null;
 
   // The couch's games that cover this game: a season this game is in, inside the game's span, not over.
   const covering = couchGames.filter((c) => {
@@ -114,8 +103,6 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
   const mineSame = yours.find((c) => sameKind(c)) ?? null;
   const when = g.at ? `${dayOf(g.at)} ${clockOf(g.at)}` : "when its time is set";
   const lockWhen = `${chosenType?.id === "pickem" ? "Picks lock" : `${chosenType?.name ?? "It"} locks`} at kickoff, ${when}`;
-  // The day only: the bug says the time, the network and the line (said once).
-  const sub = !started && !called ? (g.at ? dayOf(g.at) : "Time to be set") : null;
 
   // Go bigger: the series this game is in (still to finish), the season of the couch's side (else home's), this week's games.
   const series = s.series.find((x) => x.state !== "past" && x.games.length >= 2 && x.games.includes(g.id)) ?? null;
@@ -123,13 +110,9 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
 
   return (
     <div data-game-sheet={g.id} data-game-view={g.id}>
-      {sub && <p className="-mt-1 mb-3 text-[14px] text-muted-foreground" data-game-when>{sub}</p>}
-      <GameBug g={g} s={s} now={now} onAsk={setAsking} />
-      {couchLine && (
-        <p data-couch-line className="mt-2 text-[14px] font-semibold">
-          {couchLine}
-        </p>
-      )}
+      {/* The game as its card, as on This week (docs/PLAN-sports-polish.md step 3): the call in a tap, each side's fans and callers,
+          the time, channel and line in its top line. No line of its own to open the sheet: this is the sheet. */}
+      <div data-game-card-sheet>{card(wg, { inSheet: true })}</div>
       {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch). */}
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
       {/* The live view (docs/PLAN-live-view.md slice 1): while it's on and its score is yours to see. Watching it later is slice 2. */}
@@ -215,7 +198,6 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
           <VictoryLaps laps={lapsHere} meId={meId} />
         </>
       )}
-      <AskSheet g={asking} onClose={() => setAsking(null)} />
       {couch && <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
     </div>
   );
