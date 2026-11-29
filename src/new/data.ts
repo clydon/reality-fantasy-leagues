@@ -2413,10 +2413,10 @@ export const sportsApi = {
   /** Make a team you follow your team in its league; answers what you follow. */
   myTeam: (league: string, team: string) => sendJson<YourFollows>("/api/sports/follow", "POST", { league, team, myTeam: true }),
   /** Add a team's games (or its season, or their meetings with `against`): made or found, and followed. */
-  add: (body: { league: string; team: string; games?: string[]; whole?: "season" | "meetings"; against?: string }) =>
+  add: (body: { league: string; team: string; games?: string[]; whole?: "season" | "meetings"; against?: string; follow?: boolean }) =>
     sendJson<{ seasonId: string; made: boolean; name: string; games: string[] }>("/api/sports/add", "POST", body),
   /** Add a league's slate. */
-  addSlate: (league: string, slate: { stage?: string; cadence?: string }) => sendJson<{ seasonId: string; name: string; episodes: number }>("/api/sports/add", "POST", { league, slate }),
+  addSlate: (league: string, slate: { stage?: string; cadence?: string }, follow = true) => sendJson<{ seasonId: string; name: string; episodes: number }>("/api/sports/add", "POST", { league, slate, follow }),
   /** Start one of the sport's standard games on a team's games, or on a sport's season that's here; Undo is wizardApi.undo. */
   start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean }) =>
     sendJson<SportStarted>(`/api/sports/start?couch=${couchId}`, "POST", body),

@@ -275,6 +275,8 @@ export async function startFromSpec(
         seat,
         opts.ownPace ? opts.from - 1 : null,
       ]);
+      // Playing it follows it (a sport's season is added unfollowed by Start a game: sports/find.ts addGames, follow: false).
+      await client.query("INSERT INTO show_follows (user_id, season_id) VALUES ($1, $2) ON CONFLICT (user_id, season_id) DO NOTHING", [user.id, seasonId]);
       refused(StateLogic.setGame(s, spec as never, { ctx }), 409);
       // The setup card's sentence, kept for the game page's title card (B1): what its maker read at Start.
       if (made && typeof made.about === "string" && made.about.trim() && made.unchanged === true) {

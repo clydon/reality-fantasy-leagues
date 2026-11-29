@@ -683,6 +683,8 @@ export async function startGame(
         seat,
         opts.ownPace ? opts.from - 1 : null,
       ]);
+      // Playing it follows it (a sport's season is added unfollowed by Start a game: sports/find.ts addGames, follow: false).
+      await client.query("INSERT INTO show_follows (user_id, season_id) VALUES ($1, $2) ON CONFLICT (user_id, season_id) DO NOTHING", [user.id, seasonId]);
       made = id;
       // The game, as a spec (docs/PLAN-start-a-game-gpt.md step A2): the made league's own (its type's preset, as makeLeague
       // set it up), then what Start a game decides, written once through the game's writer (RosterLogic.setGame: checked

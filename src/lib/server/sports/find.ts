@@ -366,7 +366,8 @@ export async function underCap(userId: string): Promise<void> {
 export async function addGames(
   userId: string | null,
   ask: AddAsk,
-  opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean; games?: SportsEvent[] } = {}
+  /** `follow: false`: made or found without following it (Start a game's: the game follows its season once it's started). */
+  opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean; games?: SportsEvent[]; follow?: boolean } = {}
 ): Promise<Added> {
   const s = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 80;
   if (!ask || typeof ask !== "object") throw new HttpError(400, "Say which team: { league, team }");
@@ -412,7 +413,7 @@ export async function addGames(
   const found = await pool.query("SELECT 1 FROM sports_matchups WHERE key = $1", [`${prefix}${key ?? matchupKey(p.id, ask.league, picked.map((g) => g.id))}`]);
   if (!found.rows.length && userId) await underCap(userId);
   const m = await matchupSeason(p, ask.league, picked, { name, key, pastLines: false, userId, providers: opts.providers, now: opts.now, prefix, cast: opts.cast, regularThrough });
-  if (userId) await setFollow(userId, m.seasonId, { following: true });
+  if (userId && opts.follow !== false) await setFollow(userId, m.seasonId, { following: true });
   return { seasonId: m.seasonId, made: m.made, name: m.name, games: m.games };
 }
 
@@ -439,7 +440,7 @@ export type AddedSlate = Pick<Slate, "seasonId" | "made" | "name" | "league" | "
  * words); 404 for a league the provider has no season for; 429 past the day's cap, counted with matchups (finding one is free);
  * 503 when the provider doesn't answer.
  */
-export async function addSlate(userId: string | null, ask: SlateAsk, opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean } = {}): Promise<AddedSlate> {
+export async function addSlate(userId: string | null, ask: SlateAsk, opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean; follow?: boolean } = {}): Promise<AddedSlate> {
   const slate = ask && typeof ask === "object" ? ask.slate : undefined;
   const league = ask && typeof ask === "object" ? leaguePath(ask.league) : null;
   if (!league || !slate || typeof slate !== "object" || Array.isArray(slate)) throw new HttpError(400, "Say which league: { league, slate: {} }");
@@ -466,7 +467,7 @@ export async function addSlate(userId: string | null, ask: SlateAsk, opts: { pro
     throw e;
   }
   if (!made) throw new HttpError(404, "No such league");
-  if (userId) await setFollow(userId, made.seasonId, { following: true });
+  if (userId && opts.follow !== false) await setFollow(userId, made.seasonId, { following: true });
   const { seasonId, name, stage, cadence, episodes, games, regularThrough } = made;
   return { seasonId, made: made.made, name, league: made.league, stage, cadence, episodes, games, regularThrough };
 }

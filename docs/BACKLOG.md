@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 293.**
+  item takes the next free number: **the next is 296.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -527,6 +527,22 @@ rewrite one that disagrees. Make a season's library by itself after its setup re
 desk's button. Then a sport's season. Done when a newly set-up season has a library without a tap. [M · wizard]
 
 ### Sports
+
+**293. The live view split's leftovers (sports-polish, 2026-11-29; .impeccable/mocks/live-split, live-view.tsx, live-strip.tsx).**
+(a) The NBA court and the NHL rink are checked headless only (tests/sports-spot.test.js): the live check's replayed worlds are
+the NFL's and MLB's, and the recorded games keep no shot coordinates (record-espn.js keeps them from now on). Look at both at
+390 on a real game, or extend sport-live-fixture.js to a basketball and a hockey world. (b) A couch message waits for your
+moment by when it was posted: one said by someone behind live reaches friends later than it could (a column for the poster's
+moment would place it exactly). (c) Not built, as the data can't say it safely: the NBA's bonus (which fouls count) and a power
+play's time left. (d) The split is fixed 60/40 (the user's open pick: 60/40 or 50/50, fixed or draggable). [S · sports]
+
+**294. Live calls (A15) behind the chat's game button.** The button is drawn, disabled, with "Coming soon"; when A15 (179) exists
+it opens a call at your moment. [design + engine · sports]
+
+**295. A follow made by Start a game before the fix (2026-11-29).** Start a game on a team's sheet followed the team's season
+as it opened, so backing out left a follow the couch was told about ("started watching Chargers, 2026 season"). Fixed (/api/sports/add's
+`follow: false`; starting the game follows it); follows already made that way stay until unfollowed. Ask before removing any in
+production. [S · data · ask first]
 
 **253. The scores strip's leftovers (A1, PLAN-sports-couch.md; the sports-couch lane, 2026-11-22).** (a) Games you play
 (`/api/sports/mine`) are your sports seasons' linked games from two days back to two weeks on: a slate Pick'em's later games show

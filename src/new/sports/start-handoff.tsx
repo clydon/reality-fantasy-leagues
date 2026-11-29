@@ -8,7 +8,7 @@ import { Sheet } from "../ui/sheet";
 import type { StartWhen } from "./team";
 
 // Start a game on a team, or on a league's season (docs/PLAN-start-a-game-redo.md B1): the team's games (or the league's slate) are
-// added as a season (/api/sports/add: made or found, shared, followed), then Start a game opens on that season, the same gallery and
+// added as a season (/api/sports/add: made or found and shared; followed once a game starts on it), then Start a game opens on that season, the same gallery and
 // screens as a show's (the user, 2026-11-18: "the sport create a game should at least feel and navigate just like the show"). What
 // was picked on the team's sheet says what's added and how long the game starts out: the next game (the rest of the season added, the
 // game set to just the next one), their season (every game that can run it opening on it), a rival's meetings, or a run of games.
@@ -29,13 +29,13 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
     let gone = false;
     const add =
       target.kind === "slate"
-        ? sportsApi.addSlate(target.league, {})
+        ? sportsApi.addSlate(target.league, {}, false)
         : sportsApi.add(
             target.when.kind === "meetings"
-              ? { league: target.league, team: target.team, whole: "meetings", against: target.when.against }
+              ? { league: target.league, team: target.team, whole: "meetings", against: target.when.against, follow: false }
               : target.when.kind === "games"
-                ? { league: target.league, team: target.team, games: target.when.games }
-                : { league: target.league, team: target.team, whole: "season" }
+                ? { league: target.league, team: target.team, games: target.when.games, follow: false }
+                : { league: target.league, team: target.team, whole: "season", follow: false }
           );
     add.then(
       (r) => {
