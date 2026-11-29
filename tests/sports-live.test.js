@@ -118,6 +118,9 @@ test("the marker from what a screen shows: a typed game clock names the last pla
   assert.ok(secs(last.clock) >= 3 * 60 + 47, "reached, never past");
   const next = nfl[nfl.indexOf(last) + 1];
   assert.ok(next.period !== 2 || secs(next.clock) < 3 * 60 + 47 || L.playMoment(next) === at, "the play after is past the screen");
+  // Between two plays, as far as the clock typed is between theirs (the user, 2026-11-29): the screen's clock reads back as typed.
+  const between = L.clockAtMoment(nfl, at);
+  assert.ok(between != null && Math.abs(between - (3 * 60 + 47)) <= 1, `reads back 3:47 (${between})`);
   // Before the period's first play: its start (the last play before it); a clock no play shows: null; nonsense: null.
   assert.equal(L.momentAtClock(nfl, 2, "15:00"), L.playMoment(nfl[nfl.findIndex((p) => p.period === 2) - 1]));
   assert.equal(L.momentAtClock(nfl, 9, "1:00"), null);

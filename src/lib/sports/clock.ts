@@ -113,6 +113,36 @@ export function playAt<P extends Pick<Play, "at">>(plays: P[], at: Moment): P | 
    it's just a syncing tool"; docs/design-round/decisions.md). Each names a play; the clock runs on from its moment in real time,
    so the plays after it come at the gaps they had, whatever the game clock does between them (setTo). ---- */
 
+/** How far a clock typed between two plays is kept short of the later one: the game clock doesn't run evenly between plays. */
+export const SAFETY_MS = 5000;
+
+/**
+ * The game clock on someone's screen at their moment: between the last play reached and the next, as far as the moment is
+ * between them (momentAtClock's inverse: the span ends SAFETY_MS short of the next), reaching the next play's clock then. Seconds, or
+ * null when it can't say (no clock, past the period's last play, live).
+ */
+export function clockAtMoment(plays: Pick<Play, "at" | "period" | "clock">[], at: Moment): number | null {
+  if (!Number.isFinite(at)) return null;
+  let last: Pick<Play, "at" | "period" | "clock"> | null = null;
+  let next: Pick<Play, "at" | "period" | "clock"> | null = null;
+  for (const p of plays) {
+    const t = playMoment(p);
+    if (t == null) continue;
+    if (t <= at) last = p;
+    else {
+      next = p;
+      break;
+    }
+  }
+  const c1 = clockSeconds(last?.clock);
+  if (!last || c1 == null) return null;
+  const c2 = next && next.period === last.period ? clockSeconds(next.clock) : null;
+  const [t1, t2] = [playMoment(last)!, next ? playMoment(next) : null];
+  if (c2 == null || t2 == null || t2 - SAFETY_MS <= t1) return c1;
+  const f = Math.max(0, Math.min(1, (at - t1) / (t2 - SAFETY_MS - t1)));
+  return Math.round(c1 + f * (c2 - c1));
+}
+
 /** "12:22" as seconds, and a last minute as ESPN writes it ("41.3", basketball): null for anything else. */
 function clockSeconds(clock: string | null | undefined): number | null {
   const t = String(clock ?? "").trim();
@@ -133,12 +163,23 @@ export function momentAtClock(plays: Pick<Play, "at" | "period" | "clock">[], pe
   if (want == null) return null;
   const inPeriod = plays.filter((p) => p.period === period && clockSeconds(p.clock) != null);
   if (!inPeriod.length) return null;
-  let found: Pick<Play, "at"> | null = null;
+  let found: Pick<Play, "at" | "clock"> | null = null;
+  let next: Pick<Play, "at" | "clock"> | null = null;
   for (const p of inPeriod) {
     const s = clockSeconds(p.clock)!;
     if (countsDown ? s >= want : s <= want) found = p;
+    else if (found && !next) next = p;
   }
-  if (found) return playMoment(found);
+  if (found) {
+    // Between it and the next play (the user, 2026-11-29: "I set time to 6:30 but the game clock says otherwise"): as far between
+    // their moments as the clock typed is between their clocks, the span ending SAFETY_MS short of the next, so it never comes early.
+    const t1 = playMoment(found);
+    const t2 = next ? playMoment(next) : null;
+    const [c1, c2] = [clockSeconds(found.clock)!, next ? clockSeconds(next.clock) : null];
+    if (t1 == null || t2 == null || c2 == null || c1 === c2 || t2 - SAFETY_MS <= t1) return t1;
+    const f = Math.max(0, Math.min(1, (c1 - want) / (c1 - c2)));
+    return t1 + f * (t2 - SAFETY_MS - t1);
+  }
   const first = plays.indexOf(inPeriod[0]);
   const before = first > 0 ? playMoment(plays[first - 1]) : null;
   return before ?? playMoment(inPeriod[0]);

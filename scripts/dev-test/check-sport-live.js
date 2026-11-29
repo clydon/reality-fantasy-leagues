@@ -239,7 +239,7 @@ const check = (ok, what, detail = "") => {
       await p.locator("[data-sport-clock-set]").click();
       await p.waitForTimeout(700);
       const at = ((await p.locator("[data-sport-where]").textContent()) ?? "").trim();
-      check(/^Q1 (9|10|11|12|13|14|15):\d\d$/.test(at), `sync: typing Q1 9:00 puts the game there (${at})`);
+      check(/^Q1 (9:0\d|8:5\d)$/.test(at), `sync: typing Q1 9:00 puts the game there, the header on your screen's clock (${at})`);
     }
     check((await p.locator('[data-sport-clock="synced"]').count()) === 1, "sync: on your own clock");
     // Behind, the chat's comments are from your moment, not live's: those said while live go out of sight, and new ones arrive

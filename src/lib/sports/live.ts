@@ -75,6 +75,8 @@ export abstract class Poller {
   /** When the last answer was taken, and when the last ask went out (this poller's `now`). */
   asOf: number | null = null;
   askedAt: number | null = null;
+  /** When the next ask is due (the live view's refresh ring), set before the page hears of an answer; null when none is. */
+  nextAt: number | null = null;
   /** Asks made, and failed in a row (the backoff's). */
   asks = 0;
   failures = 0;
@@ -149,6 +151,9 @@ export abstract class Poller {
       this.failures++;
       this.lastError = (e as Error).message;
     }
+    // When the next ask is, known before the page hears of this one (cycle keeps to it).
+    const wait = this.nextDelay();
+    this.nextAt = wait == null ? null : this.now() + wait;
     // The page's callback: its error is the page's, and never stops the asking.
     try {
       this.notify();
@@ -206,9 +211,8 @@ export abstract class Poller {
     void this.poll()
       .catch(() => false)
       .then(() => {
-        const next = this.nextDelay();
-        if (next == null) this.running = false;
-        else this.schedule(next);
+        if (this.nextAt == null) this.running = false;
+        else this.schedule(this.nextAt - this.now());
       });
   }
 }

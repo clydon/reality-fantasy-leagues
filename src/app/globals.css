@@ -510,6 +510,15 @@
 .chat-pop {
   animation: chat-pop 0.2s ease-out both;
 }
+/* The sports live view's refresh ring (live-view.tsx RefreshDot): fills over the wait for the game's next answer; its
+   duration is set inline. Under reduced motion the ring isn't drawn. */
+@keyframes refresh-fill {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.refresh-fill {
+  animation: refresh-fill linear both;
+}
 /* A tab bar "!" that turns up while you're looking (mobile-nav.tsx): grows in without overshoot, since
    a bounce isn't this brand. Not on first paint, not when it clears. */
 @keyframes badge-in {

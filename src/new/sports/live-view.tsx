@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
-import { behind, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
+import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { LiveGame } from "@/lib/sports/live";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
@@ -181,6 +181,14 @@ function gameTimeAt(league: string, plays: Play[], at: number): string | null {
   return best ? whenOf(league, best) : null;
 }
 
+/** The clock on your screen at your moment ("Q3 6:30"): clock.ts clockAtMoment, in the last play's period. */
+function screenClock(league: string, plays: Play[], last: Play, at: number): string | null {
+  const s = clockAtMoment(plays, at);
+  if (s == null) return null;
+  const { short } = periodOf(league, last.period, false, null);
+  return `${short} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
 /** Where a play happened, as a scorebug says it: "Q2 4:52", "Top 3rd". */
 function whenOf(league: string, p: Play): string {
   if (p.half) return `${p.half === "top" ? "Top" : "Bot"} ${p.period}`;
@@ -283,6 +291,8 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const atEnd = (game.final || game.status === "post") && !!clock && left <= 0;
   const behindMs = clock ? (behind(clock, now) ?? 0) : 0;
   const sit = clock?.mode === "live" ? game.situation : null;
+  // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
+  const here = !last ? null : clock?.mode === "synced" && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : whenOf(league, last);
   const where = !clock
     ? "Your clock"
     : atEnd
@@ -293,9 +303,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
           : "Starts soon"
         : sit?.half
           ? "Halftime"
-          : last
-            ? whenOf(league, last)
-            : "Starting";
+          : (here ?? "Starting");
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
@@ -388,8 +396,8 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         <div className="min-w-0 text-right">
           <b data-sport-where className="type-caption block whitespace-nowrap text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && <i className="size-2 flex-none rounded-full bg-live" aria-hidden />}
-            {clock?.mode === "synced" && <i className={`size-2 flex-none rounded-full ${clock.running ? "bg-good" : "bg-muted-foreground"}`} aria-hidden />}
+            {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "synced" && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
             {stateWord}
           </small>
         </div>
@@ -516,7 +524,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
           scored={scores.length}
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
-          where={started && last ? whenOf(league, last) : null}
+          where={started ? here : null}
           above={
             pitch && (
               <button
@@ -571,6 +579,26 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         onPause={clock?.mode === "synced" ? () => setClock(clock.running ? pause(clock, Date.now()) : resume(clock, Date.now())) : null}
       />
     </Layer>
+  );
+}
+
+/**
+ * The header's dot, ringed by the wait for the game's next answer from ESPN (the user, 2026-11-29: "a subtle animation or bar that
+ * fills that'll tell us when the next refresh is"): the ring fills until the next ask, about every 15 s, and the dot pops as an
+ * answer lands. No ring once there's nothing more to ask; under reduced motion, the dot alone.
+ */
+function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string; askedAt: number | null; nextAt: number | null }) {
+  const wait = askedAt != null && nextAt != null ? Math.max(0, nextAt - askedAt) : null;
+  return (
+    <span aria-hidden data-sport-refresh={wait != null ? Math.round(wait / 1000) : undefined} className={`relative grid size-3.5 flex-none place-items-center ${ring}`}>
+      {wait != null && (
+        <svg key={`ring:${askedAt}`} viewBox="0 0 14 14" className="absolute inset-0 -rotate-90 motion-reduce:hidden">
+          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" className="stroke-current opacity-20" />
+          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" className="refresh-fill stroke-current" style={{ animationDuration: `${wait}ms` }} />
+        </svg>
+      )}
+      <i key={`dot:${askedAt ?? 0}`} className={`size-2 rounded-full ${dot} motion-safe:animate-[chat-pop_.3s_ease-out]`} />
+    </span>
   );
 }
 
@@ -1017,6 +1045,25 @@ function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: string;
   );
 }
 
+/** A Reddit comment's words, its GIFs drawn (Reddit writes them "![gif](giphy|ID)"; the user, 2026-11-29: the code showed as text)
+ *  and its other embeds (emotes, pictures by Reddit's own ids) left out. `text` masks swearing as you've chosen. */
+function RedditBody({ body, text }: { body: string; text: (t: string) => string }) {
+  const parts = body.split(/(!\[[^\]]*\]\([^)]*\))/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const embed = /^!\[[^\]]*\]\(([^)]*)\)$/.exec(part);
+        if (!embed) return part ? <span key={i}>{text(part)}</span> : null;
+        const giphy = /^giphy\|([A-Za-z0-9]+)/.exec(embed[1]);
+        return giphy ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Giphy's own GIF, as the comment had it
+          <img key={i} src={`https://i.giphy.com/media/${giphy[1]}/giphy.gif`} alt="GIF" loading="lazy" className="mt-1 block max-h-32 max-w-[70%] rounded-[6px]" />
+        ) : null;
+      })}
+    </>
+  );
+}
+
 type ChatItem =
   | { kind: "couch"; id: string; at: number; name: string; userId: string | null; text: string; mine: boolean; fresh: boolean }
   | { kind: "reddit"; id: string; at: number; c: RedditComment; fresh: boolean };
@@ -1159,7 +1206,7 @@ function LiveChat(p: {
                     <a href={it.c.url} target="_blank" rel="noopener noreferrer" aria-label={`r/${it.c.sub}, on Reddit`} className="mr-1.5 inline-block rounded-[3px] bg-[#ff4500] px-1.5 py-px align-[1px] text-[10.5px] font-extrabold text-white">
                       r/{it.c.sub}
                     </a>
-                    {text(it.c.body)}
+                    <RedditBody body={it.c.body} text={text} />
                   </span>
                 </li>
               );
