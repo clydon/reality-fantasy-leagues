@@ -78,7 +78,9 @@ Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real ren
   team, a team's schedule, Start a game on from a card's sheet); its API half passes whole. Two of its browser checks fail for reasons
   older than this plan: "no page errors" catches its own refused league-art request (a 400 it sends on purpose), and "Settings: Sports
   scores too, on" looks for a `data-setting` attribute the settings overhaul renamed. For whoever owns those.
-- Migration 0459 needs the push's rehearsal (the deploy routine) like 0457 and 0458.
+- ~~Migration 0459 needs the push's rehearsal~~: 0457-0463 rehearsed 2026-11-29 on a fresh copy of production (Neon branch
+  rehearse-casual-2026-11-29): all applied, [check] all good, rulebooks backfilled, game-specs PASS, the rulebooks FAIL baseline
+  unchanged (15 lines). The rollback snapshot (pre-) is taken at the push.
 
 - Slice 4's ladder is the lengths Start a game already takes (one game, a run of games, the league's slate, the team's season):
   backend 3.4's ladder as data, 3.3's rest of a week begun, a month and the playoffs on the screen are still to build; until then
