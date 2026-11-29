@@ -133,8 +133,21 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
     list.push({ id: "ztbad", at: b.first + into * MIN - 120_000, score: -8, body: "ZT buried: this one's downvoted" });
     list.push({ id: "ztdel", at: b.first + into * MIN - 100_000, score: 30, body: "[deleted]" });
     list.push({ id: "ztswear", at: b.first + into * MIN - 90_000, score: 99, body: "ZT what the fuck was that call" });
+    // The other side's game thread too (both teams' threads, the room's side switches): its own fans, every 45 s.
+    const sub2 = jiti("../../src/lib/sports/subreddits.ts").subredditOf(LEAGUE, teams[1].abbreviation);
+    const tid2 = "ztthread2";
+    const list2 = [];
+    for (let t = b.first + 15_000, k = 0; t < b.last; t += 45_000, k++) list2.push({ id: `ztg${k}`, at: t, score: (k % 5) + 2, body: `ZT away ${k}: let's go ${teams[1].short}` });
     // At most 50 a read (Reddit's 500, smaller), so keeping the thread whole takes its "more" pieces.
-    rd = await fakeReddit.start({ maxLimit: 50, threads: [{ sub, id: tid, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN }], comments: { [tid]: list }, upTo: () => r.at() });
+    rd = await fakeReddit.start({
+      maxLimit: 50,
+      threads: [
+        { sub, id: tid, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN },
+        ...(sub2 && sub2 !== sub ? [{ sub: sub2, id: tid2, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 9 * MIN }] : []),
+      ],
+      comments: { [tid]: list, [tid2]: list2 },
+      upTo: () => r.at(),
+    });
     headers["x-gys-reddit"] = rd.url;
   }
   return {

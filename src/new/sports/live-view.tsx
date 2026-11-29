@@ -244,6 +244,10 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
   const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
   const [said, setSaid] = useState<RedditComment[]>([]);
+  // Whose threads you're reading (the room's side switches): the line and the room leave a hidden side out.
+  const [hiddenSides, toggleSide] = useRedditSides(event);
+  const threadSubs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
+  const sidePool = (reddit?.comments ?? []).filter((c) => !hiddenSides.includes(c.sub));
   if (!game) {
     return (
       <Layer label="Live">
@@ -497,7 +501,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         )}
         {clock && reddit && (
           <RedditLine
-            pool={reddit.comments}
+            pool={sidePool}
             threads={reddit.threads.map((t) => t.sub)}
             subs={reddit.subs}
             live={clock.mode === "live"}
@@ -527,7 +531,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         </button>
       </div>
       {(couch || said.length > 0) && (
-        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said} />
+        <RoomSheet open={room} onOpenChange={setRoom} league={league} couchId={couch?.id ?? null} event={event} eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null} name={name} reddit={said.filter((c) => !hiddenSides.includes(c.sub))} sides={{ subs: threadSubs, hidden: hiddenSides, toggle: (s) => toggleSide(s, threadSubs) }} />
       )}
       <SyncSheet
         open={sync}
@@ -703,6 +707,55 @@ export function useRedditText(): (t: string) => string {
 }
 
 /** The room's Reddit layer's switch for swearing: hidden (the default) or shown as written; saved to your account. */
+// Which teams' game threads you're hiding in a game (the user, 2026-11-29: both teams' threads, a switch a side beside swearing's).
+// Kept for the visit, per game: hiding one side's thread is about this matchup, not the team for good.
+const hiddenSides = new Map<string, string[]>();
+const sideListeners = new Set<() => void>();
+const NONE: string[] = [];
+export function useRedditSides(event: string): [string[], (sub: string, all: string[]) => void] {
+  const hidden = useSyncExternalStore(
+    (l) => {
+      sideListeners.add(l);
+      return () => sideListeners.delete(l);
+    },
+    () => hiddenSides.get(event) ?? NONE,
+    () => NONE
+  );
+  const toggle = (sub: string, all: string[]) => {
+    const was = hiddenSides.get(event) ?? NONE;
+    const next = was.includes(sub) ? was.filter((x) => x !== sub) : [...was, sub];
+    // Never every side hidden: the last one shown stays on (hide the line from the room's layer instead).
+    if (all.every((x) => next.includes(x))) return;
+    hiddenSides.set(event, next);
+    sideListeners.forEach((l) => l());
+  };
+  return [hidden, toggle];
+}
+
+/** The room's Reddit layer's side switches: one chip a thread (r/eagles, r/nyjets), on while its comments show. Only with two. */
+export function SideSwitch({ subs, hidden, onToggle }: { subs: string[]; hidden: string[]; onToggle: (sub: string) => void }) {
+  if (subs.length < 2) return null;
+  return (
+    <span role="group" aria-label="Whose thread" className="flex flex-wrap items-center gap-1.5">
+      {subs.map((s) => {
+        const on = !hidden.includes(s);
+        return (
+          <button
+            key={s}
+            type="button"
+            data-reddit-side={s}
+            aria-pressed={on}
+            onClick={() => onToggle(s)}
+            className={`nd-press h-9 rounded-full px-3 text-[13px] font-semibold ${on ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
+          >
+            r/{s}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
 export function SwearSwitch() {
   const p = useProfile().data;
   const after = useAfterProfile();
@@ -906,7 +959,7 @@ const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** The couch's room for this game, as a sheet over the live view (Round 2n: the game stays in sight); what's said goes to its thread. */
-function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[] }) {
+function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, reddit, sides }: { open: boolean; onOpenChange: (o: boolean) => void; league: string; couchId: string | null; event: string; eventAt: string | null; name: string; reddit: RedditComment[]; sides?: { subs: string[]; hidden: string[]; toggle: (sub: string) => void } }) {
   const room = useLeagueRoom(league, open ? couchId : null).data;
   const act = useRoomActions(league, couchId);
   // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it to you (never past your moment).
@@ -945,7 +998,12 @@ function RoomSheet({ open, onOpenChange, league, couchId, event, eventAt, name, 
             ))}
           </div>
         )}
-        {layer === "reddit" && <SwearSwitch />}
+        {layer === "reddit" && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {sides && <SideSwitch subs={sides.subs} hidden={sides.hidden} onToggle={sides.toggle} />}
+            <SwearSwitch />
+          </div>
+        )}
         {layer === "reddit" ? (
           <ol data-room-reddit className="flex flex-col gap-3">
             {[...reddit].reverse().map((c) => (

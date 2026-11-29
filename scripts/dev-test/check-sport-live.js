@@ -134,6 +134,24 @@ const check = (ok, what, detail = "") => {
     const redditSaid = await p.locator("[data-room-reddit] li").allTextContents();
     check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `reddit: the room's layer, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
     await shot("room-reddit");
+    // Both teams' threads (the user, 2026-11-29): a switch a side beside swearing's; hiding one leaves only the other's comments.
+    const sides = await p.locator("[data-reddit-side]").evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-side")));
+    check(sides.length === 2, `reddit: both teams' threads, a switch each (${sides.join(", ")})`);
+    if (sides.length === 2) {
+      await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
+      await p.waitForTimeout(600);
+      const left = await p.locator("[data-room-reddit] li").allTextContents();
+      check(left.every((t) => !t.includes(`r/${sides[1]}`)), `reddit: hiding r/${sides[1]} takes its comments out of the room (${left.length} left)`);
+      await shot("room-reddit-side");
+      // The line then brings only the side still shown.
+      await p.keyboard.press("Escape");
+      const other = await p.locator("[data-reddit-line]").getByText(`r/${sides[0]}`).first().waitFor({ timeout: 30000 }).then(() => true, () => false);
+      const hiddenOnLine = await p.locator("[data-reddit-line]").getByText(`r/${sides[1]}`).count();
+      check(other && hiddenOnLine === 0, `reddit: the line then brings r/${sides[0]}'s, none of r/${sides[1]}'s`);
+      await p.locator("[data-reddit-line] button").first().click();
+      await p.locator('[data-room-layer="reddit"]').click({ timeout: 10000 }).catch(() => {});
+      await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
+    }
     // Swearing (migration 0463): Show it shows the comment as written; Hide it masks it again (alex left as before).
     if (redditSaid.some((t) => /f•••/.test(t))) {
       await p.locator('[data-reddit-swearing="hidden"]').click();
