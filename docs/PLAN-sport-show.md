@@ -31,6 +31,10 @@ Done: slice 3b (2026-11-29). No team pages: `paths.team` is the league's Schedul
 team back, Follow, the team's head, the season, its schedule); the old team route redirects there; This week's Every team rows open
 it. A daily sport's team opens on its month, Sunday to Saturday, each series a band in the opponent's colour, the month's list under
 the calendar. Checked in check-sport-week.js (a ZT baseball league with a three-game series; 23 checks in all).
+Done: slice 4, its screens (2026-11-29). A game's sheet (team.tsx GameView): Start a game on, shortest first (This game, The series,
+the week's or day's games, the team's season last), each into Start a game with the length filled; its type tiles and one-tap
+start went (a call is the card's pill). The series sheet (sheets.tsx SeriesSheet, SportsView "series"): its games, each with its
+day, and Start a game on this series; opened from a series row in the team's month list. Checked in check-sport-week.js (28).
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
    record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on
@@ -59,6 +63,12 @@ the calendar. Checked in check-sport-week.js (a ZT baseball league with a three-
    Schedule (NFL by week, MLB's calendar with a series), the sheets; before and after. Published as an Artifact; then pause.
 
 ## Noticed, not fixed
+
+- Slice 4's ladder is the lengths Start a game already takes (one game, a run of games, the league's slate, the team's season):
+  backend 3.4's ladder as data, 3.3's rest of a week begun, a month and the playoffs on the screen are still to build; until then
+  The week's games starts on the slate's next week to begin (BACKLOG 266's mismatch).
+- A series band isn't tappable itself (4 px); the row in the month's list under it opens the series sheet.
+- The game's sheet still leads with the scorebug, not the card drawn large.
 
 - A team's schedule shows two Follow buttons (the league's on its bar, the team's on the pane): the story should judge it.
 - Football's team schedule is grouped by month with its byes, not labelled by week as the spec draws it (steelers.com's list).

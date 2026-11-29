@@ -14,7 +14,10 @@
 //             Eagles' games; a card's top line opens the game's sheet
 //   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there; Every team goes back; a
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
-// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, team-football, team-baseball, week-hidden.
+//   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
+//             (its three games, Start a game on this series)
+// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, game-sheet, team-football, team-baseball,
+// series-sheet, week-hidden.
 //
 //   node scripts/dev-test/check-sport-week.js [--width=390] [--out=<dir>] [--keep]
 //
@@ -201,6 +204,11 @@ const check = (ok, what, detail = "") => {
     await p.locator('[data-scores-day] [data-game-card="93203"] [data-card-open]').click();
     const sheet = await p.locator("[data-game-sheet]").waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(sheet, "schedule: a card's top line opens the game's sheet");
+    // The sheet (slice 4): Start a game on its lengths, shortest first; no type tiles of its own (a call is the card's pill).
+    const rows = await p.locator("[data-start-on] [data-open-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-open-row")));
+    check(rows[0] === "start-game" && rows.includes("start-week") && rows.indexOf("start-game") < rows.indexOf("start-week"), `sheet: Start a game on, shortest first (${rows.join(",")})`);
+    check((await p.locator("[data-game-sheet] [data-gallery-option]").count()) === 0, "sheet: no type tiles of its own");
+    await shoot(p, "game-sheet");
     await p.keyboard.press("Escape");
     await p.goto(url, { waitUntil: "load" });
     await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
@@ -233,6 +241,14 @@ const check = (ok, what, detail = "") => {
     check(bands.startsWith("first") && bands.includes("last") && bands.split(/[,|]/).filter(Boolean).length === 3, `team: the Orioles series is one band of three days, first to last (${bands})`);
     check((await p.locator("[data-sched-monthview] [data-sched-month]").count()) >= 1, "team: the month's list under the calendar");
     await shoot(p, "team-baseball");
+    // The series sheet (slice 4): a series row in the month's list opens its games and Start a game on this series.
+    await p.locator("[data-series-row]").first().click({ timeout: 15000 });
+    const series = await p.locator("[data-series-sheet]").waitFor({ timeout: 15000 }).then(() => true, () => false);
+    const seriesGames = series ? await p.locator("[data-series-sheet]").getAttribute("data-series-sheet") : "";
+    check(series && seriesGames === "94201,94202,94203", `series: its sheet holds the Orioles' three games (${seriesGames})`);
+    check((await p.locator('[data-series-sheet] [data-play="series-start"]').count()) === 1, "series: Start a game on this series");
+    await shoot(p, "series-sheet");
+    await p.keyboard.press("Escape");
     await p.goto(url, { waitUntil: "load" });
     await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
 

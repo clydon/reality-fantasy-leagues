@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronRight, MessageCircle } from "lucide-react";
 import { useCouchGames, useCouchTeams, useGameSeasons, useHome, useLaps, useRoomCounts, useSportRail, type JoinGame, type TeamSchedule, type WeekGame } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -9,7 +9,7 @@ import { Avatar } from "../ui/bars";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { joinable, JoinGameSheet } from "../couch/join-game";
 import { GameBug } from "./game-bug";
-import { MoreAction, OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
+import { OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
 import { AskSheet } from "./scorebug";
 import { useOpenSportLive } from "./live-view";
 import { clockOf, dayOf, useGameScore, useNow } from "./scores";
@@ -58,18 +58,17 @@ export const versus = (g: Pick<Game, "home" | "opponent">) => `${g.home === fals
  * this week's games) and More options (Start a game's screens). Once it's on or over: the score through hiding, your games on it, the
  * couch's talk about it.
  */
-export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: TeamSchedule; onStart: (when: StartWhen) => void; onStarted?: () => void; onSlate?: () => void }) {
+export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule; onStart: (when: StartWhen) => void; onStarted?: () => void; onSlate?: () => void }) {
   const row = asRow(g);
   const now = useNow();
   const sc = useGameScore(row);
-  const { start, busy, couch } = useStartSport();
+  const { couch } = useStartSport();
   const home = useHome().data;
   const meId = home?.user.id ?? "";
   const nav = useNav();
   const [asking, setAsking] = useState<WeekGame | null>(null);
   const [joining, setJoining] = useState<JoinGame | null>(null);
   const openLive = useOpenSportLive();
-  const [chosen, setChosen] = useState("pickem");
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
   const seasons = useGameSeasons(s.league, g.id).data?.seasons ?? [];
@@ -107,7 +106,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
     return at.episode >= from && at.episode <= to;
   });
   const oneGame = (c: JoinGame) => !!c.span && c.span.from === c.span.to;
-  const chosenType = rail.find((t) => t.id === chosen) ?? rail[0] ?? null;
+  const chosenType = rail.find((t) => t.id === "pickem") ?? rail[0] ?? null;
   const sameKind = (c: JoinGame) => !!chosenType && oneGame(c) && (c.gameName ?? "").toLowerCase().includes(chosenType.name.toLowerCase());
   const yours = covering.filter((c) => c.you?.playing);
   const moveOf = (c: JoinGame) => home?.moves.find((m) => m.leagueId === c.leagueId) ?? null;
@@ -115,9 +114,6 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const mineSame = yours.find((c) => sameKind(c)) ?? null;
   const when = g.at ? `${dayOf(g.at)} ${clockOf(g.at)}` : "when its time is set";
   const lockWhen = `${chosenType?.id === "pickem" ? "Picks lock" : `${chosenType?.name ?? "It"} locks`} at kickoff, ${when}`;
-  const told = "You have 10 seconds to undo, then the couch is told";
-  const lock = `${lockWhen} · ${told}`;
-  const rivalry = !!(away && homeSide && fansOf(away.id).length && fansOf(homeSide.id).length);
   // The day only: the bug says the time, the network and the line (said once).
   const sub = !started && !called ? (g.at ? dayOf(g.at) : "Time to be set") : null;
 
@@ -172,20 +168,6 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
         <p className="mt-5 text-[14px] text-muted-foreground">Postponed: its makeup is a game of its own.</p>
       ) : !started ? (
         <section data-play-section>
-          {couch && <SportsLabel>{toJoin ? "Or start your own" : "Play"}</SportsLabel>}
-          {!couch ? null : rail.length === 0 ? (
-            <div className="grid grid-cols-2 gap-2">
-              {[0, 1, 2, 3].map((k) => (
-                <div key={k} className="h-16 animate-pulse rounded-[4px] bg-card" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Which game">
-              {rail.map((t) => (
-                <TypeTile key={t.id} id={t.id} title={t.name} line={t.id === "pickem" && rivalry ? "Pick a side" : (TYPE_LINES[t.id] ?? t.sub)} chosen={chosenType?.id === t.id} onPick={() => setChosen(t.id)} />
-              ))}
-            </div>
-          )}
           {!couch ? (
             // Solo: a sports game is played on a couch for now (C4 brings solo play); the one move there is, the yellow.
             <div data-game-solo className="mt-5">
@@ -194,31 +176,26 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
                 Join one with a code
               </button>
             </div>
-          ) : mineSame && moveOf(mineSame) ? (
-            <PlayPlate data="game-move" title="Make your pick" line={`You're in ${couchName(mineSame)} · ${lockWhen}`} onClick={() => nav.push(paths.gamePage(mineSame.seasonId!, mineSame.leagueId))} />
-          ) : toJoin ? (
-            <MoreAction data="game-start-another" title={`Start another ${chosenType?.name ?? "game"}`} line={told} onClick={() => chosenType && void start({ league: s.league, team: s.team.id, games: [g.id], game: chosenType.id }, onStarted)} />
           ) : (
-            chosenType && (
-              <PlayPlate
-                data="game"
-                disabled={busy}
-                title={mineSame ? `Start another ${chosenType.name}` : `Start ${chosenType.name}`}
-                line={lock}
-                onClick={() => void start({ league: s.league, team: s.team.id, games: [g.id], game: chosenType.id }, onStarted)}
-              />
-            )
-          )}
-          {couch && (
-            <section data-go-bigger>
-              <SportsLabel>Go bigger</SportsLabel>
-              {series && <OpenRow data="bigger-series" title="Their series" line={`${series.games.length} games${series.from && series.to ? ` · ${seriesDates(series.from, series.to)}` : ""} · both teams' players`} onClick={() => onStart({ kind: "games", games: series.games })} />}
-              {left > 1 && <OpenRow data="bigger-season" title={`Every ${s.team.short} game left`} line={`${left} games · ${s.team.short} players only`} onClick={() => onStart({ kind: "season" })} />}
-              {onSlate && <OpenRow data="bigger-week" title="All of this week's games" line="Pick'em on this week's games still to come" onClick={onSlate} />}
-              <button type="button" data-more-options onClick={() => onStart({ kind: "games", games: [g.id] })} className="nd-press mt-1 inline-flex h-11 items-center text-[13px] font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-                More options for {chosenType?.name ?? "a game"}…
-              </button>
-            </section>
+            <>
+              {mineSame && moveOf(mineSame) && (
+                <PlayPlate data="game-move" title="Make your pick" line={`You're in ${couchName(mineSame)} · ${lockWhen}`} onClick={() => nav.push(paths.gamePage(mineSame.seasonId!, mineSame.leagueId))} />
+              )}
+              {/* Start a game on its lengths, shortest first (casual-r1-spec.md "A day or a game tapped"; docs/PLAN-sport-show.md slice 4):
+                  each row goes to Start a game with the length filled. A call on this game is its card's pill (one tap: This week,
+                  Schedule), so the sheet doesn't start one itself. */}
+              <section data-start-on>
+                <SportsLabel>Start a game on</SportsLabel>
+                <OpenRow data="start-game" title="This game" line={`${away?.short ?? "?"} at ${homeSide?.short ?? "?"} · Pick'em, Squares, a short draft`} onClick={() => onStart({ kind: "games", games: [g.id] })} />
+                {series && (
+                  <OpenRow data="start-series" title="The series" line={`${series.games.length} games${series.from && series.to ? ` · ${seriesDates(series.from, series.to)}` : ""} · both teams' players`} onClick={() => onStart({ kind: "games", games: series.games })} />
+                )}
+                {onSlate && (
+                  <OpenRow data="start-week" title={s.league.startsWith("football/") ? "The week's games" : "The day's games"} line="Every game still to come in the league" onClick={onSlate} />
+                )}
+                {left > 1 && <OpenRow data="start-season" title={`The ${s.team.short}' season`} line={`${left} games left · a draft, a lineup every week`} onClick={() => onStart({ kind: "season" })} />}
+              </section>
+            </>
           )}
         </section>
       ) : (
@@ -243,31 +220,6 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
     </div>
   );
 }
-
-/** A game type to choose: a night panel with a hairline; chosen, the white plate with a check (never yellow: the sheet's one yellow is
- *  its decision, PFD's R2). */
-function TypeTile({ id, title, line, chosen, onPick }: { id: string; title: string; line: string; chosen: boolean; onPick: () => void }) {
-  return (
-    <button
-      type="button"
-      data-gallery-option={`type-${id}`}
-      data-chosen={chosen ? "" : undefined}
-      role="radio"
-      aria-checked={chosen}
-      onClick={onPick}
-      className={`nd-press flex min-h-16 w-full flex-col justify-center rounded-[4px] bg-secondary px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${chosen ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
-    >
-      <span className="flex items-start justify-between gap-2">
-        <b className="text-[16px] font-semibold leading-tight">{title}</b>
-        {chosen && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
-      </span>
-      <span className="mt-1 text-[14px] leading-snug text-muted-foreground">{line}</span>
-    </button>
-  );
-}
-
-/** Each type's few words (a fan's, not the engine's). */
-const TYPE_LINES: Record<string, string> = { pickem: "Who wins", pickAFew: "Three players", short: "A few players each", squares: "A grid of score digits" };
 
 /** A couch game by its maker ("Riley's Pick'em"), not the engine's name for it ("Pick'em · Game 12"). */
 export function couchName(c: JoinGame): string {

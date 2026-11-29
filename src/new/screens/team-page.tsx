@@ -680,6 +680,25 @@ function Schedule(props: {
             ) : (
               <div key={it.g.id}>
                 {runAt.get(it.g.id) && !against && <RunLine run={runAt.get(it.g.id)!} now={now} games={games} canStart={canStart} onStart={(ids) => onStart({ kind: "games", games: ids })} />}
+                {(() => {
+                  // A series starting here (two games or more against one opponent): a row into its sheet (slice 4).
+                  const run = s.series.find((x) => x.games.length >= 2 && x.games[0] === it.g.id && x.state !== "past");
+                  if (!run || against) return null;
+                  return (
+                    <button
+                      type="button"
+                      data-series-row={run.games.join(",")}
+                      onClick={() => openSports({ kind: "series", league, team: props.team, games: run.games })}
+                      className="nd-press flex min-h-11 w-full items-center gap-2 text-left text-[13px] font-semibold text-muted-foreground"
+                    >
+                      <i aria-hidden className="h-[4px] w-6 flex-none rounded-full" style={{ background: teamBg(it.g.opponent?.color) }} />
+                      <span className="min-w-0 flex-1 truncate">
+                        Series · {it.g.opponent?.short ?? "?"} · {run.games.length} games
+                      </span>
+                      <ChevronRight className="size-4 flex-none" aria-hidden />
+                    </button>
+                  );
+                })()}
                 <SchedRow
                   g={it.g}
                   league={league}

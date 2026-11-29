@@ -7,10 +7,11 @@ import { paths } from "../routes";
 import { moveCard } from "../show/moves";
 import { Sheet } from "../ui/sheet";
 import { MoreAction, OpenRow, PlayPlate, SportsLabel, WeekRow } from "./parts";
-import { begun, useNow } from "./scores";
+import { begun, dayOf, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { SportStartHandoff, type SportTarget } from "./start-handoff";
 import { GameView, type StartWhen } from "./team";
+import { GameBug } from "./game-bug";
 
 // The sports sheets (docs/PLAN-start-a-game-gpt.md U1's sports slice): one game's, and Start a game on a team's games, opened from
 // anywhere (the guide's Sports, a search's row, a sport's season) with openSports. A team opened this way goes to its page
@@ -20,6 +21,8 @@ import { GameView, type StartWhen } from "./team";
 export type SportsView =
   | { kind: "team"; league: string; team: string }
   | { kind: "game"; league: string; team: string; game: string }
+  /** A series (docs/PLAN-sport-show.md slice 4): its games, and Start a game on it. */
+  | { kind: "series"; league: string; team: string; games: string[] }
   | { kind: "start"; target: SportTarget; back?: SportsView };
 
 let current: { view: SportsView | null; n: number } = { view: null, n: 0 };
@@ -55,6 +58,7 @@ export function SportsSheets() {
     nav.push(paths.team(view.league, view.team));
   }, [view, nav]);
   const browse = view && view.kind === "game" ? view : null;
+  const seriesView = view && view.kind === "series" ? view : null;
   // The sheet's title is the matchup ("Cowboys at Giants", B4), read from the team's schedule the sheet reads anyway.
   const sched = useTeamSchedule(browse?.league ?? null, browse?.team ?? null).data;
   const sg = browse ? sched?.games.find((x) => x.id === browse.game) : null;
@@ -69,6 +73,9 @@ export function SportsSheets() {
       >
         {browse && <GameFromSchedule league={browse.league} team={browse.team} game={browse.game} />}
       </Sheet>
+      <Sheet key={`series-${n}`} open={!!seriesView} onOpenChange={close} title="The series">
+        {seriesView && <SeriesSheet league={seriesView.league} team={seriesView.team} games={seriesView.games} />}
+      </Sheet>
       <SportStartHandoff
         key={`sports-start-${n}`}
         target={view?.kind === "start" ? view.target : null}
@@ -76,6 +83,45 @@ export function SportsSheets() {
         onBack={view?.kind === "start" && view.back ? () => openSports(view.back!) : undefined}
       />
     </>
+  );
+}
+
+/**
+ * A series' sheet (casual-r1-spec.md "A series band tapped"; docs/PLAN-sport-show.md slice 4): its games, each the shared bug, and one
+ * primary button, Start a game on this series (Start a game with the length filled: these games, both teams' players).
+ */
+function SeriesSheet({ league, team, games }: { league: string; team: string; games: string[] }) {
+  const sched = useTeamSchedule(league, team);
+  const s = sched.data;
+  const now = useNow();
+  const list = s ? games.map((id) => s.games.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g) : [];
+  if (!s) return <p className="text-[14px] text-muted-foreground">{sched.isLoading ? "Loading…" : "That series isn't on their schedule."}</p>;
+  const opp = list[0]?.opponent?.short ?? "them";
+  const home = list.every((g) => g.home !== false);
+  const begunAll = list.length > 0 && list.every((g) => begun(g, now));
+  return (
+    <div data-series-sheet={games.join(",")} className="flex flex-col gap-3 pb-1">
+      <p className="-mt-1 text-[14px] text-muted-foreground">
+        {home ? `${opp} at ${s.team.short}` : `${s.team.short} at ${opp}`} · {list.length} games
+      </p>
+      <div className="flex flex-col gap-2">
+        {list.map((g) => (
+          <div key={g.id} data-series-game={g.id}>
+            {/* Its day over it: the bug says only the time. */}
+            {g.at && <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{dayOf(g.at, now)}</p>}
+            <GameBug g={g} s={s} now={now} onAsk={() => openSports({ kind: "game", league, team, game: g.id })} />
+          </div>
+        ))}
+      </div>
+      {!begunAll && (
+        <PlayPlate
+          data="series-start"
+          title="Start a game on this series"
+          line={`${list.length} games · both teams' players`}
+          onClick={() => openSports(startOn(league, team, s.team.short, { kind: "games", games }, { kind: "series", league, team, games }))}
+        />
+      )}
+    </div>
   );
 }
 
