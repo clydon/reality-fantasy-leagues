@@ -63,7 +63,8 @@ at its moment on your clock, so someone behind never sees what's ahead.
 
 ## Waits on the user
 
-- Reddit's app ID: it isn't on this machine (not in `.env.local` or the local settings). Slices 1 and 2 don't need it.
+- ~~Reddit's app ID~~: in `.env.local` since 2026-11-29 (`REDDIT_CLIENT_ID`, and `REDDIT_USER_AGENT`, which names the user's Reddit
+  account, so it stays out of the repo too); a token checked the same day. Vercel's env needs both before slice 3 reaches production.
 - Reddit's free tier is for non-commercial use: once the app charges, this needs Reddit's written agreement (BACKLOG 277).
 
 ## Noticed, not fixed
