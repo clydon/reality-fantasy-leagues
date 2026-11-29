@@ -16,10 +16,10 @@ import { ESPN_CORE, ESPN_WEB } from "@/lib/sports/live-event";
 import { ESPN_SITE } from "@/lib/sports/live";
 import { HttpError } from "../http-error";
 
-/** How long the edge keeps a live answer: the pollers ask every 15 s, ESPN's own cache is 1-7 s. */
-export const EVERY_MS = 15_000;
+/** How long the edge keeps a live answer: a phone watching live asks every 5 s (live.ts EVERY_MS), ESPN's own cache is 1-7 s. */
+export const EVERY_MS = 5_000;
 /** The least time between two of this instance's asks for one address. */
-export const FLOOR_MS = 10_000;
+export const FLOOR_MS = 4_000;
 /** A game over, or not started: its answer changes rarely. */
 const SETTLED_S = 300;
 const TIMEOUT_MS = 12_000;

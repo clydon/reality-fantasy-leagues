@@ -469,15 +469,20 @@ wakes Neon.
 control polling as to not get rate limited").** A phone's poller (`src/lib/sports/live.ts`, `live-event.ts`) asks our route,
 `/api/sports/live/{site|core|web}/<ESPN's path>` (`src/lib/server/sports/live-proxy.ts`), never ESPN. The route passes only a
 live game's addresses (a summary, a board, golf's leaderboard, a race's competitors, a card's fight center), cuts a summary to
-what the readers read, and is the only thing that asks ESPN live: Vercel's edge keeps each answer 15 s (`s-maxage=15`,
+what the readers read, and is the only thing that asks ESPN live: Vercel's edge keeps each answer 5 s (`s-maxage=5`,
 `stale-while-revalidate`; 5 minutes once a game is over or not begun), and behind it each server instance asks ESPN at most once
-per address every 10 s, one ask at a time; when ESPN fails, the last answer is served marked stale. The interval is one constant
-there. **Cost:** ESPN sees about 240 calls an hour a game per edge region, whatever the number watching; Vercel ~240 function
-invocations an hour a game a region (of Hobby's 1M a month); every phone's ask a CDN request (240 an hour a phone: ten phones
-for an NFL game's 3h15m are ~7,800 of Hobby's 1M); and every answer's bytes are Vercel's Fast Data Transfer now, where before they
-went from ESPN to the phone: measured on Patriots vs Lions in its second quarter (2026-11-15), a summary cut to 198 KB from
-ESPN's 277 KB, **19 KB gzipped against ESPN's 30 KB**, so an estimated **~20 MB a phone an NFL game** (its drives, every play,
-are two thirds of it; the recording below measures the whole game). Nothing in Neon. Recorded through the route for designing
+per address every 4 s, one ask at a time; when ESPN fails, the last answer is served marked stale. **Since 2026-11-29 (the user:
+"We can be much more frequent", while there are few of us; it was 15 s):** a phone watching live, or less than 2 minutes behind,
+asks every 5 s; one further behind every 30 s (every play up to their moment is on the phone already); none in the background.
+The rhythms are constants: `src/lib/sports/live.ts` EVERY_MS and BEHIND_EVERY_MS, and the edge's in `live-proxy.ts`.
+**Cost:** ESPN sees about 720 calls an hour a game per edge region, whatever the number watching; Vercel ~720 function
+invocations an hour a game a region (of Hobby's 1M a month); every phone's ask a CDN request (720 an hour a phone live, 120
+behind: ten phones live for an NFL game's 3h15m are ~23,400 of Hobby's 1M); and every answer's bytes are Vercel's Fast Data
+Transfer, where before the proxy they went from ESPN to the phone: measured on Patriots vs Lions in its second quarter
+(2026-11-15), a summary cut to 198 KB from ESPN's 277 KB, **19 KB gzipped against ESPN's 30 KB**, so an estimated **~45 MB of
+Vercel's transfer a phone an NFL game watched live** (~20 MB at the old 15 s; its drives, every play, are two thirds of it; the
+recording below measures the whole game). The phone's data doesn't matter (the user); Vercel's transfer does: slow it down here
+(or send only what's new) when there are many of us. Nothing in Neon. Recorded through the route for designing
 the live screen: `node scripts/dev-test/record-espn-live.js --base=http://localhost:3000/api/sports/live/site ...`, into the
 ignored `.ui-atlas/fixtures/espn-live/`.
 **Before (L2, merged 2026-11-07, no screen used it):** the phone asked ESPN's summary itself (`src/lib/sports/live.ts`): once when the page opens, then from

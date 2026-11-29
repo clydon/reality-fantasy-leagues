@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
-import { LiveGame } from "@/lib/sports/live";
+import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
 import { profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
@@ -272,6 +272,12 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
       window.removeEventListener("pageshow", back);
     };
   }, [running]);
+  // How often the game's asked for (the user, 2026-11-29: "We can be much more frequent"): every 5 s live or nearly; a few minutes
+  // behind, every play up to your moment is here already, so every 30 s.
+  const slow = clock?.mode === "synced" && (behind(clock, now) ?? 0) > 2 * 60_000;
+  useEffect(() => {
+    game?.pace(slow ? BEHIND_EVERY_MS : EVERY_MS);
+  }, [game, slow]);
   // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
   const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
   // Reddit's game threads (slices 3-4): the teams' subreddits' threads, brought into the chat a comment at a time. Behind live,

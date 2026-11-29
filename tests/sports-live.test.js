@@ -284,7 +284,8 @@ test("asking: once at the start, then not until the game's start; every 15 s (±
   const vt = virtual(b.first - 45 * MIN);
   const fetch = replayFetch(s, vt, sport);
   let visible = true;
-  const g = new LiveGame({ sport, league: "basketball/nba", event: "401909093", fetch, now: vt.now, setTimer: vt.setTimer, clearTimer: vt.clearTimer, visible: () => visible, random: () => 1 });
+  // At a 15 s rhythm (the view's is 5 s live, 30 s behind: LiveGame.pace, below), so the waits read plainly.
+  const g = new LiveGame({ sport, league: "basketball/nba", event: "401909093", every: 15_000, fetch, now: vt.now, setTimer: vt.setTimer, clearTimer: vt.clearTimer, visible: () => visible, random: () => 1 });
   // The app asks ESPN, not the phone (the user, 2026-11-15): a phone's poller asks the app's live route by default.
   assert.equal(g.url, "/api/sports/live/site/apis/site/v2/sports/basketball/nba/summary?event=401909093");
   g.start();
@@ -467,4 +468,24 @@ test("every recorded game through the poller, in virtual time: each answer's sta
     assert.deepEqual(end.score, Object.fromEntries(box.teams.map((t) => [t.id, t.score])), file);
     assert.ok(fetch.asked.some((t) => t >= b.last && t < b.end), `${file}: an ask between the last play and the final (FINAL_AFTER_MS ${FINAL_AFTER_MS})`);
   }
+});
+
+test("pace: the live view's rhythm changes the next ask at once (5 s live, 30 s a few minutes behind)", async () => {
+  const s = load("nba-401909093");
+  const sport = sportFor(s);
+  const b = bounds(s);
+  const vt = virtual(b.first + 10 * MIN);
+  const fetch = replayFetch(s, vt, sport);
+  const g = new LiveGame({ sport, league: "basketball/nba", event: "401909093", fetch, now: vt.now, setTimer: vt.setTimer, clearTimer: vt.clearTimer, random: () => 0.5 });
+  assert.equal(g.every, L.EVERY_MS);
+  g.start();
+  await vt.settle();
+  assert.equal(vt.timers[0].ms, L.EVERY_MS, "live: every 5 s");
+  assert.equal(g.nextAt, g.askedAt + L.EVERY_MS, "the ring knows when");
+  g.pace(L.BEHIND_EVERY_MS);
+  assert.equal(vt.timers.length, 1);
+  assert.equal(g.nextAt, g.askedAt + L.BEHIND_EVERY_MS, "behind: the next ask moves to 30 s");
+  g.pace(L.EVERY_MS);
+  assert.equal(g.nextAt, g.askedAt + L.EVERY_MS, "and back");
+  g.stop();
 });

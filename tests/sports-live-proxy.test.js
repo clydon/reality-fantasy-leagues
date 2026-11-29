@@ -1,6 +1,6 @@
 // The app's live route (src/lib/server/sports/live-proxy.ts; the user, 2026-11-15: "make sure it's polled by the app, not the
 // client"): only a live game's addresses pass, a summary is cut to what the readers read, ESPN is asked at most once per address
-// per FLOOR_MS (one ask at a time), a failure serves the last answer marked stale, and the edge keeps an answer for 15 s while a
+// per FLOOR_MS (one ask at a time), a failure serves the last answer marked stale, and the edge keeps an answer for 5 s while a
 // game is on.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -59,8 +59,8 @@ test("ESPN failing serves the last answer, marked stale; with none it fails", as
   await assert.rejects(P.liveAnswer("site", url + "9", true, { fetch, now: 60_000 }), /ESPN answered 503/);
 });
 
-test("the edge keeps a game on for 15 s, a settled one longer", async () => {
-  assert.equal(P.cacheControl({ stale: false, settled: false }), "public, s-maxage=15, stale-while-revalidate=15");
+test("the edge keeps a game on for 5 s, a settled one longer", async () => {
+  assert.equal(P.cacheControl({ stale: false, settled: false }), "public, s-maxage=5, stale-while-revalidate=5");
   assert.match(P.cacheControl({ stale: false, settled: true }), /s-maxage=300/);
   P.forgetLive();
   const a = await P.liveAnswer("site", "/apis/site/v2/sports/football/nfl/summary?event=3", true, { fetch: answering(summary("post"), []), now: 0 });

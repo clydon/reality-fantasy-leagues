@@ -20,8 +20,11 @@ import { headerTeams, isFinal, msOf, str, type BoxPerson, type BoxTeam, type Esp
 export const ESPN_SITE = "https://site.api.espn.com";
 /** The app's live route, ESPN's site API's paths after it: where a phone asks (the default `base`). */
 export const LIVE_SITE = "/api/sports/live/site";
-/** How often a game on is asked for: ESPN caches its summary 1-7 s, so 15 s is always a new answer. */
-export const EVERY_MS = 15_000;
+/** How often a game on is asked for by someone watching it live: ESPN caches its summary 1-7 s, so 5 s is nearly always a new
+ *  answer (the user, 2026-11-29: "We can be much more frequent"; it was 15 s). The edge keeps each answer as long: live-proxy.ts. */
+export const EVERY_MS = 5_000;
+/** Someone a few minutes behind live: every play up to their moment is here already, so the rest can come slower. */
+export const BEHIND_EVERY_MS = 30_000;
 /** The longest wait while ESPN fails (it doubles from EVERY_MS). */
 export const MAX_BACKOFF_MS = 5 * 60_000;
 /** Before the start, wait for it, but ask again at least this often (a start moved earlier). */
@@ -71,7 +74,7 @@ export interface LiveOptions extends PollerOptions {
  * (`fetchAndTake`), when the next ask is (`nextDelay`), and tells its page (`notify`).
  */
 export abstract class Poller {
-  readonly every: number;
+  every: number;
   /** When the last answer was taken, and when the last ask went out (this poller's `now`). */
   asOf: number | null = null;
   askedAt: number | null = null;
@@ -161,6 +164,26 @@ export abstract class Poller {
       console.error("[live] onChange:", e);
     }
     return changed;
+  }
+
+  /** A new rhythm (the live view's: quicker live, slower behind live): the next ask moves to it at once. */
+  pace(ms: number): void {
+    if (ms === this.every) return;
+    this.every = ms;
+    if (!this.running || this.asking || this.askedAt == null || this.failures || !this.visible()) return;
+    const next = this.nextDelay();
+    if (next == null) return;
+    this.nextAt = this.askedAt + next;
+    const wait = this.nextAt - this.now();
+    if (wait <= 0) {
+      this.cancel();
+      this.cycle();
+    } else this.schedule(wait);
+    try {
+      this.notify();
+    } catch (e) {
+      console.error("[live] onChange:", e);
+    }
   }
 
   /** Start asking: now, then on its own while the screen is visible, until there's nothing more to ask. */
