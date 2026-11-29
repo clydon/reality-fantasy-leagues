@@ -87,8 +87,9 @@ the motion stays (decisions.md).
 
 - Caught up, today puts Last time above Next (slice 1 fixes it).
 - A watcher sees an empty "EP 4 · On air" heading today (slice 1 fixes it).
-- The timeline is one button (Where everyone is), so its chips can't be buttons inside it; tapping a chip to reach its chapter waits
-  for the ruler's tap areas to be split (the chapter heading opens its episode meanwhile).
+- ~~The timeline is one button, so its chips can't be buttons inside it.~~ Built 2026-11-29: the ruler is a wrapper, its door to
+  where everyone is a cover button, the two marked chips doors of their own over it (progress.tsx goToChapter: a smooth scroll, then
+  one ring on the part's mark). Side by side (caught up), each chip's tap area is about 24 x 40 px: WCAG 2.2's minimum, no more.
 - `check-new-stats.js` fails four Cast tab checks (Your team, who's out says when, a face's story) with or without this work
   (run 2026-11-28 with the changes stashed): not this plan's, for whoever owns the Cast tab.
 - The user's :3000 dev server served the new JS but not new Tailwind classes on 2026-11-28; a second server (NEXT_DIST_DIR=.next-e,

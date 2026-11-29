@@ -248,6 +248,7 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
           yourEp={seen != null && seen >= 1 ? seen : null}
           upEp={startCard?.n ?? (covered && up ? up.number : null)}
           arriving={arriving}
+          chapters={!compact}
           watching={watching}
         />
       )}
@@ -340,6 +341,7 @@ function Ruler({
   yourEp = null,
   upEp = null,
   arriving = false,
+  chapters = false,
   watching,
 }: {
   known: Where[];
@@ -360,6 +362,8 @@ function Ruler({
   upEp?: number | null;
   /** Arriving on Tonight (chapters.tsx useArrival): the run draws and the two marks settle and rise, once. */
   arriving?: boolean;
+  /** On Tonight: the two marked chips open their parts of the page (goToChapter). */
+  chapters?: boolean;
   /** Who's watching an episode along now (userId to episode): their face halfway into it, ringed live. */
   watching?: Map<string, number>;
 }) {
@@ -480,17 +484,67 @@ function Ruler({
       <ChevronRight className="size-4" aria-hidden />
     </>
   );
+  // On Tonight the two marked chips are doors of their own (docs/PLAN-tonight-e.md, "A chip tapped"): yours to You last watched, the
+  // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to where everyone is covers it, the chips' sit over
+  // that as siblings, each as wide as it can be without reaching the other's.
+  const doors = chapters
+    ? ([
+        yourEp != null && yourEp >= 1 && yourEp <= total ? { n: yourEp, to: "you" as const } : null,
+        upEp != null && upEp >= 1 && upEp <= total && upEp !== yourEp ? { n: upEp, to: "next" as const } : null,
+      ].filter(Boolean) as { n: number; to: "you" | "next" }[])
+    : [];
+  const apart = doors.length === 2 ? Math.abs(at(doors[0].n, total) - at(doors[1].n, total)) * 100 : 100;
   return (
-    <button
-      type="button"
-      data-ruler
-      data-arrive={arriving || undefined}
-      onClick={onOpen}
-      aria-label={`Where everyone is: ${label}`}
-      className="nd-press -mx-1 mt-2 block w-[calc(100%+8px)] rounded-[4px] px-[18px] pb-1 text-left"
-    >
-      {body}
-      {couch && <span className="mt-1 flex items-center justify-end gap-1 text-[14px] font-semibold text-white/85">{everyone}</span>}
-    </button>
+    <div data-ruler data-arrive={arriving || undefined} className="relative -mx-1 mt-2 w-[calc(100%+8px)] px-[18px] pb-1">
+      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
+      <span data-ruler-body className="pointer-events-none relative block">
+        {body}
+        {couch && <span className="mt-1 flex items-center justify-end gap-1 text-[14px] font-semibold text-white/85">{everyone}</span>}
+      </span>
+      {doors.length > 0 && (
+        <span className="pointer-events-none absolute inset-x-[18px] top-0" style={{ height: face + lift + 26 }}>
+          {doors.map((d) => (
+            <button
+              key={d.to}
+              type="button"
+              data-ruler-door={d.to}
+              onClick={() => goToChapter(d.to, onOpen)}
+              aria-label={`${epName(words, d.n, "tag")}, ${d.to === "you" ? "you last watched" : live === d.n ? "on now" : "up next"}: go to it`}
+              className="pointer-events-auto absolute -translate-x-1/2 rounded-[4px]"
+              style={{ left: `${at(d.n, total) * 100}%`, top: face + lift - 8, height: 40, width: `min(44px, ${apart}%)` }}
+            />
+          ))}
+        </span>
+      )}
+    </div>
   );
+}
+
+/**
+ * A marked chip tapped: Tonight scrolls to its part (smoothly, unless motion's off) and its mark rings once as it arrives. Off
+ * Tonight, or with that part not on the page, it's the ruler's own door.
+ */
+function goToChapter(to: "you" | "next", fallback: () => void) {
+  const part = to === "you" ? document.getElementById("tonight-past") : document.querySelector<HTMLElement>("[data-start-card], [data-up-next-card]");
+  const mark = part?.querySelector<HTMLElement>(`[data-mark="${to}"]`);
+  if (!part || !mark) return fallback();
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || (window as { __ndMotion?: string }).__ndMotion === "off";
+  const navTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nd-top")) || 0;
+  const y = Math.max(0, part.getBoundingClientRect().top + window.scrollY - navTop - (to === "you" ? -2 : 12));
+  window.scrollTo({ top: y, behavior: still ? "auto" : "smooth" });
+  if (still) return;
+  // One ring once the scroll has settled (scrollend where there is one; a short wait otherwise).
+  let rung = false;
+  const ring = () => {
+    if (rung) return;
+    rung = true;
+    window.removeEventListener("scrollend", ring);
+    mark.classList.remove("nd-ep-ping");
+    void mark.offsetWidth;
+    mark.classList.add("nd-ep-ping");
+    mark.addEventListener("animationend", () => mark.classList.remove("nd-ep-ping"), { once: true });
+  };
+  if (Math.abs(window.scrollY - y) < 2) return ring();
+  window.addEventListener("scrollend", ring, { once: true });
+  window.setTimeout(ring, 700);
 }

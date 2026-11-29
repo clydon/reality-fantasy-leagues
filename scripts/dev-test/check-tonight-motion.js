@@ -4,6 +4,8 @@
 //            flies from the timeline into the card (taken out 2026-11-29: no .nd-ep-ghost); every animation touches only
 //            transform and opacity (the house rule, motion.js offProps).
 //   pin      scrolled into You last watched, its heading pins (data-pinned) and the chapter's rows below the first view rise in.
+//   tap      the timeline's filled chip goes to You last watched and rings its mark once; the outlined one to the card; the rest of
+//            the timeline still opens where everyone is.
 //   again    Episodes and back to Tonight: no second arrival (once a visit).
 //   reduce   with reduced motion: nothing moving but opacity, no row left hidden.
 // Puts back the season's air time after. Local database only; touches only zt rows; nothing real.
@@ -115,6 +117,29 @@ const countGhosts = () => {
     // The timeline's faces sliding into place by `left` (progress.tsx data-ruler-mark) predate this plan: its "Noticed, not fixed".
     const off = b.motion.offProps(await b.motion.seen()).filter((x) => !(x.props.length === 1 && x.props[0] === "left"));
     check(off.length === 0, `every animation is transform or opacity${off.length ? `: ${off.map((x) => `${x.name} ${x.props.join("/")} on ${x.target}`).join("; ")}` : ""}`);
+    // tap: the timeline's filled chip goes to You last watched and rings its mark; its outlined one back to the card; elsewhere on
+    // the timeline is still where everyone is.
+    await b.page.evaluate(() => window.scrollTo(0, 0));
+    await b.page.waitForTimeout(400);
+    await b.page.locator('[data-ruler-door="you"]').click();
+    const rang = await b.page.waitForSelector('#tonight-past [data-mark="you"].nd-ep-ping', { timeout: 2000 }).then(() => true, () => false);
+    const at = await b.page.evaluate(() => document.getElementById("tonight-past").getBoundingClientRect().top - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nd-top")) || 0));
+    check(rang && Math.abs(at) < 8, `tap: the filled chip goes to You last watched and rings its mark (${rang ? "rang" : "no ring"}, ${Math.round(at)} px off)`);
+    await b.page.evaluate(() => window.scrollTo(0, 0));
+    await b.page.waitForTimeout(400);
+    await b.page.locator('[data-ruler-door="next"]').click();
+    const rangNext = await b.page.waitForSelector('[data-start-card] [data-mark="next"].nd-ep-ping, [data-up-next-card] [data-mark="next"].nd-ep-ping', { timeout: 2000 }).then(() => true, () => false);
+    check(rangNext, "tap: the outlined chip goes to the card and rings its mark");
+    await b.page.evaluate(() => window.scrollTo(0, 0));
+    await b.page.waitForTimeout(400);
+    // (The page keeps closed sheets as hidden dialogs: count the visible ones.)
+    const shown = () => b.page.locator('[role="dialog"]').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length);
+    const before = await shown();
+    await b.page.locator("[data-ruler-open]").click({ position: { x: 30, y: 12 } });
+    await b.page.waitForTimeout(1200);
+    check((await shown()) > before, "tap: the rest of the timeline still opens where everyone is");
+    await b.page.keyboard.press("Escape");
+    await b.page.waitForTimeout(500);
     await b.page.evaluate(() => window.scrollTo(0, 0));
     await b.page.locator('a[href$="/episodes"]').first().click();
     await b.page.waitForTimeout(1500);

@@ -64,7 +64,7 @@ const FLOWS = [
 // and the reveal's ask. Missing selectors are skipped, as above.
 const TAB_FLOWS = [
   { id: "strip", tap: "[data-strip] button", wait: '[role="dialog"]' },
-  { id: "ruler", tap: "[data-ruler]", wait: '[role="dialog"]' },
+  { id: "ruler", tap: "[data-ruler-open]", pos: { x: 30, y: 12 }, wait: '[role="dialog"]' }, // its corner: the marked chips are doors of their own
   { id: "ledger", tap: "[data-mini-ledger]", wait: "[data-ledger]", inPlace: true },
   // The reveal (a full-screen dialog that stays in the page hidden: wait on one that's showing), then `beats` more of it, each shot
   // (<id>.reveal-2.jpg and on), tapping its stage between.
@@ -202,7 +202,7 @@ async function measure(p) {
               const el = q.locator(f.tap)[f.last ? "last" : "first"]();
               if (!(await tappable(el))) continue;
               await el.scrollIntoViewIfNeeded().catch(() => {});
-              await el.click();
+              await el.click(f.pos ? { position: f.pos } : undefined);
               if (!(await q.locator(f.wait).last().waitFor({ timeout: 10000 }).then(() => true, () => false))) {
                 // What it did instead (a toast saying why, say), kept beside the frames for whoever looks next.
                 await q.screenshot({ path: path.join(OUT, `${x.id}.${f.id}.nothing.jpg`), type: "jpeg", quality: 80 }).catch(() => {});

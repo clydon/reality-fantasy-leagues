@@ -1060,6 +1060,14 @@ html[data-nav="right"] .nd-dock {
   opacity: 0;
   pointer-events: none;
 }
+/* The ruler's door to where everyone is covers it (progress.tsx Ruler: the marked chips are doors of their own beside it), so the
+   press lands on what's drawn. */
+[data-ruler-body] {
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-ruler]:has(> [data-ruler-open]:active) > [data-ruler-body] {
+  transform: scale(0.98);
+}
 .nd-ep-ping::before {
   content: "";
   position: absolute;
