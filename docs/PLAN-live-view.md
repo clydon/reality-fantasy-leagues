@@ -120,7 +120,7 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
 - ~~Swearing is masked always~~: a switch on each room's Reddit layer since 2026-11-29 ("Swearing hidden · Show it"; your account's,
   user_settings.reddit_swearing, migration 0463; masked by default). The show's room has its Reddit layer too (live, each comment said
   by its time of day: its place in the episode would count the ads and read ahead of you).
-- Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT` before this reaches production (docs/HOSTING.md).
+- ~~Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT`~~: both in Vercel's Production since 2026-11-29 (the user added them).
 
 - check-new-watch-along.js waits for Tonight's old Watch along card (`data-watch-card`), which Tonight hasn't drawn since d91c6807:
   it throws there, after its API checks pass (seen 2026-11-29; not this plan's).
