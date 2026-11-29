@@ -9,6 +9,8 @@
 // A check's stand-in (scripts/dev-test/fake-reddit.js) answers both hosts at one origin, under `next dev` only, named by the
 // request's x-gys-reddit header (redditFor).
 
+import { pool } from "./db";
+
 const WWW = "https://www.reddit.com";
 const OAUTH = "https://oauth.reddit.com";
 /** The least time between two of this instance's asks for one thread's comments. */
@@ -114,24 +116,83 @@ export async function findThread(sub: string, startsAt: number, names: string[],
 
 const comments = new Map<string, { at: number; list: RedditComment[]; asking: Promise<RedditComment[]> | null }>();
 
-/** A thread's newest 100 top-level comments (deleted and removed ones left out), at most once per FLOOR_MS an instance. */
+/** A thread's comments as Reddit lists them, trimmed (deleted, removed and AutoModerator's left out; no usernames). */
+function trimmed(t: RedditThread, list: Listing<Comment> | undefined): RedditComment[] {
+  return (list?.data?.children ?? [])
+    .filter((c) => c.kind === "t1" && c.data?.id && c.data.body && c.data.created_utc != null)
+    .map((c) => c.data!)
+    .filter((c) => !/^\[(deleted|removed)\]$/.test(c.body!.trim()) && c.author !== "AutoModerator")
+    .map((c) => ({ id: c.id!, sub: t.sub, at: Math.round(c.created_utc! * 1000), score: c.score ?? 0, body: c.body!.slice(0, 600), url: `https://www.reddit.com${c.permalink ?? ""}`.slice(0, 300) }));
+}
+
+/**
+ * Kept for whoever watches later (migration 0461): the thread, and each comment read (its score as of this read). Now and then the
+ * rows older than 30 days go. Never in the way of the read: a failure here is only logged.
+ */
+async function keep(t: RedditThread, list: RedditComment[]): Promise<void> {
+  try {
+    await pool.query("INSERT INTO reddit_threads (id, sub, title) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING", [t.id, t.sub.slice(0, 24), t.title.slice(0, 320)]);
+    if (list.length)
+      await pool.query(
+        `INSERT INTO reddit_comments (thread_id, id, at, score, body, url)
+           SELECT $1, x.id, to_timestamp(x.at / 1000.0), x.score, x.body, x.url
+             FROM unnest($2::text[], $3::float8[], $4::int[], $5::text[], $6::text[]) AS x(id, at, score, body, url)
+           ON CONFLICT (thread_id, id) DO UPDATE SET score = EXCLUDED.score`,
+        [t.id, list.map((c) => c.id), list.map((c) => c.at), list.map((c) => c.score), list.map((c) => c.body), list.map((c) => c.url)]
+      );
+    if (Math.random() < 0.02) await pool.query("DELETE FROM reddit_threads WHERE created_at < now() - interval '30 days'");
+  } catch (e) {
+    console.error("[reddit] keep:", (e as Error).message);
+  }
+}
+
+/** A thread's newest 100 top-level comments, at most once per FLOOR_MS an instance; each read kept (keep). */
 export async function newestComments(t: RedditThread, base?: string): Promise<RedditComment[]> {
   const key = `${base ?? ""}${t.id}`;
   const had = comments.get(key);
   if (had && (Date.now() - had.at < FLOOR_MS || had.asking)) return had.asking ?? had.list;
   const asking = ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=new&limit=100&depth=1&raw_json=1`, base)
-    .then(([, list]) =>
-      (list?.data?.children ?? [])
-        .filter((c) => c.kind === "t1" && c.data?.id && c.data.body && c.data.created_utc != null)
-        .map((c) => c.data!)
-        .filter((c) => !/^\[(deleted|removed)\]$/.test(c.body!.trim()) && c.author !== "AutoModerator")
-        .map((c) => ({ id: c.id!, sub: t.sub, at: Math.round(c.created_utc! * 1000), score: c.score ?? 0, body: c.body!.slice(0, 600), url: `https://www.reddit.com${c.permalink ?? ""}` }))
-    )
+    .then(([, list]) => trimmed(t, list))
+    .then(async (list) => (await keep(t, list), list))
     .catch(() => had?.list ?? []);
   comments.set(key, { at: Date.now(), list: had?.list ?? [], asking });
   const list = await asking;
   comments.set(key, { at: Date.now(), list, asking: null });
   return list;
+}
+
+const backfilling = new Map<string, Promise<void>>();
+
+/** A thread read once from its oldest (up to 500 top-level comments) and kept: for a later watch of a thread nobody read live. */
+async function backfill(t: RedditThread, base?: string): Promise<void> {
+  const { rows } = await pool.query("SELECT backfilled_at FROM reddit_threads WHERE id = $1", [t.id]);
+  if (rows[0]?.backfilled_at) return;
+  const key = `${base ?? ""}${t.id}`;
+  const running = backfilling.get(key);
+  if (running) return running;
+  const job = ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=old&limit=500&depth=1&raw_json=1`, base)
+    .then(async ([, list]) => {
+      await keep(t, trimmed(t, list));
+      await pool.query("UPDATE reddit_threads SET backfilled_at = now() WHERE id = $1", [t.id]);
+    })
+    .catch((e) => console.error("[reddit] backfill:", (e as Error).message))
+    .finally(() => backfilling.delete(key));
+  backfilling.set(key, job);
+  return job;
+}
+
+/**
+ * A thread's comments from `from` to `to` (ms) for someone behind live: what's kept (read once from its oldest when it's never been,
+ * so a thread nobody watched live still has its start), 200 at most, oldest first.
+ */
+export async function windowComments(t: RedditThread, from: number, to: number, base?: string): Promise<RedditComment[]> {
+  await keep(t, []);
+  await backfill(t, base);
+  const { rows } = await pool.query(
+    "SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at LIMIT 200",
+    [t.id, from, to]
+  );
+  return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
 }
 
 /**

@@ -8,7 +8,7 @@ import { behind, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment,
 import { sportOf } from "@/lib/sports";
 import { LiveGame } from "@/lib/sports/live";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
-import { useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { redditWindow, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
@@ -240,7 +240,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   // Baseball: the half-inning you're waiting on, its first pitch a tap at the thumb.
   const [waitHalf, setWaitHalf] = useState<{ inning: number; half: "top" | "bottom" } | null>(null);
   // Reddit's game threads (slices 3-4): the teams' subreddits' threads, and what the line has said so far (the room lists it).
-  const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game).data;
+  // Behind live, the kept copy around your moment (whole minutes); live, the newest.
+  const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
+  const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
   const [said, setSaid] = useState<RedditComment[]>([]);
   if (!game) {
     return (

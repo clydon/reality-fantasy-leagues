@@ -2,7 +2,7 @@
 // view.md slices 3-4) without the real one. One origin answers both of Reddit's hosts, as reddit.ts asks them with a base:
 //   POST /api/v1/access_token          { access_token, expires_in }, whatever's sent
 //   GET  /r/:sub/search                that subreddit's threads, newest first, as Reddit's search lists them
-//   GET  /comments/:id                 [the thread, its comments newest first (up to `limit`)], each with created_utc, score, body,
+//   GET  /comments/:id                 [the thread, its comments newest first, or oldest with sort=old (up to `limit`)], each with created_utc, score, body,
 //                                      permalink; only those posted by `upTo()` (a replay's moment: a comment isn't there before it's
 //                                      written)
 // Names start "ZT"; nothing here is anyone's.
@@ -34,7 +34,9 @@ async function start(opts = {}) {
       if (!t) return json(res, 404, { error: 404 });
       const limit = Number(u.searchParams.get("limit") || 100);
       const upTo = r.upTo();
-      const list = (r.comments[t.id] || []).filter((c) => c.at <= upTo).sort((a, b) => b.at - a.at).slice(0, limit);
+      // sort=new (newest first, the default) or sort=old (oldest first: the reader's one read of a thread nobody watched live).
+      const old = u.searchParams.get("sort") === "old";
+      const list = (r.comments[t.id] || []).filter((c) => c.at <= upTo).sort((a, b) => (old ? a.at - b.at : b.at - a.at)).slice(0, limit);
       return json(res, 200, [
         { kind: "Listing", data: { children: [{ kind: "t3", data: { id: t.id, title: t.title, subreddit: t.sub } }] } },
         { kind: "Listing", data: { children: list.map((c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan" } })) } },

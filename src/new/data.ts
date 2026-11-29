@@ -2576,12 +2576,17 @@ export function useCallPick(couchId: string | null, league: string) {
   );
 }
 
+/** Someone behind live: the comments around their moment, in whole minutes (five back, one on), so viewers near one moment share an
+ *  answer at the edge; the line still shows nothing past the moment itself. */
+export type RedditWindow = { from: number; to: number };
+export const redditWindow = (moment: number): RedditWindow => ({ from: Math.floor((moment - 5 * 60_000) / 60_000) * 60_000, to: Math.ceil((moment + 60_000) / 60_000) * 60_000 });
+
 /** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 20 s while
  *  the live view's open (shared at the edge: one read a game, whoever's watching). */
-export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean) {
-  const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "" });
+export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
+  const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
-    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt],
+    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null],
     queryFn: () => get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(`/api/reddit/game?${q}`),
     enabled: on && !!startsAt && teams.length > 0,
     refetchInterval: 20_000,
@@ -2593,13 +2598,14 @@ export function useRedditGame(league: string, teams: string[], names: string[], 
 
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */
-export function useRedditEpisode(seasonId: string | null, n: number, on: boolean) {
+export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null) {
   return useQuery({
-    queryKey: ["new-design", "reddit-episode", seasonId, n],
+    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
     queryFn: () =>
       get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}`
+        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}`
       ),
+    placeholderData: keepPreviousData,
     enabled: on && !!seasonId,
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,

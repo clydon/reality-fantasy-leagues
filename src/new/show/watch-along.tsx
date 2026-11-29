@@ -40,6 +40,7 @@ import { airTime } from "../clock";
 import {
   togetherApi,
   useAfterWatching,
+  redditWindow,
   useRedditEpisode,
   useRefreshBingo,
   useWatchCard,
@@ -345,7 +346,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const pos = clockAt(clock, now);
   // Reddit for shows (docs/PLAN-live-view.md): the show's subreddit's live thread for the episode, a comment at a time at your place
   // in it (its time less the airtime), sharing the line above the thumb with the couch's (whichever said something later there).
-  const reddit = useRedditEpisode(seasonId, n, phase === "on").data;
+  // Behind live (your own clock), the kept copy around your place (whole minutes, from the airtime the first read gave); live, the newest.
+  const [redditAir, setRedditAir] = useState<number | null>(null);
+  const redditWin = redditAir != null && mode !== "live" ? redditWindow(redditAir + pos) : null;
+  const reddit = useRedditEpisode(seasonId, n, phase === "on", redditWin).data;
+  if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
   const [redditSaid, setRedditSaid] = useState<RedditComment[]>([]);
   const held = useWakeLock(phase !== "start");
   const seen = useRef(new Set<string>());

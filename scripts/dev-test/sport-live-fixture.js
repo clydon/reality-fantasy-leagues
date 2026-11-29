@@ -48,6 +48,8 @@ async function cleanup(pool) {
   for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
   for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
+  // The stand-in Reddit's threads, kept by the reader (migration 0461): ids start "zt".
+  await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
 }
 
@@ -111,7 +113,7 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   const r = espn.replay(s, { speed, from });
   // reddit: the home team's subreddit's game thread (the stand-in league reads as the NFL's or MLB's: subreddits.ts), its comments at
-  // the recording's own times (a cheer just after each score, a line every 90 s from kickoff, one buried at -8, one deleted, one that
+  // the recording's own times (a cheer just after each score, a line every 30 s from kickoff, one buried at -8, one deleted, one that
   // swears), each there only once the replay has reached it (a comment isn't there before it's written).
   let rd = null;
   if (reddit) {
@@ -126,7 +128,8 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
       if (teams.some((t) => (p.score[t.id] ?? 0) > (was[t.id] ?? 0))) list.push({ id: `zts${list.length}`, at: Date.parse(p.at) + 20_000, score: 60, body: `ZT cheer: what a score! (${list.length})` });
       if (Object.keys(p.score).length) was = p.score;
     }
-    for (let t = b.first, k = 0; t < b.last; t += 90_000, k++) list.push({ id: `ztf${k}`, at: t, score: (k % 7) + 1, body: `ZT line ${k}: come on ${teams[0].short}` });
+    // Every 30 s: more than the newest 100 by the replay's moment, so a sync back to the start needs the kept copy (migration 0461).
+    for (let t = b.first, k = 0; t < b.last; t += 30_000, k++) list.push({ id: `ztf${k}`, at: t, score: (k % 7) + 1, body: `ZT line ${k}: come on ${teams[0].short}` });
     list.push({ id: "ztbad", at: b.first + into * MIN - 120_000, score: -8, body: "ZT buried: this one's downvoted" });
     list.push({ id: "ztdel", at: b.first + into * MIN - 100_000, score: 30, body: "[deleted]" });
     list.push({ id: "ztswear", at: b.first + into * MIN - 90_000, score: 99, body: "ZT what the fuck was that call" });

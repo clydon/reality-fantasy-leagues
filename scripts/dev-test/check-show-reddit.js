@@ -93,6 +93,7 @@ const check = (ok, what, detail = "") => {
     await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
     await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [showId, was[0].subreddit]);
     await pool.query("DELETE FROM admin_changes WHERE entity = 'show' AND entity_id = $1 AND action = 'reddit'", [showId]).catch(() => {});
+    await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
     await pool.end();
   }
   console.log(`${failed ? `${failed} failed` : "all passed"} · shots in ${OUT}`);
