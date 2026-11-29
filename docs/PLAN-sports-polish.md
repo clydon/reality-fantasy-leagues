@@ -77,6 +77,20 @@ out on the server, and the week read three times on the series sheet.
 **1. The game card and the call** (likely a mini design): the split bar that moves the page (288), where the couch's split
 lives, the pills before, during and after a game, TBD, hidden scores. Every NFL screen uses this card, so it goes first.
 
+**Step 1 as built (2026-11-29, 9dacd025).** PFD derived five requirements (one name a side, one value slot a row, the same
+height in every state, the row as the tap, the consequence said in place); Intent mapped every state and path
+(docs/design-round/sports-polish-card-journey.md); Impeccable built it in game-card.tsx: each row is the call before kickoff, the
+slot holds the callers' faces, the count and a ring, then the score (a dot by your side, ✓ or ✗ at the final), and the top line
+says what a tap did for a moment. No split row: the card and the page never move (BACKLOG 288 closed by the redesign). One change
+from the journey: the hint is "Call" beside each empty ring, not a top-line line, so the betting line stays.
+
+**Step 2 as built (2026-11-29, facea039).** PFD: each game once, your team's game in the first view, offers after the content.
+This week's order: your teams' games (the live one leading), the couch's, your games here, More to play (your team's season call
+and a week of Pick'em), the room, Every team. Rivalry and back-or-fade suggestions went (the card is the call and shows who's on
+each side); a one-game call is its card, never a row in Your games here. Story of steps 1-2:
+https://claude.ai/artifact/PRtBd1VnVLNYk7bfsruck8 (two questions in it: two sets of faces a row; the word Call). Waiting on the
+user's look.
+
 **2. This week** (a mini design): the page has grown (Your move, Your games here, Play this week's games, Suggested, Your teams,
 the couch's teams, Every team). Lay-of-the-land and busy tests at 390 on game day and midweek; Suggested's undo (287).
 
