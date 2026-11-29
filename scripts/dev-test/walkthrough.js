@@ -193,8 +193,8 @@ async function showWorld(pool, fx) {
       { you: "Tap Survival Pool's Pick", expect: "Who to pick", do: (p) => p.getByText("No pick yet").first().click({ timeout: 8000 }), wait: 2000 },
       { you: "Answer 'Not yet' (I haven't started)", expect: "The picks wake up", do: (p) => p.locator("[role=dialog] button", { hasText: "Not yet" }).first().click({ timeout: 6000 }), wait: 1200 },
       { you: "Tap Danny", expect: "Danny's my pick (saved, or waiting on a confirm)", do: (p) => p.locator("[role=dialog]").getByText("Danny", { exact: true }).first().click({ timeout: 6000 }), wait: 1500 },
-      { you: "Phone Back", expect: "The sheet closes; if I hadn't confirmed, nothing's picked", do: phoneBack, wait: 2000, check: (a) => /\/tonight$/.test(a.path) && !dialogOpen(a) },
-      { you: "Look at Survival Pool", expect: "It says plainly whether a pick was saved", do: (p) => p.waitForTimeout(300) },
+      { you: "Phone Back", expect: "The sheet closes and keeps Danny (saving locks nothing), saying so", do: phoneBack, wait: 4000, check: (a) => /\/tonight$/.test(a.path) && !dialogOpen(a) && a.toasts.some((t) => /saved|all set/i.test(t)) },
+      { you: "Look at Survival Pool", expect: "Danny, not No pick yet", do: (p) => p.waitForTimeout(300), check: async (a, bf, p) => (await p.getByText("No pick yet").count()) === 0 },
     ]);
 
     await scenario("score-cancel", "Open Score it, then change my mind", "Opening a sheet and backing out must save nothing.", b, [

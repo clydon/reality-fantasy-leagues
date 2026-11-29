@@ -30,6 +30,7 @@ import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 
 export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: string }) {
   const { open, tab, leagueId } = useMovesSheet();
+  const closeRef = useRef<(() => void) | null>(null);
   // Opened from the address (`?moves=<tab>&game=<leagueId>`): the hub's next thing goes straight to its move, one tap (the design
   // round's step 7). Once the games are read, then the address drops it, so back and a reload don't open it again.
   const asked = useRef(false);
@@ -80,10 +81,12 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
           ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && closeMoves()} title="Your moves" subtitle={subtitle}>
+    // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
+    // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
+    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title="Your moves" subtitle={subtitle}>
       {show.play ? (
         // A fresh body each time it opens, at the tab it was opened for, from what's saved.
-        <MovesBody key={`${open}-${tab}-${leagueId}`} show={show} play={show.play} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} />
+        <MovesBody key={`${open}-${tab}-${leagueId}`} show={show} play={show.play} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
       ) : (
         <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
       )}
@@ -106,6 +109,7 @@ function MovesBody({
   seasonId,
   until,
   inWindow = false,
+  closeRef,
 }: {
   show: ShowData;
   play: GameView[];
@@ -113,6 +117,8 @@ function MovesBody({
   initialLeague: string | null;
   seasonId: string;
   until: string | null;
+  /** Where the sheet's close asks first: this body's save (it closes the sheet itself, saving first when something changed). */
+  closeRef?: { current: (() => void) | null };
   /** Episode night (strip-night.ts): the sheet is open in the window (moves open until you start watching). */
   inWindow?: boolean;
 }) {
@@ -213,6 +219,19 @@ function MovesBody({
       setSaving(false);
     }
   }
+
+  // The sheet's close goes through save (with nothing changed it just closes).
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => {
+    if (!closeRef) return;
+    closeRef.current = () => void saveRef.current();
+    return () => {
+      closeRef.current = null;
+    };
+  }, [closeRef]);
 
   const index = Math.max(0, tabs.findIndex((t) => t.key === seg));
   const panel = (t: SheetTab) => {

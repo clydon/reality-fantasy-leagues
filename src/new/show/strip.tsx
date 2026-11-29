@@ -90,8 +90,10 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
       // The condition leads, the moves under it (the user, 2026-11-18: someone twenty minutes in reads that it isn't theirs). A
       // replacement keeps its own time: it isn't a before-you-watch move.
       const rest = due.filter((m) => !m.late).map((m) => `${words([m])[0]}${m.deadline ? ` by\u00a0${airTime(Date.parse(m.deadline)).replace(/ /g, "\u00a0")}` : ""}`);
-      // The faces show the moves (the dashed places), so the line counts what the badge counts, one line (the check).
-      const line = join([`${late.length}\u00a0to\u00a0set`, ...rest]);
+      // The faces show the moves (the dashed places), so the line counts what the badge counts, one line (the check). The count is
+      // every move, the replacement's included, as Tonight's Before you watch counts them (BACKLOG 290: "1 to set \u00b7 Replace Carter"
+      // read as if the replacement were the one); the replacement then says its own time.
+      const line = join([`${late.length + rest.length}\u00a0to\u00a0set`, ...rest]);
       return { tone: "due", tag, title: `Before you start watching${cap ? ` · locks ${airTime(cap)}` : ""}`, line, open: opens, night };
     }
     // Two games at different paces: the open one is named, the locked one has its padlock.
