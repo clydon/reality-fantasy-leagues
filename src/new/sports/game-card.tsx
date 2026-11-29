@@ -135,7 +135,7 @@ export function GameCard({
             <div className="min-w-0 py-1">
               <div className="flex items-baseline gap-[7px]">
                 <span className={`type-caption truncate text-[20px] leading-tight ${lost ? "text-muted-foreground" : ""} ${final && !hidden && x.winner ? "font-extrabold" : ""}`}>{x.short}</span>
-                {!hidden && x.record && <span className="type-num text-[13px] text-muted-foreground">{x.record}</span>}
+                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-[13px] text-muted-foreground">{x.record}</span>}
               </div>
               {fansHere.length > 0 && (
                 <div data-card-fans className="mt-[3px] flex flex-wrap gap-x-2 gap-y-1">

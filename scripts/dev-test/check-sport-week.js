@@ -281,6 +281,7 @@ const check = (ok, what, detail = "") => {
     const hid = await p.locator('[data-game-card="93202"][data-card-state="hidden"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(hid && (await p.locator('[data-game-card="93202"] [data-card-score]').count()) === 0, "hidden: the live card says Started, no score");
     check((await p.locator('[data-game-card="93202"] [data-show-score]').count()) === 1, "hidden: Show the score on the card");
+    check((await p.locator("[data-game-card] [data-card-record]").count()) === 0, "hidden: no card shows a record (records are results)");
     await shoot(p, "week-hidden");
     check(b.errors.length === 0 && r.errors.length === 0, `no page errors${[...b.errors, ...r.errors].length ? `: ${[...b.errors, ...r.errors].slice(0, 3).join(" | ")}` : ""}`);
   } finally {
