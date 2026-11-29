@@ -2,19 +2,20 @@
 
 // A league's Schedule (Casual first Round 1: docs/design-round/casual-r1-spec.md "Schedule"; docs/PLAN-sport-show.md slice 3; it was
 // Scores, docs/PLAN-sports-couch.md B1): the league's By Week (football) or by day (the NBA, NHL, MLB, soccer), now by default. A
-// sticky switcher under the league's bar, filter chips (All · Your teams · Couch's), then the games a day at a time, each the game
+// sticky switcher under the league's bar, filter chips (All · Your teams · Couch's · a division or conference, its sheet also listing
+// each division's teams, a tap opening that team's schedule), then the games a day at a time, each the game
 // card (sports/game-card.tsx: a call in a tap before kickoff; its top line opens the game's sheet). Kickoff order everywhere, never
 // by state, so where a game sits tells nothing to someone hiding scores. Finals show their score (the sports pages' rule, B1's
 // decision 2); hidden, a game that has begun says Started with Show the score, and one Show scores shows the chosen week's.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Eye, MessageCircle } from "lucide-react";
-import { useCurrentCouch, useHome, useMySportsGames, useRoomCounts, useSportsRecordings, type WeekGame } from "../data";
+import { Check, ChevronDown, ChevronRight, Eye, MessageCircle } from "lucide-react";
+import { useCurrentCouch, useHome, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, type WeekGame } from "../data";
 import { NavLink, useNav } from "../nav";
 import { useSearchParams } from "next/navigation";
 import { TeamSchedulePane } from "./team-page";
 import { paths } from "../routes";
-import { SportsLabel } from "../sports/parts";
+import { SportsLabel, TeamMark } from "../sports/parts";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import type { Fan } from "../sports/scorebug";
@@ -22,6 +23,8 @@ import { begun, showScore, useHideSports, useHideSportsKnown, useNow, useShownSc
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
 import { useGameCards, useTableTeams } from "./league-page";
 import type { LeagueNow } from "@/lib/sports/league-now";
+import { viewWords, type Standings } from "@/lib/sports/standings";
+import { teamKeyOf } from "@/lib/sports/team-badge";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -69,6 +72,7 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   const today = eastToday(now);
   const { steps, current, byDay } = useMemo(() => (lnow ? stepsOf(lnow, today) : { steps: [], current: null, byDay: false }), [lnow, today]);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
   const key = chosen ?? current;
   const step = steps.find((s) => s.key === key) ?? null;
 
@@ -86,7 +90,7 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   return (
     <div data-league-scores={byDay ? "day" : "week"}>
       <Switcher steps={steps} chosen={step.key} byDay={byDay} onChoose={setChosen} away={step.key !== current} />
-      <ScoresList key={step.key} league={league} step={step} next={steps[i + 1] ?? null} onNext={(k) => setChosen(k)} byDay={byDay} today={today} now={now} />
+      <ScoresList key={step.key} league={league} step={step} next={steps[i + 1] ?? null} onNext={(k) => setChosen(k)} byDay={byDay} today={today} now={now} filter={filter} setFilter={setFilter} />
     </div>
   );
 }
@@ -148,8 +152,22 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
   );
 }
 
+/** Which games the Schedule shows: every game, your teams', the couch's, or one division's or conference's ("g:" or "p:" and its id). */
+type Filter = "all" | "yours" | "couch" | `g:${string}` | `p:${string}`;
+
+/** The league's divisions and conferences as the picker lists them: each conference (none in a one-level league) and its divisions,
+ *  each division's teams; and a group's teams and name by its filter. Null when the league's groups can't narrow anything. */
+function groupsOf(s: Standings | null) {
+  if (!s || s.groups.length < 2) return null;
+  const tops = s.parents.length ? s.parents.map((p) => ({ id: p.id, name: p.short ?? p.name, groups: s.groups.filter((g) => g.parent === p.id) })) : [{ id: null, name: null, groups: s.groups }];
+  const teamsOf = (f: Filter) =>
+    f.startsWith("g:") ? new Set(s.groups.find((g) => g.id === f.slice(2))?.entries.map((e) => e.team)) : new Set(s.groups.filter((g) => g.parent === f.slice(2)).flatMap((g) => g.entries.map((e) => e.team)));
+  const nameOf = (f: Filter) => (f.startsWith("g:") ? s.groups.find((g) => g.id === f.slice(2))?.name : (s.parents.find((p) => p.id === f.slice(2))?.short ?? s.parents.find((p) => p.id === f.slice(2))?.name)) ?? null;
+  return { tops, teamsOf, nameOf, word: viewWords(s)?.group ?? "Group" };
+}
+
 /** The chosen week's (or day's) games: the couch's first, then every other game a day at a time, each the shared game row. */
-function ScoresList({ league, step, next, onNext, byDay, today, now }: { league: string; step: Step; next: Step | null; onNext: (k: string) => void; byDay: boolean; today: string; now: number }) {
+function ScoresList({ league, step, next, onNext, byDay, today, now, filter, setFilter }: { league: string; step: Step; next: Step | null; onNext: (k: string) => void; byDay: boolean; today: string; now: number; filter: Filter; setFilter: (f: Filter) => void }) {
   // A game day reads its Monday-to-Sunday week (one read a week, so the next chip in it is instant).
   const from = byDay ? mondayOf(step.from) : step.from;
   const to = byDay ? addDays(from, 6) : step.to;
@@ -164,7 +182,11 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
   const shownNow = useShownScores();
   const talk = useRoomCounts(league, useCurrentCouch(home)?.id ?? null).data?.counts ?? {};
   const [showing, setShowing] = useState(false);
-  const [filter, setFilter] = useState<"all" | "yours" | "couch">("all");
+  const [picking, setPicking] = useState(false);
+  const nav = useNav();
+  const picker = groupsOf(useLeagueStandings(league).data?.standings ?? null);
+  const inGroup = picker && (filter.startsWith("g:") || filter.startsWith("p:")) ? picker.teamsOf(filter) : null;
+  const groupName = inGroup ? picker!.nameOf(filter) : null;
 
   const days = week.days.filter((d) => d.day >= step.from && d.day <= step.to);
   const games = days.flatMap((d) => d.games);
@@ -173,7 +195,7 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
   const fansBy = new Map(teams.map((t) => [t.id, t.followers as Fan[]]));
   const yoursOf = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => (fansBy.get(s.id) ?? []).some((f) => f.id === meId));
   const ours = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => fansBy.has(s.id));
-  const keep = (g: WeekGame) => (filter === "yours" ? yoursOf(g) : filter === "couch" ? ours(g) : true);
+  const keep = (g: WeekGame) => (inGroup ? g.sides.some((x) => inGroup.has(x.id)) : filter === "yours" ? yoursOf(g) : filter === "couch" ? ours(g) : true);
   const card = useGameCards(league, games);
   // Hidden games that have begun (not ones you're watching as if live: those wait for "I've watched it").
   const hiddenBegun = games.filter((g) => begun(g, now) && !recorded.has(g.id) && hide && !shownNow.has(g.id));
@@ -232,8 +254,9 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
         </p>
       ) : (
         <>
-          {/* Filters (the user's note: "filterable by team/division/league"): every game, your teams', the couch's. */}
-          <div role="group" aria-label="Which games" data-schedule-filter={filter} className="mt-3 flex gap-2">
+          {/* Filters (the user's note: "filterable by team/division/league"): every game, your teams', the couch's, and a division or
+              conference from the picker (its chip names the one chosen). One row, scrolled sideways if a long name needs it. */}
+          <div role="group" aria-label="Which games" data-schedule-filter={filter} className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
             {(solo ? (["all", "yours"] as const) : (["all", "yours", "couch"] as const)).map((f) => (
               <button
                 key={f}
@@ -241,11 +264,28 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
                 data-filter={f}
                 aria-pressed={filter === f}
                 onClick={() => setFilter(f)}
-                className={`nd-press h-11 rounded-full px-4 text-[14px] font-semibold ${filter === f ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+                className={`nd-press h-11 flex-none rounded-full px-4 text-[14px] font-semibold ${filter === f ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
               >
                 {f === "all" ? "All" : f === "yours" ? "Your teams" : "Couch’s"}
               </button>
             ))}
+            {picker && (
+              <button
+                type="button"
+                data-filter="group"
+                // Chosen, it's the row's last and longest chip: scrolled whole into view (at 390 its name runs past the edge).
+                ref={(el) => {
+                  if (el && inGroup) el.parentElement?.scrollTo({ left: el.offsetLeft + el.offsetWidth - el.parentElement.clientWidth + 16 });
+                }}
+                aria-pressed={!!inGroup}
+                aria-haspopup="dialog"
+                onClick={() => setPicking(true)}
+                className={`nd-press inline-flex h-11 flex-none items-center gap-1 rounded-full pl-4 pr-3 text-[14px] font-semibold ${inGroup ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge text-muted-foreground"}`}
+              >
+                {groupName ?? picker.word}
+                <ChevronDown className="size-4" aria-hidden />
+              </button>
+            )}
           </div>
           {days.map((d) => {
             const shown = d.games.filter(keep);
@@ -257,8 +297,55 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
               </section>
             );
           })}
-          {!games.some(keep) && <p data-schedule-none className="mt-4 text-[14px] text-muted-foreground">{filter === "yours" ? "None of your teams play" : "None of the couch’s teams play"} {byDay ? "this day" : "this week"}.</p>}
+          {!games.some(keep) && (
+            <p data-schedule-none className="mt-4 text-[14px] text-muted-foreground">
+              {inGroup ? `No ${groupName ?? "team of theirs"} games` : filter === "yours" ? "None of your teams play" : "None of the couch’s teams play"} {byDay ? "this day" : "this week"}.
+            </p>
+          )}
         </>
+      )}
+      {picker && (
+        <Sheet open={picking} onOpenChange={setPicking} title="Show the games of">
+          <div data-schedule-picker className="flex flex-col pb-1">
+            <PickRow on={!inGroup} data="all" onClick={() => (setFilter("all"), setPicking(false))}>
+              Every team
+            </PickRow>
+            {picker.tops.map((top) => (
+              <div key={top.id ?? "all"} className="mt-2 border-t border-edge pt-2">
+                {top.id && (
+                  <PickRow on={filter === `p:${top.id}`} data={`p:${top.id}`} strong onClick={() => (setFilter(`p:${top.id}`), setPicking(false))}>
+                    {top.name}
+                  </PickRow>
+                )}
+                {top.groups.map((g) => (
+                  <div key={g.id} className={top.id ? "pl-3" : ""}>
+                    <PickRow on={filter === `g:${g.id}`} data={`g:${g.id}`} onClick={() => (setFilter(`g:${g.id}`), setPicking(false))}>
+                      {g.name}
+                    </PickRow>
+                    {/* Its teams: one tapped opens that team's schedule (the spec's "a team row tapped, or the picker"). */}
+                    <div className="flex flex-wrap gap-1 pb-1">
+                      {g.entries.map((e) => (
+                        <button
+                          key={e.team}
+                          type="button"
+                          data-picker-team={e.team}
+                          aria-label={`${e.short}: their schedule`}
+                          onClick={() => {
+                            setPicking(false);
+                            nav.push(paths.team(league, e.team));
+                          }}
+                          className="nd-press grid size-11 place-items-center rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground"
+                        >
+                          <TeamMark abbr={e.abbreviation} color={e.color} size="sm" team={teamKeyOf(league, e.team)} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Sheet>
       )}
       <Sheet open={showing} onOpenChange={setShowing} title={`Show ${byDay ? (step.from === today ? "today's" : `${weekdayOf(step.from)}'s`) : `${step.label}'s`} scores?`} subtitle={`${hiddenBegun.length} ${hiddenBegun.length === 1 ? "game has" : "games have"} started`}>
         <div data-show-scores-ask className="flex flex-col gap-2.5 pb-1">
@@ -283,6 +370,22 @@ function ScoresList({ league, step, next, onNext, byDay, today, now }: { league:
         </div>
       </Sheet>
     </div>
+  );
+}
+
+/** A row of the picker: a division or conference, a check on the one shown. */
+function PickRow({ on, data, strong, onClick, children }: { on: boolean; data: string; strong?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      data-pick={data}
+      aria-pressed={on}
+      onClick={onClick}
+      className={`nd-press flex h-11 w-full items-center justify-between gap-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-foreground ${strong ? "font-bold" : "font-semibold"}`}
+    >
+      <span className="truncate">{children}</span>
+      {on && <Check className="size-4 flex-none" aria-hidden />}
+    </button>
   );
 }
 

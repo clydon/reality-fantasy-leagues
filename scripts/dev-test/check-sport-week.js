@@ -12,14 +12,15 @@
 //             alex taps his side again: taken back; a call on a game that's begun is refused (409)
 //   hidden    with Hide sports scores on, the live card says Started, no score, and Show the score
 //   schedule  (slice 3a) four tabs, This week · Schedule · Games · Chat; an old Scores link lands on Schedule; Your teams shows only the
-//             Eagles' games; a card's top line opens the game's sheet
+//             Eagles' games; the picker's ZTW North only the Jets', its chip naming it, and a team in it opens that team's schedule;
+//             a card's top line opens the game's sheet
 //   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there (the Giants', its game
 //             with no time set saying TBD); Every team goes back; a
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
 //   suggested (slice 5) the week's two rivalries as suggestions; Call it brings the card into view; a dismissed one stays gone
 //   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
 //             (its three games, the season series from last month's two finals, Start a game on this series)
-// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, game-sheet, team-football, team-baseball,
+// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, schedule-division, schedule-picker, game-sheet, team-football, team-baseball,
 // series-sheet, week-hidden.
 //
 //   node scripts/dev-test/check-sport-week.js [--width=390] [--out=<dir>] [--keep]
@@ -82,8 +83,18 @@ const MB_EVENTS = [
   { league: MB, id: "94203", at: at(3 * D), home: "9411", away: "9412", state: "pre" },
   { league: MB, id: "94204", at: at(5 * D), home: "9413", away: "9411", state: "pre" },
 ];
-// One conference of one division, for This week's Every team (the Standings tab's table, its rows opening a team's schedule).
-const STANDINGS = { [FB]: { season: "2026", groups: [{ id: "zt-w-e", name: "ZTW East", abbreviation: "EAST", parent: { id: "zt-w", name: "ZTW Conference", abbreviation: "ZTW" }, teams: ["9311", "9312", "9313", "9314"] }] } };
+// One conference of two divisions, for This week's Every team (the Standings tab's table, its rows opening a team's schedule) and
+// the Schedule's picker (ZTW North: the Jets alone).
+const ZTW = { id: "zt-w", name: "ZTW Conference", abbreviation: "ZTW" };
+const STANDINGS = {
+  [FB]: {
+    season: "2026",
+    groups: [
+      { id: "zt-w-e", name: "ZTW East", abbreviation: "EAST", parent: ZTW, teams: ["9311", "9312", "9313"] },
+      { id: "zt-w-n", name: "ZTW North", abbreviation: "NORTH", parent: ZTW, teams: ["9314"] },
+    ],
+  },
+};
 function calendar() {
   const day = (ms) => `${new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T08:00Z`;
   const w = now - 3 * D;
@@ -229,6 +240,26 @@ const check = (ok, what, detail = "") => {
     const eagles = new Set(EVENTS.filter((e) => e.home === "9311" || e.away === "9311").map((e) => e.id));
     check(yourIds.length > 0 && yourIds.every((id) => eagles.has(id)) && yourIds.length <= allIds.length, `schedule: Your teams shows only the Eagles' games (${yourIds.join(",")} of ${allIds.join(",")})`);
     await shoot(p, "schedule-yours");
+    // The picker: a division shows only its teams' games, its chip naming it; a team in it opens that team's schedule.
+    await p.locator('[data-filter="group"]').click();
+    await p.locator('[data-schedule-picker] [data-pick="g:zt-w-n"]').click({ timeout: 10000 });
+    await p.waitForTimeout(300);
+    const northIds = await p.locator("[data-scores-day] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
+    const chip = ((await p.locator('[data-filter="group"]').textContent()) ?? "").trim();
+    check(northIds.join(",") === "93202" && chip === "ZTW North", `picker: ZTW North shows only the Jets' game, its chip naming it (${northIds.join(",")}; ${chip})`);
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, "picker: nothing wider than the screen", `${wide} px`);
+    await shoot(p, "schedule-division");
+    await p.locator('[data-filter="group"]').click();
+    await p.locator("[data-schedule-picker]").waitFor({ timeout: 10000 });
+    await p.waitForTimeout(600);
+    await shoot(p, "schedule-picker");
+    // Clicked in the page: the dev server's badge sits over the sheet's bottom-left corner.
+    await p.locator('[data-schedule-picker] [data-picker-team="9314"]').evaluate((el) => el.click());
+    const jets = await p.locator('[data-team-schedule="9314"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(jets && /team=9314/.test(p.url()), `picker: a team in it opens that team's schedule (${p.url().replace(BASE, "")})`);
+    await p.goto(`${BASE}/league/${FB}/schedule`, { waitUntil: "load" });
+    await p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 });
     await p.locator('[data-filter="all"]').click();
     // A game to come (a live one seen on its sheet counts as seen: scorebug.tsx noteSeen, and the hidden step below wants it unseen).
     await p.locator('[data-scores-day] [data-game-card="93203"] [data-card-open]').click();

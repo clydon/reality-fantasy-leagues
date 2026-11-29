@@ -43,7 +43,7 @@ lap stays its own card above. Checked in check-sport-week.js (31). Left of slice
 words, a day of several games as a suggestion, and the Games tab's repaint.
 Done: TBD times and the season series (2026-11-29). A game whose time ESPN hasn't set says its day and TBD (the week's card, a team's
 schedule). The series sheet says the season series ("Yankees lead 2–0": this regular season's finals against them, from the team's
-schedule; not said to someone hiding sports scores). Checked in check-sport-week.js (37).
+schedule; not said to someone hiding sports scores). The Schedule's division or conference picker. Checked in check-sport-week.js (40).
 Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real renders at 390, before and after); waiting on the user's look.
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
@@ -89,7 +89,9 @@ Story of slices 1-5: https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa (real ren
 - A team's schedule shows two Follow buttons (the league's on its bar, the team's on the pane): the story should judge it.
 - Football's team schedule is grouped by month with its byes, not labelled by week as the spec draws it (steelers.com's list).
 - The standings' splits (home, road, division) left the row and aren't yet in the team's head, where the spec moves them.
-- The division or conference picker on the league's Schedule isn't built (the chips are All · Your teams · Couch's).
+- ~~The division or conference picker on the league's Schedule isn't built~~: built 2026-11-29 (league-scores.tsx: a fourth chip naming
+  the one chosen, its sheet listing each conference, its divisions and their teams' marks, a mark opening that team's schedule; the
+  choice holds across weeks). The chip row scrolls sideways at 390 once a division is chosen (the chip scrolls itself into view).
 - team-page.tsx's TeamPageScreen and TeamBar are no longer rendered (the route redirects); remove with slice 4's sheet work.
 
 - check-sports-couch.js's This week checks (the couch table, a rivalry card, the calls card) describe the page before slice 2; they
