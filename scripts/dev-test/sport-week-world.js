@@ -2,7 +2,8 @@
 // walkthrough.js. Two ZT leagues served by fake-espn.js (by the x-gys-sports header: the real ESPN is never asked):
 //   football/zt-week  four teams in one conference of two divisions (ZTW East: Eagles, Cowboys, Giants; ZTW North: Jets). The
 //                     Eagles are on now at the Jets; next the Cowboys visit the Eagles (in two days); the Giants host the Cowboys
-//                     in three (its time not set: TBD); last week the Eagles beat the Giants; the Cowboys host the Jets next week.
+//                     in three (its time not set: TBD); last week the Eagles beat the Giants; the Cowboys host the Jets next week; the Eagles
+//                     visit the Giants the week after.
 //   baseball/zt-week  the Yankees host the Orioles three days running (a series, after two finals last month), then visit the Red Sox.
 // On new-fixture.js's couch: alex follows the Eagles, riley the Cowboys, jordan the Giants.
 //
@@ -40,6 +41,8 @@ const EVENTS = [
   { league: FB, id: "93203", at: at(2 * D), home: "9311", away: "9312", state: "pre", records: ["7-3", "6-4"], network: "CBS", odds: { details: "ZPHI -3.5", overUnder: 44.5, spread: -3.5 } },
   { league: FB, id: "93204", at: at(3 * D), home: "9313", away: "9312", state: "pre", network: "NBC", tbd: true },
   { league: FB, id: "93205", at: at(9 * D), home: "9312", away: "9314", state: "pre" },
+  // The Eagles' game after next: two left, so their season call is suggested (More to play).
+  { league: FB, id: "93206", at: at(16 * D), home: "9313", away: "9311", state: "pre" },
 ];
 const MB_TEAMS = [
   { id: "9411", name: "ZT Yankees", short: "Yankees", location: "ZT Bronx", abbreviation: "ZNYY", league: MB, color: "0c2340", roster: roster("94110", ["P", "C", "SS"]) },

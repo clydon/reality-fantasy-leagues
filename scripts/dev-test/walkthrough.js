@@ -326,7 +326,8 @@ async function sportsWorld(pool, fx) {
     await scenario("call-switch", "Call one side, then switch", "Changing my mind before kickoff should be one tap.", b, [
       { you: "Open This week", expect: "This week", do: openWeek, wait: 1500 },
       { you: "Tap the Cowboys", expect: "My call: Cowboys", do: (p) => pill(p, "93203", 0).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9312" },
-      { you: "Reload: look at Your games here", expect: "The call's game named for this week (Week 12, the league's)", do: openWeek, wait: 2000, check: async (a, bf, p) => /Week 12/.test((await p.locator("[data-league-yours]").textContent().catch(() => "")) ?? "") },
+      { you: "Open the league's Games tab", expect: "The call's game there, named for this week (Week 12, the league's)", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => /Week 12/.test((await p.locator("main").textContent().catch(() => "")) ?? "") },
+      { you: "Back to This week", expect: "This week", do: openWeek, wait: 1500 },
       { you: "Tap the Eagles", expect: "My call moves to the Eagles (no error, no second call)", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === "9311" },
       { you: "Tap the Eagles again", expect: "Taken back", do: (p) => pill(p, "93203", 1).click({ timeout: 8000 }), wait: 2000, check: async () => (await myCall()) === null },
     ]);
@@ -388,7 +389,7 @@ async function sportsWorld(pool, fx) {
     ]);
 
     await scenario("suggest-dismiss", "Dismiss a suggestion by mistake", "Dismissed 'for good' on one mis-tap: is there a way back?", b, [
-      { you: "Open This week", expect: "Suggested: a rivalry or two", do: openWeek, wait: 2000 },
+      { you: "Open This week", expect: "More to play: the Eagles' season call", do: openWeek, wait: 2000 },
       { you: "Tap a suggestion's X", expect: "It goes, with an Undo for a moment", do: (p) => p.locator("[data-suggest-dismiss]").first().click({ timeout: 8000 }), wait: 1200, check: (a) => a.toasts.some((t) => /undo/i.test(t)) },
       { you: "Tap Undo", expect: "It's back", do: (p) => p.locator("button", { hasText: /^\s*Undo\s*$/ }).first().click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-suggestion]").count()) > 0 },
     ]);

@@ -298,17 +298,16 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
   // C3: your victory lap, when a team of yours just won (where Suggested will hold it: docs/PLAN-sport-show.md slice 5).
   const lapsQ = useLaps(solo ? null : couchId, league, []);
   const openLap = useOpenLap(lapsQ.data?.open);
+  // The couch's one-game calls: each is its card on the page, never a row in Your games here.
+  const callGames = new Set((useCallGames(solo ? null : couchId, league).data?.games ?? []).map((c) => c.leagueId));
   const loading = !ready || week.loading;
   const live = onCards.filter((g) => order(g) === 0).length;
   const shownCouch = allCouch ? couchCards : couchCards.slice(0, 3);
+  // The order you'd ask about it (docs/PLAN-sports-polish.md step 2): your move when one's due, your teams' games (the live one
+  // leading), the couch's, your games here, then more to play and every team. A one-game call is its card, so it's no row of its own.
   return (
     <div data-this-week>
       <MoveStrip league={league} />
-      <YourGamesHere league={league} name={name} lnow={lnow} />
-      {!solo && couchId && (
-        <LapCard lap={openLap} laps={lapsQ.data?.laps ?? []} league={league} couchId={couchId} meId={meId} gifs={!!lapsQ.data?.gifs} fansOf={(id) => teams.find((t) => t.id === id)?.followers ?? []} />
-      )}
-      <Suggested league={league} games={week.games} teams={teams} solo={solo} meId={meId} now={now} />
       <section data-your-teams={yours.length} className="mt-2">
         <SportsLabel aside={live ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><i className="size-2 rounded-full bg-live" aria-hidden />On now · {live}</span> : null}>
           Your teams
@@ -326,6 +325,9 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
           <div className="flex flex-col gap-2">{yours.map(card)}</div>
         )}
       </section>
+      {!solo && couchId && (
+        <LapCard lap={openLap} laps={lapsQ.data?.laps ?? []} league={league} couchId={couchId} meId={meId} gifs={!!lapsQ.data?.gifs} fansOf={(id) => teams.find((t) => t.id === id)?.followers ?? []} />
+      )}
       {couchCards.length > 0 && (
         <section data-couch-teams={couchCards.length} className="mt-2">
           <SportsLabel>The couch&rsquo;s teams</SportsLabel>
@@ -337,6 +339,10 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
           )}
         </section>
       )}
+      <YourGamesHere league={league} skip={callGames} />
+      <MoreToPlay league={league} name={name} lnow={lnow}>
+        <Suggested league={league} teams={teams} meId={meId} now={now} />
+      </MoreToPlay>
       <RoomLine league={league} />
       <section data-every-team className="mt-2">
         <SportsLabel>Every team</SportsLabel>
@@ -346,78 +352,49 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
   );
 }
 
-type Suggestion = { key: string; kind: "rivalry" | "call"; text: string; go: string; game: string } | { key: string; kind: "season"; team: Team };
+type Suggestion = { key: string; kind: "season"; team: Team };
 
 /**
- * Suggested (casual-r1-spec.md "Suggested"; docs/PLAN-sport-show.md slice 5): at most two, each a sentence and one button, only when
- * it fits this week, each dismissible for good (/api/sports/suggested). Worked out from what the page reads: two couch members' teams
- * meeting (call it together), a friend's call on a game of their team's you haven't called (back it or fade it), and your team's
- * season not yet called. A rivalry and a call point at the game's card (its pill is the call); once started, a game is an ordinary
- * one in Your games here. Solo: only the season.
+ * Suggested, inside More to play (casual-r1-spec.md "Suggested"; docs/PLAN-sports-polish.md step 2): only what isn't already on the
+ * page, so your team's season not yet called. A rivalry and a friend's call are on their cards now (the fans and callers in each row,
+ * the row itself the call), so they're no suggestion of their own. Each dismissible, with Undo (/api/sports/suggested).
  */
-function Suggested({ league, games, teams, solo, meId, now }: { league: string; games: WeekGame[]; teams: Team[]; solo: boolean; meId: string; now: number }) {
-  const couchId = useCurrentCouch(useHome().data)?.id ?? null;
+function Suggested({ league, teams, meId, now }: { league: string; teams: Team[]; meId: string; now: number }) {
   const { dismissed, known, dismiss, restore } = useSuggestDismissed();
   // The season call's how-it's-going is a result: held while you hide sports scores.
   const hide = useHideSports();
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
-  const calls = useCallGames(solo ? null : couchId, league).data?.games ?? [];
   const own = useOwnCalls(league, []);
   const year = new Date(now).getFullYear();
-  const name = (f: Fan) => (f.id === meId ? "Your" : `${f.name}'s`);
   const list: Suggestion[] = [];
-  const toCome = games.filter((g) => !begun(g, now) && !(g.called && g.called !== "suspended"));
-  if (!solo)
-    for (const g of toCome) {
-      const [a, b] = g.sides.map((x) => teams.find((t) => t.id === x.id)?.followers ?? []);
-      const fa = a.find((f) => !b.some((y) => y.id === f.id));
-      const fb = b.find((f) => f.id !== fa?.id && !a.some((y) => y.id === f.id));
-      if (fa && fb) list.push({ key: `rivalry:${g.id}`, kind: "rivalry", game: g.id, go: "Call it", text: `${name(fa)} ${g.sides[0].short} play ${name(fb) === "Your" ? "your" : name(fb)} ${g.sides[1].short}: call it together` });
-    }
-  if (!solo)
-    for (const c of calls) {
-      const g = toCome.find((x) => x.id === c.event);
-      if (!g || c.kind !== "call" || c.picks.some((p) => p.userId === meId) || list.some((x) => x.kind === "rivalry" && x.game === g.id)) continue;
-      const fan = c.picks.find((p) => teams.some((t) => t.id === p.side && t.followers.some((f) => f.id === p.userId)));
-      if (!fan) continue;
-      const side = g.sides.find((x) => x.id === fan.side);
-      list.push({ key: `call:${g.id}:${fan.userId}`, kind: "call", game: g.id, go: "Back or fade", text: `${fan.name} called the ${side?.short ?? "game"}: back it or fade it` });
-    }
   for (const t of mine) {
     const left = (own.data?.schedules[t.id] ?? []).filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now));
     if (own.data && left.length > 1 && !own.data.seasons.some((x) => x.team === t.id)) list.push({ key: `season:${league}:${t.id}:${year}`, kind: "season", team: t });
   }
   const shown = known ? list.filter((x) => !dismissed.has(x.key)).slice(0, 2) : [];
   if (!shown.length) return null;
-  const toCard = (id: string) => document.querySelector(`[data-game-card="${id}"]`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
   return (
-    <section data-suggested={shown.length} className="mt-2">
-      <SportsLabel>Suggested</SportsLabel>
-      <div className="flex flex-col gap-2">
-        {shown.map((x) => (
-          <div key={x.key} data-suggestion={x.kind} className="relative rounded-[4px] bg-card">
-            {x.kind === "season" ? (
-              <div className="pr-12">
-                <SeasonCallRow league={league} team={{ id: x.team.id, short: x.team.short, abbreviation: x.team.abbreviation, color: x.team.color }} season={own.data?.schedules[x.team.id] ?? []} call={null} told={!hide} now={now} loading={own.isLoading} />
-              </div>
-            ) : (
-              <div className="flex items-center gap-3 py-2.5 pl-3.5 pr-12">
-                <p className="min-w-0 flex-1 text-[15px] leading-snug">{x.text}</p>
-                <button type="button" data-suggest-go={x.game} onClick={() => toCard(x.game)} className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
-                  {x.go}
-                </button>
-              </div>
-            )}
-            <button type="button" data-suggest-dismiss={x.key} aria-label="Not now: don't suggest it again" onClick={() => {
-                void dismiss(x.key);
-                toast("Won't suggest it again", { undo: () => void restore(x.key) });
-              }} className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground">
-              <X className="size-4" aria-hidden />
-            </button>
+    <div data-suggested={shown.length} className="mb-2 flex flex-col gap-2">
+      {shown.map((x) => (
+        <div key={x.key} data-suggestion={x.kind} className="relative rounded-[4px] bg-card">
+          <div className="pr-12">
+            <SeasonCallRow league={league} team={{ id: x.team.id, short: x.team.short, abbreviation: x.team.abbreviation, color: x.team.color }} season={own.data?.schedules[x.team.id] ?? []} call={null} told={!hide} now={now} loading={own.isLoading} />
           </div>
-        ))}
-      </div>
-    </section>
+          <button
+            type="button"
+            data-suggest-dismiss={x.key}
+            aria-label="Not now: don't suggest it again"
+            onClick={() => {
+              void dismiss(x.key);
+              toast("Won't suggest it again", { undo: () => void restore(x.key) });
+            }}
+            className="absolute right-0 top-0 grid size-11 place-items-center text-muted-foreground"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -484,19 +461,35 @@ function RoomLine({ league }: { league: string }) {
 }
 
 /** Your games in the league, then starting one: the old sheet's rows, under the table (PFD's R5: never above it). */
-function YourGamesHere({ league, name, lnow }: { league: string; name: string; lnow: LeagueNow | null }) {
+function YourGamesHere({ league, skip }: { league: string; skip: Set<string> }) {
   const { yours } = useLeagueGames(league);
+  // No heading over nothing (BACKLOG 254 j): a one-game call is its card, not a row here.
+  if (!yours.some(({ g }) => !skip.has(g.leagueId))) return null;
+  return (
+    <section data-league-games className="mt-2">
+      <SportsLabel>Your games here</SportsLabel>
+      <LeagueGameRows league={league} quiet skip={skip} />
+    </section>
+  );
+}
+
+/**
+ * More to play, after the week's games (docs/PLAN-sports-polish.md step 2: an offer follows what it's about): your team's season
+ * call when it's due (`children`: Suggested) and a week of Pick'em on every game still to come. Nothing to start: no section.
+ */
+function MoreToPlay({ league, name, lnow, children }: { league: string; name: string; lnow: LeagueNow | null; children: ReactNode }) {
   const { games } = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const now = useNow();
   const couch = useCurrentCouch(useHome().data);
-  // Nothing of yours and nothing to start (the off-season, a week played out, or no couch: a sports start needs one): no heading
-  // over nothing (BACKLOG 254 j; the Games tab's build, solo).
-  if (!yours.length && (!couch || !games.some((g) => !begun(g, now)))) return null;
+  const startable = !!couch && games.some((g) => !begun(g, now));
   return (
-    <section data-league-games className="mt-2">
-      <SportsLabel>{yours.length ? "Your games here" : "Play"}</SportsLabel>
-      <LeagueGameRows league={league} quiet />
-      <LeagueStart league={league} leagueName={name} from={lnow?.from} to={lnow?.to} quiet />
+    <section data-more-to-play className="group mt-2">
+      {/* Its heading over a season call or a start; neither: nothing shows. */}
+      <div className={startable ? "" : "hidden group-has-[[data-suggestion]]:block"}>
+        <SportsLabel>More to play</SportsLabel>
+      </div>
+      {children}
+      {startable && <LeagueStart league={league} leagueName={name} from={lnow?.from} to={lnow?.to} quiet />}
     </section>
   );
 }

@@ -17,7 +17,7 @@
 //   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there (the Giants', its game
 //             with no time set saying TBD); Every team goes back; a
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
-//   suggested (slice 5) the week's two rivalries as suggestions; Call it brings the card into view; a dismissed one stays gone
+//   suggested (step 2) only the Eagles' season call, in More to play after the games (a rivalry is its card); a dismissed one stays gone
 //   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
 //             (its three games, the season series from last month's two finals, Start a game on this series)
 // Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, schedule-division, schedule-picker, game-sheet, team-football, team-baseball,
@@ -71,8 +71,10 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(1500);
 
     // order
-    const sections = await p.locator("[data-your-teams], [data-couch-teams], [data-every-team]").evaluateAll((els) => els.map((e) => Object.keys(e.dataset)[0]));
-    check(sections.join(",") === "yourTeams,couchTeams,everyTeam", `order: Your teams, the couch's teams, Every team (${sections.join(",")})`);
+    const sections = await p.locator("[data-your-teams], [data-couch-teams], [data-more-to-play], [data-every-team]").evaluateAll((els) => els.map((e) => Object.keys(e.dataset)[0]));
+    check(sections.join(",") === "yourTeams,couchTeams,moreToPlay,everyTeam", `order: Your teams, the couch's teams, More to play, Every team (${sections.join(",")})`);
+    const firstView = await p.locator("[data-your-teams] [data-game-card]").first().evaluate((el) => el.getBoundingClientRect().top < innerHeight - 120);
+    check(firstView, "order: your team's game is in the first view (docs/PLAN-sports-polish.md step 2)");
     const yourFirst = await p.locator("[data-your-teams] [data-game-card]").first().getAttribute("data-game-card");
     check(yourFirst === "93202", `order: the Eagles' live game leads Your teams (${yourFirst})`);
     check((await p.getByText("On now · 1").count()) === 1, "order: On now · 1 heads Your teams");
@@ -87,24 +89,17 @@ const check = (ok, what, detail = "") => {
     check(over <= 0, "order: nothing wider than the screen", `${over} px`);
     await shoot(p, "week");
 
-    // suggested (slice 5): the week's two rivalries (Riley's Cowboys at alex's Eagles, Riley's Cowboys at Jordan's Giants); Call it
-    // brings its card into view; a dismissed one stays gone after a reload (and on the server)
-    const sugg = await p.locator("[data-suggestion]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
-    check(sugg.length === 2 && sugg.every((k) => k === "rivalry"), `suggested: the week's two rivalries (${sugg.join(",")})`);
-    await p.locator('[data-suggest-go="93204"]').click();
-    await p.waitForTimeout(900);
-    const inView = await p.locator('[data-game-card="93204"]').evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= innerHeight + 40;
-    });
-    check(inView, "suggested: Call it brings the game's card into view");
-    await p.locator('[data-suggest-dismiss="rivalry:93204"]').click();
+    // suggested (step 2): only what isn't on the page, the Eagles' season call, in More to play (a rivalry is its card); a dismissed
+    // one stays gone after a reload (and on the server)
+    const sugg = await p.locator("[data-more-to-play] [data-suggestion]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
+    check(sugg.join(",") === "season", `suggested: the Eagles' season call in More to play, no rivalries (${sugg.join(",")})`);
+    await p.locator("[data-suggest-dismiss]").first().click();
     await p.waitForTimeout(600);
     await p.reload({ waitUntil: "load" });
     await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
     await p.waitForTimeout(1200);
-    const after = await p.locator("[data-suggest-dismiss]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggest-dismiss")));
-    check(after.length === 1 && after[0] === "rivalry:93203", `suggested: a dismissed one stays gone (${after.join(",")})`);
+    const after = await p.locator("[data-suggest-dismiss]").count();
+    check(after === 0, `suggested: a dismissed one stays gone (${after} left)`);
     await p.evaluate(() => window.scrollTo(0, 0));
 
     // call

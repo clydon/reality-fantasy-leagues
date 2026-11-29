@@ -177,9 +177,11 @@ export function useLeagueGames(league: string) {
 }
 
 /** Your games in a league, each its due move in its own words (chyron-line) or Open the game, the move's own door. */
-export function LeagueGameRows({ league, quiet }: { league: string; quiet?: boolean }) {
-  const { yours, moveOf } = useLeagueGames(league);
+export function LeagueGameRows({ league, quiet, skip }: { league: string; quiet?: boolean; skip?: Set<string> }) {
+  const { yours: all, moveOf } = useLeagueGames(league);
   const nav = useNav();
+  // `skip`: games shown elsewhere on the page (a one-game call is its card: docs/PLAN-sports-polish.md step 2).
+  const yours = skip ? all.filter(({ g }) => !skip.has(g.leagueId)) : all;
   if (!yours.length) return null;
   return (
     <div data-league-yours>
