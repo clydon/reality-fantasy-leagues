@@ -10,7 +10,7 @@
 // for the visit (a key of its own in showScore's set: it moves no season's mark). Before the setting is known, the skeleton.
 
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Eye } from "lucide-react";
+import { ChevronRight, Eye } from "lucide-react";
 import { useLeagueStandings, useSportsRecordings } from "../data";
 import { Faces } from "../ui/bars";
 import { SportsLabel, TeamMark } from "../sports/parts";
@@ -272,9 +272,9 @@ function Row(p: {
         type="button"
         data-standing-row={e.team}
         data-yours={yours || undefined}
-        aria-expanded={p.open}
-        aria-label={said}
-        onClick={p.toggle}
+        aria-label={`${said}. Their schedule`}
+        // A row opens that team's schedule (docs/PLAN-sport-show.md slice 3b: no team pages, the Schedule filtered to it).
+        onClick={() => openSports({ kind: "team", league: p.league, team: e.team })}
         className="nd-press grid min-h-12 w-full items-center gap-x-2 rounded-[3px] px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
         style={{ gridTemplateColumns: p.grid }}
       >
@@ -301,7 +301,7 @@ function Row(p: {
             {value(c)}
           </span>
         ))}
-        <ChevronDown className={`size-3.5 text-muted-foreground transition-transform duration-200 ${p.open ? "rotate-180" : ""}`} aria-hidden />
+        <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
       </button>
       {p.open && (
         <div data-standings-splits={e.team} className="px-2 pb-1.5" style={{ paddingLeft: `calc(${p.notes ? 30 : 22}px + 38px + 8px)` }}>

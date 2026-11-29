@@ -79,7 +79,8 @@ export const paths = {
   /** A league's page (B1), on one of its tabs: `league` as its provider names it ("football/nfl"). */
   league: (league: string, tab: LeagueTab = "week") => `/league/${league}/${tab}`,
   /** A team's page (docs/PLAN-sports-couch.md B2), under its league: `against` opens its schedule on their meetings. */
-  team: (league: string, team: string, against?: string | null) => `/league/${league}/team/${encodeURIComponent(team)}${against ? `?against=${encodeURIComponent(against)}` : ""}`,
+  // No team pages (docs/PLAN-sport-show.md slice 3b): a team is its league's Schedule, filtered to it.
+  team: (league: string, team: string, against?: string | null) => `/league/${league}/schedule?team=${encodeURIComponent(team)}${against ? `&against=${encodeURIComponent(against)}` : ""}`,
   /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
   game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */

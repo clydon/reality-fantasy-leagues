@@ -10,7 +10,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Eye, MessageCircle } from "lucide-react";
 import { useCurrentCouch, useHome, useMySportsGames, useRoomCounts, useSportsRecordings, type WeekGame } from "../data";
-import { NavLink } from "../nav";
+import { NavLink, useNav } from "../nav";
+import { useSearchParams } from "next/navigation";
+import { TeamSchedulePane } from "./team-page";
 import { paths } from "../routes";
 import { SportsLabel } from "../sports/parts";
 import { Btn } from "../ui/parts";
@@ -53,7 +55,16 @@ function stepsOf(lnow: LeagueNow, today: string): { steps: Step[]; current: stri
   return { steps: [], current: null, byDay: false };
 }
 
-export function LeagueScores({ league, name, lnow, loading }: { league: string; name: string; lnow: LeagueNow | null; loading: boolean }) {
+/** The Schedule tab: the league's, or one team's when `?team=` says (a team row, the picker, an old team link). */
+export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow | null; loading: boolean }) {
+  const params = useSearchParams();
+  const nav = useNav();
+  const team = params.get("team");
+  if (team) return <TeamSchedulePane key={team} league={p.league} team={team} against={params.get("against")} onAll={() => nav.push(paths.league(p.league, "schedule"))} />;
+  return <LeagueSchedule {...p} />;
+}
+
+function LeagueSchedule({ league, name, lnow, loading }: { league: string; name: string; lnow: LeagueNow | null; loading: boolean }) {
   const now = useNow();
   const today = eastToday(now);
   const { steps, current, byDay } = useMemo(() => (lnow ? stepsOf(lnow, today) : { steps: [], current: null, byDay: false }), [lnow, today]);

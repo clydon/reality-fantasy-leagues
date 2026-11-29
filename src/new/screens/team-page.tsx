@@ -21,7 +21,7 @@ import { toast } from "../ui/toast";
 import { Avatar } from "../ui/bars";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/follow";
-import { MoreAction, OpenRow, PlayPlate, SportsLabel, TeamMark, TeamPlate } from "../sports/parts";
+import { MoreAction, OpenRow, PlayPlate, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
 import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
 import { joinable, JoinGameSheet } from "../couch/join-game";
 import { AskSheet } from "../sports/scorebug";
@@ -113,7 +113,40 @@ function TeamBar({ league, team, s, onBack }: { league: string; team: string; s:
   );
 }
 
-function TeamPageBody({ league, team, s, against: firstAgainst }: { league: string; team: string; s: TeamSchedule; against: string | null }) {
+/**
+ * One team's schedule, inside the league's Schedule tab (docs/PLAN-sport-show.md slice 3b; casual-r1-spec.md: "No team pages. Tapping
+ * a team opens its schedule"): the team's head (its plate, record and standing in words, Follow and its fans), the season, and the
+ * schedule (football by week with the bye; a daily sport's list and its month calendar, a series a band). The team page's other
+ * parts move: its game sheet's Start a game on (slice 4), Call the season and the fan's call as Suggested (slice 5).
+ */
+export function TeamSchedulePane({ league, team, against, onAll }: { league: string; team: string; against: string | null; onAll: () => void }) {
+  const sched = useTeamSchedule(league, team);
+  const s = sched.data;
+  const f = useTeamFollow(league, team, s ? { short: s.team.short, leagueName: s.leagueName } : null);
+  return (
+    <div data-team-schedule={team}>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-[14px] font-semibold">
+          <ChevronLeft className="size-4" aria-hidden />
+          Every team
+        </button>
+        {s && <FollowToggle on={f.on} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />}
+      </div>
+      {sched.isLoading ? (
+        <div aria-busy className="mt-2 flex animate-pulse flex-col gap-3">
+          <div className="h-12 rounded-[3px] bg-card" />
+          <div className="h-28 rounded-[4px] bg-card" />
+        </div>
+      ) : !s ? (
+        <p className="mt-6 text-[15px] text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p>
+      ) : (
+        <TeamPageBody league={league} team={team} s={s} against={against} pane />
+      )}
+    </div>
+  );
+}
+
+function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: { league: string; team: string; s: TeamSchedule; against: string | null; pane?: boolean }) {
   const now = useNow();
   const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
   const qc = useQueryClient();
@@ -250,7 +283,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </NavLink>
         </div>
-        {solo && f.on && known && (
+        {!pane && solo && f.on && known && (
           <FanCard
             league={league}
             team={lite}
@@ -263,7 +296,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
             solo
           />
         )}
-        {couchId && fans.length > 0 && known && (
+        {!pane && couchId && fans.length > 0 && known && (
           <FanCard
             league={league}
             team={lite}
@@ -278,7 +311,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
       </div>
 
       {/* Now: the game on now, else the next, as the shared scorebug; Play the next game under it (the one yellow). */}
-      <section data-team-now className="mt-4">
+      {!pane && <section data-team-now className="mt-4">
         {nowGame ? (
           <>
             {/* Its day here, so the bug's status column says only the time (a day's word overran it: "TOMORROW"). */}
@@ -307,7 +340,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
         {f.couch && next && <PlayNext g={next} busy={busy} quiet={callYellow} onPlay={(g) => void start({ league, team, games: [g.id], game: "pickem" })} />}
         {/* C4: the season call, for anyone following them (yours alone, couch or not). */}
         {f.on && known && <SeasonCallRow league={league} team={lite} season={ownQ.data?.schedules[team] ?? []} call={seasonCall} told={told} now={now} loading={ownQ.isLoading} />}
-      </section>
+      </section>}
 
       {games.length > 0 && (
         <>
@@ -344,7 +377,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
       </section>
 
       {/* Start a game on (step 2.8's rows, approved 2026-11-21): bigger games beside the one yellow. */}
-      {f.couch && next && (
+      {!pane && f.couch && next && (
         <section>
           <SportsLabel>Start a game on</SportsLabel>
           <div data-scopes>
@@ -367,9 +400,9 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
         </section>
       )}
       {/* C2: the couch's games on this team's next game (by their maker, Join or Open); its call and rivalry are the rows above. */}
-      {f.couch && next && <TeamCouchGames league={league} short={s.team.short} next={next} now={now} skip={new Set(calls.map((c) => c.leagueId))} />}
+      {!pane && f.couch && next && <TeamCouchGames league={league} short={s.team.short} next={next} now={now} skip={new Set(calls.map((c) => c.leagueId))} />}
       {/* C4, solo: more on the team, your own games (a draft against computer players, or any game on their season); the couch last. */}
-      {solo && next && (
+      {!pane && solo && next && (
         <section data-team-more>
           <SportsLabel>{`More on the ${s.team.short}`}</SportsLabel>
           <OpenRow
@@ -559,7 +592,8 @@ function Schedule(props: {
   canStart: boolean;
 }) {
   const { league, s, games, byes, daily, now, against, onAgainst, onGame, onStart, canStart } = props;
-  const [view, setView] = useState<"list" | "month">("list");
+  // A daily sport opens on its month (the calendar, the month's list under it: casual-r1-spec.md "Schedule"); football on its list.
+  const [view, setView] = useState<"list" | "month">(daily ? "month" : "list");
   const [earlier, setEarlier] = useState(false);
   const [openMonths, setOpenMonths] = useState<Set<string>>(new Set());
   const [allOpps, setAllOpps] = useState(false);
@@ -716,7 +750,7 @@ function Schedule(props: {
         </div>
       )}
       {view === "month" && daily ? (
-        <MonthView games={shownGames} league={league} focus={focus} now={now} told={props.told} recorded={props.recorded} onGame={onGame} />
+        <MonthView games={shownGames} series={props.s.series} league={league} focus={focus} now={now} told={props.told} recorded={props.recorded} onGame={onGame} under={(m) => (months.has(m) ? monthBlock(m, false) : null)} />
       ) : (
         <>
           {before.length > 0 && (
@@ -883,14 +917,18 @@ function SchedRow({
   );
 }
 
-/** Month view (a daily sport): the month's calendar, a game day a cell with the opponent's mark, home filled, away outlined. */
-function MonthView({ games, league, focus, now, told, recorded, onGame }: { games: Game[]; league: string; focus: string; now: number; told: boolean; recorded: Set<string>; onGame: (g: Game) => void }) {
+/**
+ * Month view (a daily sport): the month's calendar, Sunday to Saturday (MLB.com's; docs/design-round/casual-r1-spec.md "Schedule"), a
+ * game day a cell with the opponent's mark, home filled, away outlined, and each series drawn as one band across its days in the
+ * opponent's colour (MLB.com shows a series only by colour; the list under the calendar names it).
+ */
+function MonthView({ games, series, league, focus, now, told, recorded, onGame, under }: { games: Game[]; series: TeamSchedule["series"]; league: string; focus: string; now: number; told: boolean; recorded: Set<string>; onGame: (g: Game) => void; under?: (month: string) => ReactNode }) {
   const months = [...new Set(games.filter((g) => g.at).map((g) => eastMonth(g.at!)))].sort();
   const [m, setM] = useState(months.includes(focus) ? focus : (months[0] ?? focus));
   const i = months.indexOf(m);
   const [y, mo] = [Number(m.slice(0, 4)), Number(m.slice(5, 7))];
   const first = new Date(Date.UTC(y, mo - 1, 1));
-  const lead = (first.getUTCDay() + 6) % 7;
+  const lead = first.getUTCDay();
   const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const byDay = new Map<number, Game>();
   for (const g of games) if (g.at && eastMonth(g.at) === m) byDay.set(Number(eastDay(g.at).slice(8, 10)), g);
@@ -916,7 +954,7 @@ function MonthView({ games, league, focus, now, told, recorded, onGame }: { game
         </button>
       </div>
       <div className="mt-1 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted-foreground">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, k) => (
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, k) => (
           <span key={k}>{d}</span>
         ))}
       </div>
@@ -932,14 +970,18 @@ function MonthView({ games, league, focus, now, told, recorded, onGame }: { game
                 <span className="absolute left-1.5 top-0.5 text-[11px] leading-3 text-muted-foreground/70">{d}</span>
               </span>
             );
-          return <MonthCell key={d} g={g} d={d} league={league} today={isToday} told={told} recorded={recorded.has(g.id)} onOpen={() => onGame(g)} />;
+          // A series (two games or more against one opponent in a row) as a band: its ends rounded, the gap between days bridged.
+          const run = series.find((x) => x.games.length >= 2 && x.games.includes(g.id));
+          const band = run ? { first: run.games[0] === g.id, last: run.games[run.games.length - 1] === g.id, color: g.opponent?.color ?? null } : null;
+          return <MonthCell key={d} g={g} d={d} league={league} today={isToday} told={told} recorded={recorded.has(g.id)} band={band} onOpen={() => onGame(g)} />;
         })}
       </div>
+      {under?.(m)}
     </div>
   );
 }
 
-function MonthCell({ g, d, league, today, told, recorded, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; onOpen: () => void }) {
+function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
   const sc = useGameScore(asRow(g));
   const open = !recorded && (sc.open || told) && g.final && !!g.result;
   const away = g.home === false;
@@ -954,6 +996,14 @@ function MonthCell({ g, d, league, today, told, recorded, onOpen }: { g: Game; d
       <span className="absolute left-1.5 top-0.5 text-[11px] leading-3 text-muted-foreground">{d}</span>
       <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="xs" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
       <span className={`h-3 text-[11px] font-extrabold leading-3 ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{open ? g.result : ""}</span>
+      {band && (
+        <i
+          aria-hidden
+          data-month-band={band.first ? "first" : band.last ? "last" : "mid"}
+          className={`absolute bottom-0 h-[4px] ${band.first ? "left-1 rounded-l-full" : "-left-[3px]"} ${band.last ? "right-1 rounded-r-full" : "-right-[3px]"}`}
+          style={{ background: teamBg(band.color) }}
+        />
+      )}
     </button>
   );
 }

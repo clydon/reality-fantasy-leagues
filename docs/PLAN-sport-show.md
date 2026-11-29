@@ -27,6 +27,10 @@ link redirects to Schedule). Schedule is league-scores.tsx: the week or day swit
 day at a time as game cards (league-page.tsx `useGameCards`, shared with This week; a card's top line opens the game's sheet).
 Left for 3b: one team's schedule (football by week with the bye; a daily sport's month calendar with series bands), the team page
 going, This week's team rows opening it, and the division or conference picker.
+Done: slice 3b (2026-11-29). No team pages: `paths.team` is the league's Schedule with `?team=` (team-page.tsx TeamSchedulePane: Every
+team back, Follow, the team's head, the season, its schedule); the old team route redirects there; This week's Every team rows open
+it. A daily sport's team opens on its month, Sunday to Saturday, each series a band in the opponent's colour, the month's list under
+the calendar. Checked in check-sport-week.js (a ZT baseball league with a three-game series; 23 checks in all).
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
    record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on
@@ -55,6 +59,12 @@ going, This week's team rows opening it, and the division or conference picker.
    Schedule (NFL by week, MLB's calendar with a series), the sheets; before and after. Published as an Artifact; then pause.
 
 ## Noticed, not fixed
+
+- A team's schedule shows two Follow buttons (the league's on its bar, the team's on the pane): the story should judge it.
+- Football's team schedule is grouped by month with its byes, not labelled by week as the spec draws it (steelers.com's list).
+- The standings' splits (home, road, division) left the row and aren't yet in the team's head, where the spec moves them.
+- The division or conference picker on the league's Schedule isn't built (the chips are All · Your teams · Couch's).
+- team-page.tsx's TeamPageScreen and TeamBar are no longer rendered (the route redirects); remove with slice 4's sheet work.
 
 - check-sports-couch.js's This week checks (the couch table, a rivalry card, the calls card) describe the page before slice 2; they
   move with slice 3's tabs (Scores and Standings go too).

@@ -12,7 +12,9 @@
 //   hidden    with Hide sports scores on, the live card says Started, no score, and Show the score
 //   schedule  (slice 3a) four tabs, This week · Schedule · Games · Chat; an old Scores link lands on Schedule; Your teams shows only the
 //             Eagles' games; a card's top line opens the game's sheet
-// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, week-hidden.
+//   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there; Every team goes back; a
+//             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
+// Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, team-football, team-baseball, week-hidden.
 //
 //   node scripts/dev-test/check-sport-week.js [--width=390] [--out=<dir>] [--keep]
 //
@@ -38,6 +40,10 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-sport-week runs against a local database only");
 
 const FB = "football/zt-week";
+// A daily sport for a team's month calendar (slice 3b): the ZT Yankees host the ZT Orioles three days running (a series), then visit
+// the ZT Red Sox.
+const MB = "baseball/zt-week";
+const LEAGUES = [FB, MB];
 const H = 3600_000;
 const D = 24 * H;
 const now = Date.now();
@@ -56,23 +62,40 @@ const EVENTS = [
   { league: FB, id: "93204", at: at(3 * D), home: "9313", away: "9312", state: "pre", network: "NBC" },
   { league: FB, id: "93205", at: at(9 * D), home: "9312", away: "9314", state: "pre" },
 ];
+const MB_TEAMS = [
+  { id: "9411", name: "ZT Yankees", short: "Yankees", location: "ZT Bronx", abbreviation: "ZNYY", league: MB, color: "0c2340", roster: roster("94110", ["P", "C", "SS"]) },
+  { id: "9412", name: "ZT Orioles", short: "Orioles", location: "ZT Baltimore", abbreviation: "ZBAL", league: MB, color: "df4601", roster: roster("94120", ["P", "C", "SS"]) },
+  { id: "9413", name: "ZT Red Sox", short: "Red Sox", location: "ZT Boston", abbreviation: "ZBOS", league: MB, color: "bd3039", roster: roster("94130", ["P", "C", "SS"]) },
+];
+const MB_EVENTS = [
+  { league: MB, id: "94201", at: at(1 * D), home: "9411", away: "9412", state: "pre" },
+  { league: MB, id: "94202", at: at(2 * D), home: "9411", away: "9412", state: "pre" },
+  { league: MB, id: "94203", at: at(3 * D), home: "9411", away: "9412", state: "pre" },
+  { league: MB, id: "94204", at: at(5 * D), home: "9413", away: "9411", state: "pre" },
+];
+// One conference of one division, for This week's Every team (the Standings tab's table, its rows opening a team's schedule).
+const STANDINGS = { [FB]: { season: "2026", groups: [{ id: "zt-w-e", name: "ZTW East", abbreviation: "EAST", parent: { id: "zt-w", name: "ZTW Conference", abbreviation: "ZTW" }, teams: ["9311", "9312", "9313", "9314"] }] } };
 function calendar() {
   const day = (ms) => `${new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T08:00Z`;
   const w = now - 3 * D;
   const weeks = Array.from({ length: 18 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, from: day(w + (i - 11) * 7 * D), to: day(w + (i - 10) * 7 * D) }));
-  return { [FB]: { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] } };
+  const days = Array.from({ length: 61 }, (_, i) => day(now + (i - 30) * D).slice(0, 10));
+  return {
+    [FB]: { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] },
+    [MB]: { season: 2026, label: "2026", now: 2, days, stages: [{ type: 2, name: "Regular Season", from: day(now - 30 * D), to: day(now + 30 * D) }] },
+  };
 }
 
 async function cleanup(pool) {
-  const { rows: shows } = await pool.query("SELECT id, slug FROM shows WHERE sports_league LIKE $1", [`%:${FB}`]);
+  const { rows: shows } = await pool.query("SELECT id, slug FROM shows WHERE sports_league LIKE ANY($1::text[])", [LEAGUES.map((l) => `%:${l}`)]);
   if (shows.length) {
     await pool.query("DELETE FROM leagues WHERE state->'settings'->>'showId' = ANY($1::text[])", [shows.map((s) => s.slug)]);
-    await pool.query("DELETE FROM season_events WHERE league = $1", [FB]);
+    await pool.query("DELETE FROM season_events WHERE league = ANY($1::text[])", [LEAGUES]);
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
-  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [FB]);
-  for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = $1`, [FB]).catch(() => {});
-  await pool.query("DELETE FROM chat_messages WHERE sports_league = $1", [FB]);
+  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
+  for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
+  await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   await pool.query("UPDATE user_settings SET hide_sports_scores = false WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt_nd_%')");
 }
@@ -87,11 +110,18 @@ const check = (ok, what, detail = "") => {
   const pool = new Pool({ connectionString: DB });
   await cleanup(pool);
   const fx = await fixture.up(pool);
-  const espn = await fakeEspn.start({ teams: TEAMS, leagues: [{ league: FB, name: "ZT Week Football", short: "ZTWF" }], events: EVENTS, calendars: calendar() });
+  const espn = await fakeEspn.start({
+    teams: [...TEAMS, ...MB_TEAMS],
+    leagues: [{ league: FB, name: "ZT Week Football", short: "ZTWF" }, { league: MB, name: "ZT Week Baseball", short: "ZTWB" }],
+    events: [...EVENTS, ...MB_EVENTS],
+    calendars: calendar(),
+    standings: STANDINGS,
+  });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");
   await leagueShow(appPool, "espn", FB, "", null, { name: "ZT Week Football", short: "ZTWF" });
+  await leagueShow(appPool, "espn", MB, "", null, { name: "ZT Week Baseball", short: "ZTWB" });
   const browsers = [];
   try {
     const who = {};
@@ -172,6 +202,37 @@ const check = (ok, what, detail = "") => {
     const sheet = await p.locator("[data-game-sheet]").waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(sheet, "schedule: a card's top line opens the game's sheet");
     await p.keyboard.press("Escape");
+    await p.goto(url, { waitUntil: "load" });
+    await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
+
+    // a team (slice 3b): Every team's row opens the team's schedule; an old team link lands there; Every team goes back; a daily
+    // sport's team opens on its month, Sunday first, a series a band
+    await p.locator('[data-every-team] [data-standing-row="9312"]').click({ timeout: 30000 });
+    const pane = await p.locator('[data-team-schedule="9312"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(pane && /\/schedule\?team=9312/.test(p.url()), `team: Every team's row opens the Cowboys' schedule (${p.url().replace(BASE, "")})`);
+    await shoot(p, "team-football");
+    await p.goto(`${BASE}/league/${FB}/team/9313`, { waitUntil: "load" });
+    const old = await p.locator('[data-team-schedule="9313"]').waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(old && /\/schedule\?team=9313/.test(p.url()), `team: an old team link lands on the Giants' schedule (${p.url().replace(BASE, "")})`);
+    await p.locator("[data-schedule-all]").click();
+    await p.waitForURL((u) => !/team=/.test(String(u)), { timeout: 15000 }).catch(() => {});
+    check(!/team=/.test(p.url()) && /\/schedule/.test(p.url()), "team: Every team goes back to the league's schedule");
+    await p.goto(`${BASE}/league/${MB}/schedule?team=9411`, { waitUntil: "load" });
+    const month = await p.locator("[data-sched-monthview]").waitFor({ timeout: 30000 }).then(() => true, () => false);
+    check(month, "team: a daily sport's team opens on its month");
+    const heads = await p.locator("[data-sched-monthview] .grid-cols-7").first().evaluate((el) => [...el.children].map((c) => c.textContent).join(""));
+    check(heads === "SMTWTFS", `team: the month runs Sunday to Saturday (${heads})`);
+    // A series can cross into the next month (its band goes on there): read this month's, and the next's when it does.
+    let bands = await p.locator("[data-month-band]").evaluateAll((els) => els.map((e) => e.getAttribute("data-month-band")).join(","));
+    if (!bands.includes("last")) {
+      await p.getByRole("button", { name: "The month after" }).click();
+      await p.waitForTimeout(300);
+      bands += "|" + (await p.locator("[data-month-band]").evaluateAll((els) => els.map((e) => e.getAttribute("data-month-band")).join(",")));
+      await p.getByRole("button", { name: "The month before" }).click();
+    }
+    check(bands.startsWith("first") && bands.includes("last") && bands.split(/[,|]/).filter(Boolean).length === 3, `team: the Orioles series is one band of three days, first to last (${bands})`);
+    check((await p.locator("[data-sched-monthview] [data-sched-month]").count()) >= 1, "team: the month's list under the calendar");
+    await shoot(p, "team-baseball");
     await p.goto(url, { waitUntil: "load" });
     await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
 
