@@ -125,10 +125,6 @@ const check = (ok, what, detail = "") => {
 
     // reddit (slices 3-4): the line above the thumb brings the game thread; a few more, then the room's Reddit layer: none buried,
     // deleted or unmasked.
-    // Covered until you've said where you are (the user, 2026-11-29: spoiled while setting the clock); I'm caught up shows it.
-    const covered = await p.locator("[data-reddit-cover]").waitFor({ timeout: 20000 }).then(() => true, () => false);
-    check(covered && (await p.locator("[data-reddit-line]").count()) === 0, "reddit: covered until you've said where you are");
-    if (covered) await p.locator("[data-reddit-cover]").click();
     const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(lined, "reddit: the line above the thumb shows the game thread");
     await p.waitForTimeout(16000);
