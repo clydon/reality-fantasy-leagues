@@ -17,9 +17,19 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master, 4d78f775+, deployed 2026-11-23)
+## Live (production = origin/master, bf544832, deployed 2026-11-29)
 
 Newest first. The plan or archive section named holds the detail.
+- **casual-backend: Tonight E, the live view with Reddit, community scoring, a sport as a show** (2026-11-29, pushed bf544832,
+  a fast-forward of master; migrations 0457-0463, rehearsed on a copy of production that day, rollback snapshot Neon
+  `pre-casual-2026-11-29`, 7 days). Tonight mock E (PLAN-tonight-e.md). One live view for a show's episode and a sports game, two
+  clocks, the room's couch and Reddit layers; Reddit's game and episode threads read on demand in order, kept 3 days, swearing
+  masked unless shown (PLAN-live-view.md; REDDIT_CLIENT_ID and REDDIT_USER_AGENT in Vercel's Production). Community scoring's
+  backend and screens (PLAN-community-scoring.md). A league is a show: This week · Schedule · Games · Chat, the game card with a
+  call in a tap, no team pages (a team's schedule, MLB's month with series bands), the game and series sheets, Suggested, TBD
+  times, the season series, the division picker (PLAN-sport-show.md, its "Left of slice 5" list still open). Stories awaiting
+  the user's look: league pages https://claude.ai/artifact/Ji5vueqN5r4ZY6p8AMzFLa, live view
+  https://claude.ai/artifact/8Re4AKctg2eowArwrxxWe2.
 - **Every show gets write-ups and headlines** (2026-11-23, pushed 30db5e3f and 4d78f775; no migration). The bot research clock's
   last job asks for the newest 10 aired episodes of every followed or played season that lack one, two hours after each ends.
   It retries after 6 hours, or a day if an ask found none (episode-recaps.ts runDueRecaps). Before, a game's season (Survivor)
@@ -140,17 +150,17 @@ Newest first. The plan or archive section named holds the detail.
 ## In flight
 
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
-  not started): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
-  live proxy. Reddit's app ID is in .env.local (2026-11-29); Vercel's env needs it before production. Before it on the branch, Tonight E is built (PLAN-tonight-e.md)
+  pushed bf544832 2026-11-29, see Live): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
+  live proxy. Reddit's app ID is in .env.local and Vercel's Production (2026-11-29). Before it on the branch, Tonight E is built (PLAN-tonight-e.md)
   and BACKLOG 276 is answered (decisions.md 2026-11-29).
-- **Casual first's backend, BACKLOG 275** (2026-11-28, branch `casual-backend` off `casual-r1`, 3 commits, not pushed):
+- **Casual first's backend, BACKLOG 275** (2026-11-28, branch `casual-backend` off `casual-r1`, pushed bf544832 2026-11-29):
   Score it's engine gaps as opt-in rulebook refinements (picks, replaced, oneMember, onWhom, who, pickedBy), its answer types
   (`entryShapes`, formats/rulebook-entry.js: who can answer named by tonight's results in the show's words, never "at risk"),
   the sports marker (`momentAtClock`, `momentAtHalf`), and Big Brother's rulebook as a library draft (its review fixes in
   BACKLOG 275). Plan: PLAN-casual-backend.md 2.8. A pick that puts people on the line builds only the moment it names (the
   user's call; no league moved). Left: A15's live calls (179).
-- **Community scoring, slices 1 and 2** (casual backend 3.7, PLAN-community-scoring.md; 2026-11-28, on `casual-backend`, not
-  pushed): the rules (src/lib/game/live-results.ts), the tables (migrations 0457 and 0458, applied locally), the read inside
+- **Community scoring, slices 1 and 2** (casual backend 3.7, PLAN-community-scoring.md; 2026-11-28, on `casual-backend`, pushed
+  bf544832 2026-11-29): the rules (src/lib/game/live-results.ts), the tables (migrations 0457 and 0458, live), the read inside
   watch along (only when its poll sends `rv`; null while their version holds; research's results nobody scored placed in it) and
   the writes (`/api/seasons/[id]/watch/[n]/results`) for every Score it entry: a group's win, votes read, who then on whom, a
   team's member, an amount. Checks: tests/live-results.test.js (11), scripts/dev-test/check-community-scoring.js (42),
