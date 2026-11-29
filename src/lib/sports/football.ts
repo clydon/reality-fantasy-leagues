@@ -1221,6 +1221,9 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
   // Each drive's start and its snaps so far (the live view's strip).
   const driveFrom = new Map<string, number>();
   const driveSnaps = new Map<string, number>();
+  let lastSpot: Spot | null = null;
+  /** A marker, not a play: the end of a quarter, a timeout, the two-minute warning (its spots are ESPN's filler). */
+  const isMarker = (x: EspnPlay) => /^(end |end$|timeout|official timeout|two-minute)/.test((str(x.type?.text) ?? "").toLowerCase());
   for (let i = 0; i < raw.length; i++) {
     const { p, drive } = raw[i];
     const text = (str(p.text) ?? "").replace(/\s+/g, " ");
@@ -1249,16 +1252,22 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
       if (scored > 0) add(defenseId(other(t.id) ?? ""), { PA: Math.max(0, scored - (notAllowed[t.id] ?? 0)) });
     }
     Object.assign(score, after);
-    // Where the next snap is: the next play's start, else where this one ended (live, before the next is known), else its own
-    // start. A next play on another drive (after a punt, a score, a turnover) starts that drive.
+    // Where the next snap is: where ESPN says this play ended (a touchback's 20, an interception's return: the user, 2026-11-29,
+    // saw "NE 2" after one when a later play's stale start won), else the next play's start (a recording without ends), else its
+    // own start. The ball changing hands, or a next play on another drive, starts a new drive.
     // A drive starts at its first snap (ESPN files the kickoff in the receiving side's drive).
     if (drive && !driveFrom.has(drive) && num(p.start?.down) && num(p.start?.yardLine) != null) driveFrom.set(drive, num(p.start?.yardLine)!);
     if (drive && num(p.start?.down)) driveSnaps.set(drive, (driveSnaps.get(drive) ?? 0) + 1);
-    const next = raw.slice(i + 1).find((x) => num(x.p.start?.yardLine) != null) ?? null;
-    const to = next?.p.start ?? (num(p.end?.yardLine) != null ? p.end : p.start);
-    const same = !next || next.drive === drive;
+    // ESPN's end is good on a play (a down 1 to 4, on the field), not on a score (down -1 in an end zone) or the end of a game.
+    const endDown = num(p.end?.down);
+    const endLine = num(p.end?.yardLine);
+    const ended = endDown != null && endDown >= 1 && endDown <= 4 && endLine != null && endLine > 0 && endLine < 100 ? p.end : null;
+    const next = ended ? null : (raw.slice(i + 1).find((x) => !isMarker(x.p) && num(x.p.start?.yardLine) != null) ?? null);
+    const to = ended ?? next?.p.start ?? p.start;
+    const same = ended ? !idOf(ended.team?.id) || idOf(ended.team?.id) === offense : !next || next.drive === drive;
     const down = num(to?.down) || null;
-    const spot: Spot = {
+    // A marker (the end of a quarter, a timeout, the two-minute warning) moves nothing: the spot stays where it was.
+    const spot: Spot = isMarker(p) && lastSpot ? lastSpot : {
       sport: "football",
       ball: idOf(to?.team?.id) || offense,
       yardLine: num(to?.yardLine),
@@ -1268,6 +1277,7 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
       // Placed at its own start (nothing later known yet: a recording without ESPN's end), it's the drive before this snap.
       drivePlays: same ? Math.max(0, (driveSnaps.get(drive) ?? 0) - (to === p.start && num(p.start?.down) ? 1 : 0)) : 0,
     };
+    lastSpot = spot;
     out.push({
       id: idOf(p.id) || `${i}`,
       at: str(p.wallclock),

@@ -444,20 +444,6 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
       {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
       {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} />}
 
-      {/* Behind live: what's still to reach you, and the way back to live. */}
-      {clock?.mode === "synced" && left > 0 && (
-        <div data-sport-waiting={left} className="mx-4 mt-2 flex min-h-11 items-center gap-2 text-[13px] text-muted-foreground">
-          <span className="min-w-0 flex-1">
-            <b className="text-foreground">
-              {left} {left === 1 ? "play waits" : "plays wait"} for you
-            </b>
-            {" · they arrive as your stream reaches them"}
-          </span>
-          <button type="button" data-sport-skip onClick={goLive} className="-my-1 h-9 flex-none rounded-[3px] px-2.5 text-[13px] font-bold outline-1 -outline-offset-1 outline-border">
-            Skip to live
-          </button>
-        </div>
-      )}
 
       {/* The split (60/40): the game on top, the chat below. Before you've chosen how you're watching, the choice alone. */}
       {/* Its last line fades at the seam rather than being cut. */}

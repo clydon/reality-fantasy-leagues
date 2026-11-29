@@ -255,7 +255,7 @@ const check = (ok, what, detail = "") => {
     // (Football syncs back to the first quarter, far from live; baseball only a half-inning, so its read reaches nearly live: rightly.)
     if (SPORT !== "mlb") check(early.t != null && Number(early.t) < world.replay.at() - 20 * 60_000 && !early.done, `sync: the thread read only as far as you've got (${Math.round((world.replay.at() - Number(early.t)) / 60_000)} min short of live)`);
     else check(early.t != null, "sync: the thread read as far as you've got");
-    check((await p.locator("[data-sport-waiting]").count()) === 1, "sync: what's still to reach you waits, said once");
+    check((await p.locator("[data-sport-waiting]").count()) === 0, "sync: no count of the plays still to come (the user, 2026-11-29: the clock button goes live)");
     check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
     const behindScore = await p.locator("[data-sport-score]").allTextContents();
     check(behindScore.every((x, i) => Number(x) <= Number(shown[i])), `sync: the score at your moment is never ahead of live (${behindScore.join("-")}, live ${shown.join("-")})`);
@@ -295,7 +295,10 @@ const check = (ok, what, detail = "") => {
       // Back on your clock, near live now: Skip to live from the clock's sheet.
       await p.locator("[data-sport-sync]").click({ timeout: 30000 });
       await p.locator("[data-sport-live]").click({ timeout: 10000 });
-    } else await p.locator("[data-sport-skip]").click();
+    } else {
+      await p.locator("[data-sport-sync]").click();
+      await p.locator("[data-sport-live]").click({ timeout: 10000 });
+    }
     await p.waitForTimeout(500);
     check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: Skip to live is live again");
     await p.locator("[data-sport-live-top] button[aria-label='Close']").click();

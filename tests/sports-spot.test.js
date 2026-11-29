@@ -75,3 +75,29 @@ test("hockey: a play's strength says who's on a power play; a shot without a coo
   assert.ok(list.some((p) => p.spot.powerPlay === null), "even strength is said");
   assert.ok(list.every((p) => p.spot.shot === null), "the recording keeps no coordinates");
 });
+
+test("football with ESPN's ends (live): a turnover's end is the next snap, a new drive; a score's filler end and a marker's are passed over", () => {
+  const s = JSON.parse(JSON.stringify(NFL));
+  const drives = s.drives.previous;
+  const d = drives.findIndex((x, i) => i > 0 && x.plays.some((p) => /punts/.test(p.text)) && drives[i + 1]);
+  const punt = drives[d].plays.find((p) => /punts/.test(p.text));
+  const kicking = String(punt.start.team.id);
+  const other = String(drives[d + 1].team.id);
+  // A punt into the end zone: ESPN's end is the other side's 1st & 10 at their 20 (whatever the next play's start says).
+  punt.end = { team: { id: other }, yardLine: 50, down: 1, distance: 10 };
+  const list = plays("football/nfl", s);
+  const at = list.find((p) => p.id === String(punt.id));
+  assert.deepEqual([at.spot.ball, at.spot.yardLine, at.spot.down, at.spot.distance, at.spot.drivePlays], [other, 50, 1, 10, 0]);
+  assert.notEqual(other, kicking);
+  // A score's end (down -1, in an end zone) is ESPN's filler: the spot comes from the next play instead.
+  const s2 = JSON.parse(JSON.stringify(NFL));
+  const td = s2.drives.previous.flatMap((x) => x.plays).find((p) => /TOUCHDOWN/.test(p.text) && !/NULLIFIED/.test(p.text));
+  td.end = { team: { id: td.start.team.id }, yardLine: 100, down: -1, distance: 1 };
+  const after = plays("football/nfl", s2).find((p) => p.id === String(td.id));
+  assert.ok(after.spot.yardLine > 0 && after.spot.yardLine < 100, `not in the end zone (${after.spot.yardLine})`);
+  assert.ok(after.spot.down == null || (after.spot.down >= 1 && after.spot.down <= 4));
+  // A marker (the end of a quarter, a timeout) keeps the spot before it.
+  const all = plays("football/nfl", NFL);
+  const i = all.findIndex((p, k) => k > 0 && /^Timeout/i.test(p.text));
+  assert.deepEqual(all[i].spot, all[i - 1].spot);
+});
