@@ -2379,3 +2379,9 @@
 - Why: hiding a friend's result also takes it out of your own draft points; catching up, a live game (Weekly Lineup) plays on without you and you see its results as you reach them; the first game you play leads the game cards; tribe tiles take a colour edge, not a full fill. Round 1's, as their specs drew them: making a game asks one question at a time (casual-r1b-spec.md); a row in the stats table picks; a tap on a game card's pill starts the couch's one-game Pick'em (casual-r1-spec.md open question 1); four tabs, This week · Schedule · Games · Chat (open question 3)
 - Rejected: designing Big Brother from the show before its rulebook (the user's no): its rulebook's review on the desk comes first (BACKLOG 275's fixes)
 - Rests on: BACKLOG 276; stories in casual-r1-spec.md, casual-r1b-spec.md and the Round 2 stories
+
+## 2026-11-29 · Suggested is worked out on the page; only its dismissals are kept
+- Decided by: the agent, building PLAN-sport-show.md slice 5 (the user: "Continue")
+- Why: everything a suggestion needs is already on This week (the couch's teams and who follows them, the week's games, the calls, your season calls), so working them out there needs no new reads; the spec's rule that a dismissed one never nags needs the server, so dismissals are a table (0459) read and written through /api/sports/suggested
+- Rejected: backend 3.6's GET /api/sports/suggested returning the suggestions (a second read of the same data, and the week from the provider again); dismissals in browser storage (they'd come back on another device)
+- Rests on: docs/design-round/casual-r1-spec.md "Suggested"; docs/PLAN-casual-backend.md 3.6

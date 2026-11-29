@@ -14,6 +14,7 @@
 //             Eagles' games; a card's top line opens the game's sheet
 //   team      (slice 3b) Every team's row opens the team's schedule (?team=); an old team link lands there; Every team goes back; a
 //             daily sport's team (baseball/zt-week, the ZT Yankees) opens on its month, Sunday first, the Orioles series one band
+//   suggested (slice 5) the week's two rivalries as suggestions; Call it brings the card into view; a dismissed one stays gone
 //   sheets    (slice 4) a game's sheet lists Start a game on, shortest first, with no type tiles; a series row opens the series sheet
 //             (its three games, Start a game on this series)
 // Shots (--out, else the temp folder) at --width: week, week-called, schedule-yours, game-sheet, team-football, team-baseball,
@@ -100,6 +101,8 @@ async function cleanup(pool) {
   for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  // Suggested's dismissals on this check's games and leagues (migration 0459).
+  await pool.query("DELETE FROM sports_suggestion_dismissals WHERE key ~ '^(rivalry|call):9[34]2' OR key LIKE ANY($1::text[])", [LEAGUES.map((l) => `season:${l}:%`)]).catch(() => {});
   await pool.query("UPDATE user_settings SET hide_sports_scores = false WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt_nd_%')");
 }
 
@@ -156,6 +159,26 @@ const check = (ok, what, detail = "") => {
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     check(over <= 0, "order: nothing wider than the screen", `${over} px`);
     await shoot(p, "week");
+
+    // suggested (slice 5): the week's two rivalries (Riley's Cowboys at alex's Eagles, Riley's Cowboys at Jordan's Giants); Call it
+    // brings its card into view; a dismissed one stays gone after a reload (and on the server)
+    const sugg = await p.locator("[data-suggestion]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
+    check(sugg.length === 2 && sugg.every((k) => k === "rivalry"), `suggested: the week's two rivalries (${sugg.join(",")})`);
+    await p.locator('[data-suggest-go="93204"]').click();
+    await p.waitForTimeout(900);
+    const inView = await p.locator('[data-game-card="93204"]').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight + 40;
+    });
+    check(inView, "suggested: Call it brings the game's card into view");
+    await p.locator('[data-suggest-dismiss="rivalry:93204"]').click();
+    await p.waitForTimeout(600);
+    await p.reload({ waitUntil: "load" });
+    await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1200);
+    const after = await p.locator("[data-suggest-dismiss]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggest-dismiss")));
+    check(after.length === 1 && after[0] === "rivalry:93203", `suggested: a dismissed one stays gone (${after.join(",")})`);
+    await p.evaluate(() => window.scrollTo(0, 0));
 
     // call
     await p.locator('[data-game-card="93203"] [data-card-pill="Eagles"]').click();

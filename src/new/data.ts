@@ -2576,6 +2576,25 @@ export function useCallPick(couchId: string | null, league: string) {
   );
 }
 
+/** Suggested's dismissals (docs/PLAN-sport-show.md slice 5; /api/sports/suggested): the keys you've dismissed, and dismissing one
+ *  (put in place at once; it never shows again, on any device). */
+export function useSuggestDismissed() {
+  const client = useQueryClient();
+  const q = useQuery({
+    queryKey: ["new-design", "suggest-dismissed"],
+    queryFn: () => get<{ dismissed: string[] }>("/api/sports/suggested"),
+    staleTime: 5 * 60_000,
+  });
+  const dismiss = useCallback(
+    async (key: string) => {
+      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: [...(d?.dismissed ?? []), key] }));
+      await post("/api/sports/suggested", { key }).catch(() => client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] }));
+    },
+    [client]
+  );
+  return { dismissed: new Set(q.data?.dismissed ?? []), known: q.isFetched, dismiss };
+}
+
 /** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap
  *  starts the couch's one-game Pick'em on the game, a later one joins it; side null takes yours back. The calls read put in place. */
 export function useGameCall(couchId: string | null, league: string) {

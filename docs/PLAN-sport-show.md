@@ -35,6 +35,12 @@ Done: slice 4, its screens (2026-11-29). A game's sheet (team.tsx GameView): Sta
 the week's or day's games, the team's season last), each into Start a game with the length filled; its type tiles and one-tap
 start went (a call is the card's pill). The series sheet (sheets.tsx SeriesSheet, SportsView "series"): its games, each with its
 day, and Start a game on this series; opened from a series row in the team's month list. Checked in check-sport-week.js (28).
+Done: slice 5's Suggested (2026-11-29). This week's Suggested (league-page.tsx Suggested): at most two, worked out on the page from
+what it reads (two couch members' teams meeting: call it together; a friend's call on their team's game you haven't called: back it
+or fade it; your team's season not called: the season call's row), each pointing at its card or holding the season call, each
+dismissible for good: `/api/sports/suggested` and migration 0459 (sports_suggestion_dismissals), applied locally only. The victory
+lap stays its own card above. Checked in check-sport-week.js (31). Left of slice 5: ESPN's chance as the underline (1.4), TBD times
+(1.6), the season series, the bye in words, a day of several games as a suggestion, and the Games tab's repaint.
 
 1. **The game card and a call in a tap.** One card for This week, Schedule and the sheets: two rows, a side each (mark, name,
    record), the score or nothing, a pill a side; above them the day, time, channel and the line in words. Before kickoff a tap on
@@ -63,6 +69,10 @@ day, and Start a game on this series; opened from a series row in the team's mon
    Schedule (NFL by week, MLB's calendar with a series), the sheets; before and after. Published as an Artifact; then pause.
 
 ## Noticed, not fixed
+
+- check-sports-couch.js still checks the page before this plan (the couch table, rivalry and calls cards, the Scores and Standings
+  tabs, the team page): rewrite it against check-sport-week.js's parts before the branch's push.
+- Migration 0459 needs the push's rehearsal (the deploy routine) like 0457 and 0458.
 
 - Slice 4's ladder is the lengths Start a game already takes (one game, a run of games, the league's slate, the team's season):
   backend 3.4's ladder as data, 3.3's rest of a week begun, a month and the playoffs on the screen are still to build; until then
