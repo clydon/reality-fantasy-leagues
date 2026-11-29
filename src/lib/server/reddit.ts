@@ -133,3 +133,32 @@ export async function newestComments(t: RedditThread, base?: string): Promise<Re
   comments.set(key, { at: Date.now(), list, asking: null });
   return list;
 }
+
+/**
+ * A show's episode thread (Reddit for shows): a discussion or live thread naming episode `n` ("Survivor 51 | E10 | Eastern Time
+ * Discussion", "The Traitors (USA) Episode 11 ... Discussion Thread", "S04E10"), not a post-episode, day-after, survey or megathread
+ * one, posted from three hours before airtime to one after; the nearest to airtime. Kept THREAD_MS like a game's.
+ */
+export const isEpisodeThread = (title: string, n: number) =>
+  new RegExp(`(\\b(E|Ep\\.?|Episode)\\s*0?${n}\\b|S\\d+E0?${n}\\b|Episodes? ${n}\\b)`, "i").test(title) &&
+  /\b(discussion|live|thread)\b/i.test(title) &&
+  !/\b(post[- ]?(episode|show|game)|day after|survey|megathread|preview|predictions?|rankings?)\b/i.test(title);
+
+export async function findEpisodeThread(sub: string, airAt: number, n: number, base?: string): Promise<RedditThread | null> {
+  const key = `${base ?? ""}${sub}:ep${n}:${Math.round(airAt / 60_000)}`;
+  const had = threads.get(key);
+  if (had && had.until > Date.now()) return had.thread;
+  // Two title searches, merged ("E10" and "Episode 10"): one query OR-ing them gets buried under every post that mentions the episode.
+  const search = (query: string) =>
+    ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: query, restrict_sr: "1", sort: "new", t: "month", limit: "25", raw_json: "1" })}`, base).catch(() => null);
+  const got = await Promise.all([search(`title:E${n}`), search(`title:"Episode ${n}"`)]);
+  const near = got
+    .flatMap((g) => g?.data?.children ?? [])
+    .map((c) => c.data)
+    .filter((p): p is Post => !!p?.id && !!p.title && isEpisodeThread(p.title, n) && p.created_utc != null)
+    .filter((p) => p.created_utc! * 1000 >= airAt - 3 * 3_600_000 && p.created_utc! * 1000 <= airAt + 3_600_000)
+    .sort((a, b) => Math.abs(a.created_utc! * 1000 - airAt) - Math.abs(b.created_utc! * 1000 - airAt))[0];
+  const thread = near ? { sub: near.subreddit || sub, id: near.id!, title: near.title!, url: `https://www.reddit.com${near.permalink ?? `/r/${sub}/comments/${near.id}`}` } : null;
+  threads.set(key, { thread, until: Date.now() + THREAD_MS });
+  return thread;
+}

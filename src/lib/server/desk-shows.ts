@@ -175,6 +175,7 @@ interface ShowHead {
   episode_term: string;
   research_domains: string[] | null;
   wiki_api_url: string | null;
+  subreddit: string | null;
   archived_at: Date | null;
 }
 
@@ -183,7 +184,7 @@ async function head(id: string, db: Pick<PoolClient, "query"> = pool, lock = fal
   const { rows } = await db.query(
     `SELECT s.id, s.slug, s.name, s.format, s.kind, s.set_up_at, s.archived, s.created_at, s.created_by, s.tvmaze_id, s.reviewed_at, s.reviewed_by,
             COALESCE(a.username, a.name) AS added_by, COALESCE(r.username, r.name) AS reviewed_name, s.castaway_term, s.castaway_plural,
-            s.tribe_term, s.tribe_plural, s.episode_term, s.research_domains, s.wiki_api_url,
+            s.tribe_term, s.tribe_plural, s.episode_term, s.research_domains, s.wiki_api_url, s.subreddit,
             (SELECT max(c.created_at) FROM admin_changes c WHERE c.entity = 'show' AND c.entity_id = s.id::text AND c.action = 'archive' AND c.undone_at IS NULL) AS archived_at
        FROM shows s LEFT JOIN "user" a ON a.id = s.created_by LEFT JOIN "user" r ON r.id = s.reviewed_by WHERE s.id = $1${lock ? " FOR UPDATE OF s" : ""}`,
     [id]
@@ -288,6 +289,8 @@ export interface DeskShow {
   /** Its newest season's rulebook, where its own words are (the words sheet links it). */
   rulebook: { id: string; season: string } | null;
   sites: ShowSites;
+  /** Its subreddit (no "r/"): where the watch along finds an episode's live discussion thread; null, none. */
+  subreddit: string | null;
   delete: ShowDelete;
   history: DeskLine[];
 }
@@ -388,6 +391,7 @@ export async function deskShow(id: string): Promise<DeskShow> {
     sample: { people: withCast?.cast_n || (s.kind === "sport" ? 20 : 18), groups: withCast ? withCast.groups_n : s.kind === "sport" ? 10 : 3, episode: upNext(sch)?.number ?? Math.max(1, latestAired(sch)) },
     rulebook: book ? { id: book.rulebook_id, season: book.name } : null,
     sites: sitesOf(s),
+    subreddit: s.subreddit ?? null,
     delete: del,
     history: byNewest(lines),
   };
@@ -664,6 +668,31 @@ async function setSites(user: SessionUser, id: string, body: { add?: unknown; re
   });
 }
 
+/** Its subreddit (tier 1): set one (a pasted address or "r/name" kept as the name), or none. The watch along's next read uses it. */
+async function setReddit(user: SessionUser, id: string, body: { sub?: unknown }): Promise<Change> {
+  const raw = typeof body.sub === "string" ? body.sub.trim() : null;
+  const sub = raw ? (/(?:reddit\.com\/)?r\/([A-Za-z0-9_]{2,21})/i.exec(raw)?.[1] ?? (/^[A-Za-z0-9_]{2,21}$/.test(raw) ? raw : null)) : null;
+  if (raw && !sub) throw new HttpError(400, "That isn't a subreddit. Type its name, like survivor, or paste its address");
+  return tx(async (db) => {
+    const s = await head(id, db, true);
+    if ((s.subreddit ?? null) === sub) throw new HttpError(409, sub ? `It's r/${sub} already` : "It has no subreddit");
+    await db.query("UPDATE shows SET subreddit = $2, updated_at = now() WHERE id = $1", [id, sub]);
+    const line = sub ? `Reddit: r/${sub}` : "Reddit taken off";
+    const changeId = await logDesk(db, { entity: "show", entityId: id, action: "reddit", text: line, before: s.subreddit, after: sub, undo: { type: "showReddit", id, was: s.subreddit, now: sub }, userId: user.id });
+    return { changeId, text: sub ? `r/${sub} · from the next watch along` : "No Reddit for it now" };
+  });
+}
+
+export async function restoreShowReddit(u: Record<string, unknown>): Promise<void> {
+  await tx(async (db) => {
+    const s = await head(String(u.id), db, true).catch((e) => {
+      throw e instanceof HttpError && e.status === 404 ? new HttpError(409, "That show was deleted") : e;
+    });
+    if ((s.subreddit ?? null) !== ((u.now as string | null) ?? null)) throw new HttpError(409, "Its subreddit has changed since");
+    await db.query("UPDATE shows SET subreddit = $2, updated_at = now() WHERE id = $1", [s.id, (u.was as string | null) ?? null]);
+  });
+}
+
 export async function restoreShowSites(u: Record<string, unknown>): Promise<void> {
   await tx(async (db) => {
     const s = await head(String(u.id), db, true).catch((e) => {
@@ -723,10 +752,11 @@ export async function deskShowAction(user: SessionUser, id: string, body: Record
   if (body.action === "season") return done(await addSeason(user, id, body));
   if (body.words && typeof body.words === "object") return done(await setWords(user, id, body.words as Record<string, unknown>));
   if (body.sites && typeof body.sites === "object") return done(await setSites(user, id, body.sites as Record<string, unknown>));
+  if (body.reddit && typeof body.reddit === "object") return done(await setReddit(user, id, body.reddit as Record<string, unknown>));
   if (body.art && typeof body.art === "object") {
     const out = await deskArtAction(user, id, body.art as Record<string, unknown>);
     return { ...(await deskShow(id)), ...out };
   }
-  throw new HttpError(400, "action is reviewed, archive or season; or archive, restore, words, sites or art");
+  throw new HttpError(400, "action is reviewed, archive or season; or archive, restore, words, sites, reddit or art");
 }
 

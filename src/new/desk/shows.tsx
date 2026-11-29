@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, ArrowDownUp, BookOpen, CalendarDays, Check, Globe, Image as ImageIcon, Plus, Search, Trophy, Tv, Type, Undo2, Users, X } from "lucide-react";
+import { Archive, ArrowDownUp, BookOpen, CalendarDays, Check, Globe, Image as ImageIcon, MessageCircle, Plus, Search, Trophy, Tv, Type, Undo2, Users, X } from "lucide-react";
 import { siteOf } from "@/lib/desk-show-sites";
 import { pluralWord } from "@/lib/game/show-words";
 import { NavLink, useNav } from "../nav";
@@ -299,7 +299,7 @@ export function ShowPage({ id }: { id: string }) {
   const change = useShowChange(id);
   const after = useAfterDesk();
   const { restore, busy } = useRestoreShow();
-  const [sheet, setSheet] = useState<"add" | "words" | null>(null);
+  const [sheet, setSheet] = useState<"add" | "words" | "reddit" | null>(null);
   if (q.error)
     return (
       <>
@@ -401,6 +401,7 @@ export function ShowPage({ id }: { id: string }) {
             line={s.sites.own ? `${plural(s.sites.list.length, "site")}, its own: ${s.sites.list.slice(0, 2).map((x) => x.host).join(", ")}${s.sites.list.length > 2 ? "…" : ""}` : `Our usual: ${s.sites.usual.join(", ")}`}
           />
           <DeskRow data="show-art" href={paths.deskShowPage(id, "art")} lead={<IconLead icon={ImageIcon} />} title="Art and photos" line={artLine(s)} />
+          <DeskRow data="show-reddit" onClick={() => setSheet("reddit")} lead={<IconLead icon={MessageCircle} />} title="Reddit" line={s.subreddit ? `r/${s.subreddit} · its episode threads in the watch along` : "None: no Reddit in its watch along"} />
           <DeskRow
             data="show-words"
             onClick={() => setSheet("words")}
@@ -414,6 +415,7 @@ export function ShowPage({ id }: { id: string }) {
       <ShowDeleteRow s={s} />
       <AddSeasonSheet open={sheet === "add"} onClose={() => setSheet(null)} s={s} />
       <WordsSheet open={sheet === "words"} onClose={() => setSheet(null)} s={s} change={change} />
+      <RedditSheet open={sheet === "reddit"} onClose={() => setSheet(null)} s={s} change={change} />
     </div>
   );
 }
@@ -616,6 +618,47 @@ function WordsSheet({ open, onClose, s, change }: { open: boolean; onClose: () =
       >
         Save
       </Btn>
+    </Sheet>
+  );
+}
+
+/** Its subreddit (docs/PLAN-live-view.md, Reddit for shows): where the watch along finds an episode's live discussion thread. */
+function RedditSheet({ open, onClose, s, change }: { open: boolean; onClose: () => void; s: DeskShow; change: (body: Record<string, unknown>) => Promise<unknown> }) {
+  const [value, setValue] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const v = value ?? s.subreddit ?? "";
+  const shut = () => {
+    setValue(null);
+    onClose();
+  };
+  const send = async (sub: string | null) => {
+    setBusy(true);
+    try {
+      await change({ reddit: { sub } });
+      shut();
+    } catch {
+      /* toasted */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && shut()} title="Reddit" subtitle={s.name}>
+      <div data-reddit-sheet>
+        <Field data="reddit-sub" label="Its subreddit" value={v} maxLength={80} onChange={(e) => setValue(e.target.value)} />
+        <p className={NOTE}>
+          Type its name, like survivor, or paste its address. The watch along finds each episode&apos;s live discussion thread there (one naming the
+          episode, posted near airtime) and brings it a comment at a time, never past where someone is.
+        </p>
+        <Btn data-reddit-save tone="must" wide className="mt-3" disabled={!v.trim() || v.trim().replace(/^r\//, "") === s.subreddit || busy} onClick={() => void send(v.trim())}>
+          Save
+        </Btn>
+        {s.subreddit && (
+          <Btn data-reddit-off wide className="mt-2" disabled={busy} onClick={() => void send(null)}>
+            No Reddit for it
+          </Btn>
+        )}
+      </div>
     </Sheet>
   );
 }

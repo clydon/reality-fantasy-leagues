@@ -498,11 +498,14 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
             pool={reddit.comments}
             threads={reddit.threads.map((t) => t.sub)}
             subs={reddit.subs}
-            clock={clock}
-            lastAt={(() => {
-              const t = last ? playMoment(last) : null;
-              return t ?? null;
-            })()}
+            live={clock.mode === "live"}
+            moment={(pool, wall) => {
+              if (clock.mode !== "live") return momentOf(clock, wall);
+              // Live: the newest thing known (the last play, the newest comment), never past now: a replayed game's are older than now.
+              const lastAt = last ? playMoment(last) : null;
+              const newest = Math.max(lastAt ?? -Infinity, ...pool.map((x) => x.at));
+              return Math.min(wall, Number.isFinite(newest) ? newest : wall);
+            }}
             scored={scores.length}
             said={said}
             onSay={(c) => setSaid((x) => [...x, c].slice(-80))}
@@ -699,16 +702,21 @@ export const masked = (t: string) => t.replace(SWEARS, (w) => w[0] + "•".repea
  * past it ever shows. A tap opens the room on Reddit's layer. No thread yet: a link to the subreddit's game threads, only to someone
  * live (it would spoil anyone behind).
  */
-function RedditLine(p: {
+export function RedditLine(p: {
   pool: RedditComment[];
   threads: string[];
   subs: string[];
-  clock: GameClock;
-  lastAt: number | null;
+  /** Live (a comment waits 15 s for its votes; the no-thread link shows), or your own clock. */
+  live: boolean;
+  /** Your moment in the thread's time (ms) at the wall time `now`, given what's been read: a game's clock, or an episode's airtime
+   *  plus where you are in it. Read in the line's own timer, never while drawing. */
+  moment: (pool: RedditComment[], now: number) => number;
   scored: number;
   said: RedditComment[];
   onSay: (c: RedditComment) => void;
   onOpen: () => void;
+  /** Drawn elsewhere for now (the show's couch line is newer): it keeps choosing, and shows nothing. */
+  hidden?: boolean;
 }) {
   const ref = useRef(p);
   useEffect(() => {
@@ -719,12 +727,9 @@ function RedditLine(p: {
   useEffect(() => {
     let t = 0;
     const tick = () => {
-      const { pool, clock, lastAt, said, onSay } = ref.current;
+      const { pool, live, moment, said, onSay } = ref.current;
       const now = Date.now();
-      const live = clock.mode === "live";
-      // Live: the newest thing known (the last play, the newest comment), never past now: a replayed game's are older than now.
-      const newest = Math.max(lastAt ?? -Infinity, ...pool.map((c) => c.at));
-      const m = live ? Math.min(now, Number.isFinite(newest) ? newest : now) : momentOf(clock, now);
+      const m = moment(pool, now);
       const cut = live ? m - 15_000 : m;
       const seen = new Set(said.map((c) => c.id));
       const lean = (c: RedditComment) => c.score + (c.at - m) / 30_000;
@@ -750,8 +755,9 @@ function RedditLine(p: {
     scoredWas.current = p.scored;
   }, [p.scored]);
   const c = p.said[p.said.length - 1];
+  if (p.hidden) return null;
   if (!c) {
-    if (p.threads.length || p.clock.mode !== "live" || !p.subs.length) return null;
+    if (p.threads.length || !p.live || !p.subs.length) return null;
     const sub = p.subs[0];
     return (
       <a

@@ -1,0 +1,103 @@
+// Dev-only check of Reddit for shows (docs/PLAN-live-view.md, Reddit for shows): a show's subreddit set on the desk (desk-shows.ts
+// setReddit, through deskShowAction as the desk's route calls it), its episode's live discussion thread found (reddit.ts
+// findEpisodeThread: one naming the episode, posted near airtime) and brought into the watch along's line above the thumb a comment at
+// a time, never past your place in the episode. On new-fixture.js's ZT Survivor 51 with Episode --ep on air (--ago minutes in), as
+// alex at --width, with a stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the real one):
+//   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
+//   line      Join the live airing: the line brings a comment from the episode's thread, from at most where alex is (15 s for votes),
+//             a buried one never, swearing masked
+// Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.
+//
+//   node scripts/dev-test/check-show-reddit.js [--ep=6] [--ago=30] [--width=390] [--out=<dir>]
+//
+// Needs the dev server (BASE) running this checkout.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { Pool } = require("pg");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const { open, BASE } = require("./browser");
+const fixture = require("./new-fixture");
+const fakeReddit = require("./fake-reddit");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const EP = Number(arg("ep", "6"));
+const AGO = Number(arg("ago", "30"));
+const W = Number(arg("width", "390"));
+const OUT = arg("out", path.join(os.tmpdir(), "check-show-reddit"));
+fs.mkdirSync(OUT, { recursive: true });
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-show-reddit runs against a local database only");
+
+let failed = 0;
+const check = (ok, what, detail = "") => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail ? `  (${detail})` : ""}`);
+  if (!ok) failed++;
+};
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  const fx = await fixture.up(pool);
+  const sid = fx.seasonId;
+  const { rows: was } = await pool.query("SELECT ss.premiere_date, ss.air_time, sh.id AS show_id, sh.subreddit FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [sid]);
+  const showId = was[0].show_id;
+  let reddit = null;
+  let b = null;
+  try {
+    // Episode EP on air, AGO minutes in (the season's weekly slot moved, as check-tonight-motion.js does).
+    await pool.query(
+      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - make_interval(mins => $2))::date - 7 * ($3 - 1),
+         air_time = date_trunc('minute', (now() AT TIME ZONE air_tz) - make_interval(mins => $2))::time WHERE id = $1`,
+      [sid, AGO, EP]
+    );
+    // The desk's action, as its route calls it.
+    const { deskShowAction } = jiti("../../src/lib/server/desk-shows.ts");
+    const { rows: alex } = await pool.query('SELECT id, name FROM "user" WHERE username = $1', [fixture.username("alex")]);
+    const actor = { id: alex[0].id, name: alex[0].name, role: "admin" };
+    const set = await deskShowAction(actor, showId, { reddit: { sub: "https://www.reddit.com/r/zt_survivor/" } }).catch((e) => ({ error: e.message }));
+    check(set.subreddit === "zt_survivor", `desk: a pasted address sets r/zt_survivor (${set.subreddit ?? set.error})`);
+    const bad = await deskShowAction(actor, showId, { reddit: { sub: "not a sub!" } }).then(() => 200, (e) => e.status ?? 500);
+    check(bad === 400, `desk: a name that isn't one is refused (${bad})`);
+
+    // The episode's thread on the stand-in, posted a quarter hour before airtime; a line every 45 s from airtime to now.
+    const { rows: at } = await pool.query("SELECT date_trunc('minute', now() - make_interval(mins => $1)) AS t", [AGO]);
+    const airAt = new Date(at[0].t).getTime();
+    const comments = [];
+    for (let t = airAt, k = 0; t < Date.now(); t += 45_000, k++) comments.push({ id: `zte${k}`, at: t, score: (k % 6) + 1, body: `ZT ep line ${k}` });
+    comments.push({ id: "ztebad", at: Date.now() - 4 * 60_000, score: -6, body: "ZT buried ep line" });
+    comments.push({ id: "zteswear", at: Date.now() - 3 * 60_000, score: 90, body: "ZT what the shit was that vote" });
+    reddit = await fakeReddit.start({ threads: [{ sub: "zt_survivor", id: "ztep", title: `ZT Survivor 51 | E${EP} | Eastern Time Discussion`, created: airAt - 15 * 60_000 }], comments: { ztep: comments }, upTo: () => Date.now() });
+
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers: { "x-gys-reddit": reddit.url } });
+    const p = b.page;
+    await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
+    await p.locator('[data-start="join-live"]').click({ timeout: 30000 });
+    const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 25000 }).then(() => true, () => false);
+    check(lined, "line: Join the live airing, and the episode's thread comes a comment at a time");
+    await p.waitForTimeout(14000);
+    const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
+    const ago = Date.now() - lineAt;
+    check(Number.isFinite(lineAt) && ago >= 14_000 && ago <= 4 * 60_000, `line: from the minutes up to where alex is, live (${Math.round(ago / 1000)} s ago)`);
+    const text = (await p.locator("[data-reddit-line]").textContent()) ?? "";
+    check(!/buried|shit/i.test(text), `line: nothing buried, swearing masked (${text.slice(0, 60)})`);
+    await p.screenshot({ path: path.join(OUT, "show-line.png") });
+    // The watch along's Score it read answers 409 for this fixture's episode (community scoring's, not Reddit's: PLAN-live-view.md's
+    // Noticed list), so it's left out here.
+    const errs = b.errors.filter((e) => !e.includes("/score-it"));
+    check(errs.length === 0, `no page errors${errs.length ? `: ${errs.slice(0, 3).join(" | ")}` : ""}`);
+  } finally {
+    await b?.close().catch(() => {});
+    await reddit?.close().catch(() => {});
+    await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+    await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [showId, was[0].subreddit]);
+    await pool.query("DELETE FROM admin_changes WHERE entity = 'show' AND entity_id = $1 AND action = 'reddit'", [showId]).catch(() => {});
+    await pool.end();
+  }
+  console.log(`${failed ? `${failed} failed` : "all passed"} · shots in ${OUT}`);
+  process.exitCode = failed ? 1 : 0;
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

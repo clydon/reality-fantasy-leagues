@@ -2591,6 +2591,23 @@ export function useRedditGame(league: string, teams: string[], names: string[], 
   });
 }
 
+/** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
+ *  every 20 s while the watch along's on (shared at the edge). */
+export function useRedditEpisode(seasonId: string | null, n: number, on: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "reddit-episode", seasonId, n],
+    queryFn: () =>
+      get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
+        `/api/reddit/episode?season=${seasonId}&n=${n}`
+      ),
+    enabled: on && !!seasonId,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    staleTime: 15_000,
+    retry: 1,
+  });
+}
+
 /** Suggested's dismissals (docs/PLAN-sport-show.md slice 5; /api/sports/suggested): the keys you've dismissed, and dismissing one
  *  (put in place at once; it never shows again, on any device). */
 export function useSuggestDismissed() {

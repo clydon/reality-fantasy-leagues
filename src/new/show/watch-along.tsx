@@ -40,6 +40,7 @@ import { airTime } from "../clock";
 import {
   togetherApi,
   useAfterWatching,
+  useRedditEpisode,
   useRefreshBingo,
   useWatchCard,
   watchApi,
@@ -62,7 +63,8 @@ import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
-import { SportLiveForEpisode } from "../sports/live-view";
+import { RedditLine, SportLiveForEpisode } from "../sports/live-view";
+import type { RedditComment } from "@/lib/server/reddit";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
@@ -341,6 +343,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   // The clock's face moves on every quarter second while it runs (the interval below); paused, it stands still.
   const [now, setNow] = useState(() => Date.now());
   const pos = clockAt(clock, now);
+  // Reddit for shows (docs/PLAN-live-view.md): the show's subreddit's live thread for the episode, a comment at a time at your place
+  // in it (its time less the airtime), sharing the line above the thumb with the couch's (whichever said something later there).
+  const reddit = useRedditEpisode(seasonId, n, phase === "on").data;
+  const [redditSaid, setRedditSaid] = useState<RedditComment[]>([]);
   const held = useWakeLock(phase !== "start");
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -1158,7 +1164,29 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
           )}
         </div>
       )}
-      {!landed && !quick && lastSaid && (
+      {reddit && reddit.airAt != null && phase === "on" && (
+        <div className="mx-4 mt-2">
+          <RedditLine
+            pool={reddit.comments}
+            threads={reddit.threads.map((t) => t.sub)}
+            subs={reddit.subs}
+            live={mode === "live" && !together}
+            // Live, a comment's time is the airing's (ads and all), so your moment is now (never past the newest read); on your own
+            // clock, the airtime plus where you are in the episode.
+            moment={(pool, wall) => (mode === "live" && !together ? Math.min(wall, Math.max(...pool.map((x) => x.at), reddit.airAt!)) : reddit.airAt! + clockAt(clock, wall))}
+            scored={shown.length}
+            said={redditSaid}
+            onSay={(c) => setRedditSaid((x) => [...x, c].slice(-80))}
+            onOpen={openRoom}
+            hidden={
+              landed != null ||
+              quick != null ||
+              (!!lastSaid && (!redditSaid.length || redditSaid[redditSaid.length - 1].at - reddit.airAt < lastSaid.runtimeMs))
+            }
+          />
+        </div>
+      )}
+      {!landed && !quick && lastSaid && !(reddit?.airAt != null && redditSaid.length && redditSaid[redditSaid.length - 1].at - reddit.airAt >= lastSaid.runtimeMs) && (
         <button type="button" data-room-line onClick={openRoom} className="mx-4 mt-2 flex items-center gap-2.5 rounded-full bg-card py-2 pl-2.5 pr-2 text-left">
           <Avatar id={lastSaid.userId} name={lastSaid.name} size={26} />
           <span className="min-w-0 flex-1 truncate text-[15px]">

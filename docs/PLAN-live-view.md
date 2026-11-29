@@ -96,8 +96,17 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
 
 ## Noticed, not fixed
 
-- Reddit for shows isn't built: a show's live episode thread needs its subreddit and title per season (the desk), then the same
-  reader and line in the show's watch along.
+- ~~Reddit for shows isn't built~~: built 2026-11-29. A show's subreddit (migration 0460, shows.subreddit) set on the desk's show page
+  (About the show › Reddit; logged, with Undo); `/api/reddit/episode` finds the episode's live discussion thread (reddit.ts
+  findEpisodeThread: two title searches, "E10" and "Episode 10", one naming the episode, a discussion or live thread, not a
+  post-episode, day-after, survey or megathread one, posted from three hours before airtime to one after, the nearest). Found for real
+  on 2026-11-29: "Survivor 51 | E10 | Eastern Time Discussion" in r/survivor. The watch along shares its line above the thumb between
+  the couch's line and Reddit's (whichever said something later at your place): live, your moment is now (the airing's time, ads and
+  all); on your own clock, the airtime plus your place. Checked by `scripts/dev-test/check-show-reddit.js`. Left: the show's room has
+  no Reddit layer (a tap opens the couch's room), and The Traitors (USA)'s episode 12 thread wasn't found in a read-only try (its
+  airtime there was guessed; worth a look with its real season).
+- The watch along's Score it read answers 409 for new-fixture's Episode 6 on air (community scoring's; seen by check-show-reddit.js,
+  which leaves it out).
 - Behind live, only the newest 100 comments are there: a game watched well after its thread grew past 100 comments has nothing at its
   moment until slice 3's stored copy (a trimmed copy kept 30 days, a migration) is built. Votes are as asked (no `/api/info`
   refresh yet).
