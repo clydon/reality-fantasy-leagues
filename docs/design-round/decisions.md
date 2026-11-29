@@ -2355,3 +2355,15 @@
 - Why: the first build read Round 2k's first view as the whole top of Tonight and dropped what it didn't draw (the timeline, Lock in, each game's Pick, Claim, Edit). Now the header keeps your mark and the timeline (watchers halfway into the episode they're on, ringed live, not before airtime), the card holds the episode and its button in Watch along's place, and the strip's plate stays under it for the card's episode, each game's place or streak on its name line and a row for a game with nothing to set (its team still in, your card). One yellow: the plate's while something's due, else the card's button. Each fact once: "N behind" and "on air now" stay the header's. Lock in shows once the episode's aired (the server's lock needs it)
 - Rejected: the card's own watchers line and Your games tonight list (the first build); the card inside the header; the timeline lower down the page
 - Rests on: story https://claude.ai/artifact/BkBiGRGe87iuZbvigpWpB2 version 2; supersedes this day's "Tonight's Start card replaces the progress control and the night strip"
+
+## 2026-11-28 · Someone who watches sees the couch's games after the episode they've seen
+- Decided by: the user ("Yes", on mock E's first call)
+- Why: following the couch's games is part of watching with them, and a watcher had no view of them on Tonight. In E's darker chapter (You last watched · Episode N), under the episode's Out plate: "The couch's games", a row per game with its leader or who's still in, results only up to the watcher's own mark; a game they can still join says "join from Ep N"
+- Rejected: Tonight showing a non-player only the games they could join (today)
+- Rests on: story https://claude.ai/artifact/6D5FYyWtzGSjTFyfHhf9H5 version 2; docs/design-round/tonight-split-spec.md
+
+## 2026-11-28 · Tonight is E, marked chapters: the next episode on top every night
+- Decided by: the user ("Agree, continue"), on the recommendation to keep one order
+- Why: the page is read at a glance, and an order that flips by situation makes you work out the night first. Tonight has three parts, each headed by the timeline's own mark: the episode up next (outlined, ringed red while on air; "Tonight" only when it airs tonight, else "Up next") with everything you can do; You last watched · Episode N (filled, a darker chapter whose heading pins) with the Out plate, your games' results or the couch's games, stat of the week, GIF, Discuss and recap; the season so far (the timeline's solid run) heading Stats, then Play it for someone with no game. Caught up, the next episode is a short card (its day and time, Watch along) and the last episode sits right under it. Motion per docs/design-round/tonight-e-motion-pfd.md: the next episode's mark travels from the timeline into the card; one loop (the live ring); tap a timeline mark to go to its chapter
+- Rejected: A, B (black and white: the user disliked it), C and D on their own; today's caught-up order (Last time above Next)
+- Rests on: story https://claude.ai/artifact/6D5FYyWtzGSjTFyfHhf9H5 version 2; docs/design-round/tonight-split-spec.md, tonight-e-evaluation.md, tonight-e-motion-pfd.md

@@ -63,10 +63,13 @@ async function film(frames, url) {
       await v.page.goto(url(f.id) + "&film=1", { waitUntil: "networkidle" });
       await v.page.waitForTimeout(VIDEO);
     } finally {
-      const file = await v.page.video()?.path();
+      // saveAs waits for the recording to finish (a rename right after close can hit a still-locked file on Windows).
+      const video = v.page.video();
+      const saving = video ? video.saveAs(path.join(OUT, `${f.id}.webm`)) : null;
+      await v.page.close();
+      await saving;
       await v.close();
-      if (file) fs.renameSync(file, path.join(OUT, `${f.id}.webm`));
-      fs.rmSync(dir, { recursive: true, force: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
     console.log(`FILMED ${f.id}`);
   }
