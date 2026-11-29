@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BookHeart, Calculator, ChevronDown, ChevronRight, Heart, Play, Search, Sofa, Sparkles, Shuffle, Swords, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
@@ -76,6 +76,29 @@ function useSportsModule(on: boolean): SM | null {
       });
   }, [on, m]);
   return m;
+}
+
+/**
+ * A setup left part-way (the sheet closed by its X, the phone's back or a tap outside, before Start: BACKLOG 292), kept for the
+ * visit: Choose a game leads with Pick up where you left off on the same season and couch. Gone once started or picked up.
+ */
+type Kept = { seasonId: string; couchId: string | null; game: Game; levels: Level[] } | null;
+let kept: Kept = null;
+const keptListeners = new Set<() => void>();
+// A store, so Choose a game shows it even when it opens in the same update the last sheet closed in.
+function setKept(k: Kept) {
+  kept = k;
+  keptListeners.forEach((l) => l());
+}
+function useKept(): Kept {
+  return useSyncExternalStore(
+    (l) => {
+      keptListeners.add(l);
+      return () => keptListeners.delete(l);
+    },
+    () => kept,
+    () => null
+  );
 }
 
 type Level =
@@ -310,6 +333,21 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     }
   };
   const [game, setGame] = useState<Game | null>(null);
+  const keptNow = useKept();
+  // Left part-way (closed before Start): kept for the visit, for Choose a game's Pick up where you left off (BACKLOG 292).
+  const keepRef = useRef<{ game: Game | null; levels: Level[] }>({ game: null, levels: [] });
+  useEffect(() => {
+    keepRef.current = { game, levels };
+  });
+  useEffect(
+    () => () => {
+      const { game: g, levels: ls } = keepRef.current;
+      if (g && input.seasonId && ls.length > 1 && !ls.some((l) => l.k === "done")) setKept({ seasonId: input.seasonId, couchId: input.couch.id, game: g, levels: ls });
+    },
+    // Read once, as it closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   const [said, setSaid] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -348,6 +386,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         made: { how: g.from, base: g.base.id, ...(about ? { about, unchanged: !Object.keys(g.before ?? {}).length } : {}), ...(start.again ? { again: start.again } : {}), ...extra },
       });
       await refresh();
+      setKept(null);
       toast(`${r.name} started${r.told ? " · the couch hears in 10 seconds" : ""}`, {
         ms: r.holdMs,
         undo: () => {
@@ -522,7 +561,27 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     };
   }
   if (level.k === "gallery") {
+    const resume = keptNow && keptNow.seasonId === input.seasonId && keptNow.couchId === input.couch.id ? keptNow : null;
     body = (
+      <>
+      {resume && (
+        <button
+          type="button"
+          data-gallery-resume
+          onClick={() => {
+            setKept(null);
+            setGame(resume.game);
+            setLevels(resume.levels);
+          }}
+          className="nd-press mb-3 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-semibold">Pick up where you left off</b>
+            <span className="block truncate text-[13px] text-muted-foreground">{resume.game.name} · your setup kept</span>
+          </span>
+          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      )}
       <GalleryBody
         gm={gm}
         input={input}
@@ -565,6 +624,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         }}
         scroller={scroller}
       />
+      </>
     );
   } else if (game && level.k === "base") {
     title = "Set it up";

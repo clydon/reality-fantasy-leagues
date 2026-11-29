@@ -480,7 +480,8 @@ async function moreWorld(pool, fx) {
       { you: "Tap the first setting row", expect: "That setting's choices", do: (p) => p.locator("[role=dialog] [data-gallery-rows] button, [role=dialog] [data-open-row]").first().click({ timeout: 8000 }), wait: 1800, optional: true },
       { you: "Phone Back", expect: "Back to Set it up, my choice kept", do: phoneBack, wait: 1800, check: dialogOpen },
       { you: "Tap the sheet's X", expect: "Closes, or asks whether to lose the setup", do: (p) => p.locator("[role=dialog] button[aria-label=Close]").last().click({ timeout: 6000 }), wait: 1800 },
-      { you: "Start a one-episode game again", expect: "Where I left off, or fresh, said plainly", do: (p) => p.getByText("Start a one-episode game").first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Start a one-episode game again", expect: "Choose a game, led by Pick up where you left off (Outlast)", do: (p) => p.getByText("Start a one-episode game").first().click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await p.locator("[data-gallery-resume]").count()) === 1 },
+      { you: "Tap Pick up where you left off", expect: "Set it up, as I left it", do: (p) => p.locator("[data-gallery-resume]").click({ timeout: 6000 }), wait: 1800, check: (x) => x.dialogs.some((d) => /Set it up/i.test(d)) },
       { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
     ]);
 

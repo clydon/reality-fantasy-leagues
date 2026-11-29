@@ -71,6 +71,10 @@ game and back to Set it up, Catch up and back. What went wrong:
 | 291 | Tonight › Watched some already? › Ep 4 › Yes, Ep 4 › the reveal starts › Back on its first slide | Episode 4 counts as revealed (I said I'd watched it), and Tonight still offers its reveal, which I skipped | Tonight moves straight to Episode 5; nothing on it offers Episode 4's reveal again |
 | 292 | Start a game › Outlast › Set it up › the sheet's X, then Start a game again | My setup kept (or a question before losing it) | It closes without a word and opens fresh on Choose a game: the setup is gone |
 
+Both fixed the same day: Tonight shows "Episode 4's reveal · you left it early · Watch it" above the episode up next (a replay,
+or set aside), and Choose a game leads with "Pick up where you left off · Outlast · your setup kept" (2d5b0758 and the commit
+after it). The scenarios check both.
+
 What held up: "Watched some already?" is clear (Tap the last one you've seen, a ring a row, then "Yes, Ep 4"); the reveal opens on
 "Last time on ZT Survivor" with Skip at the top right; Catch up asks before starting.
 
