@@ -87,6 +87,16 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 9 (2026-11-30: calls in the chat, Make a game step 5)
+
+`walkthrough.js --world=late`'s `call-drive` and `call-join` (the game on, replayed 6 times as fast so a drive plays out): Alex
+from the chat's game button, Call it, Next drive, Start it, Punt; the card in the chat once the Undo's passed, his call marked.
+Jordan, not in it, taps Touchdown on the card (in with the same tap), and it settles as the drive plays out: Field goal, his ✗,
+Alex's face on Punt, "Calls tonight" above the input. Found and fixed on the way: Alex's own card didn't show his call (the sheet
+and the card share one read, and the sheet didn't ask again after the answer); a call closed before someone not in it answered
+looked open, and said "closed when Episode 1 started" (now "closed: it's under way", the card locked in place); a game with only
+calls left the top row's placeholder up. Noticed, left: BACKLOG 308 (the call's other screens).
+
 ## Round 8 (2026-11-30: watch along, slice 2)
 
 `walkthrough.js --world=late` with slice 2's walks, 41 steps: 39 as expected (the one not, round 7's judged live score on This

@@ -4,8 +4,11 @@ import { makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { CALL_SPEC } from "@/lib/sports/fan-call";
 import { OWN_CALLS_SPEC, seasonCallSpec } from "@/lib/sports/own-calls";
 import type { SessionUser } from "../auth-helpers";
+import { after } from "next/server";
 import { HttpError, pool } from "../db";
-import { startFromSpec, type SpecStarted } from "../start-spec";
+import { startFromSpec, TELL_HOLD_MS, type SpecStarted } from "../start-spec";
+import { authorName } from "../chat";
+import { postCall } from "../league-chat";
 import { startOptions } from "../start-game";
 import { addGames, addSlate, regularOf, seasonGames, type AddAsk, type SlateAsk } from "./find";
 import { sportsProviders } from "./index";
@@ -195,5 +198,29 @@ export async function startSport(
     late: onNow || undefined,
     at: body.at,
   }, now, { providers: opts.providers });
+  // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.
+  const event = Array.isArray(body.games) && typeof body.games[0] === "string" ? body.games[0] : null;
+  if (make?.kind === "call" && said && couchId && event) {
+    const league = o.sport.league;
+    const at = typeof body.at === "number" && Number.isFinite(body.at) ? Math.round(body.at) : null;
+    after(async () => {
+      await new Promise((r) => setTimeout(r, TELL_HOLD_MS));
+      const { rows } = await pool.query("SELECT 1 FROM leagues WHERE id = $1 AND deleted_at IS NULL", [started.leagueId]);
+      if (!rows.length) return;
+      const { rows: ev } = await pool.query("SELECT name, starts_at FROM sports_events WHERE league = $1 AND event_id = $2 LIMIT 1", [league, event]);
+      await postCall({
+        couchId,
+        league,
+        event,
+        eventAt: ev[0]?.starts_at ? new Date(ev[0].starts_at).toISOString() : null,
+        eventName: (ev[0]?.name as string | null) ?? null,
+        userId: user.id,
+        name: authorName(user as { name: string; username?: string | null }),
+        text: said.sentence,
+        leagueId: started.leagueId,
+        moment: at,
+      }).catch((e) => console.error("[start] call's line:", (e as Error).message));
+    });
+  }
   return { ...started, seasonId, season: seasonName, game: gameName };
 }

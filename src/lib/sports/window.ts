@@ -21,8 +21,18 @@ export type WindowStart =
   /** The first play at or after a moment of the game (ms; a play's `at`): basketball's and hockey's "2 minutes after Start". */
   | { kind: "moment"; at: number };
 
-/** Where a window ends: the game's end, or a period's last play (a half inning's, with `half`). */
-export type WindowEnd = { kind: "end" } | { kind: "period"; period: number; half?: "top" | "bottom" };
+/**
+ * Where a window ends: the game's end, or a period's last play (a half inning's, with `half`). A call's window (step 5, live calls in
+ * the chat) ends with what it asks about: its drive's last play (`unit`: the unit it starts in), the next score (`score`: the first
+ * play inside it that moves the score), or a side reaching a number (`reach`: the first play where either side's score is `points`
+ * or more).
+ */
+export type WindowEnd =
+  | { kind: "end" }
+  | { kind: "period"; period: number; half?: "top" | "bottom" }
+  | { kind: "unit" }
+  | { kind: "score" }
+  | { kind: "reach"; points: number };
 
 export interface PlayWindow {
   from: WindowStart;
@@ -64,21 +74,48 @@ export function windowFirst(plays: WindowPlay[], w: PlayWindow): number | null {
   return null;
 }
 
-/** Whether a play is past the window's end. */
-const pastEnd = (p: WindowPlay, w: PlayWindow) => w.to.kind === "period" && pastPeriod(p, w.to.period, w.to.half);
+/** The score before a play (the last real play's before it that has one), each side's. */
+function scoreBefore(plays: WindowPlay[], i: number): Record<string, number> {
+  for (let j = i - 1; j >= 0; j--) if (!plays[j].final && plays[j].score) return plays[j].score!;
+  return {};
+}
+
+/**
+ * Where the window stops, given where it starts: `end`, the index of the first play past it (plays.length while nothing past it is
+ * in), and `done`, whether a play past it (or, for a call's end, the play that ends it) is in. The game's final settles the rest.
+ */
+function windowStop(plays: WindowPlay[], w: PlayWindow, first: number): { end: number; done: boolean } {
+  const t = w.to;
+  if (t.kind === "end") return { end: plays.length, done: false };
+  if (t.kind === "period") {
+    for (let i = first; i < plays.length; i++) if (!plays[i].final && pastPeriod(plays[i], t.period, t.half)) return { end: i, done: true };
+    return { end: plays.length, done: false };
+  }
+  if (t.kind === "unit") {
+    const unit = plays[first].unit;
+    for (let i = first + 1; i < plays.length; i++) {
+      const p = plays[i];
+      if (!p.final && p.unit && p.unit !== unit) return { end: i, done: true };
+    }
+    return { end: plays.length, done: false };
+  }
+  // The next score, or a side reaching a number: the play that does it is the window's last.
+  const before = scoreBefore(plays, first);
+  for (let i = first; i < plays.length; i++) {
+    const p = plays[i];
+    if (p.final || !p.score) continue;
+    const ends = t.kind === "score" ? Object.entries(p.score).some(([side, n]) => n !== (before[side] ?? 0)) : Object.values(p.score).some((n) => n >= t.points);
+    if (ends) return { end: i + 1, done: true };
+  }
+  return { end: plays.length, done: false };
+}
 
 /** The plays inside the window, in order (none before it begins). */
 export function windowPlays<P extends WindowPlay>(plays: P[], w: PlayWindow): P[] {
   const first = windowFirst(plays, w);
   if (first == null) return [];
-  const out: P[] = [];
-  for (let i = first; i < plays.length; i++) {
-    const p = plays[i];
-    if (p.final) continue;
-    if (pastEnd(p, w)) break;
-    out.push(p);
-  }
-  return out;
+  const { end } = windowStop(plays, w, first);
+  return plays.slice(first, end).filter((p) => !p.final);
 }
 
 /** Each person's stats inside the window: its plays' deltas added up. */
@@ -106,8 +143,56 @@ export function windowOpenedAt(plays: WindowPlay[], w: PlayWindow): number | nul
  */
 export function windowDone(plays: WindowPlay[], w: PlayWindow, final: boolean): boolean {
   if (final) return true;
-  if (w.to.kind === "end") return false;
-  return plays.some((p) => !p.final && pastEnd(p, w));
+  const first = windowFirst(plays, w);
+  return first != null && windowStop(plays, w, first).done;
+}
+
+/**
+ * What a call's window says happened (step 5, live calls in the chat), once it's done (windowDone), or null while it isn't or when it
+ * doesn't count:
+ * - `unit` (football's next drive): how the drive ended, "Touchdown", "Field goal" (a try, made or not), "Punt" or "Turnover" (an
+ *   interception, a lost fumble, on downs, a safety, or the other side scoring); null when the half or the game ran out first.
+ * - `score` (who scores next): the side that scored, or "draw" when the game ended with no more scoring.
+ * - `reach` (first to a number): the side that got there; null when the game ended first.
+ * `kicks` and `punts`: the stat keys that mark a field goal try and a punt in a play's deltas (football's FGA, PUNT).
+ */
+export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o: { kicks?: string; punts?: string } = {}): string | null {
+  const first = windowFirst(plays, w);
+  if (first == null) return null;
+  const stop = windowStop(plays, w, first);
+  if (!stop.done && !final) return null;
+  const inside = plays.slice(first, stop.end).filter((p) => !p.final);
+  const before = scoreBefore(plays, first);
+  const last = [...inside].reverse().find((p) => p.score)?.score ?? before;
+  const gained = (side: string) => (last[side] ?? 0) - (before[side] ?? 0);
+  const sides = [...new Set([...Object.keys(before), ...Object.keys(last)])];
+  if (w.to.kind === "score") {
+    const scored = sides.filter((s) => gained(s) > 0);
+    return stop.done ? (scored[0] ?? null) : final ? "draw" : null;
+  }
+  if (w.to.kind === "reach") {
+    const pts = w.to.points;
+    return stop.done ? (sides.find((s) => (last[s] ?? 0) >= pts) ?? null) : null;
+  }
+  if (w.to.kind !== "unit") return null;
+  // The drive's offense: the side most of its plays are for (its kickoff is the other side's).
+  const count = new Map<string, number>();
+  for (const p of inside) if (p.team) count.set(p.team, (count.get(p.team) ?? 0) + 1);
+  const offense = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const has = (key: string | undefined) => !!key && inside.some((p) => Object.values(p.deltas ?? {}).some((d) => (d[key] ?? 0) > 0));
+  const by = sides.filter((s) => gained(s) > 0);
+  if (offense && by.includes(offense)) return gained(offense) >= 6 ? "Touchdown" : "Field goal";
+  if (by.length) return "Turnover";
+  if (has(o.kicks)) return "Field goal";
+  if (has(o.punts)) return "Punt";
+  // Nothing scored, kicked or punted: the ball went over (an interception, a fumble, on downs) when the next drive is the other
+  // side's in the same half; a drive the half or the game ended doesn't count.
+  const next = plays.slice(stop.end).find((p) => !p.final && p.unit);
+  if (!stop.done || !next) return null;
+  const half = (p: WindowPlay) => Math.ceil(p.period / 2);
+  const lastPlay = inside[inside.length - 1];
+  if (lastPlay && half(next) !== half(lastPlay)) return null;
+  return next.team && offense && next.team !== offense ? "Turnover" : null;
 }
 
 /** Each side's points inside the window (a part's own score: who won the half), by team id: the score after its last play less the

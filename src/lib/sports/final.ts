@@ -9,7 +9,7 @@
 import { gameFacts } from "./spec";
 import { TeamSport, headerTeams, type Bout, type Play, type BoutAnswer, type BoutResult, type BoutSport, type BoutState, type EspnSummary, type FieldAnswer, type FieldEvent, type FieldSport, type FieldState, type GameState, type Sport, type Standing, type Stats } from "./sport";
 import type { SportsGameFacts } from "@/lib/game/game-spec";
-import { windowDone, windowLines, windowOpenedAt, windowScore, type PlayWindow } from "./window";
+import { windowCall, windowDone, windowLines, windowOpenedAt, windowScore, type PlayWindow } from "./window";
 
 /** Each person's team (ESPN's id, or a car's team as ESPN names it) and position (the sport's key, or ESPN's abbreviation: a
  *  soccer sub's is "SUB"; a card's, the class of their first bout: MMA's weight class, tennis's draw). */
@@ -30,6 +30,9 @@ export interface StoredGame {
    *  defense) under its id. */
   lines: Record<string, Stats>;
   people: StoredPeople;
+  /** A call's outcome (step 5, live calls: window.ts windowCall), on a call's part of the game: a drive's end ("Punt"), the side
+   *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. Left out on anything else. */
+  call?: string | null;
   /** Its plays as a part of the game reads them (sports/window.ts: docs/PLAN-make-a-game.md step 1), compact: kept apart from the
    *  final (sports_plays), only for a game a part reads; left out when the summary had none. */
   plays?: StoredPlay[];
@@ -139,8 +142,12 @@ export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: 
 export function partGame(g: StoredGame, part: PlayWindow): { game: StoredGame; decided: boolean; opensAt: number | null } | null {
   if (!g.plays?.length) return null;
   const score = windowScore(g.plays, part, g.sides.map((x) => x.id));
-  const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays };
-  return { game, decided: windowDone(g.plays, part, g.final), opensAt: windowOpenedAt(g.plays, part) };
+  const decided = windowDone(g.plays, part, g.final);
+  // A call's part (a drive, the next score, a side reaching a number): what happened in it, once it's decided.
+  const isCall = part.to.kind === "unit" || part.to.kind === "score" || part.to.kind === "reach";
+  const call = isCall ? { call: decided ? windowCall(g.plays, part, g.final, { kicks: "FGA", punts: "PUNT" }) : null } : {};
+  const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays, ...call };
+  return { game, decided, opensAt: windowOpenedAt(g.plays, part) };
 }
 
 /** A field's answer (the pollers' calls, asked once: live-event.ts) as it's kept: its counts and standings at the end of its
@@ -200,7 +207,8 @@ export function finalState(g: StoredFinal): GameState | FieldState | BoutState {
 export function storedFacts(sport: Sport, g: StoredFinal, status: SportsGameFacts["status"]): SportsGameFacts {
   if (g.kind) return gameFacts(sport, finalState(g), { status, people: g.people, card: g.kind === "card" ? g.card : null });
   const shootout = Object.fromEntries(g.sides.flatMap((s) => (typeof s.shootout === "number" ? [[s.id, s.shootout]] : [])));
-  return gameFacts(sport, storedState(g), { status, sides: g.sides.map((s) => s.id), people: g.people, ...(Object.keys(shootout).length ? { shootout } : {}), ...(g.periods?.length ? { periods: g.periods } : {}) });
+  const facts = gameFacts(sport, storedState(g), { status, sides: g.sides.map((s) => s.id), people: g.people, ...(Object.keys(shootout).length ? { shootout } : {}), ...(g.periods?.length ? { periods: g.periods } : {}) });
+  return g.call !== undefined ? { ...facts, call: g.call } : facts;
 }
 
 /**

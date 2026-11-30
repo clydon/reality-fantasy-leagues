@@ -400,6 +400,12 @@ function outsideVerdict(q, episode, facts) {
  */
 function standingIn(st, g, q) {
   const lines = isObj(g.lines) ? g.lines : {};
+  // Step 5 (live calls): what the call's part of the game said happened (sports/window.ts windowCall), known once it's decided.
+  if (st.by === 'final' && st.take === 'call') {
+    if (g.call === undefined) return { off: 'Not decided yet' };
+    if (g.call === null) return { off: "It didn't play out (the half or the game ended first): it doesn't count either way" };
+    return { right: [g.call] };
+  }
   // C4: a team's wins over the span (spanWins).
   if (st.by === 'final' && st.take === 'wins') return isNum(g.wins) ? { value: g.wins } : { off: "The games' results aren't known" };
   if (st.by === 'final') {

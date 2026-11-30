@@ -22,7 +22,7 @@ export const ROOM_PAGE = 100;
 const ROOM_SINCE_MAX = 1000;
 
 /** The columns a room message is sent with. */
-const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name, sports_moment";
+const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call";
 
 export interface RoomScope {
   couchId: string;
@@ -56,6 +56,8 @@ export interface RoomLine {
   eventName: string | null;
   /** The game moment it was said at, when its author was behind live (BACKLOG 306; migration 0465): replays place it there. */
   moment: number | null;
+  /** A call's line (Make a game step 5; migration 0466): the call's game (its league id), drawn as a card everyone answers. */
+  call: string | null;
   /** A victory lap (C3, sports/laps.ts): the final that earned it, from the fan's team's side. */
   lap?: LapResult;
 }
@@ -75,7 +77,7 @@ export interface RoomChat {
   v: string;
 }
 
-type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null; sports_moment: string | null };
+type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null; sports_moment: string | null; sports_call: string | null };
 
 const WHERE = "couch_id = $1 AND sports_league = $2 AND league_id IS NULL AND type = 'message'";
 
@@ -102,6 +104,7 @@ async function linesOf(rows: Row[]): Promise<RoomLine[]> {
     eventAt: m.sports_event_at ? new Date(m.sports_event_at).toISOString() : null,
     eventName: m.sports_event_name,
     moment: m.sports_moment != null ? Number(m.sports_moment) : null,
+    call: m.sports_call ?? null,
   }));
 }
 
@@ -186,6 +189,19 @@ export async function postRoom(
   );
   if (!opts.quiet) notifyLeagueChat({ messageId: rows[0].id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
   return (await linesOf(rows))[0];
+}
+
+/**
+ * A call's line in its game's chat (Make a game step 5): the question, by its maker, at their moment, pointing at the call's game
+ * (`leagueId`), drawn as a card. No push of its own (the made game's own tells the couch). The couch's room for the league, its
+ * thread the game's.
+ */
+export async function postCall(o: { couchId: string; league: string; event: string; eventAt: string | null; eventName: string | null; userId: string; name: string; text: string; leagueId: string; moment: number | null }): Promise<void> {
+  await pool.query(
+    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment, sports_call)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10)`,
+    [o.couchId, o.league, o.event, o.eventAt, o.eventName, o.userId, o.name, messageText(o.text), o.moment, o.leagueId]
+  );
 }
 
 /** A message of this room, for reacting, editing or removing; 404 when it isn't one. */

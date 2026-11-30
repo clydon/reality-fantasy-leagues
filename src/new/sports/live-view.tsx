@@ -10,7 +10,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
-import { profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
@@ -21,6 +21,7 @@ import { SpotStrip, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
+import { CallCard, CallTally } from "./call-card";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
@@ -674,6 +675,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
 
       {clock && !away && (
         <LiveChat
+          sides={sides}
           split={split}
           onSplit={(v) => {
             setSplit(v);
@@ -1148,10 +1150,11 @@ function YourGames({ league, event, sides, on, held }: { league: string; event: 
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
   const reads = useSeasonsGames(seasons, on ? 30_000 : false);
   const leagues = new Set(mine.map((g) => g.leagueId));
-  const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
+  // A call (Make a game step 5) lives in the chat, as its card: not a card up here too.
+  const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId) && !/^Call · /.test(g.name));
   const pickOf = (leagueId: string) => mine.find((g) => g.leagueId === leagueId)?.pick ?? null;
   if (!mine.length) return null;
-  if (!games.length) return <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
+  if (!games.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
   return (
     <section data-sport-cards aria-label="Your games on this game" className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 [scrollbar-width:none]">
       {games.map((g) => {
@@ -1253,7 +1256,7 @@ function RedditBody({ body, text }: { body: string; text: (t: string) => string 
 }
 
 type ChatItem =
-  | { kind: "couch"; id: string; at: number; name: string; userId: string | null; text: string; mine: boolean; fresh: boolean }
+  | { kind: "couch"; id: string; at: number; name: string; userId: string | null; text: string; mine: boolean; fresh: boolean; call: string | null }
   | { kind: "reddit"; id: string; at: number; c: RedditComment; fresh: boolean };
 
 /**
@@ -1342,11 +1345,32 @@ function LiveChat(p: {
   /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
   where: string | null;
   above?: React.ReactNode;
+  /** The game's sides, for a call's card (step 5). */
+  sides: Side[];
   /** The game's share of the screen above the chat, and a new share kept. */
   split: number;
   onSplit: (v: number) => void;
 }) {
   const room = useLeagueRoom(p.league, p.couchId).data;
+  // The calls on this game (step 5): each a card in the line; the night's tally from the ones you're in, once any has settled.
+  const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
+  const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0).data?.games ?? [];
+  const callsIn = couchGames.filter((g) => callIds.has(g.leagueId) && g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId }));
+  const callReads = useGamesQuestions(callsIn, 20_000);
+  const tally = (() => {
+    const by = new Map<string, { name: string; you: boolean; points: number }>();
+    let settled = false;
+    for (const r of callReads) {
+      const q = r.data?.questions[0];
+      if (!q || q.verdict?.state !== "known") continue;
+      settled = true;
+      for (const person of q.people) {
+        const was = by.get(person.name) ?? { name: person.name, you: person.you, points: 0 };
+        by.set(person.name, { ...was, points: was.points + (person.earned ?? 0) });
+      }
+    }
+    return settled ? [...by.values()].sort((a, b) => b.points - a.points || Number(b.you) - Number(a.you)) : [];
+  })();
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
   const profile = useProfile().data;
@@ -1373,7 +1397,7 @@ function LiveChat(p: {
     const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
     // Someone else's waits for your moment (said when they were there or later); yours are always yours.
     if (!mine && !p.live && at > p.moment) continue;
-    items.push({ kind: "couch", id: m.id, at, name: m.name, userId: m.userId, text: m.text, mine, fresh: Date.parse(m.at) > openedAt });
+    items.push({ kind: "couch", id: m.id, at, name: m.name, userId: m.userId, text: m.text, mine, fresh: Date.parse(m.at) > openedAt, call: m.call ?? null });
   }
   // Reddit's too: one said while you were live is out of sight once you've set your place earlier in the game.
   if (!off) for (const c of said) if (!hiddenSides.includes(c.sub) && (p.live || c.at <= p.moment)) items.push({ kind: "reddit", id: c.id, at: c.at, c, fresh: true });
@@ -1494,6 +1518,15 @@ function LiveChat(p: {
                 </li>
               );
             }
+            // A call (step 5): its card, at the game's time it was made.
+            if (it.call) {
+              return (
+                <li key={`c:${it.id}`} data-chat-call className={`grid grid-cols-[50px_1fr] gap-2 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
+                  <span className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>
+                  <CallCard league={p.league} leagueId={it.call} couchId={p.couchId} sides={p.sides} text={it.text} by={{ name: it.name, userId: it.userId, mine: it.mine }} when={when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} />
+                </li>
+              );
+            }
             if (it.mine) {
               return (
                 <li key={`c:${it.id}`} data-chat-couch data-chat-mine className={`flex flex-col items-end gap-0.5 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
@@ -1525,6 +1558,7 @@ function LiveChat(p: {
       </div>
 
       {p.above}
+      <CallTally rows={tally} />
 
       {/* A tap outside a panel closes it. */}
       {panel && <button type="button" aria-label="Close" onClick={() => setPanel(null)} className="absolute inset-0 z-10 cursor-default" />}

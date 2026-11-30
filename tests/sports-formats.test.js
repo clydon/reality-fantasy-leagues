@@ -38,10 +38,10 @@ test("every sport has a pick'em and a pick a few, as data the engine's check pas
   const pickem = spec("soccer", "pickem");
   const with_ = (q) => ({ ...pickem, ask: [{ ...pickem.ask[0], ...q }] });
   assert.ok(problems(with_({ draw: false }), ctx).includes("ask[0].draw: A draw is one of the answers (draw: true), or leave it out"));
-  assert.ok(problems(with_({ answer: "number", settle: { by: "final", take: "total" } }), ctx).includes("ask[0].draw: Only who wins a game (a side answer) takes a draw as an answer"));
+  assert.ok(problems(with_({ answer: "number", settle: { by: "final", take: "total" } }), ctx).includes("ask[0].draw: Only who wins a game, or who scores next (a side answer), takes a draw as an answer"));
   // A field or a card is won by someone: no draw.
   const golfQ = spec("golf", "pickem");
-  assert.ok(problems({ ...golfQ, ask: [{ ...golfQ.ask[0], draw: true }] }, specContextOf(sportOf("golf/pga"))).includes("ask[0].draw: Only who wins a game (a side answer) takes a draw as an answer"));
+  assert.ok(problems({ ...golfQ, ask: [{ ...golfQ.ask[0], draw: true }] }, specContextOf(sportOf("golf/pga"))).includes("ask[0].draw: Only who wins a game, or who scores next (a side answer), takes a draw as an answer"));
   assert.ok(problems({ ...pickem, ask: [{ ...pickem.ask[0] }] }, specContextOf(sportOf("golf/pga"))).includes("ask[0].draw: A field's winner is someone: no draw to pick"));
   // A draw's answer: the sides, or a draw where the question takes one.
   assert.equal(answerProblem({ answer: "side", draw: true }, DRAW, new Set(["1", "2"])), null);

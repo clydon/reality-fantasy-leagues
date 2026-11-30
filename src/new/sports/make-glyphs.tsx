@@ -61,6 +61,8 @@ const G: Record<string, React.ReactNode> = {
   most: <path d="M6 40h36v4H6zM8 36l-2-24 11 9 7-15 7 15 11-9-2 24z" />,
   eyeoff: <path d="M24 12c10 0 17 6 21 12-1.8 2.7-4.2 5.4-7.3 7.5l4.3 4.3-2.8 2.8L6.8 6.2 9.6 3.4l6.2 6.2C18.3 12.6 21 12 24 12zM3 24c1.6-2.4 3.7-4.7 6.3-6.7l5.4 5.4A10 10 0 0 0 25.3 33.3l4.2 4.2c-1.7.4-3.5.5-5.5.5-10 0-17-6-21-12z" />,
   turns: <path d="M4 6h12v12H4zM18 18h12v12H18zM32 30h12v12H32zM10 20l2 0v8h6v3l5-4.5L18 22v3h-8z" />,
+  // A punt: the ball's high arc from a foot, dotted down to where it lands (Make a game step 5's drive ends).
+  punt: <path d="M4 40h12v4H4zM8 36l6-6 3 3-6 6zM16 28C20 10 34 6 40 14l-3 2c-5-6-15-3-18 12zM38 18a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM40 28a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM41 36a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" />,
 };
 
 /** One of Make a game's pictograms, by name ("football", "puck"), in the current colour. */

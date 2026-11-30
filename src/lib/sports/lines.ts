@@ -27,6 +27,8 @@ export function partShare(regulation: number, part: PlayWindow, now?: GameNow | 
   else if (f.kind === "period") from = halves(f.period, f.half);
   else if (now) from = Math.max(0, (now.period - 1) * 2 + (1 - Math.min(1, Math.max(0, now.left))) * 2);
   else return 0;
+  // A call's window (a drive, the next score) is a moment of the game, not a share of it: no line from it.
+  if (t.kind !== "end" && t.kind !== "period") return 0;
   const to = t.kind === "end" ? total : t.half ? halves(t.period, t.half) + 1 : t.period * 2;
   return Math.max(0, Math.min(1, (Math.min(to, total) - from) / total));
 }

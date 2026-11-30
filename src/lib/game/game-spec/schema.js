@@ -533,6 +533,8 @@ const VOCAB = {
 //           yes or no, a number, an over/under or a choice (BEATS), settled by data (not by your own answers, the calls or
 //           trivia), in a game of questions, never with a wager. Rightness is still your own call's (a life, co-op's saves, a
 //           parlay's legs read whether you were right); only the points are the bot's to take
+/** Step 5 (live calls): how a drive ends, as its call's choice says it (sports/window.ts windowCall's words). */
+const DRIVE_ENDS = ['Touchdown', 'Field goal', 'Punt', 'Turnover'];
 const TAKES = {
   results: ['winner', 'out', 'placed', 'top', 'stays', 'order', 'split', 'outlast'],
   moment: ['happened', 'count', 'who', 'most', 'first', 'order'],
@@ -545,7 +547,7 @@ const TAKES = {
   fact: ['who'],
   players: ['majority', 'minority'],
   outside: ['rating'],
-  final: ['winner', 'total', 'margin', 'bracket', 'top', 'wins'],
+  final: ['winner', 'total', 'margin', 'bracket', 'top', 'wins', 'call'],
   stat: ['most', 'least', 'value'],
 };
 /** The settles that are the season's (known at its end): asked once, in a game that runs to the season's end. */
@@ -565,7 +567,7 @@ const SETTLES_FOR = {
   chips: PEOPLE,
   split: ['results:split'],
   pairs: ['results:outlast'],
-  side: ['final:winner'],
+  side: ['final:winner', 'final:call'],
   // L4 part 2: a draw's winners, round by round.
   bracket: ['final:bracket'],
   yesNo: ['moment:happened', 'phase:happened', ...PLAYERS_TAKES],
@@ -2537,7 +2539,23 @@ function partProblems(s, ctx, add) {
     if (!isInt(t.period, 1)) add('part.to.period', 'A part ending at a period names it: 1 or later');
     if (!half(t.half)) add('part.to.half', 'A half inning is the top or the bottom');
     if (isObj(f) && f.kind === 'period' && isInt(f.period, 1) && isInt(t.period, 1) && t.period < f.period) add('part.to.period', "A part can't end before it starts");
-  } else if (t.kind !== 'end') add('part.to.kind', "A part ends at the game's end or a period's");
+  } else if (t.kind === 'unit') {
+    if (!isObj(f) || f.kind !== 'next-unit') add('part.to', "A part that ends with its drive starts at the next drive");
+  } else if (t.kind === 'reach') {
+    if (!isInt(t.points, 1)) add('part.to.points', 'First to how many: 1 or more');
+  } else if (t.kind !== 'end' && t.kind !== 'score') add('part.to.kind', "A part ends at the game's end, a period's, its drive's, the next score or a side reaching a number");
+  // Step 5 (live calls): a call is settled by what its part says happened, so its part is a call's (a drive, the next score, a
+  // side reaching a number), and a call's part is only a call's. A drive's end is one of its four; the others are a side.
+  const callEnd = isObj(t) && (t.kind === 'unit' || t.kind === 'score' || t.kind === 'reach');
+  for (const q of Array.isArray(s.ask) ? s.ask : []) {
+    if (!isObj(q) || !isObj(q.settle)) continue;
+    const isCall = q.settle.by === 'final' && q.settle.take === 'call';
+    if (isCall && !callEnd) add('part.to', "A call is settled by what its part says happened: a drive, the next score, or a side reaching a number");
+    if (!isCall && callEnd) add('part.to', "A drive, the next score or a side reaching a number is a call's part: settle it by the call");
+    if (isCall && callEnd && t.kind === 'unit' && !(q.answer === 'choice' && Array.isArray(q.options) && q.options.length === DRIVE_ENDS.length && q.options.every((o) => DRIVE_ENDS.includes(o)))) add('options', `A drive ends one of ${DRIVE_ENDS.length} ways: ${DRIVE_ENDS.join(', ')}`);
+    if (isCall && callEnd && t.kind !== 'unit' && q.answer !== 'side') add('answer', 'Who scores next, or gets there first, is a side');
+  }
+  if (callEnd && isObj(s.score) && s.score.by !== 'answers') add('part.to', 'A call is a question: everyone answers it');
   const from = isObj(s.span) ? s.span.from : undefined;
   const to = isObj(s.span) ? s.span.to : undefined;
   if (!(isInt(from, 1) && to === from)) add('part', 'A part of a game is of one game: its span is one episode');
@@ -3062,7 +3080,7 @@ function questionProblems(q, at, s, ids, league) {
   // L4 part 1a: a draw is an answer too (a soccer match's three ways: either side or a draw), on who wins a team game.
   if (q.draw !== undefined) {
     if (q.draw !== true) add('draw', 'A draw is one of the answers (draw: true), or leave it out');
-    else if (!(q.answer === 'side' && st.by === 'final' && st.take === 'winner')) add('draw', 'Only who wins a game (a side answer) takes a draw as an answer');
+    else if (!(q.answer === 'side' && st.by === 'final' && (st.take === 'winner' || st.take === 'call'))) add('draw', 'Only who wins a game, or who scores next (a side answer), takes a draw as an answer');
   }
   if (q.answer === 'choice') {
     const opts = q.options;

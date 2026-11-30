@@ -1,6 +1,6 @@
 # Make a game: the build
 
-**Status (2026-11-30):** steps 1 to 4 built (step 4's story: claude.ai artifact YKsh691e6yNMGUErvgdPcG); step 5, calls in the chat, next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+**Status (2026-11-30):** steps 1 to 5 built (step 4's story: claude.ai artifact YKsh691e6yNMGUErvgdPcG; step 5's: see BACKLOG 179). The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
 decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
 
 ## What's decided (from the journey)
@@ -92,6 +92,21 @@ game-specs flag was on); a person named by their provider id graded on the leagu
 tests/sports-make.test.js; the walk: WALKTHROUGH.md round 5; the views: scripts/dev-test/check-make-game.js. Left: BACKLOG 303 to 305.
 
 **5. Calls in the chat (BACKLOG 179, A15).** The next drive, the next score, this half inning, as chat cards; a night's tally.
+
+**Step 5 as built (2026-11-30).** A call is a game of one question on a part of the game that ends with what it asks about
+(window.ts's new ends: `unit`, the drive it starts in; `score`, the next score; `reach`, a side reaching a number), settled by
+`{ by: 'final', take: 'call' }` from what its window says happened (`windowCall`: a drive's Touchdown, Field goal (a try), Punt or
+Turnover, from the kept plays' score, FGA and PUNT and whose drive is next; the side that scored next, or Nobody at the final; the
+side that got there; null, void, when the half or the game ran out first), carried as the facts' `call` (final.ts partGame,
+storedFacts; answers.js standingIn; schema.js checks it: a call's part only with a call, a drive's four answers, a side otherwise,
+a draw only for who scores next). Each sport's calls (make-game.ts `callChoices`): football's next drive and next score; hockey's
+and soccer's next goal; basketball's first to the next ten past the leader's (from 2 minutes on); baseball's "Do the 49ers score in
+the bottom of the 6th?" (an over/under at half a run on the half inning). The sheet's Call it chip (the first call leads For now);
+after Start, your call. The call's line in the game's chat (league-chat.ts postCall, after Start's 10-second Undo, at the maker's
+moment; migration 0466's `sports_call`) is drawn as its card (src/new/sports/call-card.tsx): the question, its answers, one tap
+each (in with the same tap when you're not in it yet), "N in", locked, then settled in place ("Field goal · You had Touchdown"),
+everyone's picks on their answers once it's closed; the night's tally above the chat's input ("Calls tonight: Alex 2 · You 1").
+Tests: tests/sports-calls.test.js (every drive of the recorded 49ers game as the game had it). The walk: WALKTHROUGH.md round 9.
 
 ## Noticed, not done
 

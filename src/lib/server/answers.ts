@@ -793,7 +793,9 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
     if (outAt !== null && (q.asked === "once" || ep > outAt)) throw new HttpError(409, "You’re out of this game");
     if (isClosed(r, q, ep)) {
       const { at } = closing(r, q, ep);
-      throw new HttpError(409, at === null ? `"${q.ask}" is closed` : `"${q.ask}" closed when Episode ${at} started`);
+      // A part of a game (a call on the next drive, the 2nd half's pool) closes as its part begins, not at an episode's start.
+      const part = !!(r.h.state.settings as { gamePart?: unknown } | undefined)?.gamePart;
+      throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : `"${q.ask}" closed when Episode ${at} started`);
     }
     // L3 part 3b: an over/under on the game's own line, its line kept as it opens; none out yet, nothing to answer.
     await openLines(r, q, ep);

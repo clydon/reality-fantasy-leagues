@@ -377,6 +377,9 @@ export interface SportsGameFacts {
   /** Make a game (docs/PLAN-make-a-game.md step 4): a person's provider id (`espn:4426515`) by the league's id for them, so a
    *  question made before the league existed (a player's over/under) can name them as the provider does. */
   aliases?: Record<string, string>;
+  /** A call's outcome on its part of the game (step 5, live calls: sports/window.ts windowCall): a drive's end ("Punt"), the side
+   *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. */
+  call?: string | null;
 }
 /** What a game's results say, for grading its questions (answers.js). */
 export interface AnswerFacts {

@@ -881,6 +881,11 @@ never handles it: the user does the reset and the pasting.
   Each episode's answer is a new `episode_research` row (source `catchup`, ~20-50 KB). Nothing polls; the desk reads its line on
   load.
 
+- **2026-11-30 (migration 0466): calls in the chat (Make a game step 5).** **New column `chat_messages.sports_call`** (uuid,
+  nullable; a catalog change only): a call's line points at its game. **Writes:** one line a call, 10 s after it's made. **Reads:**
+  a call's card reads its game's questions every 15 s until it settles (one league's read, the same route your game's page uses).
+  Nothing runs on a schedule.
+
 - **2026-11-30 (migration 0465): watch along, late or after (BACKLOG 306 slice 2).** **New table `sports_places`**: where someone
   left a game's watch along (user, game, league, a small place and clock as JSON; ~300 bytes), one row a game, kept 3 days (2% of
   writes delete older rows; it goes with the account). **New column `chat_messages.sports_moment`** (bigint, nullable): the game

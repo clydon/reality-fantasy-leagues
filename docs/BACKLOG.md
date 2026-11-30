@@ -105,6 +105,11 @@ passes its end. [M · sports]
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
 gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
 
+**308. Calls: the screens a call reaches outside the chat (UI-REVIEW-MAP, noticed in step 5).** A call is a game of one
+question, so it shows on the couch's game lists too: its game page (a one-question page named "Call · Next drive · Cardinals at
+49ers, Week 12"), the Games tab's rows, Tonight's rows, and the push ("Alex started a game", the same one any made game sends).
+None reviewed for a call: each should say it's a call and send you to the chat's card. [M · design · sports]
+
 **306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
 docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
 Round 2 (the user's review): a held game's card, its eye and the hub's tile open one sheet; Watch along opens on **Watch from**, the
@@ -614,8 +619,8 @@ every change, as the NFL's first try did, so it's off (live-view.tsx ESTIMATED):
 with `node scripts/dev-test/nfl-clock-live.js --event=<id> --raw=<file>` and score it with `nfl-clock-replay.js --raw=<file>`
 (an NBA variant to add) before turning it on. [M · sports]
 
-**294. Live calls (A15) behind the chat's game button.** The button is drawn, disabled, with "Coming soon"; when A15 (179) exists
-it opens a call at your moment. [design + engine · sports]
+**294. Live calls (A15) behind the chat's game button: done 2026-11-30.** The game button opens Make a game (step 4), its Call it
+chip a call at your moment, its card in the chat (step 5: PLAN-make-a-game.md). [design + engine · sports]
 
 **295. A follow made by Start a game before the fix (2026-11-29).** Start a game on a team's sheet followed the team's season
 as it opened, so backing out left a follow the couch was told about ("started watching Chargers, 2026 season"). Fixed (/api/sports/add's
@@ -1108,7 +1113,8 @@ lands.
   then delete the built-in readers and run Survivor 52 on research alone.*
 - **178. R3: the old type code goes.** `LEAGUE_TYPES` is in 8 files and `getLeagueType` in 53. *Recommended: yes, one
   engine-lane session scoped to the new app's readers; classic's files keep it until step C.*
-- **179. A15: live calls on the episode's clock.** *Recommended: the next design round after E3, on the 2026-11-08 answers,
+- **179. A15: live calls on the episode's clock.** *Sports' calls built 2026-11-30 (Make a game step 5: a call's card in the chat,
+  settled from the plays). A show's live calls on the episode's clock are still to do.* *Recommended: the next design round after E3, on the 2026-11-08 answers,
   without a fresh concept session.*
 - **180. The format-change defaults.** Side drafts, next-stage fallbacks, votes on a change, void when research is unsure: the
   lanes built recommended defaults (F1–F4's and A10–A12's Noticed). *Recommended: accept them as built, and revisit one when a

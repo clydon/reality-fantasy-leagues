@@ -714,6 +714,43 @@ async function lateWorld(pool) {
     await w.espn.close().catch(() => {});
     await w.reddit?.close().catch(() => {});
 
+    // Calls in the chat (Make a game step 5): the game on, replayed 6 times as fast, so a drive plays out in the walk (and Jordan has
+    // time to call it before its first snap).
+    w = await live.up(pool, { into: 70, speed: 6 });
+    a = await as("alex", w);
+    const goLive = async (p) => {
+      await openWeek(w)(p);
+      await openSheet(w)(p);
+      await p.waitForTimeout(1500);
+      await tapAlong(p);
+      await p.locator('[data-watch-other="live"]').click({ timeout: 15000 });
+    };
+    const callState = (p) => p.locator("[data-call-card]").first().getAttribute("data-call-state").catch(() => null);
+    await scenario("call-drive", "A call on the next drive, from the chat's game button", "Alex wants everyone to call how the next drive ends.", a, [
+      { you: "Watch along, live", expect: "The live view", do: goLive, wait: 3000, check: async (x, bf, p) => (await clockMode(p)) === "live" },
+      { you: "Tap the game button beside Send", expect: "Make a game, Call it there", do: (p) => p.locator("[data-live-calls]").click({ timeout: 8000 }), wait: 2000, check: async (x, bf, p) => (await p.locator('[data-make-square="call-drive"]').count()) > 0 },
+      { you: "Tap Call it", expect: "The calls: Next drive, Next score", do: (p) => p.locator('[data-make-chip="call"]').click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator('[data-make-square="call-next"]').count()) > 0 },
+      { you: "Tap Next drive", expect: "The question and its four answers; Start it", do: (p) => p.locator('[data-make-square="call-drive"] button').first().click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator('[data-make-call-setup="drive"]').count()) > 0 },
+      { you: "Start it", expect: "Made (Undo for 10 s); my call", do: (p) => p.locator("[data-make-start]").click({ timeout: 8000 }), wait: 4000, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').count()) > 0 },
+      { you: "Call it: Punt", expect: "Punt chosen", do: (p) => p.locator('[data-make-call="Punt"]').click({ timeout: 8000 }), wait: 1500, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) === "true" },
+      { you: "Close the sheet; wait out the Undo", expect: "The card in the chat: my call, Punt marked", do: async (p) => (await p.keyboard.press("Escape"), await p.waitForTimeout(12000)), wait: 6000, check: async (x, bf, p) => (await p.locator("[data-call-card]").count()) > 0 && (await p.locator('[data-call-card] [data-call-option="Punt"]').getAttribute("aria-checked")) === "true" },
+    ]);
+    s = await as("jordan", w);
+    await scenario("call-join", "Answering a call on the card, not in it yet", "Jordan sees Alex's call in the chat and calls it in one tap.", s, [
+      { you: "Watch along, live", expect: "The live view, Alex's card in the chat", do: goLive, wait: 4000, check: async (x, bf, p) => (await p.locator("[data-call-card]").count()) > 0 },
+      { you: "Tap Touchdown on the card", expect: "I'm in, Touchdown marked; 2 in", do: (p) => p.locator('[data-call-card] [data-call-option="Touchdown"]').click({ timeout: 8000 }), wait: 3000, check: async (x, bf, p) => (await p.locator('[data-call-card] [data-call-option="Touchdown"]').getAttribute("aria-checked")) === "true" },
+      { you: "Watch the drive play out", expect: "It settles on the card: what happened, and whether I called it", do: async (p) => {
+        for (let i = 0; i < 30 && (await callState(p)) !== "settled" && (await callState(p)) !== "off"; i++) await p.waitForTimeout(5000);
+      }, wait: 500, check: async (x, bf, p) => ["settled", "off"].includes(await callState(p)) },
+      { you: "Look above the chat's input", expect: "Calls tonight: who's got how many", do: async () => {}, wait: 16000, check: async (x, bf, p) => (await p.locator("[data-call-tally]").count()) > 0 },
+    ]);
+    await s.close().catch(() => {});
+    s = null;
+    await a.close().catch(() => {});
+    a = null;
+    await w.espn.close().catch(() => {});
+    await w.reddit?.close().catch(() => {});
+
     // Over an hour ago: the whole game is past. The couch talked through it (stamped during the game).
     w = await live.up(pool, { over: 60, reddit: true });
     await talk(w, w.first + 3 * 60_000);

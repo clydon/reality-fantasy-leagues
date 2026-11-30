@@ -10,7 +10,7 @@ import FREQ from "./stat-frequency.json";
 // sheet, the push and the game's card all say. Pure: the sheet and the server share it, and the server builds the spec from the
 // ask, never from a spec the sheet sends.
 
-export type MakeKind = "pool" | "ou" | "winner" | "most";
+export type MakeKind = "pool" | "ou" | "winner" | "most" | "call";
 
 /** What the person chose: the kind, what counts, how many, the line, whose number, and when. */
 export interface MakeAsk {
@@ -31,6 +31,51 @@ export interface MakeAsk {
   part: PlayWindow | null;
   /** The part's words, as the sheet showed them (the sentence's: never trusted for anything else). */
   words: PartWords;
+  /** A call's (step 5): which one; and first to how many (`reach`). Its side's name (the half inning's batting team) is `ofName`. */
+  call?: CallKind;
+  points?: number;
+}
+
+/**
+ * A call (step 5, docs/PLAN-make-a-game.md; the journey's "Calls go into the chat"): one question everyone answers in a tap on what
+ * happens next, settled the moment it plays out. Football: how the next drive ends, who scores next. Hockey and soccer: who scores
+ * the next goal. Basketball: first to a number. Baseball: whether they score this half inning (an over/under at half a run).
+ */
+export type CallKind = "drive" | "next" | "reach" | "half";
+
+/** How a drive ends, its call's four answers (schema.js DRIVE_ENDS; window.ts windowCall's words). */
+export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
+
+/** A call's answers, as its card and your call show them: a drive's four ends, each side (and Nobody, for who scores next), or a
+ *  half inning's Yes or No (its over or under half a run). `sides` away first. */
+export function callOptions(call: CallKind | undefined, sides: { id: string; short: string }[]): { value: string; label: string }[] {
+  if (call === "drive") return DRIVE_ENDS.map((x) => ({ value: x, label: x }));
+  if (call === "half") return [{ value: "over", label: "Yes" }, { value: "under", label: "No" }];
+  const two = sides.map((s) => ({ value: s.id, label: s.short }));
+  return call === "next" ? [...two, { value: "draw", label: "Nobody" }] : two;
+}
+
+/** Which call a question is, from its words (makeSpec's): a card knows it before you're in the game. */
+export function callKindOf(ask: string): CallKind {
+  if (/^How does the next drive end/i.test(ask)) return "drive";
+  if (/^Do the .+ score in /i.test(ask)) return "half";
+  if (/^First to /i.test(ask)) return "reach";
+  return "next";
+}
+
+/** A call as the menu offers it at your moment: its question, its part of the game, when calls close. */
+export interface CallChoice {
+  id: CallKind;
+  /** The question ("How does the next drive end?"). */
+  ask: string;
+  /** Its square's name ("Next drive"). */
+  title: string;
+  closes: string;
+  part: PlayWindow;
+  /** Its words as a part's (the sentence's and the server's). */
+  words: PartWords;
+  points?: number;
+  ofName?: string;
 }
 
 export type PartWords = Pick<PartChoice, "label" | "in" | "the" | "closes">;
@@ -339,6 +384,36 @@ export function partChoices(league: string, at: GameAt): { choices: PartChoice[]
   return { choices: out, def };
 }
 
+/**
+ * The calls on offer at `at` (only while the game's on): `sides` away first, then home; `score` each side's at your moment. Football
+ * needs your moment's last play (the next drive is the one after it).
+ */
+export function callChoices(league: string, at: GameAt, sides: { id: string; short: string }[], score: Record<string, number> = {}): CallChoice[] {
+  if (at.status !== "in") return [];
+  const fam = familyOf(league);
+  const next: PlayWindow = { from: { kind: "moment", at: at.moment + 1 }, to: { kind: "score" } };
+  const words = (label: string, the: string, closes: string): PartWords => ({ label, in: `on ${the}`, the, closes });
+  const out: CallChoice[] = [];
+  if (fam === "football") {
+    if (at.lastPlay) out.push({ id: "drive", ask: "How does the next drive end?", title: "Next drive", closes: "at the drive's first snap", part: { from: { kind: "next-unit", after: at.lastPlay }, to: { kind: "unit" } }, words: words("Next drive", "the next drive", "at the drive's first snap") });
+    out.push({ id: "next", ask: "Who scores next?", title: "Next score", closes: "at the next play", part: next, words: words("Next score", "the next score", "at the next play") });
+  } else if (fam === "hockey" || fam === "soccer") {
+    out.push({ id: "next", ask: "Who scores the next goal?", title: "Next goal", closes: "at the next play", part: next, words: words("Next goal", "the next goal", "at the next play") });
+  } else if (fam === "basketball") {
+    // First to the next ten points past the leader's, with ten to go at least: "First to 60?" at 48-45.
+    const top = Math.max(0, ...sides.map((x) => score[x.id] ?? 0));
+    const points = Math.ceil((top + 10) / 10) * 10;
+    out.push({ id: "reach", ask: `First to ${points}?`, title: `First to ${points}`, closes: "in 2 minutes", part: { from: { kind: "moment", at: at.moment + FROM_NOW_MS }, to: { kind: "reach", points } }, words: words(`First to ${points}`, `first to ${points}`, "in 2 minutes"), points });
+  } else if (fam === "baseball") {
+    // The next half inning, its batting side (the away side bats in the top).
+    const [inning, half]: [number, "top" | "bottom"] = at.half === "top" ? [at.period, "bottom"] : [at.period + 1, "top"];
+    const bats = half === "top" ? sides[0] : sides[1];
+    const where = `the ${half} of the ${ord(inning)}`;
+    out.push({ id: "half", ask: `Do the ${bats?.short ?? "batters"} score in ${where}?`, title: `${half === "top" ? "Top" : "Bottom"} ${ord(inning)}: a run?`, closes: `when ${where} starts`, part: { from: { kind: "period", period: inning, half }, to: { kind: "period", period: inning, half } }, words: words(`${half === "top" ? "Top" : "Bottom"} ${ord(inning)}`, where, `when ${where} starts`), ofName: bats?.short });
+  }
+  return out;
+}
+
 /** How much of a regulation game a choice covers (for a line), at `at`. */
 export function shareOf(league: string, c: PartChoice, at: GameAt): number {
   const s = sportOf(league);
@@ -377,6 +452,15 @@ export function makeSpec(league: string, ask: MakeAsk): { spec: Record<string, u
   const w = wordsOk(ask.words);
   if (!w) return { why: "Say when" };
   const q = { id: ask.kind, points: 1, asked: "each", closes: "start" };
+  if (ask.kind === "call") {
+    const t = ask.part?.to.kind;
+    const said = callAsk(ask, w);
+    if (ask.call === "drive" && t === "unit") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "choice", options: [...DRIVE_ENDS], settle: { by: "final", take: "call" } }], ...part } };
+    if (ask.call === "next" && t === "score") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "side", draw: true, settle: { by: "final", take: "call" } }], ...part } };
+    if (ask.call === "reach" && t === "reach") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "side", settle: { by: "final", take: "call" } }], ...part } };
+    if (ask.call === "half" && t === "period") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "overUnder", line: 0.5, settle: { by: "final", take: "total" } }], ...part } };
+    return { why: "That call isn't one on this game" };
+  }
   if (ask.kind === "winner") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: `Who wins ${w.the}?`, answer: "side", settle: { by: "final", take: "winner" } }], ...part } };
   if (ask.kind === "most") {
     if (!s.stat(ask.stat)) return { why: "Say which number" };
@@ -408,8 +492,18 @@ function ouQuestion(league: string, ask: MakeAsk, words?: Pick<PartChoice, "in">
   return `Over or under ${ask.line} ${what}${name ? ` for ${name}` : ""}${when ? ` ${when}` : ""}?`;
 }
 
+/** A call's question, from its kind (and a half inning's batting side, a first-to's number): never the sheet's own words. */
+function callAsk(ask: MakeAsk, w: PartWords): string {
+  const name = typeof ask.ofName === "string" && /^[\p{L}\p{N} .'’&-]{1,30}$/u.test(ask.ofName) ? ask.ofName : null;
+  if (ask.call === "drive") return "How does the next drive end?";
+  if (ask.call === "reach") return Number.isInteger(ask.points) ? `First to ${ask.points}?` : "Who gets there first?";
+  if (ask.call === "half") return `Do the ${name ?? "batters"} score in ${w.the}?`;
+  return w.the === "the next goal" ? "Who scores the next goal?" : "Who scores next?";
+}
+
 /** The game in one sentence, the same on the sheet, the push and the card (R3), and its name and close. */
 export function makeWords(league: string, ask: MakeAsk, part: PartWords = ask.words): { name: string; sentence: string; closes: string; how: string } {
+  if (ask.kind === "call") return { name: `Call · ${part.label}`, sentence: callAsk(ask, part), closes: `Calls close ${part.closes}`, how: "One tap each: everyone calls it" };
   if (ask.kind === "pool") {
     const c = countedOf(league, ask.stat);
     const n = ask.count ?? 1;

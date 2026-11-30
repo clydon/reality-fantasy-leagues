@@ -1874,6 +1874,19 @@ export function useGameQuestions(seasonId: string | null, leagueId: string | nul
   });
 }
 
+/** Several games' questions at once (the chat's calls on a game, for the night's tally: Make a game step 5). */
+export function useGamesQuestions(games: { seasonId: string; leagueId: string }[], every: number | false = false) {
+  return useQueries({
+    queries: games.map((g) => ({
+      queryKey: ["new-design", "answers", g.seasonId, g.leagueId, null],
+      queryFn: () => get<GameQuestions>(seasonUrl(g.seasonId, "/answers", { league: g.leagueId })),
+      staleTime: 30_000,
+      refetchInterval: every,
+      refetchIntervalInBackground: false,
+    })),
+  });
+}
+
 export const answersApi = {
   /** Answer, change or take back (null) yours before each locks. */
   answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>
