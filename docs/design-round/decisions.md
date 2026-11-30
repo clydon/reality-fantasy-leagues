@@ -2430,3 +2430,14 @@
 - In a list (built 2026-11-30, BACKLOG 305, the same rule): the kind (or the name given it), then what it's on: one game's teams
   ("Pick'em · Cowboys at Eagles"; its week where the row has room for a second line), a team's season "Every Eagles game", a run
   "3 Eagles games". Never the team season it's filed under. The feed and the push say it alike ("Riley started Squares").
+
+## 2026-11-30 · Picking by the numbers: the stats plans combined (PLAN-player-stats.md)
+- Decided by: the user ("ill take all your recs. except with #4 i dont remember saying anything on topic, so pick whatever youd
+  reccommend in general"), on the story https://claude.ai/artifact/3k7iGsi55RbXRBcb81kkyP.
+- What: one stats table for sports and shows, at every pick (Pick · Stats), in the league's new **Players** tab and the show's Cast tab
+  (**Faces** first, then Stats, remembering the last used). A show's face plates pick on a tap; in a list or table a ring on the row
+  picks and the name opens the person (Claude's general recommendation: a tap to learn never picks). It supersedes casual-r1b's
+  switch, casual-backend's stats reads, casual-r1c's rules and casual-first's Part C.
+- And (the user, the same message): "keep in mind all the different types of games a show can have. The complete fluidity of a show
+  (defined by its rulebook) and the game itself. all being a fluid data structure." Which moves get the switch, which number leads,
+  the chips, the words and the faces all come from the rulebook's blocks and the game's spec (the plan's "Fluid by design").

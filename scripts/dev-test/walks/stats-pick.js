@@ -86,4 +86,19 @@ module.exports = [
       { you: "Phone Back", expect: "Faces again", do: (p) => p.goBack(), check: async (p) => (await p.locator(".wall-g").count()) === 4 },
     ],
   },
+  {
+    id: "group-answer", frame: "t-group", title: "A group answer: pick a tribe", why: "The answer is a tribe, not a person: the same plates, the tribes as rows.",
+    steps: [
+      { you: "Look at the tribes", expect: "Each tribe a plate with its faces and its immunity wins, most first", do: async () => {}, check: async (p) => /Dina/.test(await p.locator(".gplate").first().textContent()) },
+      { you: "Tap Dina", expect: "Dina picked; the foot says Dina", do: (p) => p.locator('.gplate[data-id="Dina"]').click(), check: async (p) => (await foot(p)) === "Dina" },
+      { you: "Tap Dina again", expect: "Nobody picked", do: (p) => p.locator('.gplate[data-id="Dina"]').click(), check: async (p) => /No pick yet/i.test(await foot(p)) },
+    ],
+  },
+  {
+    id: "game-lens", frame: "t-lineup", title: "A lineup counted by its own game", why: "Inside a game its points count; the show's own numbers are a switch away.",
+    steps: [
+      { you: "Look at the team", expect: "Sorted by Lineup League's points an episode", do: async () => {}, check: async (p) => /Pts\/ep/i.test(await sortedBy(p)) },
+      { you: "Tap The show", expect: "The same team by the show's own moments, no game's points", do: (p) => p.locator('[data-act="lens"][data-v="show"]').click(), check: async (p) => /Moments/i.test(await sortedBy(p)) },
+    ],
+  },
 ];

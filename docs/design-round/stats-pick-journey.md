@@ -159,7 +159,7 @@ Dina 5 · 5 out), a tap on a group jumps to it. Pairs (a race's teams) show as t
 - The sticky part: the first column (rank, face, name) stays as the stat columns scroll sideways, only when a table has more than
   three columns (the Players tab's "All" chip).
 
-## 11. Open questions for the user
+## 11. The questions (answered 2026-11-30: all the recommendations; and fluid, from the rulebook and spec: the plan's "Fluid by design")
 
 1. **The league's new tab: "Players" or "Stats"?** Recommended: Players (Sleeper and Yahoo say it; the show's people tab is its twin).
 2. **Face plates at a show's pick: the plate picks, and Stats is where you look.** Or a small "i" on each plate that opens the person.

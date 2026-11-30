@@ -5,7 +5,7 @@
 > the walk as it is (WALKTHROUGH.md round 15), Perception-First Design, the journey
 > ([design-round/stats-pick-journey.md](design-round/stats-pick-journey.md)), an interactive mock built on real data
 > (`.impeccable/mocks/stats-pick/`, local), and its paths walked on the mock (31 of 31 steps as expected after one fix). Nothing is
-> built in the app. The open questions are at the end.
+> built in the app. The user's answers (2026-11-30) are at the end; the design is settled.
 
 ## Why
 
@@ -55,6 +55,57 @@ in view; the pick's number and the table's sorted column are the same stat with 
 stat per question, and looking and choosing are different taps; a person opened from a pick ends in that pick, recent form first,
 nothing past your mark.
 
+## Fluid by design: nothing about one show or one game
+
+The user, 2026-11-30: "keep in mind all the different types of games a show can have. The complete fluidity of a show (defined by its
+rulebook) and the game itself. all being a fluid data structure." So no code here names a show, a game type or a stat: the switch, the
+table and the page draw whatever the rulebook's blocks (`formats/rulebook-schema.js`) and the game's spec (`game-spec/index.d.ts`)
+say. The mock shows it on four shapes besides a survival pick: a group answer, a lineup counted by its game, a race's pairs, a talk
+show's yes or no.
+
+**Which moves get Pick · Stats** (the spec, never the game's type):
+- A move answered from the show's people or groups: a question's `person`, `group` or `pairs` answer (and `order`, `confidence`, `chips`,
+  `split` over them), a pick (`get.by: "pick"`), a draft, a lineup (`count.start` or `slots`), waivers. A sport's `side` and players.
+- Who can be picked is the spec's: `pool.where` (still in, teams, positions, properties, one group), `from: "team"` (your own), a
+  lineup slot's property values, `repeat` (used ones), a pairs answer's pairs. The rest fold away, never ranked.
+- A question not about people (`yesNo`, `number`, `overUnder`, `choice` on a moment): its Stats is that moment's **track record** (in 5
+  of 7 shows, a dot a part, the most in one); a sport's line, the stat's games against the line.
+- A question nothing informs (a secret role, trivia, the couch's majority, the show's calls, a bingo card): no switch. Nothing pretends.
+
+**Which number leads** (`statOf`, from how the question settles):
+- `moment` (who, most, first, count, happened): that moment, a part.
+- `results` out, or a survival pick (`score.by: "survive"`, `means: "staysIn"`): the moments tagged `danger`, fewest first, with
+  `safe` and `safety` beside (tags come from the rulebook's structure, `moment-tags.js`, or research's own). Winner, placed or top: the
+  show's own points a part, `threat` moments beside. `place` (outlasting): parts lasted, then `danger`.
+- `points`, or a game scored by `moments` (a lineup, a draft, best ball, a points game): **that game's** points a part. Inside a game
+  its own scoring counts (2026-11-15); "Counted by: <the game> · The show" switches. The show's tabs never show a game's points.
+- A pool scored by a moment (`means: "scores"`): that moment a part. A sport's `stat`: that stat a game; `final`'s sides: the teams.
+- No tagged moment and no points: no default; it says "Nothing here says who's likelier" and lists everyone in the show's order.
+
+**The chips and the words** (the rulebook's blocks):
+- Chips: each segment that decides something, the ways out (named by the kind's label: Ways out, Comings and goings, Withdrawals),
+  the twists, then Any time (custom moments `during` anywhere; the rest under their segment or twist). A sport league's chips are its
+  sport file's categories (code, as now).
+- A column's name: the moment's two-word name (research writes it, the desk changes it); its full label on a press.
+- The people and parts in the show's words: the cast's `singular`/`plural`, the kind's label (Who's playing, The cast, Regulars, Who's
+  competing), the part's word everywhere ("Through leg 7", "show 8", "Ep 5").
+
+**The kinds:**
+- **competition:** leaderboards; Still in · Everyone; ways out.
+- **series:** leaderboards and track records; Comings and goings; Still in only when it has ways out.
+- **talk:** nobody goes out (Everyone only); regulars; most moments are about the show, so a track record leads, and a regulars' table
+  opens on a moment once research records who (`who: "optional"`).
+- **a sport as a rulebook** (F1, the Olympics): events; places from its results (average finish, podiums); withdrawals.
+- **a league sport** (NFL, NBA, MLB...): code, not a rulebook: its categories, qualifiers and per-game rates.
+
+**The faces** (the cast block): groups (`cast.groups`, whatever the show calls them; when they change, the current one) give the wall
+and the makeup strip; pairs (`unit: "pairs"`) are two faces on one plate and one row; no groups: the main property (Below Deck's
+Department) groups them, else one wall. Properties are filter chips over the wall and the table, and before anything has happened, the
+table's columns.
+
+**The game's own shapes:** own pace and catch-up (each person's mark holds the numbers), live only, a game in stages (each stage's
+spec decides its pick), a game made mid-episode (its window counts), a group's game (rows are groups).
+
 ## Phases
 
 Backend first: what a question is about, who can answer it and what's held are the server's, so the screens only draw.
@@ -90,18 +141,20 @@ retired.
 kept); the sports draft list; the show's survival plates, questions naming a castaway, the lineup and the draft wall; waivers' "Ranked
 by" aligned to the same part.
 
-**Phase 5. The checks.** The mock walk's paths (`scripts/dev-test/walks/stats-pick.js`) become walkthrough.js scenarios on the app;
+**Phase 5. The checks.** A matrix check, no screen hand-made: every library rulebook against every base game the bench knows
+([GAMEPLAY-COVERAGE.md](GAMEPLAY-COVERAGE.md)), what the switch shows for each move (a table, a track record, or none), its lead
+stat and its words, so a new show or game shape can't fall through. The mock walk's paths (`scripts/dev-test/walks/stats-pick.js`) become walkthrough.js scenarios on the app;
 round 15's stats-* scenarios turn as expected; [UI-REVIEW-MAP.md](UI-REVIEW-MAP.md) gets the table and the pick's switch; every
 screen at 390 with real data, 30 episodes, a long name.
 
 **Later, not in this plan:** the Team chip (two teams side by side), a game's box score on its sheet (the walk found none), a hub-wide
 leaders page beyond By the numbers.
 
-## Open questions for the user
+## Decided (the user, 2026-11-30: "ill take all your recs")
 
-1. **The league's new tab: "Players" or "Stats"?** Recommended: Players (Sleeper and Yahoo say it; the show's people tab is its twin).
-2. **A show's face plates at a pick: the plate picks, and Stats is where you look?** Or a small "i" on each plate that opens the person.
-   Recommended: the plate picks (big targets, as today); the Stats side's faces open people.
-3. **The Cast tab opens on Faces or Stats?** Recommended: Faces, remembering which you used last.
-4. **"A row picks" (your 2026-11-29 decision):** built as a ring on the row, with the name opening the person, so a tap to learn never
-   picks. Is that what you meant?
+1. The league's new tab is **Players**.
+2. A show's face plates **pick on a tap**; looking is the Stats side (its faces open people).
+3. The Cast tab opens on **Faces**, remembering which you used last.
+4. In a list or table, **a ring on the row picks and the name opens the person** (the user didn't recall the 2026-11-29 wording and
+   asked for Claude's general recommendation).
+5. Everything above is **fluid**: from the rulebook and the spec, never one show's or one game's words.
