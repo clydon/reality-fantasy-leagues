@@ -86,6 +86,23 @@ it back, "2 of 2 picked". Picks can change until they close.
 **The push and the card say the same sentence:** "Andrew made a game: each of you picks 2 players to score a touchdown in the
 second half. Picks close at the second-half kickoff." Join opens the picks.
 
+## Rounds 3 and 4: pictures first, and what can change (the user, 2026-11-29)
+
+"I'm worried the wordy way to create the game is difficult for users to comprehend at a glance. We can use icons and graphics."
+Then: "make it clear to the user that certain things are interchangeable. Such as the player, the interval."
+
+- **The menu is a grid of squares, each drawn as the answer you'll give:** the drive's four outcomes as icons (a ball, goalposts,
+  a punt's arc, a swap), a number with up and down arrows for an over/under, a player and a ball for a scorer pool, the two teams
+  for who wins, "? – ?" for the score. A name of two or three words under it. The rows' sentences are gone from the menu.
+- **The game's timeline is the "when" everywhere:** a small strip of its quarters (or innings, or periods) with the past hatched
+  and the window lit, on a square's foot and, large and tappable, in the setup, with Now marked.
+- **What can change sits in a slot with a ▾:** the player, the line, the stat, the window ("2nd half", "Raiders' ball", "From the
+  7th"). What can't (the drive's outcomes, the two teams) stays plain. One line above the grid: "Each square is a starting point.
+  Tap it to change anything in a slot." A tap on a slot opens the setup with that choice open.
+- **The setup is controls, not a sentence:** what counts as icon squares, players each as a stepper, when as the timeline with its
+  options (2nd half, 4th quarter, from the next drive; baseball's bottom 6th, next 3 innings, the rest of the game). The sentence
+  is one muted summary line above Start.
+
 ## The menu: what a couch says at a bar
 
 Grounded in what's already played for fun and in the betting apps' live markets: Underdog's Next Drive (touchdown, field goal try,
