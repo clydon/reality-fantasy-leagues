@@ -432,12 +432,10 @@ export function WatchingRow({ league, game, couchId, meId }: { league: string; g
         {on ? <Check className="size-4" strokeWidth={2.5} aria-hidden /> : <Tv className="size-4" aria-hidden />}
         {on ? "Watching" : "I’m watching"}
       </button>
-      {(others.length > 0 || on) && (
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
-          {others.length > 0 && <FaceStack xs={others} size={22} />}
-          <span className="min-w-0">{others.length ? watchWords(on ? [...others, { game, userId: meId, name: "You" }] : others, meId) : "The couch sees you're watching"}</span>
-        </span>
-      )}
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
+        {others.length > 0 && <FaceStack xs={others} size={22} />}
+        <span className="min-w-0">{others.length ? watchWords(on ? [...others, { game, userId: meId, name: "You" }] : others, meId) : on ? "The couch sees you're watching" : "Tells the couch you're on it"}</span>
+      </span>
       {failed && (
         <p role="alert" className="w-full text-[13px] font-semibold">
           Didn&rsquo;t save · Try again

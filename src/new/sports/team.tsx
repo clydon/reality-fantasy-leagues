@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, MessageCircle } from "lucide-react";
-import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSportRail, type JoinGame, type TeamSchedule } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -76,6 +76,17 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
   const talk = useRoomCounts(s.league, couch?.id ?? null).data?.counts?.[g.id] ?? 0;
   const started = sc.started || g.state !== "pre";
   const called = g.calledOff;
+  // Three things on a game that's on said one thing (the user, 2026-11-29: "I don't know the difference between these three
+  // buttons"): Watch along is the one, its chat is the couch's talk, and opening it tells the couch you're watching. I'm watching
+  // stays, under it, for watching on the TV without the app; Talk about it only when Watch along isn't offered (over, or hidden).
+  const alongShown = started && !called && !g.final && g.state !== "post" && sc.open && !sc.recording;
+  const watchingQ = useWatching(couch?.id ?? null, s.league);
+  const setWatching = useSetWatching(couch?.id ?? null, s.league);
+  const meWatching = (watchingQ.data?.watching ?? []).some((w) => w.game === g.id && w.userId === meId);
+  const watchAlong = () => {
+    if (couch && !meWatching) void setWatching(g.id, true).catch(() => {});
+    openLive(s.league, g.id);
+  };
   // C3: once it's final, the winning fan's victory lap and the couch's laps on it (nothing while its result is hidden from you).
   const lapsQ = useLaps(couch && g.final ? couch.id : null, s.league, [s.team.id, ...(g.opponent ? [g.opponent.id] : [])]);
   const myLap = useOpenLap(lapsQ.data?.open, { event: g.id });
@@ -113,14 +124,15 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
       {/* The game as its card, as on This week (docs/PLAN-sports-polish.md step 3): the call in a tap, each side's fans and callers,
           the time, channel and line in its top line. No line of its own to open the sheet: this is the sheet. */}
       <div data-game-card-sheet>{card(wg, { inSheet: true })}</div>
-      {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch). */}
-      {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
-      {/* The live view (docs/PLAN-live-view.md slice 1): while it's on and its score is yours to see. Watching it later is slice 2. */}
-      {started && !called && !g.final && g.state !== "post" && sc.open && !sc.recording && (
+      {/* The live view (docs/PLAN-live-view.md slice 1): while it's on and its score is yours to see. Its chat is the couch's talk on
+          this game (the count, when there is some), and opening it tells the couch you're watching. */}
+      {alongShown && (
         <div data-game-live className="mt-4">
-          <PlayPlate data="game-live" title="Watch along" line="The plays, your games and the couch's room, live" onClick={() => openLive(s.league, g.id)} />
+          <PlayPlate data="game-live" title="Watch along" line={`The plays and the couch's chat, live${talk ? ` · ${talk} ${talk === 1 ? "message" : "messages"}` : ""}`} onClick={watchAlong} />
         </div>
       )}
+      {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch): under Watch along once it's on. */}
+      {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
       {couch && g.final && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
 
@@ -183,7 +195,7 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
         </section>
       ) : (
         <>
-          {couch && (
+          {couch && !alongShown && (
             <NavLink
               href={`${paths.league(s.league, "chat")}?thread=${encodeURIComponent(g.id)}`}
               data-game-thread
