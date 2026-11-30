@@ -410,6 +410,66 @@ async function sportsWorld(pool, fx) {
       { you: "Phone Back", expect: "This week, as I left it", do: phoneBack, wait: 2000, check: (a) => /\/week/.test(a.path) && !dialogOpen(a) },
     ]);
 
+    // Round 4 (2026-11-29, a human walkthrough design session: docs/HUMAN-WALKTHROUGH-DESIGN.md): making a game, as a person would
+    // try it. "There should be an easy way in to create a game", "each player drafts 2 players they think will score a TD (or a
+    // fumble, a sack)", "just the first half, the second half, or starting now", and the live chat's game button.
+    const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    const tapText = (p, re) => p.locator("[role=dialog] button, [role=dialog] a").filter({ hasText: re }).first().click({ timeout: 8000 });
+    await scenario("make-live", "It's the third quarter: make a game on the game that's on", "Watching the Eagles at the Jets, I want a quick game on the rest of it.", b, [
+      { you: "Open This week", expect: "The Eagles' live game first", do: openWeek, wait: 1500 },
+      { you: "Tap the live game's card", expect: "Its sheet, with a way to start a game on it", do: (p) => p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 }), wait: 2000, check: async (a, bf, p) => /start a game|make a game|new game|play/i.test(await sheetText(p)) },
+      { you: "Look for the rest of the game, or the second half", expect: "Something like \"The rest of this game\" or \"Second half\"", do: async () => {}, wait: 300, check: async (a, bf, p) => /rest of (the|this) game|second half|from now|fourth quarter/i.test(await sheetText(p)) },
+      { you: "Phone Back", expect: "The sheet closes; This week", do: phoneBack, wait: 1500, check: (a) => !dialogOpen(a) },
+      { you: "Try the league's Games tab instead", expect: "A game on the Eagles' game that's on now", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => /Jets/.test((await p.locator("main").textContent().catch(() => "")) ?? "") },
+      { you: "Open the live view and tap the chat's game button", expect: "A way to start a call or a game right here, at this moment", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 });
+        await p.waitForTimeout(1500);
+        await tapText(p, /Watch along/);
+        await p.waitForTimeout(3000);
+        await p.locator("button:has(svg.lucide-gamepad-2)").last().click({ timeout: 8000, force: true });
+      }, wait: 1500 },
+      { you: "Phone Back", expect: "Out of the live view, back where I was", do: phoneBack, wait: 2000 },
+    ]);
+
+    await scenario("make-td-draft", "Each of us drafts 2 players to score a touchdown", "Before Cowboys at Eagles: a simple draft on one stat (a TD; or a sack, a fumble).", b, [
+      { you: "Open This week, the Cowboys at Eagles sheet", expect: "Its sheet: start a game on it", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
+      }, wait: 1800, check: dialogOpen },
+      { you: "Tap Start a game on This game", expect: "Kinds of game on this one, a draft among them", do: (p) => p.locator('[data-open-row="start-game"]').first().click({ timeout: 8000 }), wait: 3000, check: async (a, bf, p) => /draft/i.test(await sheetText(p)) },
+      { you: "Tap the draft", expect: "Its setup: how many players each, and what counts (touchdowns)", do: (p) => tapText(p, /draft/i), wait: 2500, check: async (a, bf, p) => /touchdown|\bTD/i.test(await sheetText(p)) },
+      { you: "Look for \"2 each\" and \"scores a touchdown\"", expect: "I can set 2 players each and a touchdown as the stat", do: async () => {}, wait: 300, check: async (a, bf, p) => /\b2\b.*(each|players)/i.test(await sheetText(p)) && /touchdown/i.test(await sheetText(p)) },
+      { you: "Mis-tap: the phone's Back", expect: "Back one step, to the kinds of game; my choice kept", do: phoneBack, wait: 2000 },
+      { you: "Change my mind: Escape", expect: "Start a game closes; back on the game's sheet or This week; nothing made", do: (p) => p.keyboard.press("Escape"), wait: 1500 },
+    ]);
+
+    await scenario("make-td-props", "Look for a touchdown game: Props, then the search", "No stat in the draft: a person tries Props, then types what they want.", b, [
+      { you: "Open the Cowboys at Eagles sheet, Start a game on This game", expect: "Choose a game", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
+        await p.waitForTimeout(1500);
+        await p.locator('[data-open-row="start-game"]').first().click({ timeout: 8000 });
+      }, wait: 3000 },
+      { you: "Tap Props", expect: "Games on players' stats: a touchdown scorer among them", do: (p) => tapText(p, /^\s*Props/), wait: 1500, check: async (a, bf, p) => /touchdown|\bTD\b|anytime/i.test(await sheetText(p)) },
+      { you: "Scroll the Props shelf", expect: "The touchdown one", do: (p) => p.mouse.wheel(0, 600), wait: 1200 },
+      { you: "Type \"touchdown\" in Find a game", expect: "A game where we each pick players to score a TD", do: async (p) => {
+        await p.mouse.wheel(0, -3000);
+        await p.locator("[role=dialog] input").first().fill("touchdown");
+      }, wait: 2500, check: async (a, bf, p) => /touchdown|\bTD\b/i.test(await sheetText(p)) },
+      { you: "Type it as a sentence: each of us drafts 2 players to score a touchdown", expect: "It understands, or offers to make it", do: (p) => p.locator("[role=dialog] input").first().fill("each of us drafts 2 players to score a touchdown"), wait: 2500 },
+      { you: "Clear the search (a mis-type), Escape", expect: "Closes; nothing made", do: async (p) => {
+        await p.locator("[role=dialog] input").first().fill("");
+        await p.keyboard.press("Escape");
+      }, wait: 1500 },
+    ]);
+
+    await scenario("make-from-games", "The same draft from the Games tab", "The Games tab is where games are: is the stat draft there?", b, [
+      { you: "Open the league's Games tab", expect: "Kinds of game, a draft among them", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap the game-night draft", expect: "Its setup: players each and what counts", do: (p) => p.locator("[data-game-tile]").filter({ hasText: /draft/i }).first().click({ timeout: 8000 }), wait: 3000, check: async (a, bf, p) => /touchdown|players each|stat/i.test(await sheetText(p)) },
+      { you: "Tap outside", expect: "Closes; Games as I left it", do: tapOutside, wait: 1500 },
+    ]);
+
     await scenario("baseball-week", "A daily sport's This week", "Baseball plays every day: its week should read as days, the game card the same as football's.", b, [
       { you: "Open the baseball league's This week", expect: "Your team's next game first, the card as football's", do: (p) => p.goto(`${BASE}/league/${MB}/week`, { waitUntil: "load" }), wait: 3500 },
       { you: "Scroll down", expect: "The rest of the week, More to play, Every team", do: (p) => p.mouse.wheel(0, 700), wait: 1200 },

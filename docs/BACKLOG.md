@@ -61,6 +61,27 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 
 ## Now: small and ready
 
+### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
+
+The design is docs/design-round/make-a-game-journey.md and its story (https://claude.ai/artifact/ERnGMvZqGbUAQ3B3vF3wVi): one
+"Make a game" sheet, a sentence ("Each of us picks 2 players to score a touchdown in the second half") with three doors (a game's
+sheet, the live view's game button, the Games tab's On now). Waiting on the user's look and three questions (the journey's open
+questions). The walk is WALKTHROUGH.md round 4.
+
+**298. The engine step: part of a game, and what counts.** A game's window (the whole game, a half, the fourth quarter, from a
+moment) scored on the stats inside it (the plays carry period, time and deltas; finals keep counts only today, so keep the window's
+counts when the final is read); picks closing at the window's start (live by ESPN's clock, behind live at the person's moment); the
+scorer pool's stat chosen from each sport's menu; one sentence from the spec for the sheet, the push, the card and the page.
+[L · engine · sports]
+
+**299. Build Make a game** once 298 lands and the user has looked: the sheet, its three doors (replacing the sheet's "Start a game on
+· This game" row and the Games tab's Live calls tile), the picks after Start, the push's words; then walk round 4's scenarios
+again (`walkthrough.js --only=make-live,make-td-draft,make-td-props,make-from-games`). [M · design · sports]
+
+**300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
+says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from
+the fitted spec. [S · sports]
+
 ### Walkthrough round 1: Back, undo and mis-taps (2026-11-29; one fixing session)
 
 Found by playing the app like a person on a phone (docs/WALKTHROUGH.md round 1; `scripts/dev-test/walkthrough.js` replays

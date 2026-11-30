@@ -86,3 +86,21 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - The stand-in baseball league's header says "Week 5 · 2026"; check a real MLB league before calling it wrong.
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
+
+## Round 4 (2026-11-29, a human walkthrough design session: making a game)
+
+docs/HUMAN-WALKTHROUGH-DESIGN.md's first run. The goals, in the user's words: an easy way in from a game, "each player drafts 2
+players they think will score a TD" (or a sack, a fumble), and a game on the first half, the second half or from now. Scenarios
+`make-live`, `make-td-draft`, `make-td-props`, `make-from-games` (the sports world). What went wrong:
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| The live game's sheet | A way to start a game on the rest of it | I'm watching, Watch along, Talk about it: nothing to play |
+| The Games tab while a game's on | A game on the game that's on | Next game skips to the next one; Live calls says Coming soon |
+| The live view's game button | Make something at this moment | A "Coming soon" note |
+| Start a game › This game › the draft | Set 2 each and a touchdown | A fantasy-points draft; no stat to choose, the count deep in Make it |
+| Props, looking for a touchdown game | The touchdown one | Three Coming cards; the Touchdown pool is on the Fantasy shelf, found only by typing |
+| A game on the second half, or from now | A length that says so | Whole games only; picks lock at kickoff |
+
+What held up: Back inside Start a game steps back and keeps the choice; Escape closes it with nothing made. The design that answers
+them is docs/design-round/make-a-game-journey.md (BACKLOG 298-300).

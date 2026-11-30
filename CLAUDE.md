@@ -31,3 +31,6 @@ When you write a test, script or fixture for a check, design it to be reusable: 
 ## UI decisions: the impeccable skill
 
 Every UI decision (a screen, a layout, a component, the words on a screen, a mock) goes through the `impeccable` skill before it's built or recommended: shape for something new, critique to review, and polish, harden or clarify to finish. Design phone first, at 390px (the user, 2026-11-06).
+
+**Human walkthrough design session:** only when the user names it, follow [docs/HUMAN-WALKTHROUGH-DESIGN.md](docs/HUMAN-WALKTHROUGH-DESIGN.md)
+(walk it as a person first, mistakes and Back included; design the surprises; walk it again).
