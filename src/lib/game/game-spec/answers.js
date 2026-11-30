@@ -437,7 +437,9 @@ function standingIn(st, g, q) {
   const teams = isObj(g.teams) ? g.teams : {};
   const sideIds = new Set((Array.isArray(g.sides) ? g.sides : []).map((x) => x.id));
   const ofTeam = st.of !== undefined && (sideIds.has(st.of) || Object.values(teams).includes(st.of));
-  let whose = Object.keys(lines).filter((id) => st.of === undefined || (ofTeam ? teams[id] === st.of : id === st.of));
+  // A person by the league's id, or by their provider's (a question made before the league had them: Make a game's over/under).
+  const aliases = isObj(g.aliases) ? g.aliases : {};
+  let whose = Object.keys(lines).filter((id) => st.of === undefined || (ofTeam ? teams[id] === st.of : id === st.of || aliases[id] === st.of));
   const of = (id) => (isNum(lines[id] && lines[id][st.stat]) ? lines[id][st.stat] : 0);
   if (st.take === 'value') return { value: whose.reduce((n, id) => n + of(id), 0) };
   // A place's missing is out of the places (golf's cut): never its least. A count's missing is none of it.

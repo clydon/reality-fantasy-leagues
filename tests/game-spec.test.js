@@ -59,7 +59,7 @@ const DRAFT_FIELDS = ["ownershipMode", "draftScheduledAt", "draftTimer", "draftA
 const GAME_FIELDS = {
   // A12 part 1: an end at a phase.
   // L3 part 2b: a sport's day's or week's lock (lockCloses). G3 part 3b: a pool of some teams' or positions' players (poolWhere).
-  every: ["leagueTypeId", "startEpisode", "startPhase", "endEpisode", "endPhase", "allowLateJoiners", "joinMode", "lockedDown", "bonusEnabled", "defaultBetPoints", "lockCloses", "poolWhere"],
+  every: ["leagueTypeId", "startEpisode", "startPhase", "endEpisode", "endPhase", "allowLateJoiners", "joinMode", "lockedDown", "bonusEnabled", "defaultBetPoints", "lockCloses", "poolWhere", "gamePart"],
   // A9 part 2: Outlast in reverse; best ball, a lineup's captain, points that multiply by when. A10 part 3c: a stock market
   // ranked by worth.
   // C3: a multiplier on how a holding joined (joinedTimes), an Outlast's or a lineup's.

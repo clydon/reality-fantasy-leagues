@@ -12,7 +12,6 @@ import { useMemo, useState } from "react";
 import { GameTile, GameTiles } from "../sports/game-tile";
 import { SeasonCallSheet } from "../sports/season-call";
 import { useStartSport } from "../sports/start";
-import { toast } from "../ui/toast";
 import { useOwnCalls } from "../data";
 import { useNextGame, useUpcomingGames } from "./league-page";
 import { Sheet } from "../ui/sheet";
@@ -30,6 +29,7 @@ import { useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { openMakeGame } from "../sports/make-open";
 
 const RIVALS_SHOWN = 3;
 const JOIN_SHOWN = 4;
@@ -193,7 +193,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
         <GameTile key="pickem" data="next-pickem" icon="picks" colors={[next.g.sides[0].color, next.g.sides[1].color]} name="Pick'em" line="Call who wins" length="1 game" onClick={() => onGame("sp-pickem-team")} />,
         ...(sport === "football" || sport === "basketball" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
         <GameTile key="draft" data="next-draft" icon="fantasy" name="Game-night draft" line="3 players each" length="1 game" onClick={() => onGame("sp-game-draft")} />,
-        <GameTile key="live" data="next-live" icon="calls" name="Live calls" line="Call plays as it goes" length="Coming soon" soon onClick={() => toast.quiet("Live calls are coming soon")} />,
+        <GameTile key="make" data="next-make" icon="calls" name="Make a game" line="A pool, an over/under, a half" length="1 game" onClick={() => openMakeGame({ league, event: next.g.id })} />,
       ]
     : [];
   const weekTiles =
@@ -211,8 +211,20 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
     <GameTile key="league" data="season-league" icon="fantasy" name="Season league" line="Draft a team, face a friend weekly" length="The season" onClick={() => slate("sp-league")} />,
     ...(team ? [<GameTile key="team" data="season-team" icon="h2h" colors={[team.color]} name={`Every ${team.short} game`} line="Pick'em on each" length="The season" onClick={() => openSports(startOn(league, team.id, team.short, { kind: "season" }))} />] : []),
   ];
+  // On now (docs/PLAN-make-a-game.md step 4, the third door): the league's games being played, each one Make a game on the rest of it.
+  const onNow = games.filter((g) => begun(g, now) && !g.final && g.state !== "post").slice(0, 4);
   return (
     <>
+      {onNow.length > 0 && (
+        <section data-games-on-now>
+          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>On now</SportsLabel>
+          <GameTiles count={onNow.length}>
+            {onNow.map((g) => (
+              <GameTile key={g.id} data={`on-now-${g.id}`} icon="calls" colors={[g.sides[0]?.color, g.sides[1]?.color]} name={`${g.sides[0]?.short ?? "?"} at ${g.sides[1]?.short ?? "?"}`} line="Make a game on the rest of it" length="On now" onClick={() => openMakeGame({ league, event: g.id })} />
+            ))}
+          </GameTiles>
+        </section>
+      )}
       {nextTiles.length > 0 && next && (
         <section data-games-next={next.g.id}>
           <SportsLabel

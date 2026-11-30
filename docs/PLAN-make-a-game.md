@@ -1,6 +1,6 @@
 # Make a game: the build
 
-**Status (2026-11-29):** steps 1 to 3 built (engine, tested on recorded games); step 4, the sheet, next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+**Status (2026-11-30):** steps 1 to 4 built (step 4's story: claude.ai artifact YKsh691e6yNMGUErvgdPcG); step 5, calls in the chat, next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
 decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
 
 ## What's decided (from the journey)
@@ -75,6 +75,21 @@ tests/sports-kinds.test.js. BACKLOG 302 is now only the NFL's partly-live fumble
 
 **4. The sheet (BACKLOG 299).** The doors, the menu, the setups, the slots, All stats (a stored frequency table per league, from
 the finals), your pick, the push's words, Again. Walk round 4's scenarios again.
+
+**Step 4 as built (2026-11-30).** `src/lib/sports/make-game.ts` (pure, the sheet's and the server's): the parts still to start at
+a moment (`partChoices`, each sport's, the default by the moment), each sport's quick choices and amounts, All stats from the stored
+counts (`stat-frequency.json`, 24 real games a league, refreshed by `stat-frequency.js --table`; another league of the sport reads
+its main league's), the spec a choice makes (`makeSpec`: a pool picked in private or drafted in turns, round 7; an over/under on the
+part's points or a player's number, named by their provider id; who wins the part; who has the most) and its one sentence
+(`makeWords`). `POST /api/sports/start` takes `{ game: "make", make, at }`: the server builds the spec, on the game on now (`late`)
+while its part hasn't begun at the maker's moment; the sentence is the game page's title card and the ask its Again
+(settings.make). `GET /api/sports/make`: the two teams' players with their averages, the couch's Again; a player's line from their
+season. The sheet (`src/new/sports/make-game.tsx`, opened by `make-open.ts`): the three doors (the game's sheet, the live view's game
+button, the Games tab's On now and its next game's tile), the squares (what can change in raised tiles, when at the foot), the
+setups, All stats, whose number, then your pick (the pool's draft opened at once, locked with your moment), your call (answered with
+your moment) or the draft room. Engine fixes it needed: a part of the game kept in settings.gamePart (it was dropped unless the
+game-specs flag was on); a person named by their provider id graded on the league's id (facts' `aliases`). Tests:
+tests/sports-make.test.js; the walk: WALKTHROUGH.md round 5; the views: scripts/dev-test/check-make-game.js. Left: BACKLOG 303 to 305.
 
 **5. Calls in the chat (BACKLOG 179, A15).** The next drive, the next score, this half inning, as chat cards; a night's tally.
 

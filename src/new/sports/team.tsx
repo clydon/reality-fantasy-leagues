@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronRight, Gamepad2, MessageCircle } from "lucide-react";
+import { openMakeGame } from "./make-open";
 import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -93,8 +94,6 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
   const lapsShown = useLapShown(g.final ? { event: g.id, at: g.at } : null);
   const lapsHere = lapsShown ? (lapsQ.data?.laps ?? []).filter((l) => l.event === g.id) : [];
 
-  const away = g.home === false ? s.team : g.opponent;
-  const homeSide = g.home === false ? g.opponent : s.team;
 
   // The couch's games that cover this game: a season this game is in, inside the game's span, not over.
   const covering = couchGames.filter((c) => {
@@ -130,6 +129,11 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
         <div data-game-live className="mt-4">
           <PlayPlate data="game-live" title="Watch along" line={`The plays and the couch's chat, live${talk ? ` · ${talk} ${talk === 1 ? "message" : "messages"}` : ""}`} onClick={watchAlong} />
         </div>
+      )}
+      {/* Make a game (docs/PLAN-make-a-game.md step 4; the journey's door): on this one before it starts, on the rest of it while it's
+          on, at your moment. Outlined: Watch along (or the pick) keeps the one yellow. */}
+      {couch && !called && !g.final && g.state !== "post" && (
+        <MakeDoor league={s.league} game={g.id} on={started} />
       )}
       {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch): under Watch along once it's on. */}
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
@@ -181,7 +185,7 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
                   Schedule), so the sheet doesn't start one itself. */}
               <section data-start-on>
                 <SportsLabel>Start a game on</SportsLabel>
-                <OpenRow data="start-game" title="This game" line={`${away?.short ?? "?"} at ${homeSide?.short ?? "?"} · Pick'em, Squares, a short draft`} onClick={() => onStart({ kind: "games", games: [g.id] })} />
+                <OpenRow data="start-game" title="This game" line={`Every kind of game · Pick'em, Squares, a draft`} onClick={() => onStart({ kind: "games", games: [g.id] })} />
                 {series && (
                   <OpenRow data="start-series" title="The series" line={`${series.games.length} games${series.from && series.to ? ` · ${seriesDates(series.from, series.to)}` : ""} · both teams' players`} onClick={() => onStart({ kind: "games", games: series.games })} />
                 )}
@@ -212,6 +216,25 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
       )}
       {couch && <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
     </div>
+  );
+}
+
+/** Make a game's door on a game's sheet: "on this one" before it starts, "on the rest of it" while it's on. */
+function MakeDoor({ league, game, on }: { league: string; game: string; on: boolean }) {
+  return (
+    <button
+      type="button"
+      data-make-door={game}
+      onClick={() => openMakeGame({ league, event: game })}
+      className="nd-press mt-3 flex min-h-[72px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2.5 text-left outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+    >
+      <Gamepad2 className="size-6 flex-none" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="type-caption block text-[22px] leading-tight">{on ? "Make a game on the rest of it" : "Make a game on this one"}</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">{on ? "A pool on a stat, an over/under, who wins what’s left" : "Your words: how many, what counts, when"}</span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 

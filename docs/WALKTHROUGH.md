@@ -87,6 +87,16 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 5 (2026-11-30: Make a game as built, and how you pick)
+
+Round 7 of the journey (the user: "a toggle for shared/exclusive picks") walked today's path first (`make-draft-turns`: nothing on
+Choose a game or the draft's setup says whether two can share, or who picks first and how long a turn is); then step 4's build
+walked again (`make-main`, `make-mistaps`, `make-draft-turns-built`, and round 4's `make-live`): all as expected. The main path is
+under a minute: the live game's sheet, a square, Start it (Undo), a player, Lock in. A mis-tap on Draft in turns is one tap back;
+the sheet's Back keeps the sheet, the phone's closes it with nothing made. Found and fixed on the way: a part of the game wasn't
+stored unless the game-specs flag was on (settings.gamePart now); Open the draft room didn't navigate (the push now goes before
+the sheets close). Noticed, left: BACKLOG 303 to 305. A reusable check of every view: `scripts/dev-test/check-make-game.js`.
+
 ## Round 4 (2026-11-29, a human walkthrough design session: making a game)
 
 docs/HUMAN-WALKTHROUGH-DESIGN.md's first run. The goals, in the user's words: an easy way in from a game, "each player drafts 2

@@ -418,7 +418,7 @@ async function sportsWorld(pool, fx) {
     await scenario("make-live", "It's the third quarter: make a game on the game that's on", "Watching the Eagles at the Jets, I want a quick game on the rest of it.", b, [
       { you: "Open This week", expect: "The Eagles' live game first", do: openWeek, wait: 1500 },
       { you: "Tap the live game's card", expect: "Its sheet, with a way to start a game on it", do: (p) => p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 }), wait: 2000, check: async (a, bf, p) => /start a game|make a game|new game|play/i.test(await sheetText(p)) },
-      { you: "Look for the rest of the game, or the second half", expect: "Something like \"The rest of this game\" or \"Second half\"", do: async () => {}, wait: 300, check: async (a, bf, p) => /rest of (the|this) game|second half|from now|fourth quarter/i.test(await sheetText(p)) },
+      { you: "Look for the rest of the game, or the second half", expect: "Something like \"The rest of this game\" or \"Second half\"", do: async () => {}, wait: 300, check: async (a, bf, p) => /rest of (the|this) game|rest of it|second half|from now|fourth quarter/i.test(await sheetText(p)) },
       { you: "Phone Back", expect: "The sheet closes; This week", do: phoneBack, wait: 1500, check: (a) => !dialogOpen(a) },
       { you: "Try the league's Games tab instead", expect: "A game on the Eagles' game that's on now", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => /Jets/.test((await p.locator("main").textContent().catch(() => "")) ?? "") },
       { you: "Open the live view and tap the chat's game button", expect: "A way to start a call or a game right here, at this moment", do: async (p) => {
@@ -468,6 +468,56 @@ async function sportsWorld(pool, fx) {
       { you: "Open the league's Games tab", expect: "Kinds of game, a draft among them", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000 },
       { you: "Tap the game-night draft", expect: "Its setup: players each and what counts", do: (p) => p.locator("[data-game-tile]").filter({ hasText: /draft/i }).first().click({ timeout: 8000 }), wait: 3000, check: async (a, bf, p) => /touchdown|players each|stat/i.test(await sheetText(p)) },
       { you: "Tap outside", expect: "Closes; Games as I left it", do: tapOutside, wait: 1500 },
+    ]);
+
+    // Round 5 (2026-11-30): a pool's picks shared or not (the user: "a toggle for shared/exclusive picks ... so if we need a draft we
+    // can do that quickly").
+    await scenario("make-draft-turns", "Each of us drafts 2 players, nobody shares one", "Before Cowboys at Eagles: the couch wants a quick draft, every player taken once.", b, [
+      { you: "Open This week, the Cowboys at Eagles sheet, Start a game on This game", expect: "Kinds of game on this one", do: async (p) => {
+        await openWeek(p);
+        await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
+        await p.waitForTimeout(1500);
+        await p.locator('[data-open-row="start-game"]').first().click({ timeout: 8000 });
+      }, wait: 3000 },
+      { you: "Look for a draft where nobody shares", expect: "A choice that says players are taken in turns, or that two of us can't have the same one", do: async () => {}, wait: 300, check: async (a, bf, p) => /in turns|nobody shares|only one of you|taken/i.test(await sheetText(p)) },
+      { you: "Tap the draft", expect: "Its setup: how many each, and that it's taken in turns", do: (p) => tapText(p, /draft/i), wait: 2500, check: async (a, bf, p) => /turn/i.test(await sheetText(p)) },
+      { you: "Look for how the turns go and when it starts", expect: "Who picks first, how long a turn is, when the draft opens", do: (p) => p.mouse.wheel(0, 600), wait: 1200, check: async (a, bf, p) => /first|timer|seconds|minute|opens/i.test(await sheetText(p)) },
+      { you: "Change my mind: the Touchdown pool instead (shared)", expect: "Back one step, then the pool; what I'd set kept or asked", do: phoneBack, wait: 2000 },
+      { you: "Escape", expect: "Closes; nothing made", do: (p) => p.keyboard.press("Escape"), wait: 1500 },
+    ]);
+
+    // Round 5's walk again, on what step 4 built (the journey's paths: docs/design-round/make-a-game-journey.md).
+    const makeDoor = async (p, game = "93202") => {
+      await openWeek(p);
+      await p.locator(`[data-game-card="${game}"] [data-card-open]`).click({ timeout: 8000 });
+      await p.locator("[data-make-door]").first().click({ timeout: 8000 });
+      await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
+    };
+    await scenario("make-main", "Mid-game: a touchdown pool on what's left, picked and locked in", "The journey's path 1: the game's sheet, a square, Start it, your pick, under a minute.", b, [
+      { you: "Open the live game's sheet, tap Make a game on the rest of it", expect: "Squares for now, each a starting point", do: (p) => makeDoor(p), wait: 800, check: async (a, bf, p) => /starting point/i.test(await sheetText(p)) },
+      { you: "Tap the touchdown pool square", expect: "Its setup: what counts, players each, how you pick, when; the sentence over Start it", do: (p) => p.locator('[data-make-square^="pool-"] button').first().click(), wait: 800, check: async (a, bf, p) => /Each of us picks 1 player to score a touchdown/i.test(await sheetText(p)) },
+      { you: "Tap Start it", expect: "Made, with an Undo; my pick opens at once", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /your pick/i.test(await sheetText(p)) && /undo/i.test(a.toasts.join(" ")) },
+      { you: "Tap the first player", expect: "Ticked; the foot names them; Lock in", do: (p) => p.locator("[data-make-pick]").first().click({ timeout: 8000 }), wait: 600, check: async (a, bf, p) => /lock in/i.test(await sheetText(p)) },
+      { you: "Tap Lock in", expect: "I'm in; it says until when I can change it", do: (p) => p.locator("[data-make-done]").click(), wait: 2500, check: (a) => /you're in/i.test(a.toasts.join(" ")) },
+    ]);
+    await scenario("make-mistaps", "Mis-taps and Back in Make a game", "The journey's paths 2-4: a slot, a wrong tile, Back part-way, then out with nothing made.", b, [
+      { you: "Open Make a game, tap a square's When slot", expect: "Its setup, When's choices in view", do: async (p) => {
+        await makeDoor(p);
+        await p.locator('[data-make-square^="pool-"] [data-make-slot="part"]').first().click();
+      }, wait: 800, check: async (a, bf, p) => /when/i.test(await sheetText(p)) },
+      { you: "Mis-tap Draft in turns", expect: "It's chosen; the sentence says drafts; nothing made", do: (p) => p.locator('[data-make-how="draft"]').click(), wait: 500, check: async (a, bf, p) => /drafts 1 player/i.test(await sheetText(p)) },
+      { you: "Tap Pick in private again", expect: "Back as it was", do: (p) => p.locator('[data-make-how="pick"]').click(), wait: 500, check: async (a, bf, p) => /picks 1 player/i.test(await sheetText(p)) },
+      { you: "The sheet's Back", expect: "The squares again, the sheet still open", do: (p) => p.getByRole("button", { name: "Back" }).first().click(), wait: 800, check: async (a, bf, p) => /starting point/i.test(await sheetText(p)) },
+      { you: "The phone's Back", expect: "Make a game closes; nothing made", do: phoneBack, wait: 1500 },
+    ]);
+    await scenario("make-draft-turns-built", "A draft in turns, made", "Round 7's path 1: Draft in turns, Start it, the draft room.", b, [
+      { you: "Open Make a game, the pool, Draft in turns", expect: "The sentence says drafts; a minute a pick", do: async (p) => {
+        await makeDoor(p);
+        await p.locator('[data-make-square^="pool-"] button').first().click();
+        await p.locator('[data-make-how="draft"]').click();
+      }, wait: 600, check: async (a, bf, p) => /a minute a pick/i.test(await sheetText(p)) },
+      { you: "Tap Start it", expect: "Made; the draft room's door: start it when everyone's in", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /draft room/i.test(await sheetText(p)) },
+      { you: "Tap Open the draft room", expect: "The draft room: who's in, start the draft", do: (p) => p.locator("[data-make-room]").click(), wait: 3000, check: (a) => /\/draft$/.test(a.path) },
     ]);
 
     await scenario("baseball-week", "A daily sport's This week", "Baseball plays every day: its week should read as days, the game card the same as football's.", b, [

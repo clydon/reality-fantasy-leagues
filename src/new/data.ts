@@ -953,7 +953,7 @@ export function useSeasonDraft(seasonId: string, couchId: string | null, opts: {
 
 export type DraftAction =
   | { action: "pick"; castawayId: string; n: number }
-  | { action: "lock"; playerId: string; castawayIds: string[] }
+  | { action: "lock"; playerId: string; castawayIds: string[]; at?: number }
   | { action: "unlock"; playerId: string }
   | { action: "queue"; castawayIds: string[] }
   | { action: "start" }
@@ -1876,8 +1876,8 @@ export function useGameQuestions(seasonId: string | null, leagueId: string | nul
 
 export const answersApi = {
   /** Answer, change or take back (null) yours before each locks. */
-  answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>) =>
-    post<GameQuestions>(seasonUrl(seasonId, "/answers", { league: leagueId }), { ...(episode ? { episode } : {}), answers }),
+  answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>
+    post<GameQuestions>(seasonUrl(seasonId, "/answers", { league: leagueId }), { ...(episode ? { episode } : {}), answers, ...(at ? { at } : {}) }),
 };
 
 /** After answers: the sheet's read put in place, and what counts them read again (the games, the home's moves). */
@@ -2418,9 +2418,36 @@ export const sportsApi = {
   /** Add a league's slate. */
   addSlate: (league: string, slate: { stage?: string; cadence?: string }, follow = true) => sendJson<{ seasonId: string; name: string; episodes: number }>("/api/sports/add", "POST", { league, slate, follow }),
   /** Start one of the sport's standard games on a team's games, or on a sport's season that's here; Undo is wizardApi.undo. */
-  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean }) =>
+  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; at?: number }) =>
     sendJson<SportStarted>(`/api/sports/start?couch=${couchId}`, "POST", body),
+  /** One player's average a game in one stat, from their season line (Make a game's line for someone the kept finals hardly know). */
+  makeLine: (league: string, athlete: string, stat: string) =>
+    get<{ perGame: number | null; games: number }>(`/api/sports/make?league=${encodeURIComponent(league)}&athlete=${encodeURIComponent(athlete)}&stat=${encodeURIComponent(stat)}`),
 };
+
+export type { MakeOptions, MakePlayer, MakeAgain } from "@/lib/server/sports/make";
+import type { MakeOptions } from "@/lib/server/sports/make";
+import type { MakeAsk } from "@/lib/sports/make-game";
+
+/** Make a game's options (docs/PLAN-make-a-game.md step 4): the two teams' players with their averages, and the couch's Again. */
+export function useMakeOptions(league: string | null, teams: string[], couchId: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "make-options", league, teams.join(","), couchId],
+    queryFn: () => get<MakeOptions>(`/api/sports/make?league=${encodeURIComponent(league!)}&teams=${encodeURIComponent(teams.join(","))}${couchId ? `&couch=${encodeURIComponent(couchId)}` : ""}`),
+    enabled: !!league && teams.length > 0,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A player's average a game in a stat, from their season line, while chosen. */
+export function useMakeLine(league: string | null, athlete: string | null, stat: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "make-line", league, athlete, stat],
+    queryFn: () => sportsApi.makeLine(league!, athlete!, stat!),
+    enabled: !!league && !!athlete && !!stat,
+    staleTime: 60 * 60_000,
+  });
+}
 
 export type { LoggedGame } from "@/lib/server/sports/player-log";
 import type { LoggedGame } from "@/lib/server/sports/player-log";

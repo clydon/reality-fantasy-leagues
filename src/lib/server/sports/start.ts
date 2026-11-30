@@ -1,5 +1,6 @@
 import { railSpec, sportRail, type RailGame } from "@/lib/sports/start-games";
 import { RIVALRY_SPEC } from "@/lib/sports/rivalry";
+import { makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { CALL_SPEC } from "@/lib/sports/fan-call";
 import { OWN_CALLS_SPEC, seasonCallSpec } from "@/lib/sports/own-calls";
 import type { SessionUser } from "../auth-helpers";
@@ -126,12 +127,23 @@ export async function startSport(
   const o = await startOptions(user, seasonId, couchId, null, now);
   if (!o.sport) throw new HttpError(409, "That isn't a sport's season");
   if (o.blocked) throw new HttpError(409, o.blocked);
+  // Make a game (docs/PLAN-make-a-game.md step 4): the spec from the maker's choice (make-game.ts makeSpec), never one the sheet
+  // sends; one game, named and said as the sheet said it.
+  const make = game === "make" && isObj(body.make) ? (body.make as unknown as MakeAsk) : null;
+  if (game === "make" && !make) throw new HttpError(400, "make: what the game is");
+  const made = make ? makeSpec(o.sport.league, make) : null;
+  if (made && "why" in made) throw new HttpError(400, made.why);
+  const said = make ? makeWords(o.sport.league, make) : null;
   // From the next game to play (or a later one asked for) to the last, or the one asked for.
   const listed = o.starts.map((e) => e.number);
-  if (!listed.length) throw new HttpError(409, "Every game has started: picks closed at the start");
-  if (teamEpisode !== null && !listed.includes(teamEpisode)) throw new HttpError(409, "That game has started: picks closed at the start");
-  const from = teamEpisode ?? (typeof body.from === "number" && listed.includes(body.from) ? body.from : o.from);
-  const last = Math.max(...listed);
+  // A part of the game on now (step 1): the game on now, included (startFromSpec's `late`), while its part hasn't begun.
+  const onNow = !!make?.part && (teamEpisode !== null ? !listed.includes(teamEpisode) : !listed.length);
+  const nowOpts = onNow ? await startOptions(user, seasonId, couchId, null, now, true, teamEpisode ?? undefined) : null;
+  if (onNow && !nowOpts?.late) throw new HttpError(409, "That game isn't on now: it's over, or hasn't a part left to start");
+  if (!onNow && !listed.length) throw new HttpError(409, "Every game has started: picks closed at the start");
+  if (!onNow && teamEpisode !== null && !listed.includes(teamEpisode)) throw new HttpError(409, "That game has started: picks closed at the start");
+  const from = nowOpts ? nowOpts.from : (teamEpisode ?? (typeof body.from === "number" && listed.includes(body.from) ? body.from : o.from));
+  const last = Math.max(from, ...listed);
   const { rows: slates } = await pool.query("SELECT 1 FROM sports_slates WHERE season_id = $1", [seasonId]);
   const rail = sportRail(o.sport.league, { count: last, slate: slates.length > 0 });
   // C1: a rivalry's game (Winner and margin with public sides) is never on the rail; only rivalry.ts starts it, on one game.
@@ -139,7 +151,9 @@ export async function startSport(
   // C4: your own calls on a team (Pick'em on its games) and the season call (its wins over the rest), only from own.ts.
   const ownTeam = typeof body.team === "string" && /^[\w.-]{1,40}$/.test(body.team) ? body.team : null;
   const pick =
-    game === "rivalry"
+    made && said
+      ? { spec: made.spec, name: said.name }
+      : game === "rivalry"
       ? { spec: RIVALRY_SPEC, name: "Rivalry" }
       : game === "call"
         ? { spec: CALL_SPEC, name: "Call" }
@@ -155,7 +169,7 @@ export async function startSport(
   // Step 2.7: on a season that goes on into its playoffs (a full slate, a team's season), the season's end is its regular season's
   // (a stats game's, the fantasy season's), unless the maker asked for the final (`timing: "final"`): then no end, so it runs on
   // through the playoffs as they're listed and ends with them (startFromSpec keeps a span with no end that way).
-  const one = body.only === true || teamEpisode !== null;
+  const one = body.only === true || teamEpisode !== null || !!make;
   const final = body.timing === "final";
   const asked = typeof body.to === "number" && Number.isInteger(body.to) && body.to >= from && body.to <= last ? body.to : null;
   const stats = (pick.spec.score as { by?: string } | undefined)?.by === "stats";
@@ -175,7 +189,11 @@ export async function startSport(
     pace: body.pace,
     bots: body.bots,
     level: body.level,
-    made: { sport: game },
+    // A made game: its sentence for the game page's title card, and what was chosen (its Again).
+    made: said && make ? { sport: game, about: said.sentence, unchanged: true, make } : { sport: game },
+    // A part of the game on now, and the maker's moment (behind live: their clock's; step 1b).
+    late: onNow || undefined,
+    at: body.at,
   }, now, { providers: opts.providers });
   return { ...started, seasonId, season: seasonName, game: gameName };
 }

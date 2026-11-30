@@ -74,7 +74,9 @@ counts when the final is read); picks closing at the window's start (live by ESP
 scorer pool's stat chosen from each sport's menu; one sentence from the spec for the sheet, the push, the card and the page.
 [L · engine · sports]
 
-**299. Build Make a game** once the user has looked (round 2 of the story: a menu of ready-made sentences under For now, Call it,
+**299. Make a game: built 2026-11-30 (step 4; the story: claude.ai artifact YKsh691e6yNMGUErvgdPcG).** The three doors, the
+squares, the setups (How you pick, round 7, included), All stats, a player's over/under, your pick, your call, the draft room; at
+your moment behind live. Left: the items below (303 to 306) and 179's calls (step 5). Was: Build Make a game once the user has looked (round 2 of the story: a menu of ready-made sentences under For now, Call it,
 Over/under, Players, The score; the journey's catalog per sport). First on what the engine settles today (whole-game rows): the
 three doors (replacing the sheet's "Start a game on · This game" row and the Games tab's Live calls tile), the menu, the sentence,
 your pick, the push's words; then 298's rows; then 179's calls as chat cards. Walk round 4's scenarios again after each
@@ -91,6 +93,22 @@ and a team's recoveries, and 60 to 71% of a defense's touchdowns (the final box 
 the game can't count them (sport.ts `partial`) until the reader catches them as they happen. (Checked 2026-11-30: field goals by
 distance are filled, the 0-19 yard band is just rare; a player's safety counts when the play names the tackler, the team's always.)
 [S · sports]
+
+**303. A draft in turns still going when its part starts (Make a game round 7, path 4).** A turn that runs out drafts from the
+person's queue or waits, so a halftime draft can outlast halftime. Proposed: at the part's start, anyone still owed a pick gets the
+most likely free player (by the stat). Engine. [S · engine · sports]
+
+**304. A made game's standings at your moment, behind live (step 1b's last piece).** The sheet sends your moment with every start,
+pick and call, but a part game's page shows live's results: window.ts over the plays up to your clock, decided when your clock
+passes its end. [M · sports]
+
+**305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
+gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
+
+**306. Watch along, coming in late or after (the user, 2026-11-30): design it in a human walkthrough design session.** Entering a
+game's live view that's already happened: from the beginning, at a chosen time before any score is seen, or at the end, as a
+summary of the watch along (the couch's chat, the top Reddit comments with their times, the couch's games on it, what happened
+while you were last watching along). Mock it, then the story. [M · design · sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

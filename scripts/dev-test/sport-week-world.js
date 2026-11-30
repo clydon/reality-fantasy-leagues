@@ -28,7 +28,14 @@ const H = 3600_000;
 const D = 24 * H;
 const now = Date.now();
 const at = (ms) => new Date(Math.round((now + ms) / 60_000) * 60_000).toISOString();
-const roster = (base, positions) => positions.map((p, i) => ({ id: `${base}${i}`, name: `ZT ${p} ${base}${i}`, position: p }));
+// Stand-in players with readable made-up names ("ZT Cal Hartley"), so a screen that says a last name reads as one.
+const FIRST = ["Ace", "Bo", "Cal", "Dez", "Eli", "Finn", "Gus", "Hank", "Ike", "Jax", "Kip", "Lou"];
+const LAST = ["Archer", "Bellamy", "Calloway", "Dunmore", "Ellery", "Fairbanks", "Galloway", "Hartley", "Iverson", "Jessup", "Kincaid", "Langford", "Merriweather", "Northcott", "Oakley", "Pemberton", "Quill", "Ransome", "Sterling", "Thatcher", "Underwood", "Vance", "Whitlock", "Yardley"];
+const roster = (base, positions) =>
+  positions.map((p, i) => {
+    const k = Number(base) + i;
+    return { id: `${base}${i}`, name: `ZT ${FIRST[k % FIRST.length]} ${LAST[(k * 7) % LAST.length]}`, position: p };
+  });
 const TEAMS = [
   { id: "9311", name: "ZT Eagles", short: "Eagles", location: "ZT Philadelphia", abbreviation: "ZPHI", league: FB, color: "004c54", roster: roster("93110", ["QB", "WR", "RB"]) },
   { id: "9312", name: "ZT Cowboys", short: "Cowboys", location: "ZT Dallas", abbreviation: "ZDAL", league: FB, color: "041e42", roster: roster("93120", ["QB", "WR", "RB"]) },

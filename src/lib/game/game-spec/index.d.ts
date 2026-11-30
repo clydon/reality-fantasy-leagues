@@ -374,6 +374,9 @@ export interface SportsGameFacts {
   /** L8 part 1's engine items, part 2: a league's playoffs (AnswerFacts.playoffs), the episode their final was won in, where the
    *  games say (a walk's week before it grades the bracket as still being played: answers.js factsThrough). */
   wonAt?: number;
+  /** Make a game (docs/PLAN-make-a-game.md step 4): a person's provider id (`espn:4426515`) by the league's id for them, so a
+   *  question made before the league existed (a player's over/under) can name them as the provider does. */
+  aliases?: Record<string, string>;
 }
 /** What a game's results say, for grading its questions (answers.js). */
 export interface AnswerFacts {

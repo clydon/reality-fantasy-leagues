@@ -237,6 +237,10 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     // The saved final (or a game's lines so far) in the league's people (a team's own ids, its sides, stay as they are).
     const people = (live ? live.people : (r.people ?? {})) as StoredPeople;
     const idOf = (athlete: string) => who.get(`${r.provider}:${athlete}`)?.id ?? `${r.provider}:${athlete}`;
+    // Each linked person's provider id by the league's id for them: a question can name a person the provider's way (Make a game).
+    const aliases: Record<string, string> = {};
+    for (const athlete of Object.keys(people)) if (idOf(athlete) !== `${r.provider}:${athlete}`) aliases[idOf(athlete)] = `${r.provider}:${athlete}`;
+    const aliased = (f: SportsGameFacts): SportsGameFacts => (Object.keys(aliases).length ? { ...f, aliases } : f);
     for (const [athlete, p] of Object.entries(people)) {
       const c = who.get(`${r.provider}:${athlete}`);
       const group = c ? groupOf(sport, c.role, p.position) : null;
@@ -256,13 +260,13 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       // Decided mid-game: final for the grader and the stamp (its results are in), never early.
       if (live && pg.decided) {
         out.live.delete(n);
-        setGame(n, event, storedFacts(sport, g, "final"));
+        setGame(n, event, aliased(storedFacts(sport, g, "final")));
       } else if (!live && !pg.decided) {
         setGame(n, event, { status: "in", sides: known, lines: {}, teams: {} });
         continue;
       }
     }
-    if (!live) setGame(n, event, storedFacts(sport, g, "final"));
+    if (!live) setGame(n, event, aliased(storedFacts(sport, g, "final")));
     // A team game's derived stats worked out (total bases); a field's and a card's lines as the phone scores them (statePoints).
     const full = (lines: Record<string, Stats>) => (sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines);
     if (slate) {

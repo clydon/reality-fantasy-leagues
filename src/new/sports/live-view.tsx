@@ -18,6 +18,7 @@ import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { TeamMark } from "./parts";
 import { SpotStrip, type Side } from "./live-strip";
+import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { showScore, useHideSports, useShownScores } from "./scores";
 
@@ -82,7 +83,7 @@ export function SportLiveForEpisode({ seasonId, episode, onClose }: { seasonId: 
 }
 
 /** The game on the phone: ESPN's summary through our proxy (live-proxy.ts), asked every 15 s while the screen's visible. */
-function useLiveGame(league: string, event: string): LiveGame | null {
+export function useLiveGame(league: string, event: string): LiveGame | null {
   // A small store over the poller: each answer moves its version, and the view draws again.
   const [hub] = useState(() => {
     const listeners = new Set<() => void>();
@@ -114,7 +115,7 @@ function useLiveGame(league: string, event: string): LiveGame | null {
 }
 
 /** The sides as the top and the feed draw them: name, code and colour (the colours from its schedule: a summary has none). */
-function useSides(league: string, game: LiveGame | null): Side[] {
+export function useSides(league: string, game: LiveGame | null): Side[] {
   const teams = game?.teams ?? [];
   const home = teams.find((t) => t.home) ?? teams[1] ?? null;
   const sched = useTeamSchedule(home ? league : null, home?.id ?? null).data;
@@ -256,8 +257,8 @@ const periodSeconds = (period: number, elapsed: number) => (period <= 3 || elaps
 const tvSeconds = (period: number, elapsed: number) => Math.max(0, periodSeconds(period, elapsed) - elapsed);
 
 /** Someone's own clock on a game, kept on this phone for the game (a convenience: the start sheet asks again without it). */
-const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
-function readClock(key: string): GameClock | null {
+export const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
+export function readClock(key: string): GameClock | null {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null") as GameClock | null;
     return v && (v.mode === "live" || v.mode === "synced") ? v : null;
@@ -1280,7 +1281,7 @@ function LiveChat(p: {
   const [said, setSaid] = useState<RedditComment[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<"filter" | "calls" | null>(null);
+  const [panel, setPanel] = useState<"filter" | null>(null);
   const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
   useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
@@ -1478,13 +1479,6 @@ function LiveChat(p: {
           )}
         </div>
       )}
-      {panel === "calls" && (
-        <div data-live-calls-note role="dialog" aria-label="Live calls" className="absolute bottom-[calc(env(safe-area-inset-bottom,0px)+72px)] right-3 z-20 w-[260px] rounded-[12px] bg-card px-3.5 py-3 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]">
-          <span className="text-[10.5px] font-extrabold uppercase tracking-[.08em] text-chyron">Coming soon</span>
-          <b className="mt-0.5 block text-[15px]">Live calls</b>
-          <p className="mt-0.5 text-[14px] leading-snug">Call what happens next from right where you are, like the next drive or this at-bat. Your couch sees it when they reach this moment.</p>
-        </div>
-      )}
 
       {/* The input: the filter, what you say, the game's live calls (not yet), send. */}
       <form
@@ -1509,7 +1503,8 @@ function LiveChat(p: {
           aria-label="Chat"
           className="h-11 min-w-0 rounded-full bg-card px-4 text-[16px] outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
         />
-        <button type="button" data-live-calls aria-disabled="true" aria-label="Live calls: coming soon" aria-expanded={panel === "calls"} onClick={() => setPanel((x) => (x === "calls" ? null : "calls"))} className={`grid size-11 place-items-center rounded-full outline-[1.5px] -outline-offset-[1.5px] outline-dashed ${panel === "calls" ? "bg-card text-foreground outline-muted-foreground" : "text-muted-foreground/70 outline-edge"}`}>
+        {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). */}
+        <button type="button" data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (setPanel(null), openMakeGame({ league: p.league, event: p.event }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
         <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">

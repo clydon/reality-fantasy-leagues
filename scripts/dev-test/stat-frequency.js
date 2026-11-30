@@ -9,6 +9,8 @@
 //   --from/--to  the scoreboard days to take finished games from (YYYYMMDD; default the last 4 days)
 //   --max      at most this many games (default 16)
 //   --json     also write the tallies as JSON (per stat: per game, share of games with one, players a game with one, live)
+//   --table    also put this league's counts in src/lib/sports/stat-frequency.json (the table Make a game's All stats reads: per
+//              stat a game, the share of games with one, live; and the game's points a game), the other leagues' kept
 // "live": the share of a stat's final total the plays carry as they happen (before the final box score's correction), so a game
 // decided mid-game can count it: 100% is live; a stat flagged final-only (a pitcher's win, a save) or one only the final box
 // fills is under it, and can count only in a game decided at the final.
@@ -52,9 +54,11 @@ const playsOf = (s) => (s.drives ? [...(s.drives.previous ?? []), ...(s.drives.c
   if (!games.length) return console.log(`No finished ${LEAGUE} games ${FROM}-${TO}.`);
   const stat = new Map(); // key -> { total, games, players }
   const play = new Map(); // type -> { total, games }
+  let points = 0; // both sides' final scores, added up over the games
   for (const id of games) {
     const s = await get(`${ESPN}/summary?event=${id}`);
     if (!s) continue;
+    points += (s.header?.competitions?.[0]?.competitors ?? []).reduce((n, c) => n + (Number(c.score) || 0), 0);
     // The game's whole state (its plays, then the final box score's correction), each person's derived stats worked out.
     const lines = sport.stateAt(s).lines ?? {};
     // The same from the plays alone (the final box score's correction left out): what a live game has as it goes.
@@ -110,7 +114,23 @@ const playsOf = (s) => (s.drives ? [...(s.drives.previous ?? []), ...(s.drives.c
   const prow = [...play.entries()].map(([k, t]) => ({ type: k, perGame: t.total / N, games: t.games / N })).sort((a, b) => b.perGame - a.perGame);
   for (const r of prow) console.log(`  ${f1(r.perGame).padStart(6)} a game · in ${String(Math.round(r.games * 100)).padStart(3)}%  ${r.type}`);
   const out = arg("json", "");
-  if (out) fs.writeFileSync(out, JSON.stringify({ league: LEAGUE, from: FROM, to: TO, games: N, stats: rows, plays: prow }, null, 1));
+  if (out) fs.writeFileSync(out, JSON.stringify({ league: LEAGUE, from: FROM, to: TO, games: N, points: points / N, stats: rows, plays: prow }, null, 1));
+  if (args.includes("--table")) {
+    const file = path.join(__dirname, "..", "..", "src", "lib", "sports", "stat-frequency.json");
+    const table = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    const r2 = (x) => Math.round(x * 100) / 100;
+    table[LEAGUE] = {
+      games: N,
+      from: FROM,
+      to: TO,
+      points: r2(points / N),
+      // [a game, the share of games with one, live (null: none seen)]
+      stats: Object.fromEntries(rows.map((r) => [r.key, [r2(r.perGame), r2(r.games), r.live == null ? null : r2(r.live)]])),
+    };
+    const sorted = Object.fromEntries(Object.keys(table).sort().map((k) => [k, table[k]]));
+    fs.writeFileSync(file, JSON.stringify(sorted, null, 1) + "\n");
+    console.log(`\n${LEAGUE}'s counts put in ${path.relative(process.cwd(), file)}`);
+  }
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

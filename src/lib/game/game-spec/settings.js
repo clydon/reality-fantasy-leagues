@@ -404,6 +404,8 @@ function readSpec(st, copy) {
   } else spec.ask = [];
   // C7: a new card each week (settings.gameCard, as its spec says it), only when it's set.
   if (isObj(st.gameCard)) spec.card = copy ? clone(st.gameCard) : st.gameCard;
+  // Make a game (docs/PLAN-make-a-game.md): a part of the game (settings.gamePart, as its spec says it), only when it's set.
+  if (isObj(st.gamePart)) spec.part = copy ? clone(st.gamePart) : st.gamePart;
   // L3 part 2b: a sport's day's or week's lock (lockCloses), only when it's set; L8 part 1's, each game's.
   spec.closes = LOCK_CLOSES.includes(st.lockCloses) ? st.lockCloses : 'start';
 
@@ -622,6 +624,7 @@ function settingsOf(spec) {
   out.scoreOnly = (lineup || pickMoments) && (Array.isArray(s.score.only) || s.score.only === 'card') ? clone(s.score.only) : undefined;
   // C7: a new card each week.
   out.gameCard = isObj(s.card) ? clone(s.card) : undefined;
+  out.gamePart = isObj(s.part) ? clone(s.part) : undefined;
   // L3 part 2b: a sport's day's or week's lock; L8 part 1's, each game's.
   out.lockCloses = LOCK_CLOSES.includes(s.closes) ? s.closes : undefined;
   out.scoreHits = (lineup || pickMoments) && s.score.hits !== undefined ? s.score.hits : undefined;
@@ -724,6 +727,8 @@ const PARTS = [
   { fields: ['lateLockHours'], read: (s) => s.extras.lateLock },
   // C7: a new card each week.
   { fields: ['gameCard'], read: (s) => s.card || null },
+  // Make a game: a part of the game.
+  { fields: ['gamePart'], read: (s) => s.part || null },
   { fields: ['lockCloses'], read: (s) => s.closes },
   { fields: ['hideStartersUntilLock'], read: (s) => s.extras.hideStarters },
   { fields: ['calls'], read: (s) => s.extras.calls },

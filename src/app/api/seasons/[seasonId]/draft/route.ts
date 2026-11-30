@@ -53,6 +53,8 @@ type Body = {
   n?: unknown;
   playerId?: unknown;
   castawayIds?: unknown;
+  /** A pick on a part of the game, behind live: the picker's moment (ms; docs/PLAN-make-a-game.md step 1b). */
+  at?: unknown;
   /** An auction's sealed bids (step A10 part 3b): [{ castawayId, bid }]. */
   bids?: unknown;
   order?: unknown;
@@ -80,7 +82,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
       return NextResponse.json({ ok: true, batch });
     }
     case "lock":
-      await lockBlindFor(actor, leagueId, body.playerId ?? actor.membership.playerId, body.castawayIds);
+      await lockBlindFor(actor, leagueId, body.playerId ?? actor.membership.playerId, body.castawayIds, body.at);
       return NextResponse.json({ ok: true });
     case "unlock":
       await unlockBlindFor(actor, leagueId, typeof body.playerId === "string" ? body.playerId : (actor.membership.playerId ?? ""));

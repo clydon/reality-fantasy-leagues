@@ -292,6 +292,8 @@ export async function startFromSpec(
         // The rules it describes: if they change later (Backstage, the maker's Scoring page), the engine's own sentence takes over.
         st.aboutOf = gameFingerprint(StateLogic.gameOf(s));
       }
+      // Make a game (docs/PLAN-make-a-game.md step 4): what was chosen, for the couch's Again.
+      if (made && isObj(made.make)) (s.settings as unknown as { make?: unknown }).make = made.make;
       if (bots && !botsPlay(s)) throw new HttpError(409, "Computer players don't play this game");
       if (StateLogic.readsPhases(s) || StateLogic.startPhase(s) || StateLogic.endPhase(s)) {
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);

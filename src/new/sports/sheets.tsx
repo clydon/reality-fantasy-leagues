@@ -12,6 +12,7 @@ import { useStartSport } from "./start";
 import { SportStartHandoff, type SportTarget } from "./start-handoff";
 import { GameView, type StartWhen } from "./team";
 import { GameBug } from "./game-bug";
+import { MakeGameSheet } from "./make-game";
 
 // The sports sheets (docs/PLAN-start-a-game-gpt.md U1's sports slice): one game's, and Start a game on a team's games, opened from
 // anywhere (the guide's Sports, a search's row, a sport's season) with openSports. A team opened this way goes to its page
@@ -84,6 +85,8 @@ export function SportsSheets() {
         onOpenChange={close}
         onBack={view?.kind === "start" && view.back ? () => openSports(view.back!) : undefined}
       />
+      {/* Make a game (docs/PLAN-make-a-game.md step 4): from a game's sheet, the live view's game button, the Games tab's On now. */}
+      <MakeGameSheet />
     </>
   );
 }

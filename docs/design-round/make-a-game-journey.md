@@ -363,3 +363,69 @@ tap each. Behind live, a call is answered at your own moment, as A15 plans (docs
 2. One each by default.
 3. Yes: after picks close, someone can join to watch who picked whom.
 
+
+## Round 7: picked in private, or drafted in turns (the user, 2026-11-30)
+
+"A toggle for shared/exclusive picks (pick better terminology ... any user will easily understand and not too wordy) so if we need
+a draft we can do that quickly." A human walkthrough design session (WALKTHROUGH.md round 5, scenario `make-draft-turns`).
+
+**The person, the moment, the goal.** Conor, before Cowboys at Eagles, the couch on the sofa: "Let's draft, 2 each, and nobody gets
+the same guy." Andrew at halftime with 13 minutes: the same, fast. Riley behind live and Joanna on her phone elsewhere change it: a
+draft in turns needs everyone at once, a private pick doesn't.
+
+**Walked as it is today (Start a game › This game › the game-night draft):**
+
+| You do | You'd expect | What happened | Verdict |
+|---|---|---|---|
+| Choose a game, looking for a draft where nobody shares | Words that say players are taken in turns, or that two can't share | Nothing says it on any game | not as expected |
+| Tap the draft | How many each, and that it's taken in turns | "Everyone drafts three players"; the count in Make it; nothing about turns | not as expected |
+| Look for who picks first, a turn's clock | The order, the clock, when it opens | Neither: the room says it once it's made | look |
+| Back, then Escape | One step back, choice kept; closed, nothing made | As expected | held up |
+
+**What the engine says (schema.js):** sharing and turns are one choice, not two: a draft taken in turns is the one where nobody
+shares (`order: snake`, `own: exclusive`); picked in private is the one where two can share (`blind`, `shared`). So it's a choice
+of how you pick, and the sharing is what it means.
+
+**PFD, short.**
+1. One more decision on the pool's setup, defaulted, two options, never a third (L0).
+2. Each option drawn as what picking feels like: a closed eye (in private, all at once), a numbered order (in turns) (L1).
+3. One wording everywhere, the sheet, the push and the card; none of "shared", "exclusive", "snake" or "blind" (L2).
+4. People call both "a draft"; what they feel is "can two of us have the same guy" and "do we all have to be here": the words say
+   those (L3).
+5. What a draft in turns costs is said before Start: everyone at once, a minute a pick (L4).
+
+**Familiar apps first.** Sleeper and Underdog: "Draft" is in turns and a player goes once; "Pick'em" lets everyone take anyone.
+Office pools say "no doubling up". So: **Pick** for the one, **Draft** for the other, and the line under says the sharing.
+
+**The design.** A row on the pool's setup, under Players each, labelled **How you pick**, two tiles side by side (the What counts
+tiles' look, the chosen one filled):
+- **Pick in private** · *Two of you can share a player* (the default, always: it needs nobody else there, works behind live and
+  alone).
+- **Draft in turns** · *Nobody shares a player*.
+With Draft in turns chosen, the line above Start says what it costs: "Everyone drafts together · a minute a pick". The summary
+sentence keeps its words: "Each of us drafts 2 players to score a touchdown in the 2nd half." (drafts, not picks).
+
+| State | The row | Start | A mis-tap costs, and its undo |
+|---|---|---|---|
+| Before kickoff | Pick in private chosen | "Start it" | nothing until Start; tap the other tile back; Start's Undo for 10 s |
+| Mid-game | as above; Draft in turns says "a minute a pick" | "Start it" | as above |
+| Solo, or with computer players | both offered (computer players draft in turns too) | "Start it" | as above |
+| After Start, Pick in private | Your pick opens at once | | your pick changes until the part starts |
+| After Start, Draft in turns | the draft room opens: who's in, Start the draft (the maker) | | the room's own: a pick's Undo |
+
+**Paths.**
+1. *Main:* Players each 2 › Draft in turns (the tile fills, the line under it changes, the sentence says "drafts") › Start it › the
+   draft room, the couch told; the maker starts it when everyone's in.
+2. *Mis-tap:* Draft in turns by mistake: tap Pick in private; nothing made, nothing else changed.
+3. *Change of mind after Start:* Undo for 10 s: gone, nobody told.
+4. *Too late (open):* a draft at halftime still going when the 2nd half kicks off. Today a turn that runs out drafts from the
+   person's queue or waits. Proposed: at the part's start, anyone still owed a pick is given the most likely free player (by the
+   stat). An engine step, not built here: BACKLOG.
+5. *Back:* closes the setup to the menu, the choice kept on the square until the sheet closes.
+
+**Copy.** Row label `How you pick`. Tiles `Pick in private` / `Two of you can share a player`, `Draft in turns` / `Nobody shares a
+player`. Above Start, turns: `Everyone drafts together · a minute a pick`. Screen reader: `How you pick: Draft in turns, nobody
+shares a player. Selected.`
+
+**Interaction.** Two buttons in a radio group (aria-checked), each at least 64 px tall, the whole tile the target; the change is
+the fill (no motion beyond the press). The setup holds its height: the line above Start is always there, its words changing.
