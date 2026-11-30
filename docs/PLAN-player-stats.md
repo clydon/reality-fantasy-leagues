@@ -150,6 +150,64 @@ screen at 390 with real data, 30 episodes, a long name.
 **Later, not in this plan:** the Team chip (two teams side by side), a game's box score on its sheet (the walk found none), a hub-wide
 leaders page beyond By the numbers.
 
+## For the session that builds it
+
+**The intention, in one breath.** Every time someone picks a person (or a group, a pair, a team) in any game on any show or sport,
+the one number that matters for that pick is right there, best first, so a casual player can "pick the person with the best stats,
+no nuance" and still make an informed choice; a sweat can open any stat in place and come back to the pick as they left it; nothing
+they haven't watched leaks; and a show keeps its face wall as the quick look at who's with whom. All of it read from the show's
+rulebook and the game's spec, so a show or game shape nobody has seen yet works the day it's added.
+
+**The end goal (done means):**
+- every pick move the spec makes from people or groups shows its lead number and Pick · Stats; a question about a moment shows its
+  track record; a question nothing informs shows nothing extra;
+- one `StatsTable` part, the same in the league's **Players** tab, the show's Cast tab (**Faces** · Stats) and every pick's Stats side;
+- the person's page (the athlete and castaway sheets) leads with form, and from a pick ends in "Pick them", Back returning as left;
+- held at each person's mark (a show's `seenThrough`; a hidden sport through the last game seen), and says so;
+- the matrix check (every library rulebook × every base game: what each move's switch shows) passes, the mock's paths and round 15's
+  scenarios walk as expected on the app, and the user has seen the built screens' story.
+
+**Settled, don't reopen** (decisions.md 2026-11-30, "Picking by the numbers"): the Players tab; a show's face plates pick on a tap; the
+Cast tab opens on Faces and remembers; a ring on a row picks and the name opens the person; fluid from the rulebook and spec ("Fluid
+by design" above); a game's points only inside that game; a replaced pick says who it was, with Undo; rates need a minimum (3 games).
+
+**Order:** Phase 1 (the numbers, server) first; then 2 to 4, each screen built to the mock (compare renders with
+`.ui-atlas/stories/stats-pick/after/*.jpg`, the mock's own shots) through Impeccable at 390; Phase 5's checks last. Chain into the
+next phase while it's the same work; hand off at a real boundary (context, or a question only the user can answer).
+
+**Where things are:**
+- The design: [the journey](design-round/stats-pick-journey.md) (people, states with a mis-tap's cost, paths, copy, sizes); the mock
+  `.impeccable/mocks/stats-pick/index.html` with `data.js` (local, gitignored: real ESPN 2026 NFL leaders and logs from the 2026-11-27
+  snapshot, the app's Survivor 51 numbers, three library rulebooks; Tribal votes marked `made`); the story
+  https://claude.ai/artifact/3k7iGsi55RbXRBcb81kkyP.
+- The walks: `node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/stats-pick/index.html --walk=scripts/dev-test/walks/stats-pick.js`
+  (36 steps); `walkthrough.js --world=show,sports --only=stats-pool,stats-cast-wall,stats-make-pick,stats-leaders` (today's app:
+  6 not as expected, which Phase 4 turns).
+- The real-data snapshot script: `scripts/dev-test/mock-stats-data.js` (ESPN by athlete, game logs, a show's `/stats`).
+- The engine: `src/lib/game/game-spec/index.d.ts` (SpecGet, SpecCount, SpecScore, SpecPool.where, a question's `answer`, SpecSettle),
+  `src/lib/game/formats/rulebook-schema.js` (KINDS and their labels; the blocks), `formats/moment-tags.js` (danger, safe, threat,
+  protection, safety), `src/lib/game/cast-stats.ts` and `src/lib/server/season-stats.ts` (a show's stats at the mark).
+- Sports reads: `src/lib/server/sports/espn.ts` (`readSeasonStats`), `cache.ts` (`sports_cache` TTLs), `player-log.ts`
+  (`game_lines`), `history.ts` (past seasons), `src/lib/server/pick-stats.ts` (the kept-games rule), `sports/make.ts`
+  (`MakePlayer.avg`); a sport's stat definitions in `src/lib/sports/<sport>.ts` (StatDef), Make a game's in `src/lib/sports/make-game.ts`.
+- Today's screens to replace or extend: `src/new/sports/make-game.tsx` (YourPick, PlayerList), `src/new/show/answer-controls.tsx`
+  (StatPicker: the nearest thing to the table today; Faces), `src/new/show/dock.tsx` (PoolPanel, LineupPanel), `src/new/show/draft.tsx`,
+  `src/new/show/waivers.tsx` (its "Ranked by"), `src/new/show/cast.tsx` (FaceWall, NumbersTable, SportCast),
+  `src/new/show/cast-sheet.tsx` (CastSheet, AthleteSheet), the league's tabs (`src/new/routes.ts` LEAGUE_TABS, `screens/league-page.tsx`).
+- The UI review map: [UI-REVIEW-MAP.md](UI-REVIEW-MAP.md) (add the table and the switch); the gameplay matrix and bench for the
+  matrix check ([GAMEPLAY-COVERAGE.md](GAMEPLAY-COVERAGE.md), [GAMEPLAY-BENCH.md](GAMEPLAY-BENCH.md)).
+
+**Rules that bite here:** ESPN is read through `espn.ts` and `sports_cache` only when a screen opens, never polled by phones, and a
+new read gets a line in HOSTING.md with its size and cache time; no paid AI keys; nothing past a person's mark; no show's, game type's
+or stat's name in code or copy (the rulebook's words and the kind's labels; examples labelled as examples); tests on `zt-` rows with
+an up and down, never a real account or league; the dev server for checks is :3013 (never restart the user's :3000); the repo is
+public (no real usernames, emails or real-data screenshots committed); no pushes on Wednesdays (episode nights), and ask before a
+push unless the user has said otherwise that session.
+
+**Noticed along the way, not this plan's:** BACKLOG 310 (the hub's On now plate offers another game's move), 311 (a touchdown pool's
+move says "draft picks"), 307 (stale checks, including check-sports-couch's three); the stand-in sports league counts weeks from a
+team's first game where its calendar isn't found (a fixture quirk, not production).
+
 ## Decided (the user, 2026-11-30: "ill take all your recs")
 
 1. The league's new tab is **Players**.

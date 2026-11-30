@@ -250,6 +250,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## Next
 
+0. **Picking by the numbers (settled 2026-11-30, nothing built):** [PLAN-player-stats.md](PLAN-player-stats.md) is the
+   next big build: one stats table for sports and shows at every pick, the league's Players tab, the Cast tab's Faces · Stats, the
+   person's page, all from the rulebook and the game's spec. Its "For the session that builds it" section is the brief; start at
+   Phase 1 (the numbers, server).
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's
