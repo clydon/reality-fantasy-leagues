@@ -154,7 +154,7 @@ export interface RulebookBlocks {
   customMoments?: RulebookCustomMoment[];
   points?: Record<string, Points>;
   /** off: a couch's own copy doesn't count it (Make it ours). */
-  momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[] }>;
+  momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[]; short?: string }>;
   /** How research asks: the search hint's lines, and each question by the blocks' own key. */
   research?: { searchHint?: string[]; questions?: Record<string, RulebookQuestion>; checks?: Record<string, RulebookCheck> };
   leftOut?: string[];

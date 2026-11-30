@@ -298,6 +298,67 @@ function derivedTags(m, blocks) {
   return null;
 }
 
+// A moment's short name (docs/PLAN-player-stats.md 1.4: a stats column's head and a pick's number, two words or so), from what
+// built it: a segment's or a twist's suffix says what happened ("SurvivedVotes": "Had votes"), so the chip it sits under (the
+// segment, the twist) says where. A way out, a moment added by hand: its own name, cut to its first words. The rulebook's own
+// (momentNotes[id].short, the desk's to change) wins.
+const SEGMENT_SHORT = {
+  Won: 'Won', Second: '2nd', Third: '3rd', Best: 'Best', Worst: 'Worst', First: 'First', Last: 'Last', PerPoint: 'Points', Lost: 'Lost',
+  ZeroVotes: 'No votes', SurvivedVotes: 'Had votes', VotedWithMajority: 'With most', VotedAgainstMajority: 'Against most',
+  TargetedSurvived: 'Targeted', Bottom: 'Bottom', Saved: 'Saved', Replacement: 'Replaced', Picked: 'Picked', PickedFirst: 'Picked first',
+  NotPicked: 'Not picked', EarnedAdvantage: 'Advantage', SharedReward: 'Reward', AtRisk: 'At risk',
+};
+const TWIST_SHORT = {
+  Got: 'Got one', Played: 'Played one', CancelledVotes: 'Cancelled votes', SavedBy: 'Saved by one', SavedSomeone: 'Saved someone',
+  UsedAgainst: 'Used on them', ExtraVote: 'Extra vote', SkippedTask: 'Skipped a task', SavedByOther: 'Saved by another', PlayedOnSomeone: 'Played on someone',
+  WentHomeHolding: 'Left holding', Recruited: 'Recruited', TurnedDown: 'Turned down', MadeFinale: 'Made the finale', CameBack: 'Came back',
+  SentHomeAgain: 'Sent home again', Arrived: 'Arrived', WonWayBack: 'Won way back', Went: 'Went', CameBackWithAdvantage: 'Came back with one',
+  LostSomething: 'Lost something',
+};
+// A moment's own words as a short name until research writes one: a leading "A"/"The" dropped, whole when it's short, else its
+// first words up to about 20 letters, never ending on a small word ("A guest complains about the food": "Guest complains").
+const SMALL = new Set(['a', 'an', 'the', 'of', 'to', 'for', 'at', 'in', 'on', 'or', 'and', 'with', 'by', 'from', 'about', 'during', 'as', 'that', 'is', 'their', 'his', 'her']);
+function firstWords(s) {
+  const words = String(s || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length > 1 && /^(a|an|the)$/i.test(words[0])) words.shift();
+  let out = [];
+  if (words.join(' ').length <= 20) out = words;
+  else {
+    for (const w of words) {
+      if ([...out, w].join(' ').length > 20) break;
+      out.push(w);
+    }
+    if (!out.length) out = [words[0]];
+  }
+  while (out.length > 1 && SMALL.has(out[out.length - 1].toLowerCase())) out.pop();
+  const t = out.join(' ');
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+}
+
+function shortOf(m, blocks) {
+  const from = m.from || {};
+  if (from.custom) return firstWords(m.label);
+  if (from.segment) {
+    const suffix = m.id.slice(String(from.segment).length);
+    if (suffix === 'GroupWon') {
+      const g = blocks && blocks.cast && blocks.cast.groups;
+      const word = g && typeof g.singular === 'string' && g.singular.trim() ? g.singular.trim() : 'Group';
+      return `${cap(word)} won`;
+    }
+    return SEGMENT_SHORT[suffix] || firstWords(m.label);
+  }
+  if (from.twist) {
+    const suffix = m.id.slice(String(from.twist).length);
+    const t = list(blocks && blocks.twists).find((x) => x.id === from.twist);
+    const [secret, other] = list(t && t.roles);
+    if (/^CaughtAt/.test(suffix) && secret) return `Caught ${lc(secret)}`;
+    if (/^FooledAt/.test(suffix) && other) return `Fooled ${lc(other)}`;
+    return TWIST_SHORT[suffix] || firstWords(m.label);
+  }
+  if (from.finale) return m.id === 'finaleJuryVote' ? 'Jury votes' : m.id === 'finaleNoJuryVotes' ? 'No jury votes' : firstWords(m.label);
+  return firstWords(m.label);
+}
+
 /**
  * Every moment the rulebook builds, in the order a points page lists them: each segment's, then the moments
  * added by hand during it; each twist's, then its own added ones; the ways out; the finale's; then the moments
@@ -338,8 +399,10 @@ function momentsFor(blocks, { includeOff = false } = {}) {
       const reliability = m.reliability || note.reliability;
       // The rulebook's own say for this moment ([] for none), else what its structure says.
       const tags = Array.isArray(note.tags) ? note.tags : derivedTags(m, blocks);
+      const short = typeof note.short === 'string' && note.short.trim() ? note.short.trim() : shortOf(m, blocks);
       return {
         ...m,
+        short,
         defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) ? points[m.id] : m.defaultPoints,
         ...(answeredBy ? { answeredBy } : {}),
         ...(reliability ? { reliability } : {}),

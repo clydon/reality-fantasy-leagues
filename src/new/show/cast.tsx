@@ -1,13 +1,13 @@
 "use client";
 
-import { startTransition, useMemo, useState } from "react";
+import { startTransition, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, Ellipsis, Search, Users, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, Ellipsis, Search, Users } from "lucide-react";
 import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, type GameView, type PastSeason, type SeasonStats } from "../data";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import type { ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
-import { Flip } from "../ui/flip";
+import { ScopeSwitch, StatsTableView, TableChips, TwoWay, firstSort, type TableSort } from "../stats/stats-table";
 import { EmptyState } from "../ui/parts";
 import { SheetCaption, plate, type Athlete } from "./cast-sheet";
 import { useGameDrill } from "./game-sheets";
@@ -37,13 +37,6 @@ import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** The range a link asked for, as far as the stats go. */
-function askedRange(params: URLSearchParams): [number, number] | null {
-  const from = Number(params.get("from"));
-  const to = Number(params.get("to"));
-  return Number.isInteger(from) && Number.isInteger(to) && from >= 1 && to >= from ? [from, to] : null;
-}
-
 /** The games a person can be counted by on this tab: ones that count people week by week (a lineup, best ball), with results. */
 function lensGames(show: ShowData): GameView[] {
   return (show.play ?? []).filter((g) => g.castWeeks && g.table.some((r) => r.weeks.length > 0));
@@ -59,6 +52,17 @@ export function Cast({ seasonId, show }: { seasonId: string; show: ShowData }) {
 
 // ---------- a competition show ----------
 
+/** Faces or Stats: the last one used on this phone (docs/PLAN-player-stats.md decision 3: Faces first, remembered). */
+const CAST_VIEW = "gys_cast_view";
+type CastView = "faces" | "stats";
+const readView = (): CastView => {
+  try {
+    return localStorage.getItem(CAST_VIEW) === "stats" ? "stats" : "faces";
+  } catch {
+    return "faces";
+  }
+};
+
 function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const params = useSearchParams();
   const couchId = show.couch?.id ?? null;
@@ -66,29 +70,36 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // Getting it ready (getting-ready.tsx): while the cast is coming, its frames instead of "No cast yet".
   const filling = show.readOnly ? null : (show.header?.filling ?? null);
   const fillState = useFill(seasonId, !!filling).data;
-  const [range, setRange] = useState<[number, number] | null>(() => askedRange(params));
-  const ranged = useSeasonStats(seasonId, couchId, range, !!range);
-  const [sort, setSort] = useState<string | null>(params.get("rank"));
-  const [lens, setLens] = useState<string>("show");
+  // Faces · Stats (a link's ?rank= opens Stats sorted by it). Read on the phone; the server's render shows Faces.
+  const stored = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
+  const [chosen, setChosen] = useState<CastView | null>(params.get("rank") ? "stats" : null);
+  const view = chosen ?? stored;
+  const setView = (v: CastView) => {
+    setChosen(v);
+    try {
+      localStorage.setItem(CAST_VIEW, v);
+    } catch {
+      /* storage blocked: it just won't be remembered */
+    }
+  };
+  const [rank, setRank] = useState<string | null>(params.get("rank"));
   const [flagging, setFlagging] = useState<{ episode: number; who: string } | null>(null);
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
-  const games = lensGames(show);
   const later = (fn: () => void) => setTimeout(fn, 230);
   // One drill for every sheet this tab opens (game-sheets.tsx): a castaway, a stat's board, a compare, a person in a game. The
   // drill closes its sheets before either of these runs.
   const drill = useGameDrill(show, {
     onFlag: couchId ? (episode, who) => later(() => setFlagging({ episode, who })) : null,
+    // A stat's board's foot: the Stats side, sorted by it.
     onRank: (key) => {
       startTransition(() => {
-        setLens("show");
-        setRange(null);
-        setSort(key);
+        setView("stats");
+        setRank(key);
       });
-      later(() => document.querySelector("[data-numbers]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      later(() => document.querySelector("[data-cast-view]")?.scrollIntoView({ block: "start", behavior: "smooth" }));
     },
   });
-  const move = (fn: () => void) => startTransition(fn);
   const tap = (c: CastStat) => drill.open({ kind: "cast", name: c.name, lens: null });
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
   const filtered = (people: CastStat[]) => {
@@ -127,51 +138,38 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       </>
     );
   }
-  // The range's numbers once they're back (the last range's until then), else the whole season's.
-  const d = (range && ranged.data) || all;
-  const game = games.find((g) => g.leagueId === lens) ?? null;
-  const pattern = d.patterns[0] ?? null;
 
   return (
     <>
       <RecapsCard seasonId={seasonId} show={show} eps={null} />
       <section data-explorer className="mx-4 mt-4 pb-4">
-        <PropertyChips d={all} chosen={only} onChoose={setOnly} />
-        <FaceWall d={all} people={filtered(all.cast)} onTap={tap} />
-
-        <h2 className="type-caption mt-8 text-[24px] leading-none" data-numbers>
-          The numbers
-        </h2>
-        <LensRow games={games} lens={game ? game.leagueId : "show"} onLens={(k) => move(() => setLens(k))} through={all.through} />
-        {game ? (
-          <div className="mt-1" data-lens-game={game.leagueId}>
-            <p className="mb-1 text-[13px] text-muted-foreground" data-lens-head>
-              Points as <b className="font-semibold text-foreground">{gameName(game)}</b> counts them, and who holds each
-            </p>
-            <GameTable g={game} words={w} onFace={(id, n) => drill.openCast(game, id, n)} />
-          </div>
-        ) : (
+        <TwoWay
+          value={view}
+          label={`Show the ${w.people.toLowerCase()} as`}
+          data="cast-view"
+          onPick={(v) => startTransition(() => setView(v))}
+          options={[
+            { id: "faces", label: "Faces" },
+            { id: "stats", label: "Stats" },
+          ]}
+        />
+        {view === "faces" ? (
           <>
-            <RangeControl
-              key={`${all.through}:${range ?? "all"}`}
-              max={all.through}
-              range={range ? [Math.min(range[0], all.through), Math.min(range[1], all.through)] : [1, all.through]}
-              onChange={(r) => move(() => setRange(r[0] === 1 && r[1] === all.through ? null : r))}
-            />
-            {pattern && (
-              <button
-                type="button"
-                data-pattern={pattern.stat}
-                onClick={() => move(() => setSort(pattern.stat))}
-                className="nd-press mb-2 flex w-full items-center gap-2 rounded-[3px] bg-card px-2.5 py-2.5 text-left text-[13px] leading-snug"
-              >
-                <Zap className="size-4 flex-none text-muted-foreground" aria-hidden />
-                <span className="flex-1">{pattern.text}</span>
-                <ChevronRight className="size-3.5 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
-            <NumbersTable d={d} sort={sort} onSort={(k) => move(() => setSort(k))} onTap={tap} />
+            <MakeupStrip d={all} />
+            <div className="mt-4">
+              <PropertyChips d={all} chosen={only} onChoose={setOnly} />
+            </div>
+            <FaceWall d={all} people={filtered(all.cast)} onTap={tap} />
           </>
+        ) : (
+          <CastStatsTable
+            d={all}
+            rank={rank}
+            onOpen={(name) => {
+              const c = all.cast.find((x) => x.name === name);
+              if (c) tap(c);
+            }}
+          />
         )}
         <ScoringLink seasonId={seasonId} variant="line" />
       </section>
@@ -181,18 +179,94 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   );
 }
 
-/** The episode range, folded to one line ("Episodes 1–5 · Change") until it's asked for: the table is the section's content. */
-function RangeControl({ max, range, onChange }: { max: number; range: [number, number]; onChange: (r: [number, number]) => void }) {
-  const [open, setOpen] = useState(false);
-  if (max < 2) return null;
-  const [a, b] = range;
-  if (open) return <EpisodeSlider max={max} range={range} onChange={onChange} />;
+/**
+ * The cast's makeup in one line (the journey's Faces: "Toka 4 · Savu 4 · Dina 5 · 5 out"): each group's size as a share of one
+ * bar, then who's out; a group's name jumps to it on the wall. Only for a show in groups (or one its main property groups).
+ */
+function MakeupStrip({ d }: { d: SeasonStats }) {
+  const inNow = d.cast.filter((c) => c.out === null);
+  const out = d.cast.filter(goneHome).length;
+  const by = groupingProperty(d);
+  const parts: { name: string; n: number; colour: string | null }[] = d.groups.length
+    ? d.groups.map((g) => ({ name: g.name, n: inNow.filter((c) => c.group === g.name).length, colour: g.colour }))
+    : by
+      ? by.values!.map((v) => ({ name: v, n: inNow.filter((c) => c.props?.[by.key] === v).length, colour: null }))
+      : [];
+  const shown = parts.filter((p) => p.n > 0);
+  if (shown.length < 2 && !out) return null;
+  const jump = (name: string) => document.querySelector(`[data-group="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  // A group with no colour of its own (a property's value) wears a step of the foreground, so neighbours still part.
+  const fill = (p: { colour: string | null }, i: number) => p.colour ?? `color-mix(in oklab, var(--foreground) ${72 - i * 16}%, transparent)`;
   return (
-    <button type="button" data-range-open onClick={() => setOpen(true)} className="mb-2 flex h-11 items-center gap-1.5 text-[14px]">
-      <span className="text-muted-foreground">Episodes</span>
-      <b className="type-num text-[17px]">{a === b ? a : `${a}–${b}`}</b>
-      <span className="font-semibold text-chyron-line underline underline-offset-[3px]">Change</span>
-    </button>
+    <div data-makeup className="mt-3.5">
+      <div aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-[5px]">
+        {shown.map((p, i) => (
+          <i key={p.name} className="block h-full" style={{ flex: p.n, background: fill(p, i) }} />
+        ))}
+        {out > 0 && <i className="block h-full bg-secondary" style={{ flex: out }} />}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13.5px]">
+        {shown.map((p, i) => (
+          <button key={p.name} type="button" data-makeup-group={p.name} onClick={() => jump(p.name)} className="inline-flex min-h-8 items-center gap-1.5 font-semibold">
+            <i aria-hidden className="size-2.5 rounded-[2px]" style={{ background: fill(p, i) }} />
+            {p.name} <b className="font-extrabold">{p.n}</b>
+          </button>
+        ))}
+        {out > 0 && (
+          <button type="button" data-makeup-group="Out" onClick={() => jump("Out")} className="inline-flex min-h-8 items-center gap-1.5 font-semibold text-muted-foreground">
+            <i aria-hidden className="size-2.5 rounded-[2px] bg-secondary" />
+            Out <b className="font-extrabold">{out}</b>
+          </button>
+        )}
+        <span className="ml-auto text-muted-foreground">
+          {inNow.length} of {d.cast.length} in
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The Stats side: the shared table on the show's own chips (src/lib/stats/show.ts), Still in · Everyone, through your mark. */
+function CastStatsTable({ d, rank, onOpen }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void }) {
+  const table = d.table;
+  const start = rank ? table.chips.find((c) => c.cols.some((x) => x.id === rank)) : null;
+  const [chipKey, setChipKey] = useState<string | null>(start?.key ?? null);
+  const [sort, setSort] = useState<TableSort | null>(() => {
+    const c = start?.cols.find((x) => x.id === rank);
+    return c ? firstSort(c, true) : null;
+  });
+  const [scope, setScope] = useState<"in" | "all">("all");
+  const chip = table.chips.find((c) => c.key === chipKey) ?? table.chips[0] ?? null;
+  if (!chip) return <p className="mt-4 text-[14px] text-muted-foreground">Nothing counted yet. {table.through}.</p>;
+  const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(chip.cols[0], true);
+  const rows = scope === "in" ? table.rows.filter((r) => !r.left) : table.rows;
+  return (
+    <div className="mt-3" data-cast-stats>
+      <TableChips
+        chips={table.chips}
+        value={chip.key}
+        label="Part of the show"
+        onPick={(k) => {
+          setChipKey(k);
+          setSort(null);
+        }}
+      />
+      <div className="flex items-center justify-between gap-2 pb-1 pt-2.5">
+        <ScopeSwitch
+          value={scope}
+          onPick={setScope}
+          label="Who"
+          options={[
+            { id: "in", label: "Still in" },
+            { id: "all", label: "Everyone" },
+          ]}
+        />
+        <span className="text-right text-[13px] text-muted-foreground" data-through>
+          {table.through}
+        </span>
+      </div>
+      <StatsTableView table={table} chip={chip} rows={rows} sort={s} onSort={setSort} sport={false} onOpen={(r) => onOpen(r.id)} restLabel={(n) => `Nothing counted · ${n}`} />
+    </div>
   );
 }
 
@@ -386,81 +460,6 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
             </div>
           </div>
         ))}
-    </div>
-  );
-}
-
-// ---------- the numbers: one table, every stat a column ----------
-
-function NumbersTable({ d, sort, onSort, onTap, picking = null }: { d: SeasonStats; sort: string | null; onSort: (k: string) => void; onTap: (c: CastStat) => void; picking?: string | null }) {
-  // Every stat anyone has in the range, the fullest first (how many people have it), so the first view reads.
-  const filled = (k: string) => d.cast.filter((c) => statValue(c, k) > 0).length;
-  const cols = d.stats.filter((s) => s.key !== "points" && filled(s.key) > 0).sort((p, q) => filled(q.key) - filled(p.key));
-  if (!cols.length) return <p className="mt-2 text-[14px] text-muted-foreground">Nothing recorded in these episodes yet.</p>;
-  const by = cols.find((s) => s.key === sort) ?? cols[0];
-  const rows = [...d.cast].sort((p, q) => statValue(q, by.key) - statValue(p, by.key) || Number(goneHome(p)) - Number(goneHome(q)) || p.first.localeCompare(q.first));
-  const sticky = "sticky left-0 z-[1] bg-background shadow-[6px_0_8px_-6px_rgba(0,0,0,.25)] dark:shadow-[6px_0_8px_-6px_rgba(0,0,0,.7)]";
-  return (
-    <div className="relative -mx-4 mt-1">
-    <p className="mb-1 px-4 text-right text-[12px] text-muted-foreground">
-      {cols.length} {cols.length === 1 ? "stat" : "stats"}
-      {cols.length > 3 ? " · scroll for more" : ""}
-    </p>
-    {cols.length > 3 && <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 top-6 z-[2] w-8 bg-gradient-to-l from-background to-transparent" />}
-    <div className="overflow-x-auto [scrollbar-width:thin]" data-numbers-table>
-      <table className="min-w-full border-separate border-spacing-0">
-        <thead>
-          <tr>
-            <th className={`${sticky} w-[132px] min-w-[132px] border-b border-border pb-2 pl-4 align-bottom text-left text-[12px] font-normal text-muted-foreground`}>
-              Ep {d.from === d.to ? d.from : `${d.from}–${d.to}`}
-            </th>
-            {cols.map((s) => {
-              const on = s.key === by.key;
-              return (
-                <th key={s.key} aria-sort={on ? "descending" : "none"} className="w-[78px] min-w-[78px] border-b border-border p-0 align-bottom">
-                  <button type="button" data-sort={s.key} onClick={() => onSort(s.key)} className={`flex w-full flex-col items-center gap-0.5 px-1.5 pb-2 pt-1 text-center text-[11.5px] leading-[1.2] ${on ? "font-bold text-foreground" : "font-normal text-muted-foreground"}`}>
-                    <span className="line-clamp-3">{s.name}</span>
-                    <ChevronDown className={`size-3.5 ${on ? "" : "opacity-0"}`} aria-hidden />
-                  </button>
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((c) => (
-            <Flip key={c.name} id={`row-${c.first}`}>
-              <tr data-cast-row={c.first} onClick={() => onTap(c)} className={`cursor-pointer ${goneHome(c) ? "opacity-55" : ""} ${picking === c.name ? "bg-secondary" : ""}`}>
-                <td className={`${sticky} border-b border-border pl-4`}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTap(c);
-                    }}
-                    className="flex h-12 w-full min-w-0 items-center gap-2 pr-2 text-left"
-                  >
-                    <Face src={c.photo} name={c.first} out={goneHome(c)} className="size-7 flex-none rounded-[3px]" />
-                    <span className="min-w-0">
-                      <b className="block truncate text-[15px] font-semibold leading-tight">{c.first}</b>
-                      {c.position && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{c.position}</small>}
-                    </span>
-                  </button>
-                </td>
-                {cols.map((s) => {
-                  const n = statValue(c, s.key);
-                  return (
-                    <td key={s.key} className={`border-b border-border text-center ${s.key === by.key ? "bg-card" : ""}`}>
-                      {n ? <b className="type-num text-[17px]">{n}</b> : <span className="text-muted-foreground" aria-label="none">·</span>}
-                    </td>
-                  );
-                })}
-              </tr>
-            </Flip>
-          ))}
-        </tbody>
-      </table>
-    </div>
     </div>
   );
 }

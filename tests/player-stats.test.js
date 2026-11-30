@@ -1,0 +1,184 @@
+// Picking by the numbers, Phase 1 (docs/PLAN-player-stats.md): the stats table's sums, sorting and ranks (src/lib/stats/table.ts);
+// ESPN's by-athlete leaders and a player's game log read into a sport's keys (espn.ts readLeaders, readGameLog), trimmed real
+// answers; each library rulebook's short names and chips (rulebook-moments.js shortOf, src/lib/stats/show.ts); and which number
+// leads a pick (src/lib/stats/lead.ts), from the spec and the rulebook, never a show's name. Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("fs");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+const T = jiti("../src/lib/stats/table.ts");
+const L = jiti("../src/lib/stats/lead.ts");
+const S = jiti("../src/lib/stats/show.ts");
+const E = jiti("../src/lib/server/sports/espn.ts");
+const { sportOf } = jiti("../src/lib/sports/index.ts");
+const { chipsFor, sameCol } = jiti("../src/lib/sports/leaders.ts");
+const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
+const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
+
+const row = (id, games, stats, more = {}) => ({ id, name: id, short: id, photo: null, tag: null, sub: null, team: null, games, stats: { ...stats, GP: games }, ...more });
+const TDG = { id: "TD/G", short: "TD/G", label: "Touchdowns a game", of: { RTD: 1, RECTD: 1 }, per: "game", better: "higher", digits: 1, min: 3 };
+
+test("a column adds the keys it names, a game or over other keys, rounded as it shows", () => {
+  const r = row("a", 6, { RTD: 4, RECTD: 2, RYDS: 300, RATT: 70 });
+  assert.equal(T.valueOf(TDG, r), 1);
+  assert.equal(T.valueOf({ id: "YPC", short: "AVG", label: "", of: { RYDS: 1 }, per: { RATT: 1 }, better: "higher", digits: 1 }, r), 4.3);
+  assert.equal(T.valueOf({ id: "x", short: "", label: "", of: { RYDS: 1 }, per: { REC: 1 }, better: "higher", digits: 1 }, r), null, "a rate over nothing can't be said");
+  assert.equal(T.shown(TDG, 1), "1.0");
+  assert.equal(T.shown(TDG, null), "–");
+});
+
+test("sorting: best first, ties share a place, a rate under its minimum and anyone out go to the foot", () => {
+  const rows = [row("lucky", 1, { RTD: 3 }), row("b", 10, { RTD: 3 }), row("a", 6, { RTD: 6 }), row("c", 10, { RTD: 3 }), row("hurt", 8, { RTD: 8 }, { out: "Out" })];
+  const s = T.sortRows(rows, null, TDG);
+  assert.deepEqual(s.map((x) => [x.row.id, x.rank]), [["a", 1], ["b", 2], ["c", 2], ["lucky", null], ["hurt", null]], "counted too little before out");
+  const flip = T.sortRows(rows, null, TDG, { flip: true });
+  assert.equal(flip[0].row.id, "b", "flipped: fewest first, ties by name");
+  const chip = { key: "x", label: "x", cols: [TDG], qualify: { of: { RTD: 1 }, n: 4, words: "" } };
+  assert.deepEqual(T.sortRows(rows, chip, TDG).filter((x) => x.rank).map((x) => x.row.id), ["a"], "the chip's qualifier ranks only those counted enough");
+});
+
+test("a bar is a share of the leader's; fewest-first still gives the best the longest bar", () => {
+  assert.equal(T.barOf(TDG, 0.5, [1, 0.5, 0]), 0.5);
+  const low = { ...TDG, better: "lower" };
+  assert.equal(T.barOf(low, 0, [0, 1, 2]), 1);
+  assert.ok(T.barOf(low, 2, [0, 1, 2]) < 0.1);
+});
+
+test("ESPN's by-athlete pages read into a sport's keys: several asks, each player once, games the most any says", () => {
+  const def = sportOf("football/nfl").leaders.espn;
+  const cats = [
+    { name: "general", names: ["gamesPlayed", "fumblesForced"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns", "rushingFumbles"] },
+    { name: "receiving", names: ["receptions", "receivingYards", "receivingTouchdowns", "receivingFumbles"] },
+    { name: "defensive", names: ["totalTackles", "sacks"] },
+  ];
+  const athlete = (id, team, pos, values) => ({ athlete: { id, displayName: `P ${id}`, shortName: `P. ${id}`, teamId: team, teamShortName: "DEN", position: { abbreviation: pos }, headshot: { href: `https://a.espncdn.com/i/headshots/nfl/players/full/${id}.png` } }, categories: values });
+  const offense = { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes: [athlete("1", "7", "RB", [{ name: "general", values: [6, 0] }, { name: "rushing", values: [71, 302, 6, 1] }, { name: "receiving", values: [20, 150, 0, 1] }])] };
+  const defense = { requestedSeason: { year: 2026 }, categories: cats, athletes: [athlete("1", "7", "RB", [{ name: "general", values: [7, 0] }]), athlete("2", "7", "LB", [{ name: "general", values: [9, 2] }, { name: "defensive", values: [80, 3.5] }])] };
+  const got = E.readLeaders(def, [{ games: "general.gamesPlayed", pages: [offense] }, { games: "general.gamesPlayed", pages: [defense, null] }], "2026-11-30T00:00:00Z");
+  assert.equal(got.season, 2026);
+  assert.equal(got.people.length, 2);
+  const rb = got.people.find((p) => p.id === "1");
+  assert.deepEqual(rb.stats, { RATT: 71, RYDS: 302, RTD: 6, REC: 20, RECYDS: 150, FUM: 2 });
+  assert.equal(rb.games, 7, "the most games any ask says");
+  assert.ok(rb.headshot.includes("w=160"), "headshots sized as everywhere else");
+  assert.deepEqual(got.people.find((p) => p.id === "2").stats, { TCK: 80, SACK: 3.5, FF: 2 });
+});
+
+test("a game log: its categories split its names; a pair is two numbers; a log without categories counts only its own side's names", () => {
+  const nfl = sportOf("football/nfl").leaders.espn;
+  const kicker = {
+    categories: [{ name: "fieldgoals", count: 2 }, { name: "pats", count: 1 }],
+    names: ["fieldGoalsMade-fieldGoalAttempts", "longFieldGoalMade", "extraPointsMade-extraPointAttempts"],
+    events: { 9: { week: 11, atVs: "vs", gameDate: "2026-11-22T18:00:00Z", gameResult: "W", score: "24-17", opponent: { abbreviation: "LV" } } },
+    seasonTypes: [{ displayName: "2026 Regular Season", categories: [{ type: "event", events: [{ eventId: "9", stats: ["2-3", "51", "3-3"] }] }] }],
+  };
+  const k = E.readGameLog(nfl, kicker);
+  assert.deepEqual(k, [{ event: "9", at: "2026-11-22T18:00:00Z", week: 11, opponent: "LV", home: true, result: "W 24-17", stats: { FGM: 2, FGA: 3, XPM: 3, XPA: 3 } }]);
+  const rusher = { categories: [{ name: "rushing", count: 2 }], names: ["rushingYards", "rushingTouchdowns"], events: {}, seasonTypes: [{ displayName: "2026 Regular Season", categories: [{ type: "event", events: [{ eventId: "1", stats: ["-3", "0"] }] }] }] };
+  assert.deepEqual(E.readGameLog(nfl, rusher)[0].stats, { RYDS: -3 }, "a single negative number isn't split as a pair");
+  const mlb = sportOf("baseball/mlb").leaders.espn;
+  const hitter = { names: ["atBats", "runs", "hits", "homeRuns", "strikeouts"], events: {}, seasonTypes: [{ displayName: "2026 Regular Season", categories: [{ type: "event", events: [{ eventId: "5", stats: ["4", "1", "2", "1", "1"] }] }] }] };
+  assert.deepEqual(E.readGameLog(mlb, hitter)[0].stats, { AB: 4, R: 1, H: 2, HR: 1, K: 1 }, "a hitter's hits aren't a pitcher's hits allowed");
+});
+
+test("every sport's leaders: chips with columns, each lead column's keys the sport's own", () => {
+  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb"]) {
+    const sport = sportOf(league);
+    assert.ok(sport.leaders?.chips.length, league);
+    const keys = new Set([...sport.stats.map((s) => s.key), "GP"]);
+    for (const chip of sport.leaders.chips) for (const col of chip.cols) for (const k of [...Object.keys(col.of), ...(col.per && col.per !== "game" ? Object.keys(col.per) : [])]) assert.ok(keys.has(k), `${league} ${chip.key} ${col.id}: ${k}`);
+    for (const key of Object.keys(sport.leaders.espn.fields)) assert.ok(keys.has(key), `${league} field ${key}`);
+  }
+  assert.equal(sportOf("college-football/college-football")?.leaders ?? null, null, "not mapped: no Players numbers rather than wrong ones");
+});
+
+test("a pick's lead column found in a chip keeps the chip's name (R3), else leads the nearest chip", () => {
+  const chips = sportOf("football/nfl").leaders.chips;
+  const found = chipsFor(chips, { ...TDG, id: "x", short: "?" });
+  assert.equal(found.chip, "scoring");
+  assert.equal(found.col, "RTD+RECTD/G");
+  const sacks = { id: "SACK/G", short: "SACK/G", label: "Sacks a game", of: { SACK: 1 }, per: "game", better: "higher", digits: 1 };
+  const near = chipsFor(chips, sacks);
+  assert.equal(near.chip, "defense");
+  assert.equal(near.chips.find((c) => c.key === "defense").cols[0].id, "SACK/G", "put first in the chip that shares its keys");
+  assert.ok(sameCol({ of: { RTD: 1, RECTD: 1 }, per: "game" }, { of: { RECTD: 1, RTD: 1 }, per: "game" }));
+});
+
+const LIBRARY = path.join(__dirname, "..", "src", "lib", "game", "formats", "library");
+const books = () => [
+  ...fs.readdirSync(LIBRARY).filter((f) => f.endsWith(".rulebook.json")).map((f) => [f.replace(".rulebook.json", ""), (() => { const r = JSON.parse(fs.readFileSync(path.join(LIBRARY, f), "utf8")); return r.blocks ?? r; })()]),
+  ...["survivor", "traitors", "challenge"].map((id) => [id, rulebookFor(id).blocks]),
+];
+
+test("every moment of every rulebook has a short name of a few words; a rulebook's own wins and is checked", () => {
+  for (const [name, blocks] of books()) {
+    for (const m of momentsFor(blocks)) {
+      assert.ok(m.short && m.short.length <= 24 && m.short.split(" ").length <= 4, `${name} ${m.id}: "${m.short}"`);
+      assert.ok(!/ (a|an|the|of|to|or|and)$/i.test(m.short), `${name} ${m.id}: "${m.short}" ends on a small word`);
+    }
+  }
+  const survivor = rulebookFor("survivor").blocks;
+  assert.equal(momentsFor(survivor).find((m) => m.id === "tribalCouncilSurvivedVotes").short, "Had votes");
+  const own = { ...survivor, momentNotes: { ...survivor.momentNotes, tribalCouncilSurvivedVotes: { short: "Votes against" } } };
+  assert.equal(momentsFor(own).find((m) => m.id === "tribalCouncilSurvivedVotes").short, "Votes against");
+  const bad = { ...survivor, momentNotes: { tribalCouncilSurvivedVotes: { short: "x".repeat(40) } } };
+  assert.ok(blocksProblems(bad).some((p) => /short name/.test(p.message ?? p)), "a long short name is a problem");
+});
+
+const part = { singular: "episode", plural: "episodes" };
+
+test("what leads a pick comes from the spec and the rulebook: danger for who stays or goes, the moment asked about, the game's points", () => {
+  const blocks = rulebookFor("survivor").blocks;
+  const aliases = rulebookFor("survivor").aliases.events;
+  const ctx = { moments: momentsFor(blocks), keyOf: (id) => aliases[id] ?? id, part };
+  const stays = L.leadOfMove({ get: { by: "pick", each: 1, repeat: "never" }, score: { by: "survive", means: "staysIn", points: 1 }, count: null }, ctx);
+  assert.equal(stays.kind, "table");
+  assert.equal(stays.col.short, "Had votes");
+  assert.equal(stays.col.better, "lower", "a survival pick: fewest times in danger first");
+  assert.deepEqual(Object.keys(stays.col.of), ["survivedVotes"], "counted under the rulebook's alias");
+  const out = L.leadOfQuestion({ answer: "person", settle: { by: "results", take: "out" } }, ctx);
+  assert.equal(out.col.better, "higher", "who goes home: most often in danger first");
+  const immunity = L.leadOfQuestion({ answer: "person", settle: { by: "moment", moment: "immunityChallengeWon", take: "who" } }, ctx);
+  assert.equal(immunity.kind, "table");
+  assert.equal(immunity.col.short, "Won");
+  const happens = L.leadOfQuestion({ answer: "yesNo", settle: { by: "moment", moment: "advantagesPlayed", take: "happened" } }, ctx);
+  assert.equal(happens.kind, "track");
+  assert.equal(L.leadOfQuestion({ answer: "person", settle: { by: "role", role: "traitor", take: "who" } }, ctx).kind, "none", "a secret role: nothing pretends");
+  assert.equal(L.leadOfQuestion({ answer: "calls", settle: { by: "calls" } }, ctx).kind, "none");
+  const lineup = L.leadOfMove({ get: { by: "draft", each: 4, order: "snake", own: "exclusive" }, score: { by: "moments", points: null }, count: { start: 3 } }, { ...ctx, game: "Survivor Draft" });
+  assert.equal(lineup.col.id, "points/part");
+  assert.match(lineup.col.label, /Points an episode · Survivor Draft/);
+});
+
+test("a sport's pick leads on what its game counts, in the chip's own words", () => {
+  const sport = sportOf("football/nfl");
+  const ctx = { moments: null, part: { singular: "game", plural: "games" }, sport: { stats: sport.stats, chips: sport.leaders.chips } };
+  const pool = L.leadOfMove({ get: { by: "draft", each: 1, order: "blind", own: "shared" }, score: { by: "stats", points: { RTD: 1, RECTD: 1 } }, count: { all: true } }, ctx);
+  assert.equal(pool.col.short, "TD/G");
+  assert.equal(pool.col.label, "Touchdowns a game");
+  const most = L.leadOfQuestion({ answer: "person", settle: { by: "stat", stat: "PYDS", take: "most" } }, ctx);
+  assert.equal(most.col.short, "YDS/G", "the Passing chip's own column");
+  const sacks = L.leadOfMove({ get: { by: "draft", each: 1, order: "blind", own: "shared" }, score: { by: "stats", points: { SACK: 1 } }, count: { all: true } }, ctx);
+  assert.equal(sacks.col.label, "Sacks a game");
+  const ou = L.leadOfQuestion({ answer: "overUnder", settle: { by: "stat", stat: "RYDS", take: "value" } }, ctx);
+  assert.equal(ou.kind, "track");
+});
+
+test("a show's chips are its own parts in its own words; a column only where someone has a count", () => {
+  const blocks = rulebookFor("survivor").blocks;
+  const aliases = rulebookFor("survivor").aliases.events;
+  const chips = S.showChips(blocks, (id) => aliases[id] ?? id, (k) => ["survivedVotes", "zeroVotesSafe", "votedWithMajority", "individualImmunity", "idolFound"].includes(k));
+  const tribal = chips.find((c) => c.label === "Tribal Council");
+  assert.ok(tribal);
+  assert.equal(tribal.cols[0].short, "Had votes", "the danger moment leads its chip");
+  assert.equal(tribal.cols[0].better, "lower");
+  assert.ok(!chips.some((c) => c.label === "Reward challenge"), "a chip nobody has a count in isn't shown");
+  for (const [name, b] of books()) {
+    const all = S.showChips(b, (id) => id, () => true);
+    for (const c of all) assert.ok(c.label && c.cols.length, `${name} ${c.key}`);
+    if (b.kind === "talk") assert.ok(!all.some((c) => c.key === "waysOut"), `${name}: a talk show has no ways out`);
+  }
+});

@@ -3,7 +3,8 @@ import { readOdds, type EspnOdds } from "@/lib/sports/matchup";
 import { FieldSport, LiveEvent, TeamSport, feedOf, idOf, sportOf, storedCard, storedField, storedGame, str, type BoutAnswer, type BoutSport, type EspnSummary, type EventFeed, type FieldAnswer, type Play, type StoredCard, type StoredField } from "@/lib/sports";
 import type { CalendarStage, CalendarWeek, LeagueCalendar } from "@/lib/sports/slate";
 import type { StandingEntry, StandingGroup, Standings, StatKey } from "@/lib/sports/standings";
-import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, type Called, type Competitor, type EventState, type Found, type Injury, type League, type Person, type RosterPlayer, type SeasonLine, type SeasonStage, type SportsEvent, type SportsProvider, type StatTable, type Team } from "./types";
+import type { LeaderField, SportLeaders } from "@/lib/sports/leaders";
+import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, type Called, type Competitor, type EventState, type Found, type Injury, type League, type LeagueLeaders, type LeaderPerson, type LoggedLine, type Person, type RosterPlayer, type SeasonLine, type SeasonStage, type SportsEvent, type SportsProvider, type StatTable, type Team } from "./types";
 
 // ESPN (docs/PLAN-sports-data.md, docs/HOSTING.md): free, no key, but unofficial and undocumented, with no stated rate limit or
 // terms, so it's asked little (every call is cached: cache.ts) and credited in Credits. Three hosts:
@@ -454,6 +455,171 @@ export function readSeasonStats(raw: { categories?: { name?: string; displayName
   return out.length ? out : null;
 }
 
+/* A league's leaders (docs/PLAN-player-stats.md 1.1): ESPN's by-athlete statistics, every player's season in every category. */
+interface RawLeaderPage {
+  requestedSeason?: { year?: number; displayName?: string };
+  categories?: { name?: string; names?: string[] }[];
+  athletes?: {
+    athlete?: { id?: string | number; displayName?: string; shortName?: string; teamId?: string | number; teamShortName?: string; position?: { abbreviation?: string }; headshot?: { href?: string } };
+    categories?: { name?: string; values?: (number | string | null)[] }[];
+  }[];
+}
+
+/** Innings as ESPN writes them (180.1 is 180 and a third) to outs. */
+const outsOf = (ip: number) => Math.trunc(ip) * 3 + Math.round((ip - Math.trunc(ip)) * 10);
+
+/** One number from a "category.name" lookup, several added, or innings as outs; null when the source has none of them. */
+function fieldValue(f: LeaderField, look: (path: string) => number | null): number | null {
+  if (typeof f === "string") return look(f);
+  if (Array.isArray(f)) {
+    let v: number | null = null;
+    for (const p of f) {
+      const x = look(p);
+      if (x !== null) v = (v ?? 0) + x;
+    }
+    return v;
+  }
+  const ip = look(f.from);
+  return ip === null ? null : outsOf(ip);
+}
+
+const numOf = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === "" || v === "-") return null;
+  const n = Number(String(v).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * ESPN's by-athlete pages (one ask's, or several asks' for a sport asked by category: the NFL's offense, defense and special teams)
+ * read into the sport's keys, each player once (the first ask they're in names them; games played the most any ask says). Only
+ * nonzero numbers are kept: the NFL's ~1,800 players come to ~200 KB, from ~25 MB raw.
+ */
+export function readLeaders(def: SportLeaders["espn"], answers: { games: string; pages: (RawLeaderPage | null)[] }[], at = new Date().toISOString()): LeagueLeaders | null {
+  const people = new Map<string, LeaderPerson>();
+  let season: { year?: number; displayName?: string } | undefined;
+  for (const ask of answers) {
+    for (const page of ask.pages) {
+      if (!page) continue;
+      season ??= page.requestedSeason;
+      const names = new Map((page.categories ?? []).map((c) => [str(c.name) ?? "", (c.names ?? []).map(String)]));
+      for (const x of page.athletes ?? []) {
+        const a = x.athlete;
+        const id = a?.id != null ? String(a.id) : null;
+        if (!a || !id) continue;
+        const values = new Map((x.categories ?? []).map((c) => [str(c.name) ?? "", c.values ?? []]));
+        const look = (path: string) => {
+          const [cat, name] = path.split(".");
+          const i = names.get(cat)?.indexOf(name) ?? -1;
+          return i >= 0 ? numOf(values.get(cat)?.[i]) : null;
+        };
+        const stats: Record<string, number> = {};
+        for (const [key, f] of Object.entries(def.fields)) {
+          const v = fieldValue(f, look);
+          if (v) stats[key] = Math.round(v * 100) / 100;
+        }
+        const games = look(ask.games) ?? 0;
+        const had = people.get(id);
+        if (had) {
+          had.games = Math.max(had.games, games);
+          for (const [k, v] of Object.entries(stats)) had.stats[k] ??= v;
+          continue;
+        }
+        people.set(id, {
+          id,
+          name: str(a.displayName) ?? id,
+          short: str(a.shortName) ?? str(a.displayName) ?? id,
+          team: a.teamId != null ? String(a.teamId) : null,
+          abbr: str(a.teamShortName),
+          position: str(a.position?.abbreviation),
+          headshot: sizedHeadshot(str(a.headshot?.href)),
+          games,
+          stats,
+        });
+      }
+    }
+  }
+  if (!people.size || !Number.isInteger(season?.year)) return null;
+  return { season: season!.year!, label: str(season?.displayName) ?? String(season!.year), people: [...people.values()], at };
+}
+
+interface RawGameLog {
+  categories?: { name?: string; count?: number }[];
+  names?: string[];
+  events?: Record<string, { id?: string; week?: number; atVs?: string; gameDate?: string; score?: string; gameResult?: string; opponent?: { abbreviation?: string } }>;
+  seasonTypes?: { displayName?: string; categories?: { type?: string; events?: { eventId?: string; stats?: (string | number)[] }[] }[] }[];
+}
+
+/**
+ * A player's game log (site.web …/athletes/{id}/gamelog) read into the sport's keys: its regular season's games, oldest first.
+ * Its names are found as `gameLog` says, else by the by-athlete "category.name" (the log's categories split its names by count),
+ * else by name alone in a log without categories; a pair ("2-3" under "fieldGoalsMade-fieldGoalAttempts") is two numbers.
+ */
+export function readGameLog(def: SportLeaders["espn"], raw: RawGameLog | null): LoggedLine[] | null {
+  if (!raw?.names?.length) return null;
+  // Each column's category, from the categories' counts in order.
+  const catOf: string[] = [];
+  for (const c of raw.categories ?? []) for (let i = 0; i < (c.count ?? 0); i++) catOf.push(str(c.name) ?? "");
+  const columns = raw.names.map((n, i) => ({ names: String(n).split("-"), cat: catOf[i] ?? null }));
+  // A log without categories (the NBA's, the MLB's) names its numbers bare, and a hitter's "hits" isn't a pitcher's: a category of
+  // the fields counts only when the log has a name only that category uses ("atBats", "innings"; the NBA's three all do).
+  const inLog = new Set(columns.flatMap((c) => c.names));
+  const catsOfName = new Map<string, Set<string>>();
+  for (const f of Object.values(def.fields)) {
+    for (const p of typeof f === "string" ? [f] : Array.isArray(f) ? f : [f.from]) {
+      const [cat, name] = p.split(".");
+      if (!catsOfName.has(name)) catsOfName.set(name, new Set());
+      catsOfName.get(name)!.add(cat);
+    }
+  }
+  const active = new Set([...catsOfName].filter(([name, cats]) => cats.size === 1 && inLog.has(name)).map(([, cats]) => [...cats][0]));
+  const regular = (raw.seasonTypes ?? []).find((s) => /regular/i.test(s.displayName ?? "")) ?? null;
+  if (!regular) return null;
+  const out: LoggedLine[] = [];
+  for (const c of regular.categories ?? []) {
+    if (c.type && c.type !== "event") continue;
+    for (const e of c.events ?? []) {
+      const id = e.eventId ? String(e.eventId) : null;
+      if (!id) continue;
+      const found = new Map<string, number>();
+      const bare = new Map<string, number>();
+      columns.forEach((col, i) => {
+        // Only a pair's value is split ("2-3"): a single number can be negative ("-3" yards).
+        const parts = col.names.length > 1 ? String(e.stats?.[i] ?? "").split("-") : [e.stats?.[i]];
+        col.names.forEach((n, j) => {
+          const v = numOf(parts[j]);
+          if (v === null) return;
+          if (col.cat) found.set(`${col.cat}.${n}`, v);
+          bare.set(n, v);
+        });
+      });
+      const look = (path: string) => {
+        if (raw.categories?.length) return found.get(path) ?? null;
+        const [cat, name] = path.split(".");
+        return active.has(cat) ? (bare.get(name) ?? null) : null;
+      };
+      const stats: Record<string, number> = {};
+      for (const [key, f] of Object.entries(def.fields)) {
+        const own = def.gameLog?.[key];
+        const v = own ? (found.get(own) ?? bare.get(own) ?? null) : fieldValue(f, look);
+        if (v) stats[key] = v;
+      }
+      const ev = raw.events?.[id];
+      const score = str(ev?.score);
+      out.push({
+        event: id,
+        at: str(ev?.gameDate),
+        week: typeof ev?.week === "number" ? ev.week : null,
+        opponent: str(ev?.opponent?.abbreviation),
+        home: ev?.atVs === "vs" ? true : ev?.atVs === "@" ? false : null,
+        result: ev?.gameResult ? `${ev.gameResult}${score ? ` ${score}` : ""}` : null,
+        stats,
+      });
+    }
+  }
+  out.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""));
+  return out;
+}
+
 /* A league's standings (the Standings tab): ESPN's `apis/v2` table, groups nested as the league nests them. */
 interface RawStat {
   name?: string;
@@ -715,6 +881,26 @@ export function espn(base?: string): SportsProvider {
     },
     async seasonStats(league, athlete, season) {
       return readSeasonStats(await get(`${web}/apis/common/v3/sports/${path(league)}/athletes/${encodeURIComponent(athlete)}/stats?season=${season}`), season);
+    },
+    // ~25 MB raw for the NFL's three asks (~1 MB gzipped on the wire), read into ~200 KB; asked hours apart at most (cache.ts).
+    async leaders(league) {
+      const def = sportOf(league)?.leaders?.espn;
+      if (!def) return null;
+      const answers = await Promise.all(
+        def.asks.map(async (ask) => {
+          const url = (page: number) => `${web}/apis/common/v3/sports/${path(league)}/statistics/byathlete?${ask.category ? `category=${encodeURIComponent(ask.category)}&` : ""}seasontype=2&isqualified=false&limit=1000&page=${page}`;
+          const first = await get<RawLeaderPage & { pagination?: { pages?: number } }>(url(1));
+          const more = Math.min(Math.max((first?.pagination?.pages ?? 1) - 1, 0), 2);
+          const rest = await Promise.all(Array.from({ length: more }, (_, i) => get<RawLeaderPage>(url(i + 2))));
+          return { games: ask.games, pages: [first, ...rest] };
+        })
+      );
+      return readLeaders(def, answers);
+    },
+    async gameLog(league, athlete) {
+      const def = sportOf(league)?.leaders?.espn;
+      if (!def) return null;
+      return readGameLog(def, await get(`${web}/apis/common/v3/sports/${path(league)}/athletes/${encodeURIComponent(athlete)}/gamelog`));
     },
   };
 }

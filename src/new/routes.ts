@@ -48,7 +48,9 @@ export function isShowTab(v: string): v is ShowTab {
 
 /** A league's page's tabs, in order (docs/PLAN-sports-couch.md B1: This week, Scores, Games, Standings, Chat). /league/<sport>/<code>/<tab>, the league as its provider names it ("football/nfl"). */
 // A league as a show (docs/PLAN-sport-show.md slice 3): Scores and Standings folded into Schedule and This week.
-export const LEAGUE_TABS = ["week", "schedule", "games", "chat"] as const;
+// Players (docs/PLAN-player-stats.md Phase 3): the league's players by the numbers, for a sport with leaders (league-page.tsx hides it
+// for one without).
+export const LEAGUE_TABS = ["week", "schedule", "games", "players", "chat"] as const;
 export type LeagueTab = (typeof LEAGUE_TABS)[number];
 
 export function isLeagueTab(v: string): v is LeagueTab {

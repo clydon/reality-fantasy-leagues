@@ -20,6 +20,9 @@ import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./type
 //   a game's box score   for good once it's final; 3 minutes while it's being played; an hour before it starts
 //   a game's counts      a day once it's final (L3 part 1: finals.ts saves them with the game, for good); else an hour
 //   a season line        a day
+//   a league's leaders   3 hours (every player's season in the sport's keys: the NFL's ~200 KB, from ~25 MB raw over three asks);
+//                        the answer before it kept a week as leaders-before (docs/PLAN-player-stats.md: a hidden game's numbers)
+//   a player's game log  3 hours (a few KB)
 // When the provider doesn't answer (SportsUnavailable), an answer past its time is served instead (stale beats nothing); with
 // none, the caller sees the error. A broken cache (the table missing, the database slow) never breaks a call: it just asks.
 // Rows past their time for a week are pruned by the daily listings job (pruneSportsCache).
@@ -126,7 +129,45 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     // them a day.
     game: (league, event, go) => cached(key("game", league, event), () => p.game(league, event), (g) => (g?.final ? DAY : HOUR), { ...at(), fresh: go?.fresh }),
     seasonStats: (league, athlete, season) => cached(key("season", league, athlete, season), () => p.seasonStats(league, athlete, season), () => DAY, at()),
+    // docs/PLAN-player-stats.md 1.1: a league's leaders, 3 hours (~200 KB for the NFL); before asking again the answer it replaces
+    // is kept as `leaders-before` (a week), so someone hiding a game that's started since still has the numbers from before it.
+    ...(p.leaders
+      ? {
+          leaders: (league: string) => {
+            const o = at();
+            return cached(key("leaders", league), async () => {
+              await keepBefore(key("leaders", league), key("leaders-before", league), o.db);
+              return (await p.leaders!(league)) ?? null;
+            }, (l) => (l ? 3 * HOUR : HOUR), o);
+          },
+        }
+      : {}),
+    // 1.2: a player's game log, 3 hours (a few KB).
+    ...(p.gameLog ? { gameLog: (league: string, athlete: string) => cached(key("gamelog", league, athlete), async () => (await p.gameLog!(league, athlete)) ?? null, () => 3 * HOUR, at()) } : {}),
   };
+}
+
+/** The answer `from` holds now, copied to `to` before `from` is asked again (kept a week, then pruned). */
+async function keepBefore(from: string, to: string, db: Queryable = pool): Promise<void> {
+  try {
+    await db.query(
+      `INSERT INTO sports_cache (key, value, fetched_at, expires_at) SELECT $2, value, fetched_at, now() + interval '7 days' FROM sports_cache WHERE key = $1 AND value IS NOT NULL AND value <> 'null'::jsonb
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, fetched_at = EXCLUDED.fetched_at, expires_at = EXCLUDED.expires_at`,
+      [from, to]
+    );
+  } catch (e) {
+    console.error("[sports] cache keep:", (e as Error).message);
+  }
+}
+
+/** A league's leaders as they were before the latest ask (cache.ts keepBefore), or null. */
+export async function leadersBefore<T>(providerId: string, league: string, o: { prefix?: string; db?: Queryable } = {}): Promise<T | null> {
+  try {
+    const { rows } = await (o.db ?? pool).query("SELECT value FROM sports_cache WHERE key = $1", [`${o.prefix ?? ""}${providerId}:leaders-before:${league}`]);
+    return (rows[0]?.value as T | undefined) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Rows a week past their time (the daily listings job). */

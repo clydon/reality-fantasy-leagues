@@ -197,6 +197,49 @@ export interface SeasonLine {
   team: string | null;
 }
 
+/** One person's regular season in a league (the leaders read, docs/PLAN-player-stats.md 1.1), in the sport's own stat keys. */
+export interface LeaderPerson {
+  /** The provider's athlete id. */
+  id: string;
+  name: string;
+  /** "J. Coleman". */
+  short: string;
+  /** Their team's provider id and abbreviation ("7", "DEN"). */
+  team: string | null;
+  abbr: string | null;
+  position: string | null;
+  headshot: string | null;
+  /** Games played. */
+  games: number;
+  /** Their season totals by the sport's keys (nonzero only). */
+  stats: Record<string, number>;
+}
+
+/** A league's regular season, every player's line (compact: a few hundred KB for the NFL's ~1,800). */
+export interface LeagueLeaders {
+  /** The provider's year for the season (2026; the NBA's 2026-27 is 2027) and its name for it. */
+  season: number;
+  label: string;
+  people: LeaderPerson[];
+  /** When the provider was asked (ISO): a viewer hiding a game later than this is told nothing of it (leaders.ts). */
+  at: string;
+}
+
+/** One game of a player's log (the person's page: form first), in the sport's own stat keys. */
+export interface LoggedLine {
+  /** The provider's event id. */
+  event: string;
+  at: string | null;
+  /** The league's week, when it plays by weeks. */
+  week: number | null;
+  /** Their opponent's abbreviation, and whether they were home. */
+  opponent: string | null;
+  home: boolean | null;
+  /** "W", "L", "T", with the score ("24-17"), when final. */
+  result: string | null;
+  stats: Record<string, number>;
+}
+
 /**
  * What every provider answers. A league or event the provider doesn't have is null (or empty), never an error; an error
  * (SportsUnavailable) means the provider itself didn't answer: down, slow, or asking us to slow down.
@@ -248,6 +291,14 @@ export interface SportsProvider {
    * holds the very games a show of the playoffs is showing.
    */
   seasonStats(league: string, athlete: string, season: number): Promise<SeasonLine[] | null>;
+  /**
+   * Every player's regular season in a league now (docs/PLAN-player-stats.md 1.1: the Players tab, a pick's Stats side), in the
+   * sport's keys (its leaders' field map, src/lib/sports/leaders.ts), or null for a league whose sport has no leaders. Read when a
+   * screen opens, cached hours (cache.ts), never polled. A provider without league-wide numbers leaves it out.
+   */
+  leaders?(league: string): Promise<LeagueLeaders | null>;
+  /** A player's games this regular season (1.2: the person's page, form first), oldest first, in the sport's keys; null for none. */
+  gameLog?(league: string, athlete: string): Promise<LoggedLine[] | null>;
 }
 
 /** The provider didn't answer (down, slow, or 429): the caller tries again later, and the cache serves what it last had. */

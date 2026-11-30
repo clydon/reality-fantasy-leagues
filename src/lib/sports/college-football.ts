@@ -1,4 +1,5 @@
 import { Football, FOOTBALL_STATS, BOX_TABLES, TEAM_TOTALS, SUMMARY, bandOf, defenseId, drivePlays, gainOf, letters, playNames, plain, readDrives, sidesOf, SUFFIX, type DriveContext, type SummaryContext } from "./football";
+import type { SportLeaders } from "./leaders";
 import { count, headerTeams, idOf, num, rosterOf, str, type EspnPlay, type EspnSummary, type Play, type StatDef, type Stats } from "./sport";
 
 // College football (ESPN's "football/college-football": the FBS and the FCS): Football's vocabulary and box reader, with its
@@ -138,6 +139,8 @@ export class CollegeFootball extends Football {
   readonly stats = STATS;
   readonly leagues: string[] = ["college-football"];
   readonly runtime: number = 210;
+  // College's by-athlete numbers aren't mapped yet (hundreds of teams): no leaders.
+  readonly leaders: SportLeaders | null = null;
   protected readonly boxTables = BOX;
   protected readonly teamTotals = TEAM;
 

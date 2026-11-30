@@ -1,0 +1,335 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronUp } from "lucide-react";
+import { barOf, shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
+import { teamInk } from "@/lib/sports/team-badge";
+import { Face } from "../show/parts";
+
+// The stats table (docs/PLAN-player-stats.md Phase 2; the journey's "One table part"; the mock's .chips, .scope, .thead, .trow):
+// one part for a sport's league and a show's cast, in the league's Players tab, the show's Cast tab (Faces · Stats) and every pick's
+// Stats side. It draws what the server says (src/lib/stats/table.ts): the chips, a scope the caller owns, one line saying what's
+// counted, and the rows sorted on one column (a header tap sorts; again flips; a long press says the column's full name). A row:
+// rank, face and name (opening the person), the sorted number big with a bar against the leader, its neighbours small, and a ring
+// when the row can answer a pick (a ring picks; the name opens: a tap to learn never picks). More than three columns scroll sideways
+// under the name, which stays. Rows that aren't ranked (counted too little, out) wait under a fold.
+
+export interface TableSort {
+  col: string;
+  flip: boolean;
+}
+
+export interface TablePick {
+  /** Why a row can't answer the pick (out, used, not in this game), or null when it can. */
+  why: (row: TableRow) => string | null;
+  picked: (row: TableRow) => boolean;
+  onToggle: (row: TableRow) => void;
+}
+
+/**
+ * A column's first sort: at a pick, the server's way (a survival pick's "Had votes" fewest first); browsing (the Players tab, the
+ * Cast tab), a count most first whichever way is better for the person, so the season reads as it happened; a rate (an ERA, a
+ * completion rate) its own way, best first.
+ */
+export function firstSort(col: TableCol, browse: boolean): TableSort {
+  return { col: col.id, flip: browse && col.better === "lower" && !col.per };
+}
+
+/** The ranked rows shown before "Show more". */
+const PAGE = 50;
+/** A long press on a column's head says its full name. */
+const PRESS_MS = 450;
+
+/** A row's tag: a team's abbreviation on its colour, or a group's colour square and name. */
+export function RowTag({ row, sport }: { row: TableRow; sport: boolean }) {
+  const t = row.tag;
+  if (!t) return null;
+  if (sport) {
+    const hex = t.colour?.replace(/^#/, "") ?? null;
+    return (
+      <span aria-hidden className="type-caption inline-grid h-[15px] min-w-[24px] flex-none place-items-center rounded-[2px] px-[3px] text-[9.5px] tracking-[0.02em]" style={{ background: t.colour ?? "var(--secondary)", color: hex ? teamInk(hex) : undefined }}>
+        {t.label}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: t.colour ?? "var(--muted-foreground)" }} />
+      <span className="truncate">{t.label}</span>
+    </span>
+  );
+}
+
+/** Pick · Stats, and the Cast tab's Faces · Stats: two halves, the chosen one bone (the mock's .seg). */
+export function TwoWay<T extends string>({ value, options, onPick, label, data }: { value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void; label: string; data: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} {...{ [`data-${data}`]: value }} className="grid h-10 grid-cols-2 gap-[3px] rounded-[8px] bg-panel-menu p-[3px]">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          data-two-way={o.id}
+          onClick={() => value !== o.id && onPick(o.id)}
+          className={`nd-press flex min-w-0 items-center justify-center gap-1.5 truncate rounded-[6px] px-2 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${value === o.id ? "bg-foreground text-background" : "text-muted-foreground"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The chips (a sport's categories, a show's parts), sideways when they don't fit. */
+export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]; value: string; onPick: (key: string) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {chips.map((c) => (
+        <button
+          key={c.key}
+          type="button"
+          aria-pressed={c.key === value}
+          data-table-chip={c.key}
+          onClick={() => c.key !== value && onPick(c.key)}
+          className={`nd-press h-9 flex-none rounded-full px-3.5 text-[14px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A scope's choices, small (This game · Whole NFL; Still in · Everyone; the mock's .scope). */
+export function ScopeSwitch<T extends string>({ value, options, onPick, label }: { value: T; options: { id: T; label: string }[]; onPick: (v: T) => void; label: string }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          data-table-scope={o.id}
+          onClick={() => value !== o.id && onPick(o.id)}
+          className={`nd-press h-8 rounded-[4px] px-2.5 text-[13px] font-semibold transition-colors ${value === o.id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The table: `rows` already scoped by the caller (this game's teams, who's still in), sorted here on `sort` within `chip`.
+ * `ground`: the surface it sits on (the sticky name column wears it): bg-background on a page, bg-card in a sheet.
+ */
+export function StatsTableView({
+  table,
+  chip,
+  rows,
+  sort,
+  onSort,
+  onOpen,
+  pick,
+  sport,
+  ground = "bg-background",
+  restLabel,
+  restOpen = false,
+  data = "stats-table",
+}: {
+  table: StatsTable;
+  chip: TableChip;
+  rows: TableRow[];
+  sort: TableSort;
+  onSort: (s: TableSort) => void;
+  onOpen: (row: TableRow) => void;
+  pick?: TablePick | null;
+  sport: boolean;
+  ground?: string;
+  restLabel?: (n: number) => string;
+  /** The fold open whatever was chosen (a search shows every match). */
+  restOpen?: boolean;
+  data?: string;
+}) {
+  const col = chip.cols.find((c) => c.id === sort.col) ?? chip.cols[0];
+  const then = chip.cols.find((c) => c.id !== col.id) ?? null;
+  const sorted = useMemo(() => sortRows(rows, chip, col, { flip: sort.flip, then }), [rows, chip, col, sort.flip, then]);
+  const ranked = sorted.filter((x) => x.rank !== null);
+  const rest = sorted.filter((x) => x.rank === null);
+  // How many ranked rows show: a new chip or sort starts at the first page again.
+  const view = `${chip.key}|${col.id}|${sort.flip}`;
+  const [paged, setPaged] = useState({ view, n: PAGE });
+  const more = paged.view === view ? paged.n : PAGE;
+  const setMore = (f: (n: number) => number) => setPaged({ view, n: f(more) });
+  const [folded, setOpen] = useState(false);
+  const open = folded || restOpen;
+  const [explain, setExplain] = useState<TableCol | null>(null);
+  useEffect(() => {
+    if (!explain) return;
+    const t = setTimeout(() => setExplain(null), 3500);
+    return () => clearTimeout(t);
+  }, [explain]);
+  const values = ranked.map((x) => x.value);
+  const leader = ranked[0]?.value ?? null;
+  const cols = chip.cols;
+  const wide = cols.length > 3;
+  const lower = (col.better === "lower") !== sort.flip;
+  const show = (xs: typeof sorted) =>
+    xs.map((x) => (
+      <Row key={x.row.id} x={x} cols={cols} col={col} bar={x.rank !== null ? barOf(sort.flip ? { ...col, better: col.better === "higher" ? "lower" : "higher" } : col, x.value, values) : 0} leader={x.rank === 1 && leader !== null} pick={pick ?? null} onOpen={onOpen} sport={sport} ground={ground} lowFirst={lower} />
+    ));
+  return (
+    <div data-stats={data} data-chip={chip.key} data-sort={col.id} className="relative -mx-4">
+      {explain && (
+        <p role="status" data-col-explain className="mx-4 mb-1.5 rounded-[6px] bg-secondary px-3 py-2 text-[13px]">
+          <b className="font-bold">{explain.short}</b> · {explain.label}
+        </p>
+      )}
+      <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="min-w-full" style={{ width: wide ? "max-content" : undefined }}>
+          <div role="row" className="flex h-11 items-stretch border-b border-border text-[11.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
+            <div className={`sticky left-0 z-[2] flex min-w-[148px] flex-1 items-center gap-1.5 pl-3 ${ground}`}>
+              <span className="w-[22px] text-right">#</span>
+              <span className="pl-[40px]">{table.word}</span>
+            </div>
+            {cols.map((c, i) => {
+              const on = c.id === col.id;
+              return (
+                <HeadButton
+                  key={c.id}
+                  col={c}
+                  on={on}
+                  lower={on ? lower : c.better === "lower"}
+                  first={i === 0}
+                  onSort={() => onSort(on ? { col: c.id, flip: !sort.flip } : firstSort(c, !pick))}
+                  onExplain={() => setExplain(c)}
+                />
+              );
+            })}
+            {pick && <div className={`sticky right-0 z-[2] flex w-12 flex-none items-center justify-center ${ground}`}>Pick</div>}
+          </div>
+          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-[14px] text-muted-foreground">Nobody to show here yet.</p>}
+          {show(ranked.slice(0, more))}
+          {ranked.length > more && (
+            <button type="button" data-show-more onClick={() => setMore((n) => n + PAGE)} className="nd-press flex min-h-12 w-full items-center justify-center border-b border-border text-[14px] font-semibold text-muted-foreground">
+              Show {Math.min(PAGE, ranked.length - more)} more
+            </button>
+          )}
+          {rest.length > 0 && (
+            <>
+              <button
+                type="button"
+                data-table-rest
+                aria-expanded={open}
+                onClick={() => setOpen((v) => !v)}
+                className="nd-press sticky left-0 flex min-h-12 w-full items-center justify-between border-b border-border px-4 text-[14px] font-semibold text-muted-foreground"
+                style={{ maxWidth: "100vw" }}
+              >
+                <span>{restLabel ? restLabel(rest.length) : `Not ranked · ${rest.length}`}</span>
+                <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+              </button>
+              {open && show(rest)}
+            </>
+          )}
+        </div>
+      </div>
+      {wide && <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 top-0 z-[3] w-6 bg-gradient-to-l from-[color-mix(in_oklab,var(--background)_80%,transparent)] to-transparent" />}
+    </div>
+  );
+}
+
+function HeadButton({ col, on, lower, first, onSort, onExplain }: { col: TableCol; on: boolean; lower: boolean; first: boolean; onSort: () => void; onExplain: () => void }) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pressed = useRef(false);
+  const Arrow = lower ? ChevronUp : ChevronDown;
+  return (
+    <button
+      type="button"
+      role="columnheader"
+      aria-sort={on ? (lower ? "ascending" : "descending") : "none"}
+      aria-label={`Sort by ${col.label.toLowerCase()}${on ? `, sorted ${lower ? "fewest" : "most"} first` : ""}`}
+      data-sort-col={col.id}
+      onPointerDown={() => {
+        pressed.current = false;
+        timer.current = setTimeout(() => {
+          pressed.current = true;
+          onExplain();
+        }, PRESS_MS);
+      }}
+      onPointerUp={() => timer.current && clearTimeout(timer.current)}
+      onPointerLeave={() => timer.current && clearTimeout(timer.current)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onExplain();
+      }}
+      onClick={() => {
+        if (pressed.current) return;
+        onSort();
+      }}
+      className={`flex flex-none items-center justify-end gap-0.5 pr-1.5 text-right text-[11px] uppercase leading-[1.1] tracking-[0.03em] ${first ? "w-[70px]" : "w-[56px]"} ${on ? "text-foreground" : ""}`}
+    >
+      <span className="line-clamp-2 [overflow-wrap:normal] [word-break:normal]">{col.short}</span>
+      {on && <Arrow className="size-3 flex-none stroke-[3]" aria-hidden />}
+    </button>
+  );
+}
+
+function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst }: { x: { row: TableRow; value: number | null; rank: number | null }; cols: TableCol[]; col: TableCol; bar: number; leader: boolean; pick: TablePick | null; onOpen: (row: TableRow) => void; sport: boolean; ground: string; lowFirst: boolean }) {
+  const r = x.row;
+  const why = pick?.why(r) ?? null;
+  const picked = pick?.picked(r) ?? false;
+  const dim = !!r.out || (!!pick && !!why);
+  const say = `${r.name}${r.sub ? `, ${r.sub}` : ""}, ${shown(col, x.value)} ${col.label.toLowerCase()}${x.rank ? `, ${ordinal(x.rank)}` : ""}`;
+  return (
+    <div role="row" data-row={r.id} data-picked={picked ? "" : undefined} className={`relative flex min-h-14 items-stretch border-b border-border ${dim ? "opacity-55" : ""}`}>
+      <div className={`sticky left-0 z-[1] flex min-w-[148px] flex-1 items-center ${ground}`}>
+        <button type="button" data-open-row={r.id} aria-label={`${say}. Open`} onClick={() => onOpen(r)} className="nd-press flex h-full min-h-14 w-full min-w-0 items-center gap-1.5 pl-3 pr-1.5 text-left">
+          <span className="w-[22px] flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
+          <Face src={r.photo} name={r.short} out={!!r.left} className="size-[34px] flex-none rounded-[5px] bg-secondary" />
+          <span className="min-w-0 pl-0.5">
+            <b className="line-clamp-2 text-[15px] font-bold leading-[1.15]">{r.short}</b>
+            <small className="mt-px flex min-w-0 items-center gap-[5px] whitespace-nowrap text-[12px] text-muted-foreground">
+              <RowTag row={r} sport={sport} />
+              {r.sub && <span className="truncate">{r.sub}</span>}
+              {(r.out || r.left) && <span className="truncate">{r.sub || r.tag ? "· " : ""}{r.out ?? r.left}</span>}
+            </small>
+          </span>
+        </button>
+        {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[74px] block rounded-[2px] ${leader || picked ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 74px) * ${Math.min(1, bar).toFixed(3)})` }} />}
+      </div>
+      {cols.map((c, i) => {
+        const v = c.id === col.id ? x.value : valueOf(c, r);
+        const zero = v === 0 || v === null;
+        return (
+          <div key={c.id} role="cell" className={`flex flex-none items-center justify-end pr-1.5 ${i === 0 ? "w-[70px]" : "w-[56px]"}`}>
+            {c.id === col.id ? (
+              <b className={`type-num text-[22px] ${zero ? "text-muted-foreground" : ""}`}>{shown(c, v)}</b>
+            ) : zero ? (
+              <span aria-label="none" className="text-[15px] text-edge">·</span>
+            ) : (
+              <span className="text-[15px] font-semibold tabular-nums text-muted-foreground">{shown(c, v)}</span>
+            )}
+          </div>
+        );
+      })}
+      {pick && (
+        <div className={`sticky right-0 z-[1] flex w-12 flex-none items-center justify-center ${ground}`}>
+          {!why || picked ? (
+            <button type="button" aria-pressed={picked} aria-label={`Pick ${r.name}`} data-ring={r.id} onClick={() => pick.onToggle(r)} className="grid size-11 place-items-center">
+              <i aria-hidden className={`grid size-7 place-items-center rounded-full transition-[background,box-shadow] duration-[120ms] ${picked ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
+                {picked && <Check className="size-4 stroke-[3]" />}
+              </i>
+            </button>
+          ) : (
+            <span className="sr-only">{why}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;

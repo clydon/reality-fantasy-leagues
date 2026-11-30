@@ -11,9 +11,11 @@
 // Every result on it (a record, a score, the table) goes through Hide sports scores: a card says Started with Show the score, and the
 // table holds itself until shown (league-standings.tsx).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
+import { sportOf } from "@/lib/sports";
+import { LeaguePlayers } from "../stats/league-players";
 import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useRoomLatest, useSportsRecordings, useYourTeams, useLaps, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
@@ -44,8 +46,37 @@ const TABS: Record<LeagueTab, { label: string; icon: LucideIcon }> = {
   schedule: { label: "Schedule", icon: ListOrdered },
   // A gamepad, not a trophy (the user, 2026-11-29: "The trophy is not clear").
   games: { label: "Games", icon: Gamepad2 },
+  players: { label: "Players", icon: Users },
   chat: { label: "Chat", icon: MessageCircle },
 };
+
+/** The league's tabs: Players only for a sport whose leaders the app reads (src/lib/sports/leaders.ts). */
+function tabsOf(league: string): LeagueTab[] {
+  return LEAGUE_TABS.filter((t) => t !== "players" || !!sportOf(league)?.leaders);
+}
+
+/** "New" on the Players tab until it's been opened once on this phone (a convenience: storage can fail, and then it just shows). */
+const PLAYERS_SEEN = "gys_players_tab_seen";
+const seenPlayers = () => {
+  try {
+    return localStorage.getItem(PLAYERS_SEEN) === "1";
+  } catch {
+    return true;
+  }
+};
+function usePlayersNew(current: LeagueTab): boolean {
+  // Read on the phone only (the server's render says nothing new); written once the tab's opened.
+  const seen = useSyncExternalStore(() => () => {}, seenPlayers, () => true);
+  useEffect(() => {
+    if (current !== "players") return;
+    try {
+      localStorage.setItem(PLAYERS_SEEN, "1");
+    } catch {
+      /* storage blocked: the badge just stays */
+    }
+  }, [current]);
+  return !seen && current !== "players";
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const shortDay = (d: string) => `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
@@ -149,8 +180,10 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
 
 /** The league's tabs, the show's tab bar's form: a tab move replaces the history entry, so Back leaves the league. */
 function LeagueTabBar({ league, current }: { league: string; current: LeagueTab }) {
-  const i = LEAGUE_TABS.indexOf(current);
-  const n = LEAGUE_TABS.length;
+  const tabs = tabsOf(league);
+  const i = Math.max(0, tabs.indexOf(current));
+  const n = tabs.length;
+  const playersNew = usePlayersNew(current);
   // The room's unread count on its tab (every 30 s; the open room reads itself, and reading it clears this).
   const couch = useCurrentCouch(useHome().data);
   const unread = useRoomBadge(league, current === "chat" ? null : (couch?.id ?? null)).data?.unread ?? 0;
@@ -160,7 +193,7 @@ function LeagueTabBar({ league, current }: { league: string; current: LeagueTab 
       className="nd-tabbar nd-fixed-x fixed bottom-0 z-30 grid h-[calc(66px+env(safe-area-inset-bottom,0px))] border-t border-border bg-panel-menu/94 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-[14px]"
       style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
     >
-      {LEAGUE_TABS.map((t) => {
+      {tabs.map((t) => {
         const { icon: Icon, label } = TABS[t];
         const on = t === current;
         return (
@@ -173,6 +206,11 @@ function LeagueTabBar({ league, current }: { league: string; current: LeagueTab 
           >
             <Icon className={`size-5 transition-transform duration-[350ms] ease-[cubic-bezier(.34,1.45,.64,1)] ${on ? "-translate-y-0.5 text-chyron-line" : ""}`} aria-hidden />
             <span>{label}</span>
+            {t === "players" && !on && playersNew && (
+              <span data-tab-new className="absolute left-[calc(50%+4px)] top-[6px] rounded-[3px] bg-foreground px-1 py-px text-[9.5px] font-extrabold text-background">
+                New
+              </span>
+            )}
             {t === "chat" && !on && unread > 0 && (
               <span data-room-badge className="absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] bg-live px-[5px] text-[11px] font-extrabold text-live-foreground">
                 {unread}
@@ -197,6 +235,7 @@ export function LeagueTabScreen({ league, tab }: { league: string; tab: LeagueTa
       {tab === "week" && <ThisWeek league={league} name={name} now={now} />}
       {tab === "schedule" && <LeagueScores league={league} name={name} lnow={now} loading={loading} />}
       {tab === "games" && <LeagueGames league={league} name={name} lnow={now} />}
+      {tab === "players" && <LeaguePlayers league={league} />}
       {tab === "chat" && <LeagueChat league={league} name={name} lnow={now} />}
     </div>
   );

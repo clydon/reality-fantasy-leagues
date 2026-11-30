@@ -16,6 +16,7 @@
 import { ordinal } from "@/lib/game/sports-stats";
 import { rateOf } from "@/lib/game/sequence/categories";
 import type { CategoryDefs, RateParts } from "@/lib/game/sequence/categories";
+import type { SportLeaders } from "./leaders";
 
 export { ordinal };
 
@@ -443,6 +444,9 @@ export abstract class Sport {
   /** How long a game's broadcast usually runs, in minutes: a matchup's episodes' length on the guide (L7; a TV listing's
    *  episodes have their own). Three hours unless the sport says. */
   readonly runtime: number = 180;
+  /** Its leaders (leaders.ts: the Players tab's chips and the provider's league-wide numbers in the sport's keys); null for a
+   *  sport whose places come from its results (a field's, a card's), or one not mapped yet. */
+  readonly leaders: SportLeaders | null = null;
 
   private byKey: Map<string, StatDef> | null = null;
 

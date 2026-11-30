@@ -152,14 +152,37 @@ import { gameWords, type GameMoment } from "@/lib/sports/hide";
  * (`unseen`: not shown, not watched live, from the last 36 hours; BACKLOG 306, the user's answer 1, which reverses "a final shows
  * straight away on a sports page"). Every held game opens the same sheet: Watch along, or Show the score.
  */
-export function useGameScore(g: GameMoment | null): { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null } {
-  const hidden = useHideSports();
-  const shownSet = useShownScores();
-  const seen = useSeenEarlier();
-  const places = useLeftPlaces();
+export function useGameScore(g: GameMoment | null): GameScore {
+  return gameScoreOf(g, useScoreRules());
+}
+
+type GameScore = { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null };
+type ScoreRules = { hidden: boolean; shownSet: Set<string>; seen: Set<string>; places: ReturnType<typeof useLeftPlaces>; recordings: { game: string }[] | undefined };
+
+/** What decides whether a game's score is held for you (useGameScore's), read once for a list of games. */
+function useScoreRules(): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it.
-  const recordings = useSportsRecordings().data?.recordings;
+  return { hidden: useHideSports(), shownSet: useShownScores(), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings().data?.recordings };
+}
+
+/**
+ * When the first of these games that's held for you began (ISO), or null when none is: what a stats read counts up to
+ * (docs/PLAN-player-stats.md 1.5: a sport you're hiding counts through the last game you've seen). `known`: false until Hide
+ * sports scores is known (then nothing should be read yet).
+ */
+export function useHeldFrom(games: GameMoment[]): { from: string | null; known: boolean } {
+  const rules = useScoreRules();
+  const known = useHideSportsKnown();
+  let from: string | null = null;
+  for (const g of games) {
+    const s = gameScoreOf(g, rules);
+    if (s.started && !s.open && g.at && (!from || g.at < from)) from = g.at;
+  }
+  return { from, known };
+}
+
+function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, recordings }: ScoreRules): GameScore {
   const none = { hidden, recording: false, unseen: false, place: null };
   if (!g) return { open: true, started: false, when: "", ...none };
   if (recordings?.some((r) => r.game === g.id)) return { ...gameWords(g, true, false), ...none, recording: true };

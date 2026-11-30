@@ -1,4 +1,5 @@
 import { TeamSport, addStats, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { rateCol, total, type SportLeaders } from "./leaders";
 
 // Baseball (the MLB; college baseball is CollegeBaseball, on its vocabulary and this reader): its vocabulary and ESPN's
 // readers. ESPN's per-player batting lines have no doubles, triples or total bases (its labels are H-AB AB R H RBI HR BB K #P
@@ -70,6 +71,29 @@ const GROUPS: PositionGroup[] = [
   { key: "batters", label: "Batters", stats: [BATTING] },
   { key: "pitchers", label: "Pitchers", stats: [PITCHING] },
 ];
+
+/** The MLB's leaders (leaders.ts; docs/PLAN-player-stats.md 1.1): a hitter's and a pitcher's, each asked of ESPN apart. */
+export const BASEBALL_LEADERS: SportLeaders = {
+  espn: {
+    asks: [
+      { category: "batting", games: "batting.gamesPlayed" },
+      { category: "pitching", games: "pitching.gamesPlayed" },
+    ],
+    fields: {
+      AB: "batting.atBats", R: "batting.runs", H: "batting.hits", "2B": "batting.doubles", "3B": "batting.triples", HR: "batting.homeRuns",
+      RBI: "batting.RBIs", TB: "batting.totalBases", BB: "batting.walks", K: "batting.strikeouts", SB: "batting.stolenBases",
+      GS: "pitching.gamesStarted", W: "pitching.wins", L: "pitching.losses", SV: "pitching.saves", HLD: "pitching.holds",
+      OUTS: { from: "pitching.innings", as: "outs" }, PH: "pitching.hits", ER: "pitching.earnedRuns", PHR: "pitching.homeRuns",
+      PBB: "pitching.walks", PK: "pitching.strikeouts",
+    },
+  },
+  chips: [
+    { key: "hitting", label: "Hitting", cols: [rateCol(STATS, "AVG", { digits: 3 }), total(STATS, "H"), total(STATS, "SB")], qualify: { of: { AB: 1 }, n: 50, words: "at least 50 at-bats" } },
+    { key: "power", label: "Power", cols: [total(STATS, "HR"), total(STATS, "RBI"), rateCol(STATS, "SLG", { digits: 3 })], qualify: { of: { AB: 1 }, n: 50, words: "at least 50 at-bats" } },
+    { key: "pitching", label: "Pitching", cols: [rateCol(STATS, "ERA", { digits: 2 }), total(STATS, "PK"), rateCol(STATS, "WHIP", { digits: 2 })], qualify: { of: { OUTS: 1 }, n: 60, words: "at least 20 innings" } },
+    { key: "relief", label: "Relief", cols: [total(STATS, "SV"), total(STATS, "HLD"), rateCol(STATS, "ERA", { digits: 2 })], qualify: { of: { SV: 1, HLD: 1 }, n: 1, words: "a save or a hold" } },
+  ],
+};
 
 const POSITIONS: Position[] = [
   pos("C", "Catcher", "batters"),
@@ -334,6 +358,7 @@ export class Baseball extends TeamSport {
   readonly lock: LockCadence = "daily";
   // College baseball's box and feeds are ESPN's others: CollegeBaseball.
   readonly leagues: string[] = ["mlb"];
+  readonly leaders: SportLeaders | null = BASEBALL_LEADERS;
   /** Extra innings start with a runner on second (the MLB's since 2020): a runner nobody put on base is the half's first
    *  pitcher's, unearned. College has none (CollegeBaseball). */
   protected readonly runnerOnSecond: boolean = true;

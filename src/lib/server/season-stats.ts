@@ -17,6 +17,8 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
+import { showTable } from "@/lib/stats/show";
+import type { StatsTable } from "@/lib/stats/table";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
 // in a game or not: the Cast tab, Tonight's Stats card, the stats page and By the numbers all read it, and the
@@ -42,6 +44,9 @@ export interface SeasonStats extends CastStats {
   pointsFrom: string | null;
   /** Results the shared check isn't sure of yet (step 6b): by episode, then person, "reported" (1 source) or "disputed". */
   unsure: Record<number, Record<string, "reported" | "disputed">>;
+  /** The cast as the stats table (docs/PLAN-player-stats.md: the Cast tab's Stats, a pick's Stats side): the show's own chips, at
+   *  your mark. Never a game's points (they're in `cast` for a game's own screens). */
+  table: StatsTable;
 }
 
 /** What a facts state takes from a game's settings: what scores, and how. */
@@ -87,6 +92,8 @@ export interface SeasonFactsFor {
   /** Holdings (chunk 6b): the ledger of who held what, from accepted holding facts up to your mark. */
   holdings: Holding[];
   holdingFacts: HoldingFact[];
+  /** The latest episode with accepted results, whether you've seen it or not (only compared with your mark, never shown). */
+  latest: number;
 }
 
 /** A rulebook's blocks as they are at where you are: its in-force edits applied (a moment an edit added gets its stat
@@ -160,6 +167,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     about: Object.fromEntries(cast.map((c) => [String(c.name).toLowerCase(), { props: propsOf(c.props), bio: bioOf(c.bio) }])),
     holdingFacts: decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never)),
     holdings: ledger(decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never))),
+    latest: all.reduce((n, d) => Math.max(n, d.episode_number), 0),
   };
 }
 
@@ -167,10 +175,8 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
   const [f, properties] = await Promise.all([seasonFactsFor(user, seasonId, couchId), seasonCastProperties(seasonId)]);
   const stats = castStats(f.facts, { seen: f.mark, book: f.book, from: range.from, to: range.to, colours: f.colours });
   const unsure = await unsettledFacts(seasonId, f.mark);
-  return {
-    ...stats,
-    properties: propertyViews(properties),
-    cast: stats.cast.map((c) => {
+  const views = propertyViews(properties);
+  const cast = stats.cast.map((c) => {
       const about = f.about[c.name.toLowerCase()];
       // A property's changes up to where you are (chunk 6: accepted 'prop' results, applied to the facts at your mark), over the
       // season's starting values: the latest shown, each change for the story.
@@ -194,9 +200,16 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
         ...(holds.length ? { holds } : {}),
         ...(held.length ? { held } : {}),
       };
-    }),
-    seenThrough: Number.isFinite(f.seen) ? f.seen : null,
+    });
+  const seenThrough = Number.isFinite(f.seen) ? f.seen : null;
+  return {
+    ...stats,
+    properties: views,
+    cast,
+    seenThrough,
     pointsFrom: f.pointsFrom,
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),
+    // "as far as you've watched" only when there's more you haven't (results past your mark).
+    table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
   };
 }

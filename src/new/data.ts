@@ -10,6 +10,7 @@ import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
 import type { SeasonStats } from "@/lib/server/season-stats";
+import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -686,6 +687,28 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
     staleTime: 5 * 60_000,
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
+ *  game's start, so nothing from it counts. Cached on the phone for the visit's ten minutes (the server's leaders keep hours). */
+export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "league-players", league, hide],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}`),
+    staleTime: 10 * 60_000,
+    enabled: enabled && !!league,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** One player's games this season, oldest first (the person's page: form first). */
+export function usePlayerGames(league: string | null, athlete: string | null, hide: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "player-games", league, athlete, hide],
+    queryFn: () => get<{ games: PlayerGame[]; held: boolean; source: string | null }>(`/api/sports/league/player?league=${encodeURIComponent(league!)}&athlete=${encodeURIComponent(athlete!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}`),
+    staleTime: 10 * 60_000,
+    enabled: !!league && !!athlete,
   });
 }
 

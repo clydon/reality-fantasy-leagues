@@ -1,4 +1,5 @@
 import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { GAMES, RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
 // reader, through the same drives frame, readDrives): its vocabulary and ESPN's readers.
@@ -156,6 +157,81 @@ export const FOOTBALL_KINDS: PlayKind[] = [
   { key: "PEN", label: "Penalties", short: "PEN", noun: "penalty", match: /./, words: /\bPENALTY on ([A-Z]{2,4})-/gi, to: { team: true }, better: "lower" },
   { key: "TMO", label: "Timeouts", short: "TO", noun: "timeout", match: /^Timeout\|/, to: { team: true, code: /\bby ([A-Z]{2,4})\b/ } },
 ];
+
+/** The touchdowns a player scores (rushing and receiving: what a touchdown pool counts), a game and in all. */
+const TDS = { RTD: 1, RECTD: 1 };
+
+/** The NFL's leaders (leaders.ts; docs/PLAN-player-stats.md 1.1): the Players tab's chips, and ESPN's by-athlete numbers in our keys. */
+export const FOOTBALL_LEADERS: SportLeaders = {
+  espn: {
+    asks: [
+      { category: "offense", games: "general.gamesPlayed" },
+      { category: "defense", games: "general.gamesPlayed" },
+      { category: "specialTeams", games: "general.gamesPlayed" },
+    ],
+    fields: {
+      CMP: "passing.completions", PATT: "passing.passingAttempts", PYDS: "passing.passingYards", PTD: "passing.passingTouchdowns",
+      INT: "passing.interceptions", SACKED: "passing.sacks", SACKYDS: "passing.sackYardsLost",
+      RATT: "rushing.rushingAttempts", RYDS: "rushing.rushingYards", RTD: "rushing.rushingTouchdowns",
+      REC: "receiving.receptions", TGT: "receiving.receivingTargets", RECYDS: "receiving.receivingYards", RECTD: "receiving.receivingTouchdowns",
+      FUM: ["rushing.rushingFumbles", "receiving.receivingFumbles"], FUML: ["rushing.rushingFumblesLost", "receiving.receivingFumblesLost"],
+      TCK: "defensive.totalTackles", SOLO: "defensive.soloTackles", SACK: "defensive.sacks", TFL: "defensive.tacklesForLoss", PD: "defensive.passesDefended",
+      FF: "general.fumblesForced", FREC: "general.fumblesRecovered",
+      DINT: "defensiveinterceptions.interceptions", DINTYDS: "defensiveinterceptions.interceptionYards", DINTTD: "defensiveinterceptions.interceptionTouchdowns",
+      KR: "returning.kickReturns", KRYDS: "returning.kickReturnYards", KRTD: "returning.kickReturnTouchdowns",
+      PR: "returning.puntReturns", PRYDS: "returning.puntReturnYards", PRTD: "returning.puntReturnTouchdowns",
+      FGM: "kicking.fieldGoalsMade", FGA: "kicking.fieldGoalAttempts", XPM: "kicking.extraPointsMade", XPA: "kicking.extraPointAttempts",
+      FGM0: "kicking.fieldGoalsMade1_19", FGM20: "kicking.fieldGoalsMade20_29", FGM30: "kicking.fieldGoalsMade30_39", FGM40: "kicking.fieldGoalsMade40_49", FGM50: "kicking.fieldGoalsMade50",
+      PUNT: "punting.punts", PUNTYDS: "punting.puntYards", PUNTIN20: "punting.puntsInside20", PUNTTB: "punting.touchbacks",
+    },
+    gameLog: {
+      TCK: "tackles.totalTackles", SOLO: "tackles.soloTackles", SACK: "tackles.sacks", PD: "interceptions.passesDefended",
+      DINT: "interceptions.interceptions", DINTYDS: "interceptions.interceptionYards", DINTTD: "interceptions.interceptionTouchdowns",
+      FUM: "fumbles.fumbles", FUML: "fumbles.fumblesLost", FF: "fumbles.fumblesForced", FREC: "fumbles.fumblesRecovered",
+      FGM: "fieldgoals.fieldGoalsMade", FGA: "fieldgoals.fieldGoalAttempts", FGM50: "fieldgoals.fieldGoalsMade50", FGM40: "fieldgoals.fieldGoalsMade40_49",
+      FGM30: "fieldgoals.fieldGoalsMade30_39", FGM20: "fieldgoals.fieldGoalsMade20_29", FGM0: "fieldgoals.fieldGoalsMade1_19",
+      XPM: "pats.extraPointsMade", XPA: "pats.extraPointAttempts",
+    },
+  },
+  chips: [
+    {
+      key: "scoring",
+      label: "Scoring",
+      cols: [perGame(FOOTBALL_STATS, TDS, { short: "TD/G", label: "Touchdowns a game" }), { id: "TD", short: "TD", label: "Touchdowns", of: TDS, better: "higher", digits: 0 }, GAMES],
+      qualify: { of: TDS, n: 1, words: `a touchdown, ${RATE_GAMES}+ games` },
+    },
+    {
+      key: "rushing",
+      label: "Rushing",
+      cols: [perGame(FOOTBALL_STATS, "RYDS", { short: "YDS/G", label: "Rushing yards a game" }), total(FOOTBALL_STATS, "RATT"), total(FOOTBALL_STATS, "RTD")],
+      qualify: { of: { RATT: 1 }, n: 20, words: "at least 20 carries" },
+    },
+    {
+      key: "receiving",
+      label: "Receiving",
+      cols: [perGame(FOOTBALL_STATS, "RECYDS", { short: "YDS/G", label: "Receiving yards a game" }), total(FOOTBALL_STATS, "REC"), total(FOOTBALL_STATS, "RECTD")],
+      qualify: { of: { REC: 1 }, n: 10, words: "at least 10 catches" },
+    },
+    {
+      key: "passing",
+      label: "Passing",
+      cols: [perGame(FOOTBALL_STATS, "PYDS", { short: "YDS/G", label: "Passing yards a game" }), total(FOOTBALL_STATS, "PTD"), total(FOOTBALL_STATS, "INT")],
+      qualify: { of: { PATT: 1 }, n: 50, words: "at least 50 throws" },
+    },
+    {
+      key: "defense",
+      label: "Defense",
+      cols: [total(FOOTBALL_STATS, "TCK", "TKL"), total(FOOTBALL_STATS, "SACK", "SACK"), total(FOOTBALL_STATS, "DINT")],
+      qualify: { of: { TCK: 1 }, n: 10, words: "at least 10 tackles" },
+    },
+    {
+      key: "kicking",
+      label: "Kicking",
+      cols: [total(FOOTBALL_STATS, "FGM"), rateCol(FOOTBALL_STATS, "FG%"), total(FOOTBALL_STATS, "FGM50")],
+      qualify: { of: { FGA: 1 }, n: 5, words: "at least 5 kicks" },
+    },
+  ],
+};
 
 const GROUPS: PositionGroup[] = [
   { key: "offense", label: "Offense", stats: [PASSING, RUSHING, RECEIVING, TWO_POINT, FUMBLES, RETURNS] },
@@ -317,6 +393,7 @@ export class Football extends TeamSport {
   }
   readonly periods: Periods = { word: "quarter", plural: "quarters", regulation: 4, extra: "overtime" };
   readonly runtime: number = 195;
+  readonly leaders: SportLeaders | null = FOOTBALL_LEADERS;
   readonly lock: LockCadence = "weekly";
   // College football's play-by-play is written otherwise (jersey numbers, "pass complete ... caught at", "QB hurried by") and
   // its box score has no sacks taken or targets: CollegeFootball (college-football.ts).

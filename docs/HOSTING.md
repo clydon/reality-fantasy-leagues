@@ -312,6 +312,24 @@ no key, the same unofficial host as the rest):
   a league, and only while someone looks; one cache row a league (~9 KB). The teams' colours come from the league's team list,
   already cached a week. Asked once a visit to a league's Standings (React Query keeps it five minutes). Nothing polled.
 
+**A league's Players tab and a pick's numbers (docs/PLAN-player-stats.md Phase 1, 2026-11-30, branch `player-stats`, not live)**
+ask ESPN **two new kinds of call**, its by-athlete statistics and an athlete's game log (`site.web.api.espn.com/apis/common/v3/sports/
+<league>/statistics/byathlete?category=&seasontype=2&limit=1000` and `.../athletes/<id>/gamelog`, verified 2026-11-30: free, no key,
+the same unofficial host):
+- **The league's leaders** (`GET /api/sports/league/players?league=`, open signed out, the same for everyone with the same `hide`):
+  every player's regular season in the sport's own stat keys (`readLeaders`, espn.ts; each sport's field map in
+  src/lib/sports/leaders.ts). Only sports mapped: the NFL (three asks: offense, defense, special teams, ~25 MB raw, ~1 MB gzipped on
+  the wire), the NBA (one, ~6 MB raw) and the MLB (two, ~21 MB raw); read into ~490 KB (the NFL's ~1,700 players; ~170 KB the NBA,
+  ~450 KB the MLB). **Cached in `sports_cache`** 3 hours, one row a league, and the answer before it kept a week as
+  `leaders-before` (so someone hiding a game that began since still gets the numbers from before it): two rows a league, ~1 MB the
+  NFL. The phone's answer is ~52 KB brotli; the edge keeps it ten minutes, React Query ten minutes. So ESPN is asked at most eight
+  times a day a league, and only while someone looks. Nothing polled.
+- **A player's games** (`GET /api/sports/league/player?league=&athlete=`): one game log (~70-100 KB raw, a few KB read), **cached in
+  `sports_cache`** 3 hours, one row a player opened; asked when their page opens. Our own kept finals (`sports_events.lines`) replace
+  the log's line for a game we keep.
+- Not done, and why: a league-wide "last 4 weeks" would need every game's box score in the league (the app keeps only linked games'),
+  so the tab shows the season only (BACKLOG).
+
 **Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
 /api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two
 small queries, a few rows; never edge-kept, it's the couch's), once when This week opens and after a pick. A pick (`POST`) is one

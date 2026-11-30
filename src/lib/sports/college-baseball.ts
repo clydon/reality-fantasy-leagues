@@ -1,4 +1,5 @@
 import { Baseball, BASES, batterLines, HITS, plain, SUFFIX, type Outcome } from "./baseball";
+import type { SportLeaders } from "./leaders";
 import { addStats, cleanDeltas, headerTeams, idOf, inOrder, num, rosterOf, str, type Box, type EspnPlay, type EspnSummary, type Play, type Stats } from "./sport";
 
 // College baseball (ESPN's "baseball/college-baseball"; docs/PLAN-start-a-game-gpt.md track L, L5 part 2c): Baseball's vocabulary
@@ -177,6 +178,8 @@ const crewFeed = (summary: EspnSummary) => !(summary.plays ?? []).some((p) => p.
 export class CollegeBaseball extends Baseball {
   readonly name = "College baseball";
   readonly leagues = ["college-baseball"];
+  // College's by-athlete numbers aren't mapped yet (hundreds of teams): no leaders.
+  readonly leaders: SportLeaders | null = null;
   protected readonly runnerOnSecond = false;
   protected readonly namedRunsStand = true;
   protected readonly basesFromText = true;

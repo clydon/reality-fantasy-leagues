@@ -1,4 +1,5 @@
 import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Basketball (the NBA and the WNBA; college basketball, its own feed, below): its vocabulary and ESPN's readers.
 //
@@ -44,6 +45,26 @@ const STATS: StatDef[] = [
   { key: "DD", label: "Double-doubles", short: "DD", noun: "double-double", group: BOX, better: "higher", kind: "derived", of: (s) => (doubles(s) >= 2 ? 1 : 0) },
   { key: "TD", label: "Triple-doubles", short: "TD", noun: "triple-double", group: BOX, better: "higher", kind: "derived", of: (s) => (doubles(s) >= 3 ? 1 : 0) },
 ];
+
+/** The NBA's leaders (leaders.ts; docs/PLAN-player-stats.md 1.1): every number a game, as basketball's are read. */
+export const BASKETBALL_LEADERS: SportLeaders = {
+  espn: {
+    asks: [{ category: null, games: "general.gamesPlayed" }],
+    fields: {
+      MIN: "general.minutes", REB: "general.rebounds", DD: "general.doubleDouble", TD: "general.tripleDouble",
+      PTS: "offensive.points", FGM: "offensive.fieldGoalsMade", FGA: "offensive.fieldGoalsAttempted", "3PM": "offensive.threePointFieldGoalsMade",
+      "3PA": "offensive.threePointFieldGoalsAttempted", FTM: "offensive.freeThrowsMade", FTA: "offensive.freeThrowsAttempted",
+      AST: "offensive.assists", TO: "offensive.turnovers", STL: "defensive.steals", BLK: "defensive.blocks",
+    },
+    gameLog: { REB: "totalRebounds" },
+  },
+  chips: [
+    { key: "scoring", label: "Scoring", cols: [perGame(STATS, "PTS"), perGame(STATS, "3PM"), rateCol(STATS, "FG%", { digits: 3 })], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
+    { key: "rebounds", label: "Rebounds", cols: [perGame(STATS, "REB"), perGame(STATS, "BLK"), total(STATS, "DD")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
+    { key: "assists", label: "Assists", cols: [perGame(STATS, "AST"), perGame(STATS, "STL"), perGame(STATS, "TO")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
+    { key: "shooting", label: "Shooting", cols: [rateCol(STATS, "3P%", { digits: 3 }), perGame(STATS, "3PA"), rateCol(STATS, "FT%", { digits: 3 })], qualify: { of: { "3PA": 1 }, n: 25, words: "at least 25 threes tried" } },
+  ],
+};
 
 const GROUPS: PositionGroup[] = [
   { key: "guards", label: "Guards", stats: [BOX] },
@@ -158,6 +179,7 @@ export class Basketball extends TeamSport {
   readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods = QUARTERS;
   readonly runtime: number = 150;
+  readonly leaders: SportLeaders | null = BASKETBALL_LEADERS;
   readonly lock: LockCadence = "daily";
   // College basketball is its own feed: CollegeBasketball, below.
   readonly leagues = ["nba", "wnba"];
@@ -353,6 +375,8 @@ export class CollegeBasketball extends Basketball {
   readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods;
   readonly runtime: number = 120;
+  // College's by-athlete numbers aren't mapped yet (hundreds of teams): no leaders.
+  readonly leaders: SportLeaders | null = null;
   readonly leagues: string[];
 
   constructor(league: string, name: string, periods: Periods = QUARTERS) {

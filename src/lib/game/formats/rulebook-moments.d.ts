@@ -16,6 +16,8 @@ export interface MomentAsk {
 export interface Moment {
   id: string;
   label: string;
+  /** Two words or so (a stats column's head, a pick's number: "Had votes"): the rulebook's own (momentNotes), else from what built it. */
+  short: string;
   /** Where it comes from; `custom` for a moment added by hand, with its segment or twist when it happens during one. */
   from: { segment?: string; twist?: string; wayOut?: string; finale?: true; custom?: string };
   defaultPoints: Points;
@@ -42,6 +44,8 @@ export interface Moment {
   tags?: MomentTag[];
   /** Only with includeOff: built, but switched off. */
   off?: true;
+  /** A per-amount moment's unit (customMoment: the amount research answers is divided by it before it scores). */
+  per?: number;
 }
 
 export const WAY_POINTS: Record<string, number>;

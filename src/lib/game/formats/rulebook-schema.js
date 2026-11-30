@@ -21,7 +21,7 @@
 //       (uses: the key of a question the rulebook already asks, scored instead of asking one of its own:
 //       "−0.5 a vote received at the Round Table" on roundTableVotesReceived; docs/PLAN-maker-scoring.md)
 //     points:   { [momentId]: number | { exclusive, shared } },   suggested-point overrides
-//     momentNotes: { [momentId]: { reliability?, answeredBy?, off?, tags? } }, research's rating of a built moment;
+//     momentNotes: { [momentId]: { reliability?, answeredBy?, off?, tags?, short? } }, research's rating of a built moment;
 //               off: a couch's own copy doesn't count it (Make it ours); tags: what it says about someone's place
 //               in the game, in place of what its structure says (moment-tags.js; [] for none)
 //     research: { searchHint?: ['a line of the research prompt'],
@@ -919,6 +919,8 @@ function blocksProblems(blocks) {
         if (!known.has(id) && !offOnly) add(`${field}.${id}`, `"${id}" isn't one of this rulebook's moments`);
         else if (field === 'points' && !(Number.isFinite(v) || (isObj(v) && Number.isFinite(v.exclusive) && Number.isFinite(v.shared)))) add(`${field}.${id}`, `${id}: points should be a number`);
         else if (field === 'momentNotes' && isObj(v) && v.tags !== undefined && tagsProblem(v.tags)) add(`${field}.${id}.tags`, `${id}: ${tagsProblem(v.tags)}`);
+        // A stats column's head (docs/PLAN-player-stats.md 1.4): a few words, the desk's to change.
+        else if (field === 'momentNotes' && isObj(v) && v.short !== undefined && !(typeof v.short === 'string' && v.short.trim() && v.short.trim().length <= 24)) add(`${field}.${id}.short`, `${id}: a short name is a few words (24 letters at most)`);
       }
     }
   }
