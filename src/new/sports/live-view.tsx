@@ -183,9 +183,11 @@ function gameTimeAt(league: string, plays: Play[], at: number): string | null {
   return best ? whenOf(league, best) : null;
 }
 
-/** Leagues whose clock is estimated live between ESPN's answers: the NFL's (nfl-clock.ts). The NBA's and WNBA's (nba-clock.ts)
- *  join once a live game shows it beating ESPN's own clock (scripts/dev-test/nfl-clock-live.js --sport=nba: BACKLOG 296). */
-const ESTIMATED = new Set(["football/nfl"]);
+/** Leagues whose clock is estimated live between ESPN's answers: none for now. Measured on Raiders-Browns (2026-11-29,
+ *  nfl-clock-replay.js on a recorded feed), ESPN's live feed runs 40 to 100 s behind and its clock jumps to each snap's in bursts,
+ *  so a running estimate missed by a median 19 s when ESPN's next value landed (its frozen clock: 31 s): a ticking clock that
+ *  jumps back every play reads as wrong. nfl-clock.ts and nba-clock.ts stay for a better signal (BACKLOG 296). */
+const ESTIMATED = new Set<string>([]);
 
 /** The game clock live between ESPN's answers: from ESPN's clock at its last answer, run on while it runs. The last minute of a
  *  basketball quarter in tenths, as TV shows it. */

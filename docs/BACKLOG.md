@@ -540,11 +540,12 @@ moment by when it was posted: one said by someone behind live reaches friends la
 moment would place it exactly). (c) Not built, as the data can't say it safely: the NBA's bonus (which fouls count) and a power
 play's time left. (d) The split is fixed 60/40 (the user's open pick: 60/40 or 50/50, fixed or draggable). [S · sports]
 
-**296. The NBA's live clock estimate, switched on after a live check.** `src/lib/sports/nba-clock.ts` runs the NBA's and WNBA's clock
-between ESPN's updates (within 5 s 86% of the time on 2026-11-29's finished games), but a live sample was mixed and ended before it
-could be set against ESPN's own still clock. Run `node scripts/dev-test/nfl-clock-live.js --sport=nba --event=now` on a live game;
-if "estimated" beats "ESPN's, standing still", add the leagues to live-view.tsx's ESTIMATED. Hockey's clock (stops at every
-whistle, ESPN's moves more often) is a candidate after. [S · sports]
+**296. A live clock between ESPN's updates (off).** `src/lib/sports/nfl-clock.ts` and `nba-clock.ts` run a sport's clock by its rules
+(within 5 s 86% of the time offline, lined up by each play's snap time), but ESPN's live feed runs 40 to 100 s behind the game and
+its clock jumps to each snap's in bursts: on Raiders-Browns (2026-11-29) a running estimate missed by a median 19 s when ESPN's next
+value landed, ESPN's frozen clock by 31 s, so it's off (live-view.tsx ESTIMATED is empty). Record a game with
+`node scripts/dev-test/nfl-clock-live.js --event=<id> --raw=<file>` and score ideas with `nfl-clock-replay.js --raw=<file>`; worth
+trying: easing the jump (animate to ESPN's value) instead of ticking, or a provider with a real-time clock. [M · sports]
 
 **294. Live calls (A15) behind the chat's game button.** The button is drawn, disabled, with "Coming soon"; when A15 (179) exists
 it opens a call at your moment. [design + engine · sports]
