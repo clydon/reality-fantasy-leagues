@@ -904,7 +904,7 @@ function FeedRow({ e }: { e: FeedItem }) {
         : e.kind === "watching"
           ? `started watching ${e.label}`
           : e.kind === "started"
-            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an" : "a"} ${e.text} · tap to join`
+            ? `started ${e.sport ? "" : /^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text} · tap to join`
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"

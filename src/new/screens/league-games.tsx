@@ -29,6 +29,7 @@ import { useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { sportsListName } from "@/lib/sports/game-title";
 import { openMakeGame } from "../sports/make-open";
 
 const RIVALS_SHOWN = 3;
@@ -64,7 +65,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
                 <LaunchRow
                   key={g.leagueId}
                   data={{ "data-games-yours-row": g.leagueId, "data-due": m ? "yes" : undefined }}
-                  name={g.name}
+                  name={sportsListName(g.name, g.on ?? null)}
                   href={m?.href ?? paths.gamePage(seasonId, g.leagueId)}
                   whole
                   second={
@@ -134,7 +135,7 @@ function WithTheCouch({ toJoin, couchId, onJoin }: { toJoin: JoinGame[]; couchId
             <LaunchRow
               key={g.leagueId}
               data={{ "data-join-row": g.leagueId }}
-              name={g.name}
+              name={sportsListName(g.name, g.on)}
               second={
                 <>
                   <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />

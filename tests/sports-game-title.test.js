@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportsTitle, builtName } = jiti("../src/lib/sports/game-title.ts");
+const { sportsTitle, builtName, sportsOn, sportsListName } = jiti("../src/lib/sports/game-title.ts");
 
 const names = { 12: { long: "Cardinals at 49ers, Week 12", short: "Cardinals at 49ers" } };
 const base = { from: 12, to: 12, names, season: "49ers, 2026 season", league: "NFL", ask: "Who wins?" };
@@ -27,4 +27,19 @@ test("several questions: the kind is the title", () => {
 test("a team's season: the team, then the league's season; never the filing name alone", () => {
   assert.deepEqual(sportsTitle({ ...base, from: 1, to: null, name: "Season league", ask: null }), { kicker: "49ers · NFL 2026 season", title: "Season league", label: null });
   assert.equal(sportsTitle({ ...base, from: 1, to: null, name: "Season league", ask: null, league: null }).kicker, "49ers · 2026 season");
+});
+
+// BACKLOG 305: a made game in a list, by its kind and what it's on, never the season it's filed under.
+test("in a list: one game is its teams and its week; a season is every game of its team; a run, how many", () => {
+  const on = sportsOn({ from: 12, to: 12, names, season: "49ers, 2026 season", count: 17 });
+  assert.deepEqual(on, { what: "Cardinals at 49ers", when: "Week 12" });
+  assert.equal(sportsListName("Pick'em · Cardinals at 49ers, Week 12", on), "Pick'em · Cardinals at 49ers");
+  assert.equal(sportsListName("Over/under · 2nd half · Cardinals at 49ers, Week 12", on), "Over/under · 2nd half · Cardinals at 49ers");
+  assert.equal(sportsListName("Sunday Night Showdown", on), "Sunday Night Showdown · Cardinals at 49ers");
+  assert.deepEqual(sportsOn({ from: 1, to: null, names, season: "49ers, 2026 season", count: 17 }), { what: "Every 49ers game", when: null });
+  assert.deepEqual(sportsOn({ from: 5, to: 17, names, season: "49ers, 2026 season", count: 17 }), { what: "Every 49ers game", when: null });
+  assert.deepEqual(sportsOn({ from: 12, to: 14, names, season: "49ers, 2026 season", count: 17 }), { what: "3 49ers games", when: null });
+  // A season of the league's own (a slate, a matchup): its own name.
+  assert.deepEqual(sportsOn({ from: 3, to: 3, names: null, season: "NFL 2026", count: 18 }), { what: "NFL 2026", when: null });
+  assert.equal(sportsListName("Pick'em", null), "Pick'em");
 });

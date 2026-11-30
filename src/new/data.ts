@@ -29,6 +29,7 @@ import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
+import type { SportsOn } from "@/lib/sports/game-title";
 import type { CatchUpReveal } from "@/lib/server/season-episodes";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
@@ -135,8 +136,10 @@ export interface GameRef {
   name: string;
   /** settings.leagueTypeId, unchanged ("active-roster"). */
   gameType: string;
-  /** Its name in the new design ("Weekly Lineup"). */
+  /** Its name in the new design ("Weekly Lineup"; a sport's: its kind, "Pick'em", or the name given it). */
   gameName: string;
+  /** A sport's game: what it's on ("Cowboys at Eagles", "Week 12"; BACKLOG 305). */
+  on?: SportsOn | null;
   couchId: string | null;
   seasonId: string | null;
   groupId: string | null;

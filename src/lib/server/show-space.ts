@@ -7,6 +7,8 @@ import { viewAsFor } from "./view-as";
 import { sportsGameNames } from "./sports/game-names";
 import { artOf } from "@/lib/sports/league-art";
 import type { GameLabel } from "@/lib/game/show-words";
+import { kindOf } from "@/lib/game/spans";
+import { sportsOn, type SportsOn } from "@/lib/sports/game-title";
 
 // The pieces the new design's read endpoints are built from (/api/me/home, /api/couches/[id],
 // /api/seasons/[id]/space): a season's header, the games (leagues) on a couch or a season, and who follows
@@ -153,6 +155,9 @@ export interface Game {
   /** A call (Make a game step 5; BACKLOG 308): one question on a part of a sports game, made and answered in its chat. A moment of
    *  the watch along, not a game to play: lists of games leave it out (docs/design-round/call-elsewhere-journey.md). */
   liveCall: boolean;
+  /** A sport's game: what it's on ("Cowboys at Eagles", "Week 12"; BACKLOG 305), for a list to name it by its kind (`gameName`) and
+   *  this, never by the team season it's filed under. Null for a show's. */
+  on: SportsOn | null;
 }
 
 /**
@@ -194,12 +199,15 @@ export async function games(viewerId: string, filter: { mine?: boolean; couchIds
   const startOf = (r: { start_episode: unknown; start_phase: string | null }) => (Number.isInteger(r.start_episode) ? (r.start_episode as number) : r.start_phase ? null : 1);
   // A site admin viewing as a player (view-as.ts) runs none of them.
   const asPlayer = (await viewAsFor(viewerId)) === "player";
+  const sportHeads = await seasonHeaders(rows.filter((r) => r.show_kind === "sport" && r.season_id).map((r) => r.season_id as string));
   return rows.map((r) => ({
     leagueId: r.id,
     name: r.name,
     gameType: r.type_id || "classic-draft",
     // A sport's game goes by its own name ("Squares", "Pick'em"): the classic type it plays on ("Outlast") isn't what it is.
-    gameName: r.show_kind === "sport" ? (r.name as string) : gameName(r.type_id),
+    // A sport's game goes by its kind or the name someone gave it ("Pick'em", "Squares": BACKLOG 305), with what it's on (`on`); the
+    // classic type it plays on ("Outlast") isn't what it is, and its built name's game ("· Cowboys at Eagles, Week 12") is `on`'s.
+    gameName: r.show_kind === "sport" ? kindOf(r.name as string) : gameName(r.type_id),
     couchId: r.couch_id,
     seasonId: r.season_id,
     groupId: r.group_id,
@@ -212,7 +220,16 @@ export async function games(viewerId: string, filter: { mine?: boolean; couchIds
     ownPace: !!r.own_pace,
     runnerIds: (r.runner_ids as string[] | null) ?? [],
     liveCall: !!r.live_call,
+    on: r.show_kind === "sport" && r.season_id ? sportOn(sportHeads.get(r.season_id as string), r) : null,
   }));
+}
+
+/** A sport's game's `on`: its span over its season's game names. */
+function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_episode: unknown; start_phase: string | null }): SportsOn | null {
+  if (!h) return null;
+  const from = Number.isInteger(r.start_episode) ? (r.start_episode as number) : r.start_phase ? null : 1;
+  const to = Number.isInteger(r.end_episode) ? (r.end_episode as number) : null;
+  return sportsOn({ from, to, names: h.gameNames ?? null, season: h.seasonName || h.show.name, count: h.episodeCount });
 }
 
 /**

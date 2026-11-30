@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 310.**
+  item takes the next free number: **the next is 311.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -102,11 +102,6 @@ most likely free player (by the stat). Engine. [S · engine · sports]
 pick and call, but a part game's page shows live's results: window.ts over the plays up to your clock, decided when your clock
 passes its end. [M · sports]
 
-**305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
-gameName), so lists cut it short. Name it by the sheet's words alone. 2026-11-30: the game's page (its question, the kind under it)
-and the game's sheet (its kind: "Alex's Pick'em") follow the user's naming rule (decisions.md, "A game's title"); All games' and the
-league's Games tab's rows still show the long name. [S · sports]
-
 
 **306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
 docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
@@ -124,7 +119,13 @@ place it there); the recap lists the couch's games on it you weren't in. Walked:
 
 **307. Stale checks (noticed in 306's run).** check-sports-couch.js looks for Settings' `[data-setting="hide-sports-scores"]` (gone
 with the settings redesign) and fails on a `/api/me/league-art` 400 from its world. check-sport-week.js too (2026-11-30): its sheet's
-"Start a game on" rows (Make a game replaced them, step 4) and the card's Show the score (the eye and the sheet, 306). [S · checks]
+"Start a game on" rows (Make a game replaced them, step 4) and the card's Show the score (the eye and the sheet, 306). check-sports-couch.js also fails "a hidden game's bug opens its sheet, held"
+(2026-11-30, on 54ec3f11 and after: the bug opens the game's sheet since then). [S · checks]
+
+**310. The hub's On now plate offers another game's move (noticed in 305's walk).** With Eagles at Jets on and a Pick'em on Cowboys
+at Eagles due Wednesday, the hub's plate reads "On now · Eagles at Jets" over "Sheet · Fill in your sheet · Locks Wed": the due move
+is the next game's, under the game on now. The plate should say whose move it is (the Pick'em on Cowboys at Eagles), or keep to the
+game on. The sports world (`walkthrough.js --world=sports --only=names-lists`, the hub step) shows it. [S · sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from
@@ -1313,3 +1314,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   answer on its push: only those watching the game (push-events.ts pushLiveCall).
 - **309** done (2026-11-30): a sport's season Games tab says "Results as it plays"; Join a game says "One game only" (join-game.tsx).
   The team season's page itself (the user, 2026-11-30: a neutral fan sees "49ers, 2026 season") is its own design round.
+- **305** done (2026-11-30): a made sports game in a list goes by its kind (or the name given it), then what it's on: "Pick'em ·
+  Cowboys at Eagles", "Pick'em · Every Eagles game" (game-title.ts sportsOn; show-space.ts games' `gameName` and `on`). All games,
+  Join a game (under "Cowboys at Eagles · Week 12"), the league's Games tab, the hub's feed ("Riley started Squares") and the started
+  push ("Cowboys at Eagles, Week 12. Join from its page.") say it so; none says the team season. Walk: WALKTHROUGH.md round 14.

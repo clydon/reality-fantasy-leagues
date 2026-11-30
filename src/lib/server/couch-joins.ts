@@ -19,6 +19,7 @@ import { leagueSeason, notifyCouchJoined, notifyJoinRequest, notifyLetIn, notify
 import { latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { endedThrough } from "./calls";
 import { games, seasonHeaders, type Game } from "./show-space";
+import type { SportsOn } from "@/lib/sports/game-title";
 import { sportsGameNames } from "./sports/game-names";
 import { epName } from "@/lib/game/show-words";
 
@@ -287,6 +288,8 @@ export interface JoinGame {
   leagueId: string;
   name: string;
   gameName: string;
+  /** A sport's game: what it's on (show-space.ts Game.on; BACKLOG 305). */
+  on: SportsOn | null;
   gameType: string;
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
@@ -392,6 +395,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       leagueId: g.leagueId,
       name: g.name,
       gameName: g.gameName,
+      on: g.on,
       gameType: g.gameType,
       picked: pickedKindOf({ ask: StateLogic.AnswerLogic.questions(s) }),
       seasonId: g.seasonId,

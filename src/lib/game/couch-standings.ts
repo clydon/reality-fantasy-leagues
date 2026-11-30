@@ -43,6 +43,8 @@ export interface GameStanding {
   showName: string;
   /** "Survivor 50". */
   label: string;
+  /** A sport's one game's when ("Week 12"; BACKLOG 305). */
+  when?: string | null;
   /** A game over a span (docs/PLAN-sports-data.md step 6): its episodes, and how the show says them ("Games 4–6"). */
   span?: { from: number; to: number; name: string } | null;
   artUrl: string | null;

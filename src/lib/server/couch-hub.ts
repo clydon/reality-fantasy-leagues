@@ -20,6 +20,7 @@ import { pool } from "./db";
 import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
+import { kindOf } from "@/lib/game/spans";
 import { leagueStates } from "./league-states";
 import { latestAired, seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
@@ -51,6 +52,8 @@ export interface PlayingGame {
   gameName: string;
   gameType: string;
   label: string;
+  /** A sport's one game's when ("Week 12"; BACKLOG 305), else null. */
+  when: string | null;
   artUrl: string | null;
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored. */
   rank: string | null;
@@ -77,6 +80,8 @@ export interface FeedItem {
   at: string;
   /** What they said; the episode they revealed. */
   text?: string;
+  /** A sport's game started: `text` is its kind ("Squares", "Who wins the 2nd half"), said without "a" (BACKLOG 305). */
+  sport?: boolean;
   /** A GIF they sent (0156): drawn instead of the text. */
   gif?: { id: string; url: string; w: number; h: number; title: string };
   episode?: number;
@@ -253,7 +258,9 @@ export async function couchHub(user: SessionUser, couchId: string): Promise<Couc
         seasonId: g.seasonId,
         showId: header.show.id,
         showName: header.show.name.replace(/^The /, ""),
-        label: `${header.show.name.replace(/^The /, "")}${header.seasonNumber ? ` ${header.seasonNumber}` : ""}`,
+        // A sport's game by what it's on ("Cowboys at Eagles": BACKLOG 305), never the team season it's filed under.
+        label: g.on?.what ?? `${header.show.name.replace(/^The /, "")}${header.seasonNumber ? ` ${header.seasonNumber}` : ""}`,
+        when: g.on ? g.on.when : null,
         span: spanOf(state, header.show.terms.episode),
         artUrl: header.show.artUrl,
         year: header.premiereDate ? Number(header.premiereDate.slice(0, 4)) : null,
@@ -306,6 +313,7 @@ export async function couchHub(user: SessionUser, couchId: string): Promise<Couc
         gameName: g.gameName,
         gameType: g.gameType,
         label: g.label,
+        when: g.when ?? null,
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
         rank: me && g.from != null && g.through >= g.from ? me.rank : null,
@@ -518,6 +526,7 @@ async function feedFor(
       [people.map((p) => p.userId), user.id]
     ),
   ]);
+  const on = new Map(list.filter((g) => g.on).map((g) => [g.leagueId, { kind: g.gameName, line: [g.on!.what, g.on!.when].filter(Boolean).join(" · ") }]));
   for (const s of started) {
     const seasonId = seasonOf.get(s.league_id) as string;
     items.push({
@@ -526,10 +535,12 @@ async function feedFor(
       userId: s.user_id,
       name: member.get(s.user_id) ?? "",
       at: new Date(s.created_at).toISOString(),
-      // A sport's game by its own name ("Squares", "Pick'em"): its league type is only what the engine plays it on.
-      text: headers.get(seasonId)?.show.kind === "sport" ? (s.name as string) : gameName(s.type),
+      // A sport's game by its kind ("Squares", "Pick'em"), on what ("Cowboys at Eagles · Week 12": BACKLOG 305), never the team season
+      // it's filed under; its league type is only what the engine plays it on.
+      text: headers.get(seasonId)?.show.kind === "sport" ? (on.get(s.league_id)?.kind ?? kindOf(s.name as string)) : gameName(s.type),
       seasonId,
-      label: label(seasonId),
+      label: on.get(s.league_id)?.line ?? label(seasonId),
+      ...(on.has(s.league_id) ? { sport: true } : {}),
     });
   }
   const planLabels = await seasonHeaders(planned.map((p) => p.seasonId).filter((id) => !headers.has(id)));

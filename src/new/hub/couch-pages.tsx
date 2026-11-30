@@ -448,7 +448,7 @@ function CommercialBreak({ hub, home, couch }: { hub: CouchHub | undefined; home
                     {g.gameName}
                   </span>
                   <b className="mt-[3px] block truncate text-base">{g.label}</b>
-                  <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{due ? due.text : `${g.name} · ${g.of} playing`}</small>
+                  <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{due ? due.text : [sports.has(g.seasonId) ? g.when : g.name, `${g.of} playing`].filter(Boolean).join(" · ")}</small>
                 </span>
                 {due ? (
                   <span className="type-caption flex-none bg-chyron py-[5px] pl-2 pr-3.5 text-xs tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -469,9 +469,11 @@ function CommercialBreak({ hub, home, couch }: { hub: CouchHub | undefined; home
           <SectionHead title="Join a game" aside={`${others.length} ${others.length === 1 ? "game" : "games"}`} flush />
           {others.map((g) => {
             const s = labelOf(g.seasonId);
+            // A sport's game under what it's on ("Cowboys at Eagles · Week 12": BACKLOG 305), never the team season it's filed under.
+            const over = g.on ? [g.on.what, g.on.when].filter(Boolean).join(" · ") : s ? `${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}` : null;
             return (
               <div key={g.leagueId}>
-                {s && <small className="mt-2 block text-[12.5px] font-semibold text-muted-foreground">{`${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`}</small>}
+                {over && <small className="mt-2 block text-[12.5px] font-semibold text-muted-foreground">{over}</small>}
                 <JoinGameRow couchId={couch.id} g={g} onJoin={setJoining} />
               </div>
             );

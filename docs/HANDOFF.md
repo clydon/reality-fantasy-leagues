@@ -261,7 +261,9 @@ Newest first. The plan or archive section named holds the detail.
 5. **Make a game and Watch along (2026-11-30):** [PLAN-make-a-game.md](PLAN-make-a-game.md) steps 1 to 5 live (step 5, calls in
    the chat, 2026-11-30); BACKLOG 308, a call outside the chat, built the same day ([the journey](design-round/call-elsewhere-journey.md):
    two questions for the user at its end, a call's push and calls in the couch's points). BACKLOG 306 (Watch along late or after): built, slices 1
-   and 2 ([the journey](design-round/watch-along-late-journey.md), story claude.ai artifact 7QStx27qahcg2qR9BEF5TY).
+   and 2 ([the journey](design-round/watch-along-late-journey.md), story claude.ai artifact 7QStx27qahcg2qR9BEF5TY). A sports
+   game's place (the league is the home, the game is the place: [the proposal](design-round/season-page-proposal.md), 54ec3f11)
+   and its name in lists (BACKLOG 305: its kind, then what it's on) are live too.
 6. **Sports, a lane of its own:** [PLAN-sports-ready.md](PLAN-sports-ready.md): Phases 0 and 1 and Phase 2 (2.1 to 2.8) are live (above); 2.7 and 2.8 too
    (2026-11-21); next is 4.1, then Phase 3. 1.1's part 4, the live screens, is the design round's page 2 and needs a small live
    read (polling the whole games read would be ~100 MB a phone an NFL game). Its words pass (4.0) can go in any free session.

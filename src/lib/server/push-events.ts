@@ -16,6 +16,7 @@ import { clock, nudgeMessage, resultsLine, sendWindow, type WindowSnapshot } fro
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
+import { games } from "./show-space";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -741,15 +742,20 @@ export function notifyGameStarted(o: {
       await new Promise((r) => setTimeout(r, o.hold!.ms));
       if (!(await o.hold.still())) return null;
     }
+    const sport = !!(await seasonInfo(o.seasonId))?.sport;
+    // A sport's game by its kind and what it's on ("Riley started Squares" / "Cowboys at Eagles, Week 12. Join from its page.": BACKLOG
+    // 305), never the team season it's filed under.
+    const g = sport ? (await games("", { leagueId: o.leagueId }))[0] : null;
+    const said = g?.on ? { title: `${o.starter} started ${g.gameName}`, body: `${g.on.what}${g.on.when ? `, ${g.on.when}` : ""}. Join from its page.` } : null;
     return {
       userIds: o.userIds,
       seasonId: o.seasonId,
       message: {
-        title: `${o.starter} started a game for ${o.show}`,
+        title: said?.title ?? `${o.starter} started a game for ${o.show}`,
         // A game over a span says which ("for Games 4–6"); else where it starts.
-        body: `${o.gameName} on ${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}. Join from the Games tab.`,
+        body: said?.body ?? `${o.gameName} on ${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}. Join from the Games tab.`,
         // A sport's game: its own page (decisions.md 2026-11-30); a show's, its Games tab.
-        next: (await seasonInfo(o.seasonId))?.sport ? `/show/${o.seasonId}/game/${o.leagueId}` : `/show/${o.seasonId}/games`,
+        next: sport ? `/show/${o.seasonId}/game/${o.leagueId}` : `/show/${o.seasonId}/games`,
         tag: `started-${o.leagueId}`,
         key: `started:${o.leagueId}`,
         seasonId: o.seasonId,

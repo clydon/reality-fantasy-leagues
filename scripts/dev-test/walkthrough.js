@@ -523,6 +523,36 @@ async function sportsWorld(pool, fx) {
       { you: "Tap Open the draft room", expect: "The draft room: who's in, start the draft", do: (p) => p.locator("[data-make-room]").click(), wait: 3000, check: (a) => /\/draft$/.test(a.path) },
     ]);
 
+    // BACKLOG 305 (round 14): a made game's name in the lists. Alex has the two pools above on Eagles at Jets; the couch makes more
+    // through the real route: Alex a Pick'em on Cowboys at Eagles and a season-long one on the Eagles, Riley Squares on Cowboys at
+    // Eagles (the couch told), Jordan a Pick'em on Cowboys at Giants (both for Alex to join).
+    const long = /· [^·]+ (?:at|vs) [^·]+, Week \d+/;
+    const made = [];
+    if (!ONLY || ONLY.includes("names-lists")) {
+      const st = async (who, body) => {
+        const r = await w.who[who].call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: FB, tell: false, ...body });
+        if (r.status !== 200) console.log(`  (${who} couldn't start ${body.game}: ${r.status} ${JSON.stringify(r.body).slice(0, 160)})`);
+        else made.push(r.body.name ?? body.game);
+      };
+      await st("alex", { team: "9311", games: ["93203"], game: "pickem" });
+      await st("alex", { team: "9311", whole: "season", game: "pickem" });
+      await st("riley", { team: "9312", games: ["93203"], game: "squares", tell: true });
+      await st("jordan", { team: "9313", games: ["93204"], game: "pickem" });
+    }
+    const rowsSay = (sel) => async (a, bf, p) => {
+      const t = await p.locator(sel).allTextContents();
+      return t.length > 0 && !t.some((x) => long.test(x));
+    };
+    await scenario("names-lists", "My games in a list, by what they are", `The couch made: ${made.join("; ") || "(none)"}. Can I tell them apart at a glance?`, b, [
+      { you: "Open the couch's All games", expect: "Each game I play by its kind, then what it's on; no long name cut short", do: (p) => p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }).then(() => p.locator("[data-playing]").first().waitFor({ timeout: 20000 })), wait: 2000, check: rowsSay("[data-playing]") },
+      { you: "Scroll to Join a game", expect: "Riley's Squares and Jordan's Pick'em, each by kind and game", do: (p) => p.locator("[data-break-join]").scrollIntoViewIfNeeded(), wait: 1200, check: rowsSay("[data-break-join] [data-join-row], [data-break-join] > div") },
+      { you: "Open the league's Games tab", expect: "Your games here: the same names", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }).then(() => p.locator("[data-games-yours-row]").first().waitFor({ timeout: 20000 })), wait: 2000, check: rowsSay("[data-games-yours-row]") },
+      { you: "Scroll to With the couch", expect: "The games to join, the same way", do: (p) => p.locator("[data-games-couch]").scrollIntoViewIfNeeded(), wait: 1200, check: rowsSay("[data-join-row]") },
+      { you: "Open the hub", expect: "Riley started Squares: on what, in a line", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000 },
+      { you: "Scroll the hub", expect: "The couch's news: who started what, by kind and game", do: (p) => p.mouse.wheel(0, 900), wait: 1500 },
+      { you: "Open the bell", expect: "Riley's Squares: what and on which game, no team season", do: (p) => p.locator("[data-bell]").first().click({ timeout: 8000 }), wait: 5000, check: async (a, bf, p) => !/2026 season/i.test(await sheetText(p)) },
+    ]);
+
     await scenario("baseball-week", "A daily sport's This week", "Baseball plays every day: its week should read as days, the game card the same as football's.", b, [
       { you: "Open the baseball league's This week", expect: "Your team's next game first, the card as football's", do: (p) => p.goto(`${BASE}/league/${MB}/week`, { waitUntil: "load" }), wait: 3500 },
       { you: "Scroll down", expect: "The rest of the week, More to play, Every team", do: (p) => p.mouse.wheel(0, 700), wait: 1200 },

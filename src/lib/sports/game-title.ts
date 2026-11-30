@@ -54,3 +54,36 @@ export function sportsTitle(o: SportsTitleIn): SportsTitle {
   if (one && o.ask) return { kicker, title: o.ask, label: kind };
   return { kicker, title: kind, label: null };
 }
+
+/** What a sports game is on, for a list (BACKLOG 305): the row names the game by its kind, then this. */
+export interface SportsOn {
+  /** "Cowboys at Eagles" (one game), "Every Eagles game" (a team's season), "3 Eagles games" (a run), else the season's own name. */
+  what: string;
+  /** One game's when, from its long name ("Week 12", "Fri, Jun 5"); null for more than one. */
+  when: string | null;
+}
+
+/**
+ * What a made game is on (BACKLOG 305; decisions.md 2026-11-30, "A game's title"): its span over the season's game names, never the
+ * season it's filed under ("Eagles, 2026 season" for a Pick'em on Cowboys at Eagles). Pure.
+ */
+export function sportsOn(o: { from: number | null; to: number | null; names?: SportsTitleIn["names"]; season: string; count?: number | null }): SportsOn {
+  const game = o.from !== null && o.from === o.to ? (o.names?.[o.from] ?? null) : null;
+  if (game?.short) {
+    const when = game.long && game.long.startsWith(`${game.short}, `) ? game.long.slice(game.short.length + 2) : null;
+    return { what: game.short, when };
+  }
+  const m = /^(.+), (?:\d{4}(?:[–-]\d{2,4})? )?season$/i.exec(o.season.trim());
+  if (!m) return { what: o.season, when: null };
+  const team = m[1];
+  // To the season's end (no end, or its last game): every game from here; a run of them: how many.
+  const all = o.from === null || o.to === null || (o.count != null && o.to >= o.count);
+  if (all) return { what: `Every ${team} game`, when: null };
+  const n = (o.to as number) - (o.from as number) + 1;
+  return { what: n > 1 ? `${n} ${team} games` : team, when: null };
+}
+
+/** A sports game's name in a list: "Pick'em" (or the name given it), on what. */
+export function sportsListName(name: string, on: SportsOn | null): string {
+  return on ? `${kindOf(name)} · ${on.what}` : name;
+}

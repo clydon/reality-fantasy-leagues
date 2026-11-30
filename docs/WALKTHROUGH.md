@@ -87,6 +87,22 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 14 (2026-11-30: a made game's name in the lists, BACKLOG 305)
+
+`names-lists` (sports world): Alex plays a Pick'em on Cowboys at Eagles and a season-long one on the Eagles; Riley made Squares on
+Cowboys at Eagles (the couch told), Jordan a Pick'em on Cowboys at Giants. Before: All games captioned "PICK'EM · COWBOYS AT EAGLES,
+WEEK 12" over "Eagles, 2026 season"; Join a game grouped them under "Eagles, 2026 season" and "Giants, 2026 season", their names on two
+lines; the league's Games tab cut "…WEEK…" and showed the season one as "PICK'EM" alone; the feed said "started a Pick'em · Cowboys at
+Giants, Week 12" over "Giants, 2026 season"; the push "started a game for Eagles, 2026 season". After: 5 of 5 checked steps as expected.
+All games: "Pick'em" over "Cowboys at Eagles" and "Every Eagles game"; Join a game under "Cowboys at Eagles · Week 3", the row
+"Squares"; the Games tab "PICK'EM · COWBOYS AT EAGLES", "PICK'EM · EVERY EAGLES GAME"; the feed "started Squares" over "Cowboys at
+Eagles · Week 3"; the bell "zt_nd_riley started Squares / Cowboys at Eagles, Week 3. Join from its page."
+
+Noticed, left: the stand-in league's game names count weeks from the team's first game ("Week 3") while its header and the built
+names say the calendar's ("Week 12"): its calendar isn't found by the game names' read (a real league's comes from ESPN's calendar);
+the hub's On now plate for Eagles at Jets offers the Cowboys at Eagles Pick'em's sheet (BACKLOG 310); check-sports-couch.js's three
+failures are the same on the commit before (BACKLOG 307).
+
 ## Round 13 (2026-11-30: a sports game's place, as built)
 
 `season-doors` and `season-final` on the build: 8 of 8 and 2 of 2 checked steps as expected. The hub's score opens the game's sheet;

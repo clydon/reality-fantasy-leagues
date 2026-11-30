@@ -2427,3 +2427,6 @@
 - What: a name the maker or whoever runs it gave is the title; else the game's question from its sentence ("Who wins?"), with whose
   and what kind as a small label ("Alex's Pick'em"); a season-long game keeps its name ("Every 49ers game"). The long built names
   ("Over/under · 2nd half · Cardinals at 49ers, Week 12") leave the title (BACKLOG 305).
+- In a list (built 2026-11-30, BACKLOG 305, the same rule): the kind (or the name given it), then what it's on: one game's teams
+  ("Pick'em · Cowboys at Eagles"; its week where the row has room for a second line), a team's season "Every Eagles game", a run
+  "3 Eagles games". Never the team season it's filed under. The feed and the push say it alike ("Riley started Squares").

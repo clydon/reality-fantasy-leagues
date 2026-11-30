@@ -262,7 +262,7 @@ export const GET = apiRoute(async (req) => {
 /** A game as the home lists it. `state` (your own games'): its draft before it starts (draft-soon.ts), for the hub's plate. */
 function gameOut(g: Game, state?: LeagueState) {
   return {
-    leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, couchId: g.couchId, seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start,
+    leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, couchId: g.couchId, seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start, on: g.on,
     ...(state ? { draftSoon: draftSoonOf(state, g.runnerIds) } : {}),
   };
 }
