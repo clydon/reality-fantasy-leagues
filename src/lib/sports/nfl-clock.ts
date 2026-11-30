@@ -58,9 +58,10 @@ export interface ClockAnchor {
 /** The clock at `now` (seconds, never below 0): the anchor run on while the clock runs, held where it stops. */
 export function estimateNflClock(a: ClockAnchor, now: number): number {
   if (a.clock <= 0) return 0;
-  // ESPN's clock changed after the last play, with no play to show for it: ESPN moves the NFL's clock only at events, so that's
-  // the clock stopping (a timeout, an injury, a review: seen live, 2026-11-29, held at Q1 11:11 for minutes): held there.
-  if (a.play && a.at > a.play.at + 1000) return a.clock;
+  // ESPN's clock changed after the last play: ESPN moves it at the snap, before the play reaches its list, so the clock is running
+  // (holding here instead put the estimate 40 s behind on every play: Raiders-Browns, 2026-11-29). On from that change, to the
+  // play clock; a stoppage after it (a break, an injury) costs one run-on of up to the play clock until the next change.
+  if (a.play && a.at > a.play.at + 1000) return Math.max(0, a.clock - Math.min(Math.max(0, now - a.at), PLAY_CLOCK_MS) / 1000);
   const stopped = a.play ? clockStopsAfter(a.play.text, a.quarter, a.play.clock) : false;
   if (stopped) {
     // A play that stopped it, and the anchor's the play itself: its own seconds come off (the clock as the ball fell incomplete).
