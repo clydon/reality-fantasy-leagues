@@ -208,14 +208,14 @@ export function ShowPick({
 }
 
 /** A castaway from a pick (the mock's t-person): who, each episode's moments, their number with its rank, the pick at the foot. */
-function PersonSheet({ d, c, lead, open, onClose, foot }: { d: SeasonStats; c: CastStat | null; lead: TableCol; open: boolean; onClose: () => void; foot: ReactNode }) {
+export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick" }: { d: SeasonStats; c: CastStat | null; lead: TableCol; open: boolean; onClose: () => void; foot: ReactNode; back?: string }) {
   const names = d.table.names ?? {};
   const row = c ? d.table.rows.find((r) => r.name === c.name) : null;
   const ranked = row ? sortRows(d.table.rows.filter((r) => !r.left), null, lead) : [];
   const at = row ? ranked.find((x) => x.row.name === row.name) : null;
   const eps = Array.from({ length: d.through }, (_, i) => i + 1).filter((n) => !c?.out || n <= c.out);
   return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={c?.name ?? ""} back={{ label: "Your pick", onClick: onClose }} foot={foot}>
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={c?.name ?? ""} back={{ label: back, onClick: onClose }} foot={foot}>
       {c && (
         <div data-person-sheet={c.name} className="pb-4">
           <div className="flex items-end gap-3.5">

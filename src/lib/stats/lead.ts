@@ -53,7 +53,7 @@ function momentsCol(ctx: LeadContext, ms: Moment[], better: "higher" | "lower", 
 
 /** Each part's points by the game's own rules (a lineup's, a draft's): its key is "points" in a show's stats. */
 function gamePoints(ctx: LeadContext): TableCol {
-  return { id: "points/part", short: "Points", label: `Points ${/^[aeiou]/i.test(ctx.part.singular) ? "an" : "a"} ${ctx.part.singular}${ctx.game ? ` · ${ctx.game}` : ""}`, of: { points: 1 }, per: "game", better: "higher", digits: 1, min: 1 };
+  return { id: "points/part", short: `Pts/${ctx.part.singular === "episode" ? "ep" : ctx.part.singular}`, label: `Points ${/^[aeiou]/i.test(ctx.part.singular) ? "an" : "a"} ${ctx.part.singular}${ctx.game ? ` · ${ctx.game}` : ""}`, of: { points: 1 }, per: "game", better: "higher", digits: 1, min: 1 };
 }
 
 /** How many parts they've lasted (outlasting): their games counted. */

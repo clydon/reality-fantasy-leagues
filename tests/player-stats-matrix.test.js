@@ -71,7 +71,7 @@ test("every rulebook × every base game: each move leads on a table, a track rec
         const col = lead.col;
         for (const k of Object.keys(col.of)) assert.ok(keys.has(k), `${book.name} ${game} ${what}: counts "${k}", not one of this show's keys`);
         // Its name is the show's own moment's (or the generic words lead.ts writes for a sum: In danger, Points, the part's word).
-        const generic = /^(In danger|Safe|Kept safe|Big wins|Points|[A-Z][a-z]+ lasted|[A-Z][a-z]+s)$/.test(col.short) || col.id === "GP";
+        const generic = /^(In danger|Safe|Kept safe|Big wins|Pts\/[a-z]+|[A-Z][a-z]+ lasted|[A-Z][a-z]+s)$/.test(col.short) || col.id === "GP";
         assert.ok(words.has(col.short) || generic, `${book.name} ${game} ${what}: "${col.short}" isn't this show's word`);
         rows.push([book.name, game, what, lead.kind, `${col.short} (${col.better === "lower" ? "fewest" : "most"} first)`]);
       }

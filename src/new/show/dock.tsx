@@ -15,6 +15,8 @@ import { ordinal } from "../games";
 import { closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { Face, IconBox } from "./parts";
 import { ShowPick } from "../stats/show-pick";
+import { LineupStats } from "../stats/lineup-stats";
+import { TwoWay } from "../stats/stats-table";
 import { useOpenReveal } from "./reveal";
 import { askAfterSave } from "./remind";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
@@ -486,6 +488,7 @@ function LineupPanel({
   pieces?: { captain: string | null; onCaptain: (id: string | null) => void; slots: Record<number, string>; onSlot: (slot: number, groupId: string) => void } | null;
 }) {
   const l = g.lineup;
+  const [view, setView] = useState<"lineup" | "stats">("lineup");
   if (g.revealFirst) return <RevealFirst episode={g.revealFirst} what="who you can start" />;
   if (!l) return <Note>{g.blocked ? `${g.blocked}: nothing to set.` : "No episode to set a lineup for yet."}</Note>;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
@@ -520,9 +523,19 @@ function LineupPanel({
   const slotOf = (id: string) => (ls && owner ? ls.labels[owner.indexOf(id)] ?? null : null);
   const open = ls && owner ? ls.labels.filter((_, i) => owner[i] === null) : null;
   const tile = "relative isolate flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-[3px] p-1.5 text-left text-white transition-shadow";
+  // docs/PLAN-player-stats.md: Lineup · Stats, the Stats side everyone by this game's points an episode (the server's lead).
+  const why = (id: string) => (faceIn(g, id)?.left ? "Out" : stuck.has(id) ? "Game on" : null);
+  if (g.lead && view === "stats")
+    return (
+      <>
+        <LineupSwitch view={view} onView={setView} />
+        <LineupStats g={g} seasonId={seasonId} lead={g.lead} roster={l.roster} starters={starters} onToggle={toggle} why={why} />
+      </>
+    );
   return (
     <>
-      <p className="mb-2.5 text-[13px] text-muted-foreground">
+      {g.lead && <LineupSwitch view={view} onView={setView} />}
+      <p className={`mb-2.5 text-[13px] text-muted-foreground ${g.lead ? "mt-3" : ""}`}>
         Start {l.slots} of your {stillIn}{ls ? `: ${ls.summary}` : ""}. Tap to start or bench.
         {l.carried && sameSet(starters, l.starters) ? " Your last lineup carries over unless you change it." : ""}
       </p>
@@ -580,6 +593,22 @@ function LineupPanel({
       {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
       {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
     </>
+  );
+}
+
+/** Lineup · Stats (the pick's switch in a lineup's words). */
+function LineupSwitch({ view, onView }: { view: "lineup" | "stats"; onView: (v: "lineup" | "stats") => void }) {
+  return (
+    <TwoWay
+      value={view}
+      onPick={onView}
+      label="Your lineup or the numbers"
+      data="pick-view"
+      options={[
+        { id: "lineup", label: "Lineup" },
+        { id: "stats", label: "Stats" },
+      ]}
+    />
   );
 }
 
