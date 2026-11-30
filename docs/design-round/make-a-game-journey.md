@@ -103,6 +103,161 @@ Then: "make it clear to the user that certain things are interchangeable. Such a
   options (2nd half, 4th quarter, from the next drive; baseball's bottom 6th, next 3 innings, the rest of the game). The sentence
   is one muted summary line above Start.
 
+## Round 5: every stat, most likely first (the user, 2026-11-29)
+
+"Make sure we cover all big 4 sports and the things we can track via the API (doubles, triples, pass attempts, penalties, etc),
+sorted sensibly like what's most likely to occur first ... so we have the opportunity to make as many creative games as possible."
+
+**What counts** is every count the API gives us: the player stats each sport's reader keeps (src/lib/sports/<sport>.ts) and the
+kinds of play in ESPN's play-by-play that aren't a player stat yet (a penalty, a timeout, a challenge, a dunk, a fight). In a
+setup, the quick row shows the four most likely for that kind of game and **All stats**, which opens the list: four tiers (every
+few plays, a few times a game, once or twice a game, long shots), most a game first, each row with "N a game", how many games it
+happens in at all, and a bar of how likely; the amounts (yards, total bases, points) last, for an over/under. A setup's summary
+says how often the chosen one comes ("about 2.4 touchdowns a half").
+
+The numbers are counted, not guessed: `node scripts/dev-test/stat-frequency.js --league=<league> --from= --to=` over recent
+finished games (here 13 NFL from Week 13, 16 MLB from 2026-09-12/13, 16 NBA and 16 NHL from 2026-11-25 to 29). When it's built,
+the same counts are worked out from the stored finals, per league, and refreshed. The words for a play kind are per sport (the
+vocabulary); the list itself is the data's. "Kept today": a player stat the engine scores now; a play kind needs BACKLOG 301.
+
+### NFL (13 games, 20261126 to 20261130)
+
+| | What counts | A game | In games | Kept today |
+|---|---|---|---|---|
+| **Amounts** (over/unders, fantasy) | Passing yards (442), Receiving yards (442), Rushing yards (244), Tackles (140) | | | yes, player stats |
+| **Every few plays** | Passes thrown | 59 | 100% | yes, a player stat |
+|  | Carries | 59 | 100% | yes, a player stat |
+|  | Targets | 57 | 100% | yes, a player stat |
+|  | Completions | 37 | 100% | yes, a player stat |
+|  | Catches | 37 | 100% | yes, a player stat |
+| **A few times a game** | QB hits | 11 | 100% | yes, a player stat |
+|  | Kickoffs | 11 | 100% | no: a play kind (BACKLOG 301) |
+|  | Tackles for loss | 9.4 | 100% | yes, a player stat |
+|  | Penalties (flags) | 9.3 | 100% | no: a play kind (BACKLOG 301) |
+|  | Passes broken up | 9.0 | 100% | yes, a player stat |
+|  | Punts | 8.2 | 100% | yes, a player stat |
+|  | Team timeouts | 7.9 | 100% | no: a play kind (BACKLOG 301) |
+|  | Sacks taken | 5.2 | 100% | yes, a player stat |
+|  | Sacks | 5.0 | 100% | yes, a player stat |
+|  | Extra points | 4.7 | 100% | yes, a player stat |
+|  | Field goals | 3.4 | 92% | yes, a player stat |
+| **Once or twice a game** | Punts inside the 20 | 2.8 | 92% | yes, a player stat |
+|  | Rushing touchdowns | 2.7 | 85% | yes, a player stat |
+|  | Touchdown passes | 2.1 | 92% | yes, a player stat |
+|  | Receiving touchdowns | 2.1 | 92% | yes, a player stat |
+|  | Interceptions thrown | 2.0 | 85% | yes, a player stat |
+|  | Interceptions | 2.0 | 85% | yes, a player stat |
+|  | Fumbles | 1.9 | 85% | yes, a player stat |
+|  | Fumble recoveries | 1.8 | 77% | yes, a player stat |
+|  | Forced fumbles | 0.8 | 62% | yes, a player stat |
+| **Long shots** | Fumbles lost | 0.7 | 46% | yes, a player stat |
+|  | Missed field goals | 0.7 | 62% | yes, a player stat |
+|  | Defensive touchdowns | 0.4 | 31% | yes, a player stat |
+|  | Blocked kicks | 0.2 | 15% | yes, a player stat |
+|  | Missed extra points | 0.2 | 15% | yes, a player stat |
+|  | Blocked field goals | 0.2 | 15% | no: a play kind (BACKLOG 301) |
+|  | Safeties (a team's) | 0.2 | 15% | no: a play kind (BACKLOG 301) |
+|  | Two-point runs | 0.1 | 8% | yes, a player stat |
+|  | Fumble return touchdowns | 0.1 | 8% | yes, a player stat |
+|  | Pick-sixes | 0.1 | 8% | yes, a player stat |
+|  | Kick return touchdowns | 0.1 | 8% | yes, a player stat |
+|  | Punt return touchdowns | 0.1 | 8% | yes, a player stat |
+
+### MLB (16 games, 20260912 to 20260913)
+
+| | What counts | A game | In games | Kept today |
+|---|---|---|---|---|
+| **Amounts** (over/unders, fantasy) | Total bases (31) | | | yes, player stats |
+| **Every few plays** | Pitches: balls | 102 | 100% | no: a play kind (BACKLOG 301) |
+|  | Foul balls | 53 | 100% | no: a play kind (BACKLOG 301) |
+|  | Pitches: called strikes | 46 | 100% | no: a play kind (BACKLOG 301) |
+|  | Pitches: swinging strikes | 35 | 100% | no: a play kind (BACKLOG 301) |
+| **A few times a game** | Hits | 18 | 100% | yes, a player stat |
+|  | Strikeouts | 17 | 100% | yes, a player stat |
+|  | Runs | 11 | 100% | yes, a player stat |
+|  | RBIs | 11 | 100% | yes, a player stat |
+|  | Walks | 7.3 | 100% | yes, a player stat |
+|  | Challenges (the robot umpire) | 4.7 | 94% | no: a play kind (BACKLOG 301) |
+|  | Doubles | 3.6 | 100% | yes, a player stat |
+|  | Home runs | 3.1 | 100% | yes, a player stat |
+| **Once or twice a game** | Hit by a pitch | 1.4 | 69% | yes, a player stat |
+|  | Stolen bases | 1.3 | 69% | yes, a player stat |
+|  | Double plays grounded into | 1.2 | 75% | yes, a player stat |
+| **Long shots** | Sacrifice flies | 0.6 | 63% | yes, a player stat |
+|  | Holds | 0.6 | 38% | yes, a player stat |
+|  | Quality starts | 0.6 | 56% | yes, a player stat |
+|  | Errors | 0.4 | 31% | no: a play kind (BACKLOG 301) |
+|  | Wild pitches | 0.4 | 44% | no: a play kind (BACKLOG 301) |
+|  | Caught stealing | 0.4 | 31% | yes, a player stat |
+|  | Sacrifice bunts | 0.4 | 31% | yes, a player stat |
+|  | Saves | 0.4 | 38% | yes, a player stat |
+|  | Blown saves | 0.4 | 25% | yes, a player stat |
+|  | Ground-rule doubles | 0.4 | 31% | no: a play kind (BACKLOG 301) |
+|  | Intentional walks | 0.3 | 25% | yes, a player stat |
+|  | Pickoffs | 0.3 | 19% | no: a play kind (BACKLOG 301) |
+|  | Triples | 0.2 | 19% | yes, a player stat |
+|  | Pitch-clock violations | 0.2 | 19% | no: a play kind (BACKLOG 301) |
+|  | Balks | 0.1 | 13% | no: a play kind (BACKLOG 301) |
+|  | Passed balls | 0.1 | 13% | no: a play kind (BACKLOG 301) |
+
+### NBA (16 games, 20261125 to 20261129)
+
+| | What counts | A game | In games | Kept today |
+|---|---|---|---|---|
+| **Amounts** (over/unders, fantasy) | Points (215) | | | yes, player stats |
+| **Every few plays** | Rebounds | 88 | 100% | yes, a player stat |
+|  | Baskets | 78 | 100% | yes, a player stat |
+|  | Assists | 50 | 100% | yes, a player stat |
+|  | Layups | 42 | 100% | no: a play kind (BACKLOG 301) |
+|  | Fouls | 40 | 100% | yes, a player stat |
+|  | Free throws made | 34 | 100% | yes, a player stat |
+|  | Turnovers | 27 | 100% | yes, a player stat |
+|  | Threes | 24 | 100% | yes, a player stat |
+| **A few times a game** | Steals | 16 | 100% | yes, a player stat |
+|  | Timeouts | 11 | 100% | no: a play kind (BACKLOG 301) |
+|  | Blocks | 9.1 | 100% | yes, a player stat |
+|  | Dunks | 8.8 | 88% | no: a play kind (BACKLOG 301) |
+| **Once or twice a game** | Alley-oops | 2.4 | 63% | no: a play kind (BACKLOG 301) |
+|  | Coach's challenges | 1.9 | 56% | no: a play kind (BACKLOG 301) |
+|  | Double-doubles | 1.8 | 88% | yes, a player stat |
+|  | Shot-clock violations | 1.5 | 81% | no: a play kind (BACKLOG 301) |
+|  | Traveling | 0.9 | 56% | no: a play kind (BACKLOG 301) |
+|  | Heaves (end of quarter) | 0.8 | 69% | no: a play kind (BACKLOG 301) |
+| **Long shots** | Technical fouls | 0.8 | 38% | no: a play kind (BACKLOG 301) |
+|  | Charges | 0.6 | 44% | no: a play kind (BACKLOG 301) |
+|  | Goaltending | 0.6 | 44% | no: a play kind (BACKLOG 301) |
+|  | Flagrant fouls | 0.3 | 25% | no: a play kind (BACKLOG 301) |
+|  | Triple-doubles | 0.2 | 19% | yes, a player stat |
+|  | Ejections | 0.1 | 6% | no: a play kind (BACKLOG 301) |
+
+### NHL (16 games, 20261125 to 20261129)
+
+| | What counts | A game | In games | Kept today |
+|---|---|---|---|---|
+| **Amounts** (over/unders, fantasy) | Points (17) | | | yes, player stats |
+| **Every few plays** | Faceoffs won | 55 | 100% | yes, a player stat |
+|  | Shots on goal | 54 | 100% | yes, a player stat |
+|  | Saves | 48 | 100% | yes, a player stat |
+|  | Hits | 44 | 100% | yes, a player stat |
+|  | Giveaways | 30 | 100% | yes, a player stat |
+|  | Missed shots | 28 | 100% | yes, a player stat |
+|  | Blocked shots | 28 | 100% | yes, a player stat |
+| **A few times a game** | Assists | 11 | 100% | yes, a player stat |
+|  | Takeaways | 8.3 | 100% | yes, a player stat |
+|  | Penalties | 7.3 | 100% | yes, a player stat |
+|  | Goals | 6.1 | 100% | yes, a player stat |
+| **Once or twice a game** | Penalties: roughing | 1.3 | 38% | no: a play kind (BACKLOG 301) |
+|  | Power-play goals | 0.9 | 75% | yes, a player stat |
+|  | Penalties: hooking | 0.9 | 63% | no: a play kind (BACKLOG 301) |
+| **Long shots** | Penalties: tripping | 0.8 | 50% | no: a play kind (BACKLOG 301) |
+|  | Fights | 0.4 | 13% | no: a play kind (BACKLOG 301) |
+|  | Shootout goals | 0.3 | 13% | yes, a player stat |
+|  | Too many men on the ice | 0.3 | 25% | no: a play kind (BACKLOG 301) |
+|  | Shutouts | 0.1 | 13% | yes, a player stat |
+|  | Shootouts (games) | 0.1 | 13% | no: a play kind (BACKLOG 301) |
+|  | Shorthanded goals | 0.1 | 6% | yes, a player stat |
+
+
 ## The menu: what a couch says at a bar
 
 Grounded in what's already played for fun and in the betting apps' live markets: Underdog's Next Drive (touchdown, field goal try,

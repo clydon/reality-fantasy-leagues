@@ -80,6 +80,17 @@ three doors (replacing the sheet's "Start a game on · This game" row and the Ga
 your pick, the push's words; then 298's rows; then 179's calls as chat cards. Walk round 4's scenarios again after each
 (`walkthrough.js --only=make-live,make-td-draft,make-td-props,make-from-games`). [M · design · sports]
 
+**301. Play kinds as stats (Make a game's "What counts").** What ESPN's play-by-play names but no reader counts: the NFL's
+penalties (9 a game) and team timeouts (8), kickoffs, blocked field goals, a team's safeties; MLB's balls, strikes and fouls,
+robot-umpire challenges (4.7), errors, wild pitches, ground-rule doubles, pickoffs, balks, passed balls, pitch-clock violations;
+the NBA's layups, dunks (9), alley-oops, timeouts, coach's challenges, shot-clock violations, traveling, charges, goaltending,
+technical, flagrant and ejection; the NHL's penalties by kind and fights. Each becomes a count on the play (a team's, or a
+player's when the play names one: "PENALTY on LV-D.Glaze"), so a game can score it like any stat. The tallies and words:
+docs/design-round/make-a-game-journey.md, round 5. [M · engine · sports]
+
+**302. Two NFL stats the reader defines but never fills (noticed by stat-frequency.js).** Field goals made by distance (FGM0 to
+FGM50) are always 0, and a player's safety (SAF) too (a team's DSTSAF has it). Read them from the plays. [S · sports]
+
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from
 the fitted spec. [S · sports]
