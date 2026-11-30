@@ -391,10 +391,10 @@ async function sportsWorld(pool, fx) {
       { you: "Look at This week", expect: "The Jets aren't in Your teams", do: openWeek, wait: 1500 },
     ]);
 
-    await scenario("suggest-dismiss", "Dismiss a suggestion by mistake", "Dismissed 'for good' on one mis-tap: is there a way back?", b, [
-      { you: "Open This week", expect: "More to play: the Eagles' season call", do: openWeek, wait: 2000 },
-      { you: "Tap a suggestion's X", expect: "It goes, with an Undo for a moment", do: (p) => p.locator("[data-suggest-dismiss]").first().click({ timeout: 8000 }), wait: 1200, check: (a) => a.toasts.some((t) => /undo/i.test(t)) },
-      { you: "Tap Undo", expect: "It's back", do: (p) => p.locator("button", { hasText: /^\s*Undo\s*$/ }).first().click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-suggestion]").count()) > 0 },
+    await scenario("up-next", "Tap Up next, then change your mind", "Play on a suggestion by mistake: does Back undo it?", b, [
+      { you: "Open This week", expect: "Up next: a Pick'em on the Eagles' next game", do: openWeek, wait: 2000 },
+      { you: "Tap Up next", expect: "Start a game opens on that game", do: (p) => p.locator("[data-up-next]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-sport-handoff], [data-start-game]").count()) > 0 },
+      { you: "Press Back", expect: "Back on This week, nothing started", do: (p) => p.goBack(), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-this-week]").count()) > 0 },
     ]);
 
     await scenario("tabs-back", "Move between the league's tabs, then Back", "Back after tabs: one tab back, or out of the league?", b, [

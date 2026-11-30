@@ -16,7 +16,7 @@ import type { StartWhen } from "./team";
 /** What a game starts on: a team's games (from its sheet), or a league's slate (its sheet). */
 export type SportTarget =
   | { kind: "team"; league: string; team: string; teamName: string; when: StartWhen; base?: string; bots?: number }
-  | { kind: "slate"; league: string; leagueName: string };
+  | { kind: "slate"; league: string; leagueName: string; base?: string };
 
 export function SportStartHandoff({ target, onOpenChange, onBack }: { target: SportTarget | null; onOpenChange: (o: boolean) => void; onBack?: () => void }) {
   const { data: home } = useHome();
@@ -45,7 +45,7 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
           seasonId: r.seasonId,
           couchId,
           length: target.kind === "team" && target.when.kind === "next" ? "next" : target.kind === "team" && target.when.kind === "season" ? "season" : null,
-          ...(target.kind === "team" && target.base ? { base: target.base, bots: target.bots ?? null } : {}),
+          ...(target.kind === "team" && target.base ? { base: target.base, bots: target.bots ?? null } : target.kind === "slate" && target.base ? { base: target.base } : {}),
           // Its first step goes back to the sheet it came from (a game's), as the phone's back does (docs/PLAN-sports-polish.md step 3).
           back: onBack ?? null,
         });

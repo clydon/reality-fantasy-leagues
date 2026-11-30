@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 297.**
+  item takes the next free number: **the next is 298.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -69,6 +69,10 @@ every scenario). Round 2 (2026-11-29, branch sports-polish) fixed or closed ever
 Grouped so each group is about one session. Take them in any order.
 
 ### Fix the stale and flaky checks
+
+**297. Stale since the sports-polish rounds (noticed 2026-11-29, the league page redo).** check-sports-couch.js: "Settings: Sports
+scores too, on" fails, and a 400 from /api/me/league-art counts as a page error. story-league-page.js's midweek-start clicks the
+rivalry card's "Other games on it", a card This week no longer draws (game-card.tsx carries rivalries). [S · checks]
 
 **252. Three steps that fail on master too (found 2026-11-22 in the sports-couch lane, run on master 5cff5288's own code).**
 check-sports-couch.js's browser half stops at "Start a game…" from a team's sheet (`[data-gallery=gallery]` never shows in 30 s,

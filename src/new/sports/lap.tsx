@@ -10,7 +10,8 @@
 // Hide sports scores: a lap says who won, so nothing of one (the prompt included) is drawn for anyone who hasn't shown its game.
 
 import { useState } from "react";
-import { Trophy } from "lucide-react";
+import { ChevronRight, Trophy } from "lucide-react";
+import { Pictogram } from "../couch/gallery-bold/icons";
 import { useLapActions, type GifHit, type Lap, type LapResult, type OpenLap } from "../data";
 import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
@@ -71,6 +72,41 @@ function againstWords(l: OpenLap, fansOf: (team: string) => Fan[], meId: string)
 export function useOpenLap(open: OpenLap[] | undefined, opts: { event?: string } = {}): OpenLap | null {
   const lap = (open ?? []).find((l) => (opts.event ? l.event === opts.event : !l.skipped)) ?? null;
   return useLapShown(lap) ? lap : null;
+}
+
+/**
+ * The lap as a quiet row on the final's own card (the user, 2026-11-29: "I don't know what a victory lap is", and the win showed
+ * twice): it says what it does, "Celebrate the win · Post a GIF to the couch", and opens the same lap sheet. Only for a fan of the
+ * winner, gone once posted; it doesn't need a Not this time (a row asks nothing of you). `standalone`: no card of the game on the
+ * page, so it names the win itself. The sheet is the page's, kept in one place (LapSheet), so posting never unmounts it.
+ */
+export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?: boolean; onTake: (lap: OpenLap) => void }) {
+  const lap = p.lap;
+  const coFans = p.laps.filter((l) => l.event === lap.event && l.userId !== p.meId);
+  const others = coFans.length === 1 ? `${coFans[0].name} posted one · ` : coFans.length > 1 ? `${coFans[0].name} and ${coFans.length - 1} more posted · ` : "";
+  return (
+    <>
+      <button
+        type="button"
+        data-lap-take
+        data-lap-row={lap.event}
+        onClick={() => p.onTake(lap)}
+        className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${p.standalone ? "" : "border-t border-border"}`}
+      >
+        <span aria-hidden className="grid size-9 flex-none place-items-center rounded-[8px] bg-chyron/[.12] text-chyron">
+          <Pictogram id="trophy" className="size-[22px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block text-[15px] leading-tight">Celebrate the win</b>
+          <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
+            {p.standalone ? `${lap.team.short} won ${lap.score[0]}–${lap.score[1]} · ` : ""}
+            {others}Post a GIF to the couch
+          </small>
+        </span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
+    </>
+  );
 }
 
 /**
@@ -200,7 +236,7 @@ export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null;
 }
 
 /** The lap sheet: a GIF (the picker alone), then the line and Post (never both at once), then the lap as the couch will see it. */
-function LapSheet({ lap, league, couchId, gifs, onClose }: { lap: OpenLap | null; league: string; couchId: string; gifs: boolean; onClose: () => void }) {
+export function LapSheet({ lap, league, couchId, gifs, onClose }: { lap: OpenLap | null; league: string; couchId: string; gifs: boolean; onClose: () => void }) {
   return <LapSheetBody key={lap?.event ?? "none"} lap={lap} league={league} couchId={couchId} gifs={gifs} onClose={onClose} />;
 }
 

@@ -678,15 +678,15 @@ async function browserChecks(pool, headers, couch) {
     await page.locator(`[data-league-card="${FB}"]`).click();
     const paged = await page.locator(`[data-league-bar="${FB}"]`).waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(paged && page.url().endsWith(`/league/${FB}/week`), "a tap opens the league's page on This week", page.url());
-    // A league as a show (docs/PLAN-sport-show.md slice 2): your games here, then your teams' cards (the Eagles' live game).
+    // A league as a show (docs/PLAN-sports-polish.md step 2's order): your teams' cards (the Eagles' live game), then your games here.
     await page.locator('[data-your-teams] [data-game-card="93103"]').waitFor({ timeout: 20000 }).catch(() => {});
     const lead = await page.evaluate(() => {
       const g = document.querySelector("[data-league-games]");
       const y = document.querySelector("[data-your-teams]");
       const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return { mine: !!document.querySelector('[data-your-teams] [data-game-card="93103"]'), rows: g?.querySelectorAll("[data-open-row]").length ?? 0, order: after(g, y) };
+      return { mine: !!document.querySelector('[data-your-teams] [data-game-card="93103"]'), rows: g?.querySelectorAll("[data-open-row]").length ?? 0, order: after(y, g) };
     });
-    check(lead.mine && (only !== null || (lead.rows > 0 && lead.order)), "This week: your games in the league, then your team's game card", lead);
+    check(lead.mine && (only !== null || (lead.rows > 0 && lead.order)), "This week: your team's game card, then your games in the league", lead);
     await wide("the league's page");
     await shot("6b-league-page");
     // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its gear opens Your settings for the league,
@@ -740,13 +740,13 @@ async function browserChecks(pool, headers, couch) {
     await page.locator("[data-league-games-tab]").waitFor({ timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(2500);
     const gt = await page.evaluate(() => ({
-      couch: !!document.querySelector("[data-games-couch] [data-league-start]"),
-      team: !!document.querySelector('[data-games-team-season="9301"]'),
+      couch: document.querySelectorAll("[data-game-tile]").length >= 3 && !!document.querySelector("[data-games-season]"),
+      team: !!document.querySelector('[data-game-tile="season-team"]'),
       results: /\b\d+[–-]\d+\b/.test(document.querySelector("[data-league-games-tab]")?.textContent ?? ""),
     }));
-    check(gt.couch && gt.team && !gt.results, "its Games tab: the couch's starts, your team's season, no results", gt);
-    await page.click('[data-games-team-season="9301"]');
-    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season row hands off to Start a game");
+    check(gt.couch && gt.team && !gt.results, "its Games tab: the games to start as tiles, your team's season among them, no results", gt);
+    await page.click('[data-game-tile="season-team"]');
+    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season tile hands off to Start a game");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     // Every team on This week (docs/PLAN-sport-show.md: Standings folded in): the table, your team's row raised with its record; a row

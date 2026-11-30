@@ -1,13 +1,20 @@
 "use client";
 
-// A league's Games (docs/PLAN-sports-couch.md B1, session 3; the design: docs/design-round/league-games-spec.md, -first-view.md,
-// -shape.md): the way into games in this league, in round 2's groups. Your games here (the show launcher's rows, due first), then
-// with the couch (its games here to join, Play this week's games, Play the season), then rivals (the couch's rivalry games still to
-// come, each a Start, a pair's every meeting a quiet line), then your team (its season). No results anywhere: This week holds the
+// A league's Games (docs/PLAN-sports-couch.md B1, session 3; redrawn 2026-11-29, the user: "Consider what it should look like to
+// not confuse the user and still be exciting": every game to start as its picture): your games here (the show launcher's rows, due
+// first), the couch's games here to join, then the games to start as tiles by how long they run (your team's next game, this week,
+// the season: game-tile.tsx), then rivals (the couch's rivalry games still to come, each a Start, a pair's every meeting a quiet
+// line), and Every kind of game (the whole gallery). No yellow: that's a due move's. No results anywhere: This week holds the
 // couch's week, Scores the league's, each game's page its season. Nothing is offered that can't be done: a sports start needs a
 // couch today, so a solo player sees his games and says so once (the spec's flaw, raised for the user).
 
 import { useMemo, useState } from "react";
+import { GameTile, GameTiles } from "../sports/game-tile";
+import { SeasonCallSheet } from "../sports/season-call";
+import { useStartSport } from "../sports/start";
+import { toast } from "../ui/toast";
+import { useOwnCalls } from "../data";
+import { useNextGame } from "./league-page";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useLeagueTeams, useMySportsGames, type JoinGame } from "../data";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
@@ -15,8 +22,8 @@ import { LaunchRow, People } from "../show/whats-on";
 import { paths } from "../routes";
 import { CouchLine } from "./team-page";
 import { SportsLabel, TeamMark } from "../sports/parts";
-import { clockOf, dayOf, useNow } from "../sports/scores";
-import { LeagueStart, openSports, startOn, useLeagueGames } from "../sports/sheets";
+import { begun, clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
+import { openSports, startOn, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import { useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
@@ -92,9 +99,12 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
         </p>
       ) : (
         <>
-          <WithTheCouch league={league} name={name} lnow={lnow} toJoin={toJoin} couchId={couch.id} onJoin={setJoining} />
+          <WithTheCouch toJoin={toJoin} couchId={couch.id} onJoin={setJoining} />
+          <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} />
           <Rivals league={league} teams={teams} meId={meId} />
-          <YourTeam league={league} teams={teams.filter((t) => t.followers.some((f) => f.id === meId))} meId={meId} />
+          <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+            Every kind of game <ChevronRight className="size-4" aria-hidden />
+          </button>
           <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
         </>
       )}
@@ -108,9 +118,10 @@ function useLeagueSeasons(league: string): Set<string> {
   return useMemo(() => new Set((seasons ?? []).filter((s) => s.league === league).map((s) => s.seasonId)), [seasons, league]);
 }
 
-/** The couch's games here to join, then starting one for the couch. */
-function WithTheCouch({ league, name, lnow, toJoin, couchId, onJoin }: { league: string; name: string; lnow: LeagueNow | null; toJoin: JoinGame[]; couchId: string; onJoin: (g: JoinGame) => void }) {
+/** The couch's games here to join (nothing to join: nothing here). */
+function WithTheCouch({ toJoin, couchId, onJoin }: { toJoin: JoinGame[]; couchId: string; onJoin: (g: JoinGame) => void }) {
   const [all, setAll] = useState(false);
+  if (!toJoin.length) return null;
   const shown = all || toJoin.length <= JOIN_SHOWN + 1 ? toJoin : toJoin.slice(0, JOIN_SHOWN);
   return (
     <section data-games-couch>
@@ -138,11 +149,90 @@ function WithTheCouch({ league, name, lnow, toJoin, couchId, onJoin }: { league:
           )}
         </div>
       )}
-      {/* The old sheet's two starts: this week's games (the plate while nothing of yours is due), the season outlined. */}
-      <LeagueStart league={league} leagueName={name} from={lnow?.from} to={lnow?.to} rows />
     </section>
   );
 }
+
+/**
+ * The games to start, each as its picture, by how long it runs: your team's next game (Pick'em on it, Squares, a game-night draft;
+ * Live calls shown, coming soon), this week's games (Pick'em, a confidence pool, a one-week draft), and the season (your call on
+ * your team's season, a season league, every game of your team's). A tile opens Start a game on that game and that span (this
+ * week's Pick'em starts at once, as before, with Undo).
+ */
+function StartTiles({ league, name, lnow, teams, meId }: { league: string; name: string; lnow: LeagueNow | null; teams: Team[]; meId: string }) {
+  const now = useNow();
+  const next = useNextGame(league, teams, meId, lnow);
+  const { games } = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
+  const { start } = useStartSport();
+  const sport = league.split("/")[0];
+  const left = games.filter((g) => !begun(g, now)).length;
+  const team = teams.find((t) => t.followers.some((f) => f.id === meId && f.myTeam)) ?? teams.find((t) => t.followers.some((f) => f.id === meId)) ?? null;
+  const own = useOwnCalls(league, team ? [team.id] : [], !!team).data;
+  const [calling, setCalling] = useState(false);
+  // The record is a result: held while you hide sports scores (as the season call's row held it).
+  const hide = useHideSports();
+  const season = team ? (own?.schedules[team.id] ?? []) : [];
+  const toGo = season.filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now)).length;
+  const called = team ? own?.seasons.find((x) => x.team === team.id) : undefined;
+  const record = { w: season.filter((x) => x.result === "W").length, l: season.filter((x) => x.result === "L").length, t: season.filter((x) => x.result === "T").length };
+  const slate = (base: string) => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, base } });
+  const onGame = (base: string) => next && openSports({ kind: "start", target: { kind: "team", league, team: next.mine.id, teamName: next.mine.short, when: { kind: "games", games: [next.g.id] }, base } });
+  const nextTiles = next
+    ? [
+        <GameTile key="pickem" data="next-pickem" icon="picks" colors={[next.g.sides[0].color, next.g.sides[1].color]} name="Pick'em" line="Call who wins" length="1 game" onClick={() => onGame("sp-pickem-team")} />,
+        ...(sport === "football" || sport === "basketball" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
+        <GameTile key="draft" data="next-draft" icon="fantasy" name="Game-night draft" line="3 players each" length="1 game" onClick={() => onGame("sp-game-draft")} />,
+        <GameTile key="live" data="next-live" icon="calls" name="Live calls" line="Call plays as it goes" length="Coming soon" soon onClick={() => toast.quiet("Live calls are coming soon")} />,
+      ]
+    : [];
+  const weekTiles =
+    left > 0
+      ? [
+          <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line="Every game this week" length={`${left} ${left === 1 ? "game" : "games"}`} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
+          ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence")} />] : []),
+          <GameTile key="draft" data="week-draft" icon="fantasy" name="One-week draft" line="3 players for the week" length="This week" onClick={() => slate("sp-week-draft")} />,
+        ]
+      : [];
+  const seasonTiles = [
+    ...(team && (toGo > 1 || called)
+      ? [<GameTile key="call" data="season-call" icon="seasonpred" colors={[team.color]} name="Call the season" line={called ? `You called ${called.wins} wins` : `Where do the ${team.short} finish?`} length={`${toGo} games left`} onClick={() => setCalling(true)} />]
+      : []),
+    <GameTile key="league" data="season-league" icon="fantasy" name="Season league" line="Draft a team, face a friend weekly" length="The season" onClick={() => slate("sp-league")} />,
+    ...(team ? [<GameTile key="team" data="season-team" icon="h2h" colors={[team.color]} name={`Every ${team.short} game`} line="Pick'em on each" length="The season" onClick={() => openSports(startOn(league, team.id, team.short, { kind: "season" }))} />] : []),
+  ];
+  return (
+    <>
+      {nextTiles.length > 0 && next && (
+        <section data-games-next={next.g.id}>
+          <SportsLabel
+            aside={
+              <span className="flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">
+                <TeamMark abbr={next.g.sides[0].abbreviation ?? next.g.sides[0].short.slice(0, 3)} color={next.g.sides[0].color} size="xs" />
+                <TeamMark abbr={next.g.sides[1].abbreviation ?? next.g.sides[1].short.slice(0, 3)} color={next.g.sides[1].color} size="xs" />
+                {next.g.at ? `${dayOf(next.g.at)}${next.g.tbd ? "" : ` ${clockOf(next.g.at)}`}` : ""}
+              </span>
+            }
+          >
+            Next game
+          </SportsLabel>
+          <GameTiles count={nextTiles.length}>{nextTiles}</GameTiles>
+        </section>
+      )}
+      {weekTiles.length > 0 && (
+        <section data-games-week>
+          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${left} ${left === 1 ? "game" : "games"} to come`}</span>}>This week</SportsLabel>
+          <GameTiles count={weekTiles.length}>{weekTiles}</GameTiles>
+        </section>
+      )}
+      <section data-games-season>
+        <SportsLabel>The season</SportsLabel>
+        <GameTiles count={seasonTiles.length}>{seasonTiles}</GameTiles>
+      </section>
+      {team && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: team.id, short: team.short, abbreviation: team.abbreviation, color: team.color }} record={hide ? null : record} left={toGo} />}
+    </>
+  );
+}
+
 
 /** The couch's rivalry games still to come this season, yours first: each a Start on that one game; a pair that meets again, every
  *  meeting as a quiet line. */

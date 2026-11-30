@@ -71,8 +71,8 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(1500);
 
     // order
-    const sections = await p.locator("[data-your-teams], [data-couch-teams], [data-more-to-play], [data-every-team]").evaluateAll((els) => els.map((e) => Object.keys(e.dataset)[0]));
-    check(sections.join(",") === "yourTeams,couchTeams,moreToPlay,everyTeam", `order: Your teams, the couch's teams, More to play, Every team (${sections.join(",")})`);
+    const sections = await p.locator("[data-your-teams], [data-couch-teams], [data-up-next-section], [data-every-team]").evaluateAll((els) => els.map((e) => Object.keys(e.dataset)[0]));
+    check(/^yourTeams,couchTeams,(upNextSection,)?everyTeam$/.test(sections.join(",")), `order: Your teams, the couch's teams, Up next, Every team (${sections.join(",")})`);
     const firstView = await p.locator("[data-your-teams] [data-game-card]").first().evaluate((el) => el.getBoundingClientRect().top < innerHeight - 120);
     check(firstView, "order: your team's game is in the first view (docs/PLAN-sports-polish.md step 2)");
     const yourFirst = await p.locator("[data-your-teams] [data-game-card]").first().getAttribute("data-game-card");
@@ -89,17 +89,19 @@ const check = (ok, what, detail = "") => {
     check(over <= 0, "order: nothing wider than the screen", `${over} px`);
     await shoot(p, "week");
 
-    // suggested (step 2): only what isn't on the page, the Eagles' season call, in More to play (a rivalry is its card); a dismissed
-    // one stays gone after a reload (and on the server)
-    const sugg = await p.locator("[data-more-to-play] [data-suggestion]").evaluateAll((els) => els.map((e) => e.getAttribute("data-suggestion")));
-    check(sugg.join(",") === "season", `suggested: the Eagles' season call in More to play, no rivalries (${sugg.join(",")})`);
-    await p.locator("[data-suggest-dismiss]").first().click();
-    await p.waitForTimeout(600);
-    await p.reload({ waitUntil: "load" });
-    await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 });
-    await p.waitForTimeout(1200);
-    const after = await p.locator("[data-suggest-dismiss]").count();
-    check(after === 0, `suggested: a dismissed one stays gone (${after} left)`);
+    // Up next (the user, 2026-11-29): one game, a Pick'em on your team's next game, its picture and Play opening Start a game on it;
+    // nothing old (no More to play, no season call or week's start on This week, no lap card). Its link goes to Games.
+    check((await p.locator("[data-more-to-play], [data-suggestion], [data-lap-card]").count()) === 0, "up next: no More to play, suggestion or lap card");
+    const upNext = await p.locator("[data-up-next]").count();
+    check(upNext <= 1, `up next: at most one suggestion (${upNext})`);
+    if (upNext) {
+      const title = ((await p.locator("[data-up-next]").textContent()) ?? "").trim();
+      check(/^Pick'em: .+ at .+/.test(title), `up next: a Pick'em on your team's next game (${title.slice(0, 60)})`);
+      await p.locator("[data-up-next]").click();
+      check(await p.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "up next: Play opens Start a game on it");
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(800);
+    }
     await p.evaluate(() => window.scrollTo(0, 0));
 
     // call
