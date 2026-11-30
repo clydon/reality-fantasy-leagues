@@ -1,5 +1,7 @@
 # Rounds 1 and 1b against the engine: what's feasible, what changes
 
+> **2026-11-30:** its stats rules are carried into [PLAN-player-stats.md](../PLAN-player-stats.md).
+
 The user, 2026-11-27: "make sure these designs take into consideration the engine and the structure of shows and sports. We can
 code specifically for sports (MLB, NFL, NHL, basketball, etc.) but shows have just their category (competition, reality,
 scripted) and then all the variables a show's structure can do."

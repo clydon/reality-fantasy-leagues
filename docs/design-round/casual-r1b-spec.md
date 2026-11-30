@@ -1,5 +1,8 @@
 # Round 1b: making a game, and picking with the stats a tap away
 
+> **2026-11-30: superseded for its stats** by [PLAN-player-stats.md](../PLAN-player-stats.md) (the switch, the table and the player's
+> card carried on today's app); its Make sheet by Make a game ([PLAN-make-a-game.md](../PLAN-make-a-game.md)).
+
 Follows [casual-r1-spec.md](casual-r1-spec.md) (a sport is a show; craft B chosen, decisions.md 2026-11-27). The user,
 2026-11-27: research how existing apps create games; and on a prediction sheet, "peek at ANY stat and then go back to the pick
 you need to make itself, then move on to the next question and tab over again to stats", with picks kept; the same stats view

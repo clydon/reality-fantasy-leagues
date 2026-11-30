@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 311.**
+  item takes the next free number: **the next is 312.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -121,6 +121,10 @@ place it there); the recap lists the couch's games on it you weren't in. Walked:
 with the settings redesign) and fails on a `/api/me/league-art` 400 from its world. check-sport-week.js too (2026-11-30): its sheet's
 "Start a game on" rows (Make a game replaced them, step 4) and the card's Show the score (the eye and the sheet, 306). check-sports-couch.js also fails "a hidden game's bug opens its sheet, held"
 (2026-11-30, on 54ec3f11 and after: the bug opens the game's sheet since then). [S · checks]
+
+**311. A touchdown pool's move says "Lock in your draft picks" (noticed in round 15).** A pool picked in private (not a draft in turns)
+reads as a draft on This week's Your move, the game's sheet and On the couch. Its words should be the pool's ("Lock in your pick").
+[S · sports]
 
 **310. The hub's On now plate offers another game's move (noticed in 305's walk).** With Eagles at Jets on and a Pick'em on Cowboys
 at Eagles due Wednesday, the hub's plate reads "On now · Eagles at Jets" over "Sheet · Fill in your sheet · Locks Wed": the due move

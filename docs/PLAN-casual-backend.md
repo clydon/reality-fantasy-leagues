@@ -1,6 +1,7 @@
 # Plan: the backend for casual first (Rounds 1, 1b and 1c)
 
-> **Status (2026-11-27): a plan, not started.** Written for the session that takes over the backend while the UI design rounds
+> **Status (2026-11-27): a plan, not started.** (2026-11-30: Phase 1.1–1.2 and 2.1–2.3, the stats reads, moved to
+> [PLAN-player-stats.md](PLAN-player-stats.md), which combines the stats plans on today's app.) Written for the session that takes over the backend while the UI design rounds
 > pause for the user. Every step here is engine, server or data work that the designs need. No screen is built here; the UI build
 > comes after the user approves the designs. The design papers it cites are on branch `casual-r1`, uncommitted until the user
 > says to commit them: start from that checkout (or from master once they're committed) on a new branch `casual-backend`.

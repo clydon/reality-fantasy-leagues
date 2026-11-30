@@ -87,6 +87,22 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 15 (2026-11-30: a pick by the numbers, before the stats design)
+
+The human walkthrough session for [PLAN-player-stats.md](PLAN-player-stats.md) ([the journey](design-round/stats-pick-journey.md)).
+`stats-pool`, `stats-cast-wall` (show world), `stats-make-pick`, `stats-leaders` (sports world): 26 steps, 7 as expected, 6 not.
+Joanna's survival pick shows faces and tribes, no number, and a tap picks (no way to look first); the Cast tab's numbers are 1,200 px
+down, 17 columns headed by the rulebook's sentences, mostly 1s and dots, and its castaway sheet can't get back to the pick. Andrew's
+Your pick (a touchdown pool) shows names and positions, no number; a tap anywhere on the row picks; no Stats view. Conor finds no
+players or leaders anywhere on the league's pages, none on a team in Schedule, no box score on a live game's sheet. Held up: the
+face wall by tribe; the castaway sheet; the "Most X" picker's table. These scenarios turn as expected when the plan's Phase 4 lands.
+
+The design's paths were walked on its mock too (`scripts/dev-test/walk-mock.js`, `walks/stats-pick.js`): 31 of 31 after one fix (a
+mis-tap on another plate lost the pick before it; now "Eric picked (was Devin) · Undo").
+
+Noticed, not filed: a touchdown pool's move says "Lock in your draft picks" (BACKLOG 311); the game sheet's On the couch row cuts
+"zt_nd_alex's Tou…"; the test season's research has few Tribal votes (the plan's Phase 1.7).
+
 ## Round 14 (2026-11-30: a made game's name in the lists, BACKLOG 305)
 
 `names-lists` (sports world): Alex plays a Pick'em on Cowboys at Eagles and a season-long one on the Eagles; Riley made Squares on

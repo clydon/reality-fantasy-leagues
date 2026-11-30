@@ -284,6 +284,31 @@ async function showWorld(pool, fx) {
       { you: "Phone Back", expect: "The step before, my place kept", do: phoneBack, wait: 2000 },
       { you: "Phone Back again", expect: "Out of Start a game, back on Games", do: phoneBack, wait: 2000, check: (a) => /\/games/.test(a.path) && !dialogOpen(a) },
     ]);
+
+    // Round 15 (2026-11-30, the stats plan: "ill pick the person with the best stats, no nuance"): a pick as someone who hasn't
+    // followed closely, looking for the numbers at the moment of the pick; then the Cast tab for who's with whom.
+    const sheetSays = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    /** A number beside the faces in the open sheet (not an episode's "Ep 3"). */
+    const numbersBy = async (p) => /\b\d+\s*(pts?|votes?|wins?|immunit|idols?|%)/i.test(await sheetSays(p));
+    await scenario("stats-pool", "Survival pick: I'll take whoever looks safest", "Joanna half-watches. She wants the numbers to decide for her: who's won immunity, who's had votes.", b, [
+      { you: "Open Tonight", expect: "Survival Pool's pick, still to make", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap the pick", expect: "Who to pick: each face with a number that says how safe they've been", do: (p) => p.getByText("No pick yet").first().click({ timeout: 8000 }), wait: 2000, check: async (a, bf, p) => dialogOpen(a) && (await numbersBy(p)) },
+      { you: "Answer 'Not yet' if it asks", expect: "The faces wake up", do: (p) => p.locator("[role=dialog] button", { hasText: "Not yet" }).first().click({ timeout: 4000 }).catch(() => {}), wait: 1200 },
+      { you: "Look for a way to see one person's numbers before picking", expect: "A way in (an i, a long press, a Stats switch) that doesn't pick them", do: async () => {}, wait: 300, check: async (a, bf, p) => /stats|numbers|season/i.test(await sheetSays(p)) },
+      { you: "Escape", expect: "Closes; nothing picked", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+      { you: "Try the Cast tab instead", expect: "Everyone with their numbers; I can sort by who's safest", do: (p) => p.goto(`${BASE}/show/${sid}/cast`, { waitUntil: "load" }), wait: 3500 },
+      { you: "Scroll to the numbers", expect: "A table, a stat per column", do: (p) => p.locator("[data-numbers-table]").first().scrollIntoViewIfNeeded().catch(() => {}), wait: 1200, check: async (a, bf, p) => (await p.locator("[data-numbers-table]").count()) > 0 },
+      { you: "Tap a column to sort", expect: "The best at it first", do: (p) => p.locator("[data-numbers-table] [data-sort]").nth(1).click({ timeout: 6000 }), wait: 1200 },
+      { you: "Tap the top castaway", expect: "Their sheet: their numbers, and a way to pick them for my pool", do: (p) => p.locator("[data-numbers-table] [data-cast-row], [data-numbers-table] tbody tr").first().click({ timeout: 6000 }), wait: 2000, check: async (a, bf, p) => dialogOpen(a) && /pick/i.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The table as I sorted it", do: phoneBack, wait: 1500 },
+      { you: "Back to Tonight to pick", expect: "The pick, as I left it", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 2500 },
+    ]);
+    await scenario("stats-cast-wall", "Who's with whom: the cast at a glance", "Conor wants the tribes, who's paired up, who's gone.", b, [
+      { you: "Open the Cast tab", expect: "Faces by tribe, the gone ones apart", do: (p) => p.goto(`${BASE}/show/${sid}/cast`, { waitUntil: "load" }), wait: 3500, check: async (a, bf, p) => (await p.locator("[data-face-wall]").count()) > 0 },
+      { you: "Tap a face", expect: "That person's sheet", do: (p) => p.locator("[data-face-wall] button").first().click({ timeout: 6000 }), wait: 2000, check: dialogOpen },
+      { you: "Scroll their sheet", expect: "Their numbers, week by week", do: (p) => p.mouse.wheel(0, 900), wait: 1200 },
+      { you: "Phone Back", expect: "The wall where I was", do: phoneBack, wait: 1500, check: (a) => !dialogOpen(a) },
+    ]);
   } finally {
     await b.close().catch(() => {});
     if (!args.includes("--keep")) {
@@ -521,6 +546,28 @@ async function sportsWorld(pool, fx) {
       }, wait: 600, check: async (a, bf, p) => /a minute a pick/i.test(await sheetText(p)) },
       { you: "Tap Start it", expect: "Made; the draft room's door: start it when everyone's in", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /draft room/i.test(await sheetText(p)) },
       { you: "Tap Open the draft room", expect: "The draft room: who's in, start the draft", do: (p) => p.locator("[data-make-room]").click(), wait: 3000, check: (a) => /\/draft$/.test(a.path) },
+    ]);
+
+    // Round 15 (2026-11-30, the stats plan): a sports pick as someone who doesn't follow these teams, looking for the numbers at the
+    // moment of the pick; then the fan midweek looking for the league's best.
+    const pageSays = (p) => p.locator("main, body").first().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    await scenario("stats-make-pick", "A touchdown pool on the rest of the game: who's actually good?", "Andrew doesn't follow the Jets. He'll take whoever the numbers say.", b, [
+      { you: "The live game's sheet, Make a game, the touchdown pool", expect: "Its setup; the sentence over Start it", do: async (p) => {
+        await makeDoor(p);
+        await p.locator('[data-make-square^="pool-"] button').first().click();
+      }, wait: 1000 },
+      { you: "Tap Start it", expect: "My pick: each player with a number that says how often they score", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /\b\d+(\.\d+)?\s*(td|tds|touchdowns?|a game|\/g)\b/i.test(await sheetText(p)) },
+      { you: "Tap a player's name to see their season", expect: "Their numbers, without picking them", do: (p) => p.locator("[data-make-pick]").nth(1).click({ timeout: 8000 }), wait: 1200, check: async (a, bf, p) => (await p.locator("[data-make-pick][aria-checked=true], [data-make-pick][aria-pressed=true]").count()) === 0 },
+      { you: "Look for a Stats view of the list", expect: "A switch or a column to compare them", do: async () => {}, wait: 300, check: async (a, bf, p) => /stats/i.test(await sheetText(p)) },
+      { you: "Escape", expect: "Closes; the game made, my pick not locked", do: (p) => p.keyboard.press("Escape"), wait: 1500 },
+    ]);
+    await scenario("stats-leaders", "Midweek: who are the best receivers this year?", "Conor's setting up for Sunday and wants the league's leaders.", b, [
+      { you: "Open the league's This week", expect: "Somewhere to see players, or leaders", do: openWeek, wait: 2000, check: async (a, bf, p) => /leaders|players|stats/i.test(await pageSays(p)) },
+      { you: "Open Schedule", expect: "Teams; one's players", do: (p) => p.goto(`${BASE}/league/${FB}/schedule`, { waitUntil: "load" }), wait: 3000 },
+      { you: "Open the Eagles", expect: "Their schedule and their players' numbers", do: (p) => p.goto(`${BASE}/league/${FB}/schedule?team=9311`, { waitUntil: "load" }), wait: 3500, check: async (a, bf, p) => /yds|rec|td|stats/i.test(await pageSays(p)) },
+      { you: "Open Games", expect: "Games to play; nothing about players", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000 },
+      { you: "The live game's sheet", expect: "Who's doing what in it (a box score)", do: async (p) => (await openWeek(p), await p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 })), wait: 2500, check: async (a, bf, p) => /yds|rec|rush|pass/i.test(await sheetText(p)) },
+      { you: "Escape", expect: "This week", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
     ]);
 
     // BACKLOG 305 (round 14): a made game's name in the lists. Alex has the two pools above on Eagles at Jets; the couch makes more
