@@ -249,8 +249,12 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
   stay pickStats's. story-props-table.js follows (seen on the recorded NFL season). Waivers' Ranked by names each stat as the table
   does ("Won · Immunity challenge"; type-checked, not seen: the test couch's picker wasn't reachable from a script).
 - **Noticed:** check-questions.js waits for `.nd-dock` (the old design): stale like check-questions-who.js (BACKLOG 307's session).
-- **Left:** BACKLOG 312: a group question's table (rows of groups, the mock's t-group: a tribe's record needs its history through
-  swaps), the draft room's numbers (mid-season drafts; before Episode 1 there are none). The Cast tab's castaway sheet already leads with each
+- **A group question** ("Which tribe wins immunity?"): each group's record on the moment, most first, "2 of 6"
+  (`src/lib/stats/groups.ts` on the viewer's copy: each person's group going into each episode, replayed through GroupLogic's moves,
+  so a swap counts for the group someone was on then; `QuestionView.groupRecord`; answer-controls.tsx GroupPick).
+- **Left:** BACKLOG 312, only the draft room's numbers for a show's draft: its lead is that game's points an episode, which a draft
+  before the game starts doesn't have, so it matters only for a late joiner drafting mid-season; the sports draft list already shows
+  each player's season line. Worth doing when a mid-season draft is played. The Cast tab's castaway sheet already leads with each
   episode, so it stays. 315: more sports' leaders.
 
 ## Decided (the user, 2026-11-30: "ill take all your recs")
