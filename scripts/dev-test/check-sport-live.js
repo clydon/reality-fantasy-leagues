@@ -94,8 +94,12 @@ const check = (ok, what, detail = "") => {
 
     await p.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
 
-    // The view, once the first answer's in.
+    // The view, once the first answer's in. The first time in it opens on Watch from (BACKLOG 306, the user's answer 3), Go live one
+    // row under it: nothing of the game until you choose.
     await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
+    const from = await p.locator("[data-watch-from]").waitFor({ timeout: 30000 }).then(() => true, () => false);
+    check(from && (await p.locator("[data-sport-score]").allTextContents()).every((t) => !/\d/.test(t)), "first time in: Watch from, no score shown");
+    if (from) await p.locator('[data-watch-other="live"]').click();
     await p.locator("[data-sport-score]").first().waitFor({ timeout: 30000 });
     await p.waitForFunction(() => document.querySelectorAll("[data-sport-score]").length === 2 && !/–/.test(document.querySelector("[data-sport-score]").textContent), null, { timeout: 30000 }).catch(() => {});
     const at = world.replay.at();
@@ -196,13 +200,14 @@ const check = (ok, what, detail = "") => {
       check(shownAs && hiddenAgain, "filter: swearing shown as written, then masked again");
     }
     await p.locator("[data-chat-filter]").click();
-    // The game's live calls: there, and disabled until they exist; a tap says they're coming.
+    // The game button beside Send: Make a game on the rest of it (docs/PLAN-make-a-game.md step 4; it said "Coming soon" before).
     await p.locator("[data-live-calls]").click({ force: true });
-    const note = ((await p.locator("[data-live-calls-note]").textContent({ timeout: 5000 }).catch(() => "")) ?? "").trim();
-    check((await p.locator('[data-live-calls][aria-disabled="true"]').count()) === 1 && /Coming soon/i.test(note), "chat: live calls, disabled, say they're coming soon");
+    const made = await p.locator(`[data-make-game="${world.event}"]`).waitFor({ timeout: 8000 }).then(() => true, () => false);
+    check(made, "chat: the game button opens Make a game on this game");
     await p.waitForTimeout(400);
     await shot("live-calls");
-    await p.locator("[data-live-calls]").click({ force: true });
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(500);
     // What alex says lands in the chat, on the right, stamped.
     await p.locator("[data-sport-chat-input]").fill("What a drive");
     await p.keyboard.press("Enter");
@@ -306,22 +311,23 @@ const check = (ok, what, detail = "") => {
     check((await p.locator("[data-sport-live-top]").count()) === 0 && !/page=live/.test(p.url()), "back: Close closes the view");
     check(b.errors.length === 0, `no page errors${b.errors.length ? `: ${b.errors.slice(0, 3).join(" | ")}` : ""}`);
 
-    // Watching it as if live (riley): nothing of the game shows until a way in is chosen; From the start runs your own clock.
+    // Watching it as if live (riley): nothing of the game shows until you start; Watch from, set to kickoff, runs your own clock
+    // (BACKLOG 306: the game clock up front).
     const later = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width: W, headers: world.headers });
     try {
       const q = later.page;
       const rec = await q.request.post(`${BASE}/api/sports/recordings`, { data: { game: world.event, league: world.league, on: true }, headers: { origin: BASE, ...world.headers } });
       check(rec.ok(), `as if live: riley watches it as if live (${rec.status()})`);
       await q.goto(`${BASE}/league/${world.league}/schedule?page=live&league=${encodeURIComponent(world.league)}&event=${world.event}`, { waitUntil: "load" });
-      const asked = await q.locator("[data-sport-start]").waitFor({ timeout: 30000 }).then(() => true, () => false);
+      const asked = await q.locator("[data-watch-from]").waitFor({ timeout: 30000 }).then(() => true, () => false);
       const blank = (await q.locator("[data-sport-score]").allTextContents()).every((t) => t.trim() === "–");
-      check(asked && blank, "as if live: it asks how you're watching first, no score shown");
+      check(asked && blank, "as if live: it opens on Watch from, no score shown");
       check((await q.locator("[data-sport-feed], [data-sport-cards]").count()) === 0, "as if live: no plays and no tables before you choose");
       await q.waitForTimeout(900);
       await q.screenshot({ path: path.join(OUT, "as-if-live.png") });
-      await q.locator('[data-sport-way="start"]').click();
+      await q.locator('[data-play="watch-from"]').click();
       await q.waitForTimeout(800);
-      check((await q.locator('[data-sport-clock="synced"]').count()) === 1, "as if live: From the start runs your own clock");
+      check((await q.locator('[data-sport-clock="synced"]').count()) === 1, "as if live: Watch from kickoff runs your own clock");
       const atStart = (await q.locator("[data-sport-score]").allTextContents()).join("-");
       check(atStart === "0-0", `as if live: from the start it's 0-0 (${atStart})`);
       await q.screenshot({ path: path.join(OUT, "from-the-start.png") });

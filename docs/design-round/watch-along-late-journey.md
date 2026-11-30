@@ -80,13 +80,32 @@ page with the couch's and Reddit's lines in it.
   the **Recap**.
 - **The Conor problem: away mid-game, then forced on.** Today, someone watching live who steps out at halftime comes back live,
   and an own-pace clock runs on while you're away. Now the live view notices you were away. Back in the app (the same screen
-  coming back, or the app opened again) after **10 minutes or more** with the clock running, it covers everything and asks:
+  coming back, or the app opened again) after **15 minutes or more** (round 3) with the clock running, it covers everything and asks:
   **Back where you left off** (the moment you left, your clock running from there) or **Carry on** (live now, or where your own
   clock has run to). Close, Back or a tap outside carries on, as today. A paused clock never asks; it's still where you paused.
-  Why 10 minutes: a commercial break (2 or 3 minutes) or a trip to the fridge doesn't ask; 10 minutes is about a drive, enough to
-  miss a score; a store run at halftime does ask.
+  A commercial break or a trip to the fridge doesn't ask; a store run at halftime does.
 
-The sections below are round 1's, changed where round 2 replaces them.
+## Round 3: the user's answers (2026-11-30)
+
+1. **A final you haven't seen is held on This week, the Schedule and the game's sheet too**, as the hub holds it (reverses B1's
+   decision 2: finals open on a sports page).
+2. **The recap's Reddit: one comment from each team's subreddit per part of the game**, its most voted there. Football and
+   basketball: each quarter; hockey: each period; overtime counts as a part. Baseball: after each inning with a run; through
+   scoreless innings (a pitchers' duel), every 2 innings.
+3. **A game that's on opens on Watch from the first time in**, Go live one row under it; the answer is remembered for that game.
+4. **Welcome back waits 15 minutes** (not round 2's 10).
+
+## Built (2026-11-30): slice 1
+
+On the phone: `useGameScore` holds a final you haven't seen (36 hours) and a game you're behind on (place.ts); the card's eye and
+the hub's tile open the game's sheet (Watch along on every game begun, Show the score when held); the live view opens on Watch from
+with no clock of yours yet (`watch-from.tsx`), asks Welcome back 15 minutes after you left it running, and ends on the recap (one
+comment from each team's subreddit a part: `bestComments`). Two calls made in the build: a place kept and paused opens the watch
+along there (paused, no picker, no Welcome back), since nothing new shows; and in the live view, Skip to the end and Go live ask
+before showing any final you haven't seen, at any age (the cards hold it for 36 hours). Slice 2 (BACKLOG 306): your place with your
+account, a couch line's game time, the recap's couch games you're not in. The walk: WALKTHROUGH.md round 7.
+
+The sections below are round 1's, changed where rounds 2 and 3 replace them.
 
 ## The design
 
@@ -152,7 +171,7 @@ tables until you're past them. Two changes:
 ### Back in the app after a while away (round 2)
 
 Kept on the phone as you leave (the page hidden, or closed): when, and your moment then. Coming back to the live view (the same
-screen, or the app opened again on it) 10 minutes or more later, with the clock running (live, or your own clock running), the
+screen, or the app opened again on it) 15 minutes or more later, with the clock running (live, or your own clock running), the
 live view draws held (the header's bars, nothing else) under a sheet: **Welcome back** · "You were away 34 minutes. Nothing's shown
 since." · **Back where you left off** ("The half · Q2 0:00 · your clock starts from there") · **Carry on live** ("Q3 9:12 now ·
 shows the score"), or for your own clock **Carry on at Q3 6:40** ("Your clock kept running while you were away") · "Close carries

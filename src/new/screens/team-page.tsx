@@ -14,7 +14,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronLeft, ChevronRight, Gamepad2, House, MessageCircle, Plane } from "lucide-react";
-import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useGameSeasons, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type JoinGame, type TeamSchedule, type WeekGame } from "../data";
+import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useGameSeasons, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { toast } from "../ui/toast";
@@ -24,7 +24,6 @@ import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/f
 import { MoreAction, OpenRow, PlayPlate, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
 import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
 import { joinable, JoinGameSheet } from "../couch/join-game";
-import { AskSheet } from "../sports/scorebug";
 import { GameBug } from "../sports/game-bug";
 import { begun, clockOf, dayOf, showScore, useGameScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { openSports, startOn } from "../sports/sheets";
@@ -163,7 +162,6 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const told = known && (!hide || shown.has(seasonKey(league, team)));
   const standings = useLeagueStandings(league, told).data?.standings ?? null;
   const [against, setAgainst] = useState<string | null>(firstAgainst);
-  const [asking, setAsking] = useState<WeekGame | null>(null);
 
   const games = useMemo(() => s.games.filter((g) => g.stage !== "pre"), [s.games]);
   const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
@@ -317,7 +315,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <>
             {/* Its day here, so the bug's status column says only the time (a day's word overran it: "TOMORROW"). */}
             <p data-team-now-label className="type-caption mb-2 text-[14px] tracking-[0.05em] text-muted-foreground">{live ? "On now" : !nowGame.at ? "Next game" : dayOf(nowGame.at) === "Today" ? "Today" : `Next game · ${dayOf(nowGame.at)}${/^(Tomorrow|[A-Z][a-z]{2})$/.test(dayOf(nowGame.at)) ? `, ${shortDate(nowGame.at)}` : ""}`}</p>
-            <GameBug g={nowGame} s={s} now={now} onAsk={setAsking} />
+            <GameBug g={nowGame} s={s} now={now} />
             {callEntry && (couchId || solo) && (
               <CallRow
                 e={callEntry}
@@ -438,7 +436,6 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
         </>
       )}
       <p className="mt-6 text-[12px] text-muted-foreground">From ESPN</p>
-      <AskSheet g={asking} onClose={() => setAsking(null)} />
     </div>
   );
 }

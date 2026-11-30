@@ -2385,3 +2385,28 @@
 - Why: everything a suggestion needs is already on This week (the couch's teams and who follows them, the week's games, the calls, your season calls), so working them out there needs no new reads; the spec's rule that a dismissed one never nags needs the server, so dismissals are a table (0459) read and written through /api/sports/suggested
 - Rejected: backend 3.6's GET /api/sports/suggested returning the suggestions (a second read of the same data, and the week from the provider again); dismissals in browser storage (they'd come back on another device)
 - Rests on: docs/design-round/casual-r1-spec.md "Suggested"; docs/PLAN-casual-backend.md 3.6
+
+## 2026-11-30 · A final you haven't seen is held on the sports pages too (reverses B1's decision 2)
+- Decided by: the user (BACKLOG 306, "1, yes")
+- Why: someone coming to a game they recorded passed its final on This week and the game's sheet before reaching Watch along. Now a
+  final shows its score on This week, the Schedule and the game's sheet as it does on the hub: once you've seen it (shown it, or
+  watched it live), else held, with one sheet for the card's tap and its eye.
+- Rejected: finals open on a sports page (B1's decision 2); holding only behind Watch along.
+- Rests on: docs/design-round/watch-along-late-journey.md, rounds 2 and 3.
+
+## 2026-11-30 · The recap's Reddit: one comment from each team's subreddit per part of the game
+- Decided by: the user (BACKLOG 306, answer 2: "since scoring could be high in games")
+- Why: a part of the game's most voted comment from each side's thread. Football and basketball: per quarter; hockey: per period;
+  overtime counts as a part. Baseball: after each inning with a run; through scoreless innings (a pitchers' duel), every 2 innings.
+- Rejected: the two most voted a quarter plus the top one after each score (too many in a high-scoring game).
+
+## 2026-11-30 · Watch along on a game that's on opens on Watch from the first time in
+- Decided by: the user (answer 3, agreeing with the recommendation)
+- Why: one tap more for someone watching live (Go live, under the picker), none for someone behind; the answer is remembered for
+  that game, so the next time in opens where you are.
+
+## 2026-11-30 · Welcome back asks after 15 minutes away
+- Decided by: the user (answer 4: "15 minutes")
+- Why: back in the live view 15 minutes or more after leaving it with the clock running (live, or your own clock running), it
+  covers the game and asks Back where you left off or Carry on. A paused clock never asks.
+- Rejected: 10 minutes (round 2's proposal); 20 (the user's first suggestion).

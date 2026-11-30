@@ -49,3 +49,20 @@ export function gameWords(g: GameMoment, hidden: boolean, shownNow: boolean, now
   if (!open) return { open, started, when: `Started ${at}` };
   return { open, started, when: g.state === "post" || g.final ? "Final" : "On now" };
 }
+
+/** How long a final you haven't seen is held (the strip's window: strip.ts FRESH_MS). */
+const HELD_FINAL_MS = 36 * 3600_000;
+
+/**
+ * Whether a couch line about a game is held from you (the league page's latest line; BACKLOG 306): said after its kickoff, about a
+ * game whose score is held for you: you hide sports scores and haven't shown it, you're watching it as if live, you're behind on your
+ * own clock in it, or you haven't seen it and it began in the last 36 hours. A line said before kickoff gives nothing away.
+ */
+export function lineHeld(
+  m: { event: string | null; eventAt: string | null; at: string },
+  o: { hidden: boolean; shown: boolean; recorded: boolean; behind: boolean; seen: boolean },
+  now = Date.now()
+): boolean {
+  if (!m.event || !m.eventAt || Date.parse(m.at) < Date.parse(m.eventAt)) return false;
+  return (o.hidden && !o.shown) || o.recorded || o.behind || (!o.seen && now - Date.parse(m.eventAt) < HELD_FINAL_MS);
+}

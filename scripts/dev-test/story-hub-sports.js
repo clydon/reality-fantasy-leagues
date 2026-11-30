@@ -332,7 +332,7 @@ async function main() {
           async (pg) => {
             await toStrip(pg);
             await reel(pg).locator('[data-bucket="final"]').first().click();
-            await pg.locator("[data-score-ask]").waitFor({ timeout: 10000 });
+            await pg.locator('[data-more="show-score"]').waitFor({ timeout: 10000 });
             await pg.waitForTimeout(700);
           },
           { sheet: true }
@@ -340,7 +340,7 @@ async function main() {
         await shoot("many-shown", async (pg) => {
           await toStrip(pg);
           await reel(pg).locator('[data-bucket="final"]').first().click();
-          await pg.locator("[data-show-fresh]").click();
+          await pg.locator('[data-more="show-score"]').click();
           await pg.waitForTimeout(1200);
         });
       }
@@ -388,7 +388,7 @@ async function main() {
           async (pg) => {
             await toStrip(pg);
             await reel(pg).locator('[data-bucket="started"]').first().click();
-            await pg.locator("[data-score-ask]").waitFor({ timeout: 10000 });
+            await pg.locator('[data-more="show-score"]').waitFor({ timeout: 10000 });
             await pg.waitForTimeout(700);
           },
           { sheet: true }
@@ -406,7 +406,7 @@ async function main() {
         async (pg) => {
           await toStrip(pg);
           await pg.locator(`[data-bug="${live.id}"]`).click();
-          await pg.locator("[data-recording-done]").waitFor({ timeout: 10000 });
+          await pg.locator('[data-more="show-score"]').waitFor({ timeout: 10000 });
           await pg.waitForTimeout(700);
         },
         { sheet: true }

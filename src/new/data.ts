@@ -2635,6 +2635,22 @@ export function useRedditGame(league: string, teams: string[], names: string[], 
   });
 }
 
+/** A game's recap Reddit (BACKLOG 306): each team's thread's most voted comment in each part of the game (`parts`, whole minutes, so
+ *  everyone's recap shares an answer at the edge); asked again each minute while the kept copy fills in. */
+export function useRedditBest(league: string, teams: string[], names: string[], startsAt: string | null, parts: { from: number; to: number }[], on: boolean) {
+  const best = parts.map((p) => `${Math.floor(p.from / 60_000) * 60_000}-${Math.ceil(p.to / 60_000) * 60_000}`).join(",");
+  const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", best });
+  return useQuery({
+    queryKey: ["new-design", "reddit-best", league, teams.join(","), startsAt, best],
+    queryFn: () => get<{ best: (import("@/lib/server/reddit").RedditComment & { window: number })[]; subs: string[] }>(`/api/reddit/game?${q}`),
+    enabled: on && !!startsAt && teams.length > 0 && parts.length > 0,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+    retry: 1,
+  });
+}
+
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */
 export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null) {

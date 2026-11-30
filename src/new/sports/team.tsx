@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronRight, Gamepad2, MessageCircle } from "lucide-react";
 import { openMakeGame } from "./make-open";
-import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSetRecording, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -11,9 +11,9 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { joinable, JoinGameSheet } from "../couch/join-game";
 import { useWeekGame } from "./game-bug";
 import { useGameCards } from "../screens/league-page";
-import { OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
+import { MoreAction, OpenRow, PlayPlate, SportsLabel, type TeamGame } from "./parts";
 import { useOpenSportLive } from "./live-view";
-import { clockOf, dayOf, useGameScore, useNow } from "./scores";
+import { clockOf, dayOf, showScore, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { WatchingRow } from "./fan-call";
 import { LapPrompt, VictoryLaps, useLapShown, useOpenLap } from "./lap";
@@ -77,15 +77,33 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const talk = useRoomCounts(s.league, couch?.id ?? null).data?.counts?.[g.id] ?? 0;
   const started = sc.started || g.state !== "pre";
   const called = g.calledOff;
+  const over = g.final || g.state === "post";
+  // Held from you (scores hidden, watching it as if live, behind on your own clock, or a final you haven't seen): the sheet says so,
+  // and nothing on it gives the result away (no laps, no thread), BACKLOG 306.
+  const held = started && !sc.open;
   // Three things on a game that's on said one thing (the user, 2026-11-29: "I don't know the difference between these three
   // buttons"): Watch along is the one, its chat is the couch's talk, and opening it tells the couch you're watching. I'm watching
-  // stays, under it, for watching on the TV without the app; Talk about it only when Watch along isn't offered (over, or hidden).
-  const alongShown = started && !called && !g.final && g.state !== "post" && sc.open && !sc.recording;
+  // stays, under it, for watching on the TV without the app. Watch along is on every game that has begun (BACKLOG 306): held, it
+  // opens on Watch from (where you are, kickoff unless you say); over and seen, on its recap.
+  const alongShown = started && !called;
+  const setRecording = useSetRecording();
+  const showIt = () => {
+    showScore(g.id, s.league);
+    if (sc.recording) void setRecording(g.id, s.league, false);
+  };
+  const alongTitle = over && !held ? "The watch along" : "Watch along";
+  const alongLine = sc.place
+    ? `Back to where you are: ${sc.place.words ?? "your own clock"}`
+    : held
+      ? `Pick where you are: kickoff unless you say. The score stays held`
+      : over
+        ? "The recap: the couch's chat, Reddit's best, how your games went"
+        : `The plays and the couch's chat, live${talk ? ` · ${talk} ${talk === 1 ? "message" : "messages"}` : ""}`;
   const watchingQ = useWatching(couch?.id ?? null, s.league);
   const setWatching = useSetWatching(couch?.id ?? null, s.league);
   const meWatching = (watchingQ.data?.watching ?? []).some((w) => w.game === g.id && w.userId === meId);
   const watchAlong = () => {
-    if (couch && !meWatching) void setWatching(g.id, true).catch(() => {});
+    if (couch && !meWatching && !over) void setWatching(g.id, true).catch(() => {});
     // The live view is pushed, then the sheet goes down in the same tap (sheets sit above the live view, for its own sheets; the
     // walk of 2026-11-30 found this one left over it): Back from the live view comes to the page under the sheet.
     openLive(s.league, g.id);
@@ -94,7 +112,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   // C3: once it's final, the winning fan's victory lap and the couch's laps on it (nothing while its result is hidden from you).
   const lapsQ = useLaps(couch && g.final ? couch.id : null, s.league, [s.team.id, ...(g.opponent ? [g.opponent.id] : [])]);
   const myLap = useOpenLap(lapsQ.data?.open, { event: g.id });
-  const lapsShown = useLapShown(g.final ? { event: g.id, at: g.at } : null);
+  const lapsShown = useLapShown(g.final && !held ? { event: g.id, at: g.at } : null);
   const lapsHere = lapsShown ? (lapsQ.data?.laps ?? []).filter((l) => l.event === g.id) : [];
 
 
@@ -130,7 +148,8 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
           this game (the count, when there is some), and opening it tells the couch you're watching. */}
       {alongShown && (
         <div data-game-live className="mt-4">
-          <PlayPlate data="game-live" title="Watch along" line={`The plays and the couch's chat, live${talk ? ` · ${talk} ${talk === 1 ? "message" : "messages"}` : ""}`} onClick={watchAlong} />
+          <PlayPlate data="game-live" title={alongTitle} line={alongLine} onClick={watchAlong} />
+          {held && <MoreAction data="show-score" title="Show the score" line="Shows it now, on every screen" onClick={showIt} />}
         </div>
       )}
       {/* Make a game (docs/PLAN-make-a-game.md step 4; the journey's door): on this one before it starts, on the rest of it while it's
@@ -141,7 +160,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
       {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch): under Watch along once it's on. */}
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
-      {couch && g.final && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
+      {couch && g.final && !held && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
 
       {covering.length > 0 && (
         <section data-on-couch>
@@ -202,7 +221,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
         </section>
       ) : (
         <>
-          {couch && !alongShown && (
+          {couch && !held && (over || !alongShown) && (
             <NavLink
               href={`${paths.league(s.league, "chat")}?thread=${encodeURIComponent(g.id)}`}
               data-game-thread

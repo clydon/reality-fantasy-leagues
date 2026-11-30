@@ -87,6 +87,19 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 7 (2026-11-30: watch along, late or after, as built)
+
+Round 6's walks again on BACKLOG 306's first slice (`walkthrough.js --world=late`, now with `welcome-back`), 35 steps: 32 as
+expected. Riley from kickoff in three taps from This week (the card held, its eye opening the sheet, Watch from set to kickoff);
+the hub's held tile opens the same sheet; Joanna on Watch from types Q2 11:14 and is on her own clock there; Welcome back after 34
+minutes away holds everything until Back where you left off; Andrew's Skip to the end asks in place (Not yet puts it back), then
+the recap with Reddit's best a quarter, a line opened to Watch from its time; Conor's card says You're at the half and his
+watch along opens paused there. Not as expected, judged: a game that's on shows its live score on This week until you've said
+you're behind (the round 3 answers keep it). Found and fixed on the way: a summary without a date read a final as old (the live view
+now asks before any final you haven't seen); the recap's Reddit needed the game's start (its first play's, as a fallback); a line
+after the final offered Watch from. Noticed, left: the replay stamps the couch's lines on the recording's clock and the kickoff on
+today's, so the held couch line on This week is unit-tested (hide.ts lineHeld) rather than walked; BACKLOG 307.
+
 ## Round 6 (2026-11-30, a human walkthrough design session: watch along, late or after)
 
 BACKLOG 306 (the user: "enter the watch along view either from the beginning or at a certain time before getting spoiled ... join

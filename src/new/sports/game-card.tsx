@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, X as Cross } from "lucide-react";
+import { Check, ChevronRight, Eye, Pause, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import { periodOf } from "./scorebug";
-import { clockOf, dayOf, ShowScore, useGameScore } from "./scores";
+import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./scores";
 
 // The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1), redesigned in
 // docs/PLAN-sports-polish.md step 1 (docs/design-round/sports-polish-card-journey.md): the row is the button. Two rows, a side
@@ -16,8 +16,10 @@ import { clockOf, dayOf, ShowScore, useGameScore } from "./scores";
 // kickoff the couch's calls on it (faces and a count) and a ring, after kickoff its score. Before kickoff a tap on a row is your
 // call (the couch's one-game Pick'em: POST /api/sports/call; solo, your own); the same tap takes it back, the other row switches.
 // Your row sits on a lighter plate with its ring filled; live and final keep a dot by your side's score, ✓ or ✗ once it's final.
-// What a tap did is said in the top line for a moment, in place of the time; nothing on the page moves. A game hidden from you says
-// only when it started, with Show the score: calls stay, since they aren't results.
+// What a tap did is said in the top line for a moment, in place of the time; nothing on the page moves. A game held from you (scores
+// hidden, watching it as if live, behind on your own clock, or a final you haven't seen: scores.tsx useGameScore) says only that, with
+// an eye in its top line: the card and the eye open the same sheet (Watch along, or Show the score; BACKLOG 306). Calls stay, since
+// they aren't results.
 
 export type Fan = { id: string; name: string };
 
@@ -57,6 +59,11 @@ export function GameCard({
   const open = s.open && !s.recording;
   const hidden = begun && !open;
   const on = useLiveNow(g.league, g.id, live && open).data;
+  // Its live score on screen is seeing it: its final shows when it ends, this visit and the next (the hub's strip does the same).
+  const known = useHideSportsKnown();
+  useEffect(() => {
+    if (known && live && open) noteSeen(g.id);
+  }, [known, live, open, g.id]);
   const situation = on && on.status === "in" ? on : null;
   // A tap shows at once; the read catches up (and a refusal puts it back).
   const [pending, setPending] = useState<{ side: string | null } | null>(null);
@@ -106,10 +113,23 @@ export function GameCard({
     );
   else if (hidden)
     top = (
-      <span>
-        <b className="font-semibold text-foreground">{s.recording ? "Watching" : "Started"} {g.at ? clockOf(g.at) : ""}</b>
-        {g.at ? ` · ${dayOf(g.at, now)}` : ""}
-      </span>
+      <>
+        {s.unseen || s.place ? (
+          <span data-card-held={s.place ? "place" : "unseen"} className="inline-flex items-center gap-1.5">
+            {s.place && <Pause className="size-3.5 flex-none text-foreground" strokeWidth={3} aria-hidden />}
+            <b className="font-semibold text-foreground">{s.when}</b>
+          </span>
+        ) : (
+          <span>
+            <b className="font-semibold text-foreground">{s.recording ? "Watching" : "Started"} {g.at ? clockOf(g.at) : ""}</b>
+            {g.at ? ` · ${dayOf(g.at, now)}` : ""}
+          </span>
+        )}
+        {/* The eye says the score's held; it's part of the top line, so a tap on it opens the same sheet. */}
+        <span data-card-eye className="grid size-8 flex-none place-items-center rounded-[4px] text-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge" aria-label="Score held">
+          <Eye className="size-4" aria-hidden />
+        </span>
+      </>
     );
   else if (live)
     top = (
@@ -160,7 +180,7 @@ export function GameCard({
       className="relative overflow-hidden rounded-[4px] bg-card px-3 pb-2 pt-2.5"
     >
       {onOpen ? (
-        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground">
+        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground">
           <span aria-live="polite" className="flex min-w-0 flex-1 items-center justify-between gap-2">
             {top}
           </span>
@@ -231,12 +251,6 @@ export function GameCard({
           </div>
         );
       })}
-      {hidden ? (
-        <div className="mt-1 flex min-h-9 items-center justify-between gap-2 text-[13px] text-muted-foreground">
-          <span>{total ? "Calls stay: they aren't results" : ""}</span>
-          {!s.recording && <ShowScore id={g.id} league={g.league} />}
-        </div>
-      ) : null}
     </article>
   );
 }

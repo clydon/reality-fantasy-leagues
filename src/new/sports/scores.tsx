@@ -3,6 +3,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsRecordings } from "../data";
+import { FRESH_MS } from "@/lib/sports/strip";
+import { useLeftPlaces, type Left } from "./place";
 
 // Sports scores too (docs/PLAN-start-a-game-gpt.md, "Sports spoilers: Hide scores" and the user's calls of 2026-11-09): with it
 // on, a game that has begun says only when it started (never live or final, its clock, period, overtime, score, winner or a team's
@@ -88,6 +90,29 @@ const subscribe = (l: () => void) => {
 };
 const NONE = new Set<string>();
 
+/** The games seen on an earlier visit, as this visit began (seen since is in the visit's shown games). */
+function seenEarlier(): Set<string> {
+  if (typeof window === "undefined") return NONE;
+  seenAtLoad ??= new Set(Object.keys(seenStore()));
+  return seenAtLoad;
+}
+const useSeenEarlier = () => useSyncExternalStore(subscribe, seenEarlier, () => NONE);
+/** Whether you've seen a game, as a test for many (a list's rows): its score shown, or watched live, this visit or an earlier one. */
+export function useSeenGames(): (id: string) => boolean {
+  const shown = useShownScores();
+  const seen = useSeenEarlier();
+  return (id) => shown.has(id) || seen.has(id);
+}
+
+/** Whether you've seen this game: its score shown, or watched live, this visit or an earlier one. */
+export function useSeenGame(id: string): boolean {
+  const shown = useShownScores();
+  const seen = useSeenEarlier();
+  return shown.has(id) || seen.has(id);
+}
+/** A game that began in the last 36 hours (the strip's window for a final not yet seen). */
+const fresh = (at: string) => Date.now() - Date.parse(at) < FRESH_MS;
+
 /** The clock the sports screens are drawn at, moved on each minute (a game begins while you look). */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -121,16 +146,31 @@ export function useShownScores(): Set<string> {
 export { begun, clockOf, dayOf, gameWords, type GameMoment } from "@/lib/sports/hide";
 import { gameWords, type GameMoment } from "@/lib/sports/hide";
 
-/** A game's words for you, with its Show the score. */
-export function useGameScore(g: GameMoment | null) {
+/**
+ * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
+ * (`recording`); you're behind on your own clock in its watch along (`place`: "You're at Q2 0:00"); or it's a final you haven't seen
+ * (`unseen`: not shown, not watched live, from the last 36 hours; BACKLOG 306, the user's answer 1, which reverses "a final shows
+ * straight away on a sports page"). Every held game opens the same sheet: Watch along, or Show the score.
+ */
+export function useGameScore(g: GameMoment | null): { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null } {
   const hidden = useHideSports();
   const shownSet = useShownScores();
+  const seen = useSeenEarlier();
+  const places = useLeftPlaces();
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it.
   const recordings = useSportsRecordings().data?.recordings;
-  if (!g) return { open: true, started: false, when: "", hidden, recording: false };
-  if (recordings?.some((r) => r.game === g.id)) return { ...gameWords(g, true, false), hidden, recording: true };
-  return { ...gameWords(g, hidden, shownSet.has(g.id)), hidden, recording: false };
+  const none = { hidden, recording: false, unseen: false, place: null };
+  if (!g) return { open: true, started: false, when: "", ...none };
+  if (recordings?.some((r) => r.game === g.id)) return { ...gameWords(g, true, false), ...none, recording: true };
+  const shown = shownSet.has(g.id);
+  const w = gameWords(g, hidden, shown);
+  if (!w.open || shown || !w.started || g.called) return { ...w, ...none };
+  const place = places[g.id];
+  if (place?.mode === "synced") return { open: false, started: true, when: place.words ? `You're at ${place.words}` : "You're behind live", ...none, place };
+  const final = g.state === "post" || g.final;
+  if (final && !seen.has(g.id) && !!g.at && fresh(g.at)) return { open: false, started: true, when: "Final · not seen", ...none, unseen: true };
+  return { ...w, ...none };
 }
 
 /** Show the score: the one button that lets a hidden game's score out, for the visit. */

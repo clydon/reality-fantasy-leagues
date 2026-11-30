@@ -26,7 +26,7 @@ import {
   type WeekGame,
 } from "../data";
 import { Sheet } from "../ui/sheet";
-import { AskSheet, Scorebug, type Bug, type Fan } from "../sports/scorebug";
+import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
 import { seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 
@@ -91,7 +91,6 @@ function useStripGames(home: Home, couch: Couch | null) {
 
 export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }) {
   const { bugs, around, now, meId } = useStripGames(home, couch);
-  const [asking, setAsking] = useState<WeekGame | null>(null);
   const [all, setAll] = useState(false);
   if (!bugs.length) return null;
   const live = bugs.filter((b) => b.bucket === "live").length;
@@ -135,20 +134,19 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
         className="-ml-2 flex min-w-0 flex-1 snap-x snap-mandatory scroll-pl-3.5 items-center gap-2 overflow-x-auto py-1 pl-3.5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,transparent,#000_14px,#000_calc(100%_-_36px),transparent)]"
       >
         {bugs.map((b) => (
-          <Scorebug key={b.g.id} bug={b} meId={meId} now={now} onAsk={() => setAsking(b.g)} />
+          <Scorebug key={b.g.id} bug={b} meId={meId} now={now} />
         ))}
         {/* The reel's width less a bug and the gap: room for the last bug to snap to the start. */}
         {bugs.length > 1 && <span aria-hidden className="h-px w-[calc(100%_-_216px)] flex-none" />}
       </div>
-      <AllScores open={all} onOpenChange={setAll} bugs={bugs} around={around} meId={meId} now={now} onAsk={(g) => (setAll(false), setAsking(g))} total={total} live={live} />
-      <AskSheet g={asking} onClose={() => setAsking(null)} />
+      <AllScores open={all} onOpenChange={setAll} bugs={bugs} around={around} meId={meId} now={now} total={total} live={live} />
     </section>
   );
 }
 
 /** Every game of the strip's, by league, then the rest of that league's games on now, today and just finished (or its next game
  *  day's), and the way to its whole schedule: the tile's tap. */
-function AllScores({ open, onOpenChange, bugs, around, meId, now, onAsk, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; around: Bug[]; meId: string; now: number; onAsk: (g: WeekGame) => void; total: string; live: number }) {
+function AllScores({ open, onOpenChange, bugs, around, meId, now, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; around: Bug[]; meId: string; now: number; total: string; live: number }) {
   const leagues = [...new Set([...bugs, ...around].map((b) => b.g.leagueName))];
   const leagueOf = (l: string) => [...bugs, ...around].find((b) => b.g.leagueName === l)?.g.league ?? null;
   return (
@@ -161,7 +159,7 @@ function AllScores({ open, onOpenChange, bugs, around, meId, now, onAsk, total, 
               {bugs
                 .filter((b) => b.g.leagueName === l)
                 .map((b) => (
-                  <Scorebug key={b.g.id} bug={b} meId={meId} now={now} onAsk={() => onAsk(b.g)} wide onOpened={() => onOpenChange(false)} />
+                  <Scorebug key={b.g.id} bug={b} meId={meId} now={now} wide onOpened={() => onOpenChange(false)} />
                 ))}
             </div>
             {around.some((b) => b.g.leagueName === l) && (
@@ -170,7 +168,7 @@ function AllScores({ open, onOpenChange, bugs, around, meId, now, onAsk, total, 
                 {around
                   .filter((b) => b.g.leagueName === l)
                   .map((b) => (
-                    <Scorebug key={b.g.id} bug={b} meId={meId} now={now} onAsk={() => onAsk(b.g)} wide onOpened={() => onOpenChange(false)} />
+                    <Scorebug key={b.g.id} bug={b} meId={meId} now={now} wide onOpened={() => onOpenChange(false)} />
                   ))}
               </div>
             )}

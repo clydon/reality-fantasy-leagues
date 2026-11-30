@@ -234,6 +234,25 @@ export async function windowComments(t: RedditThread, from: number, to: number, 
 }
 
 /**
+ * A game's recap (BACKLOG 306): the thread's most voted comment in each part of the game (`windows`, ms: a quarter, a period, a
+ * scoring inning), from the kept copy, read in order as far as the last part first (readUpTo, a few pieces an ask: a long thread
+ * fills in over the recap's next asks). `window` is the part's index.
+ */
+export async function bestComments(t: RedditThread, windows: { from: number; to: number }[], base?: string): Promise<(RedditComment & { window: number })[]> {
+  if (!windows.length) return [];
+  await keep(t, []);
+  await readUpTo(t, Math.min(Math.max(...windows.map((w) => w.to)), Date.now()), base);
+  const { rows } = await pool.query(
+    `SELECT DISTINCT ON (w.i) w.i AS window, c.id, extract(epoch FROM c.at) * 1000 AS at, c.score, c.body, c.url
+       FROM unnest($2::float8[], $3::float8[]) WITH ORDINALITY AS w(f, t, i)
+       JOIN reddit_comments c ON c.thread_id = $1 AND c.at >= to_timestamp(w.f / 1000.0) AND c.at < to_timestamp(w.t / 1000.0) AND c.score > 0
+      ORDER BY w.i, c.score DESC, c.at`,
+    [t.id, windows.map((w) => w.from), windows.map((w) => w.to)]
+  );
+  return rows.map((r) => ({ window: Number(r.window) - 1, id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+}
+
+/**
  * A show's episode thread (Reddit for shows): a discussion or live thread naming episode `n` ("Survivor 51 | E10 | Eastern Time
  * Discussion", "The Traitors (USA) Episode 11 ... Discussion Thread", "S04E10"), not a post-episode, day-after, survey or megathread
  * one, posted from three hours before airtime to one after; the nearest to airtime. Kept THREAD_MS like a game's.

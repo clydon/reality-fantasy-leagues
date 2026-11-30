@@ -25,7 +25,7 @@ export function useWeekGame(g: Game, s: TeamSchedule): WeekGame {
 }
 
 /** A team's game as the shared scorebug (wide): its clock, network and line from the league's week read when it's there. */
-export function GameBug({ g, s, now, onAsk, onOpened, back }: { g: Game; s: TeamSchedule; now: number; onAsk: (g: WeekGame) => void; onOpened?: () => void; back?: SportsView }) {
+export function GameBug({ g, s, now, onOpened, back }: { g: Game; s: TeamSchedule; now: number; onOpened?: () => void; back?: SportsView }) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
@@ -45,5 +45,5 @@ export function GameBug({ g, s, now, onAsk, onOpened, back }: { g: Game; s: Team
   const due = !!p && !!home?.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
   const hidden = !!recordings?.some((r) => r.game === g.id) || (hide && !shown.has(g.id));
   const bug: Bug = { g: wg, bucket: bugStateOf(wg, hidden, now), fans: [fans.get(wg.sides[0].id) ?? [], fans.get(wg.sides[1].id) ?? []], played: p, due };
-  return <Scorebug bug={bug} meId={home?.user.id ?? ""} now={now} onAsk={() => onAsk(wg)} onOpened={onOpened} back={back} wide grouped finalsOpen pollOnScreen />;
+  return <Scorebug bug={bug} meId={home?.user.id ?? ""} now={now} onOpened={onOpened} back={back} wide grouped finalsOpen pollOnScreen />;
 }

@@ -20,7 +20,9 @@ import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { Avatar } from "../ui/bars";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
 import { SportsLabel } from "../sports/parts";
-import { begun, clockOf, dayOf, useHideSports, useNow, useShownScores } from "../sports/scores";
+import { begun, clockOf, dayOf, useHideSports, useNow, useSeenGames, useShownScores } from "../sports/scores";
+import { lineHeld } from "@/lib/sports/hide";
+import { useLeftPlaces } from "../sports/place";
 import { LeagueGameRows, openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
@@ -453,14 +455,18 @@ function MoveStrip({ league }: { league: string }) {
 }
 
 /** The room's latest line (round 2's item 5; BACKLOG 254 r): who said what last, one row into Chat. For anyone hiding a game's score
- *  (or watching it as if live), a thread's message written after its kickoff is passed over for the newest they may read. */
+ *  (or watching it as if live, behind on their own clock in it, or who hasn't seen it in its first 36 hours: BACKLOG 306), a thread's
+ *  message written after its kickoff is passed over for the newest they may read. */
 function RoomLine({ league }: { league: string }) {
   const couch = useCurrentCouch(useHome().data);
   const latest = useRoomLatest(league, couch?.id ?? null).data?.messages ?? [];
   const hide = useHideSports();
   const shown = useShownScores();
+  const seen = useSeenGames();
+  const places = useLeftPlaces();
   const recorded = new Set((useSportsRecordings().data?.recordings ?? []).map((r) => r.game));
-  const held = (m: (typeof latest)[number]) => !!m.event && !!m.eventAt && Date.parse(m.at) >= Date.parse(m.eventAt) && ((hide && !shown.has(m.event)) || recorded.has(m.event));
+  const held = (m: (typeof latest)[number]) =>
+    !!m.event && lineHeld(m, { hidden: hide, shown: shown.has(m.event), recorded: recorded.has(m.event), behind: places[m.event]?.mode === "synced", seen: seen(m.event) });
   const m = [...latest].reverse().find((x) => !held(x));
   if (!couch || !m) return null;
   return (

@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
-import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useSportsSearch, useTeamSchedule, useYourTeams, type CouchTeam, type FoundTeams, type WeekGame } from "../data";
+import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useSportsSearch, useTeamSchedule, useYourTeams, type CouchTeam, type FoundTeams } from "../data";
 import { Avatar } from "../ui/bars";
 import { FollowFaces, FollowToggle, theLeague, useLeagueFollow, useTeamFollow } from "./follow";
 import { GameBug } from "./game-bug";
 import { TeamMark } from "./parts";
-import { AskSheet } from "./scorebug";
 import { begun, clockOf, dayOf, useNow } from "./scores";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { IN_SEASON, rankSports, type Ranked } from "@/lib/sports/search-rank";
@@ -175,7 +174,6 @@ const pickOf = (t: Omit<Hit, "next">, against?: string): TeamPick => ({ kind: "t
 function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) => void; onGame?: () => void; pick?: Picking }) {
   const sched = useTeamSchedule(t.league, t.id);
   const now = useNow();
-  const [asking, setAsking] = useState<WeekGame | null>(null);
   const s = sched.data;
   const games = s?.games ?? [];
   const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
@@ -199,12 +197,11 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
       ) : s && g ? (
         <div className="mt-3" inert={pick ? true : undefined}>
           <p className="type-caption mb-1.5 text-[13px] tracking-[0.05em] text-muted-foreground">{label}</p>
-          <GameBug g={g} s={s} now={now} onAsk={setAsking} onOpened={onGame} />
+          <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
       ) : (
         <p className="mt-2 text-[13px] text-muted-foreground">{s ? "No games coming up" : "Their games didn’t load"}</p>
       )}
-      {!pick && <AskSheet g={asking} onClose={() => setAsking(null)} />}
     </section>
   );
 }
@@ -214,7 +211,6 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
   const [a, b] = m.teams;
   const sched = useTeamSchedule(m.league, a.id, b.id);
   const now = useNow();
-  const [asking, setAsking] = useState<WeekGame | null>(null);
   const s = sched.data;
   const g = s?.games.find((x) => !x.calledOff && (x.state === "in" || !begun(x, now))) ?? null;
   // Away at home, as the bug reads (the next meeting's sides, else the search's).
@@ -246,10 +242,9 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
         <div aria-busy className="mt-3 h-[76px] animate-pulse rounded-[4px] bg-secondary" />
       ) : s && g ? (
         <div className="mt-3" inert={pick ? true : undefined}>
-          <GameBug g={g} s={s} now={now} onAsk={setAsking} onOpened={onGame} />
+          <GameBug g={g} s={s} now={now} onOpened={onGame} />
         </div>
       ) : null}
-      {!pick && <AskSheet g={asking} onClose={() => setAsking(null)} />}
     </section>
   );
 }

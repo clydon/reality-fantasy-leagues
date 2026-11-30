@@ -597,7 +597,7 @@ async function browserChecks(pool, headers, couch) {
     await wide("the hub with the strip");
     await shot("0-hub-strip-hidden");
     await page.click('[data-bug="93103"]');
-    check(await page.locator('[data-score-ask="93103"]').isVisible({ timeout: 5000 }).catch(() => false), "a hidden game's bug asks before anything shows");
+    check(await page.locator('[data-game-sheet="93103"] [data-more="show-score"]').isVisible({ timeout: 5000 }).catch(() => false), "a hidden game's bug opens its sheet, held: Watch along or Show the score (BACKLOG 306)");
     await page.keyboard.press("Escape");
     // BACKLOG 254 (k): until the profile read answers, Hide sports scores isn't known, and every sports screen holds results. The
     // profile held back (up to 8 s): the strip's game on still says Started, and a league's page shows no record.

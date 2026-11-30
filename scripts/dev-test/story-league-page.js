@@ -391,7 +391,7 @@ async function main() {
         await shoot("extras-ask", async (pg) => {
           await settle(pg);
           await pg.locator('[data-league-scores] [data-bucket="started"]').first().click();
-          await pg.locator("[data-score-ask]").waitFor({ timeout: 10000 });
+          await pg.locator('[data-more="show-score"]').waitFor({ timeout: 10000 });
           await pg.waitForTimeout(900);
         }, { ...scoresAt(), sheet: true });
         await clearRoom();
@@ -427,7 +427,7 @@ async function main() {
       await shoot("hidden-scores-ask", async (pg) => {
         await settle(pg);
         await pg.locator('[data-league-scores] [data-bucket="started"]').first().click();
-        await pg.locator("[data-score-ask]").waitFor({ timeout: 10000 });
+        await pg.locator('[data-more="show-score"]').waitFor({ timeout: 10000 });
         await pg.waitForTimeout(900);
       }, { ...scoresAt(), sheet: true });
       await shoot("hidden-scores-confirm", async (pg) => {

@@ -10,14 +10,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, Gamepad2, Tv } from "lucide-react";
-import { useLiveNow, useSetRecording, useSportsRecordings, type WeekGame } from "../data";
+import { useLiveNow, type WeekGame } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
-import { Btn } from "../ui/parts";
-import { Sheet } from "../ui/sheet";
 import { teamBg } from "./parts";
-import { clockOf, dayOf, noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
+import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
 import { openSports, type SportsView } from "./sheets";
 import type { StripBucket } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -74,8 +72,9 @@ const downWords = (d: string) => d.replace("&", "and");
 /**
  * A game as a broadcast scorebug (72 px tall): two team rows (the team's colour as a slab, its abbreviation or, `wide`, its name, up
  * to two couch faces of who follows it, the score or, before it, the record) and a status column behind a hairline that speaks the
- * game's state. Live wears the one live-red rule; your pick is the chyron underline; a move due, the chyron dot. A hidden game
- * shows no numbers, only Show (or Watching), and a tap asks before anything shows.
+ * game's state. Live wears the one live-red rule; your pick is the chyron underline; a move due, the chyron dot. A held game
+ * shows no numbers, only its eye (or Watching), and a tap opens the game's sheet, held: Watch along, or Show the score (BACKLOG 306;
+ * it asked in a sheet of its own before).
  *
  * `grouped`: in a list under day headings (a league's Scores), a game to come says its time, never its day again, and a final
  * says Final alone. `finalsOpen`: a final shows its score unless hidden (the sports pages' rule: B1's decision 2); without it, a
@@ -95,7 +94,6 @@ export function Scorebug({
   bug,
   meId,
   now,
-  onAsk,
   wide,
   onOpened,
   back,
@@ -106,7 +104,6 @@ export function Scorebug({
   bug: Bug;
   meId: string;
   now: number;
-  onAsk: () => void;
   wide?: boolean;
   onOpened?: () => void;
   /** The sheet it was tapped in (the series sheet): the game's sheet goes back to it (docs/PLAN-sports-polish.md step 3). */
@@ -303,14 +300,7 @@ export function Scorebug({
     </>
   );
   const data = { "data-bug": g.id, "data-bucket": bucket, "data-due": due || undefined, "aria-label": label };
-  if (ask) {
-    return (
-      <button type="button" ref={ref as React.Ref<HTMLButtonElement>} {...data} onClick={onAsk} className={className}>
-        {body}
-      </button>
-    );
-  }
-  if (played) {
+  if (played && !ask) {
     return (
       <NavLink href={paths.show(played.seasonId)} channel {...data} onClick={onOpened} className={className}>
         {body}
@@ -331,74 +321,3 @@ export function Scorebug({
   );
 }
 
-/**
- * Before a hidden score shows (the user, 2026-11-15: "still not wanting any spoilers, have the option prompted to me to watch
- * live"): Show the score, or Watch it as if live (kept with your account: it says Started everywhere until you've watched it); a
- * game you're watching asks I've watched it or Keep hiding. Moved here from the Scoreboard that sat in Your shows.
- */
-export function AskSheet({ g, onClose }: { g: WeekGame | null; onClose: () => void }) {
-  const recordings = useSportsRecordings().data?.recordings;
-  const setRecording = useSetRecording();
-  const recording = !!g && !!recordings?.some((r) => r.game === g.id);
-  const hide = useHideSports();
-  const name = g ? `${g.sides[0].short} at ${g.sides[1].short}` : "";
-  return (
-    <Sheet open={!!g} onOpenChange={(o) => !o && onClose()} title={name} subtitle={recording ? "You're watching it as if live" : hide ? "The score is hidden" : "You haven't seen how it ended"}>
-      {g && (
-        <div data-score-ask={g.id} className="flex flex-col gap-2.5 pb-1">
-          {recording ? (
-            <>
-              <Btn
-                tone="ink"
-                wide
-                data-recording-done
-                onClick={() => {
-                  onClose();
-                  showScore(g.id, g.league);
-                  void setRecording(g.id, g.league, false);
-                }}
-              >
-                I&rsquo;ve watched it
-              </Btn>
-              <Btn wide data-recording-keep onClick={onClose}>
-                Keep hiding
-              </Btn>
-            </>
-          ) : (
-            <>
-              <Btn
-                tone="ink"
-                wide
-                data-recording-start
-                onClick={() => {
-                  onClose();
-                  void setRecording(g.id, g.league, true);
-                }}
-              >
-                <Tv className="size-5" aria-hidden />
-                Watch it as if live
-              </Btn>
-              {/* One short line per choice, under it (BACKLOG 254 l: the paragraph about both read hard). */}
-              <p data-ask-line="live" className="-mt-1 mb-1 text-[13px] leading-snug text-muted-foreground">
-                Says &ldquo;Started&rdquo; everywhere, on every device, until you&rsquo;ve watched it.
-              </p>
-              <Btn
-                wide
-                data-show-fresh
-                onClick={() => {
-                  onClose();
-                  showScore(g.id, g.league);
-                }}
-              >
-                Show the score
-              </Btn>
-              <p data-ask-line="show" className="-mt-1 mb-1 text-[13px] leading-snug text-muted-foreground">
-                Shows it now, and counts its week as watched in your games.
-              </p>
-            </>
-          )}
-        </div>
-      )}
-    </Sheet>
-  );
-}

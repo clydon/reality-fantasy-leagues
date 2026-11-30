@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { gameWords, begun } = jiti("../src/lib/sports/hide.ts");
+const { gameWords, begun, lineHeld } = jiti("../src/lib/sports/hide.ts");
 const { epShort, inShowWords, showWords } = jiti("../src/lib/game/show-words.ts");
 
 const NOW = Date.parse("2026-11-09T20:00:00Z");
@@ -54,4 +54,19 @@ test("an engine line in the show's words", () => {
   assert.equal(inShowWords("Episodes 1–3 · Draft 3", w), "Games 1–3 · Draft 3");
   assert.equal(inShowWords("each episode", w), "each game");
   assert.equal(inShowWords("Episodes 1–3", showWords({ episode: "Episode" })), "Episodes 1–3");
+});
+
+test("A couch line about a game held from you is passed over (BACKLOG 306: a final you haven't seen, behind on your clock)", () => {
+  const now = Date.parse("2026-11-30T23:00:00Z");
+  const line = { event: "401", eventAt: "2026-11-30T18:00:00Z", at: "2026-11-30T20:30:00Z" };
+  const none = { hidden: false, shown: false, recorded: false, behind: false, seen: true };
+  assert.equal(lineHeld(line, none, now), false, "seen: the line shows");
+  assert.equal(lineHeld(line, { ...none, seen: false }, now), true, "not seen, in its first 36 hours: held");
+  assert.equal(lineHeld(line, { ...none, seen: false }, now + 40 * 3600_000), false, "not seen, but days old: shows");
+  assert.equal(lineHeld(line, { ...none, behind: true }, now), true, "behind on your own clock: held");
+  assert.equal(lineHeld(line, { ...none, recorded: true }, now), true, "watching it as if live: held");
+  assert.equal(lineHeld(line, { ...none, hidden: true }, now), true, "scores hidden: held");
+  assert.equal(lineHeld(line, { ...none, hidden: true, shown: true }, now), false, "scores hidden, but shown this visit: shows");
+  assert.equal(lineHeld({ ...line, at: "2026-11-30T17:30:00Z" }, { ...none, seen: false, behind: true }, now), false, "said before kickoff: never held");
+  assert.equal(lineHeld({ event: null, eventAt: null, at: line.at }, { ...none, seen: false }, now), false, "not about a game: never held");
 });

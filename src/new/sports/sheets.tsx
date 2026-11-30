@@ -127,7 +127,7 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
           <div key={g.id} data-series-game={g.id}>
             {/* Its day over it: the bug says only the time. */}
             {g.at && <p className="mb-1 text-[13px] font-semibold text-muted-foreground">{dayOf(g.at, now)}</p>}
-            <GameBug g={g} s={s} now={now} back={{ kind: "series", league, team, games }} onAsk={() => openSports({ kind: "game", league, team, game: g.id, back: { kind: "series", league, team, games } })} />
+            <GameBug g={g} s={s} now={now} back={{ kind: "series", league, team, games }} />
           </div>
         ))}
       </div>
