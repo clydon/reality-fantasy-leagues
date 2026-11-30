@@ -225,10 +225,17 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
   (remembered), the makeup strip; the old 17-column table, its episode range and its game lens retired from the Cast tab.
 - **Phase 4, first pick.** Make a game's Your pick (`src/new/stats/sport-pick.tsx`, `pick-list.tsx`): Pick · Stats, the lead number,
   the ring picks and the name opens, the person's foot picks, "picked (was …) · Undo"; no numbers: everyone by name, saying why.
+- **Phase 4, the show's first picks (same evening).** The server names each open pick's and each person question's lead
+  (`src/lib/server/pick-lead.ts`: `GameView.lead`, `QuestionView.lead`; a moment matched by its rulebook id or its alias). The
+  survival pool's plates (`src/new/stats/show-pick.tsx` in dock.tsx's PoolPanel): three across in the lead's order with it on each
+  caption, Pick · Stats, a castaway's page (each episode, their number and rank) with Pick at its foot. A question naming someone
+  (answer-controls.tsx Faces) uses the same part ("Who finds an idol?": Got one, most first). Walks: stats-pool and
+  stats-cast-wall run as expected (the journey's paths 2 and 3; the Cast tab's remembered side).
 - **Checks.** `tests/player-stats.test.js` (11), `scripts/dev-test/check-player-stats.js` (19, on new-fixture's couch and the real
   NFL's public numbers), the walks' selectors (`walkthrough.js`, `check-make-game.js`).
-- **Left:** BACKLOG 312 (the show's picks, the castaway page, Phase 5), 313 (Last 4 weeks), 314 (research's short names), 315 (more
-  sports' leaders).
+- **Left:** BACKLOG 312: a group question's table (rows of groups), a yes-or-no question's track record (lead.ts says "track"; nothing
+  draws it yet), the "Most X" StatPicker on the shared table, the lineup and draft wall, waivers' Ranked by, the Cast tab's castaway
+  sheet form first, Phase 5's matrix check and a fake-ESPN leaders answer for the sports walks. 315: more sports' leaders.
 
 ## Decided (the user, 2026-11-30: "ill take all your recs")
 

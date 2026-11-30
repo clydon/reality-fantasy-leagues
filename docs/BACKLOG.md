@@ -1162,10 +1162,11 @@ Kept here so their numbers still lead somewhere.
   2026-11-16, in [PLAN-ai-access.md](PLAN-ai-access.md).
 - **114.** Sports data beyond ESPN (formerly 9 in the old design section): PLAN-sports-data.md step 5, when a gap shows.
 - **32.** Watch-along sync by microphone: an idea that waits on A15 (179).
-- **312.** Picking by the numbers, what's left after its first session (2026-11-30, branch `player-stats`; [PLAN-player-stats.md](PLAN-player-stats.md),
-  "Built so far"): the show's picks (survival plates, a question naming someone, the "Most X" StatPicker, the lineup and draft wall,
-  waivers' Ranked by), the castaway page form first with the pick's foot, Phase 5's matrix check and walks (a fake-ESPN leaders
-  answer so the stand-in sports world shows numbers).
+- **312.** Picking by the numbers, what's left (2026-11-30, branch `player-stats`; [PLAN-player-stats.md](PLAN-player-stats.md),
+  "Built so far", its Left line): a group question's table, a yes-or-no question's track record, the StatPicker, lineup and draft,
+  waivers, the Cast tab's castaway sheet form first, Phase 5's matrix check and a fake-ESPN leaders answer for the sports walks.
+  Noticed: check-questions-who.js is stale on master too (its browser door, the Games tab's sheet row, moved with the launcher;
+  five after-the-lock steps fail), for 307's session.
 - **313.** Closed 2026-11-30: the Players tab stays season only (the user took the recommendation; decisions.md).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of

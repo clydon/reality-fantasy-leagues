@@ -25,6 +25,12 @@ import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
 import { pickStats, type PickStats } from "./pick-stats";
+import { leadContext, questionLead } from "./pick-lead";
+import type { LeadContext } from "@/lib/stats/lead";
+import type { TableCol } from "@/lib/stats/table";
+
+/** Each game's lead context, read once a request (its rulebook), by its state. */
+const leadCtx = new WeakMap<object, Promise<LeadContext | null>>();
 import { sportsGameNames } from "./sports/game-names";
 import { sportsProviders } from "./sports/index";
 import type { GameLabel } from "@/lib/game/show-words";
@@ -145,6 +151,10 @@ export interface QuestionView {
   /** A person a sport's stat settles ("Who throws for the most yards?"): each face's numbers for the pick table (pick-stats.ts), while
    *  it's open; null otherwise. */
   stats: PickStats | null;
+  /** docs/PLAN-player-stats.md: the number that leads a question naming the show's people (lead.ts leadOfQuestion: the moment it
+   *  asks about, who's in danger for who goes home), and the season whose stats table it reads; absent where nothing informs it. */
+  lead?: TableCol | null;
+  seasonId?: string;
   /** L3 part 2e: a bracket's draw as listed (sports/score.ts drawNow), the draw as it was made and nothing it's played since (no
    *  spoiler): how many rounds it is (`first`, the first round's distance from the final), its first round's matches, and who's in
    *  it, each with the round they enter in (a seed with a bye later). Null for any other question, a draw not listed yet, or while
@@ -665,6 +675,12 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       people: [],
       bot: made && Spec.isBeat(q) ? { called: made.has(Spec.botKey(q, ep)), answer: null, right: null } : null,
     };
+    if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
+      // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      const l = questionLead(q, await leadCtx.get(h.state)!);
+      if (l?.kind === "table") Object.assign(view1, { lead: l.col, seasonId: r.seasonId });
+    }
     if (!closed && !behind && view1.faces?.length) view1.stats = await pickStats(r.seasonId, h.state, q, view1.faces.map((f) => f.id), ep || episode || 1, h.mark, sports === null ? null : sportsProviders({ base: sports }));
     if (!closed && q.shown === "picked" && !behind) {
       // C1 (a rivalry's public sides): who's picked which side, as they pick, nothing settled yet. Only a side (our check).

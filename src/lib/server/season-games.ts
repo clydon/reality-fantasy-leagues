@@ -16,24 +16,8 @@ import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
 import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
-import { defaultNewMoments, rulebookForLeague } from "@db/rulebooks.js";
-import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
-import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
-import { partWord } from "@/lib/game/formats/rulebook-schema.js";
-import type { Moment } from "@/lib/game/formats/rulebook-moments";
-import { leadOfMove } from "@/lib/stats/lead";
-import type { TableCol } from "@/lib/stats/table";
-
-/** A game's pick's lead column (lead.ts leadOfMove), from its rulebook's moments under the rulebook's aliases; null for none. */
-async function leadOf(leagueId: string, state: LeagueState, name: string): Promise<TableCol | null> {
-  const row = await rulebookForLeague(pool, { leagueId, settings: state.settings });
-  const format = StateLogic.formatOf(state);
-  const book = row?.blocks ? { blocks: row.blocks, aliases: row.aliases } : rulebookFor(format.id, format.data);
-  if (!book?.blocks) return null;
-  const aliases = (book.aliases as { events?: Record<string, string> } | null)?.events ?? {};
-  const l = leadOfMove(StateLogic.gameOf(state), { moments: momentsFor(book.blocks) as Moment[], keyOf: (id) => aliases[id] ?? id, part: partWord(book.blocks), game: name });
-  return l.kind === "table" ? l.col : null;
-}
+import { defaultNewMoments } from "@db/rulebooks.js";
+import { moveLead } from "./pick-lead";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -552,7 +536,7 @@ export async function viewWithCalls(user: SessionUser, seasonId: string, h: Game
   const phase = StateLogic.startPhase(h.state);
   if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId)).find((p) => p.id === phase)?.name ?? phase;
   // The number that leads a pick or a lineup (docs/PLAN-player-stats.md 1.3): from the spec and the game's rulebook, the server's choice.
-  if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup)) view.lead = await leadOf(h.game.leagueId, h.state, view.name).catch(() => null);
+  if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup)) view.lead = await moveLead(h.game.leagueId, h.state, view.name).catch(() => null);
   // A sheet of questions to answer now (step A4 part 2): a game of questions', or a draft's finale predictions (answers.ts), or
   // (step C2 part 4c) its own questions. None once it's over as far as you've seen (nothing's open: sheetOf says null; E2).
   if (!h.readOnly && !view.over && (asks || StateLogic.finaleOfGame(h.state))) {

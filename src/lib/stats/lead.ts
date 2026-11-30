@@ -108,7 +108,8 @@ export function leadOfQuestion(q: Pick<SpecQuestion, "answer" | "settle">, ctx: 
   const about = ABOUT.has(q.answer);
   if (!PEOPLE.has(q.answer) && !about) return NONE("Not about the show's people");
   if (st.by === "moment" && st.moment) {
-    const m = (ctx.moments ?? []).find((x) => x.id === st.moment);
+    // A question names its moment by the rulebook's id or by the key the stats count it under (an engine's event id, its alias).
+    const m = (ctx.moments ?? []).find((x) => x.id === st.moment || keyOf(ctx, x.id) === st.moment);
     const col = m ? momentsCol(ctx, [m], "higher") : null;
     if (!col) return NONE("A moment this show's rulebook doesn't count");
     if (about) return { kind: "track", col, why: `How often it's happened` };
@@ -145,7 +146,7 @@ export function leadOfMove(spec: Pick<GameSpec, "get" | "score" | "count">, ctx:
   if (score.by === "moments") {
     // Only some moments count (a pick scored by them): those moments a part, weighted as the game scores them.
     if (Array.isArray(score.only) && score.only.length && ctx.moments) {
-      const ms = ctx.moments.filter((m) => (score.only as string[]).includes(m.id));
+      const ms = ctx.moments.filter((m) => (score.only as string[]).includes(m.id) || (score.only as string[]).includes(keyOf(ctx, m.id)));
       const col = momentsCol(ctx, ms, "higher");
       if (col) return { kind: "table", col, beside: [], why: "Most often first" };
     }

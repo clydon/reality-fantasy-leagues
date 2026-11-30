@@ -89,7 +89,10 @@ export function ShowPick({
           <div className="grid grid-cols-3 gap-2 pb-1" data-pick-plates>
             {sorted.map((c) => {
               const on = picked.has(c.id);
-              const v = c.why ? null : valueOf(lead, rowOf(c));
+              const row = rowOf(c);
+              const v = c.why ? null : valueOf(lead, row);
+              // A question's faces carry no group: the stats row's (their tribe now) stands in.
+              const group = c.group ?? (row.tag ? { name: row.tag.label, color: row.tag.colour } : null);
               return (
                 <button
                   key={c.id}
@@ -111,8 +114,8 @@ export function ShowPick({
                     <b className="type-caption block truncate text-[17px]">{firstName(c.name)}</b>
                     <span className="mt-0.5 flex items-center justify-between gap-1 text-[12.5px] text-plate-muted">
                       <span className="inline-flex min-w-0 items-center gap-1">
-                        {c.group && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: c.group.color ?? "var(--plate-muted)" }} />}
-                        <span className="truncate">{c.why ?? c.group?.name ?? "Still in"}</span>
+                        {group && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: group.color ?? "var(--plate-muted)" }} />}
+                        <span className="truncate">{c.why ?? group?.name ?? "Still in"}</span>
                       </span>
                       {v !== null && <b className="type-num flex-none text-[18px] text-plate-foreground">{shown(lead, v)}</b>}
                     </span>
@@ -212,7 +215,7 @@ function PersonSheet({ d, c, lead, open, onClose, foot }: { d: SeasonStats; c: C
   const at = row ? ranked.find((x) => x.row.name === row.name) : null;
   const eps = Array.from({ length: d.through }, (_, i) => i + 1).filter((n) => !c?.out || n <= c.out);
   return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={c?.name ?? ""} back={{ label: "Your moves", onClick: onClose }} foot={foot}>
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={c?.name ?? ""} back={{ label: "Your pick", onClick: onClose }} foot={foot}>
       {c && (
         <div data-person-sheet={c.name} className="pb-4">
           <div className="flex items-end gap-3.5">

@@ -17,6 +17,8 @@ import { Face } from "./parts";
 type Value = unknown;
 type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void };
 
+import { ShowPick } from "../stats/show-pick";
+
 const first = (name: string) => name.split(" ")[0];
 /** Short names for the people in one control: first names, unless two share one (a cast can: two Mikes); then the first name and
  *  last initial, and if even that's shared, the whole name. So no two choices ever read the same (the gameplay bench's
@@ -311,14 +313,31 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
     if (chosen.length >= pick) return toast.quiet(`${pick} at most: take one off first`);
     onValue([...chosen, id]);
   };
+  const plates = (
+    <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
+      {(q.faces ?? []).map((f) => (
+        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
+      ))}
+    </div>
+  );
   return (
     <>
       {q.from === "team" && <p className="mb-2 text-[13px] text-muted-foreground">From your team</p>}
-      <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
-        {(q.faces ?? []).map((f) => (
-          <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
-        ))}
-      </div>
+      {/* docs/PLAN-player-stats.md: a question naming the show's people gets its number and Pick · Stats (the server's lead). */}
+      {q.lead && q.seasonId && q.answer === "person" ? (
+        <ShowPick
+          seasonId={q.seasonId}
+          couchId={null}
+          lead={q.lead}
+          choices={(q.faces ?? []).map((f) => ({ id: f.id, name: f.name, photo: f.photo, group: null, why: null }))}
+          chosen={chosen}
+          onTap={tap}
+          pickName={q.ask}
+          plates={plates}
+        />
+      ) : (
+        plates
+      )}
       {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </>
   );
