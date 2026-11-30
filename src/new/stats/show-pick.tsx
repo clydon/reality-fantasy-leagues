@@ -98,6 +98,8 @@ export function ShowPick({
                   key={c.id}
                   type="button"
                   data-pick={c.id}
+                  data-answer-face={c.id}
+                  data-answer-name={c.name}
                   disabled={!!c.why}
                   onClick={() => onTap(c.id)}
                   aria-pressed={on}

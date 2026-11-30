@@ -49,7 +49,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
     const on = picked(r);
     return (
       <li key={r.id} className={`border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
-        <button type="button" aria-pressed={on} data-ring={r.id} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-14 w-full items-center gap-3 px-4 text-left">
+        <button type="button" aria-pressed={on} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-14 w-full items-center gap-3 px-4 text-left">
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[16px] font-bold">{r.name}</b>
             {(r.sub || r.out) && <small className="text-[12.5px] text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}
@@ -102,8 +102,10 @@ export function PickNumberList({
   sport?: boolean;
 }) {
   const sorted = useMemo(() => sortRows(rows, null, col), [rows, col]);
-  const top = sorted.filter((x) => x.rank !== null && !why(x.row));
-  const rest = sorted.filter((x) => x.rank === null || !!why(x.row));
+  // Contenders: ranked, pickable, and (when more is better) with any of it at all; the rest fold (the old table's "Everyone else").
+  const counts = (x: (typeof sorted)[number]) => x.rank !== null && !why(x.row) && (col.better === "lower" || (x.value ?? 0) > 0);
+  const top = sorted.filter(counts);
+  const rest = sorted.filter((x) => !counts(x));
   const values = top.map((x) => x.value);
   const [open, setOpen] = useState(false);
   const lower = col.better === "lower";
@@ -132,7 +134,7 @@ export function PickNumberList({
           </span>
         </button>
         {!no || on ? (
-          <button type="button" aria-pressed={on} aria-label={`Pick ${r.name}`} data-ring={r.id} onClick={() => onToggle(r)} className="grid size-11 flex-none place-items-center">
+          <button type="button" aria-pressed={on} aria-label={`Pick ${r.name}`} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} onClick={() => onToggle(r)} className="grid size-11 flex-none place-items-center">
             <i aria-hidden className={`grid size-7 place-items-center rounded-full transition-[background,box-shadow] duration-[120ms] ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
               {on && <Check className="size-4 stroke-[3]" />}
             </i>

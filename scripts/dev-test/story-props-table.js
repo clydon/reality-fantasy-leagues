@@ -120,24 +120,25 @@ async function frame(page, id) {
         const q = table.locator("xpath=ancestor::*[@data-question][1]");
         if (want("table")) (await toView(q), await frame(p, "table"));
         if (want("picked")) {
-          await tap(table.locator("tbody tr").first());
+          // The shared parts (docs/PLAN-player-stats.md): a row's ring picks.
+          await tap(table.locator("[data-answer-face]").first());
           await toView(q);
           await frame(p, "picked");
         }
-        if (want("sorted")) (await tap(table.locator('[data-sort="last"]')), await toView(q), await frame(p, "sorted"));
-        if (want("wide")) {
-          await table.locator("[data-answer-scroll]").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
-          await toView(q);
-          await frame(p, "wide");
-          await table.locator("[data-answer-scroll]").evaluate((e) => e.scrollTo({ left: 0 }));
-        }
         if (want("more")) {
-          const rest = p.locator('[data-answer-fold="rest"]').first();
+          const rest = table.locator("[data-pick-rest]").first();
           if (await rest.count()) (await tap(rest), await toView(q), await frame(p, "more"));
         }
-        if (want("position")) {
-          const chip = table.locator('[data-answer-position="QB"]');
-          if (await chip.count()) (await tap(chip), await toView(q), await frame(p, "position"));
+        // Stats: the shared table, sorted by the last game, then scrolled sideways (the group's other counts).
+        if (want("sorted") || want("wide")) {
+          await tap(table.locator('[data-pick-view] [data-two-way="stats"]'));
+          if (want("sorted")) (await tap(table.locator('[data-sort-col="last"]')), await toView(q), await frame(p, "sorted"));
+          if (want("wide")) {
+            await table.locator("[data-stats] > div").first().evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
+            await toView(q);
+            await frame(p, "wide");
+          }
+          await tap(table.locator('[data-pick-view] [data-two-way="pick"]'));
         }
       }
       if (want("sides")) {
@@ -145,8 +146,8 @@ async function frame(page, id) {
         if (await sides.count()) (await toView(sides.locator("xpath=ancestor::*[@data-question][1]")), await frame(p, "sides"));
       }
       if (want("player")) {
-        const door = p.locator("[data-answer-player]").first();
-        if (!(await door.count())) await tap(p.locator("[data-answer-table] tbody tr").first());
+        // The player's name is their door now (docs/PLAN-player-stats.md: the ring picks, the name opens).
+        const door = p.locator("[data-answer-table] [data-open-row]").first();
         if (await door.count()) {
           await tap(door);
           await p.locator('[role="dialog"]').last().waitFor({ timeout: 30000 });
