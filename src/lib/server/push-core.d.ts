@@ -21,6 +21,7 @@ export type NotificationType =
   | "planned"
   | "planOff"
   | "poll"
+  | "liveCall"
   | "bingoLine"
   | "flagSettled"
   | "researchDone"

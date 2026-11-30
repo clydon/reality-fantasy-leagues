@@ -105,9 +105,6 @@ passes its end. [M · sports]
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
 gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
 
-**309. Show words on a sports season's pages (noticed in 308's walk).** A team season's Games tab says "Results when you reveal
-it" over a game's games (a sport's results show straight away), and the couch's Join a game says a one-game Pick'em is "Episode 1
-only" (a game, not an episode). [S · words · sports]
 
 **306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
 docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
@@ -1309,4 +1306,7 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **236** done (settings Round 1): Where you are names the real place; the old heading's words are gone.
 - **308** done (2026-11-30, the human walkthrough design session: docs/design-round/call-elsewhere-journey.md, WALKTHROUGH.md
   rounds 10 and 11): a call is no game in any list (show-space.ts games' `liveCall`), tells nobody by push, has one Calls row on the
-  game's sheet, its own page is the call, and its card holds what happened from someone behind until they're past it.
+  game's sheet, its own page is the call, and its card holds what happened from someone behind until they're past it. The user's
+  answer on its push: only those watching the game (push-events.ts pushLiveCall).
+- **309** done (2026-11-30): a sport's season Games tab says "Results as it plays"; Join a game says "One game only" (join-game.tsx).
+  The team season's page itself (the user, 2026-11-30: a neutral fan sees "49ers, 2026 season") is its own design round.

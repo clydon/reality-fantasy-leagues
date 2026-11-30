@@ -23,7 +23,10 @@ import { faceIn, first, openMoves } from "../show/moves";
 /** The game's one line on the join page or Commercial break: who may join, in plain words; a game over a span says which first. */
 export function joinLine(g: JoinGame): string {
   const line = whoJoins(g);
-  return g.span && !g.you?.playing ? `${spanName(g.span.from, g.span.to, { singular: "episode", plural: "episodes" })} only. ${line}` : line;
+  if (!g.span || g.you?.playing) return line;
+  // A sport's game is a game, not an episode (BACKLOG 309): one game says so, a run says how many.
+  if (g.sport) return `${g.span.from === g.span.to ? "One game" : `${g.span.to - g.span.from + 1} games`} only. ${line}`;
+  return `${spanName(g.span.from, g.span.to, { singular: "episode", plural: "episodes" })} only. ${line}`;
 }
 
 function whoJoins(g: JoinGame): string {

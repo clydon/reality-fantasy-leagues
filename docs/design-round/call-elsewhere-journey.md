@@ -118,7 +118,11 @@ chevron at the end. No motion of its own.
 - **Behind:** window.ts `windowDecidedAt`, kept as the stored game's `callAt` (final.ts), the facts' `callAt`, the answers view's
   `settledAt`; the card and the tally hold a call settled past your moment.
 
-**Open questions for the user.**
+**The user's answers (2026-11-30):** 1, "only push for those watching": built (push-events.ts pushLiveCall, the `liveCall` type in
+the couch's moments: the couch's people marked watching the game, not its maker, not anyone with its chat open in the last 2 minutes,
+at most one in 15 minutes a game; its tap opens the watch along live unless scores are held). 2, not yet.
+
+**Open questions for the user (asked).**
 1. Should a call ever push? Proposed: no. Alternative: a push only to the couch members marked Watching this game who aren't in the
    watch along ("Alex's call: how does the next drive end?"), at most one a quarter.
 2. Should "Calls tonight" reach the couch's points (power rankings) or the season? Proposed: not yet.

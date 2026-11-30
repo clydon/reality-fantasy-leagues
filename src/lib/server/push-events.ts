@@ -1120,3 +1120,23 @@ export function notifyRivalryCall(o: { to: string; from: string; matchup: string
     },
   }));
 }
+
+/**
+ * A call made in a game's watch along (Make a game step 5; BACKLOG 308, the user's answer 1: "only push for those watching"): the
+ * couch's people marked watching this game hear it, never its maker, nobody who's had the game's chat open in the last 2 minutes
+ * (they've the card in front of them), and nobody more than once in 15 minutes on one game. Its tap opens the watch along, live
+ * unless their scores are held. Awaited (it runs inside start.ts's own after(), once the call's line is in the chat).
+ */
+export async function pushLiveCall(o: { couchId: string; league: string; event: string; leagueId: string; seasonId: string; byUserId: string; byName: string; text: string }) {
+  const { rows } = await pool.query(
+    `SELECT w.user_id FROM sports_watching w JOIN couch_members m ON m.couch_id = w.couch_id AND m.user_id = w.user_id
+      WHERE w.couch_id = $1 AND w.league = $2 AND w.game_id = $3 AND w.user_id <> $4 AND w.created_at > now() - interval '1 day'
+        AND NOT EXISTS (SELECT 1 FROM league_chat_reads r WHERE r.couch_id = w.couch_id AND r.league = w.league AND r.user_id = w.user_id
+                         AND r.last_read_at > now() - interval '2 minutes')
+        AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = w.user_id AND n.key LIKE $5 AND n.created_at > now() - interval '15 minutes')`,
+    [o.couchId, o.league, o.event, o.byUserId, `livecall:${o.couchId}:${o.event}:%`]
+  );
+  if (!rows.length) return;
+  const next = `/league/${o.league}/week?page=live&league=${encodeURIComponent(o.league)}&event=${encodeURIComponent(o.event)}&go=live`;
+  await sendPush(pool, rows.map((r) => r.user_id as string), "liveCall", { title: `${o.byName}'s call`, body: truncate(o.text), next, tag: `livecall-${o.event}`, key: `livecall:${o.couchId}:${o.event}:${o.leagueId}` }, { seasonId: o.seasonId, couchId: o.couchId });
+}

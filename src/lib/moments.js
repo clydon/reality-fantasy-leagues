@@ -35,7 +35,7 @@ const MOMENTS = [
     id: "couch",
     title: "Your couch's activity",
     line: "A new game, a watch along, a poll or prediction to answer, a bingo line",
-    types: ["gameStarted", "planned", "planOff", "poll", "newBet", "bingoLine"],
+    types: ["gameStarted", "planned", "planOff", "poll", "liveCall", "newBet", "bingoLine"],
     perShow: true,
   },
   {
@@ -72,7 +72,7 @@ const LEGACY = { early: "results", final: "results" };
  * Types only the new design has a page for (a poll, a planned night, a flag...): pushed only to someone on the new design, since
  * classic's own screens can't open them. Their notices still go in the bell, for the day they switch.
  */
-const NEW_ONLY = new Set(["gameStarted", "planned", "planOff", "poll", "bingoLine", "flagSettled", "researchDone", "resultsChanged"]);
+const NEW_ONLY = new Set(["gameStarted", "planned", "planOff", "poll", "liveCall", "bingoLine", "flagSettled", "researchDone", "resultsChanged"]);
 
 /** The moment a notification type belongs to (null for a retired one). */
 function momentOf(type) {

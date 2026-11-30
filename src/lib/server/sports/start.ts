@@ -9,6 +9,7 @@ import { HttpError, pool } from "../db";
 import { startFromSpec, TELL_HOLD_MS, type SpecStarted } from "../start-spec";
 import { authorName } from "../chat";
 import { postCall } from "../league-chat";
+import { pushLiveCall } from "../push-events";
 import { startOptions } from "../start-game";
 import { addGames, addSlate, regularOf, seasonGames, type AddAsk, type SlateAsk } from "./find";
 import { sportsProviders } from "./index";
@@ -221,6 +222,10 @@ export async function startSport(
         leagueId: started.leagueId,
         moment: at,
       }).catch((e) => console.error("[start] call's line:", (e as Error).message));
+      // The couch's people watching this game, who aren't in its watch along, hear it (the user's answer, BACKLOG 308).
+      await pushLiveCall({ couchId, league, event, leagueId: started.leagueId, seasonId, byUserId: user.id, byName: authorName(user as { name: string; username?: string | null }), text: said.sentence }).catch((e) =>
+        console.error("[start] call's push:", (e as Error).message)
+      );
     });
   }
   return { ...started, seasonId, season: seasonName, game: gameName };

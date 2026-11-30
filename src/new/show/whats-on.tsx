@@ -306,6 +306,9 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       {extras && oneNight}
     </div>
   );
+  // A sport's results show as its game plays (unless you hide sports scores: then the game's own card holds them), never "when you
+  // reveal it" (BACKLOG 309).
+  const reveals = show.header?.show.kind === "sport" ? "results as it plays" : "results when you reveal it";
   return (
     <div data-whats-on>
       {blocks.map((n) => {
@@ -322,7 +325,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
               <button type="button" onClick={() => setOpened(new Set([...opened, n]))} className="nd-press flex min-h-14 w-full items-center gap-3 border-y border-border py-2 text-left">
                 <span className="min-w-0 flex-1">
                   <b className="type-caption block text-[17px]">{`For ${epName(show.words, n, "tag")}`}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`${mine.length} ${mine.length === 1 ? "game" : "games"} · ${done === mine.length ? "answered" : `${done} of ${mine.length} answered`} · results when you reveal it`}</small>
+                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`${mine.length} ${mine.length === 1 ? "game" : "games"} · ${done === mine.length ? "answered" : `${done} of ${mine.length} answered`} · ${reveals}`}</small>
                 </span>
                 <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
               </button>
@@ -330,7 +333,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
           );
         }
         return (
-          <Block key={n} title={`For ${epName(show.words, n, "tag")}`} aside={aired ? "Results when you reveal it" : when ?? undefined}>
+          <Block key={n} title={`For ${epName(show.words, n, "tag")}`} aside={aired ? `${reveals[0].toUpperCase()}${reveals.slice(1)}` : when ?? undefined}>
             <div data-night={n} data-games-quick={n === home ? "home" : n} className="flex flex-col">
               {mine.map((g) => (
                 <QuickRow key={g.leagueId} show={show} g={g} move={moves.get(g.leagueId) ?? null} />

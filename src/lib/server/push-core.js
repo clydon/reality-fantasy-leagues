@@ -61,6 +61,8 @@ const NOTIFICATION_TYPES = [
     sample: { title: "alex called off Wednesday's watch along", body: "Survivor 50 · Episode 5." } },
   { id: "poll", label: "Polls", description: "When someone on your couch starts a poll.",
     sample: { title: "riley started a poll", body: "Survivor 50 · Episode 5: Who goes home?" } },
+  { id: "liveCall", label: "Calls on a game you're watching", description: "When someone on your couch makes a call on a game you're watching and you're not in its watch along.",
+    sample: { title: "alex's call", body: "How does the next drive end?" } },
   { id: "bingoLine", label: "Bingo", description: "When someone on your couch calls BINGO (on an older card, when a line of yours or theirs counts).",
     sample: { title: "riley called BINGO", body: "Survivor 50 · Episode 5 · Look at their card" } },
   { id: "flagSettled", label: "Flags settled", description: "How a result you flagged was settled.",
