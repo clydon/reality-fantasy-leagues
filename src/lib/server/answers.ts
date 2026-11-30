@@ -154,6 +154,8 @@ export interface QuestionView {
   /** docs/PLAN-player-stats.md: the number that leads a question naming the show's people (lead.ts leadOfQuestion: the moment it
    *  asks about, who's in danger for who goes home), and the season whose stats table it reads; absent where nothing informs it. */
   lead?: TableCol | null;
+  /** A question about a moment (yes or no, how many): that moment's column, for its track record (how often it's happened). */
+  track?: TableCol | null;
   seasonId?: string;
   /** L3 part 2e: a bracket's draw as listed (sports/score.ts drawNow), the draw as it was made and nothing it's played since (no
    *  spoiler): how many rounds it is (`first`, the first round's distance from the final), its first round's matches, and who's in
@@ -675,6 +677,12 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       people: [],
       bot: made && Spec.isBeat(q) ? { called: made.has(Spec.botKey(q, ep)), answer: null, right: null } : null,
     };
+    if (!closed && !behind && !q.each && (q.answer === "yesNo" || q.answer === "number" || q.answer === "overUnder" || q.answer === "choice") && q.settle?.by === "moment") {
+      // A question about a moment: its track record (docs/PLAN-player-stats.md, "Which moves get Pick · Stats").
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      const l = questionLead(q, await leadCtx.get(h.state)!);
+      if (l?.kind === "track") Object.assign(view1, { track: l.col, seasonId: r.seasonId });
+    }
     if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
       // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
       if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));

@@ -231,11 +231,18 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
   caption, Pick · Stats, a castaway's page (each episode, their number and rank) with Pick at its foot. A question naming someone
   (answer-controls.tsx Faces) uses the same part ("Who finds an idol?": Got one, most first). Walks: stats-pool and
   stats-cast-wall run as expected (the journey's paths 2 and 3; the Cast tab's remembered side).
+- **Phase 4 and 5, the same night (continued).** A lineup's Lineup · Stats (`src/new/stats/lineup-stats.tsx`: everyone by the game's
+  "Pts/ep", Your team · Everyone, rings start and bench, a name opens the castaway with Start at its foot; the mock's t-lineup). A
+  question about a moment (yes or no, how many, not asked of each person) shows its track record (`track-record.tsx`: in N of the
+  last episodes, a dot each, the most in one; not yet seen on a real game: the test couch has none). Phase 5's matrix:
+  `tests/player-stats-matrix.test.js`, every library rulebook × every base game (595 cases): each move leads on a table, a track
+  record or nothing, counted in that show's keys and named in its words; who stays or goes leads on danger where a show has it
+  (Below Deck and the talk and scripted shows have none, so their survival pool says so).
 - **Checks.** `tests/player-stats.test.js` (11), `scripts/dev-test/check-player-stats.js` (19, on new-fixture's couch and the real
   NFL's public numbers), the walks' selectors (`walkthrough.js`, `check-make-game.js`).
-- **Left:** BACKLOG 312: a group question's table (rows of groups), a yes-or-no question's track record (lead.ts says "track"; nothing
-  draws it yet), the "Most X" StatPicker on the shared table, the lineup and draft wall, waivers' Ranked by, the Cast tab's castaway
-  sheet form first, Phase 5's matrix check and a fake-ESPN leaders answer for the sports walks. 315: more sports' leaders.
+- **Left:** BACKLOG 312: a group question's table (rows of groups: the mock's t-group), the draft wall's numbers (a mid-season draft;
+  before Episode 1 there are none), the "Most X" StatPicker on the shared table, waivers' Ranked by, a fake-ESPN leaders answer for the
+  sports walks. The Cast tab's castaway sheet already leads with each episode, so it stays. 315: more sports' leaders.
 
 ## Decided (the user, 2026-11-30: "ill take all your recs")
 

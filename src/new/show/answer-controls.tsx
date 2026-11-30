@@ -18,6 +18,7 @@ type Value = unknown;
 type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void };
 
 import { ShowPick } from "../stats/show-pick";
+import { TrackRecord } from "../stats/track-record";
 
 const first = (name: string) => name.split(" ")[0];
 /** Short names for the people in one control: first names, unless two share one (a cast can: two Mikes); then the first name and
@@ -54,6 +55,7 @@ export function Answer({ q, value, onValue, others = [], onPlayer }: Props) {
   }
   return (
     <>
+      {q.track && q.seasonId && <TrackRecord seasonId={q.seasonId} col={q.track} />}
       <Control q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />
       <Riders q={q} />
     </>
