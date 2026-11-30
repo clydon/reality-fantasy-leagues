@@ -68,15 +68,17 @@ The design is docs/design-round/make-a-game-journey.md and its story (https://cl
 sheet, the live view's game button, the Games tab's On now). Waiting on the user's look and three questions (the journey's open
 questions). The walk is WALKTHROUGH.md round 4.
 
-**298. The engine step: part of a game, and what counts.** A game's window (the whole game, a half, the fourth quarter, from a
-moment) scored on the stats inside it (the plays carry period, time and deltas; finals keep counts only today, so keep the window's
+**298. The engine step: part of a game, what counts, a player's over/under.** A game's window (the whole game, a half, the
+fourth quarter, the rest of it from the next drive or half inning; basketball and hockey 2 minutes after Start) scored on the stats inside it (the plays carry period, time and deltas; finals keep counts only today, so keep the window's
 counts when the final is read); picks closing at the window's start (live by ESPN's clock, behind live at the person's moment); the
 scorer pool's stat chosen from each sport's menu; one sentence from the spec for the sheet, the push, the card and the page.
 [L · engine · sports]
 
-**299. Build Make a game** once 298 lands and the user has looked: the sheet, its three doors (replacing the sheet's "Start a game on
-· This game" row and the Games tab's Live calls tile), the picks after Start, the push's words; then walk round 4's scenarios
-again (`walkthrough.js --only=make-live,make-td-draft,make-td-props,make-from-games`). [M · design · sports]
+**299. Build Make a game** once the user has looked (round 2 of the story: a menu of ready-made sentences under For now, Call it,
+Over/under, Players, The score; the journey's catalog per sport). First on what the engine settles today (whole-game rows): the
+three doors (replacing the sheet's "Start a game on · This game" row and the Games tab's Live calls tile), the menu, the sentence,
+your pick, the push's words; then 298's rows; then 179's calls as chat cards. Walk round 4's scenarios again after each
+(`walkthrough.js --only=make-live,make-td-draft,make-td-props,make-from-games`). [M · design · sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

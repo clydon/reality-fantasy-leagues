@@ -37,15 +37,27 @@ What held up: Back inside Start a game goes back a step and keeps the choice; Es
 
 ## The design
 
+**Round 2 (the user, 2026-11-29): the touchdown pool was only an example.** "Think of games that people would verbally play if they
+were watching a game at a bar ... over unders ... many that betting apps do too. But we want to make sure the UI is simple and easy
+enough to quickly navigate to your intended game." So the sheet opens on **a menu of ready-made sentences** (below), and each one,
+tapped, becomes the editable sentence. The touchdown pool is one row among them.
+
 **Make a game** is one sheet with three doors:
 - a game's sheet: a plate under the card ("Make a game on this one", or "on the rest of it" once it's on), in place of today's
   "Start a game on · This game" row;
 - the live view's game button (left of Send): the same sheet, at your moment;
 - the Games tab: "On now" leads while one of the league's games is on, its tile opening the same sheet.
 
-Its first view is the sentence:
+Its first view is **the menu**: a "Say it" search (matched to the sentences, the game writer behind it for anything else), chips as a
+bar talks (**For now**, **Call it**, **Over/under**, **Players**, **The score**, each with its count), and the rows: each a whole
+sentence in the couch's words with one muted line (its kind, when it settles, where its number comes from). **For now** is the
+moment's best five: at halftime, a call on the next drive, a player to score in the second half, the second half's points over or
+under, who wins the second half, a player's yards over or under. A row opens its sentence; "Every kind of game" (today's chooser)
+stays a quiet link. Two taps to a started game.
 
-> **Each of us picks `2` players to `score a touchdown` in `the second half`.**
+A row's sentence (the pool's, for the example):
+
+> **Each of us picks `1` player to `score a touchdown` in `the second half`.**
 
 Under it, what happens, then when picks close, then Start:
 
@@ -56,11 +68,13 @@ Under it, what happens, then when picks close, then Start:
 
 **The tokens.** Each is underlined in the chyron line. A tap unfolds its choices in place under the sentence (no sheet over the
 sheet), with the current one marked; a choice closes it and the sentence and the line under it change at once.
-- **How many:** 1, 2, 3, 4, 5. Default 2.
+- **How many:** 1, 2, 3, 4, 5. Default 1 (the user, 2026-11-29).
 - **What counts** (football; each sport's own words): score a touchdown, get a sack, fumble, throw an interception, make a field
   goal, the most fantasy points. The last is today's game-night draft (taken in turns), so one sheet covers both.
-- **When:** the whole game, the first half, the second half, the fourth quarter, the rest of the game (from when picks close).
-  Only the parts still to start at your moment are offered.
+- **When:** the whole game, the first half, the second half, the fourth quarter, the rest of the game. Only the parts still to
+  start at your moment are offered. **The rest of the game starts at a boundary a viewer sees** (the user, 2026-11-29: "next
+  possession, next half inning"): football's next drive, baseball's next half inning. Basketball's and hockey's stoppages come too
+  fast to pick before (a whistle, a faceoff), so theirs is time: picks close 2 minutes after Start and count from then.
 
 **Defaults by the moment:** before kickoff, the whole game; in the first half and at halftime, the second half; in the third and
 fourth quarters, the rest of the game.
@@ -72,15 +86,37 @@ it back, "2 of 2 picked". Picks can change until they close.
 **The push and the card say the same sentence:** "Andrew made a game: each of you picks 2 players to score a touchdown in the
 second half. Picks close at the second-half kickoff." Join opens the picks.
 
+## The menu: what a couch says at a bar
+
+Grounded in what's already played for fun and in the betting apps' live markets: Underdog's Next Drive (touchdown, field goal try,
+punt, turnover; the drive about to start, not the one under way), bet365's result of the drive and next scoring play, prop sheets,
+over/unders with a half-point line so nobody ties, squares; and the free "what happens next" apps (CalledIt, Turf, BarSharp). A
+number's line comes from data we have: the game's line (ESPN's pickcenter, halved for a half), a player's season average.
+
+Each row's tier: **today** (the engine settles it now), **298** (a part of a game, a chosen stat, a player's over/under), **179**
+(live calls: the plays' order, a drive's result, a moment's call).
+
+| | Call it (one question, everyone answers) | Over/under | Players | The score |
+|---|---|---|---|---|
+| **NFL** | How does the next drive end? (179) · Who scores next? (179) · Touchdown or field goal, the next score? (179) · Do they go for it? on a 4th down (179) · Who wins the second half? (298) · Who wins? (today) | Points in the game (today), in a half (298) · A player's yards (298) · Sacks (298) · A team's points (298) | 1 to score a touchdown (today, whole game; 298 for a half or another stat: a sack, a fumble, an interception, a field goal) · Who has the most rushing yards? (today) · A draft for fantasy points (today) | Call the final score (coming: each side's score as an answer) · Winner and margin (today) · Squares (today) · The halftime score (298) |
+| **MLB** | Do they score this half inning? (179) · How many runs: none, 1, 2 or more? (179) · This at-bat: a hit, a walk, a strikeout or an out? (179) · Who wins? (today) | Runs in the game (today) · A hitter's hits (298) · The starter's strikeouts (298) | 1 hitter to homer (today) · Who has the most hits? (today) | The final score · Winner and margin (today) |
+| **NBA** | Who wins the fourth quarter? (298) · First to 100? (179) · Who wins? (today) | Points in the game (today), in a quarter (298) · A player's points or threes (298) | 1 player for the most threes (today) · A draft for fantasy points (today) | The final score · Winner and margin (today) |
+| **NHL** | A goal in the next 5 minutes? (179) · Who scores next? (179) · Who wins? (today) | Goals in the game (today) · Shots in a period (298) | 1 player to score a goal (today) | The final score · Winner and margin (today) |
+
+**Calls go into the chat.** A Call it row, made from the live view's game button, posts into the chat as a card at your moment:
+the question, its answers as buttons with the callers' faces on them, "Calls close at the drive's first snap · 3 in". It settles
+in the chat ("Punt · 7 plays, 31 yards · You called it, +1") with "Call the Browns' next drive" under it, so a night of calls is a
+tap each. Behind live, a call is answered at your own moment, as A15 plans (docs/PLAN-start-a-game-gpt.md).
+
 ## States
 
 | State | The sentence's defaults | When offered | Start | A mis-tap costs, and its undo |
 |---|---|---|---|---|
-| Before kickoff | 2 · touchdown · the whole game | all five | "Start it" | nothing until Start; Start's Undo for 10 s |
-| First half on | 2 · touchdown · the second half | second half, fourth quarter, the rest | "Start it" | as above |
-| Halftime | 2 · touchdown · the second half | as above | "Start it" | as above |
-| Third quarter | 2 · touchdown · the rest of the game | fourth quarter, the rest | "Start it" | as above |
-| Fourth quarter | 2 · touchdown · the rest of the game | the rest | "Start it" | as above |
+| Before kickoff | 1 · touchdown · the whole game | all five | "Start it" | nothing until Start; Start's Undo for 10 s |
+| First half on | 1 · touchdown · the second half | second half, fourth quarter, the rest | "Start it" | as above |
+| Halftime | 1 · touchdown · the second half | as above | "Start it" | as above |
+| Third quarter | 1 · touchdown · the rest of the game | fourth quarter, the rest | "Start it" | as above |
+| Fourth quarter | 1 · touchdown · the rest of the game | the rest | "Start it" | as above |
 | The chosen part starts while the sheet's open | moves to the next part, and says so | the rest | "Start it" | the line says what moved; tap the token to choose again |
 | The couch has one on this already | "Riley's game is on this: …" above the sentence, Join | as above | still possible, second | Join's own undo (leave) |
 | Behind live (own pace) | by your moment | parts still to start at your moment | "Start it" | as above |
@@ -89,8 +125,10 @@ second half. Picks close at the second-half kickoff." Join opens the picks.
 
 ## Paths a person takes
 
-1. **Halftime, the main path.** The game's sheet › Make a game on the rest of it. The sentence is already right: Start it. "Made ·
-   the couch hears in 10 s · Undo". The picks open: two taps, "2 of 2 picked". Under a minute.
+1. **Halftime, the main path.** The game's sheet › Make a game on the rest of it › For now's second row. The sentence is already
+   right: Start it. "Made · the couch hears in 10 s · Undo". Your pick opens: one tap. Under a minute.
+1b. **A call from the chat.** The game button › For now › "How does the Raiders' next drive end?" › Start it: the card is in the
+   chat; your answer is one more tap on it. Others answer on the card.
 2. **A different stat.** Tap "score a touchdown": the choices unfold under the sentence, touchdown marked. Tap "get a sack": they
    fold, the sentence reads "get a sack", the line under it changes, and the picks will lead with the defence.
 3. **A mis-tap on a token.** Tap "2" by mistake: the choices open with 2 marked. Tap 2, or the token again: they close, nothing
@@ -135,8 +173,15 @@ second half. Picks close at the second-half kickoff." Join opens the picks.
    its own keys).
 4. **One sentence from the spec:** the sheet, the push, the game's card and its page read the same words.
 
+## Answered (the user, 2026-11-29)
+
+1. "The rest of the game" counts from the next possession (football) and the next half inning (baseball); basketball and hockey
+   use time ("whatever is best UX"): picks close 2 minutes after Start.
+2. One each by default.
+3. Yes: after picks close, someone can join to watch who picked whom.
+
 ## Open questions
 
-1. "The rest of the game": picks close 2 minutes after Start, and stats count from then. Or from the next kickoff or possession?
-2. Two each by default, as you said, or three as the pool has today?
-3. Can someone join after picks close, to watch, or only before?
+1. Do a night's calls add up (one standing per game: "Calls tonight: you 4, Andrew 2"), or does each stand alone?
+2. Does "For now" pick its five by the moment alone, or also lead with what this couch played last time ("Again: 1 to score a
+   touchdown")?
