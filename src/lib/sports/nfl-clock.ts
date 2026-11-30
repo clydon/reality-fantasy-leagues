@@ -42,6 +42,10 @@ const isSnap = (text: string) => !/^(timeout|end |end$|two-minute|official timeo
 
 /** About how long a snap takes off the clock when it stops it after (an incomplete pass's flight). */
 const SNAP_S = 5;
+/** Out of bounds outside the late minutes: the clock stops until the ball's spotted (the ready-for-play signal: NFL Rule 4), then
+ *  runs. About this long held (tuned on nfl-clock-eval.js's games). */
+export const SPOT_PAUSE_S = 4;
+const outOfBounds = (t: string) => /(ran|pushed|out of bounds|\bob\b)/.test(t.toLowerCase());
 
 export interface ClockAnchor {
   /** The clock (seconds) as last known, and when it was known (ms): ESPN's clock at its answer, or a play's at its time. */
@@ -64,8 +68,9 @@ export function estimateNflClock(a: ClockAnchor, now: number): number {
     const own = stopped && a.play && a.at === a.play.at && isSnap(a.play.text) ? SNAP_S : 0;
     return Math.max(0, a.clock - own);
   }
-  // Running: on from the anchor, but never past the play clock after the last play.
+  // Running: on from the anchor, but never past the play clock after the last play; out of bounds early, held until the spot.
   const since = a.play ? a.play.at : a.at;
   const room = Math.max(0, since + PLAY_CLOCK_MS - a.at);
-  return Math.max(0, a.clock - Math.min(Math.max(0, now - a.at), room) / 1000);
+  const pause = a.play && a.at === a.play.at && outOfBounds(a.play.text) ? SPOT_PAUSE_S * 1000 : 0;
+  return Math.max(0, a.clock - Math.min(Math.max(0, now - a.at - pause), room) / 1000);
 }
