@@ -245,6 +245,13 @@ export class Hockey extends TeamSport {
     const shootout: Record<string, number> = {};
     const out: Play[] = [];
     let unit = 0;
+    // The power play on now (the live view's strip): a penalty gives the other side one for its minutes, a shot's strength says
+    // what's on the ice (a faceoff's or a hit's label lags a penalty), a power-play goal ends a minor, and it ends with its time.
+    let pp: { team: string; until: number; period: number; minor: boolean } | null = null;
+    const secsOf = (c: string | null) => {
+      const m = /^(\d+):(\d{1,2})/.exec(c ?? "");
+      return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+    };
     for (let i = 0; i < raw.length; i++) {
       const p = raw[i];
       const t = typeOf(p);
@@ -338,8 +345,21 @@ export class Hockey extends TeamSport {
 
       // The live view's strip: who's on a power play as this play says it (its strength is its own side's), and a shot's place.
       const otherSide = team ? (teams.find((x) => x.id !== team)?.id ?? null) : null;
-      const pp = !team || inShootout ? undefined : strength === "power-play" ? team : strength === "short-handed" ? otherSide : strength === "even-strength" ? null : undefined;
-      const spot: Spot = { sport: "hockey", ...(pp !== undefined ? { powerPlay: pp } : {}), shot: !inShootout && (t === "shot-on-goal" || t === "goal") ? shotAt(p, t === "goal") : null };
+      const at = secsOf(str(p.clock?.displayValue));
+      if (pp && (pp.period !== period || (at != null && at >= pp.until))) pp = null;
+      const minutes = num(p.type?.penaltyMinutes);
+      const shooting = t === "shot-on-goal" || t === "shot-missed" || t === "shot-blocked" || t === "goal";
+      if (!inShootout && minutes != null && minutes >= 2 && minutes <= 5 && otherSide && at != null) {
+        // Against the side already on a power play at the same moment: coincidental, nobody's.
+        pp = pp && pp.team === team ? null : { team: otherSide, until: at + minutes * 60, period, minor: minutes === 2 };
+      } else if (!inShootout && shooting && team && (strength === "power-play" || strength === "short-handed" || strength === "even-strength")) {
+        const on = strength === "power-play" ? team : strength === "short-handed" ? otherSide : null;
+        const was = pp as { team: string; until: number; minor: boolean } | null;
+        pp = on ? { team: on, until: was && was.team === on ? was.until : (at ?? 0) + 120, period, minor: was?.minor ?? true } : null;
+      }
+      const scoredOnIt = t === "goal" && !!pp && pp.team === team && pp.minor;
+      const spot: Spot = { sport: "hockey", ...(inShootout ? {} : { powerPlay: scoredOnIt ? null : (pp?.team ?? null) }), shot: !inShootout && (t === "shot-on-goal" || t === "goal") ? shotAt(p, t === "goal") : null };
+      if (scoredOnIt) pp = null;
       out.push({
         id: idOf(p.id) || `${i}`,
         at: str(p.wallclock),

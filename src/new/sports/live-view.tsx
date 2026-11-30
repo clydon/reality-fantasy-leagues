@@ -186,15 +186,32 @@ function screenClock(league: string, plays: Play[], last: Play, at: number): str
   const s = clockAtMoment(plays, at);
   if (s == null) return null;
   const { short } = periodOf(league, last.period, false, null);
-  return `${short} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return `${short} ${mmss(elapsedClock(league) ? tvSeconds(last.period, s) : s)}`;
 }
 
-/** Where a play happened, as a scorebug says it: "Q2 4:52", "Top 3rd". */
+/** Where a play happened, as a scorebug says it: "Q2 4:52", "Top 3rd", hockey's time left ("P3 15:33"). */
 function whenOf(league: string, p: Play): string {
   if (p.half) return `${p.half === "top" ? "Top" : "Bot"} ${p.period}`;
   const { short } = periodOf(league, p.period, false, null);
-  return [short, p.clock].filter(Boolean).join(" ");
+  const secs = clockSecs(p.clock);
+  const shown = secs != null && elapsedClock(league) ? mmss(tvSeconds(p.period, secs)) : p.clock;
+  return [short, shown].filter(Boolean).join(" ");
 }
+
+/** "12:22" (or a last minute's "41.3") as seconds, else null. */
+const clockSecs = (c: string | null | undefined): number | null => {
+  const m = /^(\d+):(\d{1,2})/.exec(c ?? "");
+  if (m) return Number(m[1]) * 60 + Number(m[2]);
+  const x = /^(\d{1,2})(?:\.\d+)?$/.exec(c ?? "");
+  return x ? Number(x[1]) : null;
+};
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.max(0, Math.round(s)) % 60).padStart(2, "0")}`;
+/** Hockey: ESPN's play clock is the time gone in the period; TV shows the time left (the user's screen: 2026-11-29). */
+const elapsedClock = (league: string) => league.startsWith("hockey/");
+/** A period's length in seconds: 20 minutes, a regular season's overtime 5 (a clock past 5:00 there is a playoff's 20). */
+const periodSeconds = (period: number, elapsed: number) => (period <= 3 || elapsed > 300 ? 1200 : 300);
+/** Hockey's time gone in a period as TV shows it: the time left. */
+const tvSeconds = (period: number, elapsed: number) => Math.max(0, periodSeconds(period, elapsed) - elapsed);
 
 /** Someone's own clock on a game, kept on this phone for the game (a convenience: the start sheet asks again without it). */
 const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
@@ -308,11 +325,21 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const atEnd = (game.final || game.status === "post") && !!clock && left <= 0;
   const behindMs = clock ? (behind(clock, now) ?? 0) : 0;
   const sit = clock?.mode === "live" ? game.situation : null;
+  // Live, the score is ESPN's scoreboard's (it's a play or so ahead of its list of plays); on your own clock, the plays' up to you.
+  const score = sit?.status === "in" ? { ...st.score, ...sit.scores } : st.score;
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
-  const here = !last ? null : clock?.mode === "synced" && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : whenOf(league, last);
+  const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
+  // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
+  const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
+  // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
+  const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${sit.clock}` : null;
+  const here = !last ? liveClock : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
+  // Nothing said until ESPN's first answer is in (a game on would read "Starts soon" for a moment).
   const where = !clock
     ? "Your clock"
-    : atEnd
+    : game.asOf == null
+      ? ""
+      : atEnd
       ? "Final"
       : !started
         ? game.startsAt
@@ -383,13 +410,15 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
-        <div className="flex min-w-0 items-center gap-1.5" aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${st.score[sides[0].id] ?? 0}, ${sides[1].short} ${st.score[sides[1].id] ?? 0}` : name}>
+        <div className="flex min-w-0 items-center gap-1.5" aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
           {sides.map((s, i) => {
-            const mine = st.score[s.id] ?? 0;
-            const theirs = st.score[sides[1 - i]?.id ?? ""] ?? 0;
+            const mine = score[s.id] ?? 0;
+            const theirs = score[sides[1 - i]?.id ?? ""] ?? 0;
+            // Three digits (basketball's) set a size smaller, so they never run into the marks.
+            const wide = Math.max(mine, theirs) >= 100;
             const mark = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
             const num = (
-              <b data-sport-score={s.abbr ?? s.id} className={`type-num w-8 text-center text-[30px] leading-none tabular-nums ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
+              <b data-sport-score={s.abbr ?? s.id} className={`type-num text-center leading-none tabular-nums ${wide ? "min-w-10 text-[25px]" : "w-8 text-[30px]"} ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
                 {scoresOpen ? mine : "–"}
               </b>
             );
@@ -430,7 +459,8 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
         {Array.from({ length: reg - 1 }, (_, i) => (
           <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
         ))}
-        {scores.map(({ play, by }) => (
+        {/* A pin a score, where scores are few (not basketball's, a basket a minute). */}
+        {sportId !== "basketball" && scores.map(({ play, by }) => (
           <span
             key={play.id}
             data-pin={side(by)?.abbr ?? ""}
@@ -643,7 +673,10 @@ function SyncSheet(p: {
   const halves: { inning: number; half: "top" | "bottom" }[] = [];
   for (const x of plays) if (x.half && !halves.some((h) => h.inning === x.period && h.half === x.half)) halves.push({ inning: x.period, half: x.half });
   const set = () => {
-    const at = momentAtClock(p.game.plays, shownPeriod, text.trim(), countsDown(p.game.plays, shownPeriod));
+    // Hockey: what's typed is TV's time left; ESPN's plays count the time gone.
+    const typed = clockSecs(text.trim());
+    const asPlays = elapsedClock(p.league) && typed != null ? mmss(periodSeconds(shownPeriod, Math.max(0, ...plays.filter((x) => x.period === shownPeriod).map((x) => clockSecs(x.clock) ?? 0))) - typed) : text.trim();
+    const at = momentAtClock(p.game.plays, shownPeriod, asPlays, countsDown(p.game.plays, shownPeriod));
     if (at == null) return setWhy("That part of the game hasn't been played yet. Check the clock on your screen.");
     setWhy(null);
     p.onAt(at);

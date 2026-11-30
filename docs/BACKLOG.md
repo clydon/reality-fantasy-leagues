@@ -529,9 +529,9 @@ desk's button. Then a sport's season. Done when a newly set-up season has a libr
 ### Sports
 
 **293. The live view split's leftovers (sports-polish, 2026-11-29; .impeccable/mocks/live-split, live-view.tsx, live-strip.tsx).**
-(a) The NBA court and the NHL rink are checked headless only (tests/sports-spot.test.js): the live check's replayed worlds are
-the NFL's and MLB's, and the recorded games keep no shot coordinates (record-espn.js keeps them from now on). Look at both at
-390 on a real game, or extend sport-live-fixture.js to a basketball and a hockey world. (b) A couch message waits for your
+(a) The NBA court and the NHL rink were watched on real games at 390 (2026-11-29, `scripts/dev-test/watch-live.js`: four NFL,
+five NBA and an NHL game, live and behind) and fixed from it (hockey's time left, power plays, a three-digit score, same-coloured
+sides); the replayed check worlds are still the NFL's and MLB's only (extend sport-live-fixture.js for a gated check). (b) A couch message waits for your
 moment by when it was posted: one said by someone behind live reaches friends later than it could (a column for the poster's
 moment would place it exactly). (c) Not built, as the data can't say it safely: the NBA's bonus (which fouls count) and a power
 play's time left. (d) The split is fixed 60/40 (the user's open pick: 60/40 or 50/50, fixed or draggable). [S · sports]

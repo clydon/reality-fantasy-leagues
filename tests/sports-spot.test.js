@@ -101,3 +101,15 @@ test("football with ESPN's ends (live): a turnover's end is the next snap, a new
   const i = all.findIndex((p, k) => k > 0 && /^Timeout/i.test(p.text));
   assert.deepEqual(all[i].spot, all[i - 1].spot);
 });
+
+test("hockey: a minor gives the other side a power play from its moment, ending with its two minutes or a power-play goal", () => {
+  const list = plays("hockey/nhl", NHL);
+  const teams = Object.keys(list[list.length - 1].score);
+  const pen = list.find((p) => p.kind === "penalty" && p.team && !/coincidental|misconduct/i.test(p.text));
+  assert.ok(pen, "a penalty in the recording");
+  const other = teams.find((t) => t !== pen.team);
+  assert.equal(pen.spot.powerPlay, other, `${pen.text}: ${other}'s power play`);
+  const secs = (c) => Number(c.split(":")[0]) * 60 + Number(c.split(":")[1]);
+  const later = list.find((p) => p.period === pen.period && p.clock && secs(p.clock) >= secs(pen.clock) + 125);
+  if (later) assert.notEqual(later.spot.powerPlay, other, "over after its two minutes");
+});

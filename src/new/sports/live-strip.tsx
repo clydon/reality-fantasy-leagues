@@ -14,6 +14,17 @@ export type Side = { id: string; name: string; short: string; abbr: string | nul
 type Person = { name: string; team: string };
 
 const hex = (s: Side | null | undefined) => (s?.color ? `#${s.color}` : "var(--foreground)");
+const rgb = (c: string | null | undefined) => (c && /^[0-9a-f]{6}$/i.test(c) ? [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16)) : null);
+/** Each side's colour for marks on the dark court and rink: a near-black lightened, and the home side's white when the two are
+ *  too alike to tell apart (Suns and Jazz, both purple: the user's game, 2026-11-29). */
+function markColours(away: Side, home: Side): [string, string] {
+  const [a, h] = [rgb(away.color), rgb(home.color)];
+  // A dark colour halfway to white, keeping its hue (the Suns' deep purple a light purple), so it shows on the dark wood and ice.
+  const lit = (c: number[] | null, side: Side) =>
+    !c ? "var(--foreground)" : 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 35 ? `rgb(${c.map((x) => Math.round((x + 255 * 1.2) / 2.2)).join(",")})` : hex(side);
+  const close = a && h && Math.hypot(a[0] - h[0], a[1] - h[1], a[2] - h[2]) < 90;
+  return [lit(a, away), close ? "#f4f2f8" : lit(h, home)];
+}
 const lastName = (n: string | undefined) => (n ? (n.trim().split(/\s+/).slice(-1)[0] ?? n) : "");
 const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n] ?? "th"}`;
 
@@ -210,6 +221,7 @@ function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: str
   const has = sides.find((s) => s.id === ball) ?? null;
   const run = runOf(plays, sides);
   const shots = recentShots(plays, 8);
+  const [awayInk, homeInk] = markColours(away, home);
   // Each side's shots at the basket under its mark: the away side's at the left, the home side's at the right (ESPN's y is feet
   // out from the baseline, x across the court's 50).
   const place = (team: string, s: ShotAt) => {
@@ -250,7 +262,7 @@ function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: str
         {has && <span aria-hidden className={`absolute top-[15px] text-[12px] leading-none text-white ${has.id === home.id ? "left-[54%]" : "right-[54%]"}`}>{has.id === home.id ? "▶" : "◀"}</span>}
         {shots.map(({ team, shot, id }) => {
           const at = place(team, shot);
-          return <ShotDot key={id} id={id} left={at.left} top={at.top} made={shot.made} color={hex(team === away.id ? away : home)} />;
+          return <ShotDot key={id} id={id} left={at.left} top={at.top} made={shot.made} color={team === away.id ? awayInk : homeInk} />;
         })}
       </div>
     </section>
@@ -277,6 +289,7 @@ function Rink({ sides, plays, lines, people }: { sides: Side[]; plays: Play[]; l
     if (team) sog[team] = (sog[team] ?? 0) + (s.SOG ?? 0);
   }
   const shots = recentShots(plays, 8);
+  const [awayInk, homeInk] = markColours(away, home);
   // Each side's shots at the net beside its mark (ESPN's x runs the rink's length, ends swapping each period).
   const place = (team: string, s: ShotAt) => ({ left: 50 + (team === home.id ? 1 : -1) * (Math.min(100, Math.abs(s.x)) / 100) * 47, top: Math.min(90, Math.max(10, ((s.y + 42.5) / 85) * 100)) });
   return (
@@ -307,7 +320,7 @@ function Rink({ sides, plays, lines, people }: { sides: Side[]; plays: Play[]; l
         <span aria-hidden className="absolute left-1/2 top-[14px] size-[18px] -translate-x-1/2 rounded-full border-[1.5px] border-[#2f5fb3]/80" />
         {shots.map(({ team, shot, id }) => {
           const at = place(team, shot);
-          return <ShotDot key={id} id={id} left={at.left} top={at.top} made={shot.made} color={hex(team === away.id ? away : home)} />;
+          return <ShotDot key={id} id={id} left={at.left} top={at.top} made={shot.made} color={team === away.id ? awayInk : homeInk} />;
         })}
       </div>
     </section>
