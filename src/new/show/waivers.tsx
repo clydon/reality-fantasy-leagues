@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronRight, CircleHelp, Play, Plus, RefreshCw, Zap } from "lucide-react";
 import { airTime, calm, ticks } from "../clock";
-import { useSeasonStats, useSeasonWaivers, waivers as write, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
+import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
 import { gameColour, gameInk, ordinal } from "../games";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -461,6 +461,13 @@ function barsAside(through: number, any: boolean): string {
 }
 
 /** A person on the page: their face and name open their sheet; their line; their weeks; one action at the right. */
+/** A stat as the stats table names it, with the part of the show it's under ("Won · Immunity challenge"); its full name else. */
+function statName(d: SeasonStats | undefined, key: string, name: string): string {
+  const short = d?.table.names?.[key]?.short;
+  const chip = d?.table.chips.find((c) => c.cols.some((x) => x.id === key))?.label;
+  return short && chip ? `${short} · ${chip}` : name;
+}
+
 function PersonRow({ f, line, bars, action, onOpen }: { f: WaiverFace; line: ReactNode; bars: ReactNode; action?: ReactNode; onOpen: () => void }) {
   return (
     <div data-wv-row={f.name} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2 first:border-t-0">
@@ -984,7 +991,8 @@ function PickSheet({
           />
         )}
         <div className="mb-2.5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-2">
-          <Select label="Ranked by" value={stat} options={(d?.stats ?? [{ key: "points", name: "Points", unit: "" }]).map((s) => [s.key, s.name])} onChange={setStat} main />
+          {/* Each stat as the stats table names it (docs/PLAN-player-stats.md R3: one stat, one name): its short name and its part. */}
+          <Select label="Ranked by" value={stat} options={(d?.stats ?? [{ key: "points", name: "Points", unit: "" }]).map((s) => [s.key, statName(d, s.key, s.name)])} onChange={setStat} main />
           <Select label="Show" value={group} options={[["all", "Everyone free"], ...groups.map((g) => [g, g] as [string, string])]} onChange={setGroup} />
         </div>
         {rows.length ? (

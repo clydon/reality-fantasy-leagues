@@ -1163,7 +1163,7 @@ Kept here so their numbers still lead somewhere.
 - **114.** Sports data beyond ESPN (formerly 9 in the old design section): PLAN-sports-data.md step 5, when a gap shows.
 - **32.** Watch-along sync by microphone: an idea that waits on A15 (179).
 - **312.** Picking by the numbers, what's left (2026-11-30, branch `player-stats`; [PLAN-player-stats.md](PLAN-player-stats.md),
-  "Built so far", its Left line): a group question's table, the draft room's numbers, the StatPicker and waivers on the shared table.
+  "Built so far", its Left line): a group question's table and the draft room's numbers.
   Noticed: check-questions-who.js is stale on master too (its browser door, the Games tab's sheet row, moved with the launcher;
   five after-the-lock steps fail), for 307's session.
 - **313.** Closed 2026-11-30: the Players tab stays season only (the user took the recommendation; decisions.md).

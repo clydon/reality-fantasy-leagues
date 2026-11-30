@@ -244,9 +244,13 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
   players' seasons. stats-make-pick, stats-leaders (now through the Players tab), stats-pool, stats-cast-wall and make-main run as
   expected; the one left "not as expected" is a live game's box score (the plan's Later). They found one bug, fixed: Your pick listed
   other teams' players.
+- **The "Most X" picker and waivers.** answer-controls.tsx StatPicker now uses the shared parts (Pick on the stat a game, whoever has
+  none folded as Everyone else; Stats the shared table; the name opens their season, replacing its "X's season" door); its numbers
+  stay pickStats's. story-props-table.js follows (seen on the recorded NFL season). Waivers' Ranked by names each stat as the table
+  does ("Won · Immunity challenge"; type-checked, not seen: the test couch's picker wasn't reachable from a script).
+- **Noticed:** check-questions.js waits for `.nd-dock` (the old design): stale like check-questions-who.js (BACKLOG 307's session).
 - **Left:** BACKLOG 312: a group question's table (rows of groups, the mock's t-group: a tribe's record needs its history through
-  swaps), the draft room's numbers (mid-season drafts; before Episode 1 there are none), the "Most X" StatPicker and waivers' Ranked by
-  moved onto the shared table (both work today, with their own tables). The Cast tab's castaway sheet already leads with each
+  swaps), the draft room's numbers (mid-season drafts; before Episode 1 there are none). The Cast tab's castaway sheet already leads with each
   episode, so it stays. 315: more sports' leaders.
 
 ## Decided (the user, 2026-11-30: "ill take all your recs")
