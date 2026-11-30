@@ -5,7 +5,9 @@ import { ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import type { Play } from "@/lib/sports/sport";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useLeagueRoom, useMySportsGames, useRedditBest, useSeasonsGames, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useLeagueRoom, useMySportsGames, useRedditBest, useSeasonsGames, type RoomLine } from "../data";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { MoreAction, PlayPlate, TeamMark } from "./parts";
@@ -314,6 +316,19 @@ function useRecapGames(league: string, event: string) {
   return reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
 }
 
+/** The couch's games on this game that you're not in (BACKLOG 306 slice 2): a season the game is in, inside the game's span. */
+function useCouchOthers(league: string, event: string, couchId: string | null) {
+  const games = useCouchGames(couchId, !!couchId).data?.games ?? [];
+  const seasons = useGameSeasons(league, event).data?.seasons ?? [];
+  return games.filter((c) => {
+    if (!c.seasonId || c.you?.playing) return false;
+    const at = seasons.find((x) => x.seasonId === c.seasonId);
+    if (!at) return false;
+    const from = c.span?.from ?? c.start ?? 1;
+    return at.episode >= from && at.episode <= (c.span?.to ?? Infinity);
+  });
+}
+
 export function Recap(p: {
   league: string;
   event: string;
@@ -333,6 +348,8 @@ export function Recap(p: {
   const parts = partsOf(p.league, plays);
   const best = useRedditBest(p.league, p.sides.map((s) => s.abbr ?? "").filter(Boolean), p.sides.map((s) => s.short), p.startsAt, parts, parts.length > 0).data?.best ?? [];
   const games = useRecapGames(p.league, p.event);
+  const others = useCouchOthers(p.league, p.event, p.couchId);
+  const nav = useNav();
   const [only, setOnly] = useState<"all" | "couch" | "reddit" | "scores">("all");
   const [openId, setOpenId] = useState<string | null>(null);
   if (!a || !b) return null;
@@ -344,7 +361,7 @@ export function Recap(p: {
   const lastAt = Math.max(...plays.map((q) => playMoment(q) ?? -Infinity));
   const items: Item[] = [
     ...scores.map(({ play, by }) => ({ id: `s:${play.id}`, at: playMoment(play) ?? 0, kind: "score" as const, play, by })),
-    ...(room?.messages ?? []).filter((m) => m.event === p.event && m.text).map((m) => ({ id: `c:${m.id}`, at: Date.parse(m.at), kind: "couch" as const, line: m })),
+    ...(room?.messages ?? []).filter((m) => m.event === p.event && m.text).map((m) => ({ id: `c:${m.id}`, at: m.moment ?? Date.parse(m.at), kind: "couch" as const, line: m })),
     ...best.map((c) => ({ id: `r:${c.id}`, at: c.at, kind: "reddit" as const, c })),
   ]
     .filter((it) => only === "all" || (only === "couch" && it.kind === "couch") || (only === "reddit" && it.kind === "reddit") || (only === "scores" && it.kind === "score"))
@@ -372,9 +389,9 @@ export function Recap(p: {
           Final · {scores.length} {scores.length === 1 ? "score" : "scores"}
         </p>
       </div>
-      {games.length > 0 && (
+      {games.length + others.length > 0 && (
         <div data-recap-games className="mx-4 mt-4">
-          <h3 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Your games on it</h3>
+          <h3 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map((g) => {
             const top = g.table.find((r) => r.place === 1) ?? null;
             const won = !!g.you && g.you.place === 1;
@@ -391,6 +408,28 @@ export function Recap(p: {
               </div>
             );
           })}
+          {others.map((c) => (
+            <button
+              key={c.leagueId}
+              type="button"
+              data-recap-other={c.leagueId}
+              onClick={() => c.seasonId && nav.push(paths.gamePage(c.seasonId, c.leagueId))}
+              className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left"
+            >
+              <span className="flex flex-none -space-x-1.5">
+                {c.faces.slice(0, 3).map((f) => (
+                  <Avatar key={f.userId} id={f.userId} name={f.name} size={24} />
+                ))}
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[15.5px]">{c.runners[0] ? `${c.runners[0]}'s ${(c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "")}` : c.name}</b>
+                <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                  {c.players} {c.players === 1 ? "player" : "players"} · you weren&rsquo;t in it
+                </small>
+              </span>
+              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+            </button>
+          ))}
         </div>
       )}
       <div role="radiogroup" aria-label="Show" className="mx-4 mt-4 flex gap-1.5">

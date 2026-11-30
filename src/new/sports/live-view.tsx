@@ -340,7 +340,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
     const remember = (hiding = false) => {
       if (!hiding && document.visibilityState !== "visible") return;
       const v = leftOf(league, game, clock, Date.now());
-      writeLeft(event, v ? { ...v, wall: Date.now() } : null);
+      writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding });
     };
     const onVis = () => {
       if (document.visibilityState === "hidden") return remember(true);
@@ -376,7 +376,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
     if (!endedOnClock) return;
     showScore(event, league);
     if (recording) void setRecording(event, league, false);
-    writeLeft(event, null);
+    writeLeft(event, null, { league });
   }, [endedOnClock, event, league, recording, setRecording]);
   // What's waiting in it, counted on Watch from (never shown).
   const room = useLeagueRoom(league, couch?.id ?? null).data;
@@ -1369,7 +1369,8 @@ function LiveChat(p: {
   for (const m of room?.messages ?? []) {
     if (m.event !== p.event) continue;
     const mine = !!me && m.userId === me;
-    const at = saidAtMoment.get(m.id) ?? Date.parse(m.at);
+    // Where it was said in the game: its author's moment when they were behind live (kept with it), else when it was sent.
+    const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
     // Someone else's waits for your moment (said when they were there or later); yours are always yours.
     if (!mine && !p.live && at > p.moment) continue;
     items.push({ kind: "couch", id: m.id, at, name: m.name, userId: m.userId, text: m.text, mine, fresh: Date.parse(m.at) > openedAt });
@@ -1403,7 +1404,7 @@ function LiveChat(p: {
     if (!t || busy || !p.couchId) return;
     setBusy(true);
     try {
-      const line = await act.post(t, undefined, { event: p.event, eventAt: p.eventAt, eventName: p.name });
+      const line = await act.post(t, undefined, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment: !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null });
       if (!p.live && Number.isFinite(p.moment)) saidAtMoment.set(line.id, p.moment);
       setDraft("");
       setAtBottom(true);

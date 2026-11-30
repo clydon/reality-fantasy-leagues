@@ -87,6 +87,14 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 8 (2026-11-30: watch along, slice 2)
+
+`walkthrough.js --world=late` with slice 2's walks, 41 steps: 39 as expected (the one not, round 7's judged live score on This
+week). `another-device`: Riley watched from kickoff on her phone; on a fresh browser This week says You're at Q1 15:00.
+`recap-others`: Jordan's recap lists Alex's Pick'em, which he wasn't in, and Sam's line said behind live sits at Q2 13:28 in the
+recap and the chat. Found on the way: a place left on another device is newer than a stale one a scenario plants on the phone, so
+`leaveAt` now keeps it with the account too (as the live view does).
+
 ## Round 7 (2026-11-30: watch along, late or after, as built)
 
 Round 6's walks again on BACKLOG 306's first slice (`walkthrough.js --world=late`, now with `welcome-back`), 35 steps: 32 as

@@ -1,11 +1,12 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 // Where you left a game's watch along (BACKLOG 306, docs/design-round/watch-along-late-journey.md): written by the live view as you
 // leave it (the page hidden or closed, and every 15 s while it's up), read by its Welcome back (back 15 minutes or more later with the
 // clock running) and by every card and sheet, which say "You're at Q2 0:00" instead of the score while you're behind on your own
-// clock. This phone's, kept 3 days (your place with your account is the next step: BACKLOG 306's backend).
+// clock. Kept on this phone 3 days, and with your account (slice 2: /api/sports/places, sports/places.ts): sent when what it says
+// changes and as the page hides; your account's places come in as the app opens, so a tablet knows where your phone left off.
 
 export type Left = {
   /** When you left (or were last seen with it up), wall time. */
@@ -50,8 +51,30 @@ function all(): Record<string, Left> {
 /** Where you left this game, if it's kept. */
 export const readLeft = (event: string): Left | null => all()[event] ?? null;
 
-/** Keep (or with null, forget) where you left a game. Screens hear of it only when what they'd say changes (not each 15 s). */
-export function writeLeft(event: string, v: Left | null) {
+/** Your clock on a game, as the live view keeps it (live-view.tsx clockKey: the same key). */
+const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
+
+/** Send a place to your account (fire and forget: kept on this phone either way). */
+function send(event: string, league: string, v: Left | null) {
+  let clock: unknown = null;
+  try {
+    clock = JSON.parse(localStorage.getItem(clockKey(league, event)) ?? "null");
+  } catch {
+    /* storage off */
+  }
+  void fetch("/api/sports/places", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ game: event, league, place: v, clock }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/**
+ * Keep (or with null, forget) where you left a game. Screens hear of it only when what they'd say changes (not each 15 s). With
+ * `league`, your account hears of it too: when what it says changes, and always with `flush` (the page hiding).
+ */
+export function writeLeft(event: string, v: Left | null, sync?: { league: string; flush?: boolean }) {
   const was = all()[event] ?? null;
   try {
     if (v) localStorage.setItem(PREFIX + event, JSON.stringify(v));
@@ -60,6 +83,7 @@ export function writeLeft(event: string, v: Left | null) {
     /* storage off */
   }
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
+  if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v);
   if (said(was) === said(v)) {
     // Only the time moved: the same snapshot, updated in place (no screen redraws for it).
     if (v) all()[event] = v;
@@ -80,4 +104,37 @@ const subscribe = (l: () => void) => {
 /** Every place kept on this phone, by game. */
 export function useLeftPlaces(): Record<string, Left> {
   return useSyncExternalStore(subscribe, all, () => EMPTY);
+}
+
+let synced = false;
+/**
+ * Your account's places, into this phone's (once a visit): a place newer than this phone's comes in with its clock, so the cards, the
+ * sheet and the live view know it (another device's "You're at the half"). Signed out, nothing.
+ */
+export function usePlacesSync() {
+  useEffect(() => {
+    if (synced) return;
+    synced = true;
+    void fetch("/api/sports/places")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { places?: { game: string; league: string; place: Left; clock: unknown }[] } | null) => {
+        let changed = false;
+        for (const p of d?.places ?? []) {
+          const mine = all()[p.game];
+          if (mine && mine.wall >= p.place.wall) continue;
+          try {
+            localStorage.setItem(PREFIX + p.game, JSON.stringify(p.place));
+            if (p.clock) localStorage.setItem(clockKey(p.league, p.game), JSON.stringify(p.clock));
+          } catch {
+            /* storage off */
+          }
+          changed = true;
+        }
+        if (changed) {
+          cache = null;
+          listeners.forEach((l) => l());
+        }
+      })
+      .catch(() => {});
+  }, []);
 }

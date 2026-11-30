@@ -680,8 +680,12 @@ async function lateWorld(pool) {
     const outOfLive = (x) => !/page=live/.test(x.path);
     const tapAlong = (p) => p.locator("[data-game-live] button").first().click({ timeout: 8000 });
     // Where someone left a game, as the live view keeps it (place.ts) with its clock (live-view.tsx clockKey).
-    const leaveAt = (b, w, clock, left) =>
-      b.page.context().addInitScript(([k1, v1, k2, v2]) => (localStorage.setItem(k1, v1), localStorage.setItem(k2, v2)), [`gys-sport-clock:${w.league}:${w.event}`, JSON.stringify(clock), `gys-sport-left:${w.event}`, JSON.stringify(left)]);
+    // On the phone and with the account (slice 2), as the live view leaves it.
+    const leaveAt = async (b, w, clock, left, who) => {
+      const api = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
+      await api.call("POST", "/api/sports/places", { game: w.event, league: w.league, place: left, clock });
+      await b.page.context().addInitScript(([k1, v1, k2, v2]) => (localStorage.setItem(k1, v1), localStorage.setItem(k2, v2)), [`gys-sport-clock:${w.league}:${w.event}`, JSON.stringify(clock), `gys-sport-left:${w.event}`, JSON.stringify(left)]);
+    };
     r = await as("riley", w);
     await scenario("late-behind", "The game's on; my stream started 40 minutes late", "Joanna wants to watch along from where her stream is, and not see the score first.", r, [
       { you: "Open the app (the hub)", expect: "Nothing gives the score away; the game's there to watch along", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000 },
@@ -697,7 +701,7 @@ async function lateWorld(pool) {
     r = null;
     // Riley was live, stepped out at Q2 3:00 and came back 34 minutes later (round 2: Welcome back).
     r = await as("riley", w);
-    await leaveAt(r, w, { mode: "live" }, { wall: Date.now() - 34 * 60_000, moment: w.first + 50 * 60_000, words: "Q2 3:00", mode: "live", running: true });
+    await leaveAt(r, w, { mode: "live" }, { wall: Date.now() - 34 * 60_000, moment: w.first + 50 * 60_000, words: "Q2 3:00", mode: "live", running: true }, "riley");
     await scenario("welcome-back", "I stepped out for 34 minutes while watching live", "Back in the watch along: start where I left off, not forced live.", r, [
       { you: "Open This week, the game's sheet", expect: "The sheet", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 2000, check: dialogOpen },
       { you: "Tap Watch along", expect: "Welcome back: back where I left off, or carry on; nothing new shown", do: tapAlong, wait: 3500, check: async (x, bf, p) => /welcome back/i.test(await sheetText(p)) && (await held(p)) },
@@ -735,6 +739,29 @@ async function lateWorld(pool) {
     await s.close().catch(() => {});
     s = null;
 
+    // Slice 2 (BACKLOG 306): Riley's place came with her account. A fresh browser (her tablet), and This week knows where she is.
+    s = await as("sam", w);
+    await scenario("another-device", "On my tablet after watching from kickoff on my phone", "Where I am comes with my account, not just the phone.", s, [
+      { you: "Open the league's This week (a fresh browser)", expect: "The game says where I am, not its final", do: openWeek(w), wait: 4000, check: async (x, bf, p) => (await card(p, w).locator('[data-card-held="place"]').count()) > 0 },
+    ]);
+    await s.close().catch(() => {});
+    s = null;
+    // A line said behind live keeps its game moment (slice 2): sam, at Q2 on her own clock, says it now.
+    {
+      const sam = await signIn({ user: fixture.username("sam"), pass: fixture.PASSWORD, headers: w.headers });
+      await sam.call("POST", `/api/sports/league/chat?league=${encodeURIComponent(w.league)}&couch=${w.couchId}`, { text: "Said behind: what a catch", event: w.event, eventName: `${w.away.short} at ${w.home.short}`, moment: w.first + 45 * 60_000 });
+    }
+    s = await as("jordan", w);
+    await scenario("recap-others", "The recap, for someone not in the couch's game", "Jordan wasn't in Alex's Pick'em: the recap still shows it, and Sam's line said behind live sits where she said it.", s, [
+      { you: "Open This week, the game's sheet, Watch along", expect: "Watch from", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p), await p.waitForTimeout(1500), await tapAlong(p)), wait: 3500, check: async (x, bf, p) => (await p.locator("[data-watch-from]").count()) > 0 },
+      { you: "Skip to the end, Show it", expect: "The recap", do: async (p) => (await p.locator('[data-watch-other="end"]').click({ timeout: 8000 }), await p.locator("[data-watch-show]").click({ timeout: 8000 })), wait: 4000, check: async (x, bf, p) => (await p.locator("[data-recap]").count()) > 0 },
+      { you: "Look at the couch's games", expect: "Alex's Pick'em, which I wasn't in, to open", do: async () => {}, wait: 300, check: async (x, bf, p) => (await p.locator("[data-recap-other]").count()) > 0 },
+      { you: "Find Sam's line, said behind live", expect: "Stamped in the 2nd quarter, where she said it (not after the final)", do: (p) => p.locator('[data-recap-item="couch"]', { hasText: "Said behind" }).scrollIntoViewIfNeeded({ timeout: 8000 }), wait: 600, check: async (x, bf, p) => /^Q\d/.test(((await p.locator('[data-recap-item="couch"]', { hasText: "Said behind" }).locator("span").first().textContent()) ?? "").trim()) },
+      { you: "Phone Back", expect: "Out of the live view", do: phoneBack, wait: 2000, check: outOfLive },
+    ]);
+    await s.close().catch(() => {});
+    s = null;
+
     a = await as("alex", w);
     await scenario("after-summary", "It ended an hour ago; what happened in the watch along?", "Andrew drove by: the couch's chat, Reddit's best, how the couch's games went, with their times.", a, [
       { you: "Open This week, the game's sheet", expect: "The sheet, held: Watch along", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 2000, check: async (x, bf, p) => /watch along/i.test(await sheetText(p)) },
@@ -754,7 +781,7 @@ async function lateWorld(pool) {
     // Riley (Conor tinkering) watched along on her own clock, left at the half; she's back after it ended. Her clock, kept on her
     // phone, is paused at the half (a recorded moment 95 minutes in), and the live view kept where she was (place.ts).
     r = await as("riley", w);
-    await leaveAt(r, w, { mode: "synced", at: w.first + 95 * 60_000, wall: Date.now() - 120 * 60_000, running: false }, { wall: Date.now() - 120 * 60_000, moment: w.first + 95 * 60_000, words: "the half", mode: "synced", running: false });
+    await leaveAt(r, w, { mode: "synced", at: w.first + 95 * 60_000, wall: Date.now() - 120 * 60_000, running: false }, { wall: Date.now() - 120 * 60_000, moment: w.first + 95 * 60_000, words: "the half", mode: "synced", running: false }, "riley");
     await scenario("after-come-back", "I left at the half; it's over now and I'm back", "Conor watched the first half along, paused at the half, and comes back to finish it.", r, [
       { you: "Open the league's This week", expect: "The game, not its final: I'm at the half", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await card(p, w).locator('[data-card-held="place"]').count()) > 0 },
       { you: "Tap the card's top line", expect: "Its sheet: Back to where you were (the half)", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /back to where you are/i.test(await sheetText(p)) },

@@ -259,9 +259,8 @@ Newest first. The plan or archive section named holds the detail.
 4. **C8, the 2-on-1 head to head**, on a fresh branch from master (its seven answers are in decisions.md, 2026-11-19; who plays
    alone first is drawn at random), then the rest of the redo plan's E3.
 5. **Make a game and Watch along (2026-11-30):** [PLAN-make-a-game.md](PLAN-make-a-game.md) steps 1 to 4 live (e8f6e5bc); step 5,
-   calls in the chat, next. BACKLOG 306 (Watch along late or after): slice 1 built
-   ([the journey](design-round/watch-along-late-journey.md), story claude.ai artifact 7QStx27qahcg2qR9BEF5TY); slice 2, the backend
-   (your place with your account, a couch line's game time), next.
+   calls in the chat, next. BACKLOG 306 (Watch along late or after): built, slices 1
+   and 2 ([the journey](design-round/watch-along-late-journey.md), story claude.ai artifact 7QStx27qahcg2qR9BEF5TY).
 6. **Sports, a lane of its own:** [PLAN-sports-ready.md](PLAN-sports-ready.md): Phases 0 and 1 and Phase 2 (2.1 to 2.8) are live (above); 2.7 and 2.8 too
    (2026-11-21); next is 4.1, then Phase 3. 1.1's part 4, the live screens, is the design round's page 2 and needs a small live
    read (polling the whole games read would be ~100 MB a phone an NFL game). Its words pass (4.0) can go in any free session.

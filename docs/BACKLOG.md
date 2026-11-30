@@ -105,7 +105,7 @@ passes its end. [M · sports]
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
 gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
 
-**306. Watch along, coming in late or after: slice 1 built 2026-11-30; slice 2 (backend) next** (the journey:
+**306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
 docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
 Round 2 (the user's review): a held game's card, its eye and the hub's tile open one sheet; Watch along opens on **Watch from**, the
 game clock up front set to kickoff (or where you stopped), one button, Go live or **Skip to the end** under it (asking once in
@@ -114,9 +114,10 @@ seen held on the way in; your place kept with your account; at the end, the **Re
 couch's lines and Reddit's best, your stretch, each line a way back in). Slice 1 (on the phone): the held rule (scores.tsx
 useGameScore: unseen, place), the card's eye and the hub's tile opening the sheet (the ask sheet retired), the sheet's Watch along on
 every game begun, the live view's Watch from, Welcome back and the recap (src/new/sports/watch-from.tsx, place.ts), the recap's
-Reddit (reddit.ts bestComments, `/api/reddit/game?best=`). Walked: WALKTHROUGH.md round 7. Slice 2: your place on your account
-(sports_recordings gains the clock, migration), a couch line keeps the game time it was said at (chat_messages gains the sender's
-moment, migration), the recap's couch games you're not in. [L · sports]
+Reddit (reddit.ts bestComments, `/api/reddit/game?best=`). Walked: WALKTHROUGH.md round 7. Slice 2 (migration 0465): your place with
+your account (`sports_places`, `/api/sports/places`, place.ts usePlacesSync: a tablet knows where the phone left off); a couch line
+keeps the game moment it was said at (`chat_messages.sports_moment`, sent from the live chat behind live; the chat and the recap
+place it there); the recap lists the couch's games on it you weren't in. Walked: WALKTHROUGH.md round 8. [L · sports]
 
 **307. Stale checks (noticed in 306's run).** check-sports-couch.js looks for Settings' `[data-setting="hide-sports-scores"]` (gone
 with the settings redesign) and fails on a `/api/me/league-art` 400 from its world. [S · checks]

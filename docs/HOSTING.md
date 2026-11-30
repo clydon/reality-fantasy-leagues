@@ -881,6 +881,14 @@ never handles it: the user does the reset and the pasting.
   Each episode's answer is a new `episode_research` row (source `catchup`, ~20-50 KB). Nothing polls; the desk reads its line on
   load.
 
+- **2026-11-30 (migration 0465): watch along, late or after (BACKLOG 306 slice 2).** **New table `sports_places`**: where someone
+  left a game's watch along (user, game, league, a small place and clock as JSON; ~300 bytes), one row a game, kept 3 days (2% of
+  writes delete older rows; it goes with the account). **New column `chat_messages.sports_moment`** (bigint, nullable): the game
+  moment a line was said at when its author was behind live; adding it is a catalog change only. **Reads:** `/api/sports/places`
+  once a visit (one indexed query, at most 100 rows); the recap's `/api/reddit/game?best=` once a minute while a recap's open, from
+  the kept copy (edge-cached a minute). **Writes:** a place when what it says changes and as the live view's page hides (a few a
+  game). Nothing polls or runs on a schedule.
+
 - **2026-11-16, pushed to master 1dd10b96 the same day (migration 0438 applied in production).** The design round's step 7, the hub and the TV guide.
   **New table `sports_recordings`** (migration 0438): a row per sports game someone chose to watch as if live (user, game id,
   league, when; ~100 bytes), deleted when they say they've watched it; its scores stay hidden for them on every device. A few

@@ -11,6 +11,7 @@ import { begun, dayOf, useHideSports, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { SportStartHandoff, type SportTarget } from "./start-handoff";
 import { GameView, type StartWhen } from "./team";
+import { usePlacesSync } from "./place";
 import { GameBug } from "./game-bug";
 import { MakeGameSheet } from "./make-game";
 
@@ -50,6 +51,8 @@ export const startOn = (league: string, team: string, teamName: string, when: St
 
 export function SportsSheets() {
   const { view, n } = useView();
+  // Where you left each game's watch along, from your account (BACKLOG 306 slice 2): once a visit, into this phone's.
+  usePlacesSync();
   const nav = useNav();
   const close = (o: boolean) => !o && openSports(null);
   // A team is a page now (B2): opening one pushes it, and nothing stays open here.

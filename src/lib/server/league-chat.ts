@@ -22,7 +22,7 @@ export const ROOM_PAGE = 100;
 const ROOM_SINCE_MAX = 1000;
 
 /** The columns a room message is sent with. */
-const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name";
+const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name, sports_moment";
 
 export interface RoomScope {
   couchId: string;
@@ -54,6 +54,8 @@ export interface RoomLine {
   eventAt: string | null;
   /** The game in words ("Eagles at Jets"), as its author's screen named it. */
   eventName: string | null;
+  /** The game moment it was said at, when its author was behind live (BACKLOG 306; migration 0465): replays place it there. */
+  moment: number | null;
   /** A victory lap (C3, sports/laps.ts): the final that earned it, from the fan's team's side. */
   lap?: LapResult;
 }
@@ -73,7 +75,7 @@ export interface RoomChat {
   v: string;
 }
 
-type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null };
+type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null; sports_moment: string | null };
 
 const WHERE = "couch_id = $1 AND sports_league = $2 AND league_id IS NULL AND type = 'message'";
 
@@ -99,6 +101,7 @@ async function linesOf(rows: Row[]): Promise<RoomLine[]> {
     event: m.sports_event,
     eventAt: m.sports_event_at ? new Date(m.sports_event_at).toISOString() : null,
     eventName: m.sports_event_name,
+    moment: m.sports_moment != null ? Number(m.sports_moment) : null,
   }));
 }
 
@@ -156,7 +159,7 @@ export async function readEarlierRoom(scope: RoomScope, opts: { before: string |
 export async function postRoom(
   user: SessionUser,
   scope: RoomScope,
-  body: { text?: unknown; gif?: unknown; event?: unknown; eventAt?: unknown; eventName?: unknown },
+  body: { text?: unknown; gif?: unknown; event?: unknown; eventAt?: unknown; eventName?: unknown; moment?: unknown },
   src?: GifSource | null,
   /** A victory lap (sports/laps.ts): no push (a moment to find, not a buzz after every win), and its line kept beside its GIF. */
   opts: { quiet?: boolean; line?: string | null } = {}
@@ -173,11 +176,13 @@ export async function postRoom(
   const at = event && typeof body.eventAt === "string" ? new Date(body.eventAt) : null;
   const eventAt = at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
   const eventName = event && typeof body.eventName === "string" ? body.eventName.slice(0, 80) : null;
+  // Said behind live (BACKLOG 306): the author's moment in the game (ms, never ahead of now), so replays place it there.
+  const moment = event && typeof body.moment === "number" && Number.isFinite(body.moment) && body.moment > 1e12 && body.moment <= Date.now() + 60_000 ? Math.round(body.moment) : null;
   const name = authorName(user as { name: string; username?: string | null });
   const { rows } = await pool.query<Row>(
-    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, gif)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9) RETURNING ${COLUMNS}`,
-    [scope.couchId, scope.league, event, eventAt, eventName, user.id, name, text, gif ? JSON.stringify(gif) : null]
+    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, gif, sports_moment)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10) RETURNING ${COLUMNS}`,
+    [scope.couchId, scope.league, event, eventAt, eventName, user.id, name, text, gif ? JSON.stringify(gif) : null, moment]
   );
   if (!opts.quiet) notifyLeagueChat({ messageId: rows[0].id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
   return (await linesOf(rows))[0];

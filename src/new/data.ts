@@ -547,7 +547,7 @@ export function roomEarlier(league: string, couchId: string, before: Pick<RoomLi
 }
 
 /** A thread a message goes to: the game, its start and its words for the push. */
-export type RoomThread = { event: string; eventAt: string | null; eventName: string };
+export type RoomThread = { event: string; eventAt: string | null; eventName: string; moment?: number | null };
 
 /** What you can do in a league's room; each refreshes it (the badge, for a read). The show chat's sheet takes these. */
 export function useRoomActions(league: string, couchId: string | null) {
@@ -558,7 +558,7 @@ export function useRoomActions(league: string, couchId: string | null) {
     async post(text: string, gif?: GifHit, thread?: RoomThread | null) {
       const body = {
         ...(gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text }),
-        ...(thread ? { event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName } : {}),
+        ...(thread ? { event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) } : {}),
       };
       const line = (await chatSend<{ message: RoomLine }>(roomUrl(league, couchId as string), "POST", body)).message;
       await refresh();

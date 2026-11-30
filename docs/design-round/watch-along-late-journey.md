@@ -102,8 +102,9 @@ the hub's tile open the game's sheet (Watch along on every game begun, Show the 
 with no clock of yours yet (`watch-from.tsx`), asks Welcome back 15 minutes after you left it running, and ends on the recap (one
 comment from each team's subreddit a part: `bestComments`). Two calls made in the build: a place kept and paused opens the watch
 along there (paused, no picker, no Welcome back), since nothing new shows; and in the live view, Skip to the end and Go live ask
-before showing any final you haven't seen, at any age (the cards hold it for 36 hours). Slice 2 (BACKLOG 306): your place with your
-account, a couch line's game time, the recap's couch games you're not in. The walk: WALKTHROUGH.md round 7.
+before showing any final you haven't seen, at any age (the cards hold it for 36 hours). Slice 2, built the same day (migration
+0465): your place with your account (a tablet knows where the phone left off), a couch line's game moment (said behind live, placed
+there), the recap's couch games you weren't in. The walks: WALKTHROUGH.md rounds 7 and 8.
 
 The sections below are round 1's, changed where rounds 2 and 3 replace them.
 
