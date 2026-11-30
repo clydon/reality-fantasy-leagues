@@ -638,10 +638,11 @@ async function lateWorld(pool) {
         document.head.appendChild(st);
       })
     );
-  // Each follows the home team, as a fan would (its games lead This week), before the browser opens.
-  const as = async (who, w) => {
+  // Each follows the home team, as a fan would (its games lead This week), before the browser opens; `follow: false`, a neutral fan
+  // (round 12: no side in the game).
+  const as = async (who, w, { follow = true } = {}) => {
     const api = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
-    await api.call("POST", "/api/sports/follow", { league: w.league, team: w.home.id, follow: true });
+    await api.call("POST", "/api/sports/follow", { league: w.league, team: w.home.id, follow });
     const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
     await hide(b);
     return b;
@@ -710,6 +711,29 @@ async function lateWorld(pool) {
     ]);
     await r.close().catch(() => {});
     r = null;
+    // Round 12 (the user, 2026-11-30: "say im watching this game but i have no real allegiance towards either team. i as a user am
+    // confused to see that title"): every door to a game Alex plays on Cardinals at 49ers, as a fan of neither side. Where each lands.
+    a = await as("alex", w, { follow: false });
+    {
+      const seasonTitle = async (x, bf, p) => !/2026 season/i.test((await p.locator("h1, h2, [data-game-name]").allTextContents()).join(" "));
+      await scenario("season-doors", "A game I play, as a fan of neither team: every way in", "Alex made the Pick'em on Cardinals at 49ers; he roots for nobody here.", a, [
+        { you: "Open the app (the hub)", expect: "The game's score, with my game on it", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000 },
+        { you: "Tap the game's score (it has my controller)", expect: "The game: its score, Watch along, my Pick'em; not a team's season", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 4000, check: seasonTitle },
+        { you: "Phone Back; open the couch's All games, tap my Pick'em", expect: "My Pick'em on the game", do: async (p) => (await phoneBack(p), await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }), await p.locator("[data-playing]").filter({ hasText: /Pick/ }).first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
+        { you: "Open the league's Games tab, tap my Pick'em", expect: "My Pick'em on the game", do: async (p) => (await p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), await p.locator("[data-games-yours-row]").first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
+        { you: "This week: the game's sheet, then my Pick'em in On the couch", expect: "My Pick'em, about this game", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p), await p.locator("[data-couch-game]").first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
+        { you: "Phone Back", expect: "The game's sheet, or This week", do: phoneBack, wait: 2500 },
+      ]);
+      // Where the proposal sends those doors (docs/design-round/season-page-proposal.md): the screens that already exist.
+      await scenario("season-dest", "The proposal's destinations, as they are today", "The game's sheet for anyone; the team's page for a fan.", a, [
+        { you: "This week: the game's sheet", expect: "The game: its score, Watch along, my Pick'em on it", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 3000 },
+        { you: "A fan: the team's own page (Schedule, the team)", expect: "The 49ers: Follow, their season, their schedule", do: (p) => p.goto(`${BASE}/league/${w.league}/schedule?team=${w.home.id}`, { waitUntil: "load" }), wait: 4000 },
+        { you: "The league's Games tab", expect: "My games in this league", do: (p) => p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), wait: 4000 },
+      ]);
+    }
+    await a.close().catch(() => {});
+    a = null;
+
     // The stand-ins closed; the next up() clears the rows (live.down would end the app's pool, which up() needs again).
     await w.espn.close().catch(() => {});
     await w.reddit?.close().catch(() => {});

@@ -87,6 +87,13 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 12 (2026-11-30: a sports game's place, as a fan of neither side)
+
+`walkthrough.js --world=late --only=season-doors,season-dest`: Alex (following neither team) on the Pick'em he made on Cardinals at
+49ers. The hub's score, All games and the league's Games tab all opened "49ers, 2026 season" (the team season the game is filed
+under), and the game's own page drew a one-game Pick'em as a season ("Your season", The season table, "Starts: … Week 1"). The
+proposal, waiting on the user: [season-page-proposal.md](design-round/season-page-proposal.md).
+
 ## Round 11 (2026-11-30: a call outside the chat, BACKLOG 308 as built)
 
 The journey's paths, walked on the build (`walkthrough.js --world=late --only=call-drive,call-sheet-fresh,call-join,call-after`):
