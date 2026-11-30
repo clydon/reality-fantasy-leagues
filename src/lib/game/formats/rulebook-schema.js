@@ -15,7 +15,7 @@
 //                  groupWin?, places?, skippedBy?, picks?, replaced?, oneMember?, pickedBy? }],
 //     waysOut:  [{ id, name, means, cause?: { segment } | ownChoice | medical | removed | story, winnerToo? }],
 //     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
-//     customMoments: [{ id, label, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
+//     customMoments: [{ id, label, short?, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
 //                      who? (a talk show's: 'optional'),
 //                      addedFrom? (G1 part 4: a season's added moment, asked from that episode on: formats/added-moments.js) }],
 //       (uses: the key of a question the rulebook already asks, scored instead of asking one of its own:
@@ -826,6 +826,8 @@ function blocksProblems(blocks) {
       if (!(Number.isInteger(m.addedFrom) && m.addedFrom >= 1)) add(`${at}.addedFrom`, `${name}: the episode it's asked from should be a whole number from 1`);
       else if (m.answeredBy !== 'research' || m.counted !== 'yesNo' || m.uses !== undefined) add(`${at}.addedFrom`, `${name}: a moment added for research to ask is a yes or no of its own, answered by research`);
     }
+    // A stats column's head (docs/PLAN-player-stats.md 1.4): research writes it, the desk can change it.
+    if (m.short !== undefined && !(typeof m.short === 'string' && m.short.trim() && m.short.trim().length <= 24)) add(`${at}.short`, `${name}: a short name is a few words (24 letters at most)`);
     if (m.exceptWinners !== undefined) {
       const seg = isObj(m.during) ? segs.find((s) => isObj(s) && s.id === m.during.segment) : null;
       // A segment that isn't there is already said, above.

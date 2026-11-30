@@ -91,6 +91,8 @@ export interface RulebookCustomMoment {
   reliability?: "reliable" | "usually" | "patchy";
   /** During a segment someone wins: whoever won it, alone or in the winning group, can't have it. */
   exceptWinners?: boolean;
+  /** Its name in two or three words, a stats column's head (research writes it; docs/PLAN-player-stats.md 1.4). */
+  short?: string;
   /** G1 part 4, a season's added moment (formats/added-moments.js): the first episode research asks it about (yes or no, research's). */
   addedFrom?: number;
   /** A talk show's moment that can be about one of the cast: research says which, if one (the night scores it either way). */

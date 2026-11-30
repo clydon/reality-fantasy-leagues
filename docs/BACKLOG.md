@@ -1166,12 +1166,8 @@ Kept here so their numbers still lead somewhere.
   "Built so far"): the show's picks (survival plates, a question naming someone, the "Most X" StatPicker, the lineup and draft wall,
   waivers' Ranked by), the castaway page form first with the pick's foot, Phase 5's matrix check and walks (a fake-ESPN leaders
   answer so the stand-in sports world shows numbers).
-- **313.** The Players tab's "Last 4 weeks" (the mock's second scope): league-wide it needs every game's box score, and the app keeps
-  only linked games' (a hosting call: keep every final of a followed league, ~5 MB a season for the NFL, ~36 MB the MLB). Season only
-  until decided.
-- **314.** Research writes each moment's two-word name (plan 1.4; a research prompt change, so the user's approval first); until then
-  a hand-added moment's name is its own first words ("Guest complains"), and the desk can set `momentNotes[id].short`. Plan 1.7, the
-  research gap (every vote at every Tribal), is the same prompt change.
+- **313.** Closed 2026-11-30: the Players tab stays season only (the user took the recommendation; decisions.md).
+- **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 

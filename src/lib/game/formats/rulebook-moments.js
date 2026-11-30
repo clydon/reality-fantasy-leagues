@@ -252,7 +252,7 @@ function customMoment(m, blocks) {
   // Per amount: how much one unit is (the amount research answers is divided by it before it scores).
   const per = m.counted === 'perUnit' && Number.isFinite(m.per) && m.per > 0 && m.per !== 1 ? m.per : null;
   return {
-    id: m.id, label: m.label, from, defaultPoints: 0, custom: true, ask: { key, type, question }, answeredBy: m.answeredBy,
+    id: m.id, label: m.label, ...(typeof m.short === 'string' && m.short.trim() ? { short: m.short.trim() } : {}), from, defaultPoints: 0, custom: true, ask: { key, type, question }, answeredBy: m.answeredBy,
     ...(key !== m.id ? { uses: key } : {}), ...(m.reliability ? { reliability: m.reliability } : {}), ...(winners.length ? { unless: winners } : {}),
     ...(per ? { per } : {}),
     // G1 part 4: a season's added moment, asked from this episode on (formats/added-moments.js).
@@ -337,7 +337,7 @@ function firstWords(s) {
 
 function shortOf(m, blocks) {
   const from = m.from || {};
-  if (from.custom) return firstWords(m.label);
+  if (from.custom) return typeof m.short === 'string' && m.short.trim() ? m.short.trim() : firstWords(m.label);
   if (from.segment) {
     const suffix = m.id.slice(String(from.segment).length);
     if (suffix === 'GroupWon') {

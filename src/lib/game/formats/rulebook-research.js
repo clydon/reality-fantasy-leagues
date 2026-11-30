@@ -170,6 +170,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '  } ],',
     '  "customMoments": [ things that can happen and are worth scoring that the segments, ways out and twists don\'t already cover (never a number of points: what each is worth is settled afterwards, on a ladder). Each one is something ONE person did or had done to them, that a recap would pin on them by name: never a happening of the show as a whole. Written the way a recap would say it ("Got in a fight"). Only what recaps report as yes or no, a count or an amount, never a judgement call ("funniest moment"): {',
     '    "id", "label",',
+    '    "short": the label in two or three words, as the head of a stats column ("Got in a fight": "Fights"; "Cried on camera": "Cried")',
     '    "during": optional: { "segment": "<id>" } or { "twist": "<id>" } when it only happens there,',
     '    "counted": ' + choices('counted'),
     '    "per": only when counted is perUnit, how much one unit is (a tip share in dollars: 1000): ' + choices('per'),

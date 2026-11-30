@@ -2441,3 +2441,10 @@
 - And (the user, the same message): "keep in mind all the different types of games a show can have. The complete fluidity of a show
   (defined by its rulebook) and the game itself. all being a fluid data structure." Which moves get the switch, which number leads,
   the chips, the words and the faces all come from the rulebook's blocks and the game's spec (the plan's "Fluid by design").
+
+## 2026-11-30 · Picking by the numbers, the first build's three calls (PLAN-player-stats.md, "Built so far")
+- Decided by: the user ("I'm fine with your recommendations for your questions"), on the story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc.
+- The league's Players tab is the season only: no "Last 4 weeks" (it would mean keeping every final of a followed league).
+- Research writes each hand-added moment's short name (`customMoments[].short`, the rulebook research prompt); the desk can
+  still set `momentNotes[id].short`. Survivor's own vote question already asks every attendee's count, so plan 1.7 needed no change.
+- "Who goes home?" leads most-in-danger first; a survival pick (who stays), fewest first.
