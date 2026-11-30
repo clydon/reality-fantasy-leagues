@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, X as Cross } from "lucide-react";
+import { Check, ChevronRight, MessageCircleQuestion, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
 import { answersApi, couches, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
@@ -28,9 +28,11 @@ export function CallCard(p: {
   when: string;
   /** Your moment, behind live (null live): your call carries it. */
   at: number | null;
+  /** On the call's own page (BACKLOG 308): its title says whose call and when, so no header here. */
+  bare?: boolean;
 }) {
   const ordered = [...p.sides].sort((a, b) => Number(a.home) - Number(b.home));
-  const games = useCouchGames(p.couchId, !!p.couchId);
+  const games = useCouchGames(p.couchId, !!p.couchId, { calls: true });
   const c = (games.data?.games ?? []).find((g) => g.leagueId === p.leagueId) ?? null;
   // A call newer than the couch's games as read here (just made, here or by someone else): read them again.
   const missing = games.isFetched && !games.isFetching && !c;
@@ -52,7 +54,9 @@ export function CallCard(p: {
   const [closedNow, setClosedNow] = useState(false);
   const mine = typeof view?.mine === "string" ? view.mine : null;
   const open = !closedNow && (!view || view.status === "open");
-  const v = view?.verdict ?? null;
+  // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
+  const ahead = p.at != null && typeof view?.settledAt === "number" && view.settledAt > p.at;
+  const v = ahead ? null : (view?.verdict ?? null);
   const right = v && v.state === "known" ? v.right.map(String) : null;
   const off = v && v.state === "off" ? v.why : null;
   const labelOf = (value: string) => options.find((o) => o.value === value)?.label ?? value;
@@ -96,12 +100,14 @@ export function CallCard(p: {
 
   return (
     <div data-call-card={p.leagueId} data-call-state={right ? "settled" : off ? "off" : open ? "open" : "locked"} className="rounded-[10px] bg-card p-3 outline-1 -outline-offset-1 outline-edge">
-      <div className="flex items-center gap-1.5 text-[12.5px] font-bold">
-        <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
-        <span className="min-w-0 truncate">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
-        <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
-      </div>
-      <p className="type-caption mt-1.5 text-[20px] leading-tight">{view?.ask ?? p.text}</p>
+      {!p.bare && (
+        <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
+          <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
+          <span className="min-w-0 truncate">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
+          <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
+        </div>
+      )}
+      <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
       <div role="radiogroup" aria-label={view?.ask ?? p.text} className={`mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
         {options.map((o) => {
           const side = ordered.find((s) => s.id === o.value) ?? null;
@@ -152,4 +158,91 @@ export function CallTally({ rows }: { rows: { name: string; you: boolean; points
       <b className="font-bold text-foreground">Calls tonight:</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
     </p>
   );
+}
+
+/** The calls on one game (step 5; BACKLOG 308), from the couch's games (each call's line says which game it's on), oldest first; the
+ *  ones you're in read for how they went (asked again every 20 s while `poll`), and the night's tally from those that settled. */
+export function useGameCalls(couchId: string | null, league: string, event: string, poll = false) {
+  const games = useCouchGames(couchId, !!couchId, { calls: true });
+  const calls = (games.data?.games ?? []).filter((g) => g.call && g.call.league === league && g.call.event === event).sort((a, b) => a.call!.at - b.call!.at);
+  const reads = useGamesQuestions(calls.filter((g) => g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId })), poll ? 20_000 : false);
+  return { calls, tally: tallyOf(reads.map((r) => r.data?.questions[0] ?? null)), ready: !!games.data };
+}
+
+/** Each person's points across the calls that have settled (`[]` while none has): the tally's rows, most first, you first on a tie. */
+export function tallyOf(questions: ({ verdict?: { state: string } | null; settledAt?: number | null; people: { name: string; you: boolean; earned?: number | null }[] } | null)[], at: number | null = null) {
+  const by = new Map<string, { name: string; you: boolean; points: number }>();
+  let settled = false;
+  for (const q of questions) {
+    if (!q || q.verdict?.state !== "known") continue;
+    // Behind live (`at`, your moment): a call that's played out past it isn't counted yet.
+    if (at != null && typeof q.settledAt === "number" && q.settledAt > at) continue;
+    settled = true;
+    for (const person of q.people) {
+      const was = by.get(person.name) ?? { name: person.name, you: person.you, points: 0 };
+      by.set(person.name, { ...was, points: was.points + (person.earned ?? 0) });
+    }
+  }
+  return settled ? [...by.values()].sort((a, b) => b.points - a.points || Number(b.you) - Number(a.you)) : [];
+}
+
+/**
+ * The game's calls outside the chat (BACKLOG 308; docs/design-round/call-elsewhere-journey.md): one row on the game's sheet, never a
+ * row a call. A call just made that you're not in leads ("Alex's call · 1 min ago", its question: Call it); else how many tonight and
+ * the tally. Held from you (scores hidden, behind, a final you haven't seen), only how many: nothing of how they went. A tap opens the
+ * watch along, where the cards are.
+ */
+export function CallsRow(p: { couchId: string | null; league: string; event: string; held: boolean; over: boolean; onOpen: (live: boolean) => void }) {
+  const { calls, tally } = useGameCalls(p.couchId, p.league, p.event);
+  const now = useNowMinute();
+  if (!calls.length) return null;
+  const newest = calls[calls.length - 1];
+  // Just made, you're not in it, and the game's yours to see: Call it, straight into the watch along live (held, it waits there too).
+  const fresh = !p.over && !p.held && !newest.you?.playing && now - newest.call!.at < 3 * 60_000 && now >= newest.call!.at;
+  const n = `${calls.length} ${calls.length === 1 ? "call" : "calls"}`;
+  const ago = Math.max(1, Math.round((now - newest.call!.at) / 60_000));
+  const title = fresh ? `${newest.call!.by}'s call · ${ago} min ago` : p.over ? n : `${n} tonight`;
+  const line = fresh
+    ? newest.call!.text
+    : p.held
+      ? "In the watch along"
+      : tally.length
+        ? tally.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")
+        : calls.some((c) => c.you?.playing)
+          ? "Waiting for them to play out"
+          : `${newest.call!.by}'s, in the watch along`;
+  return (
+    <button
+      type="button"
+      data-game-calls={calls.length}
+      data-calls-state={fresh ? "fresh" : p.held ? "held" : "tally"}
+      onClick={() => p.onOpen(fresh)}
+      aria-label={`Calls on this game: ${title}. ${line}. Opens the watch along.`}
+      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+    >
+      <span className="grid size-8 flex-none place-items-center rounded-full bg-secondary" aria-hidden>
+        <MessageCircleQuestion className="size-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block truncate text-[16px] font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
+        <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">{line}</span>
+      </span>
+      <span className="flex flex-none items-center gap-0.5 text-[14px] font-bold">
+        {fresh ? "Call it" : "Open"}
+        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+      </span>
+    </button>
+  );
+}
+
+/** Now, to the minute (a row's "1 min ago"), read after mount. */
+function useNowMinute() {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
 }

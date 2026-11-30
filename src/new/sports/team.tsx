@@ -16,6 +16,7 @@ import { useOpenSportLive } from "./live-view";
 import { clockOf, dayOf, showScore, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { WatchingRow } from "./fan-call";
+import { CallsRow, useGameCalls } from "./call-card";
 import { LapPrompt, VictoryLaps, useLapShown, useOpenLap } from "./lap";
 
 // A team's games' parts (the team's page, docs/PLAN-sports-couch.md B2, is src/new/screens/team-page.tsx; it replaced the team's
@@ -72,6 +73,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const [joining, setJoining] = useState<JoinGame | null>(null);
   const openLive = useOpenSportLive();
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
+  const callsHere = useGameCalls(couch?.id ?? null, s.league, g.id).calls.length;
   const seasons = useGameSeasons(s.league, g.id).data?.seasons ?? [];
   const rail = (useSportRail(s.league, 1).data?.games ?? []).filter((t) => !t.why && t.id !== "bestBall").slice(0, 4);
   const talk = useRoomCounts(s.league, couch?.id ?? null).data?.counts?.[g.id] ?? 0;
@@ -102,11 +104,12 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const watchingQ = useWatching(couch?.id ?? null, s.league);
   const setWatching = useSetWatching(couch?.id ?? null, s.league);
   const meWatching = (watchingQ.data?.watching ?? []).some((w) => w.game === g.id && w.userId === meId);
-  const watchAlong = () => {
+  // `live`: straight in live (a call just made to answer: BACKLOG 308's Calls row); else as the watch along opens.
+  const watchAlong = (live = false) => {
     if (couch && !meWatching && !over) void setWatching(g.id, true).catch(() => {});
     // The live view is pushed, then the sheet goes down in the same tap (sheets sit above the live view, for its own sheets; the
     // walk of 2026-11-30 found this one left over it): Back from the live view comes to the page under the sheet.
-    openLive(s.league, g.id);
+    openLive(s.league, g.id, { live });
     onStarted?.();
   };
   // C3: once it's final, the winning fan's victory lap and the couch's laps on it (nothing while its result is hidden from you).
@@ -148,7 +151,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
           this game (the count, when there is some), and opening it tells the couch you're watching. */}
       {alongShown && (
         <div data-game-live className="mt-4">
-          <PlayPlate data="game-live" title={alongTitle} line={alongLine} onClick={watchAlong} />
+          <PlayPlate data="game-live" title={alongTitle} line={alongLine} onClick={() => watchAlong()} />
           {held && <MoreAction data="show-score" title="Show the score" line="Shows it now, on every screen" onClick={showIt} />}
         </div>
       )}
@@ -162,9 +165,11 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
       {couch && g.final && !held && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
 
-      {covering.length > 0 && (
+      {(covering.length > 0 || callsHere > 0) && (
         <section data-on-couch>
           <SportsLabel>On the couch</SportsLabel>
+          {/* The game's calls (BACKLOG 308): one row, never a row a call; it opens the watch along, where the cards are. */}
+          <CallsRow couchId={couch?.id ?? null} league={s.league} event={g.id} held={held} over={over} onOpen={(live) => watchAlong(live)} />
           {covering.slice(0, 2).map((c) => (
             <CouchGameRow
               key={c.leagueId}

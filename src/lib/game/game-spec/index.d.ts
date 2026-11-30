@@ -380,6 +380,8 @@ export interface SportsGameFacts {
   /** A call's outcome on its part of the game (step 5, live calls: sports/window.ts windowCall): a drive's end ("Punt"), the side
    *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. */
   call?: string | null;
+  /** When the call's part was decided (ms, the game's timeline: window.ts windowDecidedAt); null while it isn't. */
+  callAt?: number | null;
 }
 /** What a game's results say, for grading its questions (answers.js). */
 export interface AnswerFacts {

@@ -259,7 +259,8 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       await refresh();
       setMade({ r, d, ask });
       setView("started");
-      toast(`Made · the couch hears in ${Math.round((r.holdMs ?? 10_000) / 1000)} s`, {
+      // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, the couch hears.
+      toast(`Made · ${d.kind === "call" ? "in the chat" : "the couch hears"} in ${Math.round((r.holdMs ?? 10_000) / 1000)} s`, {
         ms: r.holdMs,
         undo: () => {
           wizardApi.undo(r.seasonId, couch.id, r.leagueId).then(
@@ -267,7 +268,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
               await refresh();
               setMade(null);
               setView("setup");
-              toast(`Not made${r.told ? ": nobody was told" : ""}`);
+              toast(`Not made${r.told && d.kind !== "call" ? ": nobody was told" : ""}`);
             },
             (e: Error) => toast.quiet(e.message)
           );

@@ -735,6 +735,29 @@ async function lateWorld(pool) {
       { you: "Call it: Punt", expect: "Punt chosen", do: (p) => p.locator('[data-make-call="Punt"]').click({ timeout: 8000 }), wait: 1500, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) === "true" },
       { you: "Close the sheet; wait out the Undo", expect: "The card in the chat: my call, Punt marked", do: async (p) => (await p.keyboard.press("Escape"), await p.waitForTimeout(12000)), wait: 6000, check: async (x, bf, p) => (await p.locator("[data-call-card]").count()) > 0 && (await p.locator('[data-call-card] [data-call-option="Punt"]').getAttribute("aria-checked")) === "true" },
     ]);
+    // BACKLOG 308 (round 10): where a call reaches outside the chat. The call's game, as the couch's games read it, and the push a
+    // couch member got for it (notifications: what the phone said, and where its tap goes).
+    const callGame = async () => {
+      const api = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
+      const g = await api.call("GET", `/api/couches/${w.couchId}/games`);
+      return (g.body?.games ?? []).find((x) => /^Call · /.test(x.name)) ?? null;
+    };
+    const pushOf = async (who) =>
+      (await pool.query("SELECT n.title, n.body, n.link FROM notifications n JOIN \"user\" u ON u.id = n.user_id WHERE u.username = $1 AND n.key LIKE 'started:%' ORDER BY n.created_at DESC LIMIT 1", [fixture.username(who)])).rows[0] ?? null;
+    const call = await callGame();
+    // Round 11 (BACKLOG 308 built): Riley isn't in the watch along. No push for a call; the game's sheet says Alex's call, just made.
+    r = await as("riley", w);
+    {
+      const told = await pushOf("riley");
+      await scenario("call-sheet-fresh", "A call just made, from the game's sheet", "Riley opens This week with the game on: Alex's call is there to answer.", r, [
+        { you: `Her phone (a push: ${told ? `"${told.title}"` : "none"})`, expect: "No push for a call: its line in the chat is how the couch hears", do: async () => {}, wait: 200, check: () => !told },
+        { you: "Open This week, the game's sheet", expect: "On the couch: Alex's call, 1 min ago, its question: Call it", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 2500, check: async (x, bf, p) => (await p.locator('[data-game-calls][data-calls-state="fresh"]').count()) > 0 },
+        { you: "Tap Call it", expect: "The watch along, live (a call's about now), Alex's card in its chat", do: (p) => p.locator("[data-game-calls]").click({ timeout: 8000 }), wait: 5000, check: async (x, bf, p) => /page=live/.test(x.path) && (await clockMode(p)) === "live" && (await p.locator("[data-call-card]").count()) > 0 },
+        { you: "Phone Back", expect: "Out of the live view, on This week", do: phoneBack, wait: 2000, check: outOfLive },
+      ]);
+    }
+    await r.close().catch(() => {});
+    r = null;
     s = await as("jordan", w);
     await scenario("call-join", "Answering a call on the card, not in it yet", "Jordan sees Alex's call in the chat and calls it in one tap.", s, [
       { you: "Watch along, live", expect: "The live view, Alex's card in the chat", do: goLive, wait: 4000, check: async (x, bf, p) => (await p.locator("[data-call-card]").count()) > 0 },
@@ -743,6 +766,21 @@ async function lateWorld(pool) {
         for (let i = 0; i < 30 && (await callState(p)) !== "settled" && (await callState(p)) !== "off"; i++) await p.waitForTimeout(5000);
       }, wait: 500, check: async (x, bf, p) => ["settled", "off"].includes(await callState(p)) },
       { you: "Look above the chat's input", expect: "Calls tonight: who's got how many", do: async () => {}, wait: 16000, check: async (x, bf, p) => (await p.locator("[data-call-tally]").count()) > 0 },
+    ]);
+    // After it settled: Jordan's in the call. Every list a game reaches, as he'd come to them later that night (round 11: as designed).
+    const noCall = async (x, bf, p) => (await p.getByText(/Call · /).count()) === 0;
+    await scenario("call-after", "Later: the call, everywhere else a game shows", "Jordan called a drive; later he looks round the app.", s, [
+      { you: "Open the app (the hub)", expect: "Nothing new to play; the call isn't a game of mine", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000, check: noCall },
+      { you: "Open the couch's All games", expect: "No call among the games", do: (p) => p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }), wait: 4000, check: async (x, bf, p) => (await noCall(x, bf, p)) && (await p.locator(`[data-playing="${call?.leagueId}"]`).count()) === 0 },
+      { you: "Open the league's Games tab", expect: "No call among the games", do: (p) => p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), wait: 4000, check: noCall },
+      { you: "This week: the game's sheet", expect: "On the couch: 1 call tonight, the tally; not a row a call", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 2500, check: async (x, bf, p) => (await p.locator('[data-game-calls="1"]').count()) > 0 && (await noCall(x, bf, p)) },
+      { you: "Tap the calls row", expect: "The watch along, at the chat with the card", do: (p) => p.locator("[data-game-calls]").click({ timeout: 8000 }), wait: 4000, check: async (x, bf, p) => /page=live/.test(x.path) && (await p.locator("[data-call-card]").count()) > 0 },
+      { you: "Phone Back", expect: "Out of the live view", do: phoneBack, wait: 2000, check: outOfLive },
+      { you: "Open the call's page (an old link)", expect: "Alex's call: the card, settled; Open the watch along. Nothing of a season", do: (p) => p.goto(`${BASE}/show/${call?.seasonId}/game/${call?.leagueId}`, { waitUntil: "load" }), wait: 5000, check: async (x, bf, p) => (await p.locator("[data-call-page] [data-call-card]").count()) > 0 && (await p.getByText(/The season|nothing counted/i).count()) === 0 },
+      { you: "Tap Open the watch along", expect: "The live view", do: (p) => p.locator('[data-play="call-page-live"]').click({ timeout: 8000 }), wait: 4000, check: async (x) => /page=live/.test(x.path) },
+      { you: "Phone Back", expect: "The call's page again", do: phoneBack, wait: 2000, check: async (x, bf, p) => (await p.locator("[data-call-page]").count()) > 0 },
+      { you: "Open its season's Tonight", expect: "No call there", do: (p) => p.goto(`${BASE}/show/${call?.seasonId}/tonight`, { waitUntil: "load" }), wait: 5000, check: noCall },
+      { you: "Open its season's Games tab", expect: "No call there", do: (p) => p.goto(`${BASE}/show/${call?.seasonId}/games`, { waitUntil: "load" }), wait: 5000, check: noCall },
     ]);
     await s.close().catch(() => {});
     s = null;

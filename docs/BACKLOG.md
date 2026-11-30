@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 298.**
+  item takes the next free number: **the next is 310.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -105,10 +105,9 @@ passes its end. [M · sports]
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
 gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
 
-**308. Calls: the screens a call reaches outside the chat (UI-REVIEW-MAP, noticed in step 5).** A call is a game of one
-question, so it shows on the couch's game lists too: its game page (a one-question page named "Call · Next drive · Cardinals at
-49ers, Week 12"), the Games tab's rows, Tonight's rows, and the push ("Alex started a game", the same one any made game sends).
-None reviewed for a call: each should say it's a call and send you to the chat's card. [M · design · sports]
+**309. Show words on a sports season's pages (noticed in 308's walk).** A team season's Games tab says "Results when you reveal
+it" over a game's games (a sport's results show straight away), and the couch's Join a game says a one-game Pick'em is "Episode 1
+only" (a game, not an episode). [S · words · sports]
 
 **306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
 docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
@@ -1308,3 +1307,6 @@ One line each: the number, done or dropped, and the commit or the reason.
   that stays in to the finale on a show with a winner, and the finale's pick asks "Who wins?" in the same words (the user's OK).
 - **235** done (d8417cc7, settings Round 1): the results-to-fill-in push stops at its source.
 - **236** done (settings Round 1): Where you are names the real place; the old heading's words are gone.
+- **308** done (2026-11-30, the human walkthrough design session: docs/design-round/call-elsewhere-journey.md, WALKTHROUGH.md
+  rounds 10 and 11): a call is no game in any list (show-space.ts games' `liveCall`), tells nobody by push, has one Calls row on the
+  game's sheet, its own page is the call, and its card holds what happened from someone behind until they're past it.

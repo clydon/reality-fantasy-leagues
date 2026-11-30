@@ -87,6 +87,26 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 11 (2026-11-30: a call outside the chat, BACKLOG 308 as built)
+
+The journey's paths, walked on the build (`walkthrough.js --world=late --only=call-drive,call-sheet-fresh,call-join,call-after`):
+26 of 26 as expected, no page errors. Riley, not in the watch along, gets no push; This week's sheet says "zt_nd_alex's call · 1 min
+ago" with its question and Call it, which opens the watch along live with the card. Jordan, later: no call on the hub, All games,
+the league's Games tab, or the season's Tonight and Games tab; the sheet's one row says "1 call tonight · You 0 · zt_nd_alex 0" and
+opens the watch along; the call's old link opens the call (the card settled, Open the watch along), and Back returns to it. Found and
+fixed in the one batch: Call it opened on Watch from (now live, when the score isn't held); the call's page said whose call twice
+(the card leaves its header out there); the season's game list left a call out even when asked for it by id, so answering one said
+"Game not found". Not walked: Sam behind live (the card holding its result until her clock passes the play that decided it is
+tested in tests/sports-calls.test.js and read from the code; the fixture can't put a call between someone's clock and live yet).
+
+## Round 10 (2026-11-30: a call outside the chat, BACKLOG 308 before)
+
+`call-push` and `call-after` on step 5's build: shots in `.ui-atlas/stories/call-elsewhere/before/`, the table in
+[the journey](design-round/call-elsewhere-journey.md) §2. A call was a season game everywhere a game is listed (All games' You're
+playing with a dash for a place, the league's Games tab, the season's Games tab), its page drew one question as an unstarted season
+("Starts … Airs Mon 9:43 AM", The season table, "Before each episode"), Tonight's Your games heading stood empty, and the push sent
+you to a Games tab it wasn't on. Noticed, left: BACKLOG 309 (show words on a sports season's pages).
+
 ## Round 9 (2026-11-30: calls in the chat, Make a game step 5)
 
 `walkthrough.js --world=late`'s `call-drive` and `call-join` (the game on, replayed 6 times as fast so a drive plays out): Alex

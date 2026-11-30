@@ -148,6 +148,19 @@ export function windowDone(plays: WindowPlay[], w: PlayWindow, final: boolean): 
 }
 
 /**
+ * When the window was decided (ms), on the game's own timeline: the play that ends it (a drive's: the next drive's first; the next score
+ * or a side reaching a number: the play that does it), else the game's last play once it's over; null while it isn't decided (or its
+ * play has no time). Someone behind live on their own clock sees a call settle only once they're past it (BACKLOG 308).
+ */
+export function windowDecidedAt(plays: WindowPlay[], w: PlayWindow, final: boolean): number | null {
+  const first = windowFirst(plays, w);
+  const stop = first == null ? null : windowStop(plays, w, first);
+  const play = stop?.done ? (w.to.kind === "score" || w.to.kind === "reach" ? plays[stop.end - 1] : plays[stop.end]) : final ? [...plays].reverse().find((p) => !p.final && p.at) : undefined;
+  const t = play ? timeOf(play) : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
+/**
  * What a call's window says happened (step 5, live calls in the chat), once it's done (windowDone), or null while it isn't or when it
  * doesn't count:
  * - `unit` (football's next drive): how the drive ended, "Touchdown", "Field goal" (a try, made or not), "Punt" or "Turnover" (an

@@ -30,9 +30,12 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
 
   // A couch's games here, and your own solo games (a public pool, a practice couch: step 9 part 3) after them.
   const ro = await readOnlyFor(req, user, seasonId, couchId);
-  const gamesHere = ro
-    ? await games(user.id, { leagueId: ro.leagueId, seasonId })
-    : await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId });
+  // A call (BACKLOG 308) is a moment of its game's watch along, not a game of the season's.
+  const gamesHere = (
+    ro
+      ? await games(user.id, { leagueId: ro.leagueId, seasonId })
+      : await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })
+  ).filter((g) => !g.liveCall);
   const [schedules, seen, { rows: follow }] = await Promise.all([
     seasonSchedules([seasonId]),
     seenThrough(user.id, seasonId),

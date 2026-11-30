@@ -150,6 +150,9 @@ export interface Game {
   ownPace: boolean;
   /** Who runs it: its Commissioners' seats (their player ids), for "Waiting for Riley to start the draft" (draft-soon.ts). */
   runnerIds: string[];
+  /** A call (Make a game step 5; BACKLOG 308): one question on a part of a sports game, made and answered in its chat. A moment of
+   *  the watch along, not a game to play: lists of games leave it out (docs/design-round/call-elsewhere-journey.md). */
+  liveCall: boolean;
 }
 
 /**
@@ -174,6 +177,10 @@ export async function games(viewerId: string, filter: { mine?: boolean; couchIds
             l.state->'settings'->'startEpisode' AS start_episode, l.state->'settings'->'endEpisode' AS end_episode,
             l.state->'settings'->>'startPhase' AS start_phase, l.stage_of,
             COALESCE((l.state->'settings'->>'ownPace')::boolean, false) AS own_pace, s.kind AS show_kind,
+            -- A call: its one question settled from the plays (a game of questions keeps them in settings.questions; a stored spec in
+            -- settings.game.ask: game-spec/settings.js gameOf).
+            (COALESCE(COALESCE(l.state->'settings'->'game'->'ask', l.state->'settings'->'questions')->0->'settle'->>'take', '') = 'call'
+              AND COALESCE(l.state->'settings'->'game'->'ask', l.state->'settings'->'questions')->0->'settle'->>'by' = 'final') AS live_call,
             ARRAY(SELECT rm.player_id FROM league_memberships rm WHERE rm.league_id = l.id AND rm.role = 'commissioner' AND rm.player_id IS NOT NULL ORDER BY rm.player_id) AS runner_ids
        FROM leagues l
        LEFT JOIN shows s ON s.slug = l.state->'settings'->>'showId'
@@ -204,6 +211,7 @@ export async function games(viewerId: string, filter: { mine?: boolean; couchIds
     stageOf: r.stage_of ?? null,
     ownPace: !!r.own_pace,
     runnerIds: (r.runner_ids as string[] | null) ?? [],
+    liveCall: !!r.live_call,
   }));
 }
 

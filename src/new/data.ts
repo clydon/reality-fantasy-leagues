@@ -1183,13 +1183,20 @@ export function useCouchInvite(code: string) {
   return useQuery({ queryKey: ["new-design", "invite", code], queryFn: () => get<CouchInvite>(`/api/couches/invite/${encodeURIComponent(code)}`), retry: false });
 }
 
-/** Every game on a couch and who may join it. */
-export function useCouchGames(couchId: string | null, enabled = true) {
+/** Every game on a couch and who may join it. Calls (Make a game step 5) are moments of a game's watch along, not games: left out
+ *  unless `o.calls` (the call's card, the game's Calls row, a call's page: BACKLOG 308). */
+export function useCouchGames(couchId: string | null, enabled = true, o: { calls?: boolean } = {}) {
+  const calls = !!o.calls;
   return useQuery({
     queryKey: couchKey(couchId, "games"),
     queryFn: () => get<{ seasons: CouchSeason[]; games: JoinGame[] }>(`/api/couches/${couchId}/games`),
     enabled: !!couchId && enabled,
     staleTime: 60_000,
+    select: useCallback(
+      (d: { seasons: CouchSeason[]; games: JoinGame[] }) =>
+        calls ? d : { seasons: d.seasons.map((x) => ({ ...x, games: x.games.filter((g) => g.call === undefined) })).filter((x) => x.games.length > 0), games: d.games.filter((g) => g.call === undefined) },
+      [calls]
+    ),
   });
 }
 

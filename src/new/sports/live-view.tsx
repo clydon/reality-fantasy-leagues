@@ -21,7 +21,7 @@ import { SpotStrip, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
-import { CallCard, CallTally } from "./call-card";
+import { CallCard, CallTally, tallyOf } from "./call-card";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
@@ -42,19 +42,20 @@ const noop = () => () => {};
 
 /** Opening a game's live view from anywhere (over the page you're on; Back closes it). */
 export function useOpenSportLive() {
-  const page = usePushedPage("live", ["league", "event"]);
-  return (league: string, event: string) => page.showWith({ league, event });
+  const page = usePushedPage("live", ["league", "event", "go"]);
+  // `live`: straight in, live, when you've no clock of yours on it yet (a call to answer now: BACKLOG 308); never for a held score.
+  return (league: string, event: string, o: { live?: boolean } = {}) => page.showWith({ league, event, ...(o.live ? { go: "live" } : {}) });
 }
 
 /** The live view, over any page while `?page=live&league=&event=` (mounted once, in the app's frame beside SportsSheets). */
 export function SportLivePage() {
-  const page = usePushedPage("live", ["league", "event"]);
+  const page = usePushedPage("live", ["league", "event", "go"]);
   const params = useSearchParams();
   const league = params.get("league");
   const event = params.get("event");
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   if (!mounted || !page.open || !league || !event) return null;
-  return createPortal(<SportLive key={`${league}:${event}`} league={league} event={event} onClose={page.close} />, document.body);
+  return createPortal(<SportLive key={`${league}:${event}`} league={league} event={event} goLive={params.get("go") === "live"} onClose={page.close} />, document.body);
 }
 
 /**
@@ -267,7 +268,7 @@ function leftOf(league: string, game: LiveGame, clock: GameClock, wall: number):
 
 const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ? "Top" : "Bottom"} ${ordinalOf(inning)}`;
 
-function SportLive({ league, event, onClose }: { league: string; event: string; onClose: () => void }) {
+function SportLive({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const home = useHome().data;
@@ -284,7 +285,8 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const shownSet = useShownScores();
   const hidden = recording || (hideAll && !shownSet.has(event));
   const key = clockKey(league, event);
-  const [kept, setKept] = useState<GameClock | null>(() => readClock(key));
+  // Opened to answer a call (BACKLOG 308: the game's Calls row, the score not held): live, unless you've a clock of your own on it.
+  const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));
   const [split, setSplit] = useState(readSplit);
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
@@ -1150,8 +1152,8 @@ function YourGames({ league, event, sides, on, held }: { league: string; event: 
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
   const reads = useSeasonsGames(seasons, on ? 30_000 : false);
   const leagues = new Set(mine.map((g) => g.leagueId));
-  // A call (Make a game step 5) lives in the chat, as its card: not a card up here too.
-  const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId) && !/^Call · /.test(g.name));
+  // A call (Make a game step 5) lives in the chat, as its card: your games on it leave calls out (sports/mine.ts, BACKLOG 308).
+  const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
   const pickOf = (leagueId: string) => mine.find((g) => g.leagueId === leagueId)?.pick ?? null;
   if (!mine.length) return null;
   if (!games.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
@@ -1354,23 +1356,10 @@ function LiveChat(p: {
   const room = useLeagueRoom(p.league, p.couchId).data;
   // The calls on this game (step 5): each a card in the line; the night's tally from the ones you're in, once any has settled.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
-  const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0).data?.games ?? [];
+  const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
   const callsIn = couchGames.filter((g) => callIds.has(g.leagueId) && g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId }));
   const callReads = useGamesQuestions(callsIn, 20_000);
-  const tally = (() => {
-    const by = new Map<string, { name: string; you: boolean; points: number }>();
-    let settled = false;
-    for (const r of callReads) {
-      const q = r.data?.questions[0];
-      if (!q || q.verdict?.state !== "known") continue;
-      settled = true;
-      for (const person of q.people) {
-        const was = by.get(person.name) ?? { name: person.name, you: person.you, points: 0 };
-        by.set(person.name, { ...was, points: was.points + (person.earned ?? 0) });
-      }
-    }
-    return settled ? [...by.values()].sort((a, b) => b.points - a.points || Number(b.you) - Number(a.you)) : [];
-  })();
+  const tally = tallyOf(callReads.map((r) => r.data?.questions[0] ?? null), p.live || !Number.isFinite(p.moment) ? null : p.moment);
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
   const profile = useProfile().data;

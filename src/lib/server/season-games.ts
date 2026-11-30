@@ -211,7 +211,9 @@ interface Listed {
 }
 async function listHere(user: SessionUser, seasonId: string, couchId: string | null, only?: string | ReadonlySet<string>): Promise<Listed> {
   const wanted = (id: string) => !only || (typeof only === "string" ? id === only : only.has(id));
-  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && wanted(g.leagueId));
+  // A call (BACKLOG 308) is a moment of its game's watch along: never one of the season's games here (its page is the call's), but
+  // still itself when asked for by its id (its card's answers: answers.ts gameHere).
+  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && (!g.liveCall || typeof only === "string") && wanted(g.leagueId));
   const ids = list.map((g) => g.leagueId);
   // A sports game at its own pace (docs/PLAN-sports-ready.md step 2.6) moves its seats on by itself as the next game starts, and its
   // seats catch up as its finals arrive: readied first, so the marks read below are where that left them, not a read behind.
@@ -461,7 +463,7 @@ export async function seasonArchive(
  */
 export async function couchOthers(user: SessionUser, seasonId: string, couchId: string): Promise<{ games: GameView[] }> {
   const [list, seen] = await Promise.all([games(user.id, { couchIds: [couchId], seasonId }), seenThrough(user.id, seasonId)]);
-  const theirs = list.filter((g) => !g.yourRole && !g.archived && !g.solo);
+  const theirs = list.filter((g) => !g.yourRole && !g.archived && !g.solo && !g.liveCall);
   if (!theirs.length) return { games: [] };
   const ids = theirs.map((g) => g.leagueId);
   const [{ users }, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);

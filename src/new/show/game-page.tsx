@@ -3,12 +3,13 @@
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
 import { useWithRoles } from "../sports/faces";
+import { CallPage } from "../sports/call-page";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { lockTime } from "../clock";
 import { useQueryClient } from "@tanstack/react-query";
-import { chooseTwist, couches, gameAdmin, setGroupSlot, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, type GameView, type LeagueTwist } from "../data";
+import { chooseTwist, couches, gameAdmin, setGroupSlot, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, type GameView, type LeagueTwist } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
@@ -57,7 +58,11 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   const inPlay = show.play?.find((x) => x.leagueId === leagueId) ?? null;
   const one = useSeasonGame(seasonId, show.couch?.id ?? null, leagueId, !!show.play && !inPlay && !show.readOnly);
   const g = useWithRoles(inPlay ?? one.data?.games[0] ?? null, seasonId, show.header?.show.kind === "sport");
-  if (!show.play || (!inPlay && !show.readOnly && one.isLoading)) return <Loading onBack={back} />;
+  // A call (BACKLOG 308) is a moment of a game's watch along, not a season's game: its page is the call (sports/call-page.tsx).
+  const couchCalls = useCouchGames(show.couch?.id ?? null, !!show.couch && show.header?.show.kind === "sport", { calls: true });
+  const asCall = (couchCalls.data?.games ?? []).find((x) => x.leagueId === leagueId && x.call !== undefined) ?? null;
+  if (asCall) return <CallPage c={asCall} couchId={show.couch?.id ?? null} onBack={() => nav.back(paths.home)} />;
+  if (!show.play || (!inPlay && !show.readOnly && (one.isLoading || couchCalls.isLoading))) return <Loading onBack={back} />;
   if (!g)
     return (
       <>

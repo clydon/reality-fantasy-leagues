@@ -161,6 +161,9 @@ export interface QuestionView {
   answered: number;
   /** Once it's closed: how it stands as far as you've seen (still to settle, off, or what was right). */
   verdict: Verdict | null;
+  /** A call's (Make a game step 5): when its part was decided (ms, the game's timeline), so someone behind live sees it settle only
+   *  once they're past it (BACKLOG 308); null while it isn't, or for any other question. */
+  settledAt: number | null;
   /** Once it's closed: everyone's answers, you first, and how each did as far as you've seen. */
   people: QuestionPerson[];
   /** Step A14 part 2: a question played against the bot's own call: whether the bot has made its call on this window (before it
@@ -658,6 +661,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       mine,
       answered: new Set(theirs.map((a) => a.playerId)).size,
       verdict: null,
+      settledAt: closed ? (facts.games?.get(ep)?.callAt ?? null) : null,
       people: [],
       bot: made && Spec.isBeat(q) ? { called: made.has(Spec.botKey(q, ep)), answer: null, right: null } : null,
     };

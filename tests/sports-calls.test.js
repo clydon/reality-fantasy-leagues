@@ -57,6 +57,25 @@ test("the next score and first to a number: decided by the play that does it, mi
   assert.equal(W.windowCall(p.slice(0, 3), reach, true), null, "the game ended first: it doesn't count");
 });
 
+test("when a call was decided: the play that ends it, on the game's timeline (BACKLOG 308: held from someone behind until then)", () => {
+  n = 0;
+  const p = [play(1, { score: { A: 3, B: 0 } }), play(1, { score: { A: 3, B: 0 } }), play(1, { score: { A: 3, B: 7 } }), play(1, { score: { A: 10, B: 7 } })];
+  const next = { from: { kind: "moment", at: Date.parse(p[0].at) + 1 }, to: { kind: "score" } };
+  assert.equal(W.windowDecidedAt(p.slice(0, 2), next, false), null, "not decided yet");
+  assert.equal(W.windowDecidedAt(p, next, false), Date.parse(p[2].at), "the score that decides it");
+  assert.equal(W.windowDecidedAt(p.slice(0, 2), next, true), Date.parse(p[1].at), "over with no more scoring: its last play");
+  n = 0;
+  const w = { from: { kind: "next-unit", after: "p1" }, to: { kind: "unit" } };
+  const k = play(1, { unit: "d0", team: "A" });
+  const a = [play(1, { unit: "d1", team: "A" }), play(1, { unit: "d1", team: "A", deltas: { k: { PUNT: 1 } } })];
+  const b = play(1, { unit: "d2", team: "B" });
+  assert.equal(W.windowDecidedAt([k, ...a], w, false), null, "the drive's still going");
+  assert.equal(W.windowDecidedAt([k, ...a, b], w, false), Date.parse(b.at), "a drive: the next drive's first play");
+  const g = F.partGame({ final: false, sides: [{ id: "A", score: 0 }, { id: "B", score: 0 }], lines: {}, people: {}, plays: [k, ...a, b] }, w);
+  assert.equal(g.game.call, "Punt");
+  assert.equal(g.game.callAt, Date.parse(b.at), "kept with the call");
+});
+
 test("graded: a call's facts settle its question (answers.js final:call)", () => {
   const g = { status: "final", sides: [{ id: "A", score: 0 }, { id: "B", score: 0 }], lines: {}, teams: {}, call: "Punt" };
   const q = { id: "call", ask: "How does the next drive end?", answer: "choice", options: ["Touchdown", "Field goal", "Punt", "Turnover"], points: 1, asked: "each", closes: "start", settle: { by: "final", take: "call" } };

@@ -54,7 +54,7 @@ export const GET = apiRoute(async (req) => {
     [user.id]
   );
   const couchIds = couchRows.map((c) => c.id as string);
-  const [members, couchGames, myGames, face, notes] = await Promise.all([
+  const [members, couchGamesAll, myGamesAll, face, notes] = await Promise.all([
     couchMembers(couchIds),
     games(user.id, { couchIds }),
     games(user.id, { mine: true }),
@@ -69,6 +69,11 @@ export const GET = apiRoute(async (req) => {
     ),
     unreadNotes(user.id),
   ]);
+  // A call (BACKLOG 308) is a moment of a game's watch along, not a game: never one of your shows' games or moves, nor a show of
+  // yours because of it (docs/design-round/call-elsewhere-journey.md).
+  const callIds = new Set([...couchGamesAll, ...myGamesAll].filter((g) => g.liveCall).map((g) => g.leagueId));
+  const couchGames = couchGamesAll.filter((g) => !g.liveCall);
+  const myGames = myGamesAll.filter((g) => !g.liveCall);
   const people = [user.id, ...[...members.values()].flat().map((m) => m.userId)];
   const follows = await followsOf(user.id, people);
   const open = (userId: string) => follows.filter((f) => f.userId === userId && f.following && !f.private);
@@ -240,7 +245,7 @@ export const GET = apiRoute(async (req) => {
       })),
     // Leagues with no season in the catalog (a league still being set up), so they're not lost.
     unscheduled: myGames.filter((g) => !g.seasonId).map((g) => gameOut(g)),
-    moves: [...runnerMoves, ...moves.items, ...callMoves, ...sheetMoves],
+    moves: [...runnerMoves, ...moves.items.filter((m) => !callIds.has(m.leagueId)), ...callMoves, ...sheetMoves],
     // The leagues you run's own to-dos: Backstage and the dot on a show's menu (step 5), never Tonight.
     backstage: moves.commish,
     // What you've hidden from the guide (step 11): shows here and TV listings; your own shows always show.

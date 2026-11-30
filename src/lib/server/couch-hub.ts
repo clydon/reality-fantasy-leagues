@@ -188,7 +188,9 @@ async function callsThrough(state: LeagueState, g: Game & { seasonId: string }, 
 
 export async function couchHub(user: SessionUser, couchId: string): Promise<CouchHub> {
   await requireCouch(user, couchId);
-  const [members, all] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
+  const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
+  // A call (BACKLOG 308) is a moment of its game's watch along, not one of the couch's games.
+  const all = everything.filter((g) => !g.liveCall);
   const people: Person[] = (members.get(couchId) ?? []).map((m) => ({ userId: m.userId, name: m.name }));
   const list = all.filter((g): g is Game & { seasonId: string } => !!g.seasonId);
   const seasonIds = [...new Set(list.map((g) => g.seasonId))];
