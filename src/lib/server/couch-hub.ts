@@ -476,7 +476,9 @@ async function feedFor(
     }
   }
 
-  // Who joined the couch lately, who started a game, and who started watching something openly that they don't play.
+  // Who joined the couch lately, who started a game, and who started watching something openly that they don't play: a show, or a
+  // sport's league; never a season made for a game (a team's season, a matchup: sports_matchups), which is a game's scope, not
+  // something anyone set out to watch (the user, 2026-11-29: "noise the couch doesn't need to know about").
   const member = new Map(people.map((p) => [p.userId, p.name]));
   const [{ rows: joined }, { rows: watching }, { rows: started }, planned, { rows: called }] = await Promise.all([
     // Someone joining a couch that was already going: not its founders (on it from the start), and not you.
@@ -488,6 +490,7 @@ async function feedFor(
     pool.query(
       `SELECT f.user_id, f.season_id, f.created_at FROM show_follows f
         WHERE f.user_id = ANY($1::text[]) AND f.following AND NOT f.private AND ${switchOn("where", "f.user_id")} AND f.created_at > now() - interval '60 days'
+          AND NOT EXISTS (SELECT 1 FROM sports_matchups sm WHERE sm.season_id = f.season_id)
           AND NOT EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
                            JOIN shows s ON s.slug = l.state->'settings'->>'showId'
                            JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
