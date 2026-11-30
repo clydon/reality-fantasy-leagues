@@ -108,7 +108,8 @@ export interface LiveClockAnchor {
 export function liveNflClock(a: LiveClockAnchor, now: number): number {
   const p = a.play && a.play.quarter === a.quarter ? a.play : null;
   // The newer of the two: ESPN's clock, or a play past it (the list ahead of the scoreboard).
-  const ahead = p != null && a.playSince != null && p.clock < a.clock;
+  // (Never a quarter's end at 0:00: it can reach the list after ESPN's clock is the next quarter's.)
+  const ahead = p != null && a.playSince != null && p.clock < a.clock && !(p.clock === 0 && isBreak(p.text));
   const clock = ahead ? p.clock : a.clock;
   const since = ahead ? a.playSince! : a.changedAt;
   if (clock <= 0) return 0;
