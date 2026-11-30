@@ -265,6 +265,27 @@ function readClock(key: string): GameClock | null {
     return null;
   }
 }
+/** The split between the game and the chat (the user, 2026-11-29: "we should have the adjustable split"): the game's share of the
+ *  two, 60% unless you've dragged it, kept on this phone for every game. Never below 20% either way. */
+const SPLIT_KEY = "gys-live-split";
+const SPLIT_DEFAULT = 0.6;
+const clampSplit = (x: number) => Math.min(0.8, Math.max(0.2, x));
+function readSplit(): number {
+  try {
+    const v = Number(localStorage.getItem(SPLIT_KEY));
+    return v > 0 && v < 1 ? clampSplit(v) : SPLIT_DEFAULT;
+  } catch {
+    return SPLIT_DEFAULT;
+  }
+}
+function writeSplit(v: number) {
+  try {
+    if (v === SPLIT_DEFAULT) localStorage.removeItem(SPLIT_KEY);
+    else localStorage.setItem(SPLIT_KEY, String(v));
+  } catch {
+    // A private window: the split lasts the visit.
+  }
+}
 function writeClock(key: string, c: GameClock | null) {
   try {
     if (c) localStorage.setItem(key, JSON.stringify(c));
@@ -305,6 +326,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   const hidden = recording || (hideAll && !shownSet.has(event));
   const key = clockKey(league, event);
   const [kept, setKept] = useState<GameClock | null>(() => readClock(key));
+  const [split, setSplit] = useState(readSplit);
   const clock: GameClock | null = kept ?? (hidden ? null : live());
   // Nothing ticks but your own clock while it runs (the game's own clock stops and starts; a play arrives at its broadcast gap).
   const [now, setNow] = useState(() => Date.now());
@@ -519,9 +541,13 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
       {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} />}
 
 
-      {/* The split (60/40): the game on top, the chat below. Before you've chosen how you're watching, the choice alone. */}
-      {/* Its last line fades at the seam rather than being cut. */}
-      <div data-sport-top className={`relative mt-2 min-h-0 overflow-y-auto ${clock ? "flex-[3_1_0] pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1 pb-3"}`}>
+      {/* The split (60/40 until you drag the seam): the game on top, the chat below. Before you've chosen how you're watching, the
+          choice alone. Its last line fades at the seam rather than being cut. */}
+      <div
+        data-sport-top
+        style={clock ? { flex: `${split} 1 0` } : undefined}
+        className={`relative mt-2 min-h-0 overflow-y-auto ${clock ? "pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1 pb-3"}`}
+      >
         {!clock ? (
           // Watching it later (Round 2m v2, "An hour late, the game on"): three ways in, nothing of the game shown until you pick.
           <section data-sport-start className="mx-4 mt-4 flex flex-col gap-2.5">
@@ -583,6 +609,11 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
 
       {clock && (
         <LiveChat
+          split={split}
+          onSplit={(v) => {
+            setSplit(v);
+            writeSplit(v);
+          }}
           league={league}
           event={event}
           eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
@@ -1155,6 +1186,67 @@ type ChatItem =
  * Reddit on or off, whose threads; a dot while something's left out) and the game's live calls, shown and disabled until they
  * exist (A15, BACKLOG 179: "Coming soon").
  */
+/**
+ * Dragging the seam between the game and the chat: the two panes follow the finger directly (no render a frame), and the share is
+ * kept when it lifts. The game's pane is the seam's sibling ([data-sport-top]); reading the newest, the chat stays at the newest.
+ */
+function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.RefObject<HTMLDivElement | null>, list: React.RefObject<HTMLOListElement | null>, onDone: (v: number) => void) {
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    const el = seam.current;
+    if (!el) return;
+    let v: number | null = null;
+    let pinned = false;
+    const top = () => el.parentElement?.querySelector<HTMLElement>("[data-sport-top]") ?? null;
+    const show = (x: number) => {
+      const t = top();
+      if (t) t.style.flex = `${x} 1 0`;
+      if (pane.current) pane.current.style.flex = `${1 - x} 1 0`;
+      if (pinned && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      el.setPointerCapture(e.pointerId);
+      const l = list.current;
+      pinned = !!l && l.scrollHeight - l.scrollTop - l.clientHeight < 40;
+      v = -1;
+    };
+    // The share of the space the two grow into (their padding aside), so the seam sits under the finger.
+    const pad = (x: HTMLElement) => {
+      const cs = getComputedStyle(x);
+      return parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    };
+    const move = (e: PointerEvent) => {
+      if (v == null) return;
+      const tEl = top();
+      const cEl = pane.current;
+      if (!tEl || !cEl) return;
+      const t = tEl.getBoundingClientRect();
+      const free = t.height + cEl.getBoundingClientRect().height - pad(tEl) - pad(cEl);
+      if (free <= 0) return;
+      v = clampSplit((e.clientY - t.top - pad(tEl)) / free);
+      show(v);
+    };
+    const up = () => {
+      if (v != null && v >= 0) done.current(v);
+      v = null;
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+  }, [seam, pane, list]);
+}
+
 function LiveChat(p: {
   league: string;
   event: string;
@@ -1173,6 +1265,9 @@ function LiveChat(p: {
   /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
   where: string | null;
   above?: React.ReactNode;
+  /** The game's share of the screen above the chat, and a new share kept. */
+  split: number;
+  onSplit: (v: number) => void;
 }) {
   const room = useLeagueRoom(p.league, p.couchId).data;
   const act = useRoomActions(p.league, p.couchId);
@@ -1208,7 +1303,11 @@ function LiveChat(p: {
 
   // Held at the bottom while you're there; read back and it stays put, with a way down when something new comes.
   const list = useRef<HTMLOListElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const seam = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const keep = (v: number) => p.onSplit(Math.round(clampSplit(v) * 100) / 100);
+  useSeamDrag(seam, pane, list, keep);
   const [leftAt, setLeftAt] = useState(0);
   const count = items.length;
   const missed = atBottom ? 0 : count - leftAt;
@@ -1240,9 +1339,35 @@ function LiveChat(p: {
 
   return (
     <>
-      {/* The seam between the game and the talk. */}
-      <div aria-hidden className="h-px flex-none bg-border" />
-      <div className="relative flex min-h-0 flex-[2_1_0] flex-col">
+      {/* The seam between the game and the talk: a handle to drag, up for more chat, down for more game. A 24px band over a 1px
+          line (it takes no height of its own); arrow keys move it, a double tap puts it back to 60/40. */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Drag to resize the game and the chat"
+        aria-valuemin={20}
+        aria-valuemax={80}
+        aria-valuenow={Math.round(p.split * 100)}
+        tabIndex={0}
+        ref={seam}
+        data-live-split={Math.round(p.split * 100)}
+        onDoubleClick={() => keep(SPLIT_DEFAULT)}
+        onKeyDown={(e) => {
+          const step = e.key === "ArrowUp" ? -0.05 : e.key === "ArrowDown" ? 0.05 : null;
+          if (step != null) {
+            e.preventDefault();
+            keep(p.split + step);
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            keep(e.key === "Home" ? 0.2 : 0.8);
+          }
+        }}
+        className="group relative z-[5] -my-3 flex h-[25px] flex-none cursor-row-resize touch-none select-none items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+      >
+        <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
+        <span aria-hidden className="relative h-[5px] w-10 rounded-full bg-edge transition-colors group-active:bg-muted-foreground" />
+      </div>
+      <div ref={pane} style={{ flex: `${1 - p.split} 1 0` }} className="relative flex min-h-0 flex-col">
         <ol
           ref={list}
           data-sport-chat
