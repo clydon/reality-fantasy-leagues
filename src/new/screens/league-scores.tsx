@@ -287,8 +287,13 @@ function ScoresList({ league, step, next, onNext, byDay, today, now, filter, set
               </button>
             )}
           </div>
-          {days.map((d) => {
-            const shown = d.games.filter(keep);
+          {/* The order you'd ask about it (the user, 2026-11-29: "seeing a game from Wednesday first does not feel right"): today and
+              the days to come, soonest first, then the days played, the latest first; in a day, the game on now, then what's to
+              come by kickoff, then the finals, the latest first. A past week reads newest first; a week to come, soonest first. */}
+          {[...days.filter((d) => d.day >= today), ...days.filter((d) => d.day < today).reverse()].map((d) => {
+            const rank = (g: WeekGame) => (!begun(g, now) ? 1 : g.state === "post" || g.final ? 2 : 0);
+            const at = (g: WeekGame) => Date.parse(g.at ?? "") || 0;
+            const shown = d.games.filter(keep).sort((a, b) => rank(a) - rank(b) || (rank(a) === 2 ? at(b) - at(a) : at(a) - at(b)));
             if (!shown.length) return null;
             return (
               <section key={d.day} data-scores-day={d.day}>
