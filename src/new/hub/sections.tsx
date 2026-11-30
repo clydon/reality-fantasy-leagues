@@ -910,7 +910,7 @@ function FeedRow({ e }: { e: FeedItem }) {
               : e.kind === "bingo"
                 ? `called BINGO on Episode ${e.episode} · look at their card`
                 : e.kind === "lap"
-                  ? "took a victory lap"
+                  ? "reacted to the game"
                   : null;
   const body = (
     <>

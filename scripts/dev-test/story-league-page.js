@@ -255,6 +255,20 @@ async function main() {
           await pg.locator("[data-games-rival-start]").first().click();
           await pg.waitForTimeout(2500);
         }, { ...gamesAt(), sheet: true });
+        // Change the game (the user, 2026-11-29: a game of teams you don't follow): the picker, then a chosen game's tiles.
+        await shoot("gameday-games-choose", async (pg) => {
+          await settleGames(pg);
+          await pg.locator("[data-games-change]").click();
+          await pg.locator("[data-choose-game]").waitFor({ timeout: 10000 });
+          await pg.waitForTimeout(600);
+        }, { ...gamesAt(), sheet: true });
+        await shoot("gameday-games-chosen", async (pg) => {
+          await settleGames(pg);
+          await pg.locator("[data-games-change]").click();
+          await pg.locator('[data-choose]:not([aria-pressed="true"])').last().click();
+          await pg.waitForTimeout(800);
+          await pg.locator("[data-games-next]").scrollIntoViewIfNeeded();
+        }, gamesAt());
       }
     }
     if (run("gameday") && TAB === "extras") {

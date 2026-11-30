@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CalendarDays, ChevronLeft, MessageCircle, Trophy, Tv, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, Gamepad2, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { NavLink } from "../nav";
 import { paths, type ShowTab } from "../routes";
@@ -149,7 +149,7 @@ export function ShowBar({
 const TAB_META: Record<ShowTab, { label: string; icon: LucideIcon }> = {
   tonight: { label: "Tonight", icon: Tv },
   episodes: { label: "Episodes", icon: CalendarDays },
-  games: { label: "Games", icon: Trophy },
+  games: { label: "Games", icon: Gamepad2 },
   cast: { label: "Cast", icon: Users },
   chat: { label: "Chat", icon: MessageCircle },
 };

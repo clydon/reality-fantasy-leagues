@@ -107,9 +107,9 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
         data-scores-open
         onClick={() => setAll(true)}
         aria-label={`Scores: ${total}${live ? `, ${live} live` : ""}${due ? `, ${due} ${due === 1 ? "move" : "moves"} due` : ""}. Open them all`}
-        className="nd-press relative z-[1] flex w-[88px] flex-none flex-col justify-center gap-1 bg-secondary pl-3 pr-4 text-left [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)]"
+        className="nd-press relative z-[1] flex w-[100px] flex-none flex-col justify-center gap-1 bg-secondary pl-3 pr-5 text-left [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)]"
       >
-        <span className="type-caption flex items-center text-[21px] leading-none">
+        <span className="type-caption flex items-center whitespace-nowrap text-[20px] leading-none">
           Scores
           <ChevronRight className="size-4 flex-none" strokeWidth={2.6} aria-hidden />
         </span>

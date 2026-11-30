@@ -14,8 +14,10 @@ import { SeasonCallSheet } from "../sports/season-call";
 import { useStartSport } from "../sports/start";
 import { toast } from "../ui/toast";
 import { useOwnCalls } from "../data";
-import { useNextGame } from "./league-page";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useNextGame, useUpcomingGames } from "./league-page";
+import { Sheet } from "../ui/sheet";
+import type { WeekGame } from "../data";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useLeagueTeams, useMySportsGames, type JoinGame } from "../data";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { LaunchRow, People } from "../show/whats-on";
@@ -161,7 +163,16 @@ function WithTheCouch({ toJoin, couchId, onJoin }: { toJoin: JoinGame[]; couchId
  */
 function StartTiles({ league, name, lnow, teams, meId }: { league: string; name: string; lnow: LeagueNow | null; teams: Team[]; meId: string }) {
   const now = useNow();
-  const next = useNextGame(league, teams, meId, lnow);
+  const mineNext = useNextGame(league, teams, meId, lnow);
+  const upcoming = useUpcomingGames(league, lnow);
+  // Any game can be the one (the user, 2026-11-29: "it should be possible to change the game. So you can play a game of a team(s)
+  // you don't follow"): yours by default, else the league's next; Change picks another.
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const picked = upcoming.find((g) => g.id === pickedId) ?? null;
+  const theGame = picked ?? mineNext?.g ?? upcoming[0] ?? null;
+  const yourNext = !!mineNext && theGame?.id === mineNext.g.id;
+  const next = theGame ? { g: theGame, mine: yourNext ? mineNext!.mine : (theGame.sides.find((x) => teams.some((t) => t.id === x.id && t.followers.some((f) => f.id === meId))) ?? theGame.sides[1]) } : null;
   const { games } = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const { start } = useStartSport();
   const sport = league.split("/")[0];
@@ -213,11 +224,22 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
               </span>
             }
           >
-            Next game
+            {yourNext ? "Next game" : "A game"}
           </SportsLabel>
+          <div className="-mt-1 mb-2 flex items-center justify-between gap-2">
+            <span data-games-next-name className="min-w-0 truncate text-[14px] font-semibold">
+              {next.g.sides[0].short} at {next.g.sides[1].short}
+            </span>
+            {upcoming.length > 1 && (
+              <button type="button" data-games-change onClick={() => setChoosing(true)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+                Change
+              </button>
+            )}
+          </div>
           <GameTiles count={nextTiles.length}>{nextTiles}</GameTiles>
         </section>
       )}
+      <ChooseGame open={choosing} onOpenChange={setChoosing} games={upcoming} chosen={next?.g.id ?? null} onChoose={(id) => (setPickedId(id), setChoosing(false))} />
       {weekTiles.length > 0 && (
         <section data-games-week>
           <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${left} ${left === 1 ? "game" : "games"} to come`}</span>}>This week</SportsLabel>
@@ -358,5 +380,43 @@ function YourTeam({ league, teams, meId }: { league: string; teams: Team[]; meId
         ))}
       </div>
     </section>
+  );
+}
+
+/** Choose the game the tiles start on: every game still to come this week and next, by day, the chosen one marked. */
+function ChooseGame({ open, onOpenChange, games, chosen, onChoose }: { open: boolean; onOpenChange: (o: boolean) => void; games: WeekGame[]; chosen: string | null; onChoose: (id: string) => void }) {
+  const days = [...new Set(games.map((g) => dayOf(g.at!)))];
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Choose a game" subtitle="Any game still to come, this week or next">
+      <div data-choose-game className="flex flex-col pb-1">
+        {days.map((d) => (
+          <div key={d}>
+            <p className="mt-3 text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{d}</p>
+            {games
+              .filter((g) => dayOf(g.at!) === d)
+              .map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  data-choose={g.id}
+                  aria-pressed={g.id === chosen}
+                  onClick={() => onChoose(g.id)}
+                  className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+                >
+                  <span className="flex flex-none gap-1">
+                    <TeamMark abbr={g.sides[0].abbreviation ?? g.sides[0].short.slice(0, 3)} color={g.sides[0].color} size="xs" />
+                    <TeamMark abbr={g.sides[1].abbreviation ?? g.sides[1].short.slice(0, 3)} color={g.sides[1].color} size="xs" />
+                  </span>
+                  <span className={`min-w-0 flex-1 truncate text-[15px] ${g.id === chosen ? "font-bold" : "font-semibold"}`}>
+                    {g.sides[0].short} at {g.sides[1].short}
+                  </span>
+                  <span className="flex-none text-[13px] text-muted-foreground">{g.tbd ? "TBD" : clockOf(g.at!)}</span>
+                  {g.id === chosen && <Check className="size-4 flex-none" aria-hidden />}
+                </button>
+              ))}
+          </div>
+        ))}
+      </div>
+    </Sheet>
   );
 }

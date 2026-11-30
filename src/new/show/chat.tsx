@@ -499,7 +499,9 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
     const el = field.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+    // Empty, one line, its buttons' height: a long placeholder's wrap counts in scrollHeight (the user, 2026-11-29: the chat box
+    // stood taller than GIF and Send).
+    el.style.height = draft ? `${Math.min(el.scrollHeight, 132)}px` : "46px";
     if (box.current) setHeight(box.current.offsetHeight);
   }, [draft]);
 

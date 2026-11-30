@@ -225,9 +225,9 @@ async function main() {
       check(j.won.card != null && j.won.card <= 120, "the card is at most 120 px", `${j.won.card}`);
       check(j.won.yellow === 0, "the card isn't yellow (nothing due on the page)", `${j.won.yellow}`);
     }
-    if (j["sheet-ask"]) check(/Take a victory lap/.test(j["sheet-ask"].sheet ?? ""), "the game's sheet asks too");
+    if (j["sheet-ask"]) check(/React to the win/.test(j["sheet-ask"].sheet ?? ""), "the game's sheet asks too");
     if (j.pick) check(gifs.asked.some((a) => /q=Giants(\+|%20)win/i.test(a)), "the picker searched Giants win", gifs.asked.slice(-2).join(" "));
-    if (j["won-after"]) check(!j["won-after"].cardWords && /took a victory lap/.test(j["won-after"].all), "after: no card; the room line names the lap");
+    if (j["won-after"]) check(!j["won-after"].cardWords && /reacted to the game/.test(j["won-after"].all), "after: no card; the room line names the lap");
     const t0 = new Date(Date.now() - 60_000).toISOString();
     const lapsSam = (await (await call("sam")).call("GET", `/api/sports/laps?couch=${couch}&league=${encodeURIComponent(FB)}&teams=${C}`)).body;
     const lap = (lapsSam.laps ?? []).find((l) => l.event === bg.id);
@@ -243,7 +243,7 @@ async function main() {
     const r = await session("sam", room, [{ name: "sam-room", go: wait(2000) }], { wait: "[data-msg], main" });
     if (r["sam-room"]) check(/victory lap/i.test(r["sam-room"].room ?? "") && /24–17/.test(r["sam-room"].room ?? ""), "the room's message wears the lap and its final", r["sam-room"].room ?? "none");
     const h = await session("sam", "/home", [{ name: "sam-hub", full: true, go: async (pg) => pg.locator("[data-feed-list]").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120)) }], hubWait);
-    if (h["sam-hub"]) check(/took a victory lap/.test(h["sam-hub"].feed ?? ""), "Sam's feed has the lap", (h["sam-hub"].feed ?? "").slice(0, 200));
+    if (h["sam-hub"]) check(/reacted to the game/.test(h["sam-hub"].feed ?? ""), "Sam's feed has the lap", (h["sam-hub"].feed ?? "").slice(0, 200));
 
     // Casey hiding sports scores: nothing of the lap, then all of it once she shows the week.
     await setting(pool, user("casey"), "hide_sports_scores", true);

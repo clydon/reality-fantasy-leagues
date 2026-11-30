@@ -2,15 +2,15 @@
 
 // The victory lap (docs/PLAN-sports-couch.md C3; the design: docs/design-round/victory-lap-spec.md (Intent), -first-view.md (PFD),
 // -shape.md (Impeccable)). When a couch member's team wins, that fan gets one prompt, easy to ignore: This week's lap card (under the
-// move strip) and the game's sheet once it's final. Take a victory lap opens the lap sheet: a GIF (React with a GIF's picker, already
+// move strip) and the game's sheet once it's final. React to the win opens the lap sheet: a GIF (React with a GIF's picker, already
 // searching "<team> win"), then a line if they like, then Post: it lands in the game's thread in the league's room (no push) and on
-// the couch's feed. Not this time ends the prompt on every phone; the sheet keeps a quiet "Take a victory lap" until the team plays
+// the couch's feed. Not this time ends the prompt on every phone; the sheet keeps a quiet "React to the win" until the team plays
 // again. The thesis: the result earns the GIF, so a lap always wears the final that earned it, from the fan's side.
 //
 // Hide sports scores: a lap says who won, so nothing of one (the prompt included) is drawn for anyone who hasn't shown its game.
 
 import { useState } from "react";
-import { ChevronRight, Trophy } from "lucide-react";
+import { ChevronRight, Smile } from "lucide-react";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { useLapActions, type GifHit, type Lap, type LapResult, type OpenLap } from "../data";
 import { Avatar } from "../ui/bars";
@@ -38,12 +38,13 @@ export function useLapShown(l: { event: string; at?: string | null; eventAt?: st
 /** "Giants 24–17 Bears": the final from the fan's team's side. */
 export const lapWords = (r: LapResult) => `${r.team.short} ${r.score[0]}–${r.score[1]} ${r.opponent.short}`;
 
-/** The one mark a lap wears everywhere it's drawn: a small trophy and "Victory lap", muted, on no fill. */
+/** The one mark a lap wears everywhere it's drawn: "Reaction", muted, on no fill (the user, 2026-11-29: "The 'victory lap' is cheesy. It
+ *  can just be a reaction to the game"). */
 export function LapTag({ className = "" }: { className?: string }) {
   return (
     <span data-lap-tag className={`type-caption inline-flex items-center gap-1 text-[12px] tracking-[0.06em] text-muted-foreground ${className}`}>
-      <Trophy className="size-[13px]" aria-hidden />
-      Victory lap
+      <Smile className="size-[13px]" aria-hidden />
+      Reaction
     </span>
   );
 }
@@ -94,10 +95,10 @@ export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?
         className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${p.standalone ? "" : "border-t border-border"}`}
       >
         <span aria-hidden className="grid size-9 flex-none place-items-center rounded-[8px] bg-chyron/[.12] text-chyron">
-          <Pictogram id="trophy" className="size-[22px]" />
+          <Pictogram id="heart" className="size-[22px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] leading-tight">Celebrate the win</b>
+          <b className="block text-[15px] leading-tight">React to the win</b>
           <small className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
             {p.standalone ? `${lap.team.short} won ${lap.score[0]}–${lap.score[1]} · ` : ""}
             {others}Post a GIF to the couch
@@ -137,7 +138,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
   return (
     <>
     <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
-      <section data-lap-card={lap.event} aria-label={`${lap.team.short} won: take a victory lap`} className="mt-4 min-h-0 overflow-hidden">
+      <section data-lap-card={lap.event} aria-label={`${lap.team.short} won: react to the win`} className="mt-4 min-h-0 overflow-hidden">
         <div className="rounded-[4px] bg-card px-3.5 pb-2 pt-2.5">
           <div className="flex items-center gap-2.5">
             <TeamMark abbr={lap.team.abbreviation ?? lap.team.short.slice(0, 3)} color={lap.team.color} size="sm" team={teamKeyOf(p.league, lap.team.id)} />
@@ -152,7 +153,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
           </p>
           <div className="mt-2 flex items-center gap-2">
             <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
-              Take a victory lap
+              React to the win
             </Btn>
             <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
               Not this time
@@ -179,7 +180,7 @@ export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; c
 
 /**
  * The game's sheet once it's final, for the winning fan: the ask alone (the bug above says the score). After Not this time, a quiet
- * "Take a victory lap" until the team plays again; after a lap, nothing (the laps below show it).
+ * "React to the win" until the team plays again; after a lap, nothing (the laps below show it).
  */
 export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null; league: string; couchId: string; gifs: boolean }) {
   const { take } = useLapActions(couchId, league);
@@ -204,8 +205,8 @@ export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null;
     <div data-lap-prompt={quiet ? "quiet" : "ask"} className="mt-3">
       {quiet ? (
         <button type="button" data-lap-take onClick={() => setSheetLap(lap)} className="nd-press inline-flex h-11 items-center gap-1.5 text-[14px] font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-          <Trophy className="size-4" aria-hidden />
-          Take a victory lap
+          <Smile className="size-4" aria-hidden />
+          React to the win
         </button>
       ) : (
         // Flush on the sheet (a panel on the sheet's own ground read as a stray indent: the check).
@@ -216,7 +217,7 @@ export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null;
           </p>
           <div className="mt-2 flex items-center gap-2">
             <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
-              Take a victory lap
+              React to the win
             </Btn>
             <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
               Not this time
@@ -276,7 +277,7 @@ function LapSheetBody({ lap, league, couchId, gifs, onClose }: { lap: OpenLap | 
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="Victory lap" subtitle={subtitle}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="React to the win" subtitle={subtitle}>
       <div data-lap-sheet={step} aria-busy={saving || undefined} key={step} className="motion-safe:animate-[chat-in_150ms_ease-out]">
         {step === "pick" ? (
           <>
@@ -364,8 +365,8 @@ export function VictoryLaps({ laps, meId }: { laps: Lap[]; meId: string }) {
   return (
     <section data-victory-laps={laps.length}>
       <div className="mb-2.5 mt-6 flex items-center gap-1.5 text-muted-foreground">
-        <Trophy className="size-4" aria-hidden />
-        <span className="type-caption text-[15px] tracking-[0.04em]">Victory laps</span>
+        <Smile className="size-4" aria-hidden />
+        <span className="type-caption text-[15px] tracking-[0.04em]">Reactions</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         {laps.map((l) => (

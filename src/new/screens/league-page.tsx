@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, ListOrdered, MessageCircle, Settings, Trophy, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, type LucideIcon } from "lucide-react";
 import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useRoomLatest, useSportsRecordings, useYourTeams, useLaps, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
@@ -40,7 +40,8 @@ import { LeagueSettingsPage, useLeagueSettings } from "../settings/league-page";
 const TABS: Record<LeagueTab, { label: string; icon: LucideIcon }> = {
   week: { label: "This week", icon: CalendarDays },
   schedule: { label: "Schedule", icon: ListOrdered },
-  games: { label: "Games", icon: Trophy },
+  // A gamepad, not a trophy (the user, 2026-11-29: "The trophy is not clear").
+  games: { label: "Games", icon: Gamepad2 },
   chat: { label: "Chat", icon: MessageCircle },
 };
 
@@ -368,16 +369,23 @@ function ThisWeek({ league, name, now: lnow }: { league: string; name: string; n
 
 const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-/** Your teams' next game still to come, this week or next (on a Sunday night the next is next week's), with your side of it. */
-export function useNextGame(league: string, teams: Team[], meId: string, lnow: LeagueNow | null): { g: WeekGame; mine: WeekSide } | null {
+/** The league's games still to come this week and next (on a Sunday night the next are next week's), soonest first. */
+export function useUpcomingGames(league: string, lnow: LeagueNow | null): WeekGame[] {
   const now = useNow();
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const after = lnow?.to ? plusDays(lnow.to, 1) : null;
   const later = useLeagueWeek(league, after, after ? plusDays(after, 6) : null);
+  const seen = new Set<string>();
+  return [...week.games, ...later.games]
+    .filter((x) => x.at && !begun(x, now) && !(x.called && x.called !== "suspended") && !seen.has(x.id) && (seen.add(x.id), true))
+    .sort((x, y) => Date.parse(x.at!) - Date.parse(y.at!));
+}
+
+/** Your teams' next game still to come, this week or next, with your side of it. */
+export function useNextGame(league: string, teams: Team[], meId: string, lnow: LeagueNow | null): { g: WeekGame; mine: WeekSide } | null {
+  const upcoming = useUpcomingGames(league, lnow);
   const mine = new Set(teams.filter((t) => t.followers.some((f) => f.id === meId)).map((t) => t.id));
-  const g = [...week.games, ...later.games]
-    .filter((x) => x.at && !begun(x, now) && !(x.called && x.called !== "suspended") && x.sides.some((s) => mine.has(s.id)))
-    .sort((x, y) => Date.parse(x.at!) - Date.parse(y.at!))[0];
+  const g = upcoming.find((x) => x.sides.some((s) => mine.has(s.id)));
   return g ? { g, mine: g.sides.find((s) => mine.has(s.id))! } : null;
 }
 
@@ -461,7 +469,7 @@ function RoomLine({ league }: { league: string }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px]">
           <b className="font-semibold">{m.name}</b>
-          {m.lap ? " took a victory lap" : m.gif ? " sent a GIF" : `: ${m.text}`}
+          {m.lap ? " reacted to the game" : m.gif ? " sent a GIF" : `: ${m.text}`}
         </span>
         <span className="mt-[3px] block truncate text-[13px] text-muted-foreground">
           {m.eventName ? `${m.eventName} · ` : ""}
