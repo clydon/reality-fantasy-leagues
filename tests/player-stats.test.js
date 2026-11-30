@@ -182,3 +182,24 @@ test("a show's chips are its own parts in its own words; a column only where som
     if (b.kind === "talk") assert.ok(!all.some((c) => c.key === "waysOut"), `${name}: a talk show has no ways out`);
   }
 });
+
+test("a group's record on a moment counts each episode for the group someone was on then: a swap moves them", () => {
+  const Gr = jiti("../src/lib/stats/groups.ts");
+  const state = {
+    castaways: [
+      { id: "a", tribeId: "blue", startTribeId: "red" },
+      { id: "b", tribeId: "red" },
+      { id: "c", tribeId: "blue" },
+    ],
+    episodes: [
+      { number: 1, scoringEvents: [{ type: "tribeImmunity", castawayId: "a" }] },
+      { number: 2, scoringEvents: [{ type: "tribeImmunity", castawayId: "c" }] },
+      // Episode 3: a swaps from red to blue; blue wins.
+      { number: 3, groups: [{ castawayId: "a", tribeId: "blue" }], scoringEvents: [{ type: "tribeImmunity", castawayId: "a" }] },
+      { number: 4, scoringEvents: [] },
+    ],
+  };
+  const r = Gr.groupRecords(state, ["tribeImmunity"], 3);
+  assert.deepEqual(r.red, { n: 1, of: 3 }, "red won episode 1, with a on it then");
+  assert.deepEqual(r.blue, { n: 2, of: 3 }, "blue won 2 and 3, a's win in 3 counting for blue");
+});

@@ -28,6 +28,7 @@ import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
 import type { TableCol } from "@/lib/stats/table";
+import { groupRecords, type GroupRecord } from "@/lib/stats/groups";
 
 /** Each game's lead context, read once a request (its rulebook), by its state. */
 const leadCtx = new WeakMap<object, Promise<LeadContext | null>>();
@@ -156,6 +157,8 @@ export interface QuestionView {
   lead?: TableCol | null;
   /** A question about a moment (yes or no, how many): that moment's column, for its track record (how often it's happened). */
   track?: TableCol | null;
+  /** A group answer's record on the lead's moment (src/lib/stats/groups.ts): by group id, in how many episodes, of how many. */
+  groupRecord?: Record<string, GroupRecord> | null;
   seasonId?: string;
   /** L3 part 2e: a bracket's draw as listed (sports/score.ts drawNow), the draw as it was made and nothing it's played since (no
    *  spoiler): how many rounds it is (`first`, the first round's distance from the final), its first round's matches, and who's in
@@ -688,6 +691,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "table") Object.assign(view1, { lead: l.col, seasonId: r.seasonId });
+      // A group answer: each group's record on that moment, as far as you've seen, through swaps and merges.
+      if (l?.kind === "table" && q.answer === "group") view1.groupRecord = groupRecords(view, Object.keys(l.col.of), ep ? ep - 1 : Number.POSITIVE_INFINITY);
     }
     if (!closed && !behind && view1.faces?.length) view1.stats = await pickStats(r.seasonId, h.state, q, view1.faces.map((f) => f.id), ep || episode || 1, h.mark, sports === null ? null : sportsProviders({ base: sports }));
     if (!closed && q.shown === "picked" && !behind) {

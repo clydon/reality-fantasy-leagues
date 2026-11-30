@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Minus, Plus } from "lucide-react";
-import type { QuestionFace, QuestionView } from "../data";
+import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
@@ -243,7 +243,9 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
     <>
       {q.from === "team" && <p className="mb-2 text-[13px] text-muted-foreground">From your team</p>}
       {/* docs/PLAN-player-stats.md: a question naming the show's people gets its number and Pick · Stats (the server's lead). */}
-      {q.lead && q.seasonId && q.answer === "person" ? (
+      {q.lead && q.groupRecord && q.answer === "group" ? (
+        <GroupPick q={q} chosen={chosen} onTap={tap} />
+      ) : q.lead && q.seasonId && q.answer === "person" ? (
         <ShowPick
           seasonId={q.seasonId}
           couchId={null}
@@ -259,6 +261,66 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
       )}
       {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </>
+  );
+}
+
+/**
+ * A group answer with its record (docs/PLAN-player-stats.md; the mock's t-group: "Which tribe wins immunity?"): each group by how many
+ * episodes someone on it then had the moment, most first, out of the episodes it was there for (src/lib/stats/groups.ts: through
+ * swaps). A tap picks, as the faces do.
+ */
+function GroupPick({ q, chosen, onTap }: { q: QuestionView; chosen: string[]; onTap: (id: string) => void }) {
+  const rec = q.groupRecord ?? {};
+  const col = q.lead!;
+  const colours = useSeasonStats(q.seasonId ?? "", null, null, !!q.seasonId).data?.groups ?? [];
+  const colourOf = (name: string) => colours.find((g) => g.name.toLowerCase() === name.toLowerCase())?.colour ?? null;
+  const faces = [...(q.faces ?? [])].sort((a, b) => (rec[b.id]?.n ?? -1) - (rec[a.id]?.n ?? -1) || (rec[a.id]?.of ?? 0) - (rec[b.id]?.of ?? 0) || a.name.localeCompare(b.name));
+  const through = Math.max(0, ...Object.values(rec).map((r) => r.of));
+  return (
+    <div data-group-pick>
+      <p className="flex items-baseline justify-between gap-2 pb-2 text-[13px] text-muted-foreground">
+        <span className="min-w-0">
+          <b className="font-bold text-foreground">{col.short}</b>
+          {through ? ` · over ${through} ${through === 1 ? "episode" : "episodes"}` : ""}
+        </span>
+        <span className="flex-none">most first</span>
+      </p>
+      <div className="grid gap-2" role="group" aria-label={q.ask}>
+        {faces.map((f) => {
+          const r = rec[f.id];
+          const on = chosen.includes(f.id);
+          const colour = colourOf(f.name);
+          return (
+            <button
+              key={f.id}
+              type="button"
+              data-answer-face={f.id}
+              data-answer-name={f.name}
+              aria-pressed={on}
+              aria-label={`${f.name}${r ? `, ${r.n} of ${r.of}` : ""}`}
+              onClick={() => onTap(f.id)}
+              className={`nd-press relative flex min-h-16 items-center gap-3 overflow-hidden rounded-[5px] bg-plate px-3.5 text-left text-plate-foreground ${on ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : ""}`}
+            >
+              <i aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: colour ?? "var(--plate-muted)" }} />
+              <b className="type-caption min-w-0 flex-1 truncate pl-1 text-[22px]">{f.name}</b>
+              {r ? (
+                <span className="flex-none text-right">
+                  <b className="type-num block text-[28px] leading-none">{r.n}</b>
+                  <small className="text-[12px] text-plate-muted">of {r.of}</small>
+                </span>
+              ) : (
+                <small className="text-[12.5px] text-plate-muted">New</small>
+              )}
+              {on && (
+                <span className="grid size-[26px] flex-none place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-[15px]" strokeWidth={3} aria-hidden />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
