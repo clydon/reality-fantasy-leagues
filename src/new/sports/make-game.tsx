@@ -28,6 +28,7 @@ import { clockKey, readClock, useLiveGame, useSides } from "./live-view";
 import { Glyph } from "./make-glyphs";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
+import { SportPick } from "../stats/sport-pick";
 
 // Make a game on the game you're watching (docs/PLAN-make-a-game.md step 4; the design: docs/design-round/make-a-game-journey.md,
 // rounds 1 to 7). One sheet, three doors (a game's sheet, the live view's game button, the Games tab's On now), opened at your
@@ -930,8 +931,6 @@ function YourPick({ league, r, d, said, couchId, players, at, onDone }: { league
   const q = useSeasonDraft(r.seasonId, couchId, { poll: true });
   const game = q.data?.games.find((g) => g.leagueId === r.leagueId) ?? null;
   const counted = MG.countedOf(league, d.stat);
-  const [pos, setPos] = useState<string>("likely");
-  const [find, setFind] = useState("");
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const opened = useRef(false);
@@ -943,24 +942,30 @@ function YourPick({ league, r, d, said, couchId, players, at, onDone }: { league
       .then(() => q.refetch())
       .catch(() => {});
   }, [game, r.seasonId, r.leagueId, q]);
-  const byName = new Map(players.map((p) => [p.name.toLowerCase(), p]));
-  const info = (name: string) => byName.get(name.toLowerCase()) ?? null;
-  const key = counted ? Object.keys(counted.points)[0] : d.stat;
-  const posOrder = counted?.positions ?? [];
-  const cast = (game?.cast ?? [])
-    .map((c) => ({ c, p: info(c.name) }))
-    .filter(({ c, p }) => (pos === "likely" ? posOrder.includes(p?.position ?? "") : pos === "all" ? true : p?.position === pos) && (!find || c.name.toLowerCase().includes(find.toLowerCase())))
-    .sort((x, y) => (posOrder.indexOf(x.p?.position ?? "") + 99) % 99 - ((posOrder.indexOf(y.p?.position ?? "") + 99) % 99) || (y.p?.avg[key] ?? -1) - (x.p?.avg[key] ?? -1))
-    .slice(0, find ? 60 : 40);
+  // Who can be picked, with an injury that keeps them out said (docs/PLAN-player-stats.md: the pick's numbers, SportPick).
+  const cast = useMemo(() => {
+    const byName = new Map(players.map((p) => [p.name.toLowerCase(), p]));
+    return (game?.cast ?? []).map((c) => {
+      const p = byName.get(c.name.toLowerCase());
+      const inj = p?.injury ?? null;
+      return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null };
+    });
+  }, [game?.cast, players]);
   const locked = !!game?.you && game.locked.includes(game.you);
   const mine = locked ? (game?.mine ?? []) : team;
   const need = game?.size ?? d.count;
-  const names = mine.map((id) => game?.cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "").filter(Boolean);
+  const lastName = (id: string) => game?.cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "";
+  const names = mine.map(lastName).filter(Boolean);
   const toggle = (id: string) => {
     if (locked) return toast.quiet("You're in. Change it to pick again.");
     if (team.includes(id)) setTeam(team.filter((x) => x !== id));
     else if (team.length < need) setTeam([...team, id]);
-    else setTeam([...team.slice(1), id]);
+    else {
+      // A pick that replaces another says whom, with Undo (the journey's path 5).
+      const before = team;
+      setTeam([...team.slice(1), id]);
+      toast(`${lastName(id)} picked (was ${lastName(team[0])})`, { undo: () => setTeam(before) });
+    }
   };
   async function done() {
     if (!game?.you || busy) return;
@@ -983,40 +988,10 @@ function YourPick({ league, r, d, said, couchId, players, at, onDone }: { league
       <p className="text-[14px] leading-snug text-muted-foreground">
         {said.sentence.replace(/^Each of us picks \d+ \w+ /, "").replace(/^to /, "To ").replace(/\.$/, "")} · {said.closes.toLowerCase()}
       </p>
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {["likely", ...posOrder.slice(0, 4), "all"].map((x) => (
-          <button key={x} type="button" aria-pressed={pos === x} onClick={() => setPos(x)} className={`nd-press h-10 flex-none rounded-full px-4 text-[15px] font-semibold ${pos === x ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
-            {x === "likely" ? "Likely" : x === "all" ? "All" : x}
-          </button>
-        ))}
-      </div>
-      <label className="mt-3 flex h-12 items-center gap-2 rounded-[6px] px-3 outline-1 -outline-offset-1 outline-edge">
-        <Search className="size-4 text-muted-foreground" aria-hidden />
-        <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a player" className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
-      </label>
       {!game ? (
         <div aria-busy className="mt-3 h-40 animate-pulse rounded-[8px] bg-card" />
       ) : (
-        <ul data-make-pick-list className="mt-1">
-          {cast.map(({ c, p }) => {
-            const on = mine.includes(c.id);
-            return (
-              <li key={c.id}>
-                <button type="button" data-make-pick={c.id} aria-pressed={on} onClick={() => toggle(c.id)} className="nd-press flex min-h-[58px] w-full items-center gap-3 border-b border-border py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-[17px] font-semibold">{c.name}</b>
-                    <span className="text-[13px] text-muted-foreground">
-                      {p?.position ?? "—"}
-                      {c.tribe ? ` · ${c.tribe.name.split(" ").slice(-1)[0]}` : ""}
-                    </span>
-                  </span>
-                  <span className={`grid size-8 flex-none place-items-center rounded-full ${on ? "bg-foreground text-background" : "outline-2 -outline-offset-2 outline-edge"}`}>{on && <Check className="size-4" aria-hidden />}</span>
-                </button>
-              </li>
-            );
-          })}
-          {!cast.length && <li className="py-4 text-[14px] text-muted-foreground">Nobody here: try All</li>}
-        </ul>
+        <SportPick league={league} cast={cast} points={counted?.points ?? { [d.stat]: 1 }} likely={counted?.positions ?? []} picked={mine} onToggle={toggle} poolName={said.name} />
       )}
       <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-3 flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
         <span className="min-w-0 flex-1">

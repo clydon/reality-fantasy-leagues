@@ -525,7 +525,7 @@ async function sportsWorld(pool, fx) {
       { you: "Open the live game's sheet, tap Make a game on the rest of it", expect: "Squares for now, each a starting point", do: (p) => makeDoor(p), wait: 800, check: async (a, bf, p) => /starting point/i.test(await sheetText(p)) },
       { you: "Tap the touchdown pool square", expect: "Its setup: what counts, players each, how you pick, when; the sentence over Start it", do: (p) => p.locator('[data-make-square^="pool-"] button').first().click(), wait: 800, check: async (a, bf, p) => /Each of us picks 1 player to score a touchdown/i.test(await sheetText(p)) },
       { you: "Tap Start it", expect: "Made, with an Undo; my pick opens at once", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /your pick/i.test(await sheetText(p)) && /undo/i.test(a.toasts.join(" ")) },
-      { you: "Tap the first player", expect: "Ticked; the foot names them; Lock in", do: (p) => p.locator("[data-make-pick]").first().click({ timeout: 8000 }), wait: 600, check: async (a, bf, p) => /lock in/i.test(await sheetText(p)) },
+      { you: "Tap the first player", expect: "Ticked; the foot names them; Lock in", do: (p) => p.locator("[data-ring]").first().click({ timeout: 8000 }), wait: 600, check: async (a, bf, p) => /lock in/i.test(await sheetText(p)) },
       { you: "Tap Lock in", expect: "I'm in; it says until when I can change it", do: (p) => p.locator("[data-make-done]").click(), wait: 2500, check: (a) => /you're in/i.test(a.toasts.join(" ")) },
     ]);
     await scenario("make-mistaps", "Mis-taps and Back in Make a game", "The journey's paths 2-4: a slot, a wrong tile, Back part-way, then out with nothing made.", b, [
@@ -557,7 +557,7 @@ async function sportsWorld(pool, fx) {
         await p.locator('[data-make-square^="pool-"] button').first().click();
       }, wait: 1000 },
       { you: "Tap Start it", expect: "My pick: each player with a number that says how often they score", do: (p) => p.locator("[data-make-start]").click(), wait: 4000, check: async (a, bf, p) => /\b\d+(\.\d+)?\s*(td|tds|touchdowns?|a game|\/g)\b/i.test(await sheetText(p)) },
-      { you: "Tap a player's name to see their season", expect: "Their numbers, without picking them", do: (p) => p.locator("[data-make-pick]").nth(1).click({ timeout: 8000 }), wait: 1200, check: async (a, bf, p) => (await p.locator("[data-make-pick][aria-checked=true], [data-make-pick][aria-pressed=true]").count()) === 0 },
+      { you: "Tap a player's name to see their season", expect: "Their numbers, without picking them", do: (p) => p.locator("[data-open-row]").nth(1).click({ timeout: 8000 }), wait: 1200, check: async (a, bf, p) => (await p.locator("[data-ring][aria-pressed=true]").count()) === 0 && (await p.locator("[data-player-sheet]").count()) > 0 },
       { you: "Look for a Stats view of the list", expect: "A switch or a column to compare them", do: async () => {}, wait: 300, check: async (a, bf, p) => /stats/i.test(await sheetText(p)) },
       { you: "Escape", expect: "Closes; the game made, my pick not locked", do: (p) => p.keyboard.press("Escape"), wait: 1500 },
     ]);

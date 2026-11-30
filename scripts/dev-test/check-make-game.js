@@ -131,7 +131,8 @@ const sheet = (p) => p.locator("[data-make-game]");
       await p.locator('[data-make-view="started"]').waitFor({ timeout: 20000 });
       await p.waitForTimeout(2500);
       await shot(p, "pool-pick", "Started: Your pick, likely positions first");
-      const first = p.locator("[data-make-pick]").first();
+      // A ring picks (docs/PLAN-player-stats.md: the name opens the player, the ring picks).
+      const first = p.locator("[data-ring]").first();
       if (await first.count()) {
         await first.click();
         await shot(p, "pool-picked", "One picked: the foot says who, Lock in");
