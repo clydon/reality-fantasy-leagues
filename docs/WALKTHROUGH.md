@@ -87,6 +87,17 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 16 (2026-11-30, a human walkthrough design session: Start a game, before its redesign)
+
+`walkthrough.js --world=more --only=start-fantasy,start-pool-fast,start-tonight` on today's Start a game, then the journey's paths
+on its mock (`walk-mock.js --walk=scripts/dev-test/walks/start-a-game.js`, 29 steps, all as expected after one fix). Today's,
+16 steps: Conor finds Fantasy league in the first view, but from the one-episode door it comes set to Just Episode 6, its team size
+isn't in the setup's first view, and Your team opens a screen over the setup (Back keeps the setup). Andrew's survival pool is under
+the fold (the search finds it; its setup is short, Start in view). Joanna taps a category chip, then Back: **Start a game closes**,
+everything gone; reopening it didn't take on the first tap in the walk (unconfirmed). The mock's walk found the square's slot kept
+saying "5 each" after the setup changed it to 4 (fixed: a slot says the value as set). Findings: BACKLOG 316 (the redesign closes
+them); the journey: docs/design-round/start-a-game-journey.md.
+
 ## Round 15 (2026-11-30: a pick by the numbers, before the stats design)
 
 The human walkthrough session for [PLAN-player-stats.md](PLAN-player-stats.md) ([the journey](design-round/stats-pick-journey.md)).

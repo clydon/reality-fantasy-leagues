@@ -685,6 +685,51 @@ async function moreWorld(pool, fx) {
       { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
     ]);
 
+    // Round 16 (2026-11-30, the Start a game redesign: docs/design-round/start-a-game-journey.md): three people start a season
+    // game as they would, mistakes included, on today's Start a game; the same walks run on the redesign.
+    const openStart = async (p) => {
+      await p.goto(games, { waitUntil: "load" });
+      await p.waitForTimeout(2500);
+      await p.getByText(/^Start a (one-episode )?game/).first().click({ timeout: 8000 });
+    };
+    const inView = async (p, text) => {
+      const box = await p.locator("[role=dialog]").last().getByText(text, { exact: true }).first().boundingBox().catch(() => null);
+      return !!box && box.y >= 0 && box.y + box.height <= 844;
+    };
+    const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    await scenario("start-fantasy", "A fantasy league for the rest of the season: 5 each, 3 play a week", "Conor tinkers. He knows the game he wants and wants to set its size and length, then see what he made.", a, [
+      { you: "Open the Games tab, tap Start a game", expect: "Every kind of game, a season's first", do: openStart, wait: 2500, check: dialogOpen },
+      { you: "Look for Fantasy league", expect: "In the first view, its size on it (5 each, 3 play)", do: async () => {}, wait: 300, check: async (x, bf, p) => inView(p, "Fantasy league") },
+      { you: "Tap Fantasy league", expect: "Its setup on one screen: how long, team size, how you win, Start", do: (p) => p.locator("[role=dialog]").getByText("Fantasy league", { exact: true }).first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Look for the team size without scrolling", expect: "Team size as a control in the first view", do: async () => {}, wait: 300, check: async (x, bf, p) => inView(p, "Your team") || inView(p, "Team size") },
+      { you: "Tap the team row", expect: "Its choices open in place under it", do: (p) => p.locator("[role=dialog] button", { hasText: /your team|team size/i }).first().click({ timeout: 8000 }), wait: 1800 },
+      { you: "Phone Back", expect: "The setup as I left it", do: phoneBack, wait: 1800, check: dialogOpen },
+      { you: "Tap The rest of the season", expect: "Chosen; the game's summary over Start says it", do: (p) => p.locator("[role=dialog]").getByText(/rest of the season/i).first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Scroll to Start", expect: "Start a short way down, the summary over it", do: (p) => p.locator("[role=dialog] [data-gallery-start]").first().scrollIntoViewIfNeeded({ timeout: 6000 }), wait: 1200 },
+      { you: "Escape", expect: "Closes, nothing started", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+    await scenario("start-pool-fast", "A survival pool, as fast as it goes", "Andrew drives by: he wants a pool for the couch and back to his phone in seconds.", a, [
+      { you: "Open the Games tab, tap Start a game", expect: "Every kind of game", do: openStart, wait: 2500, check: dialogOpen },
+      { you: "Look for a survival pool", expect: "A pool in the first view", do: async () => {}, wait: 300, check: async (x, bf, p) => inView(p, "Survival pool") },
+      { you: "Type survival pool into the search", expect: "It first", do: (p) => p.locator("[role=dialog] input[data-gallery-find]").first().fill("survival pool", { timeout: 8000 }), wait: 1500 },
+      { you: "Tap Survival pool", expect: "Its setup, ready to start as it is", do: (p) => p.locator("[role=dialog]").getByText("Survival pool", { exact: true }).first().click({ timeout: 8000 }), wait: 2000 },
+      { you: "Look for Start", expect: "Start in the first view", do: async () => {}, wait: 300, check: async (x, bf, p) => {
+        const box = await p.locator("[role=dialog] [data-gallery-start]").first().boundingBox().catch(() => null);
+        return !!box && box.y + box.height <= 844;
+      } },
+      { you: "Escape", expect: "Closes, nothing started", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+    await scenario("start-tonight", "Something quick for tonight's episode only", "Joanna's on the sofa, the episode in ten minutes; she taps around, taps the wrong thing, changes her mind.", a, [
+      { you: "Open the Games tab, tap Start a game", expect: "Tonight's quick games easy to find", do: openStart, wait: 2500, check: dialogOpen },
+      { you: "Tap the Pools chip by mistake", expect: "The pools; nothing chosen", do: (p) => p.locator("[role=dialog] [data-gallery-chip]").nth(2).click({ timeout: 8000 }), wait: 1500 },
+      { you: "Phone Back", expect: "Still choosing (a chip isn't a step)", do: phoneBack, wait: 1800, check: dialogOpen },
+      { you: "Start a game again (if Back closed it)", expect: "Where I was", do: async (p) => { if (!(await p.locator("[role=dialog]").count())) await p.getByText(/^Start a (one-episode )?game/).first().click({ timeout: 8000 }); }, wait: 2500 },
+      { you: "Tap Prediction sheet", expect: "Just this episode, 3 guesses, Start near", do: (p) => p.locator("[role=dialog]").getByText("Prediction sheet", { exact: true }).first().click({ timeout: 8000 }), wait: 2000, check: async (x, bf, p) => /Episode \d+/.test(await sheetText(p)) },
+      { you: "Tap the questions' row", expect: "The questions open in place", do: (p) => p.locator("[role=dialog] button", { hasText: /what everyone answers|questions/i }).first().click({ timeout: 8000 }), wait: 1800 },
+      { you: "Phone Back", expect: "The setup as it was", do: phoneBack, wait: 1800, check: dialogOpen },
+      { you: "Tap the sheet's X", expect: "Closes, or asks", do: (p) => p.locator("[role=dialog] button[aria-label=Close]").last().click({ timeout: 6000 }), wait: 1500 },
+    ]);
+
     await scenario("reveal-back", "Reveal an episode, then back out part-way", "A reveal is a show: leaving it mid-way, is the episode revealed or not, and can I see it again?", sam, [
       { you: "Open Tonight (through Ep 3)", expect: "Catch up, Watched some already? Show results", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
       { you: "Tap Watched some already? Show results", expect: "Which episode I'm up to, or Episode 4's reveal", do: (p) => showResults(p).click({ timeout: 8000 }), wait: 2500 },

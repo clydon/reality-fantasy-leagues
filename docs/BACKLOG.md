@@ -1170,6 +1170,12 @@ Kept here so their numbers still lead somewhere.
   the user's ask the same evening (it replaced "season only"; decisions.md). Not done: a stretch on a pick's Stats side (the season
   stays there), and a daily sport's stretch seen in a browser (the check runs the football; the days' window is unit-tested).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
+- **316.** Start a game in Make a game's style (2026-11-30, a human walkthrough design session; the journey
+  [start-a-game-journey.md](design-round/start-a-game-journey.md), the mock `.impeccable/mocks/start-a-game`, local only): designed,
+  waiting on the user's look. The walk's findings it closes, worst first: a chip then Back closes Start a game with everything in it;
+  a season game opened from the one-episode door comes set to one episode; a game's own numbers (team size, who plays) sit a screen
+  deep; a pool is under the fold; two doors by length on the Games tab. Then the build (one component set with Make a game, shows
+  and sports).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 
