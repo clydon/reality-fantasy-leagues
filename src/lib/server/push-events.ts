@@ -748,7 +748,8 @@ export function notifyGameStarted(o: {
         title: `${o.starter} started a game for ${o.show}`,
         // A game over a span says which ("for Games 4–6"); else where it starts.
         body: `${o.gameName} on ${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}. Join from the Games tab.`,
-        next: `/show/${o.seasonId}/games`,
+        // A sport's game: its own page (decisions.md 2026-11-30); a show's, its Games tab.
+        next: (await seasonInfo(o.seasonId))?.sport ? `/show/${o.seasonId}/game/${o.leagueId}` : `/show/${o.seasonId}/games`,
         tag: `started-${o.leagueId}`,
         key: `started:${o.leagueId}`,
         seasonId: o.seasonId,

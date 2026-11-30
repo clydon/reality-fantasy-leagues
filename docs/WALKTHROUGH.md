@@ -87,6 +87,16 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 13 (2026-11-30: a sports game's place, as built)
+
+`season-doors` and `season-final` on the build: 8 of 8 and 2 of 2 checked steps as expected. The hub's score opens the game's sheet;
+All games, the league's Games tab and the sheet's row open the Pick'em's page, "Who wins?" kicked "Cardinals at 49ers · ZTLF Week 1",
+the game's card with Watch along, the couch's picks side by side, How it plays; Back lands on the league's Games tab; the team season's
+old Tonight and Games links land on This week and the league's Games. Found and fixed in the one batch: the page's game card sat
+under the header's backdrop (only the marks showed); its score read a box field (0–0; now the live view's); the sheet's row kept the
+long built name ("Alex's Pick'em · Cardinals …"). Over: the game's sheet has the couch's GIFs. Noticed, left: check-sport-week.js's three
+stale checks (BACKLOG 307).
+
 ## Round 12 (2026-11-30: a sports game's place, as a fan of neither side)
 
 `walkthrough.js --world=late --only=season-doors,season-dest`: Alex (following neither team) on the Pick'em he made on Cardinals at

@@ -4,12 +4,14 @@ import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
+import { sportsTitle } from "@/lib/sports/game-title";
+import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "../sports/sport-game-page";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { lockTime } from "../clock";
 import { useQueryClient } from "@tanstack/react-query";
-import { chooseTwist, couches, gameAdmin, setGroupSlot, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, type GameView, type LeagueTwist } from "../data";
+import { chooseTwist, couches, gameAdmin, setGroupSlot, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView, type LeagueTwist } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
@@ -53,7 +55,9 @@ import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-setting
 export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagueId: string }) {
   const show = useShow(seasonId);
   const nav = useNav();
-  const back = () => nav.back(paths.show(seasonId, "games"), isTabOf(seasonId));
+  // A sport's game, with nothing behind it: the league's Games tab, never the team season it's filed under (decisions.md 2026-11-30).
+  const sportLeague = show.header?.sportsLeague ?? null;
+  const back = () => nav.back(sportLeague ? paths.league(sportLeague, "games") : paths.show(seasonId, "games"), isTabOf(seasonId));
   // B3: a finished game isn't in the running read; its page reads it by itself.
   const inPlay = show.play?.find((x) => x.leagueId === leagueId) ?? null;
   const one = useSeasonGame(seasonId, show.couch?.id ?? null, leagueId, !!show.play && !inPlay && !show.readOnly);
@@ -217,6 +221,26 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // The card's sentence, while the game hasn't scored anything for you yet (the spec's "until your first move", as near as the view
   // can tell for every kind of game: a first result follows a first move). For the couch's others it's the game's introduction.
   const firstVisit = !ended && !week?.last && !(g.you?.total);
+  // A sport's game (decisions.md 2026-11-30): kicked by what it's about ("Cardinals at 49ers · NFL Week 12"), never the team season it's
+  // filed under; titled by a name someone gave it, else its one question ("Who wins?") with its kind under it.
+  const sportLeague = show.header?.sportsLeague ?? null;
+  const singleGame = oneGame(g);
+  const leagueNow = useLeaguesNow(sportLeague ? [sportLeague] : [])[0]?.data;
+  const asksQ = useGameQuestions(seasonId, g.leagueId, null, !!sportLeague && singleGame);
+  const asks = asksQ.data?.questions;
+  const sportTitle = sportLeague && show.header
+    ? sportsTitle({
+        name: g.name,
+        from: g.from,
+        to: g.to,
+        names: show.header.gameNames ?? null,
+        season: show.header.show.name,
+        league: leagueNow?.leagueName ?? sportLeague.split("/").pop()!.toUpperCase(),
+        ask: asks?.length === 1 ? asks[0].ask : null,
+      })
+    : null;
+  // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
+  const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
   // The move, in the card: the one yellow plate while it's due; a game's other moves (a claim in, answers saved) as a quiet plate;
   // a lineup that's set, one plain line to change it.
   const lineupMove = wmove?.kind === "lineup" || wmove?.kind === "pick";
@@ -297,11 +321,19 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} onManage={manage} />
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
-        <GameTitleCard kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""} name={g.name} sentence={firstVisit && g.sentence ? inShowWords(g.sentence, show.words) : null} onAway={setAway} />
+        <GameTitleCard
+          kicker={sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
+          name={sportTitle ? sportTitle.title : g.name}
+          sentence={sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence ? inShowWords(g.sentence, show.words) : null}
+          onAway={setAway}
+        />
         {m.hero.stages && <Stages stages={m.hero.stages} seasonId={seasonId} />}
         {g.plays.kind === "staged" && (
           <StagesDone games={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)} />
         )}
+        {sportQ && sportLeague ? (
+          <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} />
+        ) : (
         <div className="relative mt-2">
           {week ? (
             <WeekBlock
@@ -320,7 +352,16 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             <Strip strip={strip} g={wg} show={show} className="mx-4" />
           )}
         </div>
+        )}
       </header>
+      {sportQ && sportLeague && (
+        <>
+          <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} />
+          <SportHowItPlays q={sportQ} />
+        </>
+      )}
+      {!sportQ && (
+      <>
       <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
@@ -370,6 +411,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           All {m.rules.length} rules
           <ChevronRight className="size-4" aria-hidden />
         </button>
+      )}
+      </>
       )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}

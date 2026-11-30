@@ -65,7 +65,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
                   key={g.leagueId}
                   data={{ "data-games-yours-row": g.leagueId, "data-due": m ? "yes" : undefined }}
                   name={g.name}
-                  href={m?.href ?? paths.show(seasonId)}
+                  href={m?.href ?? paths.gamePage(seasonId, g.leagueId)}
                   whole
                   second={
                     <>

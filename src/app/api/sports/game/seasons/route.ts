@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { isUuid } from "@/lib/server/auth-helpers";
 import { pool } from "@/lib/server/db";
+import { teamOfKey } from "@/lib/server/sports/team-season";
 
 // The seasons a real game is in, and its episode in each (docs/PLAN-sports-couch.md B4: a game's sheet says which of the couch's
 // games already cover this game, so nobody starts a second one). From `season_events`; nothing of anyone's in it, so the same for
@@ -23,9 +24,15 @@ export const GET = apiRoute(async (req) => {
   const league = (q.get("league") ?? "").toLowerCase();
   const event = q.get("event") ?? "";
   if (!/^[a-z0-9-]+\/[a-z0-9.-]+$/.test(league) || !/^[\w.-]{1,40}$/.test(event)) return NextResponse.json({ error: "Say which league and game" }, { status: 400 });
-  const { rows } = await pool.query("SELECT season_id, episode FROM season_events WHERE league = $1 AND event_id = $2 ORDER BY season_id", [league, event]);
+  // Each with the team whose season it is (a team's season; null for a league's slate): the game's sheet keeps the couch's GIF for the
+  // game on its home team's (decisions.md 2026-11-30: the GIF moved from that season's Tonight to the game's sheet).
+  const { rows } = await pool.query(
+    `SELECT e.season_id, e.episode, (SELECT m.key FROM sports_matchups m WHERE m.season_id = e.season_id LIMIT 1) AS key
+       FROM season_events e WHERE e.league = $1 AND e.event_id = $2 ORDER BY e.season_id`,
+    [league, event]
+  );
   return NextResponse.json(
-    { seasons: rows.map((r) => ({ seasonId: r.season_id as string, episode: r.episode as number })) },
+    { seasons: rows.map((r) => ({ seasonId: r.season_id as string, episode: r.episode as number, team: r.key ? (teamOfKey(r.key as string)?.team ?? null) : null })) },
     { headers: { "Cache-Control": "public, s-maxage=60" } }
   );
 });

@@ -1,0 +1,56 @@
+import { kindOf } from "@/lib/game/spans";
+
+// A sports game's title (docs/design-round/season-page-proposal.md; decisions.md 2026-11-30, "A game's title" and "A sports game's
+// place"): kicked by what it's about, never the season it's filed under; titled by the name someone gave it, else its question.
+//   one game:          "Cardinals at 49ers · NFL Week 12" / "Who wins?" (its label: "Pick'em")
+//   a team's season:   "49ers · NFL 2026 season" / "Pick'em"
+//   a name given:      "Sunday Night Showdown", whatever it's on
+// Pure: the game page and its tests (tests/sports-game-title.test.js).
+
+export interface SportsTitleIn {
+  /** The game's name as stored: built ("Pick'em · Cardinals at 49ers, Week 12") or given (typed, or renamed). */
+  name: string;
+  /** Its first and last game (the season's episodes); one game when they're the same. */
+  from: number | null;
+  to: number | null;
+  /** The season's games' names (show words: "Cardinals at 49ers, Week 12" long, "Cardinals at 49ers" short), where it has them. */
+  names?: Record<number, { long?: string; short?: string } | undefined> | null;
+  /** The season's own name ("49ers, 2026 season"). */
+  season: string;
+  /** The league's short name ("NFL"), when it's known. */
+  league: string | null;
+  /** The game's one question ("Who wins?"), when it has exactly one. */
+  ask: string | null;
+}
+
+export interface SportsTitle {
+  kicker: string;
+  title: string;
+  /** What kind of game it is, under a title that's its question ("Pick'em"); null when the title says it already. */
+  label: string | null;
+}
+
+/** Whether a name was built from the game's kind and what it's on (start-game.ts gameName), not given by someone. */
+export function builtName(name: string): boolean {
+  return kindOf(name) !== name.trim();
+}
+
+export function sportsTitle(o: SportsTitleIn): SportsTitle {
+  const one = o.from !== null && o.from === o.to;
+  const game = one ? (o.names?.[o.from as number] ?? null) : null;
+  const L = o.league ? `${o.league} ` : "";
+  let kicker: string;
+  if (game?.short) {
+    // "Cardinals at 49ers, Week 12": the week after the teams.
+    const week = game.long && game.long.startsWith(`${game.short}, `) ? game.long.slice(game.short.length + 2) : "";
+    kicker = week ? `${game.short} · ${L}${week}` : `${game.short}${o.league ? ` · ${o.league}` : ""}`;
+  } else {
+    // A team's season ("49ers, 2026 season"): the team, then the league's season.
+    const m = /^(.+), ((?:\d{4}(?:[–-]\d{2,4})? )?season)$/i.exec(o.season.trim());
+    kicker = m ? `${m[1]} · ${L}${m[2]}` : o.season;
+  }
+  if (!builtName(o.name)) return { kicker, title: o.name, label: null };
+  const kind = kindOf(o.name);
+  if (one && o.ask) return { kicker, title: o.ask, label: kind };
+  return { kicker, title: kind, label: null };
+}

@@ -2410,3 +2410,20 @@
 - Why: back in the live view 15 minutes or more after leaving it with the clock running (live, or your own clock running), it
   covers the game and asks Back where you left off or Carry on. A paused clock never asks.
 - Rejected: 10 minutes (round 2's proposal); 20 (the user's first suggestion).
+
+## 2026-11-30 · A sports game's place: the league is the home, the game is the place
+- Decided by: the user ("ill take all your recs"), on docs/design-round/season-page-proposal.md (story claude.ai artifact
+  PRt9QL4hNvDBLqkQ4pLiaP).
+- What: all four. Every door to a sports game lands on the game (the hub's score: the game's sheet; All games, the league's Games tab,
+  the bell, joining: the game's page; its Back with nothing behind: the league's Games tab). A game's page is kicked by what it's
+  about ("Cardinals at 49ers · NFL Week 12", "49ers · NFL 2026 season") with the league's short name. A one-game page is about the
+  game (its card and Watch along, the couch's picks side by side, how it went for you, How it plays). A team season's own pages land on
+  the league's. The game's GIF moves to the game's sheet.
+- Why: a fan of neither side saw "49ers, 2026 season" (the engine files a game under its home team's season); nobody's apps file a
+  game under a team.
+
+## 2026-11-30 · A game's title: the name someone gave it, else its question
+- Decided by: the user ("yes"), on Claude's answer to "does the title PICK'EM confuse the user?".
+- What: a name the maker or whoever runs it gave is the title; else the game's question from its sentence ("Who wins?"), with whose
+  and what kind as a small label ("Alex's Pick'em"); a season-long game keeps its name ("Every 49ers game"). The long built names
+  ("Over/under · 2nd half · Cardinals at 49ers, Week 12") leave the title (BACKLOG 305).

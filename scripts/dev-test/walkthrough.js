@@ -715,14 +715,22 @@ async function lateWorld(pool) {
     // confused to see that title"): every door to a game Alex plays on Cardinals at 49ers, as a fan of neither side. Where each lands.
     a = await as("alex", w, { follow: false });
     {
-      const seasonTitle = async (x, bf, p) => !/2026 season/i.test((await p.locator("h1, h2, [data-game-name]").allTextContents()).join(" "));
+      // The Pick'em's season (the 49ers' team season the game is filed under), for the old links.
+      const seasonIdOf = (await pool.query("SELECT season_id FROM season_events WHERE league = $1 AND event_id = $2 LIMIT 1", [w.league, w.event])).rows[0]?.season_id;
+      const seasonTitle = async (x, bf, p) => !/2026 season/i.test((await p.locator("h1:visible, h2:visible").allTextContents()).join(" "));
+      // Round 13 (built): every way in lands on the game; its page is titled by its question, kicked by the game and the league's week.
+      const onGame = async (x, bf, p) => (await seasonTitle(x, bf, p)) && /who wins/i.test((await p.locator("[data-game-card-name]").textContent().catch(() => "")) ?? "") && (await p.locator("[data-sport-picks]").count()) > 0;
       await scenario("season-doors", "A game I play, as a fan of neither team: every way in", "Alex made the Pick'em on Cardinals at 49ers; he roots for nobody here.", a, [
         { you: "Open the app (the hub)", expect: "The game's score, with my game on it", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000 },
-        { you: "Tap the game's score (it has my controller)", expect: "The game: its score, Watch along, my Pick'em; not a team's season", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 4000, check: seasonTitle },
-        { you: "Phone Back; open the couch's All games, tap my Pick'em", expect: "My Pick'em on the game", do: async (p) => (await phoneBack(p), await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }), await p.locator("[data-playing]").filter({ hasText: /Pick/ }).first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
-        { you: "Open the league's Games tab, tap my Pick'em", expect: "My Pick'em on the game", do: async (p) => (await p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), await p.locator("[data-games-yours-row]").first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
-        { you: "This week: the game's sheet, then my Pick'em in On the couch", expect: "My Pick'em, about this game", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p), await p.locator("[data-couch-game]").first().click({ timeout: 8000 })), wait: 4000, check: seasonTitle },
+        { you: "Tap the game's score (it has my controller)", expect: "The game's sheet: its score, Watch along, my Pick'em; not a team's season", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 4000, check: async (x, bf, p) => dialogOpen(x) && (await seasonTitle(x, bf, p)) && (await p.locator(`[data-game-sheet="${w.event}"]`).count()) > 0 },
+        { you: "Escape; open the couch's All games, tap my Pick'em", expect: "My Pick'em: \"Who wins?\", kicked by the game and the week", do: async (p) => (await p.keyboard.press("Escape"), await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }), await p.locator("[data-playing]").filter({ hasText: /Pick/ }).first().click({ timeout: 8000 })), wait: 5000, check: onGame },
+        { you: "Open the league's Games tab, tap my Pick'em", expect: "The same page", do: async (p) => (await p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), await p.locator("[data-games-yours-row]").first().click({ timeout: 8000 })), wait: 5000, check: onGame },
+        { you: "Phone Back", expect: "The league's Games tab", do: phoneBack, wait: 2500, check: (x) => /\/league\/.+\/games/.test(x.path) },
+        { you: "This week: the game's sheet, then my Pick'em in On the couch", expect: "The same page", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p), await p.locator("[data-couch-game]").first().click({ timeout: 8000 })), wait: 5000, check: onGame },
+        { you: "Scroll the page", expect: "The couch's picks side by side; How it plays in a game's words", do: (p) => p.mouse.wheel(0, 700), wait: 1200, check: async (x, bf, p) => (await p.locator("[data-sport-how]").count()) > 0 && (await p.getByText(/The season|episode/i).count()) === 0 },
         { you: "Phone Back", expect: "The game's sheet, or This week", do: phoneBack, wait: 2500 },
+        { you: "An old link: the team season's Tonight", expect: "The league's This week", do: async (p) => p.goto(`${BASE}/show/${seasonIdOf}/tonight`, { waitUntil: "load" }), wait: 4000, check: (x) => /\/league\/.+\/week/.test(x.path) },
+        { you: "An old link: the team season's Games tab", expect: "The league's Games tab", do: async (p) => p.goto(`${BASE}/show/${seasonIdOf}/games`, { waitUntil: "load" }), wait: 4000, check: (x) => /\/league\/.+\/games/.test(x.path) },
       ]);
       // Where the proposal sends those doors (docs/design-round/season-page-proposal.md): the screens that already exist.
       await scenario("season-dest", "The proposal's destinations, as they are today", "The game's sheet for anyone; the team's page for a fan.", a, [
@@ -873,6 +881,12 @@ async function lateWorld(pool) {
       { you: "Tap Everything, then a couch line", expect: "It opens: Watch from its time", do: async (p) => (await p.locator('[data-recap-only="all"]').click(), await p.locator('[data-recap-item="couch"]').first().click({ timeout: 8000 })), wait: 800, check: async (x, bf, p) => (await p.locator("[data-recap-watch]").count()) === 1 },
       { you: "Tap Watch from", expect: "My own clock from that moment; the recap gone", do: (p) => p.locator("[data-recap-watch]").click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await clockMode(p)) === "synced" && (await p.locator("[data-recap]").count()) === 0 },
       { you: "Phone Back", expect: "Out of the live view", do: phoneBack, wait: 2000, check: outOfLive },
+    ]);
+    // Round 13: the game over and seen (Alex showed the score above): the game's sheet has the couch's GIFs for it (moved from its
+    // team season's Tonight), and the Pick'em's page says how it went.
+    await scenario("season-final", "The game over: its sheet and my Pick'em's page", "Alex saw how it ended; now the GIFs and his Pick'em.", a, [
+      { you: "This week: the game's sheet", expect: "The couch's GIFs for the game, under the watch along", do: async (p) => (await openWeek(w)(p), await openSheet(w)(p)), wait: 3000, check: async (x, bf, p) => (await p.locator("[data-game-gifs]").count()) > 0 },
+      { you: "Tap my Pick'em in On the couch", expect: "Who wins?, the final, how it went for me, everyone's picks marked", do: (p) => p.locator("[data-couch-game]").first().click({ timeout: 8000 }), wait: 5000, check: async (x, bf, p) => (await p.locator("[data-sport-game-card]").count()) > 0 },
     ]);
     await a.close().catch(() => {});
     a = null;

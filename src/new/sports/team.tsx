@@ -17,6 +17,8 @@ import { clockOf, dayOf, showScore, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { WatchingRow } from "./fan-call";
 import { CallsRow, useGameCalls } from "./call-card";
+import { EpisodeGifStrip } from "../show/react";
+import { kindOf } from "@/lib/game/spans";
 import { LapPrompt, VictoryLaps, useLapShown, useOpenLap } from "./lap";
 
 // A team's games' parts (the team's page, docs/PLAN-sports-couch.md B2, is src/new/screens/team-page.tsx; it replaced the team's
@@ -75,6 +77,10 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games ?? [];
   const callsHere = useGameCalls(couch?.id ?? null, s.league, g.id).calls.length;
   const seasons = useGameSeasons(s.league, g.id).data?.seasons ?? [];
+  // The game's home team's season (else the first team's): where the couch's GIFs for the game are kept.
+  const homeId = g.home ? s.team.id : (g.opponent?.id ?? null);
+  const gifSeason = seasons.find((x) => x.team && x.team === homeId) ?? seasons.find((x) => x.team) ?? null;
+  const gameLabel = g.opponent ? (g.home ? `${g.opponent.short} at ${s.team.short}` : `${s.team.short} at ${g.opponent.short}`) : s.team.short;
   const rail = (useSportRail(s.league, 1).data?.games ?? []).filter((t) => !t.why && t.id !== "bestBall").slice(0, 4);
   const talk = useRoomCounts(s.league, couch?.id ?? null).data?.counts?.[g.id] ?? 0;
   const started = sc.started || g.state !== "pre";
@@ -164,6 +170,13 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
       {couch && g.final && !held && <LapPrompt lap={myLap && !lapsHere.some((l) => l.userId === meId) ? myLap : null} league={s.league} couchId={couch.id} gifs={!!lapsQ.data?.gifs} />}
+      {/* The couch's GIFs for the game (decisions.md 2026-11-30: moved here from its team season's Tonight), once it's over and yours to
+          see, kept on its home team's season as they were. */}
+      {couch && over && !held && gifSeason && (
+        <div data-game-gifs className="mt-4">
+          <EpisodeGifStrip target={{ seasonId: gifSeason.seasonId, couchId: couch.id, episode: gifSeason.episode, label: gameLabel, solo: false, name: gameLabel }} ep="game" />
+        </div>
+      )}
 
       {(covering.length > 0 || callsHere > 0) && (
         <section data-on-couch>
@@ -269,7 +282,8 @@ function MakeDoor({ league, game, on }: { league: string; game: string; on: bool
 export function couchName(c: JoinGame): string {
   // A rivalry's or a fan's call is named by its people already ("Riley vs Andrew", "Andrew's call").
   if (c.picked) return c.name.replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "");
-  const kind = (c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, "");
+  // Its kind alone ("Pick'em", "Over/under · 2nd half"): this game's sheet already says which game (decisions.md 2026-11-30).
+  const kind = kindOf((c.gameName || c.name).replace(/\s*·\s*(Game|Week|Episode)\s*\d+.*$/i, ""));
   return c.runners[0] ? `${c.runners[0]}'s ${kind}` : kind;
 }
 

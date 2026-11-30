@@ -103,7 +103,9 @@ pick and call, but a part game's page shows live's results: window.ts over the p
 passes its end. [M · sports]
 
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
-gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
+gameName), so lists cut it short. Name it by the sheet's words alone. 2026-11-30: the game's page (its question, the kind under it)
+and the game's sheet (its kind: "Alex's Pick'em") follow the user's naming rule (decisions.md, "A game's title"); All games' and the
+league's Games tab's rows still show the long name. [S · sports]
 
 
 **306. Watch along, coming in late or after: built 2026-11-30 (slices 1 and 2)** (the journey:
@@ -121,7 +123,8 @@ keeps the game moment it was said at (`chat_messages.sports_moment`, sent from t
 place it there); the recap lists the couch's games on it you weren't in. Walked: WALKTHROUGH.md round 8. [L · sports]
 
 **307. Stale checks (noticed in 306's run).** check-sports-couch.js looks for Settings' `[data-setting="hide-sports-scores"]` (gone
-with the settings redesign) and fails on a `/api/me/league-art` 400 from its world. [S · checks]
+with the settings redesign) and fails on a `/api/me/league-art` 400 from its world. check-sport-week.js too (2026-11-30): its sheet's
+"Start a game on" rows (Make a game replaced them, step 4) and the card's Show the score (the eye and the sheet, 306). [S · checks]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

@@ -125,7 +125,8 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
           g.seasonId && (
-            <BtnLink href={paths.show(g.seasonId, "games")} className="h-11">
+            // A sport's game opens its own page, never the team season it's filed under (decisions.md 2026-11-30).
+            <BtnLink href={g.sport ? paths.gamePage(g.seasonId, g.leagueId) : paths.show(g.seasonId, "games")} className="h-11">
               Open
             </BtnLink>
           )
@@ -212,7 +213,7 @@ export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string
       await after();
       openChange(false);
       toast(r.catchingUp ? `You're in. Catch-up starts at Episode ${r.start}.` : `You're in ${joinName(game)}.`);
-      if (r.seasonId) nav.push(paths.show(r.seasonId));
+      if (r.seasonId) nav.push(game.sport ? paths.gamePage(r.seasonId, game.leagueId) : paths.show(r.seasonId));
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {

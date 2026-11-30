@@ -2364,7 +2364,7 @@ export function useEpisodeGames(seasonId: string | null, episode: number | null)
 export function useGameSeasons(league: string, event: string | null) {
   return useQuery({
     queryKey: ["new-design", "game-seasons", league, event],
-    queryFn: () => get<{ seasons: { seasonId: string; episode: number }[] }>(`/api/sports/game/seasons?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event!)}`),
+    queryFn: () => get<{ seasons: { seasonId: string; episode: number; team?: string | null }[] }>(`/api/sports/game/seasons?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event!)}`),
     enabled: !!event,
     staleTime: 60_000,
   });

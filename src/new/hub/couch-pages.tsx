@@ -413,6 +413,8 @@ function CommercialBreak({ hub, home, couch }: { hub: CouchHub | undefined; home
   const trivia = useMyTrivia(couch?.id ?? null);
   const artOf = (seasonId: string) => week.data?.shows.find((s) => s.seasonId === seasonId)?.artUrl ?? home?.shows.find((s) => s.seasonId === seasonId)?.show.artUrl ?? null;
   const playing = hub?.games.filter((g) => !g.ended) ?? [];
+  // A sport's game opens its own page, never the team season it's filed under (decisions.md 2026-11-30).
+  const sports = new Set((home?.shows ?? []).filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
   // Games on the couch you're not in (step 9): join, ask, or see it's closed.
   const all = useCouchGames(couch?.id ?? null);
   const others = (all.data?.games ?? []).filter((g) => !g.ended && !g.you?.playing);
@@ -439,7 +441,7 @@ function CommercialBreak({ hub, home, couch }: { hub: CouchHub | undefined; home
           playing.map((g) => {
             const due = moves.find((m) => m.leagueId === g.leagueId);
             return (
-              <NavLink key={g.leagueId} data-playing={g.leagueId} href={paths.show(g.seasonId, "games")} className="nd-press flex min-h-[72px] items-center gap-3 border-t border-border last:border-b">
+              <NavLink key={g.leagueId} data-playing={g.leagueId} href={sports.has(g.seasonId) ? paths.gamePage(g.seasonId, g.leagueId) : paths.show(g.seasonId, "games")} className="nd-press flex min-h-[72px] items-center gap-3 border-t border-border last:border-b">
                 <ShowArt seasonId={g.seasonId} artUrl={g.artUrl} name={g.label} className="size-[54px] flex-none rounded-[3px]" />
                 <span className="min-w-0 flex-1">
                   <span className="type-caption text-xs tracking-[0.05em]" style={{ color: gameInk(g.gameName) }}>

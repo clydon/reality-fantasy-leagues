@@ -11,8 +11,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
-import { NavLink } from "../nav";
-import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { teamBg } from "./parts";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
@@ -300,13 +298,8 @@ export function Scorebug({
     </>
   );
   const data = { "data-bug": g.id, "data-bucket": bucket, "data-due": due || undefined, "aria-label": label };
-  if (played && !ask) {
-    return (
-      <NavLink href={paths.show(played.seasonId)} channel {...data} onClick={onOpened} className={className}>
-        {body}
-      </NavLink>
-    );
-  }
+  // A game you play opens the game too (decisions.md 2026-11-30, "A sports game's place"): its sheet, with your games on it, never the
+  // team season it's filed under.
   const team = g.sides.find((x) => fans[g.sides.indexOf(x)].some((f) => f.id === meId)) ?? homeSide;
   return (
     <button

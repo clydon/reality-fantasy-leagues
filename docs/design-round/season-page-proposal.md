@@ -54,7 +54,26 @@ separate page you get to by following it. A pick'em app (ESPN's, Yahoo's) names 
 **The lighter way (B):** 1 and 2 only. Every door lands on the game, and the game's page is named for what it's about, but a one-game
 page keeps today's season-shaped body, and the team season's pages stay reachable by old links.
 
-## Open questions for the user
+## Built (2026-11-30, the user: "ill take all your recs")
+
+All four, with the naming rule (decisions.md 2026-11-30):
+- **The title:** src/lib/sports/game-title.ts `sportsTitle` (tests/sports-game-title.test.js): the kicker from the season's game names
+  and the league's short name (LeagueNow), the title a given name else the one question with the kind under it. game-page.tsx.
+- **The doors:** the hub's score opens the game's sheet (scorebug.tsx); All games (couch-pages.tsx), the league's Games tab and its
+  moves (sheets.tsx `gameDoor`, league-games.tsx), joining (join-game.tsx) and the started push (push-events.ts) open the game's page; its
+  Back with nothing behind goes to the league's Games tab. The game's sheet names the couch's games by kind ("Alex's Pick'em").
+- **The redirect:** a sport season's tabs (app/(new)/(in)/show/[seasonId]/(tabs)/[tab]/page.tsx → sports/season-door.ts): Tonight →
+  This week, Schedule → the team in Schedule, Games → the league's Games (a `?game=` → its page), Chat → the league's Chat, a move's
+  sheet → its game's page; Players and any link to the season's own pages (a reveal, the watch along, bingo, settings) stay.
+- **The one-game page:** sports/sport-game-page.tsx (the game's card with Watch along, the couch's picks side by side, the result, How it
+  plays) for a one-game game of one side, over/under, yes/no or choice question; any other keeps the page's body under the new title.
+- **The GIF:** on the game's sheet once it's over and yours to see (team.tsx), kept on the home team's season (`/api/sports/game/seasons`
+  now says each season's team).
+
+Walked: WALKTHROUGH.md round 13. Not walked: a settled result with picks (the fixture's Pick'em has none); picking before kickoff on the
+new page (the fixture's game is on). The fixture's game names say "Week 1" (no league calendar in the stand-in; a real league's say its week).
+
+## Open questions for the user (answered: all the recommendations)
 
 1. **A or B?** Recommended: A. B fixes the title and the doors; A also gives a one-game game a page about its game, and removes the
    second set of tabs.

@@ -177,11 +177,24 @@ export function useLeagueGames(league: string) {
     const m = home?.moves.find((x) => x.leagueId === leagueId);
     const seasonId = seasonOf.get(leagueId);
     if (!m || !seasonId) return null;
-    const href = m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId));
+    const href = gameDoor(m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId)), seasonId, leagueId);
     return { ...m, href };
   };
   const moves = yours.map(({ g }) => moveOf(g.leagueId)).filter((m): m is NonNullable<typeof m> => !!m);
   return { yours, moveOf, moves, due: moves.length > 0, ready: !!home && !!seasons };
+}
+
+/**
+ * A sports game's door (decisions.md 2026-11-30, "A sports game's place"): a link to its team season's own tabs (Tonight, Games) goes
+ * to the game's page instead, a move's sheet (`?moves=lineup&game=`) with it (the game page mounts the moves sheet too); a draft room,
+ * waivers or the game's page stay as they are.
+ */
+export function gameDoor(href: string, seasonId: string, leagueId: string): string {
+  const u = new URL(href, "https://x");
+  const tab = u.pathname.split("/")[3] ?? "";
+  if (!u.pathname.startsWith(`/show/${seasonId}`) || !["", "tonight", "games", "episodes", "cast", "chat"].includes(tab)) return href;
+  const moves = u.searchParams.get("moves");
+  return `${paths.gamePage(seasonId, leagueId)}${moves ? `?moves=${encodeURIComponent(moves)}&game=${encodeURIComponent(leagueId)}` : ""}`;
 }
 
 /** Your games in a league, each its due move in its own words (chyron-line) or Open the game, the move's own door. */
@@ -202,7 +215,7 @@ export function LeagueGameRows({ league, quiet, skip }: { league: string; quiet?
             title={g.name}
             // `quiet`: a page whose strip already says the move (This week) keeps it muted here, said once in yellow.
             line={m ? <span className={quiet ? "font-semibold" : "font-semibold text-chyron-line"}>{m.text}</span> : "Open the game"}
-            onClick={() => nav.push(m?.href ?? paths.show(seasonId), { channel: true })}
+            onClick={() => nav.push(m?.href ?? paths.gamePage(seasonId, g.leagueId), { channel: true })}
           />
         );
       })}

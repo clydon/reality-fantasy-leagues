@@ -1,0 +1,226 @@
+"use client";
+
+import { useState } from "react";
+import { Check, CheckSquare, Eye, Lock, Star } from "lucide-react";
+import { answersApi, useEpisodeGames, type GameQuestions } from "../data";
+import { Avatar } from "../ui/bars";
+import { toast } from "../ui/toast";
+import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { PlayPlate, TeamMark } from "./parts";
+import { clockOf, dayOf, useGameScore } from "./scores";
+import type { Side } from "./live-strip";
+
+// A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
+// it's on as its card with Watch along (the one yellow), the couch's picks side by side (yours outlined; everyone's once it locks), how
+// it went for you, How it plays in a game's words. For a game of one question a side, over/under, yes/no or a choice answers; any other
+// keeps the game page's own body. Held (scores hidden, behind, a final you haven't seen): the score and how it went stay held, the picks
+// show (they aren't spoilers).
+
+type Q = GameQuestions["questions"][number];
+
+/** Whether this page draws the game: one question, answered by a side, over/under, yes/no or a choice. */
+export function sportOneQuestion(qs: Q[] | undefined): Q | null {
+  if (qs?.length !== 1) return null;
+  return ["side", "overUnder", "yesNo", "choice"].includes(qs[0].answer) ? qs[0] : null;
+}
+
+const optionsOf = (q: Q, sides: Side[]): { value: string; label: string; side: Side | null }[] => {
+  if (q.answer === "side") return sides.map((s) => ({ value: s.id, label: s.short, side: s }));
+  if (q.answer === "overUnder") return [{ value: "over", label: `Over${q.line != null ? ` ${q.line}` : ""}`, side: null }, { value: "under", label: `Under${q.line != null ? ` ${q.line}` : ""}`, side: null }];
+  if (q.answer === "yesNo") return [{ value: "yes", label: "Yes", side: null }, { value: "no", label: "No", side: null }];
+  return (q.options ?? []).map((o) => ({ value: o, label: o, side: null }));
+};
+
+/** The game's score now, as the live view says it live: the scoreboard's while it's on (a play or so ahead of its plays), else the
+ *  plays'. */
+function scoreOf(game: NonNullable<ReturnType<typeof useLiveGame>>): Record<string, number> {
+  const st = game.stateAt(Infinity);
+  return game.situation?.status === "in" ? { ...st.score, ...game.situation.scores } : st.score;
+}
+
+export function SportGameCard({ seasonId, episode, league }: { seasonId: string; episode: number | null; league: string }) {
+  const ev = useEpisodeGames(seasonId, episode).data?.games.find((x) => x.league === league) ?? null;
+  if (!ev) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
+  return <GameCardOf league={ev.league} event={ev.event} />;
+}
+
+function GameCardOf({ league, event }: { league: string; event: string }) {
+  const game = useLiveGame(league, event);
+  const sides = useSides(league, game);
+  const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
+  const sc = useGameScore(game ? { id: event, at, state: game.status, final: game.status === "post" } : null);
+  const openLive = useOpenSportLive();
+  if (!game) return <div aria-busy className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
+  const held = sc.started && !sc.open;
+  const over = game.status === "post";
+  const score = (id: string) => scoreOf(game)[id] ?? 0;
+  const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
+  const top = held ? "Score held" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${game.detail}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
+  return (
+    <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
+      <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">
+        <b className="inline-flex items-center gap-1.5 font-bold">
+          {!held && game.status === "in" && <i className="size-[7px] rounded-full bg-live" aria-hidden />}
+          {held && <Eye className="size-4" aria-hidden />}
+          {top}
+        </b>
+      </div>
+      {sides.map((s, i) => (
+        <div key={s.id} className={`flex min-h-14 items-center gap-3 px-3.5 ${i ? "border-t border-border" : ""} ${over && !held && lead && lead !== s.id ? "text-muted-foreground" : ""}`}>
+          <TeamMark abbr={s.abbr} color={s.color} size="md" team={`team:${league}:${s.id}`} />
+          <b className="type-caption min-w-0 flex-1 truncate text-[20px]">{s.short}</b>
+          {sc.started && <b className="type-num w-12 text-right text-[34px]">{held ? <i className="inline-block h-[3px] w-4 rounded-sm bg-muted-foreground align-middle" aria-label="held" /> : score(s.id)}</b>}
+        </div>
+      ))}
+      <PlayPlate
+        data="sport-game-live"
+        title={over && !held ? "The watch along" : "Watch along"}
+        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays held" : game.status === "in" ? "The plays and the couch's chat, live" : "The plays and the couch's chat, from kickoff"}
+        onClick={() => openLive(league, event)}
+      />
+    </div>
+  );
+}
+
+/** The couch's picks, side by side, and how it went for you. */
+export function SportPicks({ seasonId, leagueId, league, q, refetch }: { seasonId: string; leagueId: string; league: string; q: Q; refetch: () => void }) {
+  const ev = useEpisodeGames(seasonId, q.episode).data?.games.find((x) => x.league === league) ?? null;
+  if (!ev) return null;
+  return <PicksOf seasonId={seasonId} leagueId={leagueId} league={league} event={ev.event} q={q} refetch={refetch} />;
+}
+
+function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: string; leagueId: string; league: string; event: string; q: Q; refetch: () => void }) {
+  const game = useLiveGame(league, event);
+  const sides = useSides(league, game);
+  const startedAt = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
+  const sc = useGameScore(game ? { id: event, at: startedAt, state: game.status, final: game.status === "post" } : null);
+  const held = sc.started && !sc.open;
+  const [busy, setBusy] = useState<string | null>(null);
+  const options = optionsOf(q, sides);
+  const open = q.status === "open";
+  const mine = q.mine == null ? null : String(q.mine);
+  const v = held ? null : q.verdict;
+  const right = v && v.state === "known" ? v.right.map(String) : null;
+  const by = new Map<string, Q["people"]>();
+  for (const p of q.people) by.set(String(p.answer ?? ""), [...(by.get(String(p.answer ?? "")) ?? []), p]);
+  const answer = async (value: string) => {
+    if (!open || busy) return;
+    setBusy(value);
+    try {
+      await answersApi.answer(seasonId, leagueId, q.episode, { [q.id]: mine === value ? null : value });
+      refetch();
+    } catch (e) {
+      toast.quiet((e as Error).message || "That didn't go through. Try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const closes = q.closesAt ? `${dayOf(q.closesAt)} ${clockOf(q.closesAt)}` : null;
+  const winner = right && q.answer === "side" ? (sides.find((s) => right.includes(s.id)) ?? null) : null;
+  const score = (id: string) => (game ? (scoreOf(game)[id] ?? 0) : 0);
+  const youRight = !!mine && !!right?.includes(mine);
+  const gained = q.people.filter((p) => (p.earned ?? 0) > 0);
+  const others = q.people.filter((p) => !(p.earned ?? 0));
+  return (
+    <>
+      {right && (
+        <section data-sport-result className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-secondary p-3.5">
+          <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
+          <span className="min-w-0">
+            <b className="block text-[16px]">
+              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}`}
+              {mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
+            </b>
+            <small className="mt-0.5 block text-[13.5px] text-muted-foreground">
+              {[gained.length ? `${gained.map((p) => (p.you ? "You" : p.name)).join(", ")} +${q.points}` : null, others.length ? `${others.map((p) => (p.you ? "You" : p.name)).join(", ")} 0` : null].filter(Boolean).join(" · ")}
+            </small>
+          </span>
+        </section>
+      )}
+      {held && q.status === "closed" && (
+        <section data-sport-held className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-card p-3.5">
+          <Eye className="size-5 text-muted-foreground" aria-hidden />
+          <span>
+            <b className="block text-[16px]">How it went is held</b>
+            <small className="mt-0.5 block text-[13.5px] text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>
+          </span>
+        </section>
+      )}
+      <section data-sport-picks className="mx-4 mt-6">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{open ? "Your pick" : "The couch's picks"}</h2>
+          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
+            {open ? (closes ? `Change it until ${closes}` : "Change it until it starts") : right ? null : (
+              <>
+                <Lock className="size-[13px]" aria-hidden />
+                Locked at kickoff
+              </>
+            )}
+          </span>
+        </div>
+        <div role="radiogroup" aria-label={q.ask} className={`mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+          {options.map((o) => {
+            const on = mine === o.value;
+            const won = !!right?.includes(o.value);
+            const faces = open ? (on ? q.people.filter((p) => p.you) : []) : (by.get(o.value) ?? []);
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-sport-pick={o.value}
+                disabled={!open || !!busy}
+                onClick={() => void answer(o.value)}
+                className={`nd-press relative flex min-h-[118px] flex-col gap-2 rounded-[8px] p-3 text-left disabled:opacity-100 ${
+                  won ? "outline-2 -outline-offset-2 outline-good" : on ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-edge"
+                } ${right && !won ? "opacity-60" : ""}`}
+              >
+                {on && <span className="absolute -top-[9px] left-2.5 rounded-[3px] bg-foreground px-1.5 py-px text-[11px] font-extrabold tracking-[.04em] text-background">YOU</span>}
+                <span className="flex items-center gap-2">
+                  {o.side && <TeamMark abbr={o.side.abbr} color={o.side.color} size="sm" team={`team:${league}:${o.side.id}`} />}
+                  <b className="type-caption min-w-0 flex-1 truncate text-[18px]">{o.label}</b>
+                  {won && <Check className="size-5 flex-none text-good" aria-label="What happened" />}
+                </span>
+                <span className="flex flex-wrap gap-1.5">
+                  {faces.map((p) => (
+                    <span key={`${p.userId}-${p.name}`} className="inline-flex items-center gap-1 text-[13px] font-semibold">
+                      <Avatar id={p.userId ?? p.name} name={p.name} size={20} />
+                      {p.you ? "You" : p.name}
+                    </span>
+                  ))}
+                </span>
+                <span className="mt-auto text-[13px] text-muted-foreground">
+                  {open ? (on ? "Your pick: tap again to take it back" : "Tap to pick") : `${faces.length} ${faces.length === 1 ? "pick" : "picks"}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** How it plays, in a game's words. */
+export function SportHowItPlays({ q }: { q: Q }) {
+  const closes = q.closesAt ? `${dayOf(q.closesAt)} ${clockOf(q.closesAt)}` : null;
+  const lines: [typeof CheckSquare, string][] = [
+    [CheckSquare, `Everyone answers: ${q.ask}`],
+    [Lock, `Picks lock at kickoff${closes ? `, ${closes}` : ""}. Nobody sees anyone's until then.`],
+    [Star, `${q.points} ${q.points === 1 ? "point" : "points"} if you're right.`],
+  ];
+  return (
+    <section data-sport-how className="mx-4 mt-7">
+      <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">How it plays</h2>
+      <ul className="mt-1">
+        {lines.map(([Icon, t]) => (
+          <li key={t} className="flex gap-2.5 border-b border-border py-2.5 text-[14.5px] last:border-b-0">
+            <Icon className="mt-px size-5 flex-none text-muted-foreground" aria-hidden />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
