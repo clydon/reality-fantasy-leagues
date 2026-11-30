@@ -89,7 +89,9 @@ player's when the play names one: "PENALTY on LV-D.Glaze"), so a game can score 
 docs/design-round/make-a-game-journey.md, round 5. [M · engine · sports]
 
 **302. Two NFL stats the reader defines but never fills (noticed by stat-frequency.js).** Field goals made by distance (FGM0 to
-FGM50) are always 0, and a player's safety (SAF) too (a team's DSTSAF has it). Read them from the plays. [S · sports]
+FGM50) are always 0, and a player's safety (SAF) too (a team's DSTSAF has it). Read them from the plays. And live, the plays carry
+only 92% of fumbles, 89% of fumbles lost and 60% of defensive touchdowns (the final box score's correction adds the rest), so a
+game made mid-game can't count them until the reader catches them as they happen (`stat-frequency.js`'s live column). [S · sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

@@ -8,7 +8,10 @@
 //   --league   football/nfl, baseball/mlb, basketball/nba, hockey/nhl (any league the app's sports read)
 //   --from/--to  the scoreboard days to take finished games from (YYYYMMDD; default the last 4 days)
 //   --max      at most this many games (default 16)
-//   --json     also write the tallies as JSON (per stat: per game, share of games with one, players a game with one)
+//   --json     also write the tallies as JSON (per stat: per game, share of games with one, players a game with one, live)
+// "live": the share of a stat's final total the plays carry as they happen (before the final box score's correction), so a game
+// decided mid-game can count it: 100% is live; a stat flagged final-only (a pitcher's win, a save) or one only the final box
+// fills is under it, and can count only in a game decided at the final.
 //
 // Reusable: any league, any dates. One-off safe: it only reads ESPN.
 const fs = require("fs");
@@ -54,6 +57,14 @@ const playsOf = (s) => (s.drives ? [...(s.drives.previous ?? []), ...(s.drives.c
     if (!s) continue;
     // The game's whole state (its plays, then the final box score's correction), each person's derived stats worked out.
     const lines = sport.stateAt(s).lines ?? {};
+    // The same from the plays alone (the final box score's correction left out): what a live game has as it goes.
+    const liveLines = sport.reduce(sport.timeline(s).filter((pl) => !pl.final)).lines ?? {};
+    const liveSums = {};
+    for (const raw of Object.values(liveLines)) {
+      const st = { ...raw };
+      for (const def of sport.stats) if (def.kind === "derived" && def.of && st[def.key] == null) st[def.key] = def.of(raw) ?? 0;
+      for (const [k, v] of Object.entries(st)) if (typeof v === "number") liveSums[k] = (liveSums[k] ?? 0) + v;
+    }
     const sums = {};
     const withOne = {};
     for (const raw of Object.values(lines)) {
@@ -67,8 +78,9 @@ const playsOf = (s) => (s.drives ? [...(s.drives.previous ?? []), ...(s.drives.c
     }
     for (const def of sport.stats) {
       if (def.kind === "rate") continue;
-      const t = stat.get(def.key) ?? { total: 0, games: 0, players: 0 };
+      const t = stat.get(def.key) ?? { total: 0, games: 0, players: 0, live: 0 };
       t.total += sums[def.key] ?? 0;
+      t.live += def.known === "final" ? 0 : Math.min(Math.max(liveSums[def.key] ?? 0, 0), Math.max(sums[def.key] ?? 0, 0));
       t.games += (sums[def.key] ?? 0) > 0 ? 1 : 0;
       t.players += withOne[def.key] ?? 0;
       stat.set(def.key, t);
@@ -90,9 +102,10 @@ const playsOf = (s) => (s.drives ? [...(s.drives.previous ?? []), ...(s.drives.c
   console.log(`${LEAGUE}: ${N} finished games, ${FROM}-${TO}\n\nBox score stats, most a game first (both teams):`);
   const rows = sport.stats
     .filter((d) => d.kind !== "rate" && stat.has(d.key))
-    .map((d) => ({ key: d.key, label: d.label, group: d.group, perGame: stat.get(d.key).total / N, games: stat.get(d.key).games / N, players: stat.get(d.key).players / N }))
+    .map((d) => ({ key: d.key, label: d.label, group: d.group, perGame: stat.get(d.key).total / N, games: stat.get(d.key).games / N, players: stat.get(d.key).players / N, live: d.known === "final" ? 0 : stat.get(d.key).total > 0 ? stat.get(d.key).live / stat.get(d.key).total : null }))
     .sort((a, b) => b.perGame - a.perGame);
-  for (const r of rows) console.log(`  ${f1(r.perGame).padStart(6)} a game · in ${String(Math.round(r.games * 100)).padStart(3)}% · ${f1(r.players).padStart(4)} players  ${r.key.padEnd(9)} ${r.label} (${r.group})`);
+  const lv = (x) => (x == null ? "   -" : `${String(Math.round(x * 100)).padStart(3)}%`);
+  for (const r of rows) console.log(`  ${f1(r.perGame).padStart(6)} a game · in ${String(Math.round(r.games * 100)).padStart(3)}% · ${f1(r.players).padStart(4)} players · live ${lv(r.live)}  ${r.key.padEnd(9)} ${r.label} (${r.group})`);
   console.log("\nPlays by kind (ESPN's type), most a game first:");
   const prow = [...play.entries()].map(([k, t]) => ({ type: k, perGame: t.total / N, games: t.games / N })).sort((a, b) => b.perGame - a.perGame);
   for (const r of prow) console.log(`  ${f1(r.perGame).padStart(6)} a game · in ${String(Math.round(r.games * 100)).padStart(3)}%  ${r.type}`);
