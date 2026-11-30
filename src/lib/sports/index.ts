@@ -42,6 +42,7 @@ export * from "./live-event";
 export * from "./spec";
 export * from "./final";
 export * from "./window";
+export * from "./lines";
 export * from "./points";
 export * from "./locks";
 export * from "./pace";

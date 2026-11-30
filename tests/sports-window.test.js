@@ -155,3 +155,59 @@ test("behind live (step 1b): a move's moment is the mover's own clock's, on thei
   assert.equal(StateLogic.closedForPlay(ep, A.moveMoment(Date.parse("2026-11-29T21:30:00Z"), now)), false);
   assert.equal(StateLogic.closedForPlay(ep, A.moveMoment(Date.parse("2026-11-29T21:45:00Z"), now)), true);
 });
+
+test("a part's line (lines.ts): a whole game's number over the part's share, a half point so nobody pushes", () => {
+  const L = jiti("../src/lib/sports/lines.ts");
+  const half2 = { from: { kind: "period", period: 3 }, to: { kind: "end" } };
+  assert.equal(L.partShare(4, half2), 0.5);
+  assert.equal(L.partShare(4, { from: { kind: "period", period: 4 }, to: { kind: "period", period: 4 } }), 0.25, "a quarter");
+  assert.equal(L.partShare(9, { from: { kind: "period", period: 6, half: "bottom" }, to: { kind: "end" } }), 7 / 18, "baseball: the bottom of the 6th on");
+  assert.equal(L.partShare(9, { from: { kind: "period", period: 6, half: "bottom" }, to: { kind: "period", period: 6, half: "bottom" } }), 1 / 18, "one half inning");
+  assert.equal(L.partShare(3, { from: { kind: "moment", at: 0 }, to: { kind: "end" } }, { period: 2, left: 0.5 }), 0.5, "hockey, halfway through the 2nd");
+  assert.equal(L.partShare(4, { from: { kind: "next-unit", after: "p" }, to: { kind: "end" } }), 0, "from a moment with nothing known: no share");
+  assert.equal(L.lineFor(74.6, 0.5), 37.5, "Jeanty's yards over a half");
+  assert.equal(L.lineFor(43.5, 0.5), 21.5, "the game's total over a half");
+  assert.equal(L.lineFor(1.1, 0.25), 0.5, "never below a half");
+  assert.equal(L.lineFor(Number.NaN, 0.5), 0.5);
+});
+
+test("a part game's questions (step 2), graded from its part as the server grades them: a player's over/under, a team's and the game's, the most, the half's winner and points", () => {
+  const { sportOf, storedGame, partGame, storedFacts, lineFor, partShare } = jiti("../src/lib/sports/index.ts");
+  const { verdictOf } = require("../src/lib/game/game-spec/index.js");
+  const sport = sportOf("football/nfl");
+  const g = storedGame(sport, require("./fixtures/espn/nfl-401873017.json"), { plays: true });
+  const half2 = { from: { kind: "period", period: 3 }, to: { kind: "end" } };
+  const pg = partGame(g, half2);
+  const facts = { from: 1, to: 1, over: true, episodes: new Map(), names: new Map(), games: new Map([[1, storedFacts(sport, pg.game, "final")]]) };
+  const lines = pg.game.lines;
+  // Who ran for the most in the second half, and how many.
+  const runners = Object.entries(lines).filter(([, l]) => (l.RYDS ?? 0) > 0).sort((a, b) => b[1].RYDS - a[1].RYDS);
+  const [top, topLine] = runners[0];
+  const line = lineFor(topLine.RYDS, 1) - 1; // a line it's over
+  const ask = (settle, answer, extra = {}) => ({ id: "q", ask: "?", answer, points: 1, asked: "once", closes: "start", settle, ...extra });
+  const ouV = verdictOf(ask({ by: "stat", stat: "RYDS", take: "value", of: top }, "overUnder", { line }), 1, facts);
+  assert.equal(ouV.state, "known");
+  assert.equal(ouV.value, topLine.RYDS, "his second half's yards, from the part's plays");
+  assert.ok(ouV.value > line, "over the line");
+  const teamOf = pg.game.people[top]?.team;
+  if (teamOf) {
+    const teamV = verdictOf(ask({ by: "stat", stat: "RYDS", take: "value", of: teamOf }, "overUnder", { line: 0.5 }), 1, facts);
+    assert.ok(teamV.value >= topLine.RYDS, "his team's second-half yards include his");
+  }
+  const gameV = verdictOf(ask({ by: "stat", stat: "RYDS", take: "value" }, "overUnder", { line: 0.5 }), 1, facts);
+  assert.equal(gameV.value, Object.values(lines).reduce((n, l) => n + (l.RYDS ?? 0), 0), "the game's second-half yards: everyone's");
+  const mostV = verdictOf(ask({ by: "stat", stat: "RYDS", take: "most" }, "person"), 1, facts);
+  assert.equal(mostV.state, "known");
+  assert.ok(mostV.right.includes(top), "the most in the second half: theirs");
+  // The half's points: the part's own score, not the game's.
+  const total = pg.game.sides.reduce((n, s) => n + s.score, 0);
+  const whole = g.sides.reduce((n, s) => n + s.score, 0);
+  assert.ok(total < whole || whole === 0, `the half's points (${total}) are the second half's, not the game's (${whole})`);
+  const ptsV = verdictOf(ask({ by: "final", take: "total" }, "overUnder", { line: total - 0.5 }), 1, facts);
+  assert.equal(ptsV.value, total);
+  const winV = verdictOf(ask({ by: "final", take: "winner" }, "side"), 1, facts);
+  const [a, b] = pg.game.sides;
+  if (a.score !== b.score) assert.deepEqual(winV.right, [a.score > b.score ? a.id : b.id], "who won the half");
+  // A line from his average over a half.
+  assert.equal(lineFor(74.6, partShare(4, half2)), 37.5);
+});

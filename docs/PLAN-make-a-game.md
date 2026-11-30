@@ -1,6 +1,6 @@
 # Make a game: the build
 
-**Status (2026-11-29):** steps 1 and 1b built (engine, tested on recorded games); step 2 next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+**Status (2026-11-29):** steps 1, 1b and 2 built (engine, tested on recorded games); step 3 next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
 decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
 
 ## What's decided (from the journey)
@@ -52,6 +52,15 @@ the server's live result ahead of your screen.
 **2. What counts, chosen (298).** The scorer pool counts any count stat (its `points`), a player's over/under (an `overUnder`
 answer settled by one person's stat in the window, the line from half their season average for a half), a team's or the game's
 stat over/under, who has the most.
+
+**Step 2 as built (2026-11-30).** The engine had most of it: a pool scores any stat in its `points`; an `overUnder` settles on
+`{ by: "stat", take: "value" }` with a numeric `line`, of one player, a team (`of` its id: its players' added up) or the game (no
+`of`); `take: "most"` names who has the most; a part's own score settles who won it and its points (all checked against the
+sport's real spec context and graded on a real game's second half: tests/sports-window.test.js). Added: a part game's questions
+are graded from the live plays too (`leagueGames`' `live`, answer-points.ts), so they're decided when the part ends; and a part's
+line (`lines.ts`: `partShare`, the share of regulation a part covers, baseball's by half innings, from a moment what's left;
+`lineFor`, the half point under a whole game's number over it). The sheet reads a player's average a game where the pick screens do
+(pick-stats.ts) and the game's total from its line (pickcenter).
 
 **3. Play kinds as stats (BACKLOG 301).** Penalties, timeouts, challenges, dunks, fights, errors, wild pitches: counts on the play
 (a team's, or a player's when it names one), so steps 1 and 2 count them like any stat. And 302's reader gaps.

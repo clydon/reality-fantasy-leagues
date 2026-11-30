@@ -127,10 +127,14 @@ async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promis
  * A league's sports games, as of `mark` (the viewer's: a game past it is still to play for them; null, as it stands): undefined
  * for a league whose season links no games. `now` is for checks.
  */
-export async function leagueGames(state: LeagueState, o: { mark?: number | null; now?: Date } = {}): Promise<LeagueGames | undefined> {
+export async function leagueGames(state: LeagueState, o: { mark?: number | null; now?: Date; live?: boolean } = {}): Promise<LeagueGames | undefined> {
   const seasonId = await seasonIdOf(state);
   if (!seasonId) return undefined;
-  return gamesFrom(state, await seasonRows(seasonId, { plays: !!partOf(state) }), o);
+  const data = await seasonRows(seasonId, { plays: !!partOf(state) });
+  // `live`: the games being played as they stand too (docs/PLAN-make-a-game.md step 2: a part game's questions are decided the
+  // moment its part ends, from the plays), each past `mark` still to play for its viewer as ever.
+  const live = o.live ? await liveLines(data.rows).catch(() => null) : null;
+  return gamesFrom(state, data, { mark: o.mark, now: o.now, ...(live ? { live: live.games } : {}) });
 }
 
 /**

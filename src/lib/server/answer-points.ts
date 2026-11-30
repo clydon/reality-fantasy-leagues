@@ -17,7 +17,7 @@ import { episodeFactsFor } from "./episode-facts";
 import { unsureMomentsFor } from "./added-moments";
 import { outsideNumbersFor } from "./outside-numbers";
 import type { SeasonSchedule } from "./schedule";
-import { leagueGames } from "./sports/score";
+import { leagueGames, partOf } from "./sports/score";
 import { keptLines } from "./question-lines";
 
 // A game of questions' points, for its tables (step A4 of docs/PLAN-start-a-game-gpt.md; answers.ts reads and writes the
@@ -372,7 +372,8 @@ async function sportsGamesFor(state: LeagueState, mark: number | null, leagueId:
   const qs = StateLogic.AnswerLogic.questions(state).filter((q) => q.settle?.by === "final" || q.settle?.by === "stat");
   if (!qs.length) return undefined;
   // L3 part 3b: an over/under on a game's own line, the lines kept when each opened (question-lines.ts).
-  const [g, lines] = await Promise.all([leagueGames(state, { mark }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined]);
+  // A part of the game (docs/PLAN-make-a-game.md step 2): graded from its plays as they come, so it's decided when the part ends.
+  const [g, lines] = await Promise.all([leagueGames(state, { mark, live: !!partOf(state) }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined]);
   if (!g) return undefined;
   return { games: g.games, ...(qs.some((q) => q.each === "game") ? { slate: g.eachGame } : {}), ...(g.playoffs ? { playoffs: g.playoffs } : {}), ...(lines ? { lines } : {}) };
 }
