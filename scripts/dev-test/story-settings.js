@@ -18,6 +18,11 @@
 //   game-*     a game's ⋯ (a player), a game's settings (its Commissioner, a Game admin)
 //   run-*      Backstage's home and pages (Results, Waivers, Scoring rules, Members & roles, Game settings, Recent changes)
 //   desk-*     the desk's Settings tab and a season's Setup, as the site admin
+//   desk-r0-*  every desk page as today's "before" for the admin rounds, plus a night with a split result (its home row, its
+//              episode, its own page), the header's View as, the hub's Site admin row, a report, and Manage this game (alex) for
+//              admin beside game making. Real names are swapped for made-up ones and lists searched to zt rows (made-up names,
+//              below): the run fails if a real one is left in a frame's words
+//   desk-r1-*  admin Round 1's bars and the hub's dot, drawn by the round's mock (inject, below) over real renders of today's app
 //   r1-*       settings Round 1, as built (docs/design-round/settings-r1-spec.md): Your settings in each phone state (off and nothing
 //              reaches you, on, another phone gets them, blocked, an iPhone in Safari), solo, the site admin; its pages
 //              (Notifications, When results show, Privacy, Your shows couches and games, Your account, Your phones, Install the
@@ -65,9 +70,144 @@ const DESK = "zt_nd_desk";
 /** A name on the zt_nd couch ("alex"), or a whole zt_ username ("zt_so_alex", "zt_nd_desk"). */
 const userOf = (who) => (who.startsWith("zt_") ? who : fixture.username(who));
 
+/**
+ * Made-up names (the user, 2026-11-22: a story shows made-up test data only, never a real account). The local database is a copy
+ * of production's, so a desk frame can show a real person or a real game's join code. Before a frame marked `madeUp`, every
+ * username, name and email of an account that isn't a zt one, and every join code of a game outside the zt couches, is swapped on
+ * the page for a made-up one; after the run, checkMadeUp fails it if any of them is still in a frame's words.
+ */
+let REAL = [];
+async function loadRealNames(pool) {
+  const people = (await pool.query(`SELECT username, name, "displayUsername" AS shown, email FROM "user"
+    WHERE COALESCE(username, '') NOT ILIKE '%zt%' AND COALESCE(email, '') NOT ILIKE '%zt%'`)).rows;
+  const pairs = [];
+  // A local account named for a role ("admin") is nobody, and swapping the word would turn "Site admin" into a made-up name.
+  const generic = /^(admin|administrator|player|players|test|tester|demo|dev|guest|user|owner|commissioner|helper|ghost|bot|bench|sample)$/i;
+  people.forEach((p, i) => {
+    const as = `zt_made_up_${i + 1}`;
+    for (const s of [p.username, p.name, p.shown]) if (s && s.length > 2 && !generic.test(s)) pairs.push([s, as]);
+    if (p.email) pairs.push([p.email, `${as}@example.invalid`]);
+  });
+  const codes = (await pool.query(`SELECT l.join_code FROM leagues l LEFT JOIN couches c ON c.id = l.couch_id
+    WHERE COALESCE(c.name, '') NOT ILIKE 'zt%' AND l.join_code IS NOT NULL`)).rows;
+  for (const { join_code } of codes) pairs.push([join_code, "ZT0000"]);
+  // Longest first, so "Jo Smith" is swapped before "Jo".
+  REAL = [...new Map(pairs).entries()].sort((a, b) => b[0].length - a[0].length);
+}
+function swapNames(pairs) {
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = pairs.map(([a, b]) => [new RegExp(`(^|[^\\w@.])${esc(a)}(?![\\w@])`, "g"), b]);
+  const swap = (t) => rx.reduce((s, [r, b]) => s.replace(r, (_, pre) => pre + b), t);
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const t = swap(n.nodeValue);
+    if (t !== n.nodeValue) n.nodeValue = t;
+  }
+  for (const el of document.querySelectorAll("input, textarea")) if (el.value) el.value = swap(el.value);
+}
+function checkMadeUp(ids) {
+  let leaks = 0;
+  for (const id of ids) {
+    const file = path.join(OUT, `${id}.txt`);
+    if (!fs.existsSync(file)) continue;
+    const words = fs.readFileSync(file, "utf8");
+    for (const [real] of REAL) if (new RegExp(`(^|[^\\w@.])${real.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w@])`).test(words)) {
+      leaks++;
+      console.log(`REAL NAME LEFT in ${id} (not printed)`);
+    }
+  }
+  return leaks;
+}
+
+/**
+ * A design round's mock laid over a real render (`inject`): admin's bars and the hub's dot (docs/design-round/admin-r1-shape.md),
+ * drawn by the round's mock files (.impeccable/mocks/admin-r1/bars.js and bars.css, local only: a frame without them is skipped).
+ *   { bar: "preview" | "signin" | "override" }  a bar over the app; whatever is pinned to the top moves down under it
+ *   { dot: true }                               a needs-you dot on your picture in the hub
+ *   { rename: [[from, to], ...] }               a text that is exactly `from` becomes `to` ("Site admin" → "Admin")
+ *   { replace: [[from, to], ...] }              `from` inside any text becomes `to` (a sentence the design rewords)
+ *   { hide: [{ text, above? }, ...] }           the control or tag whose text is exactly `text` (within `above` px of the top)
+ *                                               is hidden, as when admin borrows a maker's page that has its own Back
+ *   { markRow: text }                           the row named `text` takes admin's clapperboard for its icon
+ */
+const MOCK = path.resolve(".impeccable/mocks/admin-r1");
+async function inject(page, spec) {
+  if (!fs.existsSync(path.join(MOCK, "bars.js"))) throw new Error(`no mock at ${MOCK}: this frame draws the round's bars`);
+  await page.addStyleTag({ url: "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" }).catch(() => {});
+  await page.addStyleTag({ content: fs.readFileSync(path.join(MOCK, "bars.css"), "utf8") });
+  await page.addScriptTag({ content: fs.readFileSync(path.join(MOCK, "bars.js"), "utf8") });
+  await page.evaluate((s) => {
+    if (s.bar) {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = window.AdminBars.over(window.AdminBars.BARS[s.bar]);
+      const bar = wrap.firstElementChild;
+      document.body.appendChild(bar);
+      const h = bar.getBoundingClientRect().height;
+      // What's pinned to the top moves down under the bar: a header by its own top; a page pushed over the screen (a fixed layer
+      // as tall as the screen) by starting lower, so whatever is pinned inside it stays put within it.
+      const inFixed = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === "fixed") return true; return false; };
+      for (const el of document.querySelectorAll("body *")) {
+        if (el.closest("[data-adm-over]")) continue;
+        const cs = getComputedStyle(el);
+        if (cs.position !== "fixed" && cs.position !== "sticky") continue;
+        const r = el.getBoundingClientRect();
+        if (r.top > 24 || inFixed(el)) continue;
+        if (cs.position === "fixed" && r.height > window.innerHeight * 0.9) Object.assign(el.style, { top: `${h}px`, bottom: "0px", height: `calc(100% - ${h}px)` });
+        else el.style.top = `${(parseFloat(cs.top) || 0) + h}px`;
+      }
+      document.body.style.paddingTop = `${h}px`;
+    }
+    const texts = () => {
+      const out = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement?.closest("[data-adm-over]")) out.push(n);
+      return out;
+    };
+    // Words first, so a renamed row can be found by its new name below.
+    for (const [from, to] of s.rename || []) for (const n of texts()) if (n.nodeValue.trim() === from) n.nodeValue = n.nodeValue.replace(from, to);
+    for (const [from, to] of s.replace || []) for (const n of texts()) if (n.nodeValue.includes(from)) n.nodeValue = n.nodeValue.replace(from, to);
+    for (const { text, above = Infinity } of s.hide || []) {
+      for (const n of texts()) {
+        if (n.nodeValue.trim() !== text) continue;
+        // A control, or a small tag ("You"); never a heading that happens to say the same words (the game's own title).
+        const tag = n.parentElement.getBoundingClientRect().width < 64 ? n.parentElement : null;
+        const el = n.parentElement.closest("button, a, [role=button]") || tag;
+        if (el && el.getBoundingClientRect().top <= above) el.style.visibility = "hidden";
+      }
+    }
+    // Admin's doors carry admin's mark: the row named `s.markRow` takes the clapperboard in place of its icon.
+    if (s.markRow) {
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.nodeValue.trim() !== s.markRow) continue;
+        for (let e = n.parentElement; e && e !== document.body; e = e.parentElement) {
+          const svg = e.querySelector("svg");
+          if (!svg) continue;
+          svg.innerHTML = window.AdminBars.CLAPPER.replace(/^<svg[^>]*>|<\/svg>$/g, "");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          break;
+        }
+        break;
+      }
+    }
+    if (s.dot) {
+      const me = document.querySelector('[data-tour="you"]');
+      if (me) {
+        me.style.position = "relative";
+        const d = document.createElement("span");
+        d.style.cssText = "position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:#ffc531;box-shadow:0 0 0 3px #16141d";
+        me.appendChild(d);
+      }
+    }
+  }, spec);
+  await sleep(400);
+}
+
 async function frame(page, x) {
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
   await page.evaluate(() => document.fonts.ready);
+  if (x.madeUp && REAL.length) await page.evaluate(swapNames, REAL);
+  if (x.inject) await inject(page, x.inject);
   await sleep(500);
   await page.screenshot({ path: path.join(OUT, `${x.id}.jpg`), type: "jpeg", quality: 84 });
   // A page pushed over the screen (ui/page.tsx) scrolls inside a fixed layer: for the whole-page frame, let it grow and hide the
@@ -99,7 +239,9 @@ async function shoot(list) {
     try {
       for (const [fn, arg] of x.init ?? []) await b.page.context().addInitScript(fn, arg);
       if (x.perm) await b.page.context().grantPermissions(["notifications"], { origin: b.BASE });
-      await b.page.goto(b.BASE + x.go, { waitUntil: "networkidle", timeout: 90000 });
+      // `go` can be a function, for a page whose id only exists once its `db` has run (the desk's split result).
+      const go = typeof x.go === "function" ? await x.go() : x.go;
+      await b.page.goto(b.BASE + go, { waitUntil: "networkidle", timeout: 90000 });
       await b.page.locator(x.ready).first().waitFor({ timeout: 45000 });
       await sleep(1500);
       let skipped = false;
@@ -123,7 +265,7 @@ async function shoot(list) {
       if (x.wait) await b.page.locator(x.wait).first().waitFor({ timeout: 20000 }).catch(() => console.log(`(no ${x.wait} in ${x.id})`));
       if (x.scroll) await b.page.locator(x.scroll).first().scrollIntoViewIfNeeded().catch(() => console.log(`(no ${x.scroll} in ${x.id})`));
       await frame(b.page, x);
-      shot.push({ id: x.id, who: x.who, go: x.go, home: x.home, lens: x.lens });
+      shot.push({ id: x.id, who: x.who, go, home: x.home, lens: x.lens, madeUp: !!x.madeUp });
       if (b.errors.length) console.log(`ERRORS ${x.id}: ${b.errors.slice(0, 3).join(" | ")}`);
     } catch (e) {
       failed++;
@@ -400,21 +542,76 @@ async function deskR0(pool, fx, S, L) {
   const { show_id: show } = await one("SELECT show_id FROM show_seasons WHERE id = $1", [S]);
   const { id: castaway } = await one("SELECT id FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name LIMIT 1", [S]).catch(() => ({}));
   const { id: rulebook } = await one("SELECT id FROM rulebooks WHERE season_id = $1 OR (owner_kind = 'library' AND name LIKE 'ZT %') ORDER BY season_id IS NULL LIMIT 1", [S]);
-  const { id: report } = await one("SELECT id FROM issue_reports ORDER BY created_at DESC LIMIT 1").catch(() => ({}));
   const page = "h1, h2";
-  const d = (id, go, lens, extra = {}) => ({ id: `desk-r0-${id}`, home: "desk", who: DESK, go, ready: page, lens, ...extra });
+  // Every desk frame swaps real names for made-up ones (madeUp), and the lists are searched down to the zt rows, so no frame shows
+  // a real account or a real game's join code.
+  const d = (id, go, lens, extra = {}) => ({ id: `desk-r0-${id}`, home: "desk", who: DESK, go, ready: page, lens, madeUp: true, ...extra });
+  // Today's split and a report, made up on the zt season and couch (the local copy has neither to show). The split is
+  // check-new-desk.js's: Ori's idol on Episode 5, jordan's answer says so, casey's full answer for the episode doesn't.
+  const { rows: key } = await pool.query("SELECT show_id, season_number FROM show_seasons WHERE id = $1", [S]);
+  const cast = (await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [S])).rows.map((r) => r.name);
+  let split = null;
+  let answers = [];
+  const splitUp = async () => {
+    if (split) return;
+    split = (await pool.query(
+      `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, status, fact_status, from_research, confidence)
+       VALUES ($1, 5, 'event', 'Ori Jean Charles', '', 'idolFound', 'pending', 'disputed', true, 'medium') RETURNING id`,
+      [S]
+    )).rows[0].id;
+    const answer = async (who, couch) =>
+      (await pool.query(
+        `INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source, submitted_by, couch_id, covers)
+         VALUES ($1, $2, 5, '{"facts": []}', '{}', 'paste', $3, $4, $5) RETURNING id`,
+        [key[0].show_id, key[0].season_number, fx.users[who], couch, JSON.stringify({ people: cast, kinds: null })]
+      )).rows[0].id;
+    answers = [await answer("jordan", fx.couchId), await answer("casey", fx.extraCouchId)];
+    await pool.query("INSERT INTO fact_sources (decision_id, research_id, method, confidence) VALUES ($1, $2, '', 'medium')", [split, answers[0]]);
+  };
+  const splitDown = async () => {
+    if (!split) return;
+    await pool.query("DELETE FROM fact_sources WHERE decision_id = $1", [split]);
+    await pool.query("DELETE FROM fact_disputes WHERE decision_id = $1", [split]).catch(() => {});
+    await pool.query("DELETE FROM season_decisions WHERE id = $1", [split]);
+    await pool.query("DELETE FROM episode_research WHERE id = ANY($1::uuid[])", [answers]).catch(() => {});
+    split = null;
+    answers = [];
+  };
+  const report = crypto.randomUUID();
+  const reportUp = () =>
+    pool.query(
+      `INSERT INTO issue_reports (id, user_id, username, type, message, route) VALUES ($1, $2, $3, 'issue', $4, $5) ON CONFLICT (id) DO NOTHING`,
+      [report, fx.users.jordan, fixture.username("jordan"), "My lineup didn't save after I swapped Ori in. It shows the old one.", `/show/${S}/tonight`]
+    );
+  const reportDown = () => pool.query("DELETE FROM issue_reports WHERE id = $1", [report]);
   return [
     d("home", "/desk", "the desk's home: what needs you"),
+    d("home-split", "/desk", "the desk's home on a night with a split result", { db: splitUp, undo: splitDown }),
+    d("episode-split", `/desk/season/${S}/e/5`, "the split's episode: names hidden until you've watched", { db: splitUp, undo: splitDown }),
+    d("fact", () => `/desk/fact/${split}`, "the split's own page, where it's decided", { db: splitUp, undo: splitDown }),
+    d("viewas", "/desk", "the header's eye: View as", { tap: "[data-view-as]", wait: '[role="dialog"]', full: false }),
+    d("door", "/home", "the hub's sheet: the Site admin row", { ready: "[data-hub]", tap: '[data-tour="you"]', wait: '[role="dialog"]', full: false }),
+    {
+      id: "desk-r0-manage",
+      home: "game",
+      who: "alex",
+      go: `/show/${S}/game/${L.lineup}`,
+      ready: "[data-game-page]",
+      tap: "[data-game-title] [data-game-manage]",
+      wait: '[role="dialog"]',
+      lens: "Manage this game, as the game's Commissioner (for the side by side with admin)",
+    },
     d("find", "/desk/find", "Find: search everything"),
     d("find-term", "/desk/find", "Find with a term typed", { tap: { fill: "input", text: "zt" }, full: false }),
     d("settings", "/desk/settings", "the desk's Settings tab"),
     d("library", "/desk/library", "the library: rulebooks and starting points"),
-    d("people", "/desk/people", "every person"),
+    d("people", "/desk/people?q=zt_nd", "every person (searched for the test couch's people)"),
     d("people-waiting", "/desk/people?f=waiting", "people waiting to be let in"),
-    d("couches", "/desk/couches", "every couch"),
-    d("games", "/desk/games", "every game"),
+    d("couches", "/desk/couches?q=ZT", "every couch (searched for the test couches)"),
+    d("games", "/desk/games?q=ZT", "every game (searched for the test couches' games)"),
     d("shows", "/desk/shows", "every show"),
-    d("reports", "/desk/reports", "reports people sent"),
+    d("reports", "/desk/reports", "reports people sent (one made-up report from jordan)", { db: reportUp, undo: reportDown }),
+    d("report", `/desk/report/${report}`, "a report (made up, from jordan)", { db: reportUp, undo: reportDown }),
     d("new", "/desk/new", "add a show"),
     d("lab", "/desk/lab", "the lab"),
     d("person", `/desk/person/${fx.users.alex}`, "a person (alex, who runs the couch's games)"),
@@ -432,7 +629,39 @@ async function deskR0(pool, fx, S, L) {
     d("episode-next", `/desk/season/${S}/e/6`, "an episode still to air (Episode 6)"),
     ...(castaway ? [d("castaway", `/desk/season/${S}/c/${castaway}`, "a castaway")] : []),
     ...(rulebook ? [d("rulebook", `/desk/rulebook/${rulebook}`, "a rulebook")] : []),
-    ...(report ? [d("report", `/desk/report/${report}`, "a report")] : []),
+  ];
+}
+
+/**
+ * Admin's Round 1 (docs/design-round/admin-r1-shape.md): the bars admin lays over the app and the hub's needs-you dot, drawn by the
+ * round's mock (inject, above) over real renders of today's app: alex's Tonight under Preview as a player, jordan's hub under Sign
+ * in as, alex's Manage this game under the admin bar, and the site admin's hub with the dot and its sheet's row renamed Admin.
+ */
+function deskR1(S, L) {
+  const menu = 'button[aria-label^="Show menu"]';
+  const r = (id, who, go, ready, lens, extra = {}) => ({ id: `desk-r1-${id}`, home: "desk", who, go, ready, lens, madeUp: true, ...extra });
+  return [
+    r("preview", "alex", `/show/${S}/tonight`, menu, "Preview as a player: the bar over the app, the app's own yellow left alone", { inject: { bar: "preview" }, full: false }),
+    r("signin", "jordan", "/home", "[data-hub]", "Signed in as jordan: the bar over their hub", { inject: { bar: "signin" }, full: false }),
+    r("override", "alex", `/show/${S}/game/${L.lineup}`, "[data-game-page]", "Admin changing a game's settings: the admin bar over its own Manage this game", {
+      tap: "[data-game-title] [data-game-manage]",
+      wait: '[role="dialog"]',
+      // The maker's page as admin would borrow it: its own line speaks to admin, and its Back and You tag go (Done is the way out).
+      inject: {
+        bar: "override",
+        replace: [["You run this game.", "alex runs this game; you're changing it as admin."]],
+        hide: [{ text: "Lineup League", above: 160 }, { text: "You" }],
+      },
+      full: false,
+    }),
+    r("hub-dot", DESK, "/home", "[data-hub]", "The hub: a dot on your picture while admin needs you", { inject: { dot: true }, full: false }),
+    r("hub-sheet", DESK, "/home", "[data-hub]", "Your picture's sheet: the Admin row and what needs you", {
+      tap: '[data-tour="you"]',
+      wait: '[role="dialog"]',
+      // The local database decides the real count; the mock's world has six.
+      inject: { rename: [["Site admin", "Admin"]], replace: [["4 need you", "6 need you"], ["5 need you", "6 need you"]], markRow: "Admin" },
+      full: false,
+    }),
   ];
 }
 
@@ -459,6 +688,7 @@ async function main() {
   let failed = 0;
   const index = [];
   try {
+    await loadRealNames(pool);
     const fx = await fixture.up(pool);
     const so = await solo.up(pool);
     const deskId = await deskAdmin(pool);
@@ -512,9 +742,15 @@ async function main() {
       ...round3b(pool, fx, S, L, menu),
       ...round4(pool, fx, so, S, L),
       ...(await deskR0(pool, fx, S, L)),
+      ...deskR1(S, L),
     ]);
     failed += r.failed;
     index.push(...r.shot);
+    const leaks = checkMadeUp(r.shot.filter((s) => s.madeUp).map((s) => s.id));
+    if (leaks) {
+      failed += leaks;
+      console.log(`${leaks} real name(s) left on made-up frames: don't publish them`);
+    }
   } finally {
     fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index, null, 2));
     if (!has("keep")) {
