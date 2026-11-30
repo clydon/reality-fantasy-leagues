@@ -203,3 +203,41 @@ test("a group's record on a moment counts each episode for the group someone was
   assert.deepEqual(r.red, { n: 1, of: 3 }, "red won episode 1, with a on it then");
   assert.deepEqual(r.blue, { n: 2, of: 3 }, "blue won 2 and 3, a's win in 3 counting for blue");
 });
+
+test("a stretch: a calendar of weeks has weeks, of days days; its window is the weeks that are over, or the days before its end", () => {
+  const X = jiti("../src/lib/server/sports/leaders.ts");
+  const day = 86_400_000;
+  const t0 = Date.parse("2026-11-03T08:00Z");
+  const weeks = Array.from({ length: 12 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, detail: null, from: new Date(t0 + i * 7 * day).toISOString(), to: new Date(t0 + (i + 1) * 7 * day).toISOString() }));
+  const cal = { season: 2026, label: "2026", now: 2, stages: [], days: [], weeks };
+  assert.deepEqual(X.spansOf(cal).map((s) => s.id), ["w1", "w4"]);
+  assert.deepEqual(X.spansOf({ ...cal, weeks: [], days: ["2026-11-01"] }).map((s) => s.id), ["d7", "d15", "d30"]);
+  assert.deepEqual(X.spansOf(null), []);
+  // Midway through Week 11: Week 10 is the last that's over.
+  const end = t0 + 10 * 7 * day + 2 * day;
+  const four = X.spanWindow({ n: 4, unit: "week" }, cal, end);
+  assert.equal(four.words, "Weeks 7–10");
+  assert.equal(four.from, Date.parse(weeks[6].from));
+  assert.equal(four.to, Date.parse(weeks[9].to));
+  assert.equal(X.spanWindow({ n: 1, unit: "week" }, cal, end).words, "Week 10");
+  assert.equal(X.spanWindow({ n: 1, unit: "week" }, cal, t0 + day), null, "no week over yet");
+  const seven = X.spanWindow({ n: 7, unit: "day" }, null, end);
+  assert.equal(seven.to - seven.from, 7 * day);
+});
+
+test("a stretch's chip: who's ranked scales with its games, a number a game asks no more games than it has", () => {
+  const X = jiti("../src/lib/server/sports/leaders.ts");
+  const nfl = sportOf("football/nfl").leaders.chips;
+  const rec = nfl.find((c) => c.key === "receiving");
+  const four = X.spanChip(rec, 4 / 12, 4);
+  assert.equal(four.qualify.n, Math.round(rec.qualify.n / 3));
+  assert.match(four.qualify.words, new RegExp(`at least ${four.qualify.n} `));
+  const one = X.spanChip(rec, 1 / 12, 1);
+  assert.equal(one.qualify, undefined, "under 2: anyone with a number ranks");
+  for (const c of one.cols) if (c.min) assert.equal(c.min, 1);
+  const td = nfl.find((c) => c.qualify?.n === 1);
+  const tdOne = X.spanChip(td, 1 / 12, 1);
+  assert.equal(tdOne.qualify.n, 1);
+  assert.equal(tdOne.qualify.words, "a touchdown");
+  assert.equal(X.spanChip(td, 4 / 12, 4).qualify.words, td.qualify.words, "four games: the season's 3+ games stands");
+});

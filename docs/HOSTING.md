@@ -312,7 +312,7 @@ no key, the same unofficial host as the rest):
   a league, and only while someone looks; one cache row a league (~9 KB). The teams' colours come from the league's team list,
   already cached a week. Asked once a visit to a league's Standings (React Query keeps it five minutes). Nothing polled.
 
-**A league's Players tab and a pick's numbers (docs/PLAN-player-stats.md Phase 1, 2026-11-30, branch `player-stats`, not live)**
+**A league's Players tab and a pick's numbers (docs/PLAN-player-stats.md Phase 1, 2026-11-30; live since 4afc4d44, its stretches since the next push)**
 ask ESPN **two new kinds of call**, its by-athlete statistics and an athlete's game log (`site.web.api.espn.com/apis/common/v3/sports/
 <league>/statistics/byathlete?category=&seasontype=2&limit=1000` and `.../athletes/<id>/gamelog`, verified 2026-11-30: free, no key,
 the same unofficial host):
@@ -327,8 +327,17 @@ the same unofficial host):
 - **A player's games** (`GET /api/sports/league/player?league=&athlete=`): one game log (~70-100 KB raw, a few KB read), **cached in
   `sports_cache`** 3 hours, one row a player opened; asked when their page opens. Our own kept finals (`sports_events.lines`) replace
   the log's line for a game we keep.
-- Not done, and why: a league-wide "last 4 weeks" would need every game's box score in the league (the app keeps only linked games'),
-  so the tab shows the season only (BACKLOG).
+- **A stretch** (`&span=w1|w4` for a calendar of weeks, `d7|d15|d30` for one of days; the user's ask, 2026-11-30): ESPN's leaders are
+  the season's only, so a stretch is counted from **our own kept finals**: its regular-season finals (the month scoreboards, already
+  cached) are stored in `sports_events` (`storeEvents`) whether or not a season links them, and those without a box score kept yet
+  are read **after the answer** (`after()`, the route's `maxDuration` 300; finals.ts `saveFinals({ only })`, at most its 60 a run,
+  one at a time across the app by a `filling:<provider>:<league>` row in `sports_cache` held three minutes). The phone asks again
+  every 4 s while `filling` (at most 20 times); a stretch still filling isn't edge-cached. Each game is read once for everyone and
+  kept for good (corrections re-read on finals.ts's own clock). **Neon:** every final of a league someone opens a stretch of,
+  ~430 bytes a row plus its lines (3-7 KB a game): the NFL's 272 ~1.5 MB a season, the NBA's 1,230 ~4 MB, the MLB's 2,430 ~10 MB, the
+  NHL's 1,312 ~7 MB; ~25 MB a season with every mapped league opened, against the 1 GB plan (39 MB used, 2026-11-30). **ESPN:** one
+  summary call a game, once: Last 4 weeks of the NFL is ~64 calls the first time anyone opens it, Last 30 days of the NBA ~210
+  (four runs of 60, the phone asking again meanwhile). Nothing polled.
 
 **Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
 /api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two

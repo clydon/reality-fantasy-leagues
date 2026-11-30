@@ -252,6 +252,11 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
 - **A group question** ("Which tribe wins immunity?"): each group's record on the moment, most first, "2 of 6"
   (`src/lib/stats/groups.ts` on the viewer's copy: each person's group going into each episode, replayed through GroupLogic's moves,
   so a swap counts for the group someone was on then; `QuestionView.groupRecord`; answer-controls.tsx GroupPick).
+- **Team and stretch** (the user, 2026-11-30 evening; replaced "season only"): the Players tab's Team menu (the link's `?team=`,
+  carried with Schedule's in the tab bar) and its which-games menu (`spansOf`, `spanWindow`, `spanChip` in
+  src/lib/server/sports/leaders.ts: the weeks that are over, or the days before now; a chip's minimum scaled to the stretch's games),
+  counted from the league's kept finals, read after the answer while the phone shows "Adding up N games". Checks:
+  `tests/player-stats.test.js` (14), `scripts/dev-test/check-player-spans.js` (21, on sport-week-world's football with `boxes: true`).
 - **Left:** BACKLOG 312, only the draft room's numbers for a show's draft: its lead is that game's points an episode, which a draft
   before the game starts doesn't have, so it matters only for a late joiner drafting mid-season; the sports draft list already shows
   each player's season line. Worth doing when a mid-season draft is played. The Cast tab's castaway sheet already leads with each

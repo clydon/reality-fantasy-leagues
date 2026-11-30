@@ -1166,7 +1166,9 @@ Kept here so their numbers still lead somewhere.
   "Built so far", its Left line): only the draft room's numbers for a show's mid-season draft (a late joiner's).
   Noticed: check-questions-who.js is stale on master too (its browser door, the Games tab's sheet row, moved with the launcher;
   five after-the-lock steps fail), for 307's session.
-- **313.** Closed 2026-11-30: the Players tab stays season only (the user took the recommendation; decisions.md).
+- **313.** Closed 2026-11-30: the Players tab counts a stretch too (Last week, Last 4 weeks; Last 7, 15, 30 days) and filters by team,
+  the user's ask the same evening (it replaced "season only"; decisions.md). Not done: a stretch on a pick's Stats side (the season
+  stays there), and a daily sport's stretch seen in a browser (the check runs the football; the days' window is unit-tested).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").

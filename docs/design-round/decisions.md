@@ -2445,6 +2445,11 @@
 ## 2026-11-30 · Picking by the numbers, the first build's three calls (PLAN-player-stats.md, "Built so far")
 - Decided by: the user ("I'm fine with your recommendations for your questions"), on the story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc.
 - The league's Players tab is the season only: no "Last 4 weeks" (it would mean keeping every final of a followed league).
+  **Replaced the same evening (the user: "for sports we should be able to search/filter by team and timespan. And if we tap a team,
+  say patriots, the players tab will start with the team filtered")**: two menus under the search, Team and which games (This season,
+  Last week, Last 4 weeks; a daily sport's Last 7, 15, 30 days), a stretch counted from the league's kept finals (read once each, for
+  everyone, HOSTING.md); the team rides between Schedule (a team's schedule) and Players in the link; finding a player finds a team's.
+  The name column went to 42% so a long surname keeps a line (13 px from ten letters).
 - Research writes each hand-added moment's short name (`customMoments[].short`, the rulebook research prompt); the desk can
   still set `momentNotes[id].short`. Survivor's own vote question already asks every attendee's count, so plan 1.7 needed no change.
 - "Who goes home?" leads most-in-danger first; a survival pick (who stays), fewest first.

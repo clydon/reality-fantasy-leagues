@@ -1,8 +1,11 @@
 import { sportOf } from "@/lib/sports";
+import { RATE_GAMES } from "@/lib/sports/leaders";
 import type { LeagueCalendar } from "@/lib/sports/slate";
-import type { StatsTable, TableRow } from "@/lib/stats/table";
+import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
 import { HttpError, pool } from "../db";
 import { leadersBefore } from "./cache";
+import { saveFinals, type EventRef } from "./finals";
+import { storeEvents } from "./matchup";
 import { SportsUnavailable, type LeagueLeaders, type LoggedLine, type SportsProvider } from "./types";
 
 // A league's players by the numbers (docs/PLAN-player-stats.md 1.1, 1.2, 1.5): every player's regular season from the provider's
@@ -13,6 +16,17 @@ import { SportsUnavailable, type LeagueLeaders, type LoggedLine, type SportsProv
 // Held: whether a game's numbers may be told is the phone's rule (src/lib/sports/hide.ts: Hide sports scores, a score shown this
 // visit, a game seen), so the phone says when the first game it holds began (`hideFrom`) and the numbers come from an answer the
 // provider gave before then (now's, else the one kept before it); with neither, the rows come without numbers and say why.
+//
+// A stretch (Last 4 weeks, Last 15 days: the provider's leaders are the season's only) is counted from the league's own kept finals
+// (sports_events.lines, finals.ts): its games are stored, the ones without a box score kept yet are read after the answer
+// (`onMissing`: the route's after(), at most finals.ts's 60 a run, once each for everyone), and the table says how many are in while
+// they come. A held game: the stretch ends when it began.
+
+/** A stretch of the season the table can count instead of the whole of it: "Last 4 weeks", "Last 15 days". */
+export interface TableSpan {
+  id: string;
+  label: string;
+}
 
 /** A league's table, its season named, and when its numbers were asked of the provider. */
 export interface LeagueTable extends StatsTable {
@@ -21,6 +35,66 @@ export interface LeagueTable extends StatsTable {
   season: string;
   /** When the provider was asked (ISO), or null with nothing to show. */
   at: string | null;
+  /** The stretches it can count besides the season (a calendar of weeks: weeks; of days: days), and the one it counts (null: the season). */
+  spans: TableSpan[];
+  span: string | null;
+  /** A stretch's games still being read (their box scores, once each, kept for everyone): how many are in of how many. */
+  filling?: { have: number; of: number } | null;
+}
+
+const WEEK_SPANS = [
+  { id: "w1", label: "Last week", n: 1 },
+  { id: "w4", label: "Last 4 weeks", n: 4 },
+];
+const DAY_SPANS = [
+  { id: "d7", label: "Last 7 days", n: 7 },
+  { id: "d15", label: "Last 15 days", n: 15 },
+  { id: "d30", label: "Last 30 days", n: 30 },
+];
+/** A final whose box score has failed this often is left out of a stretch's count (finals.ts keeps asking on its own clock). */
+const READ_TRIES = 3;
+
+/** The stretches a league's calendar has: football's weeks, a daily sport's days, else none. */
+export function spansOf(cal: LeagueCalendar | null): (TableSpan & { n: number; unit: "week" | "day" })[] {
+  if (cal?.weeks?.some((w) => w.type === 2)) return WEEK_SPANS.map((s) => ({ ...s, unit: "week" as const }));
+  if (cal?.days?.length) return DAY_SPANS.map((s) => ({ ...s, unit: "day" as const }));
+  return [];
+}
+
+const dayWords = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+
+/**
+ * A stretch's bounds (ms) and its words, ending at `end`: the last `n` regular-season weeks that are over ("Weeks 9–12"), or the
+ * last `n` days ("Nov 16 – Nov 29"). Null when no week is over yet.
+ */
+export function spanWindow(span: { n: number; unit: "week" | "day" }, cal: LeagueCalendar | null, end: number): { from: number; to: number; words: string } | null {
+  if (span.unit === "day") {
+    const from = end - span.n * 86_400_000;
+    return { from, to: end, words: `${dayWords(from)} – ${dayWords(end - 1)}` };
+  }
+  const done = (cal?.weeks ?? []).filter((w) => w.type === 2 && Date.parse(w.to) <= end).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+  const weeks = done.slice(-span.n);
+  if (!weeks.length) return null;
+  const [a, b] = [weeks[0], weeks[weeks.length - 1]];
+  const num = (l: string) => /^Week (\d+)$/.exec(l)?.[1] ?? null;
+  const words = a === b ? a.label : num(a.label) && num(b.label) ? `Weeks ${num(a.label)}–${num(b.label)}` : `${a.label} – ${b.label}`;
+  return { from: Date.parse(a.from), to: Date.parse(b.to), words };
+}
+
+/**
+ * A chip as a stretch counts it: who's ranked scales with the stretch's games against the season's (10 catches over a season is
+ * 3 over four weeks of twelve; under 2, anyone with a number ranks), and a number a game needs no more games than the stretch has.
+ */
+export function spanChip(chip: TableChip, ratio: number, games: number): TableChip {
+  const cols = chip.cols.map((c) => (c.min && c.min > Math.max(1, games - 1) ? { ...c, min: Math.max(1, games - 1) } : c));
+  const q = chip.qualify;
+  if (!q) return { ...chip, cols };
+  const n = q.n <= 1 ? q.n : Math.round(q.n * ratio);
+  const min = cols.find((c) => c.min)?.min ?? null;
+  let words = q.n <= 1 ? q.words : q.words.replace(new RegExp(`\\b${q.n}\\b`), String(n));
+  words = words.replace(new RegExp(`\\b${RATE_GAMES}\\+ games`), min && min > 1 ? `${min}+ games` : "").replace(/,\s*$/, "");
+  if (q.n > 1 && n < 2) return { ...chip, cols, qualify: undefined };
+  return { ...chip, cols, qualify: { ...q, n, words } };
 }
 
 const isLeague = (v: string) => /^[a-z0-9-]+\/[a-z0-9.-]+$/.test(v);
@@ -42,28 +116,78 @@ export function throughWords(from: string, cal: LeagueCalendar | null): string |
 }
 
 /** A league's players and their season, as the stats table's rows; `hideFrom`: the first held game's start (ISO). */
-export async function leagueTable(league: string, providers: SportsProvider[], o: { hideFrom?: string | null } = {}): Promise<LeagueTable> {
+export async function leagueTable(
+  league: string,
+  providers: SportsProvider[],
+  o: { hideFrom?: string | null; span?: string | null; now?: number; onMissing?: (refs: EventRef[]) => void } = {}
+): Promise<LeagueTable> {
   const sport = sportOf(league);
   if (!isLeague(league) || !sport) throw new HttpError(400, "Say which league");
   const chips = sport.leaders?.chips ?? [];
   const p = providers[0];
-  const empty = (through: string, held: StatsTable["held"] = null): LeagueTable => ({ league, season: through, at: null, chips, rows: [], through, word: "player", held, source: null });
+  const empty = (through: string, held: StatsTable["held"] = null): LeagueTable => ({ league, season: through, at: null, chips, rows: [], through, word: "player", held, source: null, spans: [], span: null });
   if (!p?.leaders || !sport.leaders) return empty("");
   let got: LeagueLeaders | null;
   let teams: { id: string; name: string; also: string[]; abbreviation: string | null; color?: string | null }[] = [];
+  let cal: LeagueCalendar | null;
   try {
-    [got, teams] = await Promise.all([p.leaders(league), p.teams(league).then((t) => t?.teams ?? []).catch(() => [])]);
+    [got, teams, cal] = await Promise.all([p.leaders(league), p.teams(league).then((t) => t?.teams ?? []).catch(() => []), p.calendar(league).catch(() => null)]);
   } catch (e) {
     if (e instanceof SportsUnavailable) return { ...empty("", { line: "The numbers can't be read right now. Try again in a while." }), source: p.name };
     throw e;
   }
   if (!got) return empty("");
+  const spans = spansOf(cal);
+  const span = spans.find((s) => s.id === o.span) ?? null;
   let held: StatsTable["held"] = null;
   const hideFrom = o.hideFrom && Number.isFinite(Date.parse(o.hideFrom)) ? o.hideFrom : null;
+  const colour = new Map(teams.map((t) => [t.id, t.color ? `#${t.color}` : null]));
+  const named = new Map(teams.map((t) => [t.id, t.also[0] ?? t.name]));
+  const abbr = new Map(teams.map((t) => [t.id, t.abbreviation]));
+  const names = Object.fromEntries(sport.stats.map((s) => [s.key, { short: s.short, label: s.label }]));
+  const base = { league, season: got.label, at: got.at, word: "player", source: p.name, names, spans: spans.map(({ id, label }) => ({ id, label })) };
+  if (span) {
+    // A stretch: the season's people (who they are) with the stretch's games' counts, from the league's kept finals.
+    const now = o.now ?? Date.now();
+    const end = hideFrom ? Math.min(now, Date.parse(hideFrom)) : now;
+    if (hideFrom && Date.parse(hideFrom) < now) held = { line: "You're hiding a game's score, so these stop before it.", show: true };
+    const win = spanWindow(span, cal, end);
+    if (!win) return { ...base, chips, rows: [], through: "No full week yet", held, span: span.id };
+    const counted = await spanCounts(p, league, win, o.onMissing);
+    const who = new Map(got.people.map((x) => [x.id, x]));
+    const rows: TableRow[] = [];
+    for (const [id, c] of counted.people) {
+      const x = who.get(id);
+      if (!x) continue;
+      const team = c.team ?? x.team;
+      rows.push({
+        id,
+        name: x.name,
+        short: x.short,
+        photo: x.headshot,
+        tag: team ? { label: abbr.get(team) ?? x.abbr ?? "", colour: colour.get(team) ?? null, name: named.get(team) ?? null } : null,
+        sub: x.position,
+        team,
+        games: c.games,
+        stats: { ...sport.full(c.stats), GP: c.games },
+      });
+    }
+    const most = (rs: { games: number }[]) => rs.reduce((m, r) => Math.max(m, r.games), 0);
+    const spanMost = most(rows);
+    const ratio = spanMost / Math.max(1, most(got.people));
+    return {
+      ...base,
+      chips: chips.map((c) => spanChip(c, Math.min(1, ratio), spanMost)),
+      rows,
+      through: win.words,
+      held,
+      span: span.id,
+      filling: counted.of > counted.have ? { have: counted.have, of: counted.of } : null,
+    };
+  }
   if (hideFrom && Date.parse(got.at) > Date.parse(hideFrom)) {
     // Asked since a game you're holding began: the answer before it, if that one's older than the game.
     const before = await leadersBefore<LeagueLeaders>(p.id, league, { db: pool });
-    const cal = await p.calendar(league).catch(() => null);
     const words = throughWords(hideFrom, cal);
     if (before && Date.parse(before.at) <= Date.parse(hideFrom)) {
       got = before;
@@ -73,8 +197,6 @@ export async function leagueTable(league: string, providers: SportsProvider[], o
       got = { ...got, people: got.people.map((x) => ({ ...x, games: 0, stats: {} })) };
     }
   }
-  const colour = new Map(teams.map((t) => [t.id, t.color ? `#${t.color}` : null]));
-  const named = new Map(teams.map((t) => [t.id, t.also[0] ?? t.name]));
   const rows: TableRow[] = got.people.map((x) => ({
     id: x.id,
     name: x.name,
@@ -86,8 +208,74 @@ export async function leagueTable(league: string, providers: SportsProvider[], o
     games: x.games,
     stats: { ...x.stats, GP: x.games },
   }));
-  const names = Object.fromEntries(sport.stats.map((s) => [s.key, { short: s.short, label: s.label }]));
-  return { league, season: got.label, at: got.at, chips, rows, through: got.label, word: "player", held, source: p.name, names };
+  return { ...base, chips, rows, through: got.label, held, span: null };
+}
+
+/**
+ * A stretch's counts: its regular-season finals (the month scoreboards), stored as the league's events, each player's lines added
+ * up over the ones kept, with how many games and how many are kept. The ones with no box score kept yet go to `onMissing`.
+ */
+async function spanCounts(
+  p: SportsProvider,
+  league: string,
+  win: { from: number; to: number },
+  onMissing?: (refs: EventRef[]) => void
+): Promise<{ people: Map<string, { stats: Record<string, number>; games: number; team: string | null }>; have: number; of: number }> {
+  const months: string[] = [];
+  for (const d = new Date(win.from); d.getTime() < win.to; d.setUTCMonth(d.getUTCMonth() + 1, 1)) months.push(d.toISOString().slice(0, 7));
+  const all = (await Promise.all(months.map((m) => p.eventsIn(league, m).catch(() => [])))).flat();
+  const games = all.filter((e) => e.final && !e.called && e.at && Date.parse(e.at) >= win.from && Date.parse(e.at) < win.to && (e.stage === "regular" || e.stage == null));
+  const people = new Map<string, { stats: Record<string, number>; games: number; team: string | null }>();
+  if (!games.length) return { people, have: 0, of: 0 };
+  await storeEvents(p.id, league, games);
+  const { rows } = await pool.query(
+    "SELECT event_id, lines, people, read_tries FROM sports_events WHERE provider = $1 AND league = $2 AND event_id = ANY($3)",
+    [p.id, league, games.map((g) => g.id)]
+  );
+  const missing: EventRef[] = [];
+  let have = 0;
+  let of = 0;
+  for (const r of rows) {
+    if (!r.lines) {
+      if ((r.read_tries ?? 0) >= READ_TRIES) continue;
+      of++;
+      missing.push({ provider: p.id, league, event: String(r.event_id) });
+      continue;
+    }
+    of++;
+    have++;
+    const who = (r.people ?? {}) as Record<string, { team: string | null }>;
+    for (const [id, line] of Object.entries(r.lines as Record<string, Record<string, number>>)) {
+      if (!who[id]) continue; // a team's own line (football's defense), not a person's
+      const cur = people.get(id) ?? { stats: {}, games: 0, team: who[id].team ?? null };
+      for (const k in line) if (typeof line[k] === "number") cur.stats[k] = (cur.stats[k] ?? 0) + line[k];
+      cur.games++;
+      cur.team = who[id].team ?? cur.team;
+      people.set(id, cur);
+    }
+  }
+  if (missing.length) onMissing?.(missing);
+  return { people, have, of };
+}
+
+/**
+ * Read a stretch's finals that have no box score kept yet (finals.ts, at most its 60 a run), once at a time across the app: a
+ * sports_cache row holds the league's turn for three minutes, so two people opening the same stretch read each game once.
+ */
+export async function fillFinals(league: string, providers: SportsProvider[], refs: EventRef[]): Promise<void> {
+  const key = `filling:${refs[0]?.provider ?? "espn"}:${league}`;
+  const { rows } = await pool.query(
+    `INSERT INTO sports_cache (key, value, expires_at) VALUES ($1, 'true'::jsonb, now() + interval '3 minutes')
+     ON CONFLICT (key) DO UPDATE SET fetched_at = now(), expires_at = EXCLUDED.expires_at WHERE sports_cache.expires_at < now()
+     RETURNING key`,
+    [key]
+  );
+  if (!rows.length) return;
+  try {
+    await saveFinals({ providers, only: refs });
+  } finally {
+    await pool.query("DELETE FROM sports_cache WHERE key = $1", [key]).catch(() => {});
+  }
 }
 
 /** One game of a player's log as the person's page shows it. */

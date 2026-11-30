@@ -12,7 +12,7 @@
 // table holds itself until shown (league-standings.tsx).
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
@@ -178,9 +178,11 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
   );
 }
 
-/** The league's tabs, the show's tab bar's form: a tab move replaces the history entry, so Back leaves the league. */
+/** The league's tabs, the show's tab bar's form: a tab move replaces the history entry, so Back leaves the league. A team chosen
+ *  (the Schedule's `?team=`, the Players tab's menu) goes along between those two: the Patriots' schedule, then their players. */
 function LeagueTabBar({ league, current }: { league: string; current: LeagueTab }) {
   const tabs = tabsOf(league);
+  const team = useSearchParams().get("team");
   const i = Math.max(0, tabs.indexOf(current));
   const n = tabs.length;
   const playersNew = usePlayersNew(current);
@@ -199,7 +201,7 @@ function LeagueTabBar({ league, current }: { league: string; current: LeagueTab 
         return (
           <NavLink
             key={t}
-            href={paths.league(league, t)}
+            href={team && (t === "schedule" || t === "players") ? `${paths.league(league, t)}?team=${encodeURIComponent(team)}` : paths.league(league, t)}
             replace
             aria-current={on ? "page" : undefined}
             className={`relative flex flex-col items-center justify-center gap-[5px] text-[11.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${on ? "text-foreground" : "text-muted-foreground"}`}

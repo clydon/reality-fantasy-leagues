@@ -36,9 +36,10 @@ export function firstSort(col: TableCol, browse: boolean): TableSort {
 }
 
 /**
- * The columns' widths (the user, 2026-11-30: "the main column needs to be smaller, no more than half, maybe 40%"): the name column a
- * fixed 40% of the screen (never under 136 px), the numbers sharing what's left, each at least wide enough for a head of two short
- * words on up to three lines; more columns than fit scroll sideways under the name.
+ * The columns' widths (the user, 2026-11-30: "the main column needs to be smaller, no more than half, maybe 40%"): the name column
+ * 42% of the screen (40% left a long surname, "Merriweather", no line of its own beside the rank and face), the numbers sharing
+ * what's left, each at least wide enough for a head of two short words on up to three lines; more columns than fit scroll sideways
+ * under the name.
  */
 const NAME_COL = "w-[var(--name-w)] flex-none";
 const FIRST_COL = "w-[var(--col-w)] flex-none";
@@ -47,12 +48,12 @@ const NUM_COL = "w-[var(--col-w)] flex-none";
 const COL_MIN = 72;
 
 /**
- * The columns' widths for a table this wide: the name 40% (150 to 220 px; the user, 2026-11-30); then as many number columns as fit
+ * The columns' widths for a table this wide: the name 42% (150 to 220 px; the user, 2026-11-30); then as many number columns as fit
  * whole, sharing every pixel left, so the next one starts exactly at the edge (under the Pick column when there is one), never half
  * shown with its head cut; all of them when they fit.
  */
 function widths(w: number, n: number, pick: boolean): { name: number; col: number; total: number } {
-  const name = Math.min(220, Math.max(150, Math.round(w * 0.4)));
+  const name = Math.min(220, Math.max(150, Math.round(w * 0.42)));
   const avail = Math.max(COL_MIN, w - name - (pick ? 48 : 0));
   const fit = Math.max(1, Math.min(n, Math.floor(avail / COL_MIN)));
   const col = avail / fit;
@@ -235,9 +236,9 @@ export function StatsTableView({
         {/* As wide as the screen, or wider when the columns need it (they scroll under the name): explicit, so heads wrap. */}
         <div style={{ width: Math.max(boxW, size.total), "--name-w": `${size.name}px`, "--col-w": `${size.col}px` } as CSSProperties}>
           <div role="row" className="flex h-11 items-stretch border-b border-border text-[11.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-            <div className={`sticky left-0 z-[2] flex ${NAME_COL} items-center gap-1.5 pl-3 ${ground}`}>
-              <span className="w-[18px] text-right">#</span>
-              <span className="pl-[36px]">{table.word}</span>
+            <div className={`sticky left-0 z-[2] flex ${NAME_COL} items-center gap-1 pl-3 ${ground}`}>
+              <span className="w-4 text-right">#</span>
+              <span className="pl-[34px]">{table.word}</span>
             </div>
             {cols.map((c, i) => {
               const on = c.id === col.id;
@@ -330,11 +331,12 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
   return (
     <div role="row" data-row={r.id} data-picked={picked ? "" : undefined} className={`relative flex min-h-14 items-stretch border-b border-border ${dim ? "opacity-55" : ""}`}>
       <div className={`sticky left-0 z-[1] flex ${NAME_COL} items-center ${ground}`}>
-        <button type="button" data-open-row={r.id} aria-label={`${say}. Open`} onClick={() => onOpen(r)} className="nd-press flex h-full min-h-14 w-full min-w-0 items-center gap-1.5 pl-3 pr-1.5 text-left">
-          <span className="w-[18px] flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
+        <button type="button" data-open-row={r.id} aria-label={`${say}. Open`} onClick={() => onOpen(r)} className="nd-press flex h-full min-h-14 w-full min-w-0 items-center gap-1 pl-3 pr-1.5 text-left">
+          <span className="w-4 flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
           <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
-            <b className="line-clamp-2 text-[15px] font-bold leading-[1.15]">{r.short}</b>
+            {/* A long word ("Merriweather") a size down so it keeps a line of its own; past that it breaks, never cut short. */}
+            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-[13px]" : "text-[15px]"}`}>{r.short}</b>
             <small className="mt-px flex min-w-0 items-center gap-[5px] whitespace-nowrap text-[12px] text-muted-foreground">
               {r.left && !sport ? (
                 // Out: their group's colour square, then when (the group's name would crowd the line).
@@ -369,7 +371,7 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
         );
       })}
       {/* The bar against the leader, under the name and the numbers (to the ring's edge). */}
-      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[66px] z-[2] block rounded-[2px] ${leader || picked ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 66px - ${pick ? 48 : 12}px) * ${Math.min(1, bar).toFixed(3)})` }} />}
+      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[62px] z-[2] block rounded-[2px] ${leader || picked ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 62px - ${pick ? 48 : 12}px) * ${Math.min(1, bar).toFixed(3)})` }} />}
       {pick && (
         <div className={`sticky right-0 z-[1] flex w-12 flex-none items-center justify-center ${ground}`}>
           {!why || picked ? (

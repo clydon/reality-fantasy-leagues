@@ -9,6 +9,9 @@
 //
 //   const world = require("./sport-week-world");
 //   const w = await world.up(pool, fixture);   // cleans, starts the stand-in, makes the leagues' shows, the follows
+//   const w = await world.up(pool, fixture, { boxes: true });   // ...and the football's past weeks played, each with a box score
+//                                     (the Players tab's stretches: Last week, Last 4 weeks; off by default, so the standings and
+//                                     schedules other checks read stay as they are)
 //   ... w.headers (send them with every browser and API call), w.who.alex.call(...) ...
 //   await w.close(); await world.cleanup(pool);
 //
@@ -95,6 +98,7 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM season_events WHERE league = ANY($1::text[])", [LEAGUES]);
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
+  await pool.query("DELETE FROM sports_cache WHERE key = ANY($1::text[])", [LEAGUES.map((l) => `filling:espn:${l}`)]);
   for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
   for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
@@ -136,13 +140,43 @@ function leaders() {
   return { [FB]: { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes } };
 }
 
+/**
+ * A football box score for a past game, made up and seeded by its id: each side's quarterback throws, its back runs and catches a
+ * little, its receiver catches (football.ts BOX_TABLES' labels).
+ */
+function boxOf(ev) {
+  const out = {};
+  for (const tid of [ev.home, ev.away]) {
+    const t = TEAMS.find((x) => x.id === tid);
+    const [qb, wr, rb] = t.roster;
+    const k = (Number(ev.id) + Number(tid)) % 13;
+    out[tid] = {
+      tables: [
+        { name: "passing", labels: ["C/ATT", "YDS", "TD", "INT"], rows: [{ id: qb.id, name: qb.name, position: "QB", stats: [`${18 + k}/${30 + k}`, String(190 + k * 11), String(1 + (k % 3)), String(k % 2)] }] },
+        { name: "rushing", labels: ["CAR", "YDS", "TD"], rows: [{ id: rb.id, name: rb.name, position: "RB", stats: [String(12 + k), String(48 + k * 6), String(k % 2)] }, { id: qb.id, name: qb.name, position: "QB", stats: ["3", String(5 + k), "0"] }] },
+        { name: "receiving", labels: ["REC", "YDS", "TD", "TGTS"], rows: [{ id: wr.id, name: wr.name, position: "WR", stats: [String(4 + (k % 6)), String(60 + k * 9), String((k + 1) % 2), String(7 + (k % 5))] }, { id: rb.id, name: rb.name, position: "RB", stats: [String(1 + (k % 3)), String(8 + k), "0", String(2 + (k % 3))] }] },
+      ],
+    };
+  }
+  return out;
+}
+/** The football's past weeks, with { boxes: true }: Weeks 8 to 10 played (Week 11's is EVENTS' first), each game with a box score. */
+const PAST_FB = [
+  { league: FB, id: "93181", at: at(-28 * D), home: "9312", away: "9314", state: "post", score: [20, 13] },
+  { league: FB, id: "93182", at: at(-28 * D + 3 * H), home: "9311", away: "9313", state: "post", score: [31, 10] },
+  { league: FB, id: "93183", at: at(-21 * D), home: "9314", away: "9313", state: "post", score: [17, 23] },
+  { league: FB, id: "93184", at: at(-14 * D), home: "9313", away: "9312", state: "post", score: [14, 21] },
+  { league: FB, id: "93185", at: at(-14 * D + 3 * H), home: "9311", away: "9314", state: "post", score: [27, 24] },
+];
+
 /** Cleans, starts the stand-in, makes the two leagues' shows, and signs in alex, riley and jordan, each following their team. */
-async function up(pool, fixture) {
+async function up(pool, fixture, opts = {}) {
   await cleanup(pool);
+  const fb = opts.boxes ? [...PAST_FB, ...EVENTS].map((e) => (e.state === "post" ? { ...e, box: boxOf(e) } : e)) : EVENTS;
   const espn = await fakeEspn.start({
     teams: [...TEAMS, ...MB_TEAMS],
     leagues: [{ league: FB, name: "ZT Week Football", short: "ZTWF" }, { league: MB, name: "ZT Week Baseball", short: "ZTWB" }],
-    events: [...EVENTS, ...MB_EVENTS],
+    events: [...fb, ...MB_EVENTS],
     calendars: calendar(),
     standings: STANDINGS,
     leaders: leaders(),
@@ -169,4 +203,4 @@ async function up(pool, fixture) {
   };
 }
 
-module.exports = { FB, MB, LEAGUES, TEAMS, EVENTS, MB_TEAMS, MB_EVENTS, STANDINGS, H, D, now, at, calendar, cleanup, up };
+module.exports = { FB, MB, LEAGUES, TEAMS, EVENTS, PAST_FB, MB_TEAMS, MB_EVENTS, STANDINGS, H, D, now, at, calendar, boxOf, cleanup, up };

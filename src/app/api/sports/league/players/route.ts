@@ -1,20 +1,31 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { HttpError } from "@/lib/server/db";
 import { sportsFor, sportsProviders } from "@/lib/server/sports";
 import { leaguePath } from "@/lib/server/sports/find";
-import { leagueTable } from "@/lib/server/sports/leaders";
+import { fillFinals, leagueTable } from "@/lib/server/sports/leaders";
 
 // A league's players by the numbers (docs/PLAN-player-stats.md 1.1: the league's Players tab, a pick's Stats side):
 // `?league=football/nfl` answers every player's regular season as the stats table's rows, with the sport's chips (leaders.ts).
+// `&span=w4` (a stretch the league's calendar has: `spans` in the answer): those weeks' or days' games instead, counted from the
+// league's kept finals; any not kept yet are read after the answer (`filling` says how many are in), so asking again shows more.
 // `&hide=<ISO>`: the first game the phone is holding began then, so the numbers come from before it (or none, saying why).
-// Nothing about anyone: open signed out, the same for everyone with the same `hide`; the edge keeps it ten minutes.
+// Nothing about anyone: open signed out, the same for everyone with the same `hide`; the edge keeps it ten minutes (a stretch
+// still filling, not at all).
+export const maxDuration = 300;
+
 export const GET = apiRoute(async (req) => {
   const q = new URL(req.url).searchParams;
   const league = leaguePath(q.get("league"));
   if (!league) throw new HttpError(400, "Say which league: ?league=");
   const sports = sportsFor(req);
   if (sports === null) throw new HttpError(503, "Sports aren't available here");
-  const table = await leagueTable(league, sports ? sportsProviders({ base: sports }) : sportsProviders(), { hideFrom: q.get("hide") });
-  return NextResponse.json(table, { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } });
+  const providers = sports ? sportsProviders({ base: sports }) : sportsProviders();
+  const table = await leagueTable(league, providers, {
+    hideFrom: q.get("hide"),
+    span: q.get("span"),
+    onMissing: (refs) => after(() => fillFinals(league, providers, refs).catch((e) => console.error("[sports] a stretch's finals:", league, e))),
+  });
+  const keep = table.filling ? "no-store" : "public, s-maxage=600, stale-while-revalidate=3600";
+  return NextResponse.json(table, { headers: { "Cache-Control": keep } });
 });
