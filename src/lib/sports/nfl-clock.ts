@@ -74,3 +74,51 @@ export function estimateNflClock(a: ClockAnchor, now: number): number {
   const pause = a.play && a.at === a.play.at && outOfBounds(a.play.text) ? SPOT_PAUSE_S * 1000 : 0;
   return Math.max(0, a.clock - Math.min(Math.max(0, now - a.at - pause), room) / 1000);
 }
+
+/** Live, how far the clock runs on from ESPN's value before the next one is waited for (tuned on Raiders-Browns' recorded feed:
+ *  42, the play clock, put more of ESPN's next values above the estimate, a clock ticking back up). */
+export const LIVE_RUN_S = 35;
+
+/** A break in the play list: the clock's held through it (a TV break, a timeout, the two-minute warning, a quarter's end). */
+const isBreak = (text: string) => /^\s*(official timeout|timeout #|two-minute warning|end (quarter|of|game|half))/i.test(text);
+
+export interface LiveClockAnchor {
+  /** ESPN's clock (seconds) and when it last changed (ms). */
+  clock: number;
+  changedAt: number;
+  quarter: number;
+  /** The newest play in ESPN's list (its quarter: the last quarter's stays newest into the next's first snap), and when it first
+   *  appeared there (ms). */
+  play: { text: string; clock: number; quarter: number } | null;
+  playSince: number | null;
+}
+
+/**
+ * The NFL's clock live, between ESPN's values (the user, 2026-11-29: "identify moments that threw our prediction off ... and wait
+ * until the next official play comes in with the accurate time"). ESPN's live feed shows the clock at each snap 20 to 60 s after it,
+ * and the snapped play 0 to 40 s after that, so the clock only runs once that play's in and its rule says it runs: held until then;
+ * held through a break (a TV timeout, a team's, the two-minute warning, a quarter's end: every long wait on Raiders-Browns started
+ * with one, in the list within 20 s); and a few seconds off and held after a play that stops it. A newer play than ESPN's clock
+ * (a timeout after the snap, say) is the anchor itself. Never more than LIVE_RUN_S on, then ESPN's next value is waited for.
+ *
+ * On Raiders-Browns' first half (nfl-clock-replay.js, 47 changes): ESPN's next value a median 9 s from the estimate when it lands,
+ * 90% within 20 s, never over 32 s; ESPN's own frozen clock a median 30 s, up to 52; running on from every change (the first live
+ * try) a median 21 s, up to 222, and back up more than 3 s on 64% of them.
+ */
+export function liveNflClock(a: LiveClockAnchor, now: number): number {
+  const p = a.play && a.play.quarter === a.quarter ? a.play : null;
+  // The newer of the two: ESPN's clock, or a play past it (the list ahead of the scoreboard).
+  const ahead = p != null && a.playSince != null && p.clock < a.clock;
+  const clock = ahead ? p.clock : a.clock;
+  const since = ahead ? a.playSince! : a.changedAt;
+  if (clock <= 0) return 0;
+  // The play snapped at this clock isn't in yet: held.
+  if (!p || p.clock !== clock) return clock;
+  if (isBreak(p.text)) return clock;
+  const gone = Math.max(0, now - since) / 1000;
+  if (clockStopsAfter(p.text, a.quarter, p.clock)) return Math.max(0, clock - (isSnap(p.text) ? Math.min(gone, SNAP_S) : 0));
+  // Running: from the change of ESPN's clock, its snap; or from when the play came in, when that was long after (a play after a
+  // break, at the clock it was held at, has no change of its own).
+  const from = a.playSince != null && a.playSince - since > PLAY_CLOCK_MS ? a.playSince : since;
+  return Math.max(0, clock - Math.min(Math.max(0, now - from) / 1000, LIVE_RUN_S));
+}

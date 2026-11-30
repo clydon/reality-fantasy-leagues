@@ -52,3 +52,22 @@ test("the NBA's: a whistle holds it, a live ball runs it (a steal, a rebound), a
   assert.equal(B.nbaSeconds("41.3"), 41.3);
   assert.equal(B.nbaSeconds("5:32"), 332);
 });
+
+test("live: held until the snapped play's in, through breaks, a few seconds off after a stop, never past LIVE_RUN_S", () => {
+  const t = 1_000_000;
+  const at = (clock, text, playSince = t + 10_000, quarter = 2) => ({ clock: 600, changedAt: t, quarter: 2, play: text ? { text, clock, quarter } : null, playSince });
+  const run = "J.Mason up the middle for 4 yards.";
+  assert.equal(C.liveNflClock(at(640, run), t + 20_000), 600, "the play snapped at 10:00 isn't in yet (the newest is the one before): held");
+  assert.equal(C.liveNflClock(at(600, run), t + 20_000), 580, "it's in and it runs: from the change of ESPN's clock");
+  assert.equal(C.liveNflClock(at(600, run), t + 120_000), 600 - C.LIVE_RUN_S, "then no further than LIVE_RUN_S");
+  assert.equal(C.liveNflClock(at(600, "J.Goff pass incomplete short left."), t + 30_000), 595, "a stop: its own seconds off, held");
+  assert.equal(C.liveNflClock(at(600, "Official Timeout at 10:00."), t + 90_000), 600, "a TV break: held");
+  assert.equal(C.liveNflClock(at(600, "Timeout #1 by CLV at 10:00."), t + 90_000), 600, "a team's timeout: held");
+  assert.equal(C.liveNflClock(at(600, "Two-Minute Warning"), t + 90_000), 600, "the two-minute warning: held");
+  // After a break the next snap's at the same clock (no change of ESPN's): it runs from when that play came in.
+  assert.equal(C.liveNflClock(at(600, run, t + 200_000), t + 210_000), 590, "a play after a break: from when it came in");
+  // The list ahead of the scoreboard: a timeout at 9:40 after ESPN's 10:00 is the anchor.
+  assert.equal(C.liveNflClock(at(580, "Timeout #2 by LV at 09:40.", t + 30_000), t + 60_000), 580, "a newer play than ESPN's clock");
+  // The last quarter's end stays newest into the next's first snap: not ahead of 15:00.
+  assert.equal(C.liveNflClock({ ...at(0, "END QUARTER 1", t + 5_000, 1), clock: 900, quarter: 2 }, t + 30_000), 900, "the last quarter's play isn't this one's");
+});

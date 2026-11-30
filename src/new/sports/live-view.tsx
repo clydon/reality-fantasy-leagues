@@ -7,7 +7,7 @@ import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "luci
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
-import { estimateNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
+import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
 import { profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
@@ -183,11 +183,14 @@ function gameTimeAt(league: string, plays: Play[], at: number): string | null {
   return best ? whenOf(league, best) : null;
 }
 
-/** Leagues whose clock is estimated live between ESPN's answers: none for now. Measured on Raiders-Browns (2026-11-29,
- *  nfl-clock-replay.js on a recorded feed), ESPN's live feed runs 40 to 100 s behind and its clock jumps to each snap's in bursts,
- *  so a running estimate missed by a median 19 s when ESPN's next value landed (its frozen clock: 31 s): a ticking clock that
- *  jumps back every play reads as wrong. nfl-clock.ts and nba-clock.ts stay for a better signal (BACKLOG 296). */
-const ESTIMATED = new Set<string>([]);
+/** Leagues whose clock is estimated live between ESPN's answers. The NFL's waits for the snapped play and holds through breaks
+ *  (nfl-clock.ts liveNflClock: on Raiders-Browns' recorded feed, ESPN's next value a median 7 s from it, ESPN's frozen clock 29 s).
+ *  The NBA's stays off: it runs on from every change, as the NFL's first try did, which jumped back up on most plays (BACKLOG 296). */
+const ESTIMATED = new Set<string>(["football/nfl"]);
+
+/** The last estimate shown for a game, at ESPN's clock it ran from: it never ticks back up until ESPN's clock changes (a play that
+ *  turns out to have stopped it holds where it is). Kept per game, outside React: the same now always gives the same or less. */
+const shownClock = new Map<string, { key: string; s: number }>();
 
 /** The game clock live between ESPN's answers: from ESPN's clock at its last answer, run on while it runs. The last minute of a
  *  basketball quarter in tenths, as TV shows it. */
@@ -197,11 +200,26 @@ function clockEstimate(league: string, sit: { clock: string | null; period: numb
   const secsOf = nfl ? nflSeconds : nbaSeconds;
   const at = secsOf(sit.clock);
   if (at == null || sit.period == null || game.asOf == null) return null;
-  const lastAt = last ? playMoment(last) : null;
-  const lastClock = last ? secsOf(last.clock) : null;
-  // From when ESPN's clock last changed (it may be seconds old by the answer that brought it).
-  const anchor = { clock: at, at: game.clockSince ?? game.asOf, quarter: sit.period, play: last && lastAt != null && lastClock != null ? { text: last.text, clock: lastClock, at: lastAt } : null };
-  const s = nfl ? estimateNflClock(anchor, now) : estimateNbaClock(anchor, now);
+  let s: number;
+  if (nfl) {
+    // ESPN's newest play (live, the list's last), with its quarter and when it came in.
+    const newest = game.plays[game.plays.length - 1] ?? null;
+    const newestClock = newest ? secsOf(newest.clock) : null;
+    s = liveNflClock(
+      { clock: at, changedAt: game.clockSince ?? game.asOf, quarter: sit.period, play: newest && newestClock != null ? { text: newest.text, clock: newestClock, quarter: newest.period } : null, playSince: game.playSince },
+      now,
+    );
+    const key = game.event;
+    const was = shownClock.get(key);
+    const held = `${sit.period}|${at}`;
+    if (was && was.key === held && s > was.s) s = was.s;
+    shownClock.set(key, { key: held, s });
+  } else {
+    const lastAt = last ? playMoment(last) : null;
+    const lastClock = last ? secsOf(last.clock) : null;
+    // From when ESPN's clock last changed (it may be seconds old by the answer that brought it).
+    s = estimateNbaClock({ clock: at, at: game.clockSince ?? game.asOf, quarter: sit.period, play: last && lastAt != null && lastClock != null ? { text: last.text, clock: lastClock, at: lastAt } : null }, now);
+  }
   return !nfl && s < 60 ? s.toFixed(1) : mmss(Math.ceil(s));
 }
 

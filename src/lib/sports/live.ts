@@ -306,6 +306,8 @@ export class LiveGame extends Poller {
   situation: Situation | null = null;
   /** When ESPN's game clock last changed (this poller's `now`): where the live clock's estimate runs from (nfl-clock.ts). */
   clockSince: number | null = null;
+  /** When the newest play first came in (this poller's `now`): a play after a break runs the clock from then (nfl-clock.ts). */
+  playSince: number | null = null;
 
   private readonly base: string;
   private readonly onChange?: (game: LiveGame) => void;
@@ -396,6 +398,7 @@ export class LiveGame extends Poller {
     const clockWas = this.situation?.clock ?? null;
     this.situation = situationOf(summary);
     if (this.clockSince == null || (this.situation?.clock ?? null) !== clockWas) this.clockSince = this.now();
+    if (plays.length && plays[plays.length - 1]?.id !== was[was.length - 1]?.id) this.playSince = this.now();
     this.asOf = this.now();
     return status !== wasStatus || this.final !== wasFinal || plays.length !== was.length || plays[plays.length - 1]?.id !== was[was.length - 1]?.id;
   }
