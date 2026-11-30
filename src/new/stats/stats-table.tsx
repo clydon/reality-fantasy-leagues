@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { barOf, shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
 import { teamInk } from "@/lib/sports/team-badge";
@@ -33,6 +33,30 @@ export interface TablePick {
  */
 export function firstSort(col: TableCol, browse: boolean): TableSort {
   return { col: col.id, flip: browse && col.better === "lower" && !col.per };
+}
+
+/**
+ * The columns' widths (the user, 2026-11-30: "the main column needs to be smaller, no more than half, maybe 40%"): the name column a
+ * fixed 40% of the screen (never under 136 px), the numbers sharing what's left, each at least wide enough for a head of two short
+ * words on up to three lines; more columns than fit scroll sideways under the name.
+ */
+const NAME_COL = "w-[var(--name-w)] flex-none";
+const FIRST_COL = "w-[var(--col-w)] flex-none";
+const NUM_COL = "w-[var(--col-w)] flex-none";
+/** A number column's least width: a head's longest word ("CANCELLED") whole. */
+const COL_MIN = 72;
+
+/**
+ * The columns' widths for a table this wide: the name 40% (150 to 220 px; the user, 2026-11-30); then as many number columns as fit
+ * whole, sharing every pixel left, so the next one starts exactly at the edge (under the Pick column when there is one), never half
+ * shown with its head cut; all of them when they fit.
+ */
+function widths(w: number, n: number, pick: boolean): { name: number; col: number; total: number } {
+  const name = Math.min(220, Math.max(150, Math.round(w * 0.4)));
+  const avail = Math.max(COL_MIN, w - name - (pick ? 48 : 0));
+  const fit = Math.max(1, Math.min(n, Math.floor(avail / COL_MIN)));
+  const col = avail / fit;
+  return { name, col, total: name + n * col + (pick ? 48 : 0) };
 }
 
 /** The ranked rows shown before "Show more". */
@@ -181,10 +205,20 @@ export function StatsTableView({
     const t = setTimeout(() => setExplain(null), 3500);
     return () => clearTimeout(t);
   }, [explain]);
+  // The table's width, measured (before it's measured, a phone's), for the columns' widths.
+  const box = useRef<HTMLDivElement>(null);
+  const [boxW, setBoxW] = useState(390);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBoxW(el.clientWidth || 390));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const size = widths(boxW, chip.cols.length, !!pick);
   const values = ranked.map((x) => x.value);
   const leader = ranked[0]?.value ?? null;
   const cols = chip.cols;
-  const wide = cols.length > 3;
   const lower = (col.better === "lower") !== sort.flip;
   const show = (xs: typeof sorted) =>
     xs.map((x) => (
@@ -197,12 +231,13 @@ export function StatsTableView({
           <b className="font-bold">{explain.short}</b> · {explain.label}
         </p>
       )}
-      <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="min-w-full" style={{ width: wide ? "max-content" : undefined }}>
+      <div ref={box} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* As wide as the screen, or wider when the columns need it (they scroll under the name): explicit, so heads wrap. */}
+        <div style={{ width: Math.max(boxW, size.total), "--name-w": `${size.name}px`, "--col-w": `${size.col}px` } as CSSProperties}>
           <div role="row" className="flex h-11 items-stretch border-b border-border text-[11.5px] font-bold uppercase tracking-[0.04em] text-muted-foreground">
-            <div className={`sticky left-0 z-[2] flex min-w-[148px] flex-1 items-center gap-1.5 pl-3 ${ground}`}>
-              <span className="w-[22px] text-right">#</span>
-              <span className="pl-[40px]">{table.word}</span>
+            <div className={`sticky left-0 z-[2] flex ${NAME_COL} items-center gap-1.5 pl-3 ${ground}`}>
+              <span className="w-[18px] text-right">#</span>
+              <span className="pl-[36px]">{table.word}</span>
             </div>
             {cols.map((c, i) => {
               const on = c.id === col.id;
@@ -245,7 +280,7 @@ export function StatsTableView({
           )}
         </div>
       </div>
-      {wide && <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 top-0 z-[3] w-6 bg-gradient-to-l from-[color-mix(in_oklab,var(--background)_80%,transparent)] to-transparent" />}
+      {size.total > boxW + 1 && <span aria-hidden className="pointer-events-none absolute bottom-0 right-0 top-0 z-[3] w-6 bg-gradient-to-l from-[color-mix(in_oklab,var(--background)_80%,transparent)] to-transparent" />}
     </div>
   );
 }
@@ -278,9 +313,9 @@ function HeadButton({ col, on, lower, first, onSort, onExplain }: { col: TableCo
         if (pressed.current) return;
         onSort();
       }}
-      className={`flex flex-none items-center justify-end gap-0.5 pr-1.5 text-right text-[11px] uppercase leading-[1.1] tracking-[0.03em] ${first ? "w-[70px]" : "w-[56px]"} ${on ? "text-foreground" : ""}`}
+      className={`flex items-center justify-end gap-0.5 pr-1.5 text-right text-[11px] uppercase leading-[1.1] tracking-[0.03em] ${first ? FIRST_COL : NUM_COL} ${on ? "text-foreground" : ""}`}
     >
-      <span className="line-clamp-2 [overflow-wrap:normal] [word-break:normal]">{col.short}</span>
+      <span className="line-clamp-3 [overflow-wrap:normal] [word-break:normal]">{col.short}</span>
       {on && <Arrow className="size-3 flex-none stroke-[3]" aria-hidden />}
     </button>
   );
@@ -294,26 +329,35 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
   const say = `${r.name}${r.sub ? `, ${r.sub}` : ""}, ${shown(col, x.value)} ${col.label.toLowerCase()}${x.rank ? `, ${ordinal(x.rank)}` : ""}`;
   return (
     <div role="row" data-row={r.id} data-picked={picked ? "" : undefined} className={`relative flex min-h-14 items-stretch border-b border-border ${dim ? "opacity-55" : ""}`}>
-      <div className={`sticky left-0 z-[1] flex min-w-[148px] flex-1 items-center ${ground}`}>
+      <div className={`sticky left-0 z-[1] flex ${NAME_COL} items-center ${ground}`}>
         <button type="button" data-open-row={r.id} aria-label={`${say}. Open`} onClick={() => onOpen(r)} className="nd-press flex h-full min-h-14 w-full min-w-0 items-center gap-1.5 pl-3 pr-1.5 text-left">
-          <span className="w-[22px] flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
-          <Face src={r.photo} name={r.short} out={!!r.left} className="size-[34px] flex-none rounded-[5px] bg-secondary" />
+          <span className="w-[18px] flex-none text-right text-[13px] tabular-nums text-muted-foreground">{x.rank !== null && !(x.value === 0 && !lowFirst) ? x.rank : ""}</span>
+          <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
             <b className="line-clamp-2 text-[15px] font-bold leading-[1.15]">{r.short}</b>
             <small className="mt-px flex min-w-0 items-center gap-[5px] whitespace-nowrap text-[12px] text-muted-foreground">
-              <RowTag row={r} sport={sport} />
-              {r.sub && <span className="truncate">{r.sub}</span>}
-              {(r.out || r.left) && <span className="truncate">{r.sub || r.tag ? "· " : ""}{r.out ?? r.left}</span>}
+              {r.left && !sport ? (
+                // Out: their group's colour square, then when (the group's name would crowd the line).
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: r.tag?.colour ?? "var(--muted-foreground)" }} />
+                  <span className="truncate">{r.left}</span>
+                </span>
+              ) : (
+                <>
+                  <RowTag row={r} sport={sport} />
+                  {r.sub && <span className="truncate">{r.sub}</span>}
+                  {r.out && <span className="truncate">{r.sub || r.tag ? "· " : ""}{r.out}</span>}
+                </>
+              )}
             </small>
           </span>
         </button>
-        {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[74px] block rounded-[2px] ${leader || picked ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 74px) * ${Math.min(1, bar).toFixed(3)})` }} />}
       </div>
       {cols.map((c, i) => {
         const v = c.id === col.id ? x.value : valueOf(c, r);
         const zero = v === 0 || v === null;
         return (
-          <div key={c.id} role="cell" className={`flex flex-none items-center justify-end pr-1.5 ${i === 0 ? "w-[70px]" : "w-[56px]"}`}>
+          <div key={c.id} role="cell" className={`flex items-center justify-end pr-1.5 ${i === 0 ? FIRST_COL : NUM_COL}`}>
             {c.id === col.id ? (
               <b className={`type-num text-[22px] ${zero ? "text-muted-foreground" : ""}`}>{shown(c, v)}</b>
             ) : zero ? (
@@ -324,6 +368,8 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
           </div>
         );
       })}
+      {/* The bar against the leader, under the name and the numbers (to the ring's edge). */}
+      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[66px] z-[2] block rounded-[2px] ${leader || picked ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 66px - ${pick ? 48 : 12}px) * ${Math.min(1, bar).toFixed(3)})` }} />}
       {pick && (
         <div className={`sticky right-0 z-[1] flex w-12 flex-none items-center justify-center ${ground}`}>
           {!why || picked ? (
