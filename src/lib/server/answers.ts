@@ -2,6 +2,7 @@ import { momentName } from "@/lib/game/moment-names";
 import StateLogic from "@/lib/game/state-logic.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
+import { moveMoment } from "./air-times";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
 import type { BracketField } from "@/lib/game/sequence/bracket";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
@@ -721,8 +722,12 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
 }
 
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
-  const r = await readOf(user, seasonId, leagueId, now);
+export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+  const read = await readOf(user, seasonId, leagueId, now);
+  // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
+  // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs.
+  const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
+  const r = part ? { ...read, now: new Date(moveMoment(body.at, now.getTime())) } : read;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");
@@ -893,7 +898,7 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
           [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late]
         );
       }
-      const shut = rows.find((w) => isClosed({ ...r, now: new Date() }, w.q, w.ep));
+      const shut = rows.find((w) => isClosed({ ...r, now: part ? r.now : new Date() }, w.q, w.ep));
       if (shut) throw new HttpError(409, `"${shut.q.ask}" closed as it was answered`);
       // L3 part 2f part 2: and each game's pick of a question about each game, at its own game's start.
       for (const w of rows) if (w.q.each === "game") keepStarted({ ...r, now: new Date() }, w.q, w.ep, w.value);

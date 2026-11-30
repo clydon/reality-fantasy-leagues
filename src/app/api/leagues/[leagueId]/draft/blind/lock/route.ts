@@ -18,6 +18,6 @@ import { lockBlindFor } from "@/lib/server/draft";
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string }> }) => {
   const { leagueId } = await params;
   const actor = await requireLeagueRole(req, leagueId, "member");
-  const { playerId, castawayIds } = (await req.json().catch(() => ({}))) as { playerId?: string; castawayIds?: string[] };
-  return NextResponse.json(await lockBlindFor(actor, leagueId, playerId, castawayIds));
+  const { playerId, castawayIds, at } = (await req.json().catch(() => ({}))) as { playerId?: string; castawayIds?: string[]; at?: unknown };
+  return NextResponse.json(await lockBlindFor(actor, leagueId, playerId, castawayIds, at));
 });

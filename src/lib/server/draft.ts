@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
+import { moveMoment, partBegunBy } from "./air-times";
 import { draftClock, draftKind, draftTimer } from "@/lib/game/draft-view";
 import type { LeagueState } from "@/lib/game/types";
 import type { LeagueMembership, SessionUser } from "./auth-helpers";
@@ -251,7 +252,7 @@ export async function expireTurn(leagueId: string, n: unknown): Promise<{ picked
 // ---- the blind draft ----
 
 /** Locks in a whole team in private: your own, or someone's when you run the game (you can't read theirs). */
-export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: unknown, castawayIds: unknown): Promise<LeagueState> {
+export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: unknown, castawayIds: unknown, at?: unknown): Promise<LeagueState> {
   if (typeof playerId !== "string" || !Array.isArray(castawayIds)) throw new HttpError(400, "playerId and castawayIds required");
   const forOther = playerId !== a.membership.playerId;
   if (forOther && !runs(a)) throw new HttpError(403, "You can only lock in your own picks");
@@ -261,6 +262,9 @@ export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: un
       const problem = StateLogic.BlindDraftLogic.validateSubmission(s, playerId, castawayIds as string[]);
       if (problem) throw new HttpError(400, problem);
       if (StateLogic.BlindDraftLogic.hasLocked(s, playerId)) throw new HttpError(400, "Already locked in — withdraw first to change your picks");
+      // A part of the game (docs/PLAN-make-a-game.md step 1b): picks close when the part begins, at the picker's moment (behind
+      // live, their clock's; on their word, never later than now).
+      if (await partBegunBy(client, s, moveMoment(at))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
       await lockBlindPicks(client, leagueId, s, playerId, castawayIds as string[]);
     },
     // Never who they picked: only that someone locked in for them. Their own, on a team they share: who did (step A10 part 4b).

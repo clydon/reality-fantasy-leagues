@@ -16,7 +16,7 @@ import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
 import { makeStages } from "./engine-lab";
 import { followLeagueProgress } from "./follows";
-import { fantasySeasonEnd, partOpens, regularEnd } from "./air-times";
+import { fantasySeasonEnd, moveMoment, partOpens, regularEnd } from "./air-times";
 import type { PlayWindow } from "@/lib/sports/window";
 import { scopePool, scopeTeams } from "./sports/scope";
 import { asksToday, packFor } from "./game-words";
@@ -151,7 +151,7 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
@@ -204,10 +204,11 @@ export async function startFromSpec(
     const end = reg ? (stats ? reg.fantasy : reg.through) : stats ? await fantasySeasonEnd(pool, seasonId) : null;
     if (end !== null && end >= span.from) span.to = end;
   }
-  // A part of a game (docs/PLAN-make-a-game.md step 1), on the game on now (`late`) or one to come: never one already begun.
+  // A part of a game (docs/PLAN-make-a-game.md step 1), on the game on now (`late`) or one to come: never one already begun at the
+  // maker's moment (step 1b: behind live, their clock's, on their word as own pace is; live, now).
   if (!staged && isObj(spec.part) && typeof span.from === "number") {
-    const opens = await partOpens(pool, seasonId, spec.part as unknown as PlayWindow);
-    if (opens.get(span.from) != null) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
+    const opens = (await partOpens(pool, seasonId, spec.part as unknown as PlayWindow)).get(span.from);
+    if (opens != null && opens <= moveMoment(body.at, now.getTime())) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
   }
   // How it runs (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): the sheet's choice, checked against this start.
   const pace = paceAsked(body.pace, opts, !!fromPhase);

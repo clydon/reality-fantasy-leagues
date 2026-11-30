@@ -125,6 +125,29 @@ async function stampPartLocks(db: Pool | PoolClient, state: LeagueState, seasonI
 }
 
 /**
+ * The moment a move on a part of the game is made at (docs/PLAN-make-a-game.md step 1b; the user, 2026-11-29: "these games possible
+ * for someone watching behind"): the game's time on the mover's own clock (`at`, ms: the live view's, a play's time), on their word
+ * as own pace is, never later than now; now without one (live).
+ */
+export function moveMoment(at: unknown, now = Date.now()): number {
+  const t = typeof at === "number" ? at : typeof at === "string" ? Number(at) : NaN;
+  return Number.isFinite(t) && t > 0 ? Math.min(t, now) : now;
+}
+
+/** Whether a league's part of the game had begun by `moment` (ms): its game's part's first play at or before it. False for a league
+ *  with no part, or a game not linked. */
+export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, moment: number): Promise<boolean> {
+  const part = (Spec.gameOf(state.settings) as { part?: PlayWindow }).part;
+  const { showId, wikiSeason } = state.settings;
+  if (!part || !showId || wikiSeason == null) return false;
+  const { rows } = await db.query("SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2", [showId, Number(wikiSeason)]);
+  if (!rows[0]) return false;
+  const n = StateLogic.startEpisode(state) ?? 1;
+  const at = (await partOpens(db, rows[0].id as string, part)).get(n);
+  return at != null && at <= moment;
+}
+
+/**
  * When a part of the game began, each of a season's episodes' (ms), or null while it hasn't: from the game's plays as they come
  * (live-lines.ts) or as they were kept at the final (sports_plays); a game over with no plays kept, its start (never open for good).
  * The lock (stampPartLocks) and a start (start-spec.ts: a part already begun can't be started) read the same.

@@ -140,3 +140,18 @@ test("a part's lock (state-logic.js closedForPlay): open while the part hasn't b
   assert.equal(StateLogic.closedForPlay({ airsAt: began, partLock: "2026-11-29T21:30:00Z" }, now), false);
   assert.equal(StateLogic.closedForPlay({ airsAt: began, partLock: null, lineupsLocked: true }, now), true, "the hand's lock still wins");
 });
+
+test("behind live (step 1b): a move's moment is the mover's own clock's, on their word but never later than now", () => {
+  const A = jiti("../src/lib/server/air-times.ts");
+  const now = Date.parse("2026-11-29T22:00:00Z");
+  assert.equal(A.moveMoment(undefined, now), now, "live: now");
+  assert.equal(A.moveMoment(now - 30 * 60_000, now), now - 30 * 60_000, "half an hour behind: their moment");
+  assert.equal(A.moveMoment(String(now - 60_000), now), now - 60_000);
+  assert.equal(A.moveMoment(now + 60_000, now), now, "never ahead of now");
+  assert.equal(A.moveMoment("soon", now), now);
+  // A part begun live at 21:40 is still open to someone at 21:30 on their clock, and closed to someone at 21:45.
+  const StateLogic = jiti("../src/lib/game/state-logic.js");
+  const ep = { airsAt: "2026-11-29T20:15:00Z", partLock: "2026-11-29T21:40:00Z" };
+  assert.equal(StateLogic.closedForPlay(ep, A.moveMoment(Date.parse("2026-11-29T21:30:00Z"), now)), false);
+  assert.equal(StateLogic.closedForPlay(ep, A.moveMoment(Date.parse("2026-11-29T21:45:00Z"), now)), true);
+});
