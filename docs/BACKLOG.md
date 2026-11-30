@@ -105,10 +105,15 @@ passes its end. [M · sports]
 **305. A made game's name carries its season's** ("Touchdown pool · 4th quarter · Eagles at Jets, Week 12": start-spec.ts
 gameName), so lists cut it short. Name it by the sheet's words alone. [S · sports]
 
-**306. Watch along, coming in late or after (the user, 2026-11-30): design it in a human walkthrough design session.** Entering a
-game's live view that's already happened: from the beginning, at a chosen time before any score is seen, or at the end, as a
-summary of the watch along (the couch's chat, the top Reddit comments with their times, the couch's games on it, what happened
-while you were last watching along). Mock it, then the story. [M · design · sports]
+**306. Watch along, coming in late or after: designed 2026-11-30, waiting on the user's four answers** (the journey:
+docs/design-round/watch-along-late-journey.md; the story: claude.ai artifact 7QStx27qahcg2qR9BEF5TY; the walk: WALKTHROUGH.md round 6).
+One door, Watch along, on every game that has begun, asking "Where are you?" before anything shows (Live, Where you are, From the
+start; Back to where you stopped; How it ended, which asks once in place); a game you haven't seen held on the way in; your place
+kept with your account; at the end, the watch along's story on the game's clock (the result, the couch's games, every score, the
+couch's lines and Reddit's best, your stretch, each line a way back in). Build, backend first: your place on sports_recordings; a
+couch line keeps the game time it was said at; one read for the story; then the door, the held view and the story; then the walk's
+scenarios again (`walkthrough.js --world=late`). The hub's "Watch it as if live" (a dead end today) becomes the door. [L · design ·
+sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

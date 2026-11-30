@@ -14,6 +14,9 @@
 //   sports  sport-week-world.js's stand-in leagues (football/zt-week, baseball/zt-week) on the same couch.
 //   more    (round 3, not in the default) the hub, a show's Games tab, Start a game's later steps and the reveal: alex, and sam
 //           two episodes behind; puts sam's reveals back after.
+//   late    (round 6, not in the default; BACKLOG 306) coming to a game's watch along late or after: sport-live-fixture.js's
+//           recorded NFL game with Reddit, first on now (riley 40 minutes behind), then over an hour ago (sam from the start,
+//           alex for what happened, riley back after leaving at halftime). Its own couch (the fixture brings new-fixture's up again).
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -619,6 +622,125 @@ async function moreWorld(pool, fx) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// Round 6 (2026-11-30, a human walkthrough design session: BACKLOG 306): coming to a game's watch along late, or after it's over.
+// "Navigating to a game that occurred earlier I can enter the watch along view either from the beginning or at a certain time before
+// getting spoiled ... what if I want to join technically at the end of the game, I just want to see the chat, top reddit comments
+// and their timestamps, any games that went on on the couch."
+
+async function lateWorld(pool) {
+  const live = require("./sport-live-fixture");
+  const { api: signIn } = require("./browser");
+  const hide = (b) =>
+    b.page.context().addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      })
+    );
+  // Each follows the home team, as a fan would (its games lead This week), before the browser opens.
+  const as = async (who, w) => {
+    const api = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
+    await api.call("POST", "/api/sports/follow", { league: w.league, team: w.home.id, follow: true });
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
+    await hide(b);
+    return b;
+  };
+  /** The couch talking on the game, said by jordan and alex (with `ago`: the first `ago` minutes back, then 20 minutes apart). */
+  const talk = async (w, ago) => {
+    const lines = [["jordan", "Here we go"], ["alex", "That's a pick six, no way"], ["jordan", "Defence is asleep"], ["alex", "Called it at the half"]];
+    for (const [who, text] of lines) {
+      const api = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
+      await api.call("POST", `/api/sports/league/chat?league=${encodeURIComponent(w.league)}&couch=${w.couchId}`, { text, event: w.event, eventName: `${w.away.short} at ${w.home.short}` });
+    }
+    if (ago != null)
+      await pool.query(
+        `UPDATE chat_messages c SET created_at = now() - make_interval(mins => $2::int) + (o.n * interval '20 minutes')
+           FROM (SELECT id, row_number() OVER (ORDER BY created_at) AS n FROM chat_messages WHERE sports_league = $1) o
+          WHERE c.id = o.id`,
+        [w.league, ago]
+      );
+  };
+  const week = (w) => `${BASE}/league/${w.league}/week`;
+  const card = (p, w) => p.locator(`[data-game-card="${w.event}"]`).first();
+  const openWeek = (w) => (p) => p.goto(week(w), { waitUntil: "load" }).then(() => card(p, w).waitFor({ timeout: 30000 }));
+  const cardState = (p, w) => card(p, w).getAttribute("data-card-state").catch(() => null);
+  const openSheet = (w) => (p) => card(p, w).locator("[data-card-open]").click({ timeout: 8000 });
+  const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+
+  // On now, 70 minutes in: Joanna (riley) started her stream 40 minutes late.
+  let w = await live.up(pool, { into: 70, reddit: true });
+  let r = null, s = null, a = null;
+  try {
+    await talk(w, null);
+    r = await as("riley", w);
+    await scenario("late-behind", "The game's on; my stream started 40 minutes late", "Joanna wants to watch along from where her stream is, and not see the score first.", r, [
+      { you: "Open the app (the hub)", expect: "Nothing gives the score away; the game's there to watch along", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000 },
+      { you: "Open the league's This week", expect: "The game's card, its score held until I say how I'm watching", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) !== "live" },
+      { you: "Tap the card's top line", expect: "Its sheet: Watch along, asking where I am before anything shows", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /watch along/i.test(await sheetText(p)) },
+      { you: "Tap Watch along", expect: "How are you watching? From the start, from where you are, or live; nothing of the game yet", do: (p) => p.locator("[data-game-live] button").first().click({ timeout: 8000 }), wait: 3500, check: async (x, bf, p) => (await p.locator("[data-sport-start]").count()) > 0 },
+      { you: "Look at the top", expect: "No score", do: async () => {}, wait: 300, check: async (x, bf, p) => (await p.locator("[data-sport-score]").allTextContents()).every((t) => !/\d/.test(t)) },
+      { you: "Tap the clock (where you are)", expect: "Set where you are: the quarter and the clock on my screen", do: (p) => p.locator("[data-sport-sync]").click({ timeout: 8000 }), wait: 1500, check: dialogOpen },
+      { you: "Phone Back", expect: "The sheet closes; the live view, nothing changed", do: phoneBack, wait: 1500 },
+      { you: "Phone Back", expect: "Out of the live view, back on the game's sheet or This week", do: phoneBack, wait: 2000 },
+    ]);
+    await r.close().catch(() => {});
+    r = null;
+    // The stand-ins closed; the next up() clears the rows (live.down would end the app's pool, which up() needs again).
+    await w.espn.close().catch(() => {});
+    await w.reddit?.close().catch(() => {});
+
+    // Over an hour ago: the whole game is past. The couch talked through it (stamped during the game).
+    w = await live.up(pool, { over: 60, reddit: true });
+    await talk(w, 220);
+    s = await as("sam", w);
+    await scenario("after-from-start", "It ended an hour ago; I want to watch it from the start", "Riley stayed off her phone all game: she wants it from kickoff, without the score.", s, [
+      { you: "Open the app (the hub)", expect: "Nothing gives the final away", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000 },
+      { you: "Open the league's This week", expect: "The game, its final held until I say I've watched it or want it", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) !== "final" },
+      { you: "Tap the card's top line", expect: "Its sheet: Watch it from the start (or Watch along)", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /watch/i.test(await sheetText(p)) },
+      { you: "Look for the couch's game on it", expect: "The couch's Pick'em, to open", do: async () => {}, wait: 300, check: async (x, bf, p) => (await p.locator("[data-couch-game]").count()) > 0 },
+      { you: "Tap Talk about it (the only way on)", expect: "The couch's talk, held back until I've watched?", do: (p) => p.locator("[data-game-thread]").click({ timeout: 8000 }), wait: 3000, optional: true },
+      { you: "Phone Back", expect: "The game's sheet again", do: phoneBack, wait: 2000 },
+    ]);
+    // The hub holds a final you haven't seen behind an eye (a tap asks: Watch it as if live, or Show the score).
+    await scenario("after-hub-ask", "From the hub: watch it as if live, then watch along", "Riley again, from the hub's scores this time, where the final is held.", s, [
+      { you: "Open the app (the hub)", expect: "The game held: Final, no score", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-bug="${w.event}"] [data-bug-ask]`).count()) > 0 },
+      { you: "Tap the held game", expect: "It asks: watch it from the start, or show the score", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 1500, check: dialogOpen },
+      { you: "Tap Watch it as if live", expect: "The watch along, from the start (or a way into it)", do: (p) => p.locator("[data-recording-start]").click({ timeout: 8000 }), wait: 2500, check: async (x, bf, p) => (await p.locator("[data-watch-along]").count()) > 0 },
+      { you: "Tap the game again", expect: "A way into the watch along from the start", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 1500, check: async (x, bf, p) => /watch along|from the start/i.test(await sheetText(p)) },
+      { you: "Escape", expect: "Closes; still held", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+    await s.close().catch(() => {});
+    s = null;
+
+    a = await as("alex", w);
+    await scenario("after-summary", "It ended an hour ago; what happened in the watch along?", "Andrew drove by: the couch's chat, Reddit's best, how the couch's games went, with their times.", a, [
+      { you: "Open the league's This week", expect: "The game, final", do: openWeek(w), wait: 2500 },
+      { you: "Tap the card's top line", expect: "Its sheet: what happened during it (the watch along's story)", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /watch along|what happened|recap/i.test(await sheetText(p)) },
+      { you: "Look for the couch's games on it", expect: "The Pick'em, and how it went", do: async () => {}, wait: 300, check: async (x, bf, p) => (await p.locator("[data-couch-game]").count()) > 0 },
+      { you: "Tap Talk about it", expect: "The couch's chat from the game, and Reddit's best, with when each was said", do: (p) => p.locator("[data-game-thread]").click({ timeout: 8000 }), wait: 3000, check: async (x, bf, p) => /reddit/i.test((await p.locator("main").textContent().catch(() => "")) ?? "") },
+      { you: "Phone Back", expect: "The sheet or This week, as I left it", do: phoneBack, wait: 2000 },
+    ]);
+    await a.close().catch(() => {});
+    a = null;
+
+    // Riley (Conor tinkering) watched along on her own clock, left at the half; she's back after it ended. Her clock, kept on her
+    // phone, is paused at the half (a recorded moment 95 minutes in).
+    r = await as("riley", w);
+    const kept = { mode: "synced", at: w.first + 95 * 60_000, wall: Date.now() - 120 * 60_000, running: false };
+    await r.page.context().addInitScript(([k, v]) => localStorage.setItem(k, v), [`gys-sport-clock:${w.league}:${w.event}`, JSON.stringify(kept)]);
+    await scenario("after-come-back", "I left at the half; it's over now and I'm back", "Conor watched the first half along, paused at the half, and comes back to finish it.", r, [
+      { you: "Open the league's This week", expect: "The game, not its final: I'm at the half", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) !== "final" },
+      { you: "Tap the card's top line", expect: "Its sheet: Back to where you were (the half)", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /where you (were|left)|carry on|resume|watch along/i.test(await sheetText(p)) },
+      { you: "Phone Back", expect: "This week", do: phoneBack, wait: 1500 },
+    ]);
+  } finally {
+    for (const b of [r, s, a]) await b?.close().catch(() => {});
+    if (!args.includes("--keep")) await live.down(pool, w);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -639,6 +761,7 @@ function writeNotes() {
     if (WORLDS.includes("show")) await showWorld(pool, fx);
     if (WORLDS.includes("sports")) await sportsWorld(pool, fx);
     if (WORLDS.includes("more")) await moreWorld(pool, fx);
+    if (WORLDS.includes("late")) await lateWorld(pool);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);

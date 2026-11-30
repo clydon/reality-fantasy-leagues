@@ -1,0 +1,239 @@
+# Watch along, coming in late or after
+
+A human walkthrough design session (docs/HUMAN-WALKTHROUGH-DESIGN.md), 2026-11-30, for BACKLOG 306. The walk is WALKTHROUGH.md's
+round 6 (`walkthrough.js --world=late`). The user: "navigating to a game that occurred earlier I can enter the watch along view
+either from the beginning or at a certain time before getting spoiled to any scoring. Heck what if I want to join technically at the
+end of the game, I just want to see the chat, top reddit comments and their timestamps, any games that went on on the couch. Kind of
+a summary of what happened during the watch along (or what happened while you were previously watching along.)"
+
+## The person, the moment, the goal
+
+- **Joanna, Sunday, the game on, her stream started 40 minutes late:** "I want the couch's chat and the plays as my TV shows them,
+  and not the score before my TV does."
+- **Riley, Sunday night, the game over an hour ago, recorded:** "I stayed off my phone all afternoon. Kickoff, now, with the couch's
+  chat as it happened. I don't want to know who won."
+- **Andrew, Monday at lunch, never watched:** "What happened? What did everyone say, what did Reddit say, how did our games go?"
+  He's after the story, and he knows the score already or doesn't mind it.
+- **Conor, watched the first half along, paused at the half, back after it ended:** "Where I was, please. And what I missed in the
+  chat is fine to see as I get to it, not before."
+
+Situations that change it: the game on or over; the score held for you (Hide sports scores, "Watch it as if live") or not; a couch or
+solo; a couch game on it (a Pick'em, a pool made at the half); Reddit's thread kept or not; on another phone than the one you paused on.
+
+## What the walk found (round 6)
+
+| You do | You'd expect | What happened |
+|---|---|---|
+| Joanna opens the app (the game on) | Nothing gives the score away | The hub's scores strip: ARI 3, SF 14, Q2 |
+| This week | The card holds the score until she says how she's watching | The live card, 3 and 14 in its biggest type |
+| The sheet's Watch along | It asks where she is first | Opens live: the score in the header, Q2 2:58 Live. "How are you watching?" only appears if she'd hidden scores beforehand |
+| (bug) the sheet after Watch along | Gone, the live view in front | The game's sheet stayed over the live view, covering its clock: **fixed** (the sheet goes down as the live view opens) |
+| Riley, the game over, the hub | The final held | Held: FINAL with an eye, no score. Good |
+| Riley taps it, Watch it as if live | The watch along, from the start | Nothing opens; tapped again it asks only "I've watched it" or "Keep hiding". A dead end |
+| Riley, This week | The final held | 30 and 36, "Final · Today" |
+| The sheet | Watch it from the start | 30 and 36, "49ers won", "React to the win". No Watch along on a final game at all |
+| "4 messages in its thread" | The couch's talk held to where she is | The league chat, every line at once ("That's a pick six, no way"), stamped 2:59 AM, not the game's time |
+| Andrew, the sheet | What happened during it | The same thread: the couch only. No Reddit, no game times, nothing on how the couch's Pick'em ended ("zt_nd_alex · 1 in") |
+| Conor, This week and the sheet | "You're at the half" | The final. His place is kept on his phone, read only inside the live view, and a final has no door to it |
+
+What held up: the hub holds a final you haven't seen; Set where you are (the clock sheet) works and Back steps out of it one level.
+
+## What must be true (PFD, R1 to R5)
+
+1. **One door, one question:** "Watch along" on every game that has begun, asking where you are, with three answers or fewer, in
+   the order the situation makes likely. Nothing else before it.
+2. **Nothing scored before you choose:** no score, result, scoring pin or chat line on the door's first view; held slots keep their
+   size ("–"), so the view doesn't change shape when it opens, and the held state looks meant, not broken.
+3. **One name, one time:** "where you are" for your place; game time (Q2 3:12) for every moment in the watch along and its story.
+   Your place is kept with your account and drawn wherever the game is ("You're at the half").
+4. **Held by what you did, not what you set:** a game you didn't see is held at its door; your answer there is the rule for it
+   until you're through; whoever wants the score pays one tap.
+5. **The story is a game-time line:** how it ended and how the couch's games ended first, read in five seconds; then the score line
+   as a spine with the couch's lines and Reddit's best hung on it at their game times, each a way back in at that moment; a bracket
+   for your own stretch. From the start comes before the story, and the story's door says it shows the score.
+
+## How familiar apps do it
+
+- **Netflix, YouTube:** "Resume from 32:10" leads; "Start over" second. Where you stopped is the default answer, kept with the account.
+- **YouTube TV, Peacock, opening a game in progress:** "Watch live" or "Start from beginning", asked as it opens. The same two-way
+  ask, before a frame plays.
+- **YouTube's chat replay (a past livestream):** the chat replays beside the video at the moment each line was said, with **Top chat
+  replay** or **Live chat replay**. Reddit's best is our Top chat replay; the couch's lines are the live chat.
+- **Twitch's VOD chat replay:** the same, each line at its moment.
+- **ESPN, FotMob, F1 TV, DAZN:** a "hide scores" mode, and each held result revealed by its own tap ("Show result").
+- **Slack, Discord:** a "You left off here" marker in the timeline, and "Jump to where you left off".
+- **Apple Sports, the NBA app:** a finished game's page is the final, then its key plays on the game's clock. That's the story's spine.
+
+Nothing new is invented: the ask is YouTube TV's, the place is Netflix's, the chat is YouTube's replay, and the story is a key-plays
+page with the couch's and Reddit's lines in it.
+
+## The design
+
+### The door
+
+**Watch along** is offered on every game that has begun: on its sheet (the one yellow), on the hub's held tile's ask (in place of
+"Watch it as if live"), and on Tonight's card for a sport's season as today. Its line says what you'll get, by the situation:
+
+| The game, for you | The door's title | Its line |
+|---|---|---|
+| On, nothing held | Watch along | The plays and the couch's chat · you choose where you are |
+| On, you're behind (a place kept) | Watch along | Back to where you are: Q2 6:10 |
+| Over, you haven't seen it | Watch along | From the start, the couch's chat and Reddit as they happened |
+| Over, you stopped part way | Watch along | Back to the half · nothing past it shows |
+| Over, you've seen it | The watch along | What the couch said, Reddit's best, how your games went |
+
+### What you pass on the way: held where you haven't seen it
+
+A game whose score is held for you draws, everywhere, its teams and "–" where the score goes, and in its top line where you are
+instead of what happened: "Final · not seen" (an eye: Show the score), or "You're at the half" (a place kept). The same rule the hub's
+strip keeps today, carried to This week, the game's sheet and the team's schedule. (Open question 1: this reverses "a final shows
+straight away on a sports page".)
+
+### The held first view: "Where are you?"
+
+The live view opens held: the header's marks with "–" in each score slot, the bar with no fill and no pins, the strip and the chat
+not drawn. Under it, **Where are you?** and its answers as three tiles (72 px, the live view's StartChoice), the likeliest first:
+
+| The game, for you | The tiles, in order |
+|---|---|
+| On, first time in | **Live** (now: Q2 2:58 · shows the score) · **Where you are** (the clock on your screen) · **From the start** |
+| On, a place kept | **Back to Q2 6:10** (where you were, 12 min ago) · **Live** · **From the start** |
+| Over, not seen | **From the start** (kickoff) · **Where you are** · **How it ended** (the story · shows the final) |
+| Over, a place kept | **Back to the half** (paused 2 h ago) · **From the start** · **How it ended** |
+| Over, seen | Opens straight on the story (nothing to hold), with Watch from the start at its foot |
+
+Under the tiles, one line counts what's waiting, never what it says: "4 from the couch and Reddit's thread, each at its moment."
+
+A tile that shows the score of a game held for you (Live, How it ended) asks once, in its own place: the tile's words turn to
+"Shows the score now · **Show it** · Not yet", the same height. Nothing is drawn until Show it.
+
+**Where you are** opens the clock sheet as today (the period, then the clock on your screen; baseball's half-inning and its first
+pitch), with From the start and Live on its foot.
+
+### Watching, behind or after
+
+As today, on your own clock: the plays, the chat and Reddit's comments arrive at their moments, the couch's games held at their
+tables until you're past them. Two changes:
+- **Each line in the chat carries its game time** (Q2 3:12), not the clock on the wall.
+- **Your place is kept with your account** as it moves (paused or running), so another phone, This week and the sheet know it.
+
+### The story: How it ended
+
+Reached by How it ended, by the door on a game you've seen, or by watching to the end on your own clock (it replaces today's Final
+card and "I've watched it": reaching the end is having watched it).
+
+1. **The result:** the score in the header as live has it; under it one line, "49ers 36, Cardinals 30 · Final".
+2. **Your couch's games on it:** a row a game: its name, how it ended for the couch, and for you ("Alex's Pick'em · 3 of 4 right ·
+   you were right"; "Riley's touchdown pool · the 4th quarter · Jordan won with 2"). A tap opens the game.
+3. **The watch along, on the game's time:** the quarters as headings; each score a spine row (the team's mark, the play in a few
+   words, the score after it); between them the couch's lines on their plates and Reddit's best (its votes, its sub), each with its
+   game time. Reddit's best: the two most voted a quarter, and the top one after each score.
+4. **Your stretch:** a bracket down the margin, "You watched along" from where you started to where you stopped; "Since you left"
+   past it.
+5. **Each line a way back in:** a tap opens it in place with **Watch from Q2 3:12** (the watch along at that moment, your clock).
+
+A filter row over the line: **Everything · The couch · Reddit · Scores**, Everything by default.
+
+## The paths a person takes
+
+**Riley, the main path (over, not seen):** the hub's held tile → it asks: **Watch along** (from the start) or Show the score → the
+live view, held: "–" and "–", Where are you?, From the start first → From the start → the clock runs from kickoff, the couch's first
+line at Q1 14:20 slides in at its moment. Two taps from the hub. Nothing of the score shown on the way.
+
+**Joanna, the game on, behind:** the sheet's Watch along → held, Live first → Where you are → Q2, 11:14, I'm here → the plays up to
+Q2 11:14, the couch's lines up to there. Three taps and the clock typed. (Her phone's This week drew the live score before the door;
+for a game on, the score is held only if she said so ahead, open question 4.)
+
+**Andrew, the story:** the sheet (the final shown, he's fine with it) → **The watch along** → the story: 36 to 30, the Pick'em "you
+were right", the line of the game with "That's a pick six, no way" at Q2 3:12 and Reddit's "what a throw" (+412) beside the 49ers'
+second touchdown. One tap.
+
+**Conor, back after the half:** This week: "You're at the half" (no final) → the sheet → Watch along, "Back to the half" → the second
+half's kickoff, paused where he left it; Play. On his tablet too.
+
+**A mis-tap: How it ended, for a game held for you:** the tile turns to "Shows the score now · Show it · Not yet". Not yet (or a tap
+anywhere else, or Back) puts the tile back. Nothing was drawn, so nothing is lost.
+
+**A mis-tap: From the start when she meant where she is:** the clock is running from kickoff. The clock button → Where are you? →
+Q2, 11:14 → I'm here. One sheet, nothing seen past her place (From the start shows less, never more).
+
+**A change of mind mid-game: skip to live:** the clock sheet's Skip to live, which for a game held asks once, as above. The place
+is kept, so Back to Q2 6:10 is the first tile the next time in.
+
+**Too late, a game from last week:** the door's the same. The plays, the couch's chat and Reddit's kept thread all keep. The couch's
+games are over: their tables are held until your clock passes their end, and you can't join them ("Picks closed at kickoff" stays).
+Make a game is off on a game that's over: "This game's over. Make one on the next."
+
+**No connection:** the held view draws at once from what it has (the tiles need only that the game has begun). From the start needs
+the game's plays: its tile waits ("Getting the game…") and works the moment they arrive. The story without a connection: "The story
+needs a connection" and a Try again. Your place is saved on the phone and sent when you're back.
+
+**Back at each step:**
+- From the held view: the live view closes; you're on the page you came from (the sheet went down as it opened).
+- From a tile's "Show it / Not yet" row: the row goes back to the tile; the live view stays.
+- From the clock sheet: the sheet closes, the view as it was.
+- From the story's opened line: the line closes; another Back closes the story.
+
+## The states
+
+| State | What's on screen | What can be done | A mis-tap costs, and its undo |
+|---|---|---|---|
+| The door (sheet) | Watch along, its line by the situation | Open the watch along | Nothing: the held view shows nothing of the game; Back closes it |
+| Held, game on | "–" scores, no pins, three tiles (Live first) | Live, Where you are, From the start | Live on a game held for you: asks once (Not yet); otherwise the score shows, as it did on the card |
+| Held, over and not seen | "–" scores, From the start first, How it ended last | Watch from the start, set where you are, see the story | How it ended asks once in place: Not yet, Back or a tap elsewhere puts it back |
+| Held, a place kept | Back to … first | Resume, start over, live or the story | Start over keeps the old place until you pass it: the clock sheet's "Back to Q2 6:10" stays for this visit |
+| Watching on your clock | The game at your place, lines with game times | Pause, set the clock, Skip to live, Make a game (game on) | Skip to live asks once for a held game; the place before it is kept (Back to …) |
+| The clock sheet | Period chips, the clock, From the start, Live | Set where you are | A clock past what's been played says so and changes nothing; Back closes the sheet |
+| The story | Result, the couch's games, the line | Filter, open a line, Watch from a moment | A filter is one tap back to Everything; an opened line closes with the same tap or Back |
+| Offline | Tiles drawn; From the start waits; the story says it needs a connection | Try again | Nothing is lost: your place is saved on the phone and sent later |
+
+## The copy
+
+- The door: "Watch along" / "The watch along"; lines as in the door table.
+- The held view: "Where are you?"; under it "Nothing about the game shows until you choose."
+- The tiles: **Live** "Now: Q2 2:58 · shows the score"; **Where you are** "Type the clock on your screen" (baseball: "Pick the
+  half-inning on your screen"); **From the start** "Kickoff, 1:00 PM · the chat and Reddit as they happened"; **Back to the half**
+  "Where you stopped · 2 h ago"; **How it ended** "The story: the score, the couch's games, the chat · shows the final".
+- The ask in a tile: "Shows the score now" · **Show it** · Not yet.
+- Waiting: "4 from the couch and Reddit's thread, each at its moment."
+- On the way: "Final · not seen" (the eye: "Show the score"); "You're at the half"; "You're at Q3 6:41".
+- The story: "How it ended"; "Your couch's games"; "The watch along"; the filter "Everything · The couch · Reddit · Scores"; the
+  bracket "You watched along" / "Since you left"; an opened line's button "Watch from Q2 3:12".
+- Errors: "That part of the game hasn't been played yet. Check the clock on your screen." (as today); "Getting the game…"; "The story
+  needs a connection" · Try again.
+- The screen reader: the held header reads "Cardinals at 49ers, the score held until you choose"; a tile reads its title and line;
+  the ask reads "Shows the score now. Show it, or Not yet"; a story line reads "Q2 3:12, Alex: That's a pick six, no way. Opens
+  Watch from Q2 3:12".
+
+## The interaction
+
+- **Tiles:** buttons, 72 px tall, full width, the first yellow-ruled (the chyron line) and the rest plain on bg-card; the ask turns
+  the tile's own contents, its height held.
+- **Held slots:** the score slot's "–" is the number's width (w-8), so the header doesn't move when the score lands.
+- **The view opening:** the score fades in (opacity, 200 ms), the plays rise 8 px as they fade in, the chat's first lines slide up;
+  under reduced motion, all at once.
+- **The story's line:** a list; each row a button with aria-expanded; the opened row's Watch from button is 44 px; the bracket is
+  drawn in the margin (aria-hidden), its words in the row where it starts.
+- **Your place:** kept as the clock (moment, wall time, running) on the account's watching-later row (sports_recordings), written
+  as you pause, set or leave (at most every 15 s while it runs), read by the card, the sheet, the hub and the live view.
+
+## What it needs underneath (backend first)
+
+1. **Your place with your account:** sports_recordings gains the clock (moment, wall time, running); the phone's kept clock becomes
+   its offline copy. A held game is a row; a row with a place is "You're at …".
+2. **A couch line keeps its game time:** a message said behind live stores the sender's moment (today it lives only in the sender's
+   phone), so everyone's replay puts it where it was said.
+3. **The story's read:** one route with the result, the couch's games on the event and how they ended for the couch and for you,
+   the couch's lines and Reddit's best with game times, and your stretch.
+4. **Held on the way:** the cards and the sheet ask useGameScore with "not seen" for finals as the hub's strip does (open question 1).
+
+## Open questions
+
+1. **Hold a final you haven't seen on This week and the game's sheet too** (as the hub's strip does: "–" and an eye), or only behind
+   Watch along? Holding is one rule everywhere and keeps Riley safe on the way in; it reverses "a final shows straight away on a sports
+   page", so anyone checking scores pays a tap per game they didn't see.
+2. **Coming back part way through a finished game:** should "Back to the half" lead (the story waits until you're through), or should
+   the story lead with "while you were here" and "since you left"? Recommended: Back to the half leads.
+3. **Reddit's best:** the two most voted a quarter and the top one after each score, or fewer?
+4. **A game on:** should Watch along ask the first time in (one tap more for everyone watching live), or open live unless you've
+   said you're behind? Recommended: ask the first time, Live first, then remember your answer for that game.

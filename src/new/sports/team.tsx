@@ -59,7 +59,7 @@ export const versus = (g: Pick<Game, "home" | "opponent">) => `${g.home === fals
  * this week's games) and More options (Start a game's screens). Once it's on or over: the score through hiding, your games on it, the
  * couch's talk about it.
  */
-export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule; onStart: (when: StartWhen) => void; onStarted?: () => void; onSlate?: () => void }) {
+export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: TeamSchedule; onStart: (when: StartWhen) => void; onStarted?: () => void; onSlate?: () => void }) {
   const row = asRow(g);
   const now = useNow();
   const wg = useWeekGame(g, s);
@@ -86,7 +86,10 @@ export function GameView({ g, s, onStart, onSlate }: { g: Game; s: TeamSchedule;
   const meWatching = (watchingQ.data?.watching ?? []).some((w) => w.game === g.id && w.userId === meId);
   const watchAlong = () => {
     if (couch && !meWatching) void setWatching(g.id, true).catch(() => {});
+    // The live view is pushed, then the sheet goes down in the same tap (sheets sit above the live view, for its own sheets; the
+    // walk of 2026-11-30 found this one left over it): Back from the live view comes to the page under the sheet.
     openLive(s.league, g.id);
+    onStarted?.();
   };
   // C3: once it's final, the winning fan's victory lap and the couch's laps on it (nothing while its result is hidden from you).
   const lapsQ = useLaps(couch && g.final ? couch.id : null, s.league, [s.team.id, ...(g.opponent ? [g.opponent.id] : [])]);

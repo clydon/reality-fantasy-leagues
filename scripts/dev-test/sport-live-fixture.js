@@ -8,6 +8,8 @@
 //   const live = require("./sport-live-fixture");
 //   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play; speed: 1 real
 //                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals) or "mlb" (Red Sox at Yankees)
+//                                                    // over: minutes since its last play, in place of into: the game's final
+//                                                    // (ESPN and the stored rows say so), for a game watched after it ended
 //   world.headers  ({ "x-gys-sports": <stand-in> }: give it to browser.js open() so the app's sports reads go to the stand-in; with
 //                  `reddit: true`, "x-gys-reddit" too: fake-reddit.js, the home team's subreddit's game thread at the recording's times)
 //   world.league, world.event, world.home, world.away, world.couchId, world.replay (fake-espn's: .at(), .set(at), .pause())
@@ -66,7 +68,8 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = false } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", reddit = false, over = null } = {}) {
+  let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
   const LEAGUE = SP.league;
@@ -100,10 +103,13 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
   // Now it's on: started `into` minutes before the replay's moment, the stand-in and the stored rows agreeing.
   const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
   const b = bounds(s, sport);
+  // Over: its last play `over` minutes ago, so its replay is past the end (the whole recording) and it's final.
+  if (over != null) into = (b.end - b.first) / MIN + over;
   const from = b.first + into * MIN;
   const kickoff = new Date(Date.now() - into * MIN).toISOString();
-  Object.assign(ev, { at: kickoff, state: "in" });
-  await pool.query("UPDATE sports_events SET starts_at = $2, state = 'in' WHERE league = $1", [LEAGUE, kickoff]).catch(() => {});
+  const done = over != null ? sport.reduce(sport.timeline(s), b.end, teams.map((t) => t.id)) : null;
+  Object.assign(ev, { at: kickoff, state: done ? "post" : "in", ...(done ? { score: [done.score[teams[0].id] ?? 0, done.score[teams[1].id] ?? 0] } : {}) });
+  await pool.query("UPDATE sports_events SET starts_at = $2, state = $3 WHERE league = $1", [LEAGUE, kickoff, done ? "post" : "in"]).catch(() => {});
   await pool.query("UPDATE season_events SET starts_at = $2 WHERE league = $1", [LEAGUE, kickoff]);
   // The game's episode airs at the kickoff too (the season's page reads it: Tonight, the strip).
   await pool.query(
@@ -162,6 +168,9 @@ async function up(pool, { into = 70, speed = 1, sport: which = "nfl", reddit = f
     leagueId: started.body.leagueId ?? null,
     replay: r,
     reddit: rd,
+    // The recording's own moments (a GameClock's `at`): its first and last plays.
+    first: b.first,
+    last: b.last,
     stateAt: (at) => sport.reduce(sport.timeline(require("./espn-replay").asOf(s, at, { sport })), at, teams.map((t) => t.id)),
     appPool,
   };

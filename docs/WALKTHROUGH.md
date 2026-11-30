@@ -87,6 +87,20 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 6 (2026-11-30, a human walkthrough design session: watch along, late or after)
+
+BACKLOG 306 (the user: "enter the watch along view either from the beginning or at a certain time before getting spoiled ... join
+technically at the end ... a summary of what happened during the watch along"). `walkthrough.js --world=late` (sport-live-fixture's
+recorded 49ers game with Reddit; its new `over` option puts the game an hour past its end): late-behind (riley 40 minutes behind a
+game on), after-from-start, after-hub-ask, after-summary, after-come-back. What went wrong: every way in showed the score (the hub's
+live strip, This week's card, the sheet, the live view opening live); a final game has no Watch along, only its thread (every line at
+once, wall-clock times, no Reddit, no results); the hub's Watch it as if live is a dead end (then only I've watched it / Keep hiding);
+a place you paused at lives on the phone and only inside the live view. Fixed on the way: Watch along from a game's sheet left the
+sheet over the live view, covering its clock (the sheet now goes down as the live view opens; Back steps out one level at a time).
+What held up: the hub holds a final you haven't seen; the clock sheet. Designed: docs/design-round/watch-along-late-journey.md.
+Noticed, left: the replayed game stamps the couch's chat at the live moment (the fixture's wall clock against the recording's; not
+the app).
+
 ## Round 5 (2026-11-30: Make a game as built, and how you pick)
 
 Round 7 of the journey (the user: "a toggle for shared/exclusive picks") walked today's path first (`make-draft-turns`: nothing on
