@@ -7,6 +7,7 @@ import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "luci
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
+import { estimateNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
 import { profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
@@ -181,6 +182,16 @@ function gameTimeAt(league: string, plays: Play[], at: number): string | null {
   return best ? whenOf(league, best) : null;
 }
 
+/** The NFL's clock live between ESPN's answers (nfl-clock.ts): from ESPN's clock at its last answer, run on while it runs. */
+function nflEstimate(league: string, sit: { clock: string | null; period: number | null }, last: Play | null, game: LiveGame, now: number): string | null {
+  const at = nflSeconds(sit.clock);
+  if (league !== "football/nfl" || at == null || sit.period == null || game.asOf == null) return null;
+  const lastAt = last ? playMoment(last) : null;
+  const lastClock = last ? nflSeconds(last.clock) : null;
+  const s = estimateNflClock({ clock: at, at: game.asOf, quarter: sit.period, stillSince: game.clockSince, play: last && lastAt != null && lastClock != null ? { text: last.text, clock: lastClock, at: lastAt } : null }, now);
+  return mmss(Math.ceil(s));
+}
+
 /** The clock on your screen at your moment ("Q3 6:30"): clock.ts clockAtMoment, in the last play's period. */
 function screenClock(league: string, plays: Play[], last: Play, at: number): string | null {
   const s = clockAtMoment(plays, at);
@@ -272,7 +283,9 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
     setKept(c);
     writeClock(key, c);
   };
-  const running = clock?.mode === "synced" && clock.running;
+  // The NFL's clock, live, runs on between ESPN's updates (nfl-clock.ts): a tick a second while a game's on.
+  const nflLive = league === "football/nfl" && clock?.mode === "live" && game?.status === "in";
+  const running = (clock?.mode === "synced" && clock.running) || nflLive;
   useEffect(() => {
     if (!running) return;
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -332,7 +345,7 @@ function SportLive({ league, event, onClose }: { league: string; event: string; 
   // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
   const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
   // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
-  const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${sit.clock}` : null;
+  const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${nflEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
   const here = !last ? liveClock : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
   // Nothing said until ESPN's first answer is in (a game on would read "Starts soon" for a moment).
   const where = !clock

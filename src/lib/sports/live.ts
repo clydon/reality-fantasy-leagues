@@ -304,6 +304,8 @@ export class LiveGame extends Poller {
   /** Where the game stands as of the last answer (situation.ts: the score, the clock, football's possession and down and
    *  distance): the game's now, for someone watching live, never anyone's own clock. */
   situation: Situation | null = null;
+  /** When ESPN's game clock last changed (this poller's `now`): unchanged across answers, the clock is stopped (nfl-clock.ts). */
+  clockSince: number | null = null;
 
   private readonly base: string;
   private readonly onChange?: (game: LiveGame) => void;
@@ -391,7 +393,9 @@ export class LiveGame extends Poller {
     const line = readOdds((summary as EspnSummary & { pickcenter?: EspnOdds[] }).pickcenter?.[0]);
     if (line) this.line = line;
     if (status === "pre" && line) this.lineAtStart = line;
+    const clockWas = this.situation?.clock ?? null;
     this.situation = situationOf(summary);
+    if (this.clockSince == null || (this.situation?.clock ?? null) !== clockWas) this.clockSince = this.now();
     this.asOf = this.now();
     return status !== wasStatus || this.final !== wasFinal || plays.length !== was.length || plays[plays.length - 1]?.id !== was[was.length - 1]?.id;
   }

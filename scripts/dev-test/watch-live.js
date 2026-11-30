@@ -138,8 +138,16 @@ async function watch(g) {
 (async () => {
   // The zt couch, made once (up() rebuilds it, so two watchers at once mustn't both run it).
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
-  const { rows } = await pool.query('SELECT 1 FROM "user" WHERE username = $1', [fixture.username("alex")]);
-  if (!rows.length) await fixture.up(pool);
+  // One at a time (a lock in the database): a second watcher started with it waits, then finds alex there.
+  const client = await pool.connect();
+  await client.query("SELECT pg_advisory_lock(731201)");
+  try {
+    const { rows } = await client.query('SELECT 1 FROM "user" WHERE username = $1', [fixture.username("alex")]);
+    if (!rows.length) await fixture.up(pool);
+  } finally {
+    await client.query("SELECT pg_advisory_unlock(731201)");
+    client.release();
+  }
   await pool.end();
   const wanted = arg("games", "now");
   const games =
