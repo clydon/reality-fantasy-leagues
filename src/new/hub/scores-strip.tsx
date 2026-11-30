@@ -6,12 +6,15 @@
 // slant, the next one peeking under a fade, swiped by hand (nothing moves by itself: the user, 2026-11-15). It replaces the
 // Scoreboard that sat inside Your shows and the sports cards in On TV's reel, so a game is on the hub once.
 //
-// Which games and their order are strip.ts's (yours only: your teams' and the games you play). Nothing here tells a game to
+// Which games and their order are strip.ts's (yours only: your teams' and the games you play; its Scores sheet adds the rest of your
+// leagues' games on now, today and just finished: the user, 2026-11-29). Nothing here tells a game to
 // someone it's hidden from (Sports scores too, or watching it as if live: hide.ts's rule, the user's 2026-11-09 call): a hidden
 // game that has begun says "Started" and its time, never live or final, a clock, a score or a record; a tap asks first.
 
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { NavLink } from "../nav";
+import { paths } from "../routes";
 import {
   useCouchTeams,
   useMySportsGames,
@@ -25,7 +28,7 @@ import {
 import { Sheet } from "../ui/sheet";
 import { AskSheet, Scorebug, type Bug, type Fan } from "../sports/scorebug";
 import { seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
-import { needsLaterWeek, stripGames } from "@/lib/sports/strip";
+import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 
 const localDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA");
 const plusDays = (now: number, n: number) => localDay(now + n * 86_400_000);
@@ -75,11 +78,19 @@ function useStripGames(home: Home, couch: Couch | null) {
     const due = !!p && home.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
     return { g, bucket, fans: [fansOf(g, 0), fansOf(g, 1)], played: p, due };
   });
-  return { bugs, now, meId: me.id };
+  // The rest of your leagues' games, for the sheet only (the strip stays yours), hidden the same way.
+  const around: Bug[] = aroundGames({ games, skip: new Set(listed.map((x) => x.g.id)), hidden: (g) => recorded.has(g.id) || (hide && !shownNow.has(g.id)), now, dayOf: localDay }).map(({ g, bucket }) => ({
+    g,
+    bucket,
+    fans: [fansOf(g, 0), fansOf(g, 1)],
+    played: null,
+    due: false,
+  }));
+  return { bugs, around, now, meId: me.id };
 }
 
 export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }) {
-  const { bugs, now, meId } = useStripGames(home, couch);
+  const { bugs, around, now, meId } = useStripGames(home, couch);
   const [asking, setAsking] = useState<WeekGame | null>(null);
   const [all, setAll] = useState(false);
   if (!bugs.length) return null;
@@ -129,15 +140,17 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
         {/* The reel's width less a bug and the gap: room for the last bug to snap to the start. */}
         {bugs.length > 1 && <span aria-hidden className="h-px w-[calc(100%_-_216px)] flex-none" />}
       </div>
-      <AllScores open={all} onOpenChange={setAll} bugs={bugs} meId={meId} now={now} onAsk={(g) => (setAll(false), setAsking(g))} total={total} live={live} />
+      <AllScores open={all} onOpenChange={setAll} bugs={bugs} around={around} meId={meId} now={now} onAsk={(g) => (setAll(false), setAsking(g))} total={total} live={live} />
       <AskSheet g={asking} onClose={() => setAsking(null)} />
     </section>
   );
 }
 
-/** Every game of the strip's, by league: the tile's tap. */
-function AllScores({ open, onOpenChange, bugs, meId, now, onAsk, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; meId: string; now: number; onAsk: (g: WeekGame) => void; total: string; live: number }) {
-  const leagues = [...new Set(bugs.map((b) => b.g.leagueName))];
+/** Every game of the strip's, by league, then the rest of that league's games on now, today and just finished (or its next game
+ *  day's), and the way to its whole schedule: the tile's tap. */
+function AllScores({ open, onOpenChange, bugs, around, meId, now, onAsk, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; around: Bug[]; meId: string; now: number; onAsk: (g: WeekGame) => void; total: string; live: number }) {
+  const leagues = [...new Set([...bugs, ...around].map((b) => b.g.leagueName))];
+  const leagueOf = (l: string) => [...bugs, ...around].find((b) => b.g.leagueName === l)?.g.league ?? null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Scores" subtitle={live ? `${live} live · ${total}` : total}>
       <div data-scores-all className="flex flex-col gap-5 pb-2">
@@ -151,6 +164,21 @@ function AllScores({ open, onOpenChange, bugs, meId, now, onAsk, total, live }: 
                   <Scorebug key={b.g.id} bug={b} meId={meId} now={now} onAsk={() => onAsk(b.g)} wide onOpened={() => onOpenChange(false)} />
                 ))}
             </div>
+            {around.some((b) => b.g.leagueName === l) && (
+              <div data-scores-around={l} className="mt-3 flex flex-col gap-2">
+                <h4 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{bugs.some((b) => b.g.leagueName === l) ? "Around the league" : "Today"}</h4>
+                {around
+                  .filter((b) => b.g.leagueName === l)
+                  .map((b) => (
+                    <Scorebug key={b.g.id} bug={b} meId={meId} now={now} onAsk={() => onAsk(b.g)} wide onOpened={() => onOpenChange(false)} />
+                  ))}
+              </div>
+            )}
+            {leagueOf(l) && (
+              <NavLink href={paths.league(leagueOf(l)!, "schedule")} onClick={() => onOpenChange(false)} data-scores-schedule={l} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold">
+                {l}&rsquo;s whole schedule <ChevronRight className="size-4" aria-hidden />
+              </NavLink>
+            )}
           </section>
         ))}
       </div>

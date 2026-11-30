@@ -6,6 +6,7 @@
 //
 //   node scripts/dev-test/nfl-clock-live.js --event=401873086 [--minutes=60] [--every=2] [--log=<file.jsonl>]
 //   --sport=nba (or wnba)  the NBA's clock (nba-clock.ts) instead
+//   --raw=<file.jsonl>     every read kept (when, ESPN's clock and quarter, the last play) to replay offline: nfl-clock-replay.js
 //   --event=now     the NFL game on now
 const fs = require("fs");
 const path = require("path");
@@ -22,6 +23,7 @@ const UA = { "User-Agent": "GameYourShow/1.0" };
 const EVERY = Number(arg("every", "2")) * 1000;
 const END = Date.now() + Number(arg("minutes", "60")) * 60_000;
 const LOG = arg("log", null);
+const RAW = arg("raw", null);
 
 const read = async (event) => {
   const j = await fetch(`${ESPN}/summary?event=${event}`, { headers: UA }).then((r) => r.json());
@@ -63,6 +65,7 @@ const read = async (event) => {
     const now = Date.now();
     const r = await read(event).catch(() => null);
     if (r?.state === "post") break;
+    if (RAW && r) fs.appendFileSync(RAW, JSON.stringify({ t: now, state: r.state, quarter: r.quarter, clock: r.clock, play: r.play }) + "\n");
     if (r && r.state === "in" && r.clock != null && r.quarter) {
       const play = r.play && r.play.clock != null && Number.isFinite(r.play.at) ? r.play : null;
       if (anchor && anchor.quarter === r.quarter && r.clock !== anchor.clock) {

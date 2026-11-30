@@ -103,6 +103,33 @@ export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; b
   return out.sort((a, b) => RANK[a.bucket] - RANK[b.bucket] || (a.bucket === "final" ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id));
 }
 
+/**
+ * The other games in your leagues, for the strip's Scores sheet (the user, 2026-11-29: "Scores expanded might want to show other
+ * games rather than just ours. Tho I do think the ticker should just show ours"): every game not already the strip's, on now, still
+ * to come today or finished in the last FRESH_MS, under the same rule for hidden scores (Started, never a score); with none of
+ * those (a midweek day), the next game day's. In the strip's order: on now, finals the latest first, then to come by kickoff.
+ */
+export function aroundGames<G extends StripGameIn>(o: Omit<StripOptions<G>, "yours" | "played" | "seen"> & { skip: Set<string> }): { g: G; bucket: StripBucket }[] {
+  const today = o.dayOf(new Date(o.now).toISOString());
+  const playable = (g: G) => !(g.called && g.called !== "suspended");
+  const seenIds = new Set<string>();
+  const games = o.games.filter((g) => !o.skip.has(g.id) && playable(g) && !seenIds.has(g.id) && (seenIds.add(g.id), true));
+  const out: { g: G; bucket: StripBucket }[] = [];
+  for (const g of games) {
+    if (begun(g, o.now)) {
+      if (!(o.now - ms(g.at) < FRESH_MS)) continue;
+      if (o.hidden(g)) out.push({ g, bucket: "started" });
+      else if (g.state === "post" || g.final) out.push({ g, bucket: "final" });
+      else out.push({ g, bucket: "live" });
+    } else if (g.at && o.dayOf(g.at) === today) out.push({ g, bucket: "today" });
+  }
+  if (!out.some((x) => x.bucket === "live" || x.bucket === "started" || x.bucket === "today")) {
+    const next = games.filter((g) => !begun(g, o.now) && g.at).sort((a, b) => ms(a.at) - ms(b.at))[0];
+    if (next) for (const g of games) if (!begun(g, o.now) && g.at && o.dayOf(g.at) === o.dayOf(next.at!)) out.push({ g, bucket: "next" });
+  }
+  return out.sort((a, b) => RANK[a.bucket] - RANK[b.bucket] || (a.bucket === "final" ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id));
+}
+
 /** Whether a team of yours has no game left in these (a bye week): the strip then reads the week after for its next. */
 export function needsLaterWeek(games: StripGameIn[], yours: Set<string>, now: number): boolean {
   return [...yours].some((key) => !games.some((g) => !begun(g, now) && g.sides.some((s) => `${g.league}|${s.id}` === key)));

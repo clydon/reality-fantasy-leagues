@@ -106,3 +106,15 @@ test("a game still on stays however often it was seen; its final goes once seen"
   assert.deepEqual(ids(run(games, { seen: () => true })), ["on:live"]);
   assert.deepEqual(ids(run(games, { seen: () => true, hidden: () => true })), []);
 });
+
+test("around the league (the Scores sheet): the other games on now, today and just finished, hidden the same way; else the next game day's", () => {
+  const S = jiti("../src/lib/sports/strip.ts");
+  const now = Date.parse("2026-11-29T20:00:00Z");
+  const g = (id, at, state = "pre", final = false) => ({ id, league: "football/nfl", at, state, final, sides: [{ id: `a${id}` }, { id: `b${id}` }] });
+  const games = [g("mine", "2026-11-29T18:00:00Z", "in"), g("live", "2026-11-29T18:05:00Z", "in"), g("final", "2026-11-29T15:00:00Z", "post", true), g("later", "2026-11-29T23:20:00Z"), g("tue", "2026-12-01T23:00:00Z"), g("old", "2026-11-26T18:00:00Z", "post", true)];
+  const dayOf = (at) => at.slice(0, 10);
+  const out = S.aroundGames({ games, skip: new Set(["mine"]), hidden: (x) => x.id === "live", now, dayOf });
+  assert.deepEqual(out.map((x) => `${x.g.id}:${x.bucket}`), ["live:started", "final:final", "later:today"], "on now (hidden: Started), the final, later today; not the strip's own, not last week's, not Tuesday's");
+  const quiet = S.aroundGames({ games: [g("tue", "2026-12-01T23:00:00Z"), g("tue2", "2026-12-01T20:00:00Z"), g("thu", "2026-12-03T23:00:00Z")], skip: new Set(), hidden: () => false, now, dayOf });
+  assert.deepEqual(quiet.map((x) => `${x.g.id}:${x.bucket}`), ["tue2:next", "tue:next"], "nothing today: the next game day's, by kickoff");
+});
