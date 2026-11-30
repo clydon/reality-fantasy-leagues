@@ -54,6 +54,9 @@ export interface StatDef {
   /** The official scorer's call (an earned run, a run batted in on an error): read from the plays as the rules say, but the
    *  scorer can judge it otherwise, so live it's provisional and the final's correction settles it. */
   judged?: true;
+  /** The plays carry only some of it live (the final box score's correction adds the rest: scripts/dev-test/stat-frequency.js's
+   *  live share), so a part of the game, decided from its plays, can't count it (docs/PLAN-make-a-game.md step 1). */
+  partial?: true;
   /** A derived or rate stat from someone's counts; null when it can't be said (an AVG with no at-bats). */
   of?: (s: Stats) => number | null;
   /** A rate's parts, as data (every rate has them, its `of` made from them: per): its weighted counts over its weighted counts, so
@@ -423,8 +426,9 @@ export abstract class Sport {
 
   /** The stats a spec can name, for the game spec's context pack (ctx.stats: [{ key, label: "home run" }], a place's with
    *  `place`: it scores only by place). */
-  specStats(): { key: string; label: string; place?: true }[] {
-    return this.stats.filter((s) => s.kind !== "rate").map((s) => ({ key: s.key, label: s.noun, ...(s.place ? { place: true as const } : {}) }));
+  specStats(): { key: string; label: string; place?: true; live?: false }[] {
+    // `live: false`: known only at the final, or only partly as it's played (a part of the game can't count it: schema.js partProblems).
+    return this.stats.filter((s) => s.kind !== "rate").map((s) => ({ key: s.key, label: s.noun, ...(s.place ? { place: true as const } : {}), ...(s.known === "final" || s.partial ? { live: false as const } : {}) }));
   }
 
   /** What a categories game reads of each stat (L4 part 1b: src/lib/game/sequence/categories.js), every one but a place's: which

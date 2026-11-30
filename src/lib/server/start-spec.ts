@@ -16,7 +16,8 @@ import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
 import { makeStages } from "./engine-lab";
 import { followLeagueProgress } from "./follows";
-import { fantasySeasonEnd, regularEnd } from "./air-times";
+import { fantasySeasonEnd, partOpens, regularEnd } from "./air-times";
+import type { PlayWindow } from "@/lib/sports/window";
 import { scopePool, scopeTeams } from "./sports/scope";
 import { asksToday, packFor } from "./game-words";
 import { refused } from "./game-writes";
@@ -203,6 +204,11 @@ export async function startFromSpec(
     const end = reg ? (stats ? reg.fantasy : reg.through) : stats ? await fantasySeasonEnd(pool, seasonId) : null;
     if (end !== null && end >= span.from) span.to = end;
   }
+  // A part of a game (docs/PLAN-make-a-game.md step 1), on the game on now (`late`) or one to come: never one already begun.
+  if (!staged && isObj(spec.part) && typeof span.from === "number") {
+    const opens = await partOpens(pool, seasonId, spec.part as unknown as PlayWindow);
+    if (opens.get(span.from) != null) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
+  }
   // How it runs (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): the sheet's choice, checked against this start.
   const pace = paceAsked(body.pace, opts, !!fromPhase);
   // Whose players it picks from (the user, 2026-11-21: sports/scope.ts): on one team's season, that team's; one game of it, the two
@@ -290,7 +296,8 @@ export async function startFromSpec(
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);
         settled = StateLogic.startEpisode(s);
       }
-      if (late) {
+      // A part of the game locks when the part begins (air-times.ts stampPartLocks), never left open past its start.
+      if (late && !isObj(spec.part)) {
         // Include it: the episode on now stays open past its start, until its results are in (state-logic.js closedForPlay).
         StateLogic.ensureEpisodeNumber(s, opts.from, false);
         const ep = s.episodes.find((e) => e.number === opts.from);

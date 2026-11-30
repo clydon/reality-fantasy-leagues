@@ -2510,6 +2510,47 @@ function sizesOf(s) {
  * already bigger keeps its size); without it a league's own has no size limits. The GPT never passes opts.league. Without
  * ctx only the shape is checked.
  */
+/**
+ * A part of a game (docs/PLAN-make-a-game.md step 1; src/lib/sports/window.ts): the plays a one-game game counts, from a boundary
+ * to a boundary. Of one game (a span of one episode); its boundaries well made; and, in a sport, only what its plays carry as
+ * they're played (ctx.stats' `live: false`: known only at the final, or only partly live), since a part is decided from its plays
+ * the moment it's over.
+ */
+function partProblems(s, ctx, add) {
+  const p = s.part;
+  if (!isObj(p)) return add('part', 'A part of a game says where it starts and ends');
+  const half = (h) => h === undefined || h === 'top' || h === 'bottom';
+  const f = p.from;
+  if (!isObj(f)) add('part.from', 'A part starts somewhere: the start, a period, the next drive or a moment');
+  else if (f.kind === 'period') {
+    if (!isInt(f.period, 1)) add('part.from.period', 'A part starting at a period names it: 1 or later');
+    if (!half(f.half)) add('part.from.half', "A half inning is the top or the bottom");
+  } else if (f.kind === 'next-unit') {
+    if (typeof f.after !== 'string' || !f.after) add('part.from.after', 'The next drive is the next after a play: its id');
+    if (f.team !== undefined && (typeof f.team !== 'string' || !f.team)) add('part.from.team', "A team's next drive names the team");
+  } else if (f.kind === 'moment') {
+    if (!Number.isFinite(f.at)) add('part.from.at', 'A part starting at a moment names it (ms)');
+  } else if (f.kind !== 'start') add('part.from.kind', 'A part starts at the start, a period, the next drive or a moment');
+  const t = p.to;
+  if (!isObj(t)) add('part.to', "A part ends at the game's end or a period's");
+  else if (t.kind === 'period') {
+    if (!isInt(t.period, 1)) add('part.to.period', 'A part ending at a period names it: 1 or later');
+    if (!half(t.half)) add('part.to.half', 'A half inning is the top or the bottom');
+    if (isObj(f) && f.kind === 'period' && isInt(f.period, 1) && isInt(t.period, 1) && t.period < f.period) add('part.to.period', "A part can't end before it starts");
+  } else if (t.kind !== 'end') add('part.to.kind', "A part ends at the game's end or a period's");
+  const from = isObj(s.span) ? s.span.from : undefined;
+  const to = isObj(s.span) ? s.span.to : undefined;
+  if (!(isInt(from, 1) && to === from)) add('part', 'A part of a game is of one game: its span is one episode');
+  // Only what the plays carry live.
+  const notLive = new Map((Array.isArray(ctx && ctx.stats) ? ctx.stats : []).filter((x) => isObj(x) && x.live === false).map((x) => [x.key, x.label || x.key]));
+  if (!notLive.size) return;
+  const used = new Set();
+  if (isObj(s.score) && isObj(s.score.points)) Object.keys(s.score.points).forEach((k) => used.add(k));
+  for (const q of Array.isArray(s.ask) ? s.ask : []) if (isObj(q) && isObj(q.settle) && typeof q.settle.stat === 'string') used.add(q.settle.stat);
+  const bad = [...used].filter((k) => notLive.has(k));
+  if (bad.length) add('part', `A part of a game counts only what's tracked as it's played, and ${bad.map((k) => `a ${notLive.get(k)}`).join(', ')} ${bad.length === 1 ? "isn't" : "aren't"} always (settled at the final)`);
+}
+
 function specProblems(spec, ctx, opts) {
   const out = [];
   const add = (at, problem) => out.push({ at, problem });
@@ -2525,6 +2566,8 @@ function specProblems(spec, ctx, opts) {
   }
   if (spec.overall !== undefined) add('overall', "The overall is a game in stages': how its stages' tables add up");
 
+  // part (docs/PLAN-make-a-game.md step 1)
+  if (spec.part !== undefined) partProblems(s, ctx, add);
   // span
   if (!isObj(s.span)) add('span', 'The span says which episodes it plays');
   else {
@@ -3052,7 +3095,7 @@ const isInstant = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2
 
 // Every key a spec can have, so a misspelled one ("scoring", "sideBets") is reported, not quietly played as the default.
 const KEYS = {
-  top: ['spec', 'preset', 'span', 'pool', 'get', 'count', 'score', 'rank', 'ask', 'closes', 'extras', 'stages', 'overall', 'card'],
+  top: ['spec', 'preset', 'span', 'pool', 'get', 'count', 'score', 'rank', 'ask', 'closes', 'extras', 'stages', 'overall', 'card', 'part'],
   // C7: a new card each week.
   card: ['from', 'each', 'of', 'fallback', 'closes', 'hostAnswers'],
   // A12 part 1: a stage of a game in stages, and its overall.

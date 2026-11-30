@@ -7,8 +7,9 @@
 // stats are worked out at the read (Sport.full), so a sport's reader fixed later scores a kept final the new way. Pure: the
 // server, the phone (points.ts) and the tests share it.
 import { gameFacts } from "./spec";
-import { TeamSport, headerTeams, type Bout, type BoutAnswer, type BoutResult, type BoutSport, type BoutState, type EspnSummary, type FieldAnswer, type FieldEvent, type FieldSport, type FieldState, type GameState, type Sport, type Standing, type Stats } from "./sport";
+import { TeamSport, headerTeams, type Bout, type Play, type BoutAnswer, type BoutResult, type BoutSport, type BoutState, type EspnSummary, type FieldAnswer, type FieldEvent, type FieldSport, type FieldState, type GameState, type Sport, type Standing, type Stats } from "./sport";
 import type { SportsGameFacts } from "@/lib/game/game-spec";
+import { windowDone, windowLines, windowOpenedAt, windowScore, type PlayWindow } from "./window";
 
 /** Each person's team (ESPN's id, or a car's team as ESPN names it) and position (the sport's key, or ESPN's abbreviation: a
  *  soccer sub's is "SUB"; a card's, the class of their first bout: MMA's weight class, tennis's draw). */
@@ -29,6 +30,44 @@ export interface StoredGame {
    *  defense) under its id. */
   lines: Record<string, Stats>;
   people: StoredPeople;
+  /** Its plays as a part of the game reads them (sports/window.ts: docs/PLAN-make-a-game.md step 1), compact: kept apart from the
+   *  final (sports_plays), only for a game a part reads; left out when the summary had none. */
+  plays?: StoredPlay[];
+}
+
+/**
+ * A play as it's kept for a part of the game: what a window tests (its period and half, its unit and team, its time) and counts
+ * (its deltas), and the score after it (a part's own score: who won the half). Only the plays a window needs: one that adds to
+ * someone's line or changes the score, and the first of each unit and of each period's half, so a boundary is always a kept play.
+ * About 20 KB a football game, 60 to 70 KB a baseball one (every pitch adds to a pitcher's count).
+ */
+export interface StoredPlay {
+  id: string;
+  at: string | null;
+  period: number;
+  half: "top" | "bottom" | null;
+  unit: string | null;
+  team: string | null;
+  /** Each team's score after it: only where it moved, or a unit's first play. */
+  score?: Record<string, number>;
+  /** Left out when it adds nothing. */
+  deltas?: Record<string, Stats>;
+}
+
+/** The plays a part of the game needs (StoredPlay), in order; never the final's correction (it's no play inside any part). */
+export function keptPlays(plays: Play[]): StoredPlay[] {
+  const out: StoredPlay[] = [];
+  let prev: Play | null = null;
+  for (const p of plays) {
+    if (p.final) continue;
+    const adds = Object.keys(p.deltas ?? {}).length > 0;
+    const scored = !!prev && Object.entries(p.score ?? {}).some(([t, n]) => prev!.score?.[t] !== n);
+    const begins = !prev || p.unit !== prev.unit || p.period !== prev.period || p.half !== prev.half;
+    // The score only where it moves or a unit begins (a part reads its score from the last play that has one).
+    if (adds || scored || begins) out.push({ id: p.id, at: p.at, period: p.period, half: p.half, unit: p.unit, team: p.team, ...(scored || begins ? { score: p.score ?? {} } : {}), ...(adds ? { deltas: p.deltas } : {}) });
+    prev = p;
+  }
+  return out;
 }
 
 /** A field's final as it's kept (golf's tournament, a race weekend): everyone's counts with their places in them, the field and
@@ -71,11 +110,13 @@ export type StoredFinal = StoredGame | StoredField | StoredCard;
  *  null with neither). */
 export type StoredShape = Pick<StoredField, "kind" | "event" | "standings"> | Pick<StoredCard, "kind" | "card" | "byBout" | "results"> | { kind: "team"; shootout?: Record<string, number>; periods?: Record<string, number>[] };
 
-/** A team game's summary as it's kept: its counts at the end of its timeline, its people, its score; null without a box score. */
-export function storedGame(sport: TeamSport, summary: EspnSummary): StoredGame | null {
+/** A team game's summary as it's kept: its counts at the end of its timeline, its people, its score; null without a box score.
+ *  `plays`: its kept plays too (a part of the game's: live-lines.ts, in memory; never the sports cache's few-KB rows). */
+export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: boolean } = {}): StoredGame | null {
   const box = sport.readBox(summary);
   if (!box) return null;
-  const state = sport.stateAt(summary);
+  const timeline = sport.timeline(summary);
+  const state = sport.reduce(timeline, undefined, headerTeams(summary).map((t) => t.id));
   const people = Object.fromEntries(Object.values(box.people).map((p) => [p.id, { team: p.team || null, position: p.position }]));
   // The timeline's last score: a final's is the box score's own (its correction carries it).
   // Level at the end, a shootout's goals as ESPN's header has them (soccer's box: its teams' SOGOAL), over the kicks the plays
@@ -86,7 +127,20 @@ export function storedGame(sport: TeamSport, summary: EspnSummary): StoredGame |
   const sides = level ? plain.map((s) => ({ ...s, shootout: so.get(s.id) as number })) : plain;
   // L4 part 2: each period's end (squares' pays), as far as the plays say.
   const periods = sport.periodScores(summary);
-  return { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people };
+  const plays = o.plays ? keptPlays(timeline) : [];
+  return { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people, ...(plays.length ? { plays } : {}) };
+}
+
+/**
+ * A team game as a part of it scores it (docs/PLAN-make-a-game.md step 1): its lines and its score the part's own, decided once a
+ * play past the part's end is in (or the game's over), and when the part began (picks closed then). Null without its plays (a
+ * final kept before parts, or a game no part read when it ended): it can't be scored as a part.
+ */
+export function partGame(g: StoredGame, part: PlayWindow): { game: StoredGame; decided: boolean; opensAt: number | null } | null {
+  if (!g.plays?.length) return null;
+  const score = windowScore(g.plays, part, g.sides.map((x) => x.id));
+  const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays };
+  return { game, decided: windowDone(g.plays, part, g.final), opensAt: windowOpenedAt(g.plays, part) };
 }
 
 /** A field's answer (the pollers' calls, asked once: live-event.ts) as it's kept: its counts and standings at the end of its
@@ -162,6 +216,7 @@ export function renamed<G extends StoredFinal>(g: G, idOf: (id: string) => strin
     return out;
   };
   const out = { ...g, lines: keys(g.lines), people: keys(g.people) };
+  if (!out.kind && out.plays) out.plays = out.plays.map((p) => (p.deltas ? { ...p, deltas: keys(p.deltas) } : p));
   if (out.kind === "field") {
     out.event = { ...out.event, field: out.event.field.map(idOf) };
     out.standings = out.standings.map((s) => ({ ...s, id: idOf(s.id) }));

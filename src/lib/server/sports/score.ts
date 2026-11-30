@@ -6,7 +6,7 @@ import type { BracketField } from "@/lib/game/sequence/bracket";
 import type { SportsGameFacts } from "@/lib/game/game-spec";
 import type { LeagueState } from "@/lib/game/types";
 import type { CategoryDefs } from "@/lib/game/sequence/categories";
-import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
+import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayWindow, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
 import { keyOf, liveLines, type LiveRow } from "./live-lines";
@@ -103,12 +103,17 @@ interface SeasonRows {
   slated: { stage: string }[];
 }
 
-async function seasonRows(seasonId: string): Promise<SeasonRows> {
+/** The part of the game a league's game is played on (docs/PLAN-make-a-game.md step 1), or null for the whole of it. */
+export const partOf = (state: LeagueState): PlayWindow | null => ((StateLogic.gameOf(state) as { part?: PlayWindow } | null)?.part ?? null);
+
+/** A season's rows; `plays`, each final game's kept plays too (a part of the game's: only a league with one reads them). */
+async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promise<SeasonRows> {
   const [{ rows }, { rows: cast }, { rows: slated }] = await Promise.all([
     pool.query(
       `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.teams, f.lines, f.people, f.shape, f.called,
-              (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at
+              (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at, ${o.plays ? "sp.plays" : "NULL::jsonb AS plays"}
          FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+         ${o.plays ? "LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id" : ""}
         WHERE e.season_id = $1 ORDER BY e.episode`,
       [seasonId]
     ),
@@ -125,7 +130,7 @@ async function seasonRows(seasonId: string): Promise<SeasonRows> {
 export async function leagueGames(state: LeagueState, o: { mark?: number | null; now?: Date } = {}): Promise<LeagueGames | undefined> {
   const seasonId = await seasonIdOf(state);
   if (!seasonId) return undefined;
-  return gamesFrom(state, await seasonRows(seasonId), o);
+  return gamesFrom(state, await seasonRows(seasonId, { plays: !!partOf(state) }), o);
 }
 
 /**
@@ -136,6 +141,9 @@ export async function leagueGames(state: LeagueState, o: { mark?: number | null;
 function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame> } = {}): LeagueGames | undefined {
   const { rows, cast, slated } = data;
   if (!rows.length) return undefined;
+  // Docs/PLAN-make-a-game.md step 1: a game on part of a game scores its one game's part (its plays inside it), decided the moment
+  // a play past the part's end is in, live as at the final. Never a slate's (a part is of one game).
+  const part = slated.length ? null : partOf(state);
   const now = (o.now ?? new Date()).getTime();
   const mark = o.mark ?? null;
   const who = peopleOf(state, cast);
@@ -230,7 +238,26 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       const group = c ? groupOf(sport, c.role, p.position) : null;
       if (c && group && !out.groups[c.id]) out.groups[c.id] = group;
     }
-    const g = live ? renamed(live, idOf) : renamed(storedOf(sport, r.lines as Record<string, Stats>, people, known, r.shape as StoredShape | null), idOf);
+    const whole = live ? renamed(live, idOf) : renamed(withPlays(storedOf(sport, r.lines as Record<string, Stats>, people, known, r.shape as StoredShape | null), r.plays), idOf);
+    let g: StoredFinal = whole;
+    if (part && !whole.kind) {
+      // Its part's lines and score; without its plays it can't be scored as a part (still being played for the server).
+      const pg = partGame(whole, part);
+      if (!pg) {
+        out.live.delete(n);
+        setGame(n, event, { status: "in", sides: known, lines: {}, teams: {} });
+        continue;
+      }
+      g = pg.game;
+      // Decided mid-game: final for the grader and the stamp (its results are in), never early.
+      if (live && pg.decided) {
+        out.live.delete(n);
+        setGame(n, event, storedFacts(sport, g, "final"));
+      } else if (!live && !pg.decided) {
+        setGame(n, event, { status: "in", sides: known, lines: {}, teams: {} });
+        continue;
+      }
+    }
     if (!live) setGame(n, event, storedFacts(sport, g, "final"));
     // A team game's derived stats worked out (total bases); a field's and a card's lines as the phone scores them (statePoints).
     const full = (lines: Record<string, Stats>) => (sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines);
@@ -318,6 +345,11 @@ export async function drawNow(state: LeagueState, episode: number, cls: string, 
   const f = storedFacts(sport, renamed(g, (athlete) => who.get(`${r.provider}:${athlete}`)?.id ?? `${r.provider}:${athlete}`), g.final ? "final" : "in");
   const out = field(f);
   return out && out.first !== null ? out : null;
+}
+
+/** A kept team game with its plays (sports_plays: a part of the game's), when the row read them. */
+function withPlays(g: StoredFinal, plays: unknown): StoredFinal {
+  return !g.kind && Array.isArray(plays) && plays.length ? { ...g, plays: plays as StoredGame["plays"] } : g;
 }
 
 /** A row's kept final as its sport keeps it: a team game's with its sides, a field's or a card's with its shape (one kept as none
@@ -412,20 +444,26 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
           FROM season_events e JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
          WHERE e.season_id = $1 AND f.state = 'post' AND NOT f.final),
        (SELECT string_agg(c.name || ':' || coalesce(c.role, '') || ':' || coalesce(c.provider_ids::text, ''), ',' ORDER BY c.name)
-          FROM season_cast c WHERE c.season_id = $1))) AS key`,
-    [seasonId]
+          FROM season_cast c WHERE c.season_id = $1),
+       (SELECT string_agg(p.event_id || ':' || p.kept_at::text, ',' ORDER BY p.event_id)
+          FROM season_events e JOIN sports_plays p ON p.provider = e.provider AND p.league = e.league AND p.event_id = e.event_id
+         WHERE e.season_id = $1 AND $2))) AS key`,
+    [seasonId, !!partOf(state)]
   );
   const cast = (state.castaways ?? []).map((c) => `${c.id}:${c.name}`).join(",");
-  const key = `${seasonId}|${rows[0]?.key}|${cast}`;
-  const id = `${seasonId}|${cast}`;
+  const partKey = partOf(state) ? `|part:${JSON.stringify(partOf(state))}` : "";
+  const key = `${seasonId}|${rows[0]?.key}|${cast}${partKey}`;
+  const id = `${seasonId}|${cast}${partKey}`;
   // The season's rows, read again only when its fingerprint moves (the cast's part of the key is the league's, not the rows').
   const rowsKey = String(rows[0]?.key);
+  const withPlaysToo = !!partOf(state);
+  const dataKey = withPlaysToo ? `${seasonId}|plays` : seasonId;
   const dataOf = async () => {
-    let d = seasonData.get(seasonId);
+    let d = seasonData.get(dataKey);
     if (!d || d.key !== rowsKey) {
-      d = { key: rowsKey, data: await seasonRows(seasonId) };
-      seasonData.delete(seasonId);
-      seasonData.set(seasonId, d);
+      d = { key: rowsKey, data: await seasonRows(seasonId, { plays: withPlaysToo }) };
+      seasonData.delete(dataKey);
+      seasonData.set(dataKey, d);
       if (seasonData.size > MAX_SEASONS) seasonData.delete(seasonData.keys().next().value!);
     }
     return d.data;

@@ -707,6 +707,12 @@ export function espn(base?: string): SportsProvider {
       const raw = await get<EspnSummary>(`${site}/apis/site/v2/sports/${path(league)}/summary?event=${encodeURIComponent(event)}`);
       return raw ? storedGame(sport, raw) : null;
     },
+    async plays(league, event) {
+      const sport = sportOf(league);
+      if (!(sport instanceof TeamSport)) return null;
+      const raw = await get<EspnSummary>(`${site}/apis/site/v2/sports/${path(league)}/summary?event=${encodeURIComponent(event)}`);
+      return raw ? (storedGame(sport, raw, { plays: true })?.plays ?? []) : null;
+    },
     async seasonStats(league, athlete, season) {
       return readSeasonStats(await get(`${web}/apis/common/v3/sports/${path(league)}/athletes/${encodeURIComponent(athlete)}/stats?season=${season}`), season);
     },

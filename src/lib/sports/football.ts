@@ -145,6 +145,10 @@ export const FOOTBALL_STATS: StatDef[] = [
   allowed("PA28_34", 28, 34),
   allowed("PA35", 35, null),
 ];
+// Live, the plays catch only some of these (measured on Week 13 of 2026: fumbles 92%, fumbles lost and a team's recoveries 89%, a
+// defense's touchdowns 60 to 71%; the final box score's correction adds the rest), so a part of the game can't count them
+// (BACKLOG 302: until the reader catches them as they happen).
+for (const s of FOOTBALL_STATS) if (["FUM", "FUML", "DTD", "DSTTD", "DSTFR"].includes(s.key)) s.partial = true;
 
 const GROUPS: PositionGroup[] = [
   { key: "offense", label: "Offense", stats: [PASSING, RUSHING, RECEIVING, TWO_POINT, FUMBLES, RETURNS] },

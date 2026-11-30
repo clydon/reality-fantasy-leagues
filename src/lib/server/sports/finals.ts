@@ -57,6 +57,38 @@ export interface EventRef {
  * lines_at, so every league's table follows (score.ts's stamp reads lines_at). The provider not answering stops the run with what
  * it saved (said in `errors`). `providers` and `now` are for checks.
  */
+/**
+ * Whether a part of the game reads this game (docs/PLAN-make-a-game.md step 1): a league whose game has a `part`, on a season that
+ * links it. Only then are its plays kept (sports_plays: 20 to 70 KB a game, never read by a league without a part).
+ */
+async function partReads(db: Queryable, provider: string, league: string, event: string): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM season_events e
+       JOIN show_seasons ss ON ss.id = e.season_id
+       JOIN shows sh ON sh.id = ss.show_id
+       JOIN leagues l ON l.state->'settings'->>'showId' = sh.slug AND l.state->'settings'->>'wikiSeason' = ss.season_number::text
+      WHERE e.provider = $1 AND e.league = $2 AND e.event_id = $3 AND l.state->'settings'->'game' ? 'part'
+      LIMIT 1`,
+    [provider, league, event]
+  );
+  return rows.length > 0;
+}
+
+/** A final game's plays kept for a part of the game, when one reads it (partReads); quietly nothing when the provider has none. */
+async function keepPlays(db: Queryable, p: SportsProvider, league: string, event: string): Promise<void> {
+  if (!p.plays || !(await partReads(db, p.id, league, event))) return;
+  const plays = await p.plays(league, event).catch((e) => {
+    console.error("[sports] finals, plays:", league, event, e);
+    return null;
+  });
+  if (!plays?.length) return;
+  await db.query(
+    `INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ($1, $2, $3, $4::jsonb)
+     ON CONFLICT (provider, league, event_id) DO UPDATE SET plays = EXCLUDED.plays, kept_at = now()`,
+    [p.id, league, event, JSON.stringify(plays)]
+  );
+}
+
 export async function saveFinals(opts: { providers?: SportsProvider[]; only?: EventRef[]; seasons?: string[]; now?: Date; db?: Queryable } = {}): Promise<{ saved: number; corrected: number; errors: string[] }> {
   const db = opts.db ?? pool;
   const now = (opts.now ?? new Date()).getTime();
@@ -117,6 +149,7 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
       [r.provider, r.league, r.event_id, JSON.stringify(kept?.lines ?? {}), JSON.stringify(kept?.people ?? {}), shape ? JSON.stringify(shape) : null, now, flag]
     );
     saved += rowCount ?? 0;
+    if (rowCount && kept && !kept.kind) await keepPlays(db, p, r.league, r.event_id);
   }
   if (only || asked >= MAX_A_RUN) return { saved, corrected, errors };
 
@@ -170,6 +203,7 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
       [r.provider, r.league, r.event_id, JSON.stringify(kept.lines ?? {}), JSON.stringify(kept.people ?? {}), shape ? JSON.stringify(shape) : null, now]
     );
     corrected += rowCount ?? 0;
+    if (rowCount && !kept.kind) await keepPlays(db, p, r.league, r.event_id);
   }
   return { saved, corrected, errors };
 }

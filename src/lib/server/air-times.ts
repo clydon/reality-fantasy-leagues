@@ -4,7 +4,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Air from "@/lib/game/air-schedule.js";
 import * as Spec from "@/lib/game/game-spec";
 import { byesOf, gameLocksOf, locksOf, type Closes } from "@/lib/sports/locks";
-import { paceBy, paceFloor, playoffsEndBefore } from "@/lib/sports";
+import { paceBy, paceFloor, playoffsEndBefore, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
+import { liveLines, type LiveRow } from "./sports/live-lines";
 import { playoffsOver, teamInPlayoffs, type PlayoffGame } from "@/lib/sports/playoffs";
 import { stampCardChoices } from "./card-choices";
 import { stampVoteRecords } from "./vote-records";
@@ -83,6 +84,7 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
  */
 async function stampSportLocks(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
   state.episodes.forEach((ep) => {
+    delete (ep as { partLock?: string | null }).partLock;
     delete ep.locksAt;
     delete ep.gameStarts;
     delete ep.holdingGames;
@@ -95,6 +97,9 @@ async function stampSportLocks(db: Pool | PoolClient, state: LeagueState, season
   if (StateLogic.AnswerLogic.questions(state).length) await stampPlaying(db, state, seasonId);
   // Step 2.6: a team sport's game at its own pace, the last episode its seats have watched by now at the latest.
   await stampPaceFloor(db, state, seasonId);
+  // Docs/PLAN-make-a-game.md step 1: a game on part of a game locks when the part begins.
+  const part = (Spec.gameOf(state.settings) as { part?: PlayWindow }).part;
+  if (part) return stampPartLocks(db, state, seasonId, part);
   const closes = Spec.gameOf(state.settings).closes;
   if (closes === "game") return stampGameLocks(db, state, seasonId);
   if (closes !== "daily" && closes !== "weekly") return;
@@ -103,6 +108,46 @@ async function stampSportLocks(db: Pool | PoolClient, state: LeagueState, season
     const at = locks.get(ep.number);
     if (at) ep.locksAt = at;
   }
+}
+
+/**
+ * A game on part of a game (docs/PLAN-make-a-game.md step 1): its episode's picks close when the part begins, its first play, read
+ * from the game's plays as they come (live-lines.ts, the live feed every read and write shares) or as they were kept at the final
+ * (sports_plays); `partLock` null while it hasn't begun (open, the game's own start long past), its time once it has. Writes see it
+ * too, so a pick made after the part began is refused (closedForPlay).
+ */
+async function stampPartLocks(db: Pool | PoolClient, state: LeagueState, seasonId: string, part: PlayWindow): Promise<void> {
+  const opens = await partOpens(db, seasonId, part);
+  for (const [n, at] of opens) {
+    const ep = state.episodes.find((e) => e.number === n) as ({ partLock?: string | null } & object) | undefined;
+    if (ep) ep.partLock = at === null ? null : new Date(at).toISOString();
+  }
+}
+
+/**
+ * When a part of the game began, each of a season's episodes' (ms), or null while it hasn't: from the game's plays as they come
+ * (live-lines.ts) or as they were kept at the final (sports_plays); a game over with no plays kept, its start (never open for good).
+ * The lock (stampPartLocks) and a start (start-spec.ts: a part already begun can't be started) read the same.
+ */
+export async function partOpens(db: Pool | PoolClient, seasonId: string, part: PlayWindow): Promise<Map<number, number | null>> {
+  const out = new Map<number, number | null>();
+  const { rows } = await db.query(
+    `SELECT e.episode, e.provider, e.league, e.event_id, e.starts_at, f.state, f.final, f.lines, sp.plays
+       FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+       LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id
+      WHERE e.season_id = $1`,
+    [seasonId]
+  );
+  const live = rows.some((r) => !r.plays) ? await liveLines(rows as LiveRow[]).catch(() => null) : null;
+  for (const r of rows) {
+    const plays = (r.plays ?? live?.games.get(`${r.provider}|${r.league}|${r.event_id}`)?.plays ?? null) as WindowPlay[] | null;
+    const at = plays ? windowOpenedAt(plays, part) : null;
+    // Over with no plays to read (none kept): closed from its start, never open for good.
+    const over = !plays && r.final && r.lines;
+    out.set(Number(r.episode), at !== null ? at : over && r.starts_at ? (r.starts_at as Date).getTime() : null);
+  }
+  return out;
 }
 
 /**

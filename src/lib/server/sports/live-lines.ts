@@ -109,7 +109,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
     if (!hit || hit.at !== a.at) {
       let game: StoredGame | null = null;
       try {
-        game = storedGame(w.sport, JSON.parse(a.body) as EspnSummary);
+        game = storedGame(w.sport, JSON.parse(a.body) as EspnSummary, { plays: true });
       } catch (e) {
         console.error("[sports] live lines:", w.key, e);
       }

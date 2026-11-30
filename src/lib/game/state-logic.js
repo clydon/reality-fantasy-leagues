@@ -258,6 +258,12 @@ function hasAired(ep, now){ return !!(ep && ep.airsAt) && (now || Date.now()) >=
 // its first game played, not at the postponed game's start (its air time, the earliest of its games' starts, called off or not).
 function lockAt(ep){
   if(!ep) return null;
+  // A part of the game (docs/PLAN-make-a-game.md step 1): its picks close when the part begins, its first play (the server's:
+  // air-times.ts stampPartLocks, live or from the kept plays), never at the game's start; open while it hasn't begun (null).
+  if(ep.partLock !== undefined){
+    const p = Date.parse(ep.partLock || '');
+    return Number.isFinite(p) ? p : null;
+  }
   const t = Date.parse(ep.locksAt || ep.airsAt || '');
   return Number.isFinite(t) ? t : null;
 }

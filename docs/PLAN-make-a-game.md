@@ -1,0 +1,59 @@
+# Make a game: the build
+
+**Status (2026-11-29):** step 1 built (engine, tested on recorded games); step 2 next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
+
+## What's decided (from the journey)
+
+- One **Make a game** sheet, three doors: a game's sheet, the live view's game button, the Games tab's On now.
+- **A menu of squares**, each drawn as the answer you'll give, chips For now / Calls / Over/under / Players / Score; For now
+  fitted to the moment, led by one Again square. What can change sits in a slot with a ▾; one line says the squares are starting
+  points.
+- **A setup of controls**, not a sentence: what counts (the four most likely, then All stats, most likely first from real
+  counts), how many (1 by default), when (the game's timeline: only parts still to start; the rest of the game from the next drive
+  or half inning, basketball and hockey 2 minutes after Start). The sentence is one summary line.
+- **A game made mid-game counts only live stats** (the plays carry 95% or more of it before the final box score; stat-frequency.js
+  measures it), and a game on part of a game is **decided the moment that part ends**.
+- **Calls** go into the chat as cards; a night's calls add up.
+
+## The order (each step tested and walked before the next; pushed when green, never on a Wednesday)
+
+**1. Part of a game (engine: BACKLOG 298, the window).** A one-game sports game gets a `window`: the plays it counts, from a
+boundary to a boundary. Boundaries a play can be tested against: a period's start or end (football's quarters, basketball's
+quarters, hockey's periods, baseball's innings and their halves), the first play of a team's next unit after a play (football's
+next drive, baseball's next half inning), or a time (basketball's and hockey's "2 minutes after Start"). A window's stats are its
+plays' deltas added up (`Sport.reduce` over the plays inside it), live as they come and the same at the final (the final box
+score's correction isn't a play inside any window: a window is decided from what happened in it). Picks close at the window's
+start (live: the first play past the boundary; behind live: at the person's own moment). The game is decided once a play past
+the window's end is in, not at the final. Only live stats can be counted in a window (the per-sport list from StatDef `known`
+and the measured live share).
+- Tests: a window over a recorded game's plays (each sport), a lock at the boundary, decided at the window's end, a final-only
+  stat refused.
+
+**Step 1 as built (2026-11-29).** `src/lib/sports/window.ts` (a part's plays, lines, score, when it began, whether it's over);
+`final.ts` `keptPlays` (the compact plays: about 30 KB a football game, 50 hockey, 70 basketball and baseball) and `partGame`; the
+plays kept in `sports_plays` (migration 0464) by the finals job only for a game a part game reads, read with the live feed in
+memory, never in the sports cache; the spec's `part` (schema.js `partProblems`: one game, its boundaries, only live stats:
+`specStats`' `live: false`); the stamp scoring a part game's episode from its part, decided once a play past it is in
+(`score.ts gamesFrom`); the lock (`air-times.ts stampPartLocks` / `partOpens`, `state-logic.js lockAt`'s `partLock`), on writes and
+reads; a start on a game on now allowed while its part hasn't begun, refused once it has (`start-spec.ts`). Tests:
+tests/sports-window.test.js (each sport's real game). Not yet run end to end through a started game: step 4's walk does that.
+
+**2. What counts, chosen (298).** The scorer pool counts any count stat (its `points`), a player's over/under (an `overUnder`
+answer settled by one person's stat in the window, the line from half their season average for a half), a team's or the game's
+stat over/under, who has the most.
+
+**3. Play kinds as stats (BACKLOG 301).** Penalties, timeouts, challenges, dunks, fights, errors, wild pitches: counts on the play
+(a team's, or a player's when it names one), so steps 1 and 2 count them like any stat. And 302's reader gaps.
+
+**4. The sheet (BACKLOG 299).** The doors, the menu, the setups, the slots, All stats (a stored frequency table per league, from
+the finals), your pick, the push's words, Again. Walk round 4's scenarios again.
+
+**5. Calls in the chat (BACKLOG 179, A15).** The next drive, the next score, this half inning, as chat cards; a night's tally.
+
+## Noticed, not done
+
+- A part game's results come live only through the season's games read (season-games.ts `liveFor`: a viewer shown everything);
+  the league state route reads without live, so a part decided mid-game shows there at the final. Step 4 decides what its
+  page reads.
+- A part's lock closes when its first play reaches the feed, 20 to 60 s after it happens (ESPN's lag).

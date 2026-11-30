@@ -5,7 +5,7 @@
 // columns are the provider's own labels (a hitter's `H-AB AB R H RBI`, an AFL player's `D G B T`), so each sport's relevant
 // stats come for free. Every call goes through the cache (cache.ts), so a season costs a handful of calls.
 
-import type { StoredFinal } from "@/lib/sports/final";
+import type { StoredFinal, StoredPlay } from "@/lib/sports/final";
 import type { LeagueCalendar } from "@/lib/sports/slate";
 import type { Standings } from "@/lib/sports/standings";
 
@@ -237,6 +237,12 @@ export interface SportsProvider {
    * Null when it has none, or its league isn't a sport the app reads.
    */
   game(league: string, event: string, o?: { fresh?: boolean }): Promise<StoredFinal | null>;
+  /**
+   * A team game's plays as a part of the game reads them (final.ts keptPlays: docs/PLAN-make-a-game.md step 1), read once it's
+   * final for a game a part reads (finals.ts), never cached (20 to 70 KB). Null without a box score; a provider without plays
+   * leaves it out.
+   */
+  plays?(league: string, event: string): Promise<StoredPlay[] | null>;
   /**
    * A player's lines for a season's regular season (its year), or null when the provider has none. Never its postseason: that
    * holds the very games a show of the playoffs is showing.
