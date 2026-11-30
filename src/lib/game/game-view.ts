@@ -332,6 +332,9 @@ export interface GameView extends GameRefIn {
    *  slot by slot), or null without slots. */
   slotPlan: LineupMove["lineupSlots"];
   pick: PickMove | null;
+  /** The number that leads this game's pick or lineup (docs/PLAN-player-stats.md: src/lib/stats/lead.ts, from its spec and its
+   *  rulebook's moments), filled in by the server (season-games.ts); absent where nothing informs it or nobody's picking. */
+  lead?: import("@/lib/stats/table").TableCol | null;
   call: CallMove | null;
   /** Weekly Bingo's card to hand (step 12 part 3). */
   bingo: BingoMove | null;

@@ -14,6 +14,7 @@ import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { Face, IconBox } from "./parts";
+import { ShowPick } from "../stats/show-pick";
 import { useOpenReveal } from "./reveal";
 import { askAfterSave } from "./remind";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
@@ -257,6 +258,8 @@ function MovesBody({
           g={g}
           chosen={picks[g.leagueId] ?? []}
           pieces={{ second: seconds[g.leagueId] ?? null, onSecond: (id) => setSeconds((x) => ({ ...x, [g.leagueId]: id })) }}
+          seasonId={seasonId}
+          couchId={show.couch?.id ?? null}
           onPick={(id) =>
             setPicks((x) => {
               const now = x[g.leagueId] ?? [], each = g.pick?.each ?? 1;
@@ -742,7 +745,7 @@ function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
   );
 }
 
-function PoolPanel({ g, chosen, onPick, pieces }: { g: GameView; chosen: string[]; onPick: (id: string) => void; pieces?: { second: string | null; onSecond: (id: string | null) => void } | null }) {
+function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId }: { g: GameView; chosen: string[]; onPick: (id: string) => void; pieces?: { second: string | null; onSecond: (id: string | null) => void } | null; seasonId: string; couchId: string | null }) {
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
@@ -802,6 +805,19 @@ function PoolPanel({ g, chosen, onPick, pieces }: { g: GameView; chosen: string[
           </>
         )}
       </p>
+      {/* docs/PLAN-player-stats.md: the plates in the order of the number that leads, Pick · Stats (ShowPick); as before when nothing does. */}
+      <ShowPick
+        seasonId={seasonId}
+        couchId={couchId}
+        lead={g.lead}
+        chosen={two && pieces!.second ? [...chosen, pieces!.second] : chosen}
+        onTap={tap}
+        pickName={`${g.name} · Ep ${p.episode}`}
+        choices={choices.map((c) => {
+          const no = blocked.get(c.id);
+          return { id: c.id, name: c.name, photo: c.photo, group: c.tribe ? { name: c.tribe.name, color: c.tribe.colour ?? null } : null, why: no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null };
+        })}
+        plates={
       <div className="grid grid-cols-4 gap-2 pb-1">
         {choices.map((c) => {
           const no = blocked.get(c.id);
@@ -832,6 +848,8 @@ function PoolPanel({ g, chosen, onPick, pieces }: { g: GameView; chosen: string[
           );
         })}
       </div>
+        }
+      />
     </>
   );
 }

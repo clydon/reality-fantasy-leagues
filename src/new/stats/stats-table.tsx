@@ -83,8 +83,17 @@ export function TwoWay<T extends string>({ value, options, onPick, label, data }
 
 /** The chips (a sport's categories, a show's parts), sideways when they don't fit. */
 export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]; value: string; onPick: (key: string) => void; label: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  // The chosen chip in view (a pick opens on its number's chip, which may be past the first few).
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const box = row.current;
+    if (!el || !box) return;
+    const left = el.offsetLeft - box.offsetLeft;
+    if (left < box.scrollLeft || left + el.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, left - 16);
+  }, [value]);
   return (
-    <div role="group" aria-label={label} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div ref={row} role="group" aria-label={label} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {chips.map((c) => (
         <button
           key={c.key}
