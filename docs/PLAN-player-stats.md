@@ -1,6 +1,7 @@
 # Plan: picking by the numbers (the people's stats, for sports and shows)
 
-> **Status (2026-11-30): a plan with its design drawn, waiting on the user's look.** It combines five older stats plans into one, on
+> **Status (2026-11-30, evening): being built on branch `player-stats`** (Phases 1-3 and the first pick: "Built so far" below; the
+> rest is BACKLOG 312). **Earlier the same day: a plan with its design drawn, waiting on the user's look.** It combines five older stats plans into one, on
 > today's app (Make a game, a sports game's own page, the league's pages). The design went through the human walkthrough session:
 > the walk as it is (WALKTHROUGH.md round 15), Perception-First Design, the journey
 > ([design-round/stats-pick-journey.md](design-round/stats-pick-journey.md)), an interactive mock built on real data
@@ -207,6 +208,27 @@ push unless the user has said otherwise that session.
 **Noticed along the way, not this plan's:** BACKLOG 310 (the hub's On now plate offers another game's move), 311 (a touchdown pool's
 move says "draft picks"), 307 (stale checks, including check-sports-couch's three); the stand-in sports league counts weeks from a
 team's first game where its calendar isn't found (a fixture quirk, not production).
+
+## Built so far (2026-11-30, branch `player-stats`: cb662ec4, 545a1639; not merged)
+
+- **Phase 1, the numbers (server).** `src/lib/stats/table.ts` (the table's shape: a column is a sum of the source's own keys, a game
+  or over other keys; ranks on exact values), `src/lib/sports/leaders.ts` (each sport's chips and ESPN field map as data: NFL, NBA,
+  MLB; college off), `espn.ts` `readLeaders`/`readGameLog`, `cache.ts` (3 hours, `leaders-before` kept), `src/lib/server/sports/leaders.ts`
+  (`leagueTable` with `hideFrom`, `playerGames`), routes `/api/sports/league/players` and `/player`. A show: `rulebook-moments.js`
+  `short` (from the structure; `momentNotes[id].short` wins, checked), `src/lib/stats/show.ts` (chips from its own parts, a danger moment
+  first), `season-stats.ts` carries `table`. Which number leads: `src/lib/stats/lead.ts` (`leadOfQuestion`, `leadOfMove`). One
+  deliberate reading of the plan: "who goes home" leads most-in-danger first (a survival pick, fewest first), since the number
+  should predict the answer asked.
+- **Phase 2-3, the parts and homes.** `src/new/stats/stats-table.tsx` (StatsTable, TwoWay, chips, scope; browsing opens a count most
+  first, a pick keeps the server's way), `player-sheet.tsx` (a league's player: last 5 against their average, the season line, every
+  game), `league-players.tsx` (the Players tab; hidden for a sport without leaders; "New" until opened), the Cast tab's Faces · Stats
+  (remembered), the makeup strip; the old 17-column table, its episode range and its game lens retired from the Cast tab.
+- **Phase 4, first pick.** Make a game's Your pick (`src/new/stats/sport-pick.tsx`, `pick-list.tsx`): Pick · Stats, the lead number,
+  the ring picks and the name opens, the person's foot picks, "picked (was …) · Undo"; no numbers: everyone by name, saying why.
+- **Checks.** `tests/player-stats.test.js` (11), `scripts/dev-test/check-player-stats.js` (19, on new-fixture's couch and the real
+  NFL's public numbers), the walks' selectors (`walkthrough.js`, `check-make-game.js`).
+- **Left:** BACKLOG 312 (the show's picks, the castaway page, Phase 5), 313 (Last 4 weeks), 314 (research's short names), 315 (more
+  sports' leaders).
 
 ## Decided (the user, 2026-11-30: "ill take all your recs")
 

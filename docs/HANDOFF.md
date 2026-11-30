@@ -250,10 +250,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## Next
 
-0. **Picking by the numbers (settled 2026-11-30, nothing built):** [PLAN-player-stats.md](PLAN-player-stats.md) is the
-   next big build: one stats table for sports and shows at every pick, the league's Players tab, the Cast tab's Faces · Stats, the
-   person's page, all from the rulebook and the game's spec. Its "For the session that builds it" section is the brief; start at
-   Phase 1 (the numbers, server).
+0. **Picking by the numbers (being built, branch `player-stats`, not pushed):** [PLAN-player-stats.md](PLAN-player-stats.md).
+   Phases 1-3 and Make a game's Your pick are built (its "Built so far"; story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc,
+   awaiting the user's look). Next on the same branch: BACKLOG 312, the show's picks (survival plates, a question naming someone,
+   the StatPicker, lineup and draft wall, waivers), the castaway page's pick foot, then Phase 5's checks.
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's
