@@ -251,9 +251,10 @@ Newest first. The plan or archive section named holds the detail.
 ## Next
 
 0. **Picking by the numbers (being built, branch `player-stats`, not pushed):** [PLAN-player-stats.md](PLAN-player-stats.md).
-   Phases 1-3 and Make a game's Your pick are built (its "Built so far"; story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc,
-   awaiting the user's look). Next on the same branch: BACKLOG 312, the show's picks (survival plates, a question naming someone,
-   the StatPicker, lineup and draft wall, waivers), the castaway page's pick foot, then Phase 5's checks.
+   Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";
+   story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next on
+   the same branch: BACKLOG 312 (a group question's table, a yes-or-no's track record, the StatPicker, lineup and draft, waivers,
+   the Cast tab's castaway sheet form first, Phase 5's checks).
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's
