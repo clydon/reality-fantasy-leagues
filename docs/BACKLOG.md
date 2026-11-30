@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 296.**
+  item takes the next free number: **the next is 297.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -535,6 +535,12 @@ sides); the replayed check worlds are still the NFL's and MLB's only (extend spo
 moment by when it was posted: one said by someone behind live reaches friends later than it could (a column for the poster's
 moment would place it exactly). (c) Not built, as the data can't say it safely: the NBA's bonus (which fouls count) and a power
 play's time left. (d) The split is fixed 60/40 (the user's open pick: 60/40 or 50/50, fixed or draggable). [S · sports]
+
+**296. The NBA's live clock estimate, switched on after a live check.** `src/lib/sports/nba-clock.ts` runs the NBA's and WNBA's clock
+between ESPN's updates (within 5 s 86% of the time on 2026-11-29's finished games), but a live sample was mixed and ended before it
+could be set against ESPN's own still clock. Run `node scripts/dev-test/nfl-clock-live.js --sport=nba --event=now` on a live game;
+if "estimated" beats "ESPN's, standing still", add the leagues to live-view.tsx's ESTIMATED. Hockey's clock (stops at every
+whistle, ESPN's moves more often) is a candidate after. [S · sports]
 
 **294. Live calls (A15) behind the chat's game button.** The button is drawn, disabled, with "Coming soon"; when A15 (179) exists
 it opens a call at your moment. [design + engine · sports]

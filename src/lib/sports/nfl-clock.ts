@@ -3,16 +3,15 @@
 // so a live view's clock would stand still and leap. This runs it on between them by the rules that stop it: an incomplete pass, a
 // score, a turnover or a kick, a timeout, the end of a quarter, a pre-snap foul, and out of bounds late in a half; anything else
 // (a run, a catch in bounds) leaves it running, but never past the 40-second play clock after the last play (a longer wait without
-// a snap is the clock stopped: an injury, a review, a break). Live, ESPN's clock not moving between two answers says it's stopped.
+// a snap is the clock stopped: an injury, a review, a break). Live, it runs from when ESPN's clock last changed (ESPN updates it
+// every 5 to 20 seconds even while it runs, so its standing still says nothing: measured live, 2026-11-29).
 //
 // Measured on the 14 NFL games of 2026-11-29 (scripts/dev-test/nfl-clock-eval.js: each event's clock against the estimate made
-// from the one before it): within 5 seconds of the real clock 81% of the time, within 10 seconds 90%; the misses are mostly a
-// timeout called after a break, which ESPN's still clock catches live.
+// from the one before it): within 5 seconds of the real clock 86% of the time, within 10 seconds 91%; the misses are mostly a
+// timeout called after a break (the clock runs on to the play clock's 40 s, then the timeout's own clock corrects it).
 
 /** The play clock: the longest the game clock runs after a play with no snap (40 s, and a little for the feed). */
 export const PLAY_CLOCK_MS = 42_000;
-/** ESPN's clock unchanged for this long, across answers: the clock is stopped. */
-export const STILL_MS = 8_000;
 
 /** "12:22" as seconds; null for anything else. */
 export const nflSeconds = (c: string | null | undefined): number | null => {
@@ -48,22 +47,22 @@ export const SPOT_PAUSE_S = 4;
 const outOfBounds = (t: string) => /(ran|pushed|out of bounds|\bob\b)/.test(t.toLowerCase());
 
 export interface ClockAnchor {
-  /** The clock (seconds) as last known, and when it was known (ms): ESPN's clock at its answer, or a play's at its time. */
+  /** The clock (seconds) as last known, and when it was (ms): live, when ESPN's clock last changed; or a play's, at its time. */
   clock: number;
   at: number;
   /** The last play: its words, its clock (seconds) and when ESPN logged it (ms). */
   play: { text: string; clock: number; at: number } | null;
   quarter: number;
-  /** Live: ESPN's clock hasn't moved since this moment (ms); null when it just did, or unknown. */
-  stillSince?: number | null;
 }
 
 /** The clock at `now` (seconds, never below 0): the anchor run on while the clock runs, held where it stops. */
 export function estimateNflClock(a: ClockAnchor, now: number): number {
   if (a.clock <= 0) return 0;
+  // ESPN's clock changed after the last play, with no play to show for it: ESPN moves the NFL's clock only at events, so that's
+  // the clock stopping (a timeout, an injury, a review: seen live, 2026-11-29, held at Q1 11:11 for minutes): held there.
+  if (a.play && a.at > a.play.at + 1000) return a.clock;
   const stopped = a.play ? clockStopsAfter(a.play.text, a.quarter, a.play.clock) : false;
-  const still = a.stillSince != null && a.at - a.stillSince >= STILL_MS;
-  if (stopped || still) {
+  if (stopped) {
     // A play that stopped it, and the anchor's the play itself: its own seconds come off (the clock as the ball fell incomplete).
     const own = stopped && a.play && a.at === a.play.at && isSnap(a.play.text) ? SNAP_S : 0;
     return Math.max(0, a.clock - own);

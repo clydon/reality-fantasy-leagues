@@ -304,7 +304,7 @@ export class LiveGame extends Poller {
   /** Where the game stands as of the last answer (situation.ts: the score, the clock, football's possession and down and
    *  distance): the game's now, for someone watching live, never anyone's own clock. */
   situation: Situation | null = null;
-  /** When ESPN's game clock last changed (this poller's `now`): unchanged across answers, the clock is stopped (nfl-clock.ts). */
+  /** When ESPN's game clock last changed (this poller's `now`): where the live clock's estimate runs from (nfl-clock.ts). */
   clockSince: number | null = null;
 
   private readonly base: string;
