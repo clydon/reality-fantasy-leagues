@@ -105,6 +105,37 @@ async function cleanup(pool) {
 }
 
 
+/**
+ * The football league's players' seasons as ESPN's by-athlete page (docs/PLAN-player-stats.md: the Players tab, a touchdown pool's
+ * numbers), made up and seeded by id so every run reads the same: a quarterback passes, a back runs, a receiver catches.
+ */
+function leaders() {
+  const cats = [
+    { name: "general", names: ["gamesPlayed"] },
+    { name: "passing", names: ["passingAttempts", "passingYards", "passingTouchdowns", "interceptions"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns"] },
+    { name: "receiving", names: ["receptions", "receivingYards", "receivingTouchdowns"] },
+  ];
+  const athletes = TEAMS.flatMap((t) =>
+    t.roster.map((p) => {
+      const k = Number(p.id) % 97;
+      const gp = 8 + (k % 4);
+      const v = (lo, span) => lo + ((k * 31) % span);
+      const values = {
+        general: [gp],
+        passing: p.position === "QB" ? [v(280, 60), v(2100, 700), v(12, 10), v(3, 6)] : [0, 0, 0, 0],
+        rushing: p.position === "RB" ? [v(110, 80), v(480, 400), v(3, 8)] : p.position === "QB" ? [v(20, 20), v(90, 120), v(0, 3)] : [0, 0, 0],
+        receiving: p.position === "WR" ? [v(38, 30), v(520, 400), v(2, 7)] : p.position === "RB" ? [v(12, 15), v(80, 120), v(0, 3)] : [0, 0, 0],
+      };
+      return {
+        athlete: { id: p.id, displayName: p.name, shortName: p.name.replace(/^ZT (\w)\w* /, "$1. "), teamId: t.id, teamShortName: t.abbreviation, position: { abbreviation: p.position } },
+        categories: cats.map((c) => ({ name: c.name, values: values[c.name] })),
+      };
+    })
+  );
+  return { [FB]: { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes } };
+}
+
 /** Cleans, starts the stand-in, makes the two leagues' shows, and signs in alex, riley and jordan, each following their team. */
 async function up(pool, fixture) {
   await cleanup(pool);
@@ -114,6 +145,7 @@ async function up(pool, fixture) {
     events: [...EVENTS, ...MB_EVENTS],
     calendars: calendar(),
     standings: STANDINGS,
+    leaders: leaders(),
   });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");

@@ -923,11 +923,11 @@ function After({
       </div>
     );
   }
-  if (d.kind === "pool") return <YourPick league={league} r={r} d={d} said={said} couchId={couchId} players={players} at={at} onDone={onDone} />;
+  if (d.kind === "pool") return <YourPick league={league} r={r} d={d} said={said} couchId={couchId} players={players} sides={sides} at={at} onDone={onDone} />;
   return <YourCall r={r} d={d} said={said} sides={sides} at={at} onDone={onDone} />;
 }
 
-function YourPick({ league, r, d, said, couchId, players, at, onDone }: { league: string; r: SportStarted; d: Draft; said: ReturnType<typeof MG.makeWords>; couchId: string | null; players: MakePlayer[]; at: number | undefined; onDone: () => void }) {
+function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: { league: string; r: SportStarted; d: Draft; said: ReturnType<typeof MG.makeWords>; couchId: string | null; players: MakePlayer[]; sides: SideLike[]; at: number | undefined; onDone: () => void }) {
   const q = useSeasonDraft(r.seasonId, couchId, { poll: true });
   const game = q.data?.games.find((g) => g.leagueId === r.leagueId) ?? null;
   const counted = MG.countedOf(league, d.stat);
@@ -945,12 +945,14 @@ function YourPick({ league, r, d, said, couchId, players, at, onDone }: { league
   // Who can be picked, with an injury that keeps them out said (docs/PLAN-player-stats.md: the pick's numbers, SportPick).
   const cast = useMemo(() => {
     const byName = new Map(players.map((p) => [p.name.toLowerCase(), p]));
-    return (game?.cast ?? []).map((c) => {
+    // Only the game's two teams: on either's roster (Make a game's players), else by the team's name (the season holds the league's).
+    const ours = (c: { name: string; tribe?: { name: string } | null }) => (players.length ? byName.has(c.name.toLowerCase()) : !sides.length || sides.some((x) => !!c.tribe?.name.endsWith(x.short)));
+    return (game?.cast ?? []).filter(ours).map((c) => {
       const p = byName.get(c.name.toLowerCase());
       const inj = p?.injury ?? null;
       return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null };
     });
-  }, [game?.cast, players]);
+  }, [game?.cast, players, sides]);
   const locked = !!game?.you && game.locked.includes(game.you);
   const mine = locked ? (game?.mine ?? []) : team;
   const need = game?.size ?? d.count;

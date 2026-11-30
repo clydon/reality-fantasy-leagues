@@ -19,6 +19,10 @@
 //                                     clock (below)
 //   GET /apis/common/v3/sports/:sport/:league/athletes/:id/stats?season= an athlete's season lines from `seasons` (ESPN's
 //                                     categories, each with that year's row), { categories: [] } for one it has none for
+//   GET /apis/common/v3/sports/:sport/:league/statistics/byathlete     the league's players' seasons from `leaders[league]` (ESPN's
+//                                     by-athlete page: categories with their names, each athlete's values; one page, whatever
+//                                     category is asked), else 404 (docs/PLAN-player-stats.md: the Players tab, a pick's numbers)
+//   GET /apis/common/v3/sports/:sport/:league/athletes/:id/gamelog      an athlete's game log from `gamelogs[id]`, else 404
 //   GET /v2/sports, /v2/sports/:sport/leagues                           the index, as refs
 //   GET /apis/v2/sports/:sport/:league/standings                        a league's table from `standings` (B1's Standings tab), as
 //                                     ESPN's level=3 answer nests it (its top groups, their divisions; or one level), each team's
@@ -77,7 +81,7 @@ const holds = (name, q) => {
 };
 
 async function start(opts = {}) {
-  const espn = { asked: [], down: false, url: null, teams: opts.teams || [], leagues: opts.leagues || [], events: opts.events || [], seasons: opts.seasons || {}, calendars: opts.calendars || {}, standings: opts.standings || {}, replays: [], answers: [] };
+  const espn = { asked: [], down: false, url: null, teams: opts.teams || [], leagues: opts.leagues || [], events: opts.events || [], seasons: opts.seasons || {}, leaders: opts.leaders || {}, gamelogs: opts.gamelogs || {}, calendars: opts.calendars || {}, standings: opts.standings || {}, replays: [], answers: [] };
   espn.replay = (summary, { speed = 60, from } = {}) => {
     const { league, event } = summary._recorded ?? {};
     const sport = sportsCode().sportOf(league);
@@ -329,6 +333,14 @@ async function start(opts = {}) {
         statistics: (t.tables || [t]).map((x) => ({ [named]: x.name, labels: x.labels, athletes: x.rows.map((r) => ({ starter: true, athlete: { id: r.id, displayName: r.name, position: { displayName: r.position } }, stats: r.stats })) })),
       }));
       return send(200, { header: { id: e.id, season: seasonOf(e), competitions: [{ status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])] }] }, boxscore: { players }, ...(e.odds ? { pickcenter: [line(e.odds)] } : {}) });
+    }
+    if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/statistics\/byathlete$/))) {
+      const page = espn.leaders[`${m[1]}/${m[2]}`];
+      return page ? send(200, { pagination: { count: page.athletes.length, pages: 1 }, ...page }) : send(404, { code: 404 });
+    }
+    if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/athletes\/([^/]+)\/gamelog$/))) {
+      const log = espn.gamelogs[decodeURIComponent(m[3])];
+      return log ? send(200, log) : send(404, { code: 404 });
     }
     if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/athletes\/([^/]+)\/stats$/))) {
       const year = Number(u.searchParams.get("season"));
