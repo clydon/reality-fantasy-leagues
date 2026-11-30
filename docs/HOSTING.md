@@ -330,9 +330,11 @@ the same unofficial host):
 - **A stretch** (`&span=w1|w4` for a calendar of weeks, `d7|d15|d30` for one of days; the user's ask, 2026-11-30): ESPN's leaders are
   the season's only, so a stretch is counted from **our own kept finals**: its regular-season finals (the month scoreboards, already
   cached) are stored in `sports_events` (`storeEvents`) whether or not a season links them, and those without a box score kept yet
-  are read **after the answer** (`after()`, the route's `maxDuration` 300; finals.ts `saveFinals({ only })`, at most its 60 a run,
+  are read **after the answer** (`after()`, the route's `maxDuration` 300; finals.ts `saveFinals({ only, max: 120 })`, 120 a run,
   one at a time across the app by a `filling:<provider>:<league>` row in `sports_cache` held three minutes). The phone asks again
-  every 4 s while `filling` (at most 20 times); a stretch still filling isn't edge-cached. Each game is read once for everyone and
+  every 4 s while `filling` (at most 45 times: three minutes); a stretch still filling isn't edge-cached. **Any span** (2026-11-30
+  evening: `w<a>-<b>` weeks, `d<YYYYMMDD>-<YYYYMMDD>` days, the phone's two-thumb range) costs the same per game: a span of most of
+  a season reads the season's finals once (the NFL's ~190 to date, two runs; the NBA's ~250, three), then never again. Each game is read once for everyone and
   kept for good (corrections re-read on finals.ts's own clock). **Neon:** every final of a league someone opens a stretch of,
   ~430 bytes a row plus its lines (3-7 KB a game): the NFL's 272 ~1.5 MB a season, the NBA's 1,230 ~4 MB, the MLB's 2,430 ~10 MB, the
   NHL's 1,312 ~7 MB; ~25 MB a season with every mapped league opened, against the 1 GB plan (39 MB used, 2026-11-30). **ESPN:** one

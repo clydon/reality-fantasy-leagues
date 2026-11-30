@@ -9,6 +9,7 @@ import { paths } from "../routes";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { PlayerSheet } from "./player-sheet";
+import { SpanPanel, spanLabel } from "./span-range";
 import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
 
 // The league's Players tab (docs/PLAN-player-stats.md Phase 3; the journey's path 9, Conor midweek: "Who are the best receivers this
@@ -18,8 +19,8 @@ import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from ".
 //
 // Two menus under the search: a team (the link's `?team=`, carried to and from the Schedule tab, where a team is its schedule: tap
 // the Patriots, then Players, and it opens on theirs) and which games count (the season, or a stretch the league's calendar has:
-// Last week, Last 4 weeks; Last 7, 15, 30 days), the stretch counted from the league's kept finals while they're read. Finding a
-// player finds a team's too ("patriots").
+// Last week, Last 4 weeks; Last 7, 15, 30 days; or any run of weeks or days on its range: span-range.tsx), the stretch counted from
+// the league's kept finals while they're read. Finding a player finds a team's too ("patriots").
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -29,6 +30,7 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);
+  const [spanOpen, setSpanOpen] = useState(false);
   const q = useLeaguePlayers(league, hide, held.known, span);
   const table = q.data ?? null;
   const router = useRouter();
@@ -75,7 +77,6 @@ export function LeaguePlayers({ league }: { league: string }) {
   const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(chip.cols[0], true);
   const col = chip.cols.find((c) => c.id === s.col) ?? chip.cols[0];
   const through = [table.through, chip.qualify?.words].filter(Boolean).join(" · ");
-  const spanOptions = [{ id: "", label: "This season" }, ...(table.spans ?? []).map((x) => ({ id: x.id, label: x.label }))];
   return (
     <div data-league-players className="pt-3">
       <label className="flex h-11 items-center gap-2 rounded-[6px] px-3 text-muted-foreground outline-1 -outline-offset-1 outline-edge focus-within:outline-2 focus-within:outline-chyron-line">
@@ -114,21 +115,31 @@ export function LeaguePlayers({ league }: { league: string }) {
             )
           }
         />
-        {spanOptions.length > 1 && (
-          <MenuButton
-            label="Which games"
-            data="span-filter"
-            on={!!span}
-            value={span ?? ""}
-            options={spanOptions}
-            onPick={(v) => {
-              setSpan(v || null);
-              setSort(null);
-            }}
-            shown={spanOptions.find((x) => x.id === (span ?? ""))?.label ?? "This season"}
-          />
+        {table.range && (
+          <button
+            type="button"
+            data-span-filter={span ?? "all"}
+            aria-expanded={spanOpen}
+            aria-label={`Which games: ${spanLabel(span, table.spans ?? [])}`}
+            onClick={() => setSpanOpen((o) => !o)}
+            className={`flex h-11 min-w-0 items-center gap-2 rounded-[6px] px-3 text-[14.5px] font-semibold ${span || spanOpen ? "text-foreground outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+          >
+            <span className="min-w-0 flex-1 truncate text-left">{spanLabel(span, table.spans ?? [])}</span>
+            <ChevronDown className={`size-4 flex-none transition-transform ${spanOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
         )}
       </div>
+      {table.range && spanOpen && (
+        <SpanPanel
+          value={span}
+          spans={table.spans ?? []}
+          range={table.range}
+          onPick={(v) => {
+            setSpan(v);
+            setSort(null);
+          }}
+        />
+      )}
       <div className="pt-3">
         <TableChips
           chips={table.chips}

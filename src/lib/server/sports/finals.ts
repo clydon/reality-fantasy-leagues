@@ -89,7 +89,7 @@ async function keepPlays(db: Queryable, p: SportsProvider, league: string, event
   );
 }
 
-export async function saveFinals(opts: { providers?: SportsProvider[]; only?: EventRef[]; seasons?: string[]; now?: Date; db?: Queryable } = {}): Promise<{ saved: number; corrected: number; errors: string[] }> {
+export async function saveFinals(opts: { providers?: SportsProvider[]; only?: EventRef[]; seasons?: string[]; now?: Date; db?: Queryable; max?: number } = {}): Promise<{ saved: number; corrected: number; errors: string[] }> {
   const db = opts.db ?? pool;
   const now = (opts.now ?? new Date()).getTime();
   const providers = opts.providers ?? sportsProviders();
@@ -115,7 +115,7 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
     const sport = sportOf(r.league);
     if (!p || !sport) continue;
     if (!(sport instanceof TeamSport) && events++ >= MAX_EVENTS_A_RUN) continue;
-    if (asked++ >= MAX_A_RUN) break;
+    if (asked++ >= (opts.max ?? MAX_A_RUN)) break;
     const old = !!r.final_at && (r.final_at as Date).getTime() < now - GIVE_UP_MS;
     let g: StoredFinal | null = null;
     let why: string | null = null;

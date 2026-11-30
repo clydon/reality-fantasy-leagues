@@ -4,9 +4,10 @@
 //   the route   GET /api/sports/league/players?league=football/zt-week: the calendar's stretches (Last week, Last 4 weeks);
 //               &span=w4 counts Weeks 8-11 from the league's kept finals, read after the first answer (`filling` while they come),
 //               each player's sums equal to the box scores added up by hand; &span=w1 is Week 11 alone; hiding Week 11's game moves
-//               Last week back to Week 10
-//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles; Last 4 weeks counts their three
-//               games; All teams shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team
+//               Last week back to Week 10; a span of one's own, &span=w9-11 (the range lists the weeks that are over), by hand too
+//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles; the span panel's Last 4 weeks
+//               counts their three games; its From thumb a week on (by keyboard) says Weeks 9-11 and the table follows; All teams
+//               shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team
 //
 //   node scripts/dev-test/check-player-spans.js [--width=390] [--out=<dir for screenshots>] [--keep]
 // Needs the dev server (BASE, e.g. http://localhost:3013) running this checkout and the local database. Brings new-fixture's couch
@@ -94,6 +95,15 @@ async function main() {
     ok(teams.size === 2 && teams.has("9311") && teams.has("9313") && one.body.rows.every((r) => r.games === 1), "...the Eagles and the Giants, one game each", [...teams].join(","));
     const held = await filled(alex, `${base}&span=w1&hide=${encodeURIComponent(world.EVENTS[0].at)}`);
     ok(held.body.through === "Week 10" && !!held.body.held, "hiding Week 11's game: Last week is Week 10, saying why", `${held.body.through} · ${held.body.held?.line}`);
+    // A span of one's own (the user: "adjustable time frames"): the weeks that are over, any run of them.
+    ok(season.body.range?.unit === "week" && season.body.range.weeks.length === 11, "the range: Weeks 1-11, the ones that are over", JSON.stringify(season.body.range?.weeks?.map((x) => x.n)));
+    const own = await filled(alex, `${base}&span=w9-11`);
+    const nine = [world.PAST_FB[2], world.PAST_FB[3], world.PAST_FB[4], world.EVENTS[0]];
+    const mine = byHand(nine, qb);
+    const ownRow = own.body.rows.find((r) => r.id === qb);
+    ok(own.body.through === "Weeks 9–11" && !!ownRow && ownRow.games === mine.games && ownRow.stats.PYDS === mine.yds, "Weeks 9-11: the quarterback's games and yards, by hand", ownRow ? `${own.body.through} · ${ownRow.games} games, ${ownRow.stats.PYDS}; want ${mine.games}, ${mine.yds}` : own.body.through);
+    const past = await alex.call("GET", `${base}&span=w12-14`);
+    ok(past.status === 200 && past.body.rows.length === 0, "weeks not over yet: nothing, said", past.body.through);
 
     // The page.
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers: w.headers });
@@ -113,14 +123,30 @@ async function main() {
     ok(ids.length > 0 && ids.every((id) => id.startsWith("93110")), "...and lists only the Eagles' players", ids.join(","));
     await shoot("1-eagles-season");
 
-    await p.locator("[data-span-filter] select").selectOption("w4");
+    await p.locator("[data-span-filter]").click();
+    await p.locator("[data-span-panel]").waitFor({ timeout: 6000 });
+    await shoot("1b-span-panel");
+    await p.locator('[data-span-chip="w4"]').click();
     await p.locator("[data-filling], [data-row]").first().waitFor({ timeout: 20000 });
     await p.waitForFunction(() => !document.querySelector("[data-filling]"), null, { timeout: 60000 });
     await p.waitForTimeout(500);
     ok((await p.locator("[data-through]").innerText()).includes("Weeks 8–11"), "Last 4 weeks says Weeks 8–11", await p.locator("[data-through]").innerText());
     await shoot("2-eagles-4-weeks");
+    // The thumbs, by keyboard: From to Week 9 (it's at Week 8 after Last 4 weeks), To stays at 11.
+    await p.locator("[data-span-from]").focus();
+    await p.keyboard.press("ArrowRight");
+    await p.waitForTimeout(700);
+    await p.waitForFunction(() => !document.querySelector("[data-filling]"), null, { timeout: 60000 });
+    await p.waitForTimeout(800);
+    ok((await p.locator("[data-span-words]").innerText()) === "Weeks 9–11", "the From thumb a week on says Weeks 9–11", await p.locator("[data-span-words]").innerText());
+    ok((await p.locator("[data-through]").innerText()).includes("Weeks 9–11") && (await p.locator("[data-span-filter]").innerText()).includes("Weeks 9–11"), "...and the table and its button follow", await p.locator("[data-through]").innerText());
+    await shoot("2b-eagles-9-11");
+    await p.locator('[data-span-chip="w4"]').click();
+    await p.waitForTimeout(1200);
+    ok((await p.locator('[data-span-chip="w4"][aria-checked="true"]').count()) === 1 && (await p.locator("[data-span-filter]").innerText()).includes("Last 4 weeks"), "Last 4 weeks picked stays Last 4 weeks (the thumbs don't rewrite it)", await p.locator("[data-span-filter]").innerText());
 
     await p.locator("[data-team-filter] select").selectOption("");
+    await p.waitForURL((u) => !u.search.includes("team="), { timeout: 15000 }).catch(() => {});
     await p.waitForTimeout(800);
     ok(!/team=/.test(p.url()), "All teams takes the team from the link", p.url());
     const all = await tagsOf();

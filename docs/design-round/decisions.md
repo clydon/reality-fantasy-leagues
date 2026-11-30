@@ -2450,6 +2450,10 @@
   Last week, Last 4 weeks; a daily sport's Last 7, 15, 30 days), a stretch counted from the league's kept finals (read once each, for
   everyone, HOSTING.md); the team rides between Schedule (a team's schedule) and Players in the link; finding a player finds a team's.
   The name column went to 42% so a long surname keeps a line (13 px from ten letters).
+  **Then any span (the user: "adjustable time frames rather than just whole season and 4 weeks")**: the which-games button opens a
+  panel in place, the presets as chips over a two-thumb range of the weeks that are over (a daily sport's days), the span in large
+  type, applied once the thumb stops. A range over a picker of From and To: one control, preset to the season, both ends in reach of
+  the thumb.
 - Research writes each hand-added moment's short name (`customMoments[].short`, the rulebook research prompt); the desk can
   still set `momentNotes[id].short`. Survivor's own vote question already asks every attendee's count, so plan 1.7 needed no change.
 - "Who goes home?" leads most-in-danger first; a survival pick (who stays), fewest first.

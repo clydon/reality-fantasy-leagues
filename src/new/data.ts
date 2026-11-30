@@ -692,7 +692,8 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
 
 /** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
  *  game's start, so nothing from it counts; `span`: a stretch of it ("w4", "d15": the answer's `spans`), asked again every few
- *  seconds while its games are still being read (`filling`), for a minute at most. Cached on the phone for the visit's ten
+ *  seconds while its games are still being read (`filling`), for three minutes at most (a span of most of a season: two or three
+ *  of the server's runs). Cached on the phone for the visit's ten
  *  minutes (the server's leaders keep hours). */
 export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true, span: string | null = null) {
   return useQuery({
@@ -701,7 +702,7 @@ export function useLeaguePlayers(league: string | null, hide: string | null, ena
     staleTime: 10 * 60_000,
     enabled: enabled && !!league,
     placeholderData: keepPreviousData,
-    refetchInterval: (q) => (q.state.data?.filling && q.state.dataUpdateCount < 20 ? 4000 : false),
+    refetchInterval: (q) => (q.state.data?.filling && q.state.dataUpdateCount < 45 ? 4000 : false),
   });
 }
 

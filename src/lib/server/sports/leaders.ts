@@ -1,4 +1,5 @@
 import { sportOf } from "@/lib/sports";
+import { zonedToUtc } from "@/lib/game/air-schedule";
 import { RATE_GAMES } from "@/lib/sports/leaders";
 import type { LeagueCalendar } from "@/lib/sports/slate";
 import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
@@ -38,6 +39,8 @@ export interface LeagueTable extends StatsTable {
   /** The stretches it can count besides the season (a calendar of weeks: weeks; of days: days), and the one it counts (null: the season). */
   spans: TableSpan[];
   span: string | null;
+  /** What a span of the phone's own can run over (rangeOf), or null when the league has no calendar for one. */
+  range: SpanRange | null;
   /** A stretch's games still being read (their box scores, once each, kept for everyone): how many are in of how many. */
   filling?: { have: number; of: number } | null;
 }
@@ -51,17 +54,78 @@ const DAY_SPANS = [
   { id: "d15", label: "Last 15 days", n: 15 },
   { id: "d30", label: "Last 30 days", n: 30 },
 ];
+/** A stretch's fill asks for at most this many box scores a run (a span of most of a season: two or three runs, the phone asking
+ *  again meanwhile; each a summary call, ~0.4 s, inside the route's 300 s). */
+const FILL_A_RUN = 120;
 /** A final whose box score has failed this often is left out of a stretch's count (finals.ts keeps asking on its own clock). */
 const READ_TRIES = 3;
 
 /** The stretches a league's calendar has: football's weeks, a daily sport's days, else none. */
 export function spansOf(cal: LeagueCalendar | null): (TableSpan & { n: number; unit: "week" | "day" })[] {
-  if (cal?.weeks?.some((w) => w.type === 2)) return WEEK_SPANS.map((s) => ({ ...s, unit: "week" as const }));
+  if (regularWeeks(cal).length) return WEEK_SPANS.map((s) => ({ ...s, unit: "week" as const }));
   if (cal?.days?.length) return DAY_SPANS.map((s) => ({ ...s, unit: "day" as const }));
   return [];
 }
 
 const dayWords = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+/** "2026-11-01" for the Eastern day an instant falls on. */
+const eastDay = (t: number) => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const NY = "America/New_York";
+
+/** The regular season's weeks, in order (their numbers are their place: 1 is the first). */
+function regularWeeks(cal: LeagueCalendar | null) {
+  return (cal?.weeks ?? []).filter((w) => w.type === 2).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+}
+
+/**
+ * What a span of the phone's own can run over (the user, 2026-11-30: "adjustable time frames"): a calendar of weeks, the regular
+ * season's weeks that are over by `end` (each its number and label); of days, the regular season's first day to the day before
+ * `end` (Eastern). Null with nothing over yet.
+ */
+export type SpanRange = { unit: "week"; weeks: { n: number; label: string }[] } | { unit: "day"; first: string; last: string };
+export function rangeOf(cal: LeagueCalendar | null, end: number): SpanRange | null {
+  const reg = regularWeeks(cal);
+  if (reg.length) {
+    const weeks = reg.map((w, i) => ({ n: i + 1, label: w.label, to: Date.parse(w.to) })).filter((w) => w.to <= end);
+    return weeks.length ? { unit: "week", weeks: weeks.map(({ n, label }) => ({ n, label })) } : null;
+  }
+  if (!cal?.days?.length) return null;
+  const stage = cal.stages?.find((s) => s.type === 2);
+  const first = stage?.from ? eastDay(Date.parse(stage.from)) : [...cal.days].sort()[0];
+  const last = eastDay(end - 1);
+  return first <= last ? { unit: "day", first, last } : null;
+}
+
+/**
+ * A span's bounds and words, ending no later than `end`: a preset (w1, w4; d7, d15, d30), weeks `w<a>-<b>` (their numbers: "Weeks
+ * 3–9", only weeks that are over), or days `d<YYYYMMDD>-<YYYYMMDD>` (Eastern, both counted: "Nov 2 – Nov 20"). Null for one that
+ * doesn't read or holds nothing over yet.
+ */
+export function windowOf(id: string, cal: LeagueCalendar | null, end: number): { from: number; to: number; words: string } | null {
+  const preset = spansOf(cal).find((s) => s.id === id);
+  if (preset) return spanWindow(preset, cal, end);
+  const w = /^w(\d{1,2})-(\d{1,2})$/.exec(id);
+  if (w && regularWeeks(cal).length) {
+    const reg = regularWeeks(cal);
+    const a = Math.max(1, Number(w[1]));
+    const b = Math.min(Number(w[2]), reg.filter((x) => Date.parse(x.to) <= end).length);
+    if (a > b) return null;
+    const [x, y] = [reg[a - 1], reg[b - 1]];
+    const num = (l: string) => /^Week (\d+)$/.exec(l)?.[1] ?? null;
+    const words = a === b ? x.label : num(x.label) && num(y.label) ? `Weeks ${num(x.label)}–${num(y.label)}` : `${x.label} – ${y.label}`;
+    return { from: Date.parse(x.from), to: Date.parse(y.to), words };
+  }
+  const d = /^d(\d{4})(\d\d)(\d\d)-(\d{4})(\d\d)(\d\d)$/.exec(id);
+  if (d && cal?.days?.length) {
+    const from = zonedToUtc(`${d[1]}-${d[2]}-${d[3]}`, "00:00", NY).getTime();
+    const next = new Date(Date.UTC(Number(d[4]), Number(d[5]) - 1, Number(d[6]) + 1)).toISOString().slice(0, 10);
+    const to = Math.min(end, zonedToUtc(next, "00:00", NY).getTime());
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) return null;
+    const words = eastDay(from) === eastDay(to - 1) ? dayWords(from) : `${dayWords(from)} – ${dayWords(to - 1)}`;
+    return { from, to, words };
+  }
+  return null;
+}
 
 /**
  * A stretch's bounds (ms) and its words, ending at `end`: the last `n` regular-season weeks that are over ("Weeks 9–12"), or the
@@ -72,7 +136,7 @@ export function spanWindow(span: { n: number; unit: "week" | "day" }, cal: Leagu
     const from = end - span.n * 86_400_000;
     return { from, to: end, words: `${dayWords(from)} – ${dayWords(end - 1)}` };
   }
-  const done = (cal?.weeks ?? []).filter((w) => w.type === 2 && Date.parse(w.to) <= end).sort((a, b) => Date.parse(a.from) - Date.parse(b.from));
+  const done = regularWeeks(cal).filter((w) => Date.parse(w.to) <= end);
   const weeks = done.slice(-span.n);
   if (!weeks.length) return null;
   const [a, b] = [weeks[0], weeks[weeks.length - 1]];
@@ -125,7 +189,7 @@ export async function leagueTable(
   if (!isLeague(league) || !sport) throw new HttpError(400, "Say which league");
   const chips = sport.leaders?.chips ?? [];
   const p = providers[0];
-  const empty = (through: string, held: StatsTable["held"] = null): LeagueTable => ({ league, season: through, at: null, chips, rows: [], through, word: "player", held, source: null, spans: [], span: null });
+  const empty = (through: string, held: StatsTable["held"] = null): LeagueTable => ({ league, season: through, at: null, chips, rows: [], through, word: "player", held, source: null, spans: [], span: null, range: null });
   if (!p?.leaders || !sport.leaders) return empty("");
   let got: LeagueLeaders | null;
   let teams: { id: string; name: string; also: string[]; abbreviation: string | null; color?: string | null }[] = [];
@@ -138,21 +202,22 @@ export async function leagueTable(
   }
   if (!got) return empty("");
   const spans = spansOf(cal);
-  const span = spans.find((s) => s.id === o.span) ?? null;
+  const now = o.now ?? Date.now();
+  const end = o.hideFrom && Number.isFinite(Date.parse(o.hideFrom)) ? Math.min(now, Date.parse(o.hideFrom)) : now;
+  const range = spans.length ? rangeOf(cal, end) : null;
+  const span = o.span && /^[wd][\d-]{1,20}$/.test(o.span) ? o.span : null;
   let held: StatsTable["held"] = null;
   const hideFrom = o.hideFrom && Number.isFinite(Date.parse(o.hideFrom)) ? o.hideFrom : null;
   const colour = new Map(teams.map((t) => [t.id, t.color ? `#${t.color}` : null]));
   const named = new Map(teams.map((t) => [t.id, t.also[0] ?? t.name]));
   const abbr = new Map(teams.map((t) => [t.id, t.abbreviation]));
   const names = Object.fromEntries(sport.stats.map((s) => [s.key, { short: s.short, label: s.label }]));
-  const base = { league, season: got.label, at: got.at, word: "player", source: p.name, names, spans: spans.map(({ id, label }) => ({ id, label })) };
-  if (span) {
+  const base = { league, season: got.label, at: got.at, word: "player", source: p.name, names, spans: spans.map(({ id, label }) => ({ id, label })), range };
+  if (span && spans.length) {
     // A stretch: the season's people (who they are) with the stretch's games' counts, from the league's kept finals.
-    const now = o.now ?? Date.now();
-    const end = hideFrom ? Math.min(now, Date.parse(hideFrom)) : now;
     if (hideFrom && Date.parse(hideFrom) < now) held = { line: "You're hiding a game's score, so these stop before it.", show: true };
-    const win = spanWindow(span, cal, end);
-    if (!win) return { ...base, chips, rows: [], through: "No full week yet", held, span: span.id };
+    const win = windowOf(span, cal, end);
+    if (!win) return { ...base, chips, rows: [], through: range ? "Nothing in those games yet" : "No full week yet", held, span };
     const counted = await spanCounts(p, league, win, o.onMissing);
     const who = new Map(got.people.map((x) => [x.id, x]));
     const rows: TableRow[] = [];
@@ -181,7 +246,7 @@ export async function leagueTable(
       rows,
       through: win.words,
       held,
-      span: span.id,
+      span,
       filling: counted.of > counted.have ? { have: counted.have, of: counted.of } : null,
     };
   }
@@ -272,7 +337,7 @@ export async function fillFinals(league: string, providers: SportsProvider[], re
   );
   if (!rows.length) return;
   try {
-    await saveFinals({ providers, only: refs });
+    await saveFinals({ providers, only: refs, max: FILL_A_RUN });
   } finally {
     await pool.query("DELETE FROM sports_cache WHERE key = $1", [key]).catch(() => {});
   }

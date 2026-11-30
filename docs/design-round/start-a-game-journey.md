@@ -203,7 +203,13 @@ up where you left off, too late, and the Eagles' pick'em: 29 steps. One surprise
 the setup changed it to 4; a slot now says the value as it's set (R3). Also from the walk: a chip away from the opening chip takes
 one history entry (Back returns to it), which the states table now says.
 
-## Open questions
+## Answered (the user, 2026-11-30: "I want to take your recs")
+
+1. **Eight chips, not ten:** For now · Fantasy · Picks · Predictions · Bets · Bingo & trivia · Party & solo · Saved. The season's games
+   are already under For now, Fantasy and Picks, so "The season" goes; Party and Just you share a chip (each a few games).
+2. **Try it stays a quiet link under START IT** (Make a game's layout: one yellow, nothing beside Start but the heart).
+
+## Open questions (answered above)
 
 1. **The chips' names**: For now · The season · Fantasy · Picks · Predictions · Bets · Bingo & trivia · Party · Just you · Saved is ten:
    the gallery's own categories. Fewer (merge Party and Just you into "With friends", "Solo")?

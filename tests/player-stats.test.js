@@ -241,3 +241,34 @@ test("a stretch's chip: who's ranked scales with its games, a number a game asks
   assert.equal(tdOne.qualify.words, "a touchdown");
   assert.equal(X.spanChip(td, 4 / 12, 4).qualify.words, td.qualify.words, "four games: the season's 3+ games stands");
 });
+
+test("a span of the phone's own: any run of the weeks that are over, or of days (Eastern, across a clock change)", () => {
+  const X = jiti("../src/lib/server/sports/leaders.ts");
+  const day = 86_400_000;
+  const t0 = Date.parse("2026-09-08T08:00Z");
+  const weeks = Array.from({ length: 18 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, detail: null, from: new Date(t0 + i * 7 * day).toISOString(), to: new Date(t0 + (i + 1) * 7 * day).toISOString() }));
+  const cal = { season: 2026, label: "2026", now: 2, stages: [], days: [], weeks };
+  const end = t0 + 11 * 7 * day + 2 * day; // midway through Week 12
+  const range = X.rangeOf(cal, end);
+  assert.equal(range.unit, "week");
+  assert.deepEqual(range.weeks.map((w) => w.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  const w = X.windowOf("w3-9", cal, end);
+  assert.equal(w.words, "Weeks 3–9");
+  assert.equal(w.from, Date.parse(weeks[2].from));
+  assert.equal(w.to, Date.parse(weeks[8].to));
+  assert.equal(X.windowOf("w9-15", cal, end).words, "Weeks 9–11", "only weeks that are over");
+  assert.equal(X.windowOf("w5-5", cal, end).words, "Week 5");
+  assert.equal(X.windowOf("w12-15", cal, end), null, "nothing over yet");
+  assert.equal(X.windowOf("w4", cal, end).words, "Weeks 8–11", "a preset still reads");
+  // Days: a daily sport, Nov 1 (the clock goes back that night) to Nov 3, counted whole, Eastern.
+  const daily = { season: 2027, label: "2026-27", now: 2, stages: [{ type: 2, name: "Regular Season", from: "2026-10-21T04:00Z", to: "2027-04-13T04:00Z" }], days: ["2026-10-21"], weeks: [] };
+  const now = Date.parse("2026-11-20T17:00Z");
+  const r = X.rangeOf(daily, now);
+  assert.deepEqual(r, { unit: "day", first: "2026-10-21", last: "2026-11-20" });
+  const d = X.windowOf("d20261101-20261103", daily, now);
+  assert.equal(new Date(d.from).toISOString(), "2026-11-01T04:00:00.000Z", "midnight EDT");
+  assert.equal(new Date(d.to).toISOString(), "2026-11-04T05:00:00.000Z", "the next midnight, EST");
+  assert.equal(d.words, "Nov 1 – Nov 3");
+  assert.equal(X.windowOf("d20261103-20261101", daily, now), null, "backwards");
+  assert.equal(X.windowOf("d7", daily, now).to, now);
+});
