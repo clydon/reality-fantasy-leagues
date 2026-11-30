@@ -80,18 +80,17 @@ three doors (replacing the sheet's "Start a game on · This game" row and the Ga
 your pick, the push's words; then 298's rows; then 179's calls as chat cards. Walk round 4's scenarios again after each
 (`walkthrough.js --only=make-live,make-td-draft,make-td-props,make-from-games`). [M · design · sports]
 
-**301. Play kinds as stats (Make a game's "What counts").** What ESPN's play-by-play names but no reader counts: the NFL's
-penalties (9 a game) and team timeouts (8), kickoffs, blocked field goals, a team's safeties; MLB's balls, strikes and fouls,
-robot-umpire challenges (4.7), errors, wild pitches, ground-rule doubles, pickoffs, balks, passed balls, pitch-clock violations;
-the NBA's layups, dunks (9), alley-oops, timeouts, coach's challenges, shot-clock violations, traveling, charges, goaltending,
-technical, flagrant and ejection; the NHL's penalties by kind and fights. Each becomes a count on the play (a team's, or a
-player's when the play names one: "PENALTY on LV-D.Glaze"), so a game can score it like any stat. The tallies and words:
-docs/design-round/make-a-game-journey.md, round 5. [M · engine · sports]
+**301. Play kinds as stats: built 2026-11-30 (Make a game step 3).** Each sport's PlayKind table (sport.ts): the NFL's every flag
+(about 13 a game) and timeouts; baseball's balls, called and swinging strikes, fouls, robot-umpire challenges, errors, wild
+pitches, balks, passed balls, pickoffs, ground-rule doubles, pitch-clock violations; the NBA's made layups, dunks and alley-oops,
+timeouts, coach's challenges, shot-clock violations, travels, charges, goaltending, technicals, flagrants, ejections; the NHL's
+fights, too many men and penalties by kind. All live (stat-frequency.js: 100%). tests/sports-kinds.test.js.
 
-**302. Two NFL stats the reader defines but never fills (noticed by stat-frequency.js).** Field goals made by distance (FGM0 to
-FGM50) are always 0, and a player's safety (SAF) too (a team's DSTSAF has it). Read them from the plays. And live, the plays carry
-only 92% of fumbles, 89% of fumbles lost and 60% of defensive touchdowns (the final box score's correction adds the rest), so a
-game made mid-game can't count them until the reader catches them as they happen (`stat-frequency.js`'s live column). [S · sports]
+**302. The NFL's partly-live stats (noticed by stat-frequency.js).** Live, the plays carry only 92% of fumbles, 89% of fumbles lost
+and a team's recoveries, and 60 to 71% of a defense's touchdowns (the final box score's correction adds the rest), so a part of
+the game can't count them (sport.ts `partial`) until the reader catches them as they happen. (Checked 2026-11-30: field goals by
+distance are filled, the 0-19 yard band is just rare; a player's safety counts when the play names the tackler, the team's always.)
+[S · sports]
 
 **300. A draft's words don't follow its fitting (noticed in the walk).** Fitted to a small pool, the game-night draft's gallery card
 says "2 players each" while its setup says "everyone drafts three" and the Games tab's tile "3 players each". Read the count from

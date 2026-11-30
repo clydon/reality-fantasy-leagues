@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 
 // Hockey (the NHL): its vocabulary and ESPN's readers.
 //
@@ -101,6 +101,21 @@ export function secondsOf(clock: unknown): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
+/** Kinds of play the reader doesn't count (docs/PLAN-make-a-game.md step 3): fights, too many men, and the commonest penalties by
+ *  kind (penalties as a whole are the reader's own PN). */
+export const HOCKEY_KINDS: PlayKind[] = [
+  { key: "FIGHT", label: "Fights", short: "FGT", noun: "fight", match: /^Fighting\|/, to: { person: true }, better: "lower" },
+  { key: "TMM", label: "Too many men", short: "TMM", noun: "too-many-men call", match: /Too Many Men/, to: { team: true }, better: "lower" },
+  { key: "ROUGH", label: "Roughing penalties", short: "RGH", noun: "roughing penalty", match: /^Roughing\|/, to: { person: true }, better: "lower" },
+  { key: "HOOK", label: "Hooking penalties", short: "HK", noun: "hooking penalty", match: /^Hooking/, to: { person: true }, better: "lower" },
+  { key: "TRIP", label: "Tripping penalties", short: "TRP", noun: "tripping penalty", match: /^Tripping\|/, to: { person: true }, better: "lower" },
+  { key: "HOLD", label: "Holding penalties", short: "HLD", noun: "holding penalty", match: /^Holding\|/, to: { person: true }, better: "lower" },
+  { key: "HSTK", label: "High-sticking penalties", short: "HS", noun: "high-sticking penalty", match: /^High.sticking/i, to: { person: true }, better: "lower" },
+  { key: "SLASH", label: "Slashing penalties", short: "SL", noun: "slashing penalty", match: /^Slashing\|/, to: { person: true }, better: "lower" },
+  { key: "XCHK", label: "Cross-checking penalties", short: "XC", noun: "cross-checking penalty", match: /^Cross.checking/i, to: { person: true }, better: "lower" },
+  { key: "INTF", label: "Interference penalties", short: "INT", noun: "interference penalty", match: /^Interference\|/, to: { person: true }, better: "lower" },
+];
+
 export class Hockey extends TeamSport {
   readonly id = "hockey";
   readonly name = "Hockey";
@@ -110,8 +125,10 @@ export class Hockey extends TeamSport {
     { key: SKATING, label: "Skating" },
     { key: GOALTENDING, label: "Goaltending" },
     { key: ICE, label: "Ice time and penalties" },
+    { key: "plays", label: "The play-by-play" },
   ];
-  readonly stats = STATS;
+  readonly stats = [...STATS, ...kindStats(HOCKEY_KINDS)];
+  readonly kinds = HOCKEY_KINDS;
   readonly periods: Periods = { word: "period", plural: "periods", regulation: 3, extra: "overtime" };
   readonly runtime: number = 150;
   readonly lock: LockCadence = "daily";

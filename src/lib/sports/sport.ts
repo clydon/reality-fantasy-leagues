@@ -326,6 +326,41 @@ export const pair = (v: unknown): [number, number] | null => {
 
 /** A count stat (it adds, and plays carry it), in a stat group. */
 export const count = (key: string, label: string, short: string, noun: string, group: string, better: Better = "higher", known?: "final"): StatDef => ({ key, label, short, noun, group, better, kind: "count", ...(known ? { known } : {}) });
+
+/**
+ * A kind of play ESPN names that no reader counts (docs/PLAN-make-a-game.md step 3; BACKLOG 301: penalties, timeouts, challenges,
+ * dunks, fights, errors, wild pitches), as a count on the play: the team's, or a person's on it. Live as any play is (it's never in
+ * the final box score, so the final's correction leaves it as the plays have it). The words are the sport's (its vocabulary).
+ */
+export interface PlayKind {
+  key: string;
+  label: string;
+  short: string;
+  noun: string;
+  /** ESPN's kind of play (its type's text; baseball's type key too). */
+  match: RegExp;
+  /** Counted each time these words appear in the play's text instead (a global pattern, its first group a team code: a flag can
+   *  be inside any kind of play, "PENALTY on CLE-..."), each one's team from its code. */
+  words?: RegExp;
+  /** Whose count it is: the team the play names in its words (`code`: the text's team code, matched to ESPN's abbreviation, else
+   *  the other side), else the play's team; or a person on it (`as`: ESPN's participant type, a pitcher or a batter; else the first). */
+  to: { team: true; code?: RegExp } | { person: true; as?: string };
+  /** Only a play that scores (a made dunk, not a missed one). */
+  made?: true;
+  better?: Better;
+}
+/** A sport's kinds as its stats (counts in the "plays" group). */
+export const kindStats = (kinds: PlayKind[]): StatDef[] => kinds.map((k) => count(k.key, k.label, k.short, k.noun, "plays", k.better ?? "higher"));
+/** One of ESPN's plays as the kinds read it. */
+interface RawPlay {
+  id?: string | number;
+  type?: { text?: string; type?: string };
+  text?: string;
+  team?: { id?: string | number };
+  start?: { team?: { id?: string | number } };
+  participants?: { athlete?: { id?: string | number }; type?: string }[];
+  scoringPlay?: boolean;
+}
 /** A position in a position group. */
 export const position = (key: string, label: string, group: string): Position => ({ key, label, group });
 /** Someone's count of a stat, 0 when they have none. */
@@ -398,6 +433,8 @@ export abstract class Sport {
   /** The stat groups, in the order they show ("batting", "pitching"), each with its label. */
   abstract readonly statGroups: { key: string; label: string }[];
   abstract readonly stats: StatDef[];
+  /** The kinds of play it counts besides its reader's stats (PlayKind: step 3); none unless the sport says. */
+  readonly kinds: PlayKind[] = [];
   abstract readonly periods: Periods;
   abstract readonly lock: LockCadence;
   /** The ESPN leagues it reads (the second half of "basketball/nba"), when not every league of its sport plays the same way
@@ -545,11 +582,13 @@ export abstract class TeamSport extends Sport {
    */
   correction(state: GameState, box: Box): Record<string, Stats> {
     const out: Record<string, Stats> = {};
+    // A kind of play's count (step 3) is never in the box score: the plays are all there is of it, left as they have it.
+    const kinds = new Set(this.kinds.map((k) => k.key));
     // Someone the plays credited who isn't in ESPN's box score at all, or is there with no line (a basketball player who
     // didn't play): every count taken back.
     for (const [who, have] of Object.entries(state.lines)) {
       if (box.people[who] && Object.keys(box.people[who].stats).length) continue;
-      const d = Object.fromEntries(Object.entries(have).map(([k, v]) => [k, -v]));
+      const d = Object.fromEntries(Object.entries(have).filter(([k]) => !kinds.has(k)).map(([k, v]) => [k, -v]));
       if (Object.keys(d).length) out[who] = d;
     }
     for (const [who, person] of Object.entries(box.people)) {
@@ -571,6 +610,7 @@ export abstract class TeamSport extends Sport {
    */
   timeline(summary: EspnSummary): Play[] {
     const plays = this.readPlays(summary);
+    this.addKinds(plays, summary);
     const box = this.readBox(summary);
     if (!box?.final) return plays;
     const deltas = this.correction(this.reduce(plays), box);
@@ -589,6 +629,66 @@ export abstract class TeamSport extends Sport {
   /** The game as of a moment, from ESPN's summary: `reduce(timeline(summary), at)`, its score 0-0 before the first play. */
   stateAt(summary: EspnSummary, at?: string | number | Date | null): GameState {
     return this.reduce(this.timeline(summary), at, headerTeams(summary).map((t) => t.id));
+  }
+
+  /** ESPN's plays as they came, for the kinds (football's are by drive: Football's own). */
+  protected rawPlays(summary: EspnSummary): RawPlay[] {
+    return ((summary as { plays?: RawPlay[] }).plays ?? []) as RawPlay[];
+  }
+
+  /**
+   * Each kind of play's count on the plays it names (PlayKind), in place: the team's, or the person's on it.
+   */
+  addKinds(plays: Play[], summary: EspnSummary): void {
+    if (!this.kinds.length) return;
+    const byId = new Map(plays.map((p) => [p.id, p]));
+    const teams = headerTeams(summary);
+    /** A team code in a play's words: ESPN's abbreviation, or a text's own code for it ("CLV" for CLE, "HST" for HOU, "BLT" for BAL):
+     *  the one side whose abbreviation starts with its letter; null when that isn't one side. */
+    const teamByCode = (code: string): string | null => {
+      const hit = teams.find((t) => t.abbreviation === code);
+      if (hit) return hit.id;
+      const same = teams.filter((t) => t.abbreviation && t.abbreviation[0] === code[0]);
+      return same.length === 1 ? same[0].id : null;
+    };
+    // A play the reader folded into another (baseball's wild pitch, balk or pickoff, read with the pitch around it): its kind goes on
+    // the last play read before it, the same moment.
+    let last: Play | null = null;
+    for (const raw of this.rawPlays(summary)) {
+      const own = byId.get(String(raw.id ?? ""));
+      if (own) last = own;
+      const play = own ?? last;
+      if (!play) continue;
+      const kind = `${raw.type?.text ?? ""}|${raw.type?.type ?? ""}`;
+      const add = (who: string, key: string) => {
+        const deltas = { ...play.deltas, [who]: { ...(play.deltas?.[who] ?? {}) } };
+        deltas[who][key] = (deltas[who][key] ?? 0) + 1;
+        play.deltas = deltas;
+        if (!play.people.includes(who) && !teams.some((t) => t.id === who)) play.people = [...play.people, who];
+      };
+      const playTeam = raw.team?.id != null ? String(raw.team.id) : raw.start?.team?.id != null ? String(raw.start.team.id) : play.team;
+      for (const k of this.kinds) {
+        if (!k.match.test(kind)) continue;
+        if (k.made && !raw.scoringPlay) continue;
+        if (k.words) {
+          for (const m of (raw.text ?? play.text ?? "").matchAll(k.words)) {
+            const who = (m[1] ? teamByCode(m[1]) : null) ?? playTeam;
+            if (who) add(who, k.key);
+          }
+          continue;
+        }
+        let who: string | null = null;
+        if ("team" in k.to) {
+          const m = k.to.code ? k.to.code.exec(raw.text ?? play.text ?? "") : null;
+          who = (m ? teamByCode(m[1]) : null) ?? playTeam;
+        } else {
+          const as = k.to.as;
+          const p = (as ? raw.participants?.find((x) => x.type === as) : null) ?? raw.participants?.[0];
+          who = p?.athlete?.id != null ? String(p.athlete.id) : null;
+        }
+        if (who) add(who, k.key);
+      }
+    }
   }
 
   /**

@@ -1,6 +1,6 @@
 # Make a game: the build
 
-**Status (2026-11-29):** steps 1, 1b and 2 built (engine, tested on recorded games); step 3 next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
+**Status (2026-11-29):** steps 1 to 3 built (engine, tested on recorded games); step 4, the sheet, next. The design is docs/design-round/make-a-game-journey.md (rounds 1 to 6, the user's
 decisions in it) and its story (claude.ai artifact ERnGMvZqGbUAQ3B3vF3wVi). BACKLOG 298, 299, 301, 302 and 179 are its parts.
 
 ## What's decided (from the journey)
@@ -64,6 +64,14 @@ line (`lines.ts`: `partShare`, the share of regulation a part covers, baseball's
 
 **3. Play kinds as stats (BACKLOG 301).** Penalties, timeouts, challenges, dunks, fights, errors, wild pitches: counts on the play
 (a team's, or a player's when it names one), so steps 1 and 2 count them like any stat. And 302's reader gaps.
+
+**Step 3 as built (2026-11-30).** A kind of play ESPN names that no reader counted is a stat now (sport.ts `PlayKind`, each sport's
+table: football's flags in any play's words, each on its team by the text's code, and timeouts; baseball's pitch results,
+challenges, errors, wild pitches, balks, passed balls, pickoffs; basketball's made layups, dunks and alley-oops, timeouts,
+challenges, violations, technicals, flagrants, ejections; hockey's fights, too many men, penalties by kind). Counted on the play it
+names in the timeline (`addKinds`; a play the reader folded into another goes on the one before it), kept through the final's
+correction (the box score never has them), in a "plays" stat group, live. Measured on the same real games: all 100% live.
+tests/sports-kinds.test.js. BACKLOG 302 is now only the NFL's partly-live fumbles.
 
 **4. The sheet (BACKLOG 299).** The doors, the menu, the setups, the slots, All stats (a stored frequency table per league, from
 the finals), your pick, the push's words, Again. Walk round 4's scenarios again.

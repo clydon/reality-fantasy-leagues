@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
 
 // Basketball (the NBA and the WNBA; college basketball, its own feed, below): its vocabulary and ESPN's readers.
 //
@@ -130,13 +130,32 @@ function tally() {
 /** A foul that's a personal foul (a flagrant is; a technical, a defensive three seconds or a delay of game isn't). */
 const PERSONAL = (what: string) => /\bfoul\b|\bcharge\b/.test(what) && !/technical|3-second|three-second|three second|delay/.test(what);
 
+/** Kinds of play the reader doesn't count (docs/PLAN-make-a-game.md step 3): made layups, dunks and alley-oops, each team's
+ *  timeouts, coach's challenges and shot-clock violations, and a player's travels, charges, goaltending, technicals, flagrants and
+ *  ejections. */
+export const BASKETBALL_KINDS: PlayKind[] = [
+  { key: "LAYUP", label: "Layups", short: "LAY", noun: "layup", match: /Layup|Finger Roll/, made: true, to: { person: true } },
+  { key: "DUNK", label: "Dunks", short: "DNK", noun: "dunk", match: /Dunk/, made: true, to: { person: true } },
+  { key: "OOP", label: "Alley-oops", short: "OOP", noun: "alley-oop", match: /Alley Oop/, made: true, to: { person: true } },
+  { key: "TMO", label: "Timeouts", short: "TO", noun: "timeout", match: /Timeout/, to: { team: true } },
+  { key: "CHAL", label: "Coach's challenges", short: "CH", noun: "coach's challenge", match: /Challenge/, to: { team: true } },
+  { key: "SCV", label: "Shot-clock violations", short: "SCV", noun: "shot-clock violation", match: /Shot Clock Turnover/, to: { team: true }, better: "lower" },
+  { key: "TRV", label: "Travels", short: "TRV", noun: "travel", match: /^Traveling/, to: { person: true }, better: "lower" },
+  { key: "CHG", label: "Charges", short: "CHG", noun: "charge", match: /Offensive Charge/, to: { person: true }, better: "lower" },
+  { key: "GT", label: "Goaltending", short: "GT", noun: "goaltend", match: /Goaltending/, to: { person: true }, better: "lower" },
+  { key: "TECH", label: "Technical fouls", short: "T", noun: "technical", match: /^(Technical Foul|Double Technical Foul|Defensive 3-Seconds Technical)\|/, to: { person: true }, better: "lower" },
+  { key: "FLAG", label: "Flagrant fouls", short: "FF", noun: "flagrant foul", match: /^Flagrant Foul/, to: { person: true }, better: "lower" },
+  { key: "EJ", label: "Ejections", short: "EJ", noun: "ejection", match: /^Ejection\|/, to: { person: true }, better: "lower" },
+];
+
 export class Basketball extends TeamSport {
   readonly id = "basketball";
   readonly name: string = "Basketball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  readonly statGroups = [{ key: BOX, label: "Box score" }];
-  readonly stats = STATS;
+  readonly statGroups = [{ key: BOX, label: "Box score" }, { key: "plays", label: "The play-by-play" }];
+  readonly stats = [...STATS, ...kindStats(BASKETBALL_KINDS)];
+  readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods = QUARTERS;
   readonly runtime: number = 150;
   readonly lock: LockCadence = "daily";
@@ -330,7 +349,8 @@ const nameIn = (name: string) => new RegExp(`(?<![\\p{L}\\p{M}])${name.replace(/
  */
 export class CollegeBasketball extends Basketball {
   readonly name: string;
-  readonly stats = STATS.filter((s) => s.key !== "PM");
+  readonly stats = [...STATS.filter((s) => s.key !== "PM"), ...kindStats(BASKETBALL_KINDS)];
+  readonly kinds = BASKETBALL_KINDS;
   readonly periods: Periods;
   readonly runtime: number = 120;
   readonly leagues: string[];

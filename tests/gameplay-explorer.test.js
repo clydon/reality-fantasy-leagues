@@ -100,6 +100,9 @@ test('frozen v1 state still reproduces through the existing generator and accept
         if (was[k] === undefined) delete st[k]; else st[k] = structuredClone(was[k]);
       }
       st.game.extras = structuredClone(was.game.extras);
+      // And the kinds of play counted since 2026-11-30 (docs/PLAN-make-a-game.md step 3: every flag, each team's timeouts), stats the
+      // frozen state predates.
+      for (const k of ['PEN', 'TMO']) if (scenario.state.statDefs) delete scenario.state.statDefs[k];
     }
     assert.equal(J.digest(scenario.state), J.digest(original.scenario.state), name);
     assert.deepEqual(scenario.marks, original.scenario.marks);

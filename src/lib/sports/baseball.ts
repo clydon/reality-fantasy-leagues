@@ -1,4 +1,4 @@
-import { TeamSport, addStats, count, headerTeams, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
 
 // Baseball (the MLB; college baseball is CollegeBaseball, on its vocabulary and this reader): its vocabulary and ESPN's
 // readers. ESPN's per-player batting lines have no doubles, triples or total bases (its labels are H-AB AB R H RBI HR BB K #P
@@ -300,6 +300,24 @@ export function movedBy(before: (string | null)[], clauses: { id: string | null;
 /** The verbs a batter's clause starts with, for a clause whose name didn't match anyone ("Martin walked"). */
 const BATTER_VERB = /\b(?:singled|singles|doubled|doubles|tripled|triples|homered|homers|hit|walked|walks|intentionally|struck|strikes|called|grounded|grounds|flied|flies|lined|lines|popped|pops|fouled|fouls|bunted|reached|safe)\b/;
 
+/** Kinds of play the reader doesn't count (docs/PLAN-make-a-game.md step 3): each pitch's result (a pitcher's balls, called and
+ *  swinging strikes; a batter's fouls), robot-umpire challenges, errors (on the pitcher, his side's), wild pitches, balks, passed
+ *  balls, pickoffs, ground-rule doubles, pitch-clock violations. */
+export const BASEBALL_KINDS: PlayKind[] = [
+  { key: "BALLS", label: "Balls thrown", short: "B", noun: "ball", match: /^Ball\b/, to: { person: true, as: "pitcher" } },
+  { key: "CSTR", label: "Called strikes", short: "CS", noun: "called strike", match: /^Strike Looking/, to: { person: true, as: "pitcher" } },
+  { key: "SWSTR", label: "Swinging strikes", short: "SW", noun: "swinging strike", match: /^Strike Swinging/, to: { person: true, as: "pitcher" } },
+  { key: "FOUL", label: "Foul balls", short: "F", noun: "foul ball", match: /^(Foul Ball|Bunted Foul)/, to: { person: true, as: "batter" } },
+  { key: "ABS", label: "Challenges", short: "CH", noun: "challenge", match: / - (Overturned|Confirmed)/, to: { person: true, as: "batter" } },
+  { key: "E", label: "Errors", short: "E", noun: "error", match: /On Error/, to: { person: true, as: "pitcher" }, better: "lower" },
+  { key: "WP", label: "Wild pitches", short: "WP", noun: "wild pitch", match: /^Wild Pitch/, to: { person: true, as: "pitcher" }, better: "lower" },
+  { key: "BK", label: "Balks", short: "BK", noun: "balk", match: /^Balk/, to: { person: true, as: "pitcher" }, better: "lower" },
+  { key: "PB", label: "Passed balls", short: "PB", noun: "passed ball", match: /^Passed Ball/, to: { person: true, as: "catcher" }, better: "lower" },
+  { key: "PKO", label: "Pickoffs", short: "PO", noun: "pickoff", match: /Pick ?[Oo]ff/, to: { person: true, as: "pitcher" } },
+  { key: "GRD", label: "Ground-rule doubles", short: "GRD", noun: "ground-rule double", match: /Ground Rule Double/, to: { person: true, as: "batter" } },
+  { key: "PCV", label: "Pitch-clock violations", short: "PCV", noun: "pitch-clock violation", match: /Pitch Timer Violation/, to: { person: true, as: "pitcher" }, better: "lower" },
+];
+
 export class Baseball extends TeamSport {
   readonly id = "baseball";
   readonly name: string = "Baseball";
@@ -308,8 +326,10 @@ export class Baseball extends TeamSport {
   readonly statGroups = [
     { key: BATTING, label: "Batting" },
     { key: PITCHING, label: "Pitching" },
+    { key: "plays", label: "The play-by-play" },
   ];
-  readonly stats = STATS;
+  readonly stats = [...STATS, ...kindStats(BASEBALL_KINDS)];
+  readonly kinds = BASEBALL_KINDS;
   readonly periods: Periods = { word: "inning", plural: "innings", regulation: 9, extra: "extra innings" };
   readonly lock: LockCadence = "daily";
   // College baseball's box and feeds are ESPN's others: CollegeBaseball.

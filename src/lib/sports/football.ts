@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
 // reader, through the same drives frame, readDrives): its vocabulary and ESPN's readers.
@@ -149,6 +149,13 @@ export const FOOTBALL_STATS: StatDef[] = [
 // defense's touchdowns 60 to 71%; the final box score's correction adds the rest), so a part of the game can't count them
 // (BACKLOG 302: until the reader catches them as they happen).
 for (const s of FOOTBALL_STATS) if (["FUM", "FUML", "DTD", "DSTTD", "DSTFR"].includes(s.key)) s.partial = true;
+
+/** Kinds of play the reader doesn't count (docs/PLAN-make-a-game.md step 3): every flag thrown (in any play's words, each on its
+ *  team: about 12 a game) and each team's timeouts (8). */
+export const FOOTBALL_KINDS: PlayKind[] = [
+  { key: "PEN", label: "Penalties", short: "PEN", noun: "penalty", match: /./, words: /\bPENALTY on ([A-Z]{2,4})-/gi, to: { team: true }, better: "lower" },
+  { key: "TMO", label: "Timeouts", short: "TO", noun: "timeout", match: /^Timeout\|/, to: { team: true, code: /\bby ([A-Z]{2,4})\b/ } },
+];
 
 const GROUPS: PositionGroup[] = [
   { key: "offense", label: "Offense", stats: [PASSING, RUSHING, RECEIVING, TWO_POINT, FUMBLES, RETURNS] },
@@ -301,8 +308,13 @@ export class Football extends TeamSport {
     { key: KICKING, label: "Kicking" },
     { key: PUNTING, label: "Punting" },
     { key: TEAM_DEFENSE, label: "Team defense" },
+    { key: "plays", label: "The play-by-play" },
   ];
-  readonly stats = FOOTBALL_STATS;
+  readonly stats = [...FOOTBALL_STATS, ...kindStats(FOOTBALL_KINDS)];
+  readonly kinds = FOOTBALL_KINDS;
+  protected rawPlays(summary: EspnSummary) {
+    return drivePlays(summary).map((x) => x.p) as never[];
+  }
   readonly periods: Periods = { word: "quarter", plural: "quarters", regulation: 4, extra: "overtime" };
   readonly runtime: number = 195;
   readonly lock: LockCadence = "weekly";
