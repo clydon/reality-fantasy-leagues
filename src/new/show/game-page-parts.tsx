@@ -301,11 +301,12 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
 
 /** The top scorer's twist, chosen on the page: each option a plate with its multiplier on the tag (the chosen one white, the rest
  *  dim), a named white confirm only while there's a change to save; once chosen it folds to one line, "Change it" opening it. */
-export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1 }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; inPanel?: boolean; times?: number }) {
+export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, onDone }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; inPanel?: boolean; times?: number; onDone?: () => void }) {
   const qc = useQueryClient();
   const [picked, setPicked] = useState<string | null>(t.next?.choice ?? null);
   const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState(!t.next?.choice);
+  // Opened from the chooser's Change (onDone given): the cards straight away, a Keep to close them unchanged.
+  const [editing, setEditing] = useState(!t.next?.choice || !!onDone);
   const name = t.twist.of.find((o) => o.id === picked)?.name ?? null;
   const changed = picked !== (t.next?.choice ?? null);
   const save = async () => {
@@ -315,6 +316,7 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1 }:
       await chooseTwist(leagueId, picked);
       await qc.invalidateQueries({ queryKey: ["new-design", "twist", leagueId] });
       setEditing(false);
+      onDone?.();
       toast(`${name}: it's set for ${epName(words, t.next?.episode ?? 0)}`);
     } catch (e) {
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -355,8 +357,8 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1 }:
         )}
       </div>
       {inPanel ? (
-        <button type="button" data-twist-save disabled={saving || !picked || !changed} onClick={save} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"}`}>
-          {saving ? "Saving…" : picked && changed ? `Choose ${name}` : "Choose one"}
+        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
+          {saving ? "Saving…" : picked && changed ? `Choose ${name}` : picked && onDone ? `Keep ${name}` : "Choose one"}
         </button>
       ) : (
         picked &&

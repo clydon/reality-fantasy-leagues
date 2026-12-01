@@ -28,7 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
-import { BountyPanel, PairSlotPanel, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { BountyPanel, PairSlotPanel, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -429,7 +429,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {/* A pair slot while it's empty (slice 6): a due move, first. */}
       {m.inPlace === "slots" && <PairSlotPanel show={show} wg={wg} />}
       {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
-      {m.inPlace === "twist" && p.twist?.next?.youChoose && (
+      {m.inPlace === "twist" && p.twist?.next?.youChoose && !(p.twist.next.choice && wg.lineup) && (
         <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[14px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
           <MineHead title={`You scored most in ${epName(show.words, p.twist.next.episode - 1, "short")}`} lock={p.twist.next.closesAt ? `Locks ${when(p.twist.next.closesAt)}` : ""} due={!p.twist.next.choice} />
           <p className="mt-1 text-[14px] text-muted-foreground">So you choose {epName(show.words, p.twist.next.episode, "short")}&apos;s twist. It applies to everyone, you too.</p>
@@ -560,15 +560,18 @@ function LineupEntry(p: LeagueProps) {
   const cap = wg.twists?.captain ?? null;
   const times = episodeTimes(show, wg);
   const tw = p.twist?.next && p.twist.next.episode === L.episode ? p.twist : null;
-  // Who chooses: last episode's top scorer (the twist's rule; the read says only whether it's you).
-  const chooser = gl.last.best?.name ?? "The top scorer";
+  // Who chooses: last episode's top scorer (the twist's rule; the read names them).
+  const chooser = tw?.next?.by?.name || gl.last.best?.name || "The top scorer";
+  // Chosen, before the episode: sealed for everyone, the chooser's own with Change (slice 6).
+  const twLater = !!tw && (tw.next!.youChoose ? !!tw.next!.choice : !!tw.next!.chosen);
   return (
     <Panel due={n.state === "due"} data="lineup">
       <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} times={times} />
       {/* A secret role (slice 6): one quiet line, for its holder and for everyone else (never who). */}
       <RoleLine roles={p.roles} players={gl.field.length} />
       {/* The top scorer's twist (slice 5): what it could make the episode, said once on the head; the chooser has it as a move first. */}
-      {tw && !tw.next!.youChoose && (
+      {twLater && <TwistLater leagueId={wg.leagueId} t={tw!} words={show.words} times={times} />}
+      {tw && !twLater && !tw.next!.youChoose && (
         <p data-twist-line className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
           <b className="text-[15px] text-foreground">
             {tw.next!.choice ? `${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name ?? "A twist"} for ${epName(show.words, tw.next!.episode, "short")}` : times > 1 ? `${epName(show.words, tw.next!.episode, "short")} counts ×${num(times)} · ${chooser}'s twist makes it ${tw.twist.of.map((o) => `×${num(o.times * times)}`).join(" or ")}` : `${chooser}'s twist could make ${epName(show.words, tw.next!.episode, "short")} ${tw.twist.of.map((o) => `×${num(o.times)}`).join(" or ")}`}
@@ -615,7 +618,7 @@ function LineupEntry(p: LeagueProps) {
               <b className="text-[15px] text-foreground">
                 {firstName(castOf(cap.castawayId)?.name)} counts ×{num(cap.times * times)} in {epName(show.words, L.episode, "short")}
               </b>
-              {` · captain ×${num(cap.times)}${times > 1 ? ` and the episode's ×${num(times)}` : ""}${tw && !tw.next!.choice ? ` · ×${num(cap.times * times * Math.max(...tw.twist.of.map((o) => o.times)))} if the twist doubles it` : ""}. Change your captain in Edit lineup.`}
+              {` · captain ×${num(cap.times)}${times > 1 ? ` and the episode's ×${num(times)}` : ""}${tw && tw.next!.choice ? ` · ×${num(cap.times * times * (tw.twist.of.find((o) => o.id === tw.next!.choice)?.times ?? 1))} with your ${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name.toLowerCase() ?? "twist"}` : tw ? ` · ×${num(cap.times * times * Math.max(...tw.twist.of.map((o) => o.times)))} if the twist doubles it` : ""}. Change your captain in Edit lineup.`}
             </>
           ) : (
             "No captain yet: name one in your lineup"
@@ -745,7 +748,7 @@ function RecapLine({ show, gl, news, second, onTab }: LeagueProps & { gl: Glance
 
 // ---------- everyone's results ----------
 
-function EpHead({ show, ep, eps, onStep, title }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string }) {
+function EpHead({ show, ep, eps, onStep, title, chip }: { show: ShowData; ep: number; eps: number[]; onStep: (n: number) => void; title?: string; chip?: string | null }) {
   const at = eps.indexOf(ep);
   const early = show.episodes?.episodes.find((e) => e.number === ep)?.stage === "early";
   return (
@@ -753,11 +756,13 @@ function EpHead({ show, ep, eps, onStep, title }: { show: ShowData; ep: number; 
       <button type="button" aria-label="The episode before" data-ep-prev disabled={at <= 0} onClick={() => onStep(eps[at - 1])} className="nd-press grid size-9 place-items-center rounded-full disabled:opacity-30">
         <ChevronLeft className="size-5" aria-hidden />
       </button>
-      <b className="text-[16px]">{title ?? epName(show.words, ep, "short")}</b>
+      <b className={`text-[16px] ${chip ? "flex-none whitespace-nowrap" : ""}`}>{title ?? epName(show.words, ep, "short")}</b>
       <button type="button" aria-label="The episode after" data-ep-next disabled={at < 0 || at >= eps.length - 1} onClick={() => onStep(eps[at + 1])} className="nd-press grid size-9 place-items-center rounded-full disabled:opacity-30">
         <ChevronRight className="size-5" aria-hidden />
       </button>
-      <span className={`type-caption ml-auto inline-flex h-[22px] items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>
+      {/* A played twist (slice 6): what it did to this episode and whose it was, beside the stamp. */}
+      {chip && <span data-ep-twist className="type-num inline-flex h-[24px] min-w-0 items-center truncate whitespace-nowrap rounded-[4px] bg-secondary px-[7px] text-[15px] font-black">{chip}</span>}
+      <span className={`type-caption ml-auto inline-flex h-[22px] flex-none items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${early ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>{early ? "Early" : "Final"}</span>
     </div>
   );
 }
@@ -781,6 +786,8 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   const { show, wg, gl } = p;
   const eps = wg.plays.episodes;
   const [ep, setEp] = useState(gl.through);
+  const tp = p.kind === "scores" ? p.twist?.played.find((x) => x.episode === ep && x.twist) : null;
+  const chip = tp ? `${tp.name ?? "A twist"} · ${tp.by ? `${tp.by.name}'s twist` : "nobody chose"}` : null;
   if (!eps.length || gl.through < 1)
     return (
       <Panel>
@@ -790,7 +797,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[14px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
         {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
@@ -935,9 +942,13 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const closed = (d?.questions ?? []).filter((x) => x.status === "closed" && x.people.length);
   if (!d || !closed.length) return <p className="text-[14.5px] text-muted-foreground">Nobody&apos;s answers to show for {epName(show.words, ep, "short")} yet.</p>;
   const faces = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
+  // A parlay (slice 6): its questions as one, a row a person (both answers, what hit), before any other question.
+  const parlay = (wg.page.facts.parlays ?? []).find((pl) => pl.of.length > 1 && pl.of.every((id) => closed.some((x) => x.id === id))) ?? null;
+  const rest = parlay ? closed.filter((x) => !parlay.of.includes(x.id)) : closed;
   return (
     <>
-      {closed.map((x) => {
+      {parlay && <ParlaySaid wg={wg} gl={gl} ep={ep} times={parlay.times} qs={parlay.of.map((id) => closed.find((x) => x.id === id)!)} faces={faces} />}
+      {rest.map((x) => {
         const groups = new Map<string, { key: string; right: boolean | null; people: typeof x.people }>();
         for (const pp of x.people) {
           const a = answerOf(pp.answer);
@@ -960,6 +971,10 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         const me = x.people.find((pp) => pp.you);
         const vsBot = bot && me ? (me.right && !bot.right ? "You beat the bot" : !me.right && bot.right ? "The bot beat you" : me.right ? "You both had it" : "Neither of you had it") : null;
         const botKey = bot ? (typeof bot.answer === "string" ? bot.answer : JSON.stringify(bot.answer)) : "";
+        // Who goes home: the answer is who went, the rest stayed (round 3's wording); and who didn't answer, said once at the foot.
+        const home = /goes home|voted out|leaves/i.test(x.ask);
+        const said = new Set(x.people.map((pp) => pp.playerId));
+        const none = gl.field.filter((f) => !said.has(f.playerId));
         // A bank with stakes (slice 5, the mock's state-dials-stakes~answers): a row a person, their answer, their stake and what it did.
         if (x.people.some((pp) => stakeOf(pp.answer) != null))
           return (
@@ -1001,7 +1016,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 {vsBot}
               </p>
             )}
-            <Awards list={[{ tag: x.ask, tone: right.length ? "good" : "bad", text: right.length ? `${right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ")} called it` : answerIds.length ? `Nobody saw ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} coming` : "Nobody saw it coming" }]} />
+            <Awards list={[{ tag: x.ask, tone: right.length ? "good" : "bad", text: right.length ? `${right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ")} called it${home && answerIds.length ? `: ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} went home` : ""}` : answerIds.length ? `Nobody saw ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} coming` : "Nobody saw it coming" }]} />
             {list.map((grp) => {
               const face = faces.get(grp.key);
               return (
@@ -1015,7 +1030,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                   )}
                   <span className="min-w-0">
                     <b className="block truncate text-[15.5px]">{firstName(nameOf(grp.key))}</b>
-                    <small className={`text-[13px] font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? "The answer ✓" : grp.right === false ? "Not it" : "To settle"}</small>
+                    <small className={`text-[13px] font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? "The answer ✓" : grp.right === false ? (home ? "Stayed" : "Not it") : "To settle"}</small>
                   </span>
                   <span className="flex flex-wrap justify-end gap-1">
                     {grp.people.length ? (
@@ -1027,6 +1042,11 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 </div>
               );
             })}
+            {none.length > 0 && (
+              <p data-said-none className="pb-2 pt-1 text-[14px] text-muted-foreground">
+                No answer: {none.map((f) => (f.you ? "you" : f.first)).join(", ")}
+              </p>
+            )}
             {bot && (
               <div data-bot-call className="mt-1 grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t-2 border-dashed border-border pt-2.5">
                 <span className="grid size-11 place-items-center rounded-[8px] bg-foreground text-background">
@@ -1037,14 +1057,83 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                   <small className="text-[13px] text-muted-foreground">said {firstName(nameOf(botKey))}</small>
                 </span>
                 {faces.get(botKey) ? <Face src={faces.get(botKey)!.photo} name={faces.get(botKey)!.name} className="size-9 rounded-[6px]" /> : <span />}
-                <b className={`type-caption text-[15px] ${bot.right ? "text-good" : "text-muted-foreground"}`}>{bot.right ? "right" : bot.right === false ? "wrong" : "to settle"}</b>
+                <b className={`type-num text-[17px] ${bot.right ? "text-good" : "text-muted-foreground"}`}>{bot.right ? "right" : bot.right === false ? "wrong" : "to settle"}</b>
               </div>
             )}
           </div>
         );
       })}
-      {gl.field.length > 0 && !compact && <p className="mt-2 text-[13.5px] text-muted-foreground">Answers show once their question locks.</p>}
+      {/* Only while something this episode is still open: a settled night has nothing waiting. */}
+      {gl.field.length > 0 && !compact && (d.questions ?? []).some((x) => x.status !== "closed") && <p className="mt-2 text-[13.5px] text-muted-foreground">Answers show once their question locks.</p>}
     </>
+  );
+}
+
+type SaidQ = NonNullable<ReturnType<typeof useGameQuestions>["data"]>["questions"][number];
+type SaidFace = { id: string; name: string; photo?: string | null };
+const TIMES_WORD: Record<number, string> = { 2: "double", 3: "triple" };
+
+/** A parlay's night (the mock's state-more-parlay~answers): a row a person, their answers with a tick on each right one, PARLAY ×N on
+ *  whoever got them all, their night's points; then what each question came to and who hit, said once. */
+function ParlaySaid({ wg, gl, ep, times, qs, faces }: { wg: GameView; gl: GlanceM; ep: number; times: number; qs: SaidQ[]; faces: Map<string, SaidFace> }) {
+  const totals = new Map(playsOf(gl, wg, ep).map((r) => [r.person.playerId, r.total]));
+  const words = (a: unknown) => {
+    const v = answerOf(a);
+    if (typeof v !== "string") return "";
+    const f = faces.get(v);
+    return f ? firstName(f.name) : v.charAt(0).toUpperCase() + v.slice(1);
+  };
+  const rows = gl.field
+    .map((f) => {
+      const ans = qs.map((x) => x.people.find((pp) => pp.playerId === f.playerId) ?? null);
+      return { f, ans, hit: ans.every((a) => a?.right === true), total: totals.get(f.playerId) ?? ans.reduce((n, a) => n + (a?.earned ?? 0), 0) };
+    })
+    .sort((a, b) => b.total - a.total);
+  const hits = rows.filter((r) => r.hit);
+  const all = qs.length === 2 ? "both" : `all ${qs.length}`;
+  const said = qs
+    .map((x) => {
+      const r = (x.verdict as { right?: unknown } | null)?.right;
+      const ids = (Array.isArray(r) ? r : [r]).filter((y): y is string => typeof y === "string");
+      if (!ids.length) return null;
+      return /goes home|voted out|leaves/i.test(x.ask) ? `${ids.map(words).join(" and ")} went home.` : `${x.ask} ${ids.map(words).join(" and ")}.`;
+    })
+    .filter(Boolean);
+  return (
+    <div data-said-parlay className="mb-2">
+      {rows.map(({ f, ans, hit, total }) => {
+        const faceId = ans.map((a) => answerOf(a?.answer)).find((v) => typeof v === "string" && faces.has(v)) as string | undefined;
+        const face = faceId ? faces.get(faceId)! : null;
+        const gone = !!face && ans.some((a) => a?.right === true && answerOf(a.answer) === faceId);
+        return (
+          <div key={f.playerId} data-parlay-row={f.playerId} className="grid grid-cols-[34px_minmax(0,1fr)_auto_48px] items-center gap-x-2.5 border-t border-border py-2 first:border-t-0">
+            <PersonTile id={f.userId ?? f.playerId} name={f.name} size={30} you={f.you} bot={f.bot} />
+            <span className="min-w-0">
+              <b className="flex items-center gap-2 text-[16px]">
+                <span className="truncate">{f.you ? "You" : f.first}</span>
+                {hit && <span data-parlay-hit className="type-caption flex-none rounded-[4px] bg-good/20 px-1.5 text-[11.5px] tracking-[0.06em] text-good">Parlay ×{num(times)}</span>}
+              </b>
+              <small className="text-[14px] text-muted-foreground">
+                {ans.some(Boolean)
+                  ? ans.map((a, i) => (
+                      <span key={i}>
+                        {i > 0 && " · "}
+                        {a ? words(a.answer) : "–"}
+                        {a?.right && <span className="text-good"> ✓</span>}
+                      </span>
+                    ))
+                  : "Didn't answer"}
+              </small>
+            </span>
+            {face ? <Face src={face.photo ?? null} name={face.name} out={gone} className={`size-11 rounded-[8px] ${gone ? "grayscale" : ""}`} /> : <span />}
+            <b className={`type-num text-right text-[22px] ${total > 0 ? "text-good" : total < 0 ? "text-live" : "text-muted-foreground"}`}>{total ? signed(total) : "0"}</b>
+          </div>
+        );
+      })}
+      <p className="mt-2 text-[14.5px] leading-snug text-muted-foreground">
+        {said.join(" ")} {hits.length ? `${hits.map((r) => (r.f.you ? "You" : r.f.first)).join(" and ")} got ${all}: ${all} counted ${TIMES_WORD[times] ?? `×${num(times)}`}.` : `Nobody got ${all}.`}
+      </p>
+    </div>
   );
 }
 

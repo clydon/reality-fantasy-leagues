@@ -1973,7 +1973,7 @@ export interface LeagueRoles {
 /** The top scorer's twist (GET /api/leagues/[id]/twist): its options, the episode being chosen for now and whether it's yours. */
 export interface LeagueTwist {
   twist: { of: { id: string; name: string; times: number }[] };
-  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null } | null;
+  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; by?: { name: string } | null } | null;
   played: { episode: number; twist: string | null; name: string | null; by: { playerId: string; name: string } | null }[];
 }
 

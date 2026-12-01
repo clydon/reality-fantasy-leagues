@@ -2,14 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, EyeOff, Plus, Star } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles } from "../data";
+import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
@@ -18,7 +18,7 @@ import { StatTable } from "../stats/stat-table";
 import type { ShowData } from "../screens/show-space";
 import { episodesOf } from "../screens/show-space";
 import type { DrillState } from "./game-sheets";
-import { InPlaceQuestions } from "./game-page-parts";
+import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
 
@@ -1299,4 +1299,52 @@ export function BountyPanel({ wg, gl }: { wg: GameView; gl: GlanceM }) {
       })}
     </section>
   );
+}
+
+/** The twist once chosen, before its episode starts (slice 6): sealed for everyone ("Jordan has chosen Ep 9's twist", never which); the
+ *  chooser's own says what they chose, with Change opening the two cards in place until it locks. Null before a choice (the chooser
+ *  has it as a due move then; everyone else the "could make" line). */
+export function TwistLater({ leagueId, t, words, times }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; times: number }) {
+  const [editing, setEditing] = useState(false);
+  const n = t.next;
+  if (!n) return null;
+  // An episode's name never splits across lines ("Ep" alone at a line's end).
+  const ep = epName(words, n.episode, "short").replace(/ /g, "\u00a0");
+  const seal = <Mail aria-hidden className="mr-1.5 inline size-4 align-[-2px] text-muted-foreground" />;
+  if (n.youChoose && n.choice) {
+    const name = t.twist.of.find((o) => o.id === n.choice)?.name ?? "A twist";
+    return (
+      <div data-twist-later="mine">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
+          <p className="text-[14.5px] leading-snug">
+            <b className="block text-foreground">
+              {seal}You chose {name} for {ep}
+            </b>
+            <small className="mt-0.5 block text-[13px] text-muted-foreground">
+              Everyone sees it when {ep} starts{n.closesAt ? ` · change it until ${lockTime(Date.parse(n.closesAt))}` : ""}
+            </small>
+          </p>
+          {!editing && (
+            <button type="button" data-twist-change onClick={() => setEditing(true)} className="nd-press relative h-8 rounded-full bg-secondary px-3.5 text-[13px] font-extrabold after:absolute after:-inset-x-1 after:-inset-y-1.5">
+              Change
+            </button>
+          )}
+        </div>
+        {editing && <TwistChooser leagueId={leagueId} t={t} words={words} inPanel times={times} onDone={() => setEditing(false)} />}
+      </div>
+    );
+  }
+  if (!n.youChoose && n.chosen)
+    return (
+      <p data-twist-later="sealed" className="mt-2 text-[14.5px] leading-snug">
+        <b className="block text-foreground">
+          {seal}
+          {n.by?.name || "The top scorer"} has chosen {ep}&apos;s twist
+        </b>
+        <small className="mt-0.5 block text-[13px] text-muted-foreground">
+          It shows when {ep} starts: {t.twist.of.map((o) => o.name.replace(/ points$/i, "").toLowerCase()).join(" or ")} points for everyone
+        </small>
+      </p>
+    );
+  return null;
 }
