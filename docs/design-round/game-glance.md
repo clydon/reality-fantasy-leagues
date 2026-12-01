@@ -1,6 +1,6 @@
 # Every game's glance, generated (show games, round 2)
 
-> **Status (2026-12-01): Designed and mocked, waiting on the user.** Round 2 of the show games redesign
+> **Status (2026-12-01): Designed and mocked; moves, watchers and the nudge decided, the direction open (below).** Round 2 of the show games redesign
 > ([round 1: show-games-journey.md](show-games-journey.md)). The story: https://claude.ai/artifact/Xv2v3pxNdVQiE2wMZH4EDR. The mock:
 > `.impeccable/mocks/glance` (local only). Nothing built. BACKLOG 318.
 
@@ -279,9 +279,19 @@ The confirming walk: 20 of 20.
 - **The motion:** after a reveal, each dot slides from where it was to its new place (transform only), once; reduced motion shows the
   end.
 
-## Open questions (for the user)
+## Decided (the user, 2026-12-01)
 
-1. This merges round 1's three directions: A's rail on the cards, C's density as Tonight's board, B's arrows and the night's best.
-   Is that the direction (it also answers round 1's first question)?
-2. Moves in a sheet over wherever you are, with the game page as the full view, or always on the game page?
-3. Watchers on the couch: the standings only, or each player's team too? (Round 1's question 2, still open.)
+- **Moves:** in a sheet over wherever you are (Tonight's strip, a card's button, the game page); the game page stays the full view.
+- **Watchers:** a couch member who plays nothing sees everything players see, under the same rules (standings, everyone's plays and
+  teams once each episode locks), nothing past the episode they've watched. They can join from where they are when the game allows
+  it: an own-pace game takes a late joiner from the episode after their mark, catching up one episode at a time from Tonight's strip
+  (couch-joins.ts `ownPaceStart`, the team picked from the castaways as they were then). A live game starts them at the next
+  episode, and the join button says which.
+- **A friend who keeps missing** (round 1's question 3, BACKLOG 321): a one-tap Nudge on their row when they have something due. It
+  sends the app's own reminder with your name ("Riley nudged you: your pick for Ep 9 locks Wed 8 PM"), at most once an episode, seen
+  only by them.
+
+## Still open
+
+- **The direction (3a):** the merge of round 1's three, or another mix. The user asked to see them again with suggestions in mind:
+  the side-by-side page is https://claude.ai/artifact/7tWxgoqKqvLtiCmnrqDmHm.
