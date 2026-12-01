@@ -70,7 +70,7 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 | Picks (a pool's second tab) | Everyone's picks, the last episode first (who picked whom, stayed or went), ‹ Ep N › to step back. |
 | Answers (a question game's second tab) | Everyone's answers, the last episode first (who said what, the answer), ‹ Ep N ›. |
 | Standings | The ladder (rank, gap, last episode lit on each bar, the spec's lines), then today's season grid under it (standings order, the latest episodes in view). Tap anyone for you and them. |
-| Castaways | Today's stats table: the show's own stats as chips to sort by, Still in · Everyone, each row's number with a bar against the leader, whose team each one is on (or who picked them in a pool); a name opens the castaway's sheet (bio, what they hold, every episode). Claiming from here is the coverage round's waivers design; until then, a waiver window is a link from My team to today's Waivers page. |
+| Castaways | The stats table, as redesigned and chosen ([stats-table.md](stats-table.md)): what's counted (the game's Points, then the show's parts), who's listed, when (the span, with the season's turning points), the player nameplates for who has each castaway, a caption naming the sorted number, true bars; a castaway opens their sheet (bio, what they hold, every episode). Claiming from here is the coverage round's waivers design; until then, a waiver window is a link from My team to today's Waivers page. |
 | The couch (co-op) | The hearts and the couch's nights. |
 | Rules (a sheet) | Every moment and its points grouped, waivers, how this game plays, how the show works. |
 

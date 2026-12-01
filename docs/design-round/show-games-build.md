@@ -20,7 +20,7 @@ Then copy three ignored folders from the main checkout into `../rfl-show-games` 
 
 | Folder | What it is |
 |---|---|
-| `.impeccable/mocks/glance/` | The mock: the chosen frames to build to |
+| `.impeccable/mocks/glance/` | The mock: the chosen frames to build to. Its `data.js` (the world) and `stats.js` (the server's stats tables at every span, `glance-stats-data.js`) come with it |
 | `.ui-atlas/fixtures/real/` | The real dress's recording. Without it, `glance-world.js --dress=real` quietly keeps generated names and faces |
 | `.ui-atlas/stories/glance/league-story/` | The story page to copy for the before and after |
 
@@ -95,8 +95,9 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 - **Informative picks, the user's ask (2026-12-01):** see, sort and filter the cast's stats while making any pick or lineup. They
   are the parts above, drawn on the chosen page: Pick · Stats on My pick and My answers, Lineup · Stats in the lineup sheet, and the
   Castaways tab as the same stats table.
-- **The Castaways tab is today's stats table** (`StatsTable`, the Cast tab's Stats side): the show's own stats as chips to sort by,
-  Still in · Everyone, whose team each one is on, and a stat's board a tap away.
+- **The Castaways tab is the stats table, as redesigned and chosen** ([stats-table.md](stats-table.md)): one toolbar (what's
+  counted, who's listed, when), the span with its presets and the season's turning points, the player nameplates for who has each
+  castaway, a caption naming the sorted number, true bars. The same table is every pick's and lineup's Stats side.
 - **Tapping a castaway, anywhere,** opens today's castaway sheet (`cast-sheet.tsx`, the same from every way in):
   - who they are: the photo, their group and properties, the bio as billed (hometown, age, job), still in or out, and what they
     hold now ("Has a Hidden Immunity Idol · found Ep 3": the thing itself, in plain words, never good or bad);

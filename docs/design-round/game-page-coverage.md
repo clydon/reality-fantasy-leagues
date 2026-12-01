@@ -68,6 +68,8 @@ league page, rather than design capability by capability. A new dial then lands 
 | `scripts/dev-test/walk-mock.js` with `walks/glance.js` | The walk; its chosen paths are named at its top |
 | `scripts/dev-test/glance-before.js` | Today's app on the same `--live` world, for the before half of a story |
 | `.ui-atlas/stories/glance/league-story/league.html` | The story's page to copy (gitignored, in the main checkout) |
+| `scripts/dev-test/glance-stats-data.js` | The server's own stats tables at every span into the mock's `stats.js`, on the `--live` world (the stats table draws them) |
+| `scripts/dev-test/stats-before.js` | Today's stats surfaces on the same world (the Cast tab's Stats, a pick's and a lineup's Stats side, a castaway's sheet), for a before |
 
 **Each state, and what will trip it up:**
 
@@ -91,6 +93,17 @@ league page, rather than design capability by capability. A new dial then lands 
 - the gear, shown to everyone but a watcher (the build: only to whoever runs the game).
 
 (Swap and Start opening the lineup sheet isn't a placeholder: it's the design.)
+
+**Reuse the stats table** (chosen 2026-12-01, [stats-table.md](stats-table.md)). Any list of castaways a state needs is this table,
+not a new one:
+- **The draft room's pool** is the table under Still in, the player nameplates saying who drafted whom so far, and a ring to draft.
+- **Waivers' free agents:**
+  - the plates show who has whom;
+  - in an exclusive draft, Free is a plate and a scope (Still in · Free · Everyone; recommended in the round, never yet drawn on a
+    real row);
+  - the ring claims.
+- **Stages:** a season's turning points are already the span's presets ("Since the merge"), so a stage's own numbers are one tap.
+- **Bots** wear a plate like anyone (a Bot tag, never ringed).
 
 **The user's rules for new states:**
 - The frame stays the fantasy apps': the header, few pill tabs (four at most), and a dot on the tab that needs you.
