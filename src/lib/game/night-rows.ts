@@ -1,5 +1,8 @@
 import type { MainBlock } from "./game-page/grammar";
 
+// Since the show games build's slice 2 (docs/design-round/show-games-build.md), Tonight's board and the Games tab's cards draw from
+// glance.ts (GLANCE); this registry is read only by the Games tab's rows that aren't cards yet (a draft, a game not started, an archived
+// one, a public pool: games.tsx LongRow) and by GLANCE's comments. Before that:
 // Tonight's night, one row a game (docs/design-round/tonight-night-spec.md; src/new/show/night.tsx): how each kind of game says
 // its last episode, closed and open, keyed by the game page's main block (game-page/grammar.ts mainOf), which every spec the engine
 // plays resolves to. A `Record` over every main block, so a new kind of game doesn't compile until Tonight has a design for it,
