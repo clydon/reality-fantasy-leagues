@@ -1213,6 +1213,7 @@ Kept here so their numbers still lead somewhere.
 - **320.** A game on another of your couches is refused by its own link: the game page says "This game isn't one of yours here" while
   another couch is picked (found walking the Challenge replays, whose games sit on three couches). A reminder or push that links to it
   lands there. Fix: open it on its couch (switch, said once). A fix that leaves the page as it is (ready; a short session).
+  Built in Lane A's slice 1 (`show-games-build`, `GamePageScreen`), not yet walked: no world puts one person on two couches.
 - **321.** Nobody's told when a friend keeps missing: one player of the couch's survival pool has made no pick since Episode 4. Her own
   page shows it; the couch's doesn't. Decided (the user, 2026-12-01): a one-tap Nudge on their row when they have something due,
   sending the app's own reminder with your name, at most once an episode, seen only by them; built with 318.

@@ -250,6 +250,9 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 
 ## Slice 1, built (Lane A, 2026-12-01, branch `show-games-build`; waiting on the user's review)
 
+The story (before and after, against the mock, every kind, what's open): https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC. The lane:
+`../rfl-show-games`, port 3022, database `rfl_show_games`, its world `zt-gb-bd649422` (`glance-world.js down bd649422` takes it away).
+
 **Where it is:**
 
 | Part | Code |

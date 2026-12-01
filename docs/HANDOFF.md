@@ -267,6 +267,9 @@ Newest first. The plan or archive section named holds the detail.
    [game-compare.md](design-round/game-compare.md), [game-glance.md](design-round/game-glance.md), and the audit of what's left to
    design, [game-page-coverage.md](design-round/game-page-coverage.md). Mock `.impeccable/mocks/glance`; world
    `scripts/dev-test/glance-world.js`. The user (2026-12-01): the live season's timing isn't a deadline; never ruin the leagues' data.
+   **Lane A, slice 1 built** (2026-12-01, branch `show-games-build` in `../rfl-show-games`, not pushed or merged): the league page for
+   every designed kind, the stats table in every show home, the lineup sheet, two small reads; story
+   https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC; waiting on the user's review before slice 2 (show-games-build.md, "Slice 1, built").
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's
