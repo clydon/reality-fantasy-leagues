@@ -1205,7 +1205,10 @@ Kept here so their numbers still lead somewhere.
   (design-round/game-page-landing.md), superseded the same night by [game-page-league.md](design-round/game-page-league.md): the
   game page as a fantasy league page (the user: familiar navigation), a header with your line, an alert when something's due, pill
   tabs named by job and generated per kind (Scores or Matchup, Team, Standings, Castaways; Picks; Questions), Rules in the header.
-  Waiting on the user: that page, and which tab opens first.
+  Decided: yours first (My team, My pick, My answers). Coverage audit: [game-page-coverage.md](design-round/game-page-coverage.md)
+  (the user asked: multipliers, banks, buying advantages, stages, waivers, the draft, the end game, behind, bots). The season's
+  lifecycle and most dials aren't drawn yet: the next round, with a home on the page for each of the grammar's seven kinds of place.
+  Buying advantages with points isn't in the engine: a question for the user.
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).
