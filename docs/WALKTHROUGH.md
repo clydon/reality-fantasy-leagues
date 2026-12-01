@@ -107,6 +107,10 @@ docs/design-round/show-games-journey.md.
 
 Noticed, not filed: the hub's couch feed names the lent seat's throwaway account (the walk's lending, not the app); the replays' clock
 airs episodes at odd hours (Mon 12:19 PM).
+
+Round 2 of the same design (the glance, generated: docs/design-round/game-glance.md) walked its mock with
+`scripts/dev-test/walks/glance.js` on `glance-world.js`'s 14-game world: 17 of 20 as expected on the first walk, every surprise in the
+walk's own checks (labels drawn in capitals read as capitals; a stray control character); 20 of 20 on the confirming walk.
 
 ## Round 16 (2026-11-30, a human walkthrough design session: Start a game, before its redesign)
 

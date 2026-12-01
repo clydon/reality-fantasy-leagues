@@ -1,0 +1,68 @@
+// The glance round's paths (docs/design-round/game-glance.md, "Paths a person takes"), walked on its mock:
+//   node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/glance/index.html --walk=scripts/dev-test/walks/glance.js
+// The mock draws glance-world.js's world (one game of every kind, 8 episodes, the engine's own GameViews), so these checks name
+// that world's people and numbers (labels drawn in capitals read in capitals: innerText applies text-transform, so those checks ignore
+// case). Each expectation was written before its step was played. When the design is built, these become
+// walkthrough.js scenarios on the app, on the same world written to the local database (glance-world.js --live).
+const says = (p) => p.locator("#app").innerText().then((t) => (t ?? "").replace(/\s+/g, " "));
+const sheetSays = (p) => p.locator('[role="dialog"]').last().innerText().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+const back = (p) => p.goBack();
+const sheets = (p) => p.locator('[role="dialog"]').count();
+
+module.exports = [
+  {
+    id: "board", frame: "tonight", title: "How did Ep 8 go, in all my games?", why: "Conor, the morning after Ep 8: one look at fourteen games.",
+    steps: [
+      { you: "Look at the board", expect: "Every game a row: where I'm ringed among everyone, my place, Ep 8's change", do: async () => {}, check: async (p) => (await p.locator(".brow").count()) >= 9 && (await p.locator(".brow").first().locator(".dot.you").count()) === 1 && /6th/.test(await p.locator(".brow").first().innerText()) },
+      { you: "Look for what's due", expect: "Due games marked in yellow: Last One Standing's pick among them", do: async () => {}, check: async (p) => (await p.locator(".nm small.due").count()) >= 3 && /Pick who stays/.test(await says(p)) },
+      { you: "Tap Last One Standing", expect: "Its page: everyone by streak (mine the best, 8 in a row), then Ep 9's pick", do: (p) => p.locator('.brow[data-open="pool"]').click(), check: async (p) => /Best streak/.test(await says(p)) && /Pick who stays/.test(await says(p)) },
+      { you: "Phone Back", expect: "Tonight's board as it was", do: back, check: async (p) => (await p.locator(".brow").count()) >= 9 },
+    ],
+  },
+  {
+    id: "moves", frame: "tonight", title: "Everything due before Ep 9, from Tonight", why: "The strip is the door: do each move without visiting each game.",
+    steps: [
+      { you: "Tap the strip", expect: "A sheet: what's to do, then what's set", do: (p) => p.locator("[data-moves]").click(), check: async (p) => /To do/i.test(await sheetSays(p)) && /Set/i.test(await sheetSays(p)) },
+      { you: "Tap Pick who stays", expect: "The pick sheet: the two I can still pick, the used ones greyed with when", do: (p) => p.locator('[role="dialog"] .mrow[data-sheet="pool"]').click(), check: async (p) => /Used Ep/.test(await sheetSays(p)) && /2 left this time round/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The list of moves again", do: back, check: async (p) => /To do/i.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "Tonight, nothing changed", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator(".brow").count()) >= 9 },
+    ],
+  },
+  {
+    id: "card-edit", frame: "games", title: "Fix a lineup straight from the Games tab", why: "Three of his five went home: can he still start three?",
+    steps: [
+      { you: "Look at the first card", expect: "6th · 2 pts to catch Alex, everyone's face on the line", do: async () => {}, check: async (p) => /2 pts to catch Alex/.test(await p.locator(".gcard").first().innerText()) },
+      { you: "Tap 2 of 3 starting", expect: "The lineup sheet over the Games tab: why only 2 can start, and where to replace the rest", do: (p) => p.locator('.gcard[data-open="lineup"] [data-sheet]').click(), check: async (p) => /only 2 of your 5 can start/.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The Games tab, every card still there", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator(".gcard").count()) === 14 },
+    ],
+  },
+  {
+    id: "behind", frame: "tonight-sam", title: "Two episodes behind: nothing spoils", why: "Sam watches late. The board must hold where he is.",
+    steps: [
+      { you: "Look at your games", expect: "A hold: Ep 7 and 8 are out, the standings as of Ep 6, a way to watch", do: async () => {}, check: async (p) => /Ep 7 and 8 are out/.test(await says(p)) && /after Ep 6/i.test(await says(p)) },
+      { you: "Look for a move", expect: "My next move is Ep 7's, locking when I reveal it, not Ep 9's", do: async () => {}, check: async (p) => /Ep 7/i.test(await p.locator(".bhead").first().innerText()) },
+    ],
+  },
+  {
+    id: "watcher", frame: "games-watch", title: "On the couch, playing nothing", why: "Casey watches with the couch: who's winning, and could she join?",
+    steps: [
+      { you: "Look at the couch's games", expect: "Who leads each, everyone on the line, nobody marked as me", do: async () => {}, check: async (p) => /Riley leads/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
+      { you: "Tap Weekly Start/Bench", expect: "Its page as the players see it, Join from Ep 9 where the move would be", do: (p) => p.locator('.gcard[data-open="lineup"] header').click(), check: async (p) => /Join from Ep 9/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
+      { you: "Phone Back", expect: "The couch's games", do: back, check: async (p) => /The couch's games/i.test(await says(p)) },
+    ],
+  },
+  {
+    id: "cut", frame: "page-cut", title: "Am I safe from the cut?", why: "The Chopping Block: the lowest still in goes after Ep 10.",
+    steps: [
+      { you: "Look at the page", expect: "The cut line drawn in the list, me just above it: 0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) && (await p.locator(".cutline").count()) >= 1 },
+    ],
+  },
+  {
+    id: "mistap", frame: "tonight", title: "The wrong row, then the right one", why: "Joanna taps Couch Cup when she meant the lineup game.",
+    steps: [
+      { you: "Tap Couch Cup by mistake", expect: "Couch Cup's page; nothing changed, nothing to undo", do: (p) => p.locator('.brow[data-open="outlast"]').click(), check: async (p) => /COUCH CUP/i.test(await says(p)) },
+      { you: "Phone Back", expect: "Tonight's board", do: back, check: async (p) => (await p.locator(".brow").count()) >= 9 },
+      { you: "Tap Weekly Start/Bench", expect: "Its page", do: (p) => p.locator('.brow[data-open="lineup"]').click(), check: async (p) => /WEEKLY START\/BENCH/i.test(await says(p)) },
+    ],
+  },
+];

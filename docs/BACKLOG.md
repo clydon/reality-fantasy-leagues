@@ -1193,7 +1193,10 @@ Kept here so their numbers still lead somewhere.
   waiver schedule three taps down, its window labelled "EP 10" for Ep 11; How the show works at the bottom of the Games tab; the season
   grid in seat order; a friend never beside you; "Change your lineup" in a pick game; "3 left" reads as players; a finished game is
   "1 Finished game · No firsts yet". The build's small adds: the game's own points table in the games read, one name a game, the
-  season's waiver windows as a list.
+  season's waiver windows as a list. Round 2 (2026-12-01, [game-glance.md](design-round/game-glance.md), the mock
+  `.impeccable/mocks/glance`): every game's glance generated from its spec (one registry per main block, grown from `NIGHT_ROWS`;
+  the spec's places add marks), drawn as Tonight's board, the Games tab's card and the game page, with every move a sheet over any
+  screen; mocked on `glance-world.js`'s 14-game world. Waiting on the user: the merged direction, sheets for moves, watchers' view.
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).
