@@ -83,6 +83,8 @@ export interface PageFacts {
   playoffs: number | null;
   /** The first window whose points multiply (score.times): by how much, and when (an episode, from a phase, the finale). */
   times: { times: number; episode: number | null; phase: string | null; finale: boolean } | null;
+  /** What scores (score.by: moments, survive, place, answers...), for the kind's words ("how far yours go"); null when unsaid. */
+  scoreBy?: string | null;
 }
 
 export interface GamePage {
@@ -260,6 +262,7 @@ export function compileGame(spec: Obj): GamePage {
       teams: isObj(rk.teams) ? num(rk.teams.of) : null,
       playoffs: isObj(rk.playoffs) ? num(rk.playoffs.teams) : null,
       times: timesOf(sc.times),
+      scoreBy: typeof sc.by === "string" ? sc.by : null,
     },
   };
 }

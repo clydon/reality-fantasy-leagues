@@ -1,0 +1,605 @@
+import type { MainBlock } from "./game-page/grammar";
+import type { GamePage } from "./game-page/compile";
+import type { RowPick } from "./game-plays";
+import type { GameView, TableRow } from "./game-view";
+
+// Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
+// game-page-league.md). Every game the engine makes resolves to a main block (game-page/grammar.ts mainOf); GLANCE says, per main
+// block, how its glance answers the same five questions (where am I, against whom, what just happened, what's on now, do it) and how
+// everyone's choices compare, and the spec's places add marks (a cut line, a finish, a playoff line, lives). glanceOf() turns a game's
+// production GameView (the games read, already cut at the viewer's own mark) into one model every surface draws at its own density:
+// the game page's header, tabs and ladder now; Tonight's board and the Games tab's card next (slice 2). A `Record` over every main
+// block, so a new kind of game doesn't compile until it has a glance; tests/glance.test.js runs glance-world.js's games through it.
+// Grown from NIGHT_ROWS (night-rows.ts), which keeps Tonight's row until slice 2 draws it from here. Pure: no React, no fetching.
+// The prototype: .impeccable/mocks/glance/glance.js and compare.js.
+
+/** How the field is drawn: everyone on the game's scale; this episode's two, then the records; the couch's shared lives; a pip a win. */
+export type Measure = "rail" | "pair" | "hearts" | "tally";
+/** What places people. */
+export type Value = "total" | "streak" | "weeks" | "record" | "worth" | "lines";
+/** The nearest goal, in words. `line` (a cut) and `alive` (a pool's lives) come from the spec's places, never a block. */
+export type Goal = "catch" | "streak" | "target" | "opponent" | "lives" | "line" | "alive";
+/** What the last episode did to you. */
+export type Last = "points" | "night" | "result" | "lives" | "week" | "lines";
+/** A move the next episode asks of you; each has its editor, a sheet over wherever you are. */
+export type MoveKind = "lineup" | "waivers" | "pick" | "trade" | "answers" | "tick" | "squares" | "stage";
+/** How everyone's choices an episode are shown side by side: everyone's plays and points; who picked whom; who said what; who kept
+ *  the couch's life; you and this episode's opponent, slot by slot. */
+export type Compare = "box" | "picked" | "said" | "called" | "pair";
+
+export interface GlanceDesign {
+  measure: Measure;
+  value: Value;
+  goal: Goal;
+  last: Last;
+  moves: MoveKind[];
+  compare: Compare;
+}
+
+export const GLANCE: Record<MainBlock, GlanceDesign> = {
+  team: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["lineup", "waivers"], compare: "box" },
+  picks: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["pick"], compare: "box" },
+  objectives: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["pick"], compare: "box" },
+  ladder: { measure: "rail", value: "streak", goal: "streak", last: "night", moves: ["pick"], compare: "picked" },
+  week: { measure: "tally", value: "weeks", goal: "catch", last: "week", moves: ["pick"], compare: "box" },
+  race: { measure: "rail", value: "total", goal: "target", last: "points", moves: ["lineup"], compare: "box" },
+  matchup: { measure: "pair", value: "record", goal: "opponent", last: "result", moves: ["lineup"], compare: "pair" },
+  categories: { measure: "pair", value: "record", goal: "opponent", last: "result", moves: ["lineup"], compare: "pair" },
+  worth: { measure: "rail", value: "worth", goal: "catch", last: "points", moves: ["lineup", "trade"], compare: "box" },
+  together: { measure: "hearts", value: "total", goal: "lives", last: "lives", moves: ["answers"], compare: "called" },
+  card: { measure: "rail", value: "lines", goal: "catch", last: "lines", moves: ["tick"], compare: "box" },
+  ballot: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["answers"], compare: "said" },
+  slate: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["answers"], compare: "said" },
+  board: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["squares"], compare: "box" },
+  stages: { measure: "rail", value: "total", goal: "catch", last: "points", moves: ["stage"], compare: "box" },
+};
+
+/** Every move's editor: where making it opens (a sheet over wherever you are, the move in place on its tab, or a page of its own).
+ *  A `Record`, so a new move doesn't compile without one. */
+export const EDITOR_OF: Record<MoveKind, string> = {
+  lineup: "the lineup sheet (Your moves)",
+  waivers: "the Waivers page",
+  pick: "the pick, in place on My pick (Pick · Stats)",
+  trade: "the Waivers page (the market)",
+  answers: "the questions, in place on My answers",
+  tick: "the bingo card",
+  squares: "the squares sheet",
+  stage: "the stage's own page",
+};
+
+/** A main block's design; an unknown one (a page from before a block existed) reads as a game of questions. */
+export const glanceDesignOf = (main: string | null | undefined): GlanceDesign => GLANCE[(main ?? "ballot") as MainBlock] ?? GLANCE.ballot;
+
+// ---------- words ----------
+
+export const num = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
+/** "+2", "−1.5", "0" (a true minus). */
+export const signed = (n: number) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");
+export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${Math.abs(n) === 1 ? one : many}`;
+export const firstName = (n: string | null | undefined) => String(n ?? "").split(" ")[0];
+/** A record: "4–3–1" (ties only when there are any). */
+export const rec = (r: TableRow["record"]) => (r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "0–0");
+
+/** The game's kind in two words, from its compiled page (how you play · how you win): never the base game's name. */
+export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">): string {
+  const f = page.facts;
+  const get =
+    page.get === "card" ? "bingo" : page.get === "none" ? "questions" : page.get === "pick" ? (page.main === "ladder" ? "pool" : "picks") : f.start ? "lineup" : "draft";
+  const r = page.rank;
+  const win = f.cut
+    ? f.cut.every
+      ? `a cut every ${f.cut.every}`
+      : "a cut"
+    : f.raceTo
+      ? `first to ${num(f.raceTo)}`
+      : r === "matchups"
+        ? "head to head"
+        : r === "worth"
+          ? "stock market"
+          : r === "coop"
+            ? `co-op${f.lives ? ` · ${f.lives} lives` : ""}`
+            : r === "weeks"
+              ? "most episodes won"
+              : r === "standing" && f.lives
+                ? `${f.lives} lives`
+                : r === "streak"
+                  ? "longest streak"
+                  : f.scoreBy === "place"
+                    ? "how far yours go"
+                    : page.get === "card"
+                      ? "lines"
+                      : "points";
+  return `${get.charAt(0).toUpperCase()}${get.slice(1)} · ${win}`;
+}
+
+// ---------- the model ----------
+
+export interface GPerson {
+  playerId: string;
+  userId: string | null;
+  name: string;
+  first: string;
+  you: boolean;
+  bot: boolean;
+  place: number;
+  tied: boolean;
+  /** In the game's own measure (points, a streak, episodes won, wins with ties half). */
+  value: number;
+  total: number;
+  /** What the last episode added (a streak's now for a pool). */
+  week: number | null;
+  record: TableRow["record"];
+  out: boolean;
+  /** A pool's lives left; null without lives. */
+  lives: number | null;
+  /** Their place before the last episode; null before a second. */
+  was: number | null;
+  picks: RowPick[];
+  team: string[];
+  row: TableRow;
+}
+
+export type LineKind = "cut" | "finish" | "playoffs";
+export interface GLine {
+  kind: LineKind;
+  label: string;
+  /** cut: the ids still in that go at it; playoffs: how many rows (by place) it follows; finish: the target. */
+  going?: string[];
+  after?: number;
+  at?: number;
+  between?: [number, number];
+}
+
+export type Tone = "up" | "down" | "flat";
+export interface LastM {
+  ep: number;
+  words: string;
+  tone: Tone;
+  /** Places you moved (up is positive). */
+  moved: number;
+  unit: string;
+  best: { name: string; value: string } | null;
+  vs: string | null;
+  score: string | null;
+  /** A pool's pick that night (castaway id). */
+  pick: string | null;
+}
+
+export type NowState = "due" | "set" | "none" | "out" | "join" | "locked";
+export type Editor = "lineup" | "pick" | "answers" | "tick";
+export interface NowM {
+  ep: number;
+  state: NowState;
+  title: string;
+  sub: string;
+  editor: Editor | null;
+  opponent: string | null;
+  /** The move in a word or two ("lineup", "2 picks", "answer"), for the strip's list. */
+  short: string;
+  /** A lineup that can't fill: how many are still in, of the team. */
+  thin: { still: number; of: number } | null;
+  /** When it locks (ISO), when that's known; null: it locks when you reveal it, or the time isn't known. */
+  locks: string | null;
+}
+
+export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways";
+export interface TabM {
+  key: TabKey;
+  label: string;
+}
+
+export interface GlanceM {
+  main: MainBlock;
+  design: GlanceDesign;
+  kind: string;
+  field: GPerson[];
+  byPlace: GPerson[];
+  you: GPerson | null;
+  leader: GPerson | null;
+  lines: GLine[];
+  /** Where you stand in words ("6th", "Best streak · 8 in a row"), and the nearest goal ("2 pts to catch Alex"). */
+  standing: string;
+  goal: string;
+  last: LastM;
+  now: NowM;
+  through: number;
+  watcher: boolean;
+  /** The amount in the game's unit ("2 pts", "1 episode won"). */
+  amount: (n: number) => string;
+  /** The unit under a total ("pts", "in a row", "won", "W–L", "lines", "worth"). */
+  unit: string;
+}
+
+export interface GlanceCtx {
+  /** A couch member who plays none of it: nobody is "you", and the first tab is Join. */
+  watcher?: boolean;
+  /** The next episode to air (the schedule's), when the game has no move of its own to name one. */
+  next?: number | null;
+  /** A game of questions' open questions, when its sheet isn't read (the dev world): each one's words, episode and whether answered. */
+  asks?: { ask: string; episode: number | null; answered: boolean }[] | null;
+}
+
+/** A game's glance, as the GameView's viewer sees it at their own mark. */
+export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
+  const watcher = !!ctx.watcher;
+  const page = g.page;
+  const main = page.main;
+  const design: GlanceDesign = { ...glanceDesignOf(main) };
+  const facts = page.facts;
+  const lives = page.rank === "standing" && facts.lives ? facts.lives : null;
+  const cut = g.twists?.cut ?? null;
+  if (facts.cut || cut) design.goal = "line";
+  if (lives) design.goal = "alive";
+  const unitPair: [string, string] =
+    design.value === "streak" ? ["in a row", "in a row"] : design.value === "weeks" ? ["episode won", "episodes won"] : design.value === "lines" ? ["line", "lines"] : design.value === "record" ? ["win", "wins"] : design.value === "worth" ? ["", ""] : ["pt", "pts"];
+  const amount = (n: number) => (design.value === "worth" || design.value === "streak" ? num(n) : plural(n, unitPair[0], unitPair[1]));
+  const unit = design.value === "record" ? "W–L" : design.value === "streak" ? "in a row" : design.value === "weeks" ? "won" : design.value === "worth" ? "worth" : design.value === "lines" ? "lines" : "pts";
+  const outIds = new Set(g.twists?.out ?? []);
+
+  const field: GPerson[] = g.table.map((r) => {
+    const lost = r.picks.filter((p) => p.lifeLost).length;
+    const left = lives ? Math.max(0, lives - lost) : null;
+    const value = design.value === "weeks" ? (g.weeksWon?.[r.playerId] ?? 0) : design.value === "record" ? (r.record ? r.record.wins + r.record.ties / 2 : 0) : r.total;
+    return {
+      playerId: r.playerId,
+      userId: r.userId,
+      name: r.name,
+      first: firstName(r.name),
+      you: !watcher && r.you,
+      bot: r.bot,
+      place: r.place,
+      tied: String(r.rank).startsWith("T"),
+      value,
+      total: r.total,
+      week: r.week,
+      record: r.record,
+      out: outIds.has(r.playerId) || left === 0,
+      lives: left,
+      was: g.was?.[r.playerId] ?? null,
+      picks: r.picks,
+      team: r.team,
+      row: r,
+    };
+  });
+  const you = field.find((p) => p.you) ?? null;
+  const byPlace = [...field].sort((a, b) => a.place - b.place || b.value - a.value);
+  const stillIn = field.filter((p) => !p.out);
+  const leader = byPlace[0] ?? null;
+
+  // ---- the lines a spec draws into the field ----
+  const lines: GLine[] = [];
+  if (cut) {
+    const safe = [...stillIn].sort((a, b) => a.value - b.value);
+    const going = typeof cut.out === "number" ? cut.out : Math.floor(safe.length / 2);
+    if (going > 0 && safe.length > going)
+      lines.push({ kind: "cut", between: [safe[going - 1].value, safe[going].value], label: `Cut after Ep ${cut.after}`, going: safe.slice(0, going).map((p) => p.playerId) });
+  }
+  if (facts.raceTo) lines.push({ kind: "finish", at: facts.raceTo, label: `First to ${num(facts.raceTo)}` });
+  const po = g.matchups?.playoffs ?? null;
+  if (page.rank === "matchups" && po && field.length > po.teams) lines.push({ kind: "playoffs", after: po.teams, label: `Top ${po.teams} make the playoffs` });
+
+  // ---- the standing line: the nearest goal, in the game's own words ----
+  let standing = "";
+  let goal = "";
+  const above = (p: GPerson) => byPlace.filter((q) => q.value > p.value && !q.out).sort((a, b) => a.value - b.value)[0] ?? null;
+  const below = (p: GPerson) => byPlace.filter((q) => q.value < p.value && !q.out).sort((a, b) => b.value - a.value)[0] ?? null;
+  const tiedWith = (p: GPerson) => field.filter((q) => q !== p && q.value === p.value && !q.out);
+  const nameOf = (p: GPerson) => (p.you ? "You" : p.first);
+  if (design.measure === "hearts") {
+    const c = g.coop;
+    standing = c ? (c.result === "lost" ? "The couch lost" : c.result === "won" ? "The couch won" : "The couch together") : "";
+    goal = c ? `${plural(c.lives, "life", "lives")} left of ${c.of}` : "";
+  } else if (!you) {
+    if (leader) {
+      const ties = tiedWith(leader);
+      const second = byPlace.find((p) => p !== leader && p.value < leader.value);
+      standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
+      goal = design.value === "record" ? `at ${rec(leader.record)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${amount(leader.value - second.value)}` : "";
+    }
+  } else if (design.goal === "line") {
+    if (you.out) {
+      standing = "Cut";
+      goal = `your ${plural(you.total, "pt")} stand`;
+    } else {
+      const l = lines.find((x) => x.kind === "cut");
+      const danger = !!l?.going?.includes(you.playerId);
+      const margin = l?.between ? Math.abs(you.value - (danger ? l.between[1] : l.between[0])) : null;
+      standing = danger ? "Below the line" : `${ord(you.place)} · safe`;
+      goal = margin != null ? (danger ? `${amount(margin)} to climb` : `${amount(margin)} above the line`) : "";
+    }
+  } else if (design.goal === "alive") {
+    standing = you.out ? "Out" : "Still in";
+    goal = you.out ? "" : `${plural(you.lives ?? 0, "life", "lives")} left`;
+  } else if (design.goal === "target") {
+    const to = facts.raceTo ?? 0;
+    standing = `${ord(you.place)} · ${num(Math.max(0, to - you.value))} to go`;
+    goal = leader && leader !== you ? `${leader.first} needs ${num(Math.max(0, to - leader.value))}` : "nearest to the finish";
+  } else if (design.goal === "opponent") {
+    const n = g.matchups?.next?.opponent ?? null;
+    standing = `${rec(you.record)} · ${ord(you.place)}`;
+    goal = n ? `${field.find((p) => p.playerId === n)?.first ?? "Someone"} next` : "";
+  } else if (design.goal === "streak") {
+    const best = Math.max(...field.map((p) => p.value));
+    standing = you.value === best ? `Best streak · ${num(you.value)} in a row` : `${num(you.value)} in a row`;
+    const next = below(you);
+    goal = you.value === best ? (tiedWith(you).length ? `tied with ${tiedWith(you).map(nameOf).join(", ")}` : next ? `${num(you.value - next.value)} ahead of ${next.first}` : "") : leader ? `${leader.first} has ${num(leader.value)}` : "";
+  } else {
+    const ties = tiedWith(you);
+    const a = above(you);
+    if (!a) {
+      const b = below(you);
+      standing = ties.length ? "Tied 1st" : "1st";
+      goal = ties.length ? `with ${ties.map(nameOf).join(", ")}` : b ? `${amount(you.value - b.value)} ahead of ${b.first}` : "";
+    } else {
+      standing = ties.length ? `Tied ${ord(you.place)}` : ord(you.place);
+      goal = `${amount(a.value - you.value)} to catch ${a.first}`;
+    }
+  }
+
+  // ---- the last episode (at your mark) ----
+  const ep = g.through;
+  const moved = (p: GPerson) => (p.was != null ? p.was - p.place : 0);
+  const best = design.last === "points" || design.last === "week" ? [...field].filter((p) => p.week != null).sort((a, b) => (b.week ?? 0) - (a.week ?? 0))[0] : null;
+  const last: LastM = { ep, words: "", tone: "flat", moved: you ? moved(you) : 0, unit: "", best: best && (best.week ?? 0) > 0 ? { name: nameOf(best), value: signed(best.week ?? 0) } : null, vs: null, score: null, pick: null };
+  if (you) {
+    const w = you.week ?? 0;
+    if (design.last === "points" || design.last === "week") {
+      last.words = signed(w);
+      last.tone = w > 0 ? "up" : w < 0 ? "down" : "flat";
+      last.unit = design.value === "worth" ? "" : "pts";
+    }
+    if (design.last === "week" && best && best.playerId === you.playerId && w > 0) {
+      last.words = "Won it";
+      last.tone = "up";
+      last.unit = "";
+    }
+    if (design.last === "night") {
+      const p = [...you.picks].reverse().find((x) => x.correct !== null && x.episode <= ep);
+      last.words = p ? (p.correct ? "Stayed" : "Went home") : "No pick";
+      last.tone = p?.correct ? "up" : "down";
+      last.pick = p?.castawayId ?? null;
+    }
+    if (design.last === "result") {
+      const l = g.matchups?.last ?? null;
+      last.words = l?.result ? ({ win: "W", loss: "L", tie: "T" } as const)[l.result] : "–";
+      last.score = l && l.points != null && l.against != null ? `${signed(l.points)} to ${signed(l.against)}` : null;
+      last.vs = l?.opponent ? (field.find((p) => p.playerId === l.opponent)?.first ?? null) : null;
+      last.tone = l?.result === "win" ? "up" : l?.result === "loss" ? "down" : "flat";
+    }
+    if (design.last === "lines") {
+      last.words = w > 0 ? `+${plural(w, "line")}` : "No lines";
+      last.tone = w > 0 ? "up" : "flat";
+    }
+  }
+  if (design.last === "lives" && g.coop) {
+    const lost = g.coop.lost.some((x) => x.episode === ep);
+    last.words = lost ? "−1 life" : "No lives lost";
+    last.tone = lost ? "down" : "up";
+  }
+
+  return { main, design, kind: kindOf(page), field, byPlace, you, leader, lines, standing, goal, last, now: nowOf(g, design, you, watcher, ctx), through: g.through, watcher, amount, unit };
+}
+
+/** This episode: your state and your move (the editor it opens). */
+function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
+  const castName = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const ownEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? g.bingo?.episode ?? null;
+  const ep = ownEp ?? Math.max(ctx.next ?? 0, g.through + 1);
+  const now: NowM = { ep, state: "none", title: "", sub: "", editor: null, opponent: null, short: "", thin: null, locks: null };
+  if (watcher) {
+    now.state = "join";
+    now.title = "Join from where you've watched";
+    now.sub = "Anyone on the couch can";
+    return now;
+  }
+  if (!you) return now;
+  const opp = g.matchups?.next?.opponent ?? null;
+  if (opp) now.opponent = firstName(g.table.find((r) => r.playerId === opp)?.name) || null;
+  if (you.out) {
+    now.state = "out";
+    now.title = g.twists?.cut || g.page.facts.cut ? `Cut${g.twists?.outAfter ? ` after Ep ${g.twists.outAfter}` : ""}` : you.lives === 0 ? "Out of lives" : "Out";
+    now.sub = design.value === "streak" ? "Your streak stands" : "Watching the rest";
+    return now;
+  }
+  const L = g.lineup;
+  if (L) {
+    now.editor = "lineup";
+    now.short = "lineup";
+    now.locks = L.locksAt ?? L.airsAt;
+    const still = L.roster.filter((id) => !g.cast.find((c) => c.id === id)?.left);
+    now.thin = still.length < L.slots ? { still: still.length, of: L.roster.length } : null;
+    if (L.locked) {
+      now.state = "locked";
+      now.title = "Lineup locked";
+      now.sub = L.starters.map(castName).join(", ");
+    } else if (L.starters.length < L.need) {
+      const short = L.need - L.starters.length;
+      now.state = "due";
+      now.title = L.starters.length === 0 ? "Set your lineup" : `Lineup ${short} short`;
+      const gone = L.roster.filter((id) => g.cast.find((c) => c.id === id)?.out === g.through).map(castName);
+      now.sub = gone.length ? `${gone.join(" and ")} went home` : "";
+    } else if (now.thin) {
+      now.state = "set";
+      now.title = `${L.starters.length} of ${L.slots} starting`;
+      now.sub = `Only ${now.thin.still} of your ${now.thin.of} are still in`;
+    } else {
+      now.state = "set";
+      now.title = L.carried ? "Last lineup stands" : "Lineup set";
+      now.sub = L.starters.map(castName).join(", ");
+    }
+    return now;
+  }
+  const P = g.pick;
+  if (P) {
+    now.editor = "pick";
+    now.short = P.each > 1 ? `${P.each} picks` : "pick";
+    now.locks = P.airsAt;
+    const chosen = P.picks.length ? P.picks : P.pick ? [P.pick] : [];
+    if (!P.open) {
+      now.state = chosen.length ? "locked" : "none";
+      now.title = chosen.length ? "Picked" : "Picks are closed";
+      now.sub = chosen.map(castName).join(", ");
+    } else if (chosen.length < P.each) {
+      now.state = "due";
+      now.title = P.each > 1 ? `Pick ${P.each}` : g.page.main === "ladder" ? "Pick who stays" : "Make your pick";
+      now.sub = g.page.main === "ladder" ? `${P.available.length} you haven't used` : "";
+    } else {
+      now.state = "set";
+      now.title = "Picked";
+      now.sub = chosen.map(castName).join(", ");
+    }
+    return now;
+  }
+  const S = g.sheet;
+  const asks = ctx.asks ?? null;
+  if (S || asks?.length) {
+    now.editor = "answers";
+    const of = S ? S.of : asks!.length;
+    const answered = S ? S.answered : asks!.filter((a) => a.answered).length;
+    const ask = S ? (S.ask ?? null) : asks!.length === 1 ? asks![0].ask : null;
+    now.locks = S?.closesAt ?? null;
+    now.short = of - answered > 1 ? `${of - answered} answers` : "answer";
+    if (answered < of) {
+      now.state = "due";
+      now.title = of === 1 && ask ? ask : `${of - answered} questions`;
+      now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : "";
+    } else {
+      now.state = "set";
+      now.title = "Answered";
+      now.sub = "";
+    }
+    return now;
+  }
+  if (g.bingo) {
+    now.editor = "tick";
+    now.short = "card";
+    now.locks = g.bingo.airsAt;
+    now.state = g.bingo.open ? "due" : "none";
+    now.title = g.bingo.open ? "Tick your card" : "Your card";
+    now.sub = g.bingo.open ? "Tick a square when it happens" : "";
+    return now;
+  }
+  if (design.moves.includes("lineup") && g.page.main === "team") {
+    const still = you.team.filter((id) => !g.cast.find((c) => c.id === id)?.left);
+    now.title = `${still.length} of ${you.team.length} still in`;
+    now.sub = "Nothing to set";
+  }
+  if (g.blocked) {
+    now.title = g.blocked;
+    now.sub = "";
+  }
+  return now;
+}
+
+/** The page's pill tabs, generated from the game, yours first (game-page-league.md): a state renames a tab (watching: Join); it never
+ *  adds one. */
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup">): TabM[] {
+  const k = gl.design.compare;
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? "My answers" : k === "called" ? "My answer" : g.lineup || gl.main === "team" || gl.main === "race" || gl.main === "worth" || gl.main === "stages" ? "My team" : "My picks";
+  const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
+  if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });
+  else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
+  else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
+  else if (k === "said") tabs.push({ key: "answers", label: "Answers" }, { key: "standings", label: "Standings" });
+  else if (k === "called") tabs.push({ key: "couch", label: "The couch" });
+  else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
+  return tabs;
+}
+
+// ---------- everyone's plays (round 3: game-compare.md) ----------
+
+export interface Play {
+  id: string;
+  pts: number;
+  why: string[];
+}
+export interface PlayRow {
+  person: GPerson;
+  plays: Play[];
+  total: number;
+  bench: { id: string; pts: number }[];
+  played: boolean;
+}
+
+/** A castaway's points that episode at this game's scoring (castWeeks), 0 when unknown. */
+export function castPointsOf(g: GameView, id: string, ep: number): number {
+  const cw = g.castWeeks;
+  if (!cw) return 0;
+  const i = cw.episodes.indexOf(ep);
+  return i >= 0 ? (cw.points[id]?.[i] ?? 0) : 0;
+}
+
+/** Everyone's plays in episode `ep`: what each chose, what each choice scored, their night; their bench (what they left out). */
+export function playsOf(gl: GlanceM, g: GameView, ep: number): PlayRow[] {
+  return gl.field.map((p) => {
+    const wk = p.row.weeks.find((w) => w.episode === ep);
+    let plays: Play[] = wk?.started.map((s) => ({ id: s.id, pts: s.points, why: s.why })) ?? [];
+    if (!plays.length && p.picks.length) plays = p.picks.filter((x) => x.episode === ep && x.castawayId).map((x) => ({ id: x.castawayId!, pts: castPointsOf(g, x.castawayId!, ep), why: [] }));
+    const sq = g.plays.rows[p.playerId]?.find((s) => s.episode === ep);
+    const total = wk?.total ?? sq?.points ?? plays.reduce((s, x) => s + x.pts, 0);
+    const bench = wk?.bench.map((b) => ({ id: b.id, pts: b.points })) ?? [];
+    return { person: p, plays, total, bench, played: plays.length > 0 };
+  });
+}
+
+export interface Award {
+  tag: string;
+  tone: "good" | "chy" | "bad";
+  text: string;
+}
+
+/** The night's awards, from everyone's choices: who won the night, the call only one person made that paid, and your own miss beside
+ *  whose bench it sat on (else your bench's best). */
+export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
+  const out: Award[] = [];
+  const played = rows.filter((r) => r.played);
+  if (!played.length) return out;
+  const name = (id: string) => firstName(g.cast.find((c) => c.id === id)?.name);
+  const who = (r: PlayRow) => (r.person.you ? "You" : r.person.first);
+  const top = Math.max(...played.map((r) => r.total));
+  const best = played.filter((r) => r.total === top);
+  out.push({ tag: "The night", tone: "good", text: `${best.map(who).join(" and ")} ${signed(top)}` });
+  const counts = new Map<string, number>();
+  for (const r of played) for (const x of r.plays) counts.set(x.id, (counts.get(x.id) ?? 0) + 1);
+  const lone = played.flatMap((r) => r.plays.filter((x) => counts.get(x.id) === 1 && x.pts > 0).map((x) => ({ r, x }))).sort((a, b) => b.x.pts - a.x.pts)[0];
+  if (lone) out.push({ tag: "Only one", tone: "chy", text: `${lone.r.person.you ? "Only you" : `Only ${lone.r.person.first}`} played ${name(lone.x.id)} (${signed(lone.x.pts)})` });
+  const me = rows.find((r) => r.person.you);
+  if (me?.played) {
+    const worst = [...me.plays].sort((a, b) => a.pts - b.pts)[0];
+    const dodged = worst && worst.pts < 0 ? played.find((r) => !r.person.you && r.bench.some((b) => b.id === worst.id)) : null;
+    const benchBest = [...me.bench].sort((a, b) => b.pts - a.pts)[0];
+    if (worst && worst.pts < 0) out.push({ tag: "Your miss", tone: "bad", text: `${name(worst.id)} ${signed(worst.pts)}${worst.why[0] ? ` (${worst.why[0].toLowerCase()})` : ""}${dodged ? ` · on ${dodged.person.first}'s bench` : ""}` });
+    else if (benchBest && benchBest.pts > 0) out.push({ tag: "Left on your bench", tone: "bad", text: `${name(benchBest.id)} ${signed(benchBest.pts)}` });
+  }
+  return out;
+}
+
+/** A pool's night: who picked whom, grouped by castaway, stayed or went home; who has no decided pick for it. */
+export function pickedOf(gl: GlanceM, ep: number): { groups: { id: string; ok: boolean | null; people: GPerson[] }[]; none: GPerson[] } {
+  const groups = new Map<string, { id: string; ok: boolean | null; people: GPerson[] }>();
+  const none: GPerson[] = [];
+  for (const p of gl.byPlace) {
+    const pk = p.picks.find((x) => x.episode === ep && x.castawayId);
+    if (!pk || !pk.castawayId) {
+      none.push(p);
+      continue;
+    }
+    const ok = pk.second && !pk.second.void && pk.second.correct === false ? false : pk.correct;
+    const grp = groups.get(pk.castawayId) ?? { id: pk.castawayId, ok, people: [] };
+    grp.people.push(p);
+    groups.set(pk.castawayId, grp);
+  }
+  return { groups: [...groups.values()].sort((a, b) => (a.ok === b.ok ? b.people.length - a.people.length : a.ok === false ? -1 : 1)), none };
+}
+
+/** You and someone, over the game: each episode's points side by side and who won each. */
+export function versusOf(gl: GlanceM, g: GameView, otherId: string) {
+  const you = gl.you;
+  const them = gl.field.find((p) => p.playerId === otherId) ?? null;
+  const ptsOf = (p: GPerson | null, ep: number) => (p ? (g.plays.rows[p.playerId]?.find((s) => s.episode === ep)?.points ?? null) : null);
+  const series = g.plays.episodes.map((ep) => ({ ep, a: ptsOf(you, ep), b: ptsOf(them, ep) }));
+  const both = series.filter((x) => x.a != null && x.b != null) as { ep: number; a: number; b: number }[];
+  const wins = { you: both.filter((x) => x.a > x.b).length, them: both.filter((x) => x.b > x.a).length, tie: both.filter((x) => x.a === x.b).length };
+  return { you, them, series, wins };
+}
