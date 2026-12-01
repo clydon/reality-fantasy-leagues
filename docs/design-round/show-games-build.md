@@ -499,6 +499,13 @@ same.
   tab named Scores (the mock said Picks before the episode).
 - `lineup-sheet.tsx` has an older eslint error (an impure call in render), not this slice's.
 
+**Pushed to master 2026-12-01 (a Tuesday), the user's "push and then continue".** Before it: no migration in the branch (`reminder_log.kind`,
+the nudge's, is plain text); the public-repo scan clean; a production copy (`restore-leagues.js backups/prod-2026-11-30
+--into=restore_showgames`: 64 tables, 15 leagues the same) walked as the user's seat lent to zt_tester, on a second server with its AI
+keys blank: `walks/league-pages-copy.js` (new: every tab of the real three games, 12 of 12) and `walks/show-games-today.js` (written for
+the old pages: its card and rulebook steps look for markup the redesign replaced); `compare-totals.js`: no league's totals move;
+`next build` in a throwaway worktree; eslint clean on every changed source file.
+
 ## Not in this build
 
 - **The coverage states still to design** (stages, bots, multipliers, banks, one-episode show games): Lane B's next round
