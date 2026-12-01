@@ -1,7 +1,8 @@
 "use client";
 
+import { Flag as FlagIcon } from "lucide-react";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
-import { TeamMark } from "./parts";
+import { TeamMark, teamBg, teamInk } from "./parts";
 
 // The live view's strip under the score (the user, 2026-11-29: "Love the field view. Let's add something like that for all major
 // sports"; the story: .impeccable/mocks/live-split/index.html): where the game stands at your moment, from the plays you've
@@ -33,7 +34,7 @@ export function SpotStrip({ sides, plays, lines, people }: { sides: Side[]; play
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
   if (!spot || sides.length !== 2) return null;
-  if (spot.sport === "football") return <Field spot={spot} sides={sides} />;
+  if (spot.sport === "football") return <Field spot={spot} sides={sides} people={people} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
   if (spot.sport === "basketball") return <Court sides={sides} plays={plays} ball={spot.ball} />;
   return <Rink sides={sides} plays={plays} lines={lines} people={people} />;
@@ -48,9 +49,14 @@ function At({ pct, children }: { pct: number; children: React.ReactNode }) {
   );
 }
 
-/* ---- Football: who has the ball, the down and distance, the line of scrimmage, the line to gain and the drive ---- */
+/* ---- Football: who has the ball, the down and distance, the line of scrimmage, the line to gain and the drive; a flag ---- */
 
-function Field({ spot, sides }: { spot: Extract<Spot, { sport: "football" }>; sides: Side[] }) {
+/** A foul's name as the header can hold it: a long one's side shortened, as TV's graphics do ("Def. Pass Interference"). */
+const foulWords = (foul: string) => (foul.length > 18 ? foul.replace(/^Defensive /, "Def. ").replace(/^Offensive /, "Off. ") : foul);
+/** The play-by-play's "Y.Diaby" as "Y. Diaby". */
+const spaced = (name: string) => name.replace(/^([A-Z][a-z]{0,2})\.(?=\S)/, "$1. ");
+
+function Field({ spot, sides, people }: { spot: Extract<Spot, { sport: "football" }>; sides: Side[]; people: Record<string, Person> }) {
   const [away, home] = sides;
   const off = sides.find((s) => s.id === spot.ball) ?? null;
   const yl = spot.yardLine;
@@ -59,29 +65,75 @@ function Field({ spot, sides }: { spot: Extract<Spot, { sport: "football" }>; si
   // The home side defends the right end zone (it's on the right of the score bar), so it attacks to the left.
   const toGo = homeBall ? 100 - yl : yl;
   const pct = (y: number) => ((10 + (100 - y)) / 120) * 100;
-  const where = yl === 50 ? "the 50" : `${(yl < 50 ? home : away).abbr ?? ""} ${yl < 50 ? yl : 100 - yl}`;
+  const spotWords = (y: number) => (y === 50 ? "the 50" : `${(y < 50 ? home : away).abbr ?? ""} ${y < 50 ? y : 100 - y}`);
+  const where = spotWords(yl);
   const goal = spot.down != null && spot.distance != null && spot.distance >= toGo;
   const gain = spot.down && spot.distance && !goal ? (homeBall ? yl + spot.distance : yl - spot.distance) : null;
   const drive = spot.driveFrom != null && spot.drivePlays > 0 ? (homeBall ? yl - spot.driveFrom : spot.driveFrom - yl) : null;
   const red = toGo <= 20;
+  // A flag on the play you've reached (the user, 2026-11-30: "show who got the penalty and the yards"): in the drive line's
+  // place, the foul, then who and the yards, the flagged side's mark at the end; on the field, the flag where the yards were
+  // walked off from and those yards hatched to the new line. Until the next snap.
+  const flag = spot.flag ?? null;
+  const by = flag ? (sides.find((s) => s.id === flag.team) ?? null) : null;
+  const walked = flag?.call === "accepted" && flag.from != null && flag.from !== yl ? flag.from : null;
+  const who = flag?.name ? spaced(flag.name) : (by?.short ?? null);
+  const detail = !flag
+    ? null
+    : flag.call === "offsetting"
+      ? "Down replayed"
+      : [who, flag.call === "declined" ? "Declined" : flag.yards != null ? `${flag.yards} yds` : null].filter(Boolean).join(" · ");
+  const flagSays = flag
+    ? `. Flag: ${flag.call === "offsetting" ? "offsetting fouls" : `${flag.foul} on ${flag.name ? `${(flag.person && people[flag.person]?.name) || spaced(flag.name)}${by ? `, ${by.name}` : ""}` : `the ${by?.name ?? "team"}`}, ${flag.call === "declined" ? "declined" : flag.yards != null ? `${flag.yards} yards` : "accepted"}${walked != null ? ` from ${spotWords(walked)}` : ""}`}`
+    : "";
+  // The direction arrow gives way to the walked-off yards when they're on its side of the line.
+  const yardsAhead = walked != null && (homeBall ? pct(walked) < pct(yl) : pct(walked) > pct(yl));
+  const flagKey = flag ? `${flag.team}|${flag.name}|${flag.foul}|${flag.from}|${yl}` : "";
   return (
-    <section data-sport-strip="football" aria-label={`${off.short} ball, ${spot.down ? `${ordinal(spot.down)} and ${goal ? "goal" : spot.distance}` : ""} at ${where}`} className="mx-4 mt-2">
+    <section data-sport-strip="football" aria-label={`${off.short} ball, ${spot.down ? `${ordinal(spot.down)} and ${goal ? "goal" : spot.distance}` : ""} at ${where}${flagSays}`} className="mx-4 mt-2">
       <div className="flex min-h-7 items-center justify-between gap-2 text-[13.5px]">
         <span className="flex min-w-0 items-center gap-1.5">
           <TeamMark abbr={off.abbr} color={off.color} size="xs" />
           {spot.down ? (
-            <b data-sport-down className="type-caption text-[17px] leading-none">
+            <b data-sport-down className="type-caption flex-none text-[17px] leading-none">
               {ordinal(spot.down)} &amp; {goal ? "Goal" : spot.distance}
             </b>
           ) : (
-            <b className="type-caption text-[17px] leading-none">{off.abbr ?? off.short} ball</b>
+            <b className="type-caption flex-none text-[17px] leading-none">{off.abbr ?? off.short} ball</b>
           )}
-          <span className="truncate text-muted-foreground">at {where}</span>
+          {/* Where the ball is gives the flag its room (the field shows the spot; the label still says it). */}
+          {!flag && <span className="truncate text-muted-foreground">at {where}</span>}
         </span>
-        {drive != null && (
-          <span data-sport-drive className="flex-none text-muted-foreground">
-            Drive · {spot.drivePlays} {spot.drivePlays === 1 ? "play" : "plays"}, {drive} yds
+        {flag ? (
+          <span key={flagKey} data-sport-flag={flag.call} className="flag-in min-w-0 text-right">
+            {/* The foul, a long one a step smaller so it holds the line ("Ineligible Downfield Pass" at 390). */}
+            <b
+              data-sport-foul
+              className={`type-caption flex items-center justify-end gap-1 leading-none ${foulWords(flag.foul).length > 21 ? "text-[12.5px]" : "text-[14px]"} ${flag.call === "accepted" ? "" : "text-muted-foreground"}`}
+            >
+              <FlagIcon aria-hidden className="size-3 flex-none fill-current text-chyron-line" strokeWidth={2.5} />
+              <span className="truncate">{flag.call === "offsetting" ? "Offsetting fouls" : foulWords(flag.foul)}</span>
+            </b>
+            {/* Who: the flagged side's tag, then the player, then the yards. */}
+            <span data-sport-flag-who className="mt-[3px] flex items-center justify-end gap-1.5 text-[12.5px] leading-none text-muted-foreground">
+              {by && flag.call !== "offsetting" && (
+                <span
+                  aria-hidden
+                  className="type-caption flex-none rounded-[2px] py-[2px] pl-[5px] pr-[7px] text-[10.5px] leading-none tracking-[0.02em] [clip-path:polygon(0_0,100%_0,100%_60%,80%_100%,0_100%)]"
+                  style={{ background: teamBg(by.color), color: teamInk(by.color) }}
+                >
+                  {by.abbr}
+                </span>
+              )}
+              <span className="truncate">{detail}</span>
+            </span>
           </span>
+        ) : (
+          drive != null && (
+            <span data-sport-drive className="flex-none text-muted-foreground">
+              Drive · {spot.drivePlays} {spot.drivePlays === 1 ? "play" : "plays"}, {drive} yds
+            </span>
+          )
         )}
       </div>
       <div className={`relative mt-1.5 h-[46px] overflow-hidden rounded-[6px] transition-colors duration-500 ${red ? "bg-[#3a1f22]" : "bg-[#1d2a22]"}`}>
@@ -107,6 +159,19 @@ function Field({ spot, sides }: { spot: Extract<Spot, { sport: "football" }>; si
             style={{ left: `${Math.min(pct(yl), pct(spot.driveFrom!))}%`, width: `${Math.abs(pct(yl) - pct(spot.driveFrom!))}%`, background: hex(off) }}
           />
         )}
+        {walked != null && (
+          <span
+            key={`yards-${flagKey}`}
+            aria-hidden
+            data-sport-flag-yards
+            className="flag-yards absolute top-[17px] h-3 rounded-[2px] shadow-[inset_0_0_0_1px_var(--chyron)]"
+            style={{
+              left: `${Math.min(pct(yl), pct(walked))}%`,
+              width: `${Math.abs(pct(yl) - pct(walked))}%`,
+              backgroundImage: "repeating-linear-gradient(135deg, var(--chyron) 0 1.5px, transparent 1.5px 4.5px)",
+            }}
+          />
+        )}
         {gain != null && gain > 0 && gain < 100 && (
           <At pct={pct(gain)}>
             <i data-sport-gain className="absolute inset-y-0 left-0 -ml-[1.5px] w-[3px] bg-chyron" />
@@ -114,8 +179,13 @@ function Field({ spot, sides }: { spot: Extract<Spot, { sport: "football" }>; si
         )}
         <At pct={pct(yl)}>
           <i data-sport-los className="absolute inset-y-0 left-0 -ml-px w-[2px] bg-white" />
-          <i className={`absolute top-[15px] text-[12px] not-italic leading-none text-white ${homeBall ? "-left-[13px]" : "left-[4px]"}`}>{homeBall ? "◀" : "▶"}</i>
+          {!yardsAhead && <i className={`absolute top-[15px] text-[12px] not-italic leading-none text-white ${homeBall ? "-left-[13px]" : "left-[4px]"}`}>{homeBall ? "◀" : "▶"}</i>}
         </At>
+        {walked != null && (
+          <At pct={pct(walked)}>
+            <FlagIcon key={`flag-${flagKey}`} data-sport-flag-spot className="flag-drop absolute left-0 top-[2px] -ml-[2px] size-[13px] fill-chyron text-chyron" strokeWidth={2.5} />
+          </At>
+        )}
       </div>
     </section>
   );

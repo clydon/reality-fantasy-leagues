@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 import { GAMES, RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
@@ -328,6 +328,64 @@ const NAME = /(?<![A-Za-z'])([A-Z][a-z]{0,2})\.((?:[a-z]{1,3} )*[A-Z][A-Za-z'-]*
 /** A spot on the field: a side's code and a yard line ("SF 36", "SEA -4"), or midfield ("50"). */
 const SPOT = /(?:([A-Z]{2,4}) (-?\d+)|\b50\b)/;
 const SPOT_SRC = "(?:[A-Z]{2,4} -?\\d+|50)";
+
+/** What a flag is read with: a side's id from its code, a spot as yards from the home side's goal line, and who a name is. */
+export interface FlagContext {
+  codeOf: (code: string | undefined) => string | null;
+  xOf: (spot: string | undefined) => number | null;
+  who?: (k: string | undefined, team: string | null) => { id: string; team: string } | null;
+}
+
+/**
+ * Every flag a play's words carry, in order: "PENALTY on TB-Y.Diaby, Defensive Offside, 5 yards, enforced at CAR 26 - No Play.",
+ * "PENALTY on CAR, Delay of Game, 5 yards, enforced at TB 4", "Penalty on ARZ-D.Burke, Defensive Holding, declined.", "...,
+ * offsetting". (The live view's field shows the one that counted: flagOf.)
+ */
+export function flagsOf(text: string, c: FlagContext): Flag[] {
+  const at = [...text.matchAll(/(?:PENALTY|Penalty) on /g)].map((m) => m.index ?? 0);
+  const out: Flag[] = [];
+  at.forEach((start, i) => {
+    const clause = text.slice(start, at[i + 1] ?? text.length);
+    const m = /^(?:PENALTY|Penalty) on ([A-Z]{2,4})(?:-([^,]+?))?, ([^,]+?)(?:,(.*)|\.?\s*$)/.exec(clause.replace(/\s+/g, " "));
+    if (!m) return;
+    const team = c.codeOf(m[1]);
+    const name = m[2]?.trim() || null;
+    const rest = m[4] ?? "";
+    const call = /\bdeclined\b/i.test(rest) ? "declined" : /\boffsetting\b/i.test(rest) ? "offsetting" : "accepted";
+    const yards = call === "accepted" ? num(/(\d+) yards?/.exec(rest)?.[1]) : null;
+    const nm = name ? /^([A-Z][a-z]{0,2})\.(.+)$/.exec(name) : null;
+    const person = nm && c.who ? c.who(`${letters(nm[1])}.${letters(nm[2])}`, team) : null;
+    out.push({
+      team,
+      person: person && (!team || person.team === team) ? person.id : null,
+      name,
+      foul: m[3].trim(),
+      yards,
+      from: call === "accepted" ? c.xOf(new RegExp(`enforced at (${SPOT_SRC})`).exec(rest)?.[1]) : null,
+      call,
+    });
+  });
+  return out;
+}
+
+/** The flag on a play that counted: the accepted one, else offsetting fouls, else one declined; ESPN's own `penalty` (live)
+ *  for what its words leave out. Null when there was none. */
+export function flagOf(p: EspnPlay, text: string, c: FlagContext): Flag | null {
+  const all = flagsOf(text, c);
+  const pick = all.find((f) => f.call === "accepted") ?? all.find((f) => f.call === "offsetting") ?? all[0] ?? null;
+  const espn = p.penalty;
+  if (!pick) {
+    // ESPN's flag with words we can't read: the foul and its yards, nobody named.
+    const foul = str(espn?.type?.text);
+    if (!foul) return null;
+    const slug = str(espn?.status?.slug)?.toLowerCase();
+    const call = slug === "declined" ? "declined" : slug === "offsetting" ? "offsetting" : "accepted";
+    return { team: null, person: null, name: null, foul, yards: call === "accepted" ? num(espn?.yards) : null, from: null, call };
+  }
+  if (pick.call === "accepted" && pick.yards == null && num(espn?.yards) != null) return { ...pick, yards: num(espn?.yards) };
+  return pick;
+}
+
 /** "for 5 yards", "for 1 yard", "for -4 yards", "for no gain". */
 const GAIN = /for (?:(-?\d+) yards?|no gain)/;
 const yardsOf = (s: string): number | null => {
@@ -555,7 +613,7 @@ export class Football extends TeamSport {
       return team === home ? Number(m[2]) : team === away ? 100 - Number(m[2]) : null;
     };
     const gained = gainOf(home);
-    return readDrives(summary, raw, (_p, c) => this.readText(c.text, { ...c, who, known, full, teamOf, xOf, gained, codeOf }), issues);
+    return readDrives(summary, raw, (p, c) => ({ ...this.readText(c.text, { ...c, who, known, full, teamOf, xOf, gained, codeOf }), flag: flagOf(p, c.text, { codeOf, xOf, who }) }), issues);
   }
 
   /**
@@ -1286,7 +1344,7 @@ export interface DriveContext {
  * allowed (Yahoo's: the other side's, less what the reader says it doesn't allow). A play ESPN recorded and then recorded again
  * otherwise is left out (below).
  */
-export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: EspnPlay, c: DriveContext) => { kind: string }, issues?: string[]): Play[] {
+export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: EspnPlay, c: DriveContext) => { kind: string; flag?: Flag | null }, issues?: string[]): Play[] {
   const teams = headerTeams(summary);
   const { home, away, other } = sidesOf(teams);
 
@@ -1369,6 +1427,8 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
       driveFrom: same ? (driveFrom.get(drive) ?? (down ? num(to?.yardLine) : null)) : down ? num(to?.yardLine) : null,
       // Placed at its own start (nothing later known yet: a recording without ESPN's end), it's the drive before this snap.
       drivePlays: same ? Math.max(0, (driveSnaps.get(drive) ?? 0) - (to === p.start && num(p.start?.down) ? 1 : 0)) : 0,
+      // The flag on it (a marker's spot keeps the last play's: nothing's been snapped since).
+      ...("flag" in res && res.flag ? { flag: res.flag } : {}),
     };
     lastSpot = spot;
     out.push({

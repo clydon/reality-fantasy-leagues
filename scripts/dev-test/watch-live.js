@@ -15,9 +15,14 @@
 //        [--behind=0] [--width=390] [--out=<dir>]
 //   --games=now      every game ESPN has on now in the NFL, NBA, NHL, MLB and college football (at most --max=4)
 //   --behind=N       watch N minutes behind live (your own clock, set as the sync sheet would)
+//   --match=<regex>  instead of watching over time: each play of the game whose words match ("PENALTY on", "TOUCHDOWN",
+//                    "Goal"), your clock held just after it (as tapping that play in the sync sheet would), a shot of the
+//                    view (<game>-at-NN.png) and of its strip (<game>-at-NN-strip.png), and what the strip says; at most
+//                    --shots=12 a game. Works on a game that's over too. Checks errors and width only; read the shots.
+//   --theme=studio   the light look, set as Settings' Appearance does (the account's, PUT /api/me/profile, put back after)
 //
 // Needs the dev server (BASE, http://localhost:3000 by default) and a local database; real ESPN and, with .env.local's keys,
-// Reddit. Reusable: point it at any game while one's on.
+// Reddit. Reusable: point it at any game while one's on (or, with --match, any game ESPN has the plays of).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const os = require("os");
@@ -33,6 +38,9 @@ const EVERY = Number(arg("every", "30"));
 const BEHIND = Number(arg("behind", "0"));
 const W = Number(arg("width", "390"));
 const MAX = Number(arg("max", "4"));
+const MATCH = arg("match", "") ? new RegExp(arg("match", "")) : null;
+const SHOTS = Number(arg("shots", "12"));
+const THEME = arg("theme", "");
 const OUT = arg("out", path.join(os.tmpdir(), "watch-live"));
 fs.mkdirSync(OUT, { recursive: true });
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
@@ -60,6 +68,49 @@ const flag = (game, shot, what) => {
   issues.push(`${game} ${shot}: ${what}`);
   console.log(`ISSUE  ${game} ${shot}: ${what}`);
 };
+
+/** --match: the view held just after each matching play (ESPN's wallclock, a second on), a shot of it and of its strip. */
+async function atPlays(g) {
+  const slug = `${g.league.split("/")[1]}-${g.event}`;
+  const j = await fetch(`${ESPN}/${g.league}/summary?event=${g.event}`, { headers: UA }).then((r) => r.json());
+  const all = j.drives ? [...(j.drives.previous ?? []), ...(j.drives.current ? [j.drives.current] : [])].flatMap((d) => d.plays ?? []) : (j.plays ?? []);
+  const seen = new Set();
+  const hits = all.filter((p) => p.wallclock && MATCH.test(p.text ?? "") && !seen.has(p.id) && seen.add(p.id)).slice(0, SHOTS);
+  console.log(`${slug}: ${hits.length} play(s) match`);
+  const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
+  const p = b.page;
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("response", (r) => r.status() >= 500 && r.url().startsWith(BASE) && errors.push(`${r.status()} ${r.url().replace(BASE, "")}`));
+  if (!p.url().startsWith(BASE)) await p.goto(`${BASE}/home`, { waitUntil: "load" });
+  // The account's look is the truth (src/lib/appearance.ts): set it as Settings does, and put it back after.
+  const wasTheme = THEME ? (await (await p.request.get(`${BASE}/api/me/profile`)).json()).theme : null;
+  if (THEME) await p.request.put(`${BASE}/api/me/profile`, { data: { theme: THEME } });
+  const key = `gys-sport-clock:${g.league}:${g.event}`;
+  const url = `${BASE}/home?page=live&league=${encodeURIComponent(g.league)}&event=${g.event}`;
+  for (const [i, play] of hits.entries()) {
+    const at = Date.parse(play.wallclock) + 1000;
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify({ mode: "synced", at, wall: Date.now(), running: false })]);
+    await p.goto(url, { waitUntil: "load" });
+    await p.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await p.locator("[data-sport-live-top]").waitFor({ timeout: 60000 });
+    await p.waitForTimeout(3000);
+    const shot = `${slug}-at-${String(i).padStart(2, "0")}`;
+    await p.screenshot({ path: path.join(OUT, `${shot}.png`) });
+    const strip = p.locator("[data-sport-strip]");
+    if (await strip.count()) await strip.screenshot({ path: path.join(OUT, `${shot}-strip.png`) });
+    const look = await p.evaluate(() => ({
+      label: document.querySelector("[data-sport-strip]")?.getAttribute("aria-label") ?? null,
+      where: document.querySelector("[data-sport-where]")?.textContent.trim() ?? "",
+      over: document.documentElement.scrollWidth - innerWidth,
+    }));
+    console.log(`${shot}  ${look.where} | ${(play.text ?? "").slice(0, 90)}\n    strip: ${look.label ?? "(none)"}`);
+    if (look.over > 0) flag(slug, shot, `${look.over} px wider than the screen`);
+    if (errors.length) flag(slug, shot, `errors: ${errors.splice(0).join(" | ").slice(0, 300)}`);
+  }
+  if (THEME && wasTheme) await p.request.put(`${BASE}/api/me/profile`, { data: { theme: wasTheme } });
+  await b.close();
+}
 
 async function watch(g) {
   const slug = `${g.league.split("/")[1]}-${g.event}`;
@@ -160,6 +211,12 @@ async function watch(g) {
   if (!games.length) {
     console.log("No game on now.");
     process.exit(0);
+  }
+  if (MATCH) {
+    console.log(`Held after each play matching ${MATCH} in ${games.map((g) => g.name ?? g.event).join(", ")} · shots in ${OUT}`);
+    for (const g of games) await atPlays(g).catch((e) => flag(g.event, "-", `the look failed: ${e.message.split("\n")[0]}`));
+    console.log(issues.length ? `\n${issues.length} issue(s):\n${issues.join("\n")}` : "\nNothing off.");
+    process.exit(issues.length ? 1 : 0);
   }
   console.log(`Watching ${games.map((g) => `${g.name ?? g.event}`).join(", ")} for ${MINUTES} min${BEHIND ? `, ${BEHIND} min behind` : ""} · shots in ${OUT}`);
   await Promise.all(games.map((g) => watch(g).catch((e) => flag(g.event, "-", `the watch failed: ${e.message.split("\n")[0]}`))));
