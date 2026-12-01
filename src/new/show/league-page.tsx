@@ -768,7 +768,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[14px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: who said what` : undefined} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} />
         {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
@@ -918,7 +918,8 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
       {closed.map((x) => {
         const groups = new Map<string, { key: string; right: boolean | null; people: typeof x.people }>();
         for (const pp of x.people) {
-          const key = typeof pp.answer === "string" ? pp.answer : JSON.stringify(pp.answer);
+          const a = answerOf(pp.answer);
+          const key = typeof a === "string" ? a : JSON.stringify(a);
           const grp = groups.get(key) ?? { key, right: pp.right, people: [] };
           grp.people.push(pp);
           groups.set(key, grp);
@@ -937,6 +938,39 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         const me = x.people.find((pp) => pp.you);
         const vsBot = bot && me ? (me.right && !bot.right ? "You beat the bot" : !me.right && bot.right ? "The bot beat you" : me.right ? "You both had it" : "Neither of you had it") : null;
         const botKey = bot ? (typeof bot.answer === "string" ? bot.answer : JSON.stringify(bot.answer)) : "";
+        // A bank with stakes (slice 5, the mock's state-dials-stakes~answers): a row a person, their answer, their stake and what it did.
+        if (x.people.some((pp) => stakeOf(pp.answer) != null))
+          return (
+            <div key={x.id} data-said={x.id} data-said-stakes className="mb-2">
+              {[...x.people]
+                .sort((a2, b2) => Number(b2.you) - Number(a2.you) || (b2.earned ?? 0) - (a2.earned ?? 0))
+                .map((pp) => {
+                  const a = answerOf(pp.answer);
+                  const f = typeof a === "string" ? faces.get(a) : null;
+                  const st = stakeOf(pp.answer) ?? 0;
+                  const e = pp.earned ?? 0;
+                  return (
+                    <div key={pp.playerId} className="grid grid-cols-[34px_minmax(0,1fr)_auto_44px] items-center gap-x-2.5 border-t border-border py-2 first:border-t-0">
+                      <PersonTile id={pp.userId ?? pp.playerId} name={pp.name} size={34} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />
+                      <span className="min-w-0">
+                        <b className="block truncate text-[16px]">{pp.you ? "You" : firstName(pp.name)}</b>
+                        <small className="text-[13.5px] text-muted-foreground">
+                          {f ? firstName(f.name) : typeof a === "string" ? a : "No answer"}
+                          {st ? ` · staked ${st}` : ""}
+                        </small>
+                      </span>
+                      {f ? <Face src={f.photo} name={f.name} out={pp.right === true} className={`size-11 rounded-[8px] ${pp.right ? "grayscale" : ""}`} /> : <span />}
+                      <b className={`type-num text-right text-[22px] ${e > 0 ? "text-good" : "text-muted-foreground"}`}>{e ? signed(e) : "0"}</b>
+                    </div>
+                  );
+                })}
+              {answerIds.length > 0 && (
+                <p className="mt-2 text-[14px] text-muted-foreground">
+                  {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}. Right: {x.points ?? 0} points and your stake won; wrong: your stake lost.
+                </p>
+              )}
+            </div>
+          );
         return (
           <div key={x.id} data-said={x.id} className="mb-2">
             {vsBot && (
@@ -1365,3 +1399,7 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
 
 /** Whether a seat in this game is a computer player (its table row says so). */
 const isBotSeatId = (g: GameView, playerId: string) => !!g.table.find((r) => r.playerId === playerId)?.bot;
+
+/** A staked answer arrives as { stake, answer }: the answer itself, and the stake (null when unstaked). */
+const answerOf = (a: unknown): unknown => (a && typeof a === "object" && "answer" in (a as object) ? (a as { answer: unknown }).answer : a);
+const stakeOf = (a: unknown): number | null => (a && typeof a === "object" && "stake" in (a as object) && typeof (a as { stake: unknown }).stake === "number" ? (a as { stake: number }).stake : null);
