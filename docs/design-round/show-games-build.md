@@ -391,7 +391,7 @@ sheet listed the replacement owed tonight last under "first due" (now soonest fi
   over the board "Season games"); a sport's stay "longer games". It still folds after seven, as today's list does.
 - Watchers' board and cards ("The couch's games", nobody ringed, Join): slice 3.
 
-## Slice 3, built (Lane A, 2026-12-01; waiting on the user's review)
+## Slice 3, built (Lane A, 2026-12-01; reviewed: the user said continue)
 
 Story: https://claude.ai/artifact/CZx8o8VmS29cgRS9YsS9pd. With it, slice 2's two picks (the user: "1 lets do what you recommend in the
 spirit to updating the design. 2 season. 3 continue"): a move's own sheet (`openMove`), "Your season games".
@@ -419,6 +419,35 @@ sections.
   Lane A, a one-name pass.
 - Joining wasn't walked to the end (it would seat the world's watcher): the sheet opens and closes.
 - When the Nudge shows (whenever a move is open, or only in the last day before the lock): asked in the story.
+
+## Lane B merged, round 3's pass, slice 4 built (Lane A, 2026-12-02)
+
+`show-games-design` merged in (1a433933: `glance-world.js` keeps both sides, the watcher and the `--state` worlds), the mock folder copied
+again. Round 3's pass on slices 1-3 (4709823c): a true minus and quarter points exact (`glance.ts num`, the season grid's), a ladder
+below zero diverging from a zero mark, a pick's caption a count in words, "+2 Ep 8" on lineup rows. Beat the Bot's Won tag and the
+stakes head come with their features in slice 5.
+
+Slice 4, the lifecycle (story https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf):
+
+| Part | Code |
+|---|---|
+| The draft as the first tab: Draft · Board · Castaways (snake), Draft · Castaways (blind); the header's line; a draft not started; the draft room linked for whoever runs it | `SnakeDraftTab`, `DraftBoardTab`, `BlindDraftTab`, `DraftWaiting`, `DraftLine`, `DraftRoomLink` in `src/new/show/league-moments.tsx`; `LeaguePage`'s `drafting` (the game page passes today's draft read) |
+| A waiver window: the block above the lineup (owed, claimed, run), the claim sheet (the stats table on Free, rings 1st and 2nd: `StatPick.order`), the run's sheet, New on the bench | `WaiverBlock`, `ClaimSheet`, `RunSheet`; `MineTab` |
+| The finale: its season picks leading while due, ×2 on the heads | `finaleNext`, `useFinalePicks`, `FinalePanel`, `X2`; `InPlaceQuestions`' `start` |
+| Final: the tab and the header's line, the podium, your season, the season's best, your season picks | `FinalTab`, `FinalLine`, `championsOf` |
+
+**Checked:** glance, pieces and game-view tests; tsc and eslint clean in `src/`; `walks/lifecycle-app.js` (new: draft-snake 5,
+draft-wait 1, draft-blind 3, finale 2, final 5, final-behind 1, waivers 5, waivers-run 3), slices 1-3's walk (34, 2, 9), sports 111
+the same. Worlds: `glance-world.js --state=finale|over|waivers --live` (waivers `--at=owed|run`), `draft-fixture.js up --live=6` (its
+blind draft started, Riley and Jordan locked in, by hand through the real route).
+
+**Noticed, left for later (who takes it):**
+- The draft's pool is a plain list (no numbers before the premiere); a draft with numbers (stages' second, slice 5) needs the stats
+  table with rings. Lane A, slice 5.
+- "Alex took Brady from your queue" isn't said (the draft read doesn't keep what a queue lost); bios as billed aren't in the data.
+- A waiver change still opens today's Waivers page; free agency's own editor wasn't drawn.
+- Again next season shows only for a game over a span (today's rule).
+- The finale's picks use today's question layout (three across); the mock's four across and folded final three aren't built.
 
 ## Not in this build
 
