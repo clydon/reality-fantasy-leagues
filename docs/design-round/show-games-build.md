@@ -449,6 +449,29 @@ blind draft started, Riley and Jordan locked in, by hand through the real route)
 - Again next season shows only for a game over a span (today's rule).
 - The finale's picks use today's question layout (three across); the mock's four across and folded final three aren't built.
 
+## Slice 5, built (Lane A, 2026-12-02)
+
+Story https://claude.ai/artifact/JTK4bm9x3oMBAa4Uaudonh.
+
+| Part | Code |
+|---|---|
+| A game in stages: the header's line (the stage, your place overall, the goal) and the stage rail; Standings the overall, bars split by stage | `StageLine`, `StagedStandings`, `stagesOf` in `league-moments.tsx` |
+| Computer players: a robot face in their own colour on every tile | `PersonTile` (`people-look.tsx`); every tile passes `bot` |
+| Beat the Bot: you and the bot first in Answers (a solid Won tag), the answer named when nobody said it, the bot's call a row; the header's tally; the bot's season under the ladder | `SaidBody`, `YourLine` (`botTally`), `BotSeason` |
+| One-episode show games on the league page: no Standings, the header's one-episode line, Final with the episode's line and Again | `OneEpLine`, `FinalTab`'s `recap`, `game-page.tsx`'s `league` |
+| The dials: the episode's ×N on the head (`episodeTimes`), the twist line, its chooser's due panel (cards, radios, Choose one), CAPT and what the captain counts, the stake (None, presets, the payoff), the bank in the header | `X2`, `episodeTimes`, `TwistChooser`'s `inPanel`, `LineupEntry`, `Stake` (`answer-controls.tsx`) |
+| A staked answer unwrapped (it arrives as { stake, answer }: Answers showed raw text); a bank's Answers a row a person with the stake | `answerOf`, `stakeOf`, `SaidBody` |
+
+**Checked:** `walks/dials-app.js` (new: stages 2, bots 2, beat 3, one-episode 1, one-episode-done 1, dials 1, twist 2, stakes 3); every
+earlier walk (slices 1-3: 34, 2, 9; slice 4's lifecycle 20); tests 28 of 28; tsc and eslint clean in `src/`; sports 111 the same. A bots
+world marks its bots in the games (`live-db.cjs markBots`).
+
+**Noticed, left for later (who takes it):**
+- The merge's draft with numbers (the stage draft's stats table on the span before the merge, rings): not built; no world is at a stage's
+  draft. Lane A.
+- "The bot answers too" isn't said before the bot calls; Scores' head for a twisted episode ("Sam chose Double points"); a one-episode
+  game's results tab is Scores (the mock said Picks before the episode).
+
 ## Not in this build
 
 - **The coverage states still to design** (stages, bots, multipliers, banks, one-episode show games): Lane B's next round

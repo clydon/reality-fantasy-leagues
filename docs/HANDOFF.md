@@ -274,7 +274,8 @@ Newest first. The plan or archive section named holds the detail.
    https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj. **Slice 3 built** (with slice 2's two picks: a move's own sheet, "Your season
    games"): watchers on Tonight, the Games tab and the page, and a friend's Nudge, story https://claude.ai/artifact/CZx8o8VmS29cgRS9YsS9pd;
    then Lane B merged in, round 3's pass on slices 1-3, and **slice 4 built** (the draft, waivers, the finale, Final), story
-   https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf; slices 5 and 6 next (show-games-build.md, "Lane B merged, round 3's pass,
+   https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf; **slice 5 built** (stages, bots, one-episode games, the dials), story
+   https://claude.ai/artifact/JTK4bm9x3oMBAa4Uaudonh; slice 6 next (show-games-build.md, "Lane B merged, round 3's pass,
    slice 4 built").
    **Lane B round 1 (the draft, waivers, the finale, Final): chosen 2026-12-01** as the build's slice 4,
    [game-page-lifecycle.md](design-round/game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt; Lane A needs
