@@ -7,7 +7,8 @@
 //               Last week back to Week 10; a span of one's own, &span=w9-11 (the range lists the weeks that are over), by hand too
 //   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles; the span panel's Last 4 weeks
 //               counts their three games; its From thumb a week on (by keyboard) says Weeks 9-11 and the table follows; All teams
-//               shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team
+//               shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team; then a touchdown pool made on
+//               the live Eagles game: its Stats side on Last 4 weeks (this game's players and the whole league's), Pick on the season
 //
 //   node scripts/dev-test/check-player-spans.js [--width=390] [--out=<dir for screenshots>] [--keep]
 // Needs the dev server (BASE, e.g. http://localhost:3013) running this checkout and the local database. Brings new-fixture's couch
@@ -165,6 +166,36 @@ async function main() {
     await p.locator('nav[aria-label="League"] a[href*="/schedule"]').click();
     await p.locator("[data-team-schedule]").waitFor({ timeout: 30000 });
     ok((await p.locator("[data-team-schedule]").getAttribute("data-team-schedule")) === "9312", "a team picked on Players carries to the Schedule", p.url());
+
+    // A pick's Stats side: a touchdown pool made on the live Eagles game, its Stats on Last 4 weeks; Pick keeps the season.
+    await p.goto(`${BASE}/league/${FB}/week`, { waitUntil: "load" });
+    await p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 30000 });
+    await p.locator("[data-make-door]").first().click({ timeout: 8000 });
+    await p.locator('[data-make-square^="pool-"] button').first().click({ timeout: 15000 });
+    await p.locator("[data-make-start]").click();
+    await p.locator("[data-pick-list] [data-pick-row]").first().waitFor({ timeout: 60000 });
+    const pickLine = () => p.locator("[data-pick-list] > p").first().innerText();
+    const pickThrough = await pickLine();
+    await p.locator('[data-pick-view] [data-two-way="stats"]').first().click();
+    await p.locator("[data-pick-stats] [data-span-filter]").waitFor({ timeout: 8000 });
+    await shoot("5-pick-stats");
+    await p.locator("[data-pick-stats] [data-span-filter]").click();
+    await p.locator('[data-pick-stats] [data-span-chip="w4"]').click();
+    await p.waitForTimeout(600);
+    await p.waitForFunction(() => !document.querySelector("[data-pick-stats] [data-filling]"), null, { timeout: 60000 });
+    await p.waitForTimeout(600);
+    const said = await p.locator("[data-pick-stats] [data-through]").innerText();
+    ok(said.includes("Weeks 8–11"), "a pick's Stats counts Last 4 weeks too", said);
+    ok((await p.locator("[data-pick-stats] [data-ring]").count()) > 0, "...this game's players still pickable there");
+    await shoot("6-pick-stats-4-weeks");
+    await p.locator('[data-pick-stats] [data-table-scope="all"]').click();
+    await p.waitForTimeout(500);
+    const leagueIds = await p.locator("[data-pick-stats] [data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
+    ok(new Set(leagueIds.map((id) => id.replace(/^league:/, "").slice(0, 4))).size >= 3, "...and the whole league's over those weeks", `${leagueIds.length} rows`);
+    await p.locator('[data-pick-view] [data-two-way="pick"]').first().click();
+    await p.waitForTimeout(500);
+    const back = await pickLine();
+    ok(!!pickThrough && back === pickThrough && !/Weeks/.test(back), "Pick keeps the season's number", `${pickThrough} / ${back}`);
     ok(b.errors.length === 0, "no page errors", b.errors.slice(0, 3).join(" | "));
   } finally {
     for (const b of browsers) await b.close().catch(() => {});

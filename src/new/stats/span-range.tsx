@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { SpanRange, TableSpan } from "@/lib/server/sports/leaders";
 
 // Which games the Players tab counts (the user, 2026-11-30: "adjustable time frames rather than just whole season and 4 weeks"):
@@ -55,6 +56,40 @@ export function spanLabel(id: string | null, spans: TableSpan[]): string {
     return x === y ? x : `${x} – ${y}`;
   }
   return "Some games";
+}
+
+/** The which-games button that opens the panel under it: outlined, and drawn as chosen once a span or the panel is on. `compact`: a
+ *  sheet's row beside a scope switch (a pick's Stats side), not the Players tab's half-width menu. */
+export function SpanButton({ span, spans, open, onToggle, compact = false }: { span: string | null; spans: TableSpan[]; open: boolean; onToggle: () => void; compact?: boolean }) {
+  const label = spanLabel(span, spans);
+  return (
+    <button
+      type="button"
+      data-span-filter={span ?? "all"}
+      aria-expanded={open}
+      aria-label={`Which games: ${label}`}
+      onClick={onToggle}
+      className={`flex min-w-0 items-center gap-2 rounded-[6px] font-semibold ${compact ? "h-9 px-2.5 text-[13.5px]" : "h-11 px-3 text-[14.5px]"} ${span || open ? "text-foreground outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+    >
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <ChevronDown className={`size-4 flex-none transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+    </button>
+  );
+}
+
+/** While a span's games are still being read: how many, and how many are in. */
+export function SpanFilling({ filling }: { filling: { have: number; of: number } | null | undefined }) {
+  if (!filling) return null;
+  return (
+    <div data-filling role="status" className="mb-2 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
+      <p>
+        Adding up {filling.of} games · <span className="type-num">{filling.have}</span> in so far
+      </p>
+      <i aria-hidden className="mt-2 block h-1 overflow-hidden rounded-full bg-edge">
+        <b className="block h-full rounded-full bg-foreground transition-[width] duration-500" style={{ width: `${Math.round((filling.have / Math.max(1, filling.of)) * 100)}%` }} />
+      </i>
+    </div>
+  );
 }
 
 export function SpanPanel({ value, spans, range, onPick }: { value: string | null; spans: TableSpan[]; range: SpanRange; onPick: (id: string | null) => void }) {

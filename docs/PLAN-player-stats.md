@@ -259,8 +259,10 @@ team's first game where its calendar isn't found (a fixture quirk, not productio
   night: "adjustable time frames rather than just whole season and 4 weeks") **any span**: the button opens a panel in place with
   the presets as chips and a two-thumb range over the weeks that are over (a daily sport's: its days), the span in large type, applied
   a moment after the thumb stops (src/new/stats/span-range.tsx; the server's `rangeOf` and `windowOf`: `w<a>-<b>`, `d<YYYYMMDD>-
-  <YYYYMMDD>`, Eastern days through zonedToUtc). The whole season back is the provider's season table. Checks:
-  `tests/player-stats.test.js` (15), `scripts/dev-test/check-player-spans.js` (27, on sport-week-world's football with `boxes: true`).
+  <YYYYMMDD>`, Eastern days through zonedToUtc). The whole season back is the provider's season table. A sports pick's **Stats**
+  side has the same control (`SpanButton`, `SpanPanel`, `SpanFilling`; in the This game · Whole league row, the panel under it), its
+  chips and rows from the span's table; **Pick** keeps the season (the number the game's line is said in). Checks:
+  `tests/player-stats.test.js` (15), `scripts/dev-test/check-player-spans.js` (30, on sport-week-world's football with `boxes: true`).
 - **Left:** BACKLOG 312, only the draft room's numbers for a show's draft: its lead is that game's points an episode, which a draft
   before the game starts doesn't have, so it matters only for a late joiner drafting mid-season; the sports draft list already shows
   each player's season line. Worth doing when a mid-season draft is played. The Cast tab's castaway sheet already leads with each

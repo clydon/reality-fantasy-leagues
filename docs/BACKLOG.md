@@ -1167,8 +1167,9 @@ Kept here so their numbers still lead somewhere.
   Noticed: check-questions-who.js is stale on master too (its browser door, the Games tab's sheet row, moved with the launcher;
   five after-the-lock steps fail), for 307's session.
 - **313.** Closed 2026-11-30: the Players tab counts a stretch too (Last week, Last 4 weeks; Last 7, 15, 30 days) and filters by team,
-  the user's ask the same evening (it replaced "season only"; decisions.md). Not done: a stretch on a pick's Stats side (the season
-  stays there), and a daily sport's stretch seen in a browser (the check runs the football; the days' window is unit-tested).
+  the user's ask the same evening (it replaced "season only"; decisions.md). A pick's Stats side has the same span control since
+  (the user's ask; Pick keeps the season, the number the game's line is said in). Not done: a daily sport's stretch seen in a
+  browser (the check runs the football; the days' window is unit-tested).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
 - **316.** Start a game in Make a game's style (2026-11-30, a human walkthrough design session; the journey
   [start-a-game-journey.md](design-round/start-a-game-journey.md), the mock `.impeccable/mocks/start-a-game`, local only): designed,

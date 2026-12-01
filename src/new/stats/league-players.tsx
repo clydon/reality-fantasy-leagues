@@ -9,7 +9,7 @@ import { paths } from "../routes";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { PlayerSheet } from "./player-sheet";
-import { SpanPanel, spanLabel } from "./span-range";
+import { SpanButton, SpanFilling, SpanPanel } from "./span-range";
 import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
 
 // The league's Players tab (docs/PLAN-player-stats.md Phase 3; the journey's path 9, Conor midweek: "Who are the best receivers this
@@ -115,19 +115,7 @@ export function LeaguePlayers({ league }: { league: string }) {
             )
           }
         />
-        {table.range && (
-          <button
-            type="button"
-            data-span-filter={span ?? "all"}
-            aria-expanded={spanOpen}
-            aria-label={`Which games: ${spanLabel(span, table.spans ?? [])}`}
-            onClick={() => setSpanOpen((o) => !o)}
-            className={`flex h-11 min-w-0 items-center gap-2 rounded-[6px] px-3 text-[14.5px] font-semibold ${span || spanOpen ? "text-foreground outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
-          >
-            <span className="min-w-0 flex-1 truncate text-left">{spanLabel(span, table.spans ?? [])}</span>
-            <ChevronDown className={`size-4 flex-none transition-transform ${spanOpen ? "rotate-180" : ""}`} aria-hidden />
-          </button>
-        )}
+        {table.range && <SpanButton span={span} spans={table.spans ?? []} open={spanOpen} onToggle={() => setSpanOpen((o) => !o)} />}
       </div>
       {table.range && spanOpen && (
         <SpanPanel
@@ -154,16 +142,7 @@ export function LeaguePlayers({ league }: { league: string }) {
       <p className="flex items-baseline justify-end gap-2 pb-1.5 pt-3 text-[13px] text-muted-foreground" data-through>
         {through}
       </p>
-      {table.filling && (
-        <div data-filling role="status" className="mb-2 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
-          <p>
-            Adding up {table.filling.of} games · <span className="type-num">{table.filling.have}</span> in so far
-          </p>
-          <i aria-hidden className="mt-2 block h-1 overflow-hidden rounded-full bg-edge">
-            <b className="block h-full rounded-full bg-foreground transition-[width] duration-500" style={{ width: `${Math.round((table.filling.have / Math.max(1, table.filling.of)) * 100)}%` }} />
-          </i>
-        </div>
-      )}
+      <SpanFilling filling={table.filling} />
       {table.held && (
         <p data-held className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
           <span>{table.held.line}</span>
