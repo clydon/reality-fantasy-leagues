@@ -230,7 +230,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
     // Every move as a sheet (game-glance.md, "The edits"; show-games-build.md, slice 2): the strip opens one sheet, everything due
     // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
     // own episode's move), a draft and a page of its own keep their direct way in.
-    if (!s.night && !s.open && !s.href && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
+    if (show.header?.show.kind !== "sport" && !s.night && !s.open && !s.href && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
     if (s.open) return openMoves(s.open.tab, s.open.leagueId);
     if (s.href) return nav.push(s.href);
     if (s.tone === "due" && href) return nav.push(href);

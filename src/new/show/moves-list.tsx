@@ -57,7 +57,7 @@ export function openEditor(show: ShowData, g: GameView, gl: GlanceM, push: (href
   push(paths.gamePage(seasonId, g.leagueId));
 }
 
-type Row = { key: string; title: string; sub: string; due: boolean; go: () => void };
+type Row = { key: string; title: string; sub: string; due: boolean; go: () => void; at?: number | null };
 
 /** Before the next episode: every move of yours on this show, what's to do first, then what's set. */
 export function MovesListSheet({ show }: { show: ShowData }) {
@@ -77,6 +77,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
       title: gl.now.title,
       sub: [g.name, gl.now.sub || (gl.now.locks ? `Locks ${airTime(Date.parse(gl.now.locks))}` : "")].filter(Boolean).join(" · "),
       due: gl.now.state === "due",
+      at: gl.now.locks ? Date.parse(gl.now.locks) : null,
       go: () => openEditor(show, g, gl, nav.push),
     });
   }
@@ -89,6 +90,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
       title: c.title,
       sub: [m.leagueName, m.deadline ? `Due ${airTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
+      at: m.deadline ? Date.parse(m.deadline) : null,
       go: () => {
         if (c.href) {
           closeMovesList();
@@ -103,7 +105,11 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   const set = rows.filter((r) => !r.due);
   const until = show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null;
   const title = next ? `Before ${epName(show.words, next, "short")}` : "Your moves";
-  const subtitle = due.length ? `${due.length} to do${until ? ` · everything locks ${until}` : ""}` : until ? `All set · change anything until ${until}` : "All set";
+  // When it locks: at airtime, said once; something due sooner (a replacement owed) says the first time instead.
+  const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
+  const soonest = due.map((r) => r.at ?? null).filter((t): t is number => t != null).sort((a, b) => a - b)[0] ?? null;
+  const lockWords = soonest != null && air != null && soonest < air ? `first due ${airTime(soonest)}` : until ? `everything locks ${until}` : null;
+  const subtitle = due.length ? `${due.length} to do${lockWords ? ` · ${lockWords}` : ""}` : until ? `All set · change anything until ${until}` : "All set";
   const row = (r: Row) => (
     <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={r.go} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
       <span className="min-w-0">

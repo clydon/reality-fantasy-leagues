@@ -1,12 +1,14 @@
 "use client";
 
 import { GameBoard } from "./board";
+import { useOnce } from "./night-once";
+import { EpisodeGames } from "./game-week";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
-import type { NightLine } from "@/lib/game/night-rows";
+import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
@@ -446,6 +448,115 @@ export function lengthOf(g: GameView, show: ShowData, n: number): string {
   return left > 0 ? `${span} · ${left} left` : g.to === null ? span : `Ended ${epName(show.words, g.to, "tag")}`;
 }
 
+// ---------- a sport's longer games: today's card (sports keep today's Tonight; show-games-build.md) ----------
+
+/** The night's change as a game's design says it (night-rows.ts NightChange); `changeOf` is the plain reading. */
+function changeFor(kind: NightChange, g: GameView, s: Square | null, n: number): ReturnType<typeof changeOf> {
+  const plain = changeOf(g, s, topOf(g, n, waitingOn(g, n)));
+  if (kind === "lives" && g.plays.lives) {
+    const before = g.plays.lives.after[n - 1] ?? g.plays.lives.of;
+    const after = g.plays.lives.after[n] ?? before;
+    const lost = before - after;
+    return lost > 0 ? { text: lost === 1 ? "Lost a life" : `Lost ${lost} lives`, tone: "out" } : { text: "No lives lost", tone: "good" };
+  }
+  if (kind === "week" && s?.won) return { text: "Won the week", tone: "good" };
+  if (g.page?.main === "worth" && plain) return { ...plain, unit: undefined };
+  if (kind === "lines" && plain?.unit && s?.points != null && (g.linePoints ?? 1) === 1) return { ...plain, unit: Math.abs(s.points) === 1 ? "line" : "lines" };
+  return plain;
+}
+
+/** A place as a broadcast number flip: the old one slides up and out as the new one rises in (only while `play`); `from` while it
+ *  waits to come into view. */
+function PlaceFlip({ from, to, state }: { from: string | null; to: string; state: "still" | "waiting" | "play" }) {
+  if (state === "still" || !from || from === to) return <>{to}</>;
+  if (state === "waiting") return <>{from}</>;
+  return (
+    <span className="relative inline-grid overflow-hidden align-bottom" aria-label={to}>
+      <span aria-hidden className="nn-flip-out col-start-1 row-start-1">
+        {from}
+      </span>
+      <span aria-hidden className="nn-flip-in col-start-1 row-start-1">
+        {to}
+      </span>
+    </span>
+  );
+}
+
+/** One longer game's night as a row; open, everyone's night (yours among them), See all and the game's page. */
+/** `parent`: a game in stages, whose night is the stage that played it (`night`'s game): the row says the parent's name, length and
+ *  overall place, and the stage's faces, change and news, its name on the second line. */
+function NightCard({ night, name, show, parent = null, open: openDoor }: { night: Night; name: string; show: ShowData; parent?: GameView | null; open: (d: Door) => void }) {
+  const { g, n, played } = night;
+  const whole = parent ?? g;
+  const [open, setOpen] = useState(false);
+  const seasonId = show.header?.seasonId ?? "";
+  const me = g.you;
+  const s = me && played ? sqAt(g, me.playerId, n) : null;
+  const moved = me && night.moves ? night.moves.get(me.playerId) : undefined;
+  // How this kind of game says its night (night-rows.ts: a design for every main block the grammar can give a spec).
+  const d = nightRowOf(g.page?.main);
+  const picks = d.faces === "plays" && me && played ? picksOf(g, me, n, s) : [];
+  const change = played ? changeFor(d.change, g, s, n) : null;
+  const news = played ? couchNews(g, n) : null;
+  const opens = played && g.table.length > 1;
+  const [attach, motion] = useOnce(whole.leagueId, n, played && (!!moved || picks.some((p) => p.lost || p.night === "home")));
+  const playing = motion === "play";
+  const from = me && moved && !parent ? ordinal(me.place + moved) : null;
+  // A team game ranks by points (who's still in is its faces); head to head by its record; the rest in their own words.
+  const team = g.plays.blocks.includes("boots") || g.plays.blocks.includes("team");
+  // (A pick scored by what it does counts points, not a pool's streak.)
+  const pointsPick = g.gameType === "pickem" && g.plays.kind === "points";
+  const measure = g.plays.kind === "result" && me?.record ? `${me.record.wins}–${me.record.losses}${me.record.ties ? `–${me.record.ties}` : ""}` : (team || pointsPick) && me && countedYet(g) ? `${fmt(me.total)} pts` : yourLine(g, show.words.names);
+  const line = news ? news.words : parent ? (parent.you ? `${fmt(parent.you.total)} pts overall` : yourLine(parent, show.words.names)) : played ? lineFor(d.line, g, s, n, measure) : yourLine(g, show.words.names);
+  return (
+    <Row
+      attach={attach}
+      data={{ "data-night-card": whole.leagueId, "data-night-news": night.news ? "yes" : "no" }}
+      open={open}
+      opens={opens}
+      onToggle={() => opens && setOpen((o) => !o)}
+      name={name}
+      dot={gameInk(whole.gameName)}
+      // A game in stages names the stage that played (with what's left of the game) where another game says its span.
+      length={parent ? [g.name.startsWith(`${parent.name} · `) ? g.name.slice(parent.name.length + 3) : g.name, lengthOf(whole, show, n).split(" · ")[1]].filter(Boolean).join(" · ") : lengthOf(whole, show, n)}
+      second={
+        <>
+          {picks.length > 0 && <Picks g={g} picks={picks} size={22} max={4} motion={playing} points={false} />}
+          <small data-night-news-line className={`min-w-0 truncate text-[13px] ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+            {line}
+          </small>
+        </>
+      }
+      right={
+        <>
+          {change && (
+            <b data-night-change className={`type-num whitespace-nowrap text-[19px] leading-none ${ink(change.tone)}`}>
+              {change.text}
+              {change.unit && <small className="ml-0.5 font-sans text-[12px] font-semibold text-muted-foreground">{change.unit}</small>}
+            </b>
+          )}
+          {/* Your place, small, and how it moved (a co-op game has none: the couch wins or loses together). */}
+          {d.place && (
+            <span className="flex items-center gap-1 whitespace-nowrap text-[12px] leading-none text-muted-foreground">
+              <b className="type-num text-[14px] font-normal text-foreground" data-night-place>
+                <PlaceFlip from={from} to={placeOf(whole)} state={motion} />
+              </b>
+              {!parent && (motion !== "waiting" || !moved) && <Moved by={moved} small motion={playing} />}
+            </span>
+          )}
+        </>
+      }
+    >
+      {d.open === "matchups" && g.plays.kind === "result" ? (
+        <EpisodeGames g={g} episode={n} unit={show.words.episode.toLowerCase()} onOpen={(pid) => openDoor({ kind: "matchup", playerId: pid, episode: n, game: g.leagueId })} />
+      ) : (
+        <Everyone g={g} n={n} open={openDoor} ranked={d.place} names={show.words.names} />
+      )}
+      <GamePageLink seasonId={seasonId} leagueId={whole.leagueId} name={name} />
+    </Row>
+  );
+}
+
 // ---------- the night's one-episode games ----------
 
 /** Who won, as a face or two and words, teal when it's you: a one-episode game's (and an extra's) headline. */
@@ -647,6 +758,9 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   if (!show.play) return <div aria-busy className="mx-4 mt-[26px] h-[150px] animate-pulse rounded-[4px] bg-card" />;
   // Round 3: one-episode games aren't in the running read once over; the archive has them.
   const games = show.play.filter((g) => !g.stageOf && !oneGame(g) && !(g.over && g.to !== null));
+  // A sport's games keep today's names (a game in stages by its own name, twins by theirs, else the game's kind).
+  const twin = (g: GameView) => games.filter((x) => x.gameType === g.gameType).length > 1;
+  const sportName = (g: GameView) => (g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin(g) && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
   const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
   // The longer games, soonest to end first (a game to the season's end, last); four rows, then the rest folded into one.
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
@@ -690,11 +804,16 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         {ordered.length > 0 && (
           <div data-night-group="longer" className={short ? "mt-5" : undefined}>
             {short && <GroupLabel>Longer games</GroupLabel>}
-            {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. */}
+            {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. A sport's
+                games keep today's cards (sports keep today's: show-games-build.md). */}
+            {show.header.show.kind === "sport" ? (
+              ordered.map((x) => <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={sportName(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />)
+            ) : (
             <LookProvider look={look}>
               {/* One name per game (show-games-journey.md, round 1): its own name; its kind is the small word on its card and page. */}
               <GameBoard show={show} n={n} open={open} games={ordered.map((x) => ({ g: x.g, parent: x.parent, name: (x.parent ?? x.g).solo === "public" ? "Everyone" : (x.parent ?? x.g).name }))} />
             </LookProvider>
+            )}
           </div>
         )}
       </div>

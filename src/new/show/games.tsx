@@ -187,7 +187,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
               const draft = drafts.find((d) => d.leagueId === g.leagueId && d.phase !== "done") ?? null;
               // A counting game is its card (board.tsx; game-glance.md); a draft, a game not started yet, an archived one and a public
               // pool keep today's row until Lane B designs them (show-games-build.md, "Nothing today's page has is lost").
-              const counting = !draft && !g.archived && g.solo !== "public" && g.from !== null && g.from <= show.latestAired + 1 && countedYet(g) && !!g.you;
+              const counting = show.header?.show.kind !== "sport" && !draft && !g.archived && g.solo !== "public" && g.from !== null && g.from <= show.latestAired + 1 && countedYet(g) && !!g.you;
               return counting ? (
                 <GameCard key={g.leagueId} show={show} g={g} name={g.name} />
               ) : (
