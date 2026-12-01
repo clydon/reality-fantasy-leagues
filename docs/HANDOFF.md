@@ -277,7 +277,7 @@ Newest first. The plan or archive section named holds the detail.
    https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf; **slice 5 built** (stages, bots, one-episode games, the dials), story
    https://claude.ai/artifact/JTK4bm9x3oMBAa4Uaudonh; **slice 6 built** (pair slots, bounties, a secret role, a parlay, three
    legs, the twist later), story https://claude.ai/artifact/SrYAYPvMLyJK9UDGDWZ7k4. All six built; every app walk runs with
-   `walks/run-show-games.js`. Pushed to master 2026-12-01 after the pre-push checks (show-games-build.md, "Slice 6, built"); next, what slices 5-6 left open.
+   `walks/run-show-games.js`. Pushed to master 2026-12-01 after the pre-push checks (show-games-build.md, "Slice 6, built"); then what slices 5-6 left, built (not pushed: show-games-build.md, "What slices 5-6 left"), waiting on the user's OK to push.
    **Lane B round 1 (the draft, waivers, the finale, Final): chosen 2026-12-01** as the build's slice 4,
    [game-page-lifecycle.md](design-round/game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt; Lane A needs
    the mock copied again. Co-op with someone behind: decided, BACKLOG 325. **Lane B round 2 (stages, bots, one-episode games, the

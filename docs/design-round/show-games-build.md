@@ -506,6 +506,23 @@ keys blank: `walks/league-pages-copy.js` (new: every tab of the real three games
 the old pages: its card and rulebook steps look for markup the redesign replaced); `compare-totals.js`: no league's totals move;
 `next build` in a throwaway worktree; eslint clean on every changed source file.
 
+## What slices 5-6 left, built (Lane A, 2026-12-01, after the push; not pushed)
+
+Story https://claude.ai/artifact/DoQXgfjA99uPkwQDCjmnDU.
+
+| Part | Code |
+|---|---|
+| The merge's draft: the header's stage line at a stage's draft ("Merged · a new team · 1st overall going in", the rail's "drafting now"); Draft · Scores · Standings · Castaways once a stage has counted (Scores the stage just played); "Merged: pick 4 · start 2"; the stats table ranked by the stage just played's episodes, Points first, rings | `StageLine`'s `drafting`, `BlindDraftTab`'s `prev`, `LeaguePage`'s `counted` |
+| Beat the Bot before the bot calls: a one-question panel asks it once; "2 points if you're right and the bot isn't. The bot answers too: its call shows when it locks." | `InPlaceQuestions`' `titledBy`, `Question`'s `titled`, `worth` (`questions.tsx`) |
+| A one-episode game before its episode: its results tab is Picks, saying when they show | `oneEpBefore` |
+| Bounties in words: took 36, gave 38, even; "2 pts a vote-out" (the mock's net, no engine change) | `BountyPanel`; `facts.bounty` (`compile.ts`) |
+
+**Checked:** `walks/run-show-games.js` 105 of 105 (dials-app.js's new `merge-draft`, on `world-merge.json`: `glance-world.js --state=stages
+--episodes=4 --live`, then `stage-draft.js`, new: the second stage's draft reopened, "Merged starts Ep 5" confirmed on the desk's route,
+started, three friends locked in); tests 2773 of 2773; sports 111 the same.
+
+**Still noticed:** the twist's lock reads its own close time (the build says the true time); `lineup-sheet.tsx`'s older lint error.
+
 ## Not in this build
 
 - **The coverage states still to design** (stages, bots, multipliers, banks, one-episode show games): Lane B's next round
