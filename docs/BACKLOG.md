@@ -1208,7 +1208,7 @@ Kept here so their numbers still lead somewhere.
   Decided: yours first (My team, My pick, My answers). Coverage audit: [game-page-coverage.md](design-round/game-page-coverage.md)
   (the user asked: multipliers, banks, buying advantages, stages, waivers, the draft, the end game, behind, bots). The season's
   lifecycle and most dials aren't drawn yet: the next round, with a home on the page for each of the grammar's seven kinds of place.
-  Buying advantages with points isn't in the engine: a question for the user.
+  Buying advantages: paused, in Ideas (323).
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).
@@ -1222,11 +1222,6 @@ Kept here so their numbers still lead somewhere.
   backlog): once an episode's results are final, a card a game posts to the couch's chat with the awards its page shows (the night's
   best, the call only one made, a miss; a pool's ended streaks; who called it), as Sleeper's weekly awards and Yahoo's recap do.
   Hidden from anyone behind until they reveal that episode. Needs its own design (where in the chat, how often, its push words).
-- **323.** Buying advantages (the user, 2026-12-01: yes): points buy an advantage for an episode, FPL's chips in the show's words
-  (a double, a bench boost, a shield or idol, an extra life, a free swap), bought and played before the lock, revealed at it. A new
-  engine capability: a dial (`extras.advantages`: purse, earn, menu), a buy-and-play move, each effect on existing mechanics, its
-  grammar places and an explorer adapter. The proposed shape: [game-page-coverage.md](design-round/game-page-coverage.md). Lane B
-  designs it with the coverage round and writes the engine step; the user confirms the purse (recommended: separate from the score).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 
@@ -1235,6 +1230,11 @@ Kept here so their numbers still lead somewhere.
 ## Ideas (not planned)
 
 Kept so they aren't lost. Each waits for a reason to pick it up.
+- **323.** Buying advantages, paused by the user (2026-12-01) right after saying yes. Points would buy an advantage for an episode,
+  like FPL's chips in the show's words: a double, a bench boost, a shield or idol, an extra life, a free swap. You'd buy and play
+  before the lock, revealed at it, from a purse (recommended: separate from the score). It's a new engine capability: a dial
+  (`extras.advantages`), a buy-and-play move, each effect on existing mechanics, its grammar places and an explorer adapter. The
+  proposed shape: [game-page-coverage.md](design-round/game-page-coverage.md), "Buying advantages".
 - **5.** Email reminders for players without push (Resend, once per episode). First count how many have no push.
 - **6.** Survivor's default points for "learned of an idol/advantage" (0 today). After the finale, compare the bot's answers with
   the recaps.

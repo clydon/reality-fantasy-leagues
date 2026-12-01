@@ -62,10 +62,9 @@ league page, rather than design capability by capability. A new dial then lands 
    Standings' columns.
 3. **The walk** grows those paths; then the story.
 
-## Decided (the user, 2026-12-01): buying advantages, yes
+## Buying advantages: paused (the user, 2026-12-01), in the backlog's Ideas (323)
 
-A new capability: points buy an advantage. Lane B designs it and writes the engine step beside the design (BACKLOG 323).
-The shape proposed, for the user to confirm in Lane B's story:
+The user said yes, then paused it the same night: it's out of the coverage round, kept as an idea. The shape, as proposed, for whenever it's picked up:
 
 - **The familiar model: FPL's chips.** Triple Captain, Bench Boost, Free Hit and Wildcard are power-ups everyone understands, played
   once and shown to the league when played. Here they're named in the show's own words where it has some (Survivor's advantages and
