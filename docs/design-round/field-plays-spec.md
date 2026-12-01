@@ -125,3 +125,29 @@ At 390 the strip today is 80 px (a 28 px line over a 46 px field). The new one i
   zone reads as good for the offence from the motion alone.
 - **R5, true to time and honest.** Facts land in order when the ball stops (yards, first down, down and distance, result line,
   then score); a lane drawn from "deep right" looks approximate; the last play is one tap from replay.
+
+## Round 2: the broadcast field (2026-11-30)
+
+The user, on round 1's flat diagram: "I want us to redesign the field view to be animated, highly detailed and beautiful." Round 1
+kept today's look and added motion; round 2 replaces the field itself. The mock: `.impeccable/mocks/field-3d` (local), published
+at the same link as round 1 (its version 2).
+
+- **The world:** a night game from the broadcast's high sideline camera, in 3D (three.js; the app would take the npm package and
+  load it only in the live view). Floodlit turf with mowing stripes and grain, the yard numbers and hashes as painted (the far
+  ones upside down), end zones in the team's colour with its name, gold uprights, pylons, the stands and a ribbon board in the
+  home colour beyond the far sideline.
+- **The broadcast's lines:** the line of scrimmage blue and the line to gain yellow, glowing, as every network draws them.
+- **People:** figures with helmets, stride and shadows; the home side in its colour, the visitors in white (the NFL's own rule,
+  and the fastest way to tell the sides apart). The named players come from the play's words (the passer, the catcher, the
+  runner, the tackler, the rusher, the kicker, the returner); the rest of the twenty-two stand in a standard formation and move
+  with the play (the line meets at the snap, the pocket forms, linebackers flow, coverage runs down). This bends PFD's R1 and R5
+  by the user's direction; a toggle in the mock shows just the play.
+- **The camera** frames the snap, follows the ball (widening for kicks), shakes on a hit and settles on the next snap; slow
+  motion on picks, fumbles, sacks and touchdowns.
+- **Moments:** a throw is a stream of light in the air, a run is painted on the turf in the runner's colour, a kick tumbles; a
+  touchdown floods the end zone with confetti and the crowd's flashes; a good kick lights the uprights with sparks; a flag is
+  tossed in beside the pile and the walked-off yards light across the field.
+- **Kept from round 1:** nothing is told before the ball gets there; the result line; the lower thirds; one name at a time.
+- **Size:** a 116 px field under the 28 px line, about 150 px, under twice today's 80.
+- **Open for the build:** a fallback where WebGL isn't there (today's flat strip), the performance budget on older phones,
+  and the two questions from round 1 (the score bar waits for the landing; catching up settles on the newest play).
