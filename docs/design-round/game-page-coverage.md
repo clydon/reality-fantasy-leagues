@@ -62,8 +62,38 @@ league page, rather than design capability by capability. A new dial then lands 
    Standings' columns.
 3. **The walk** grows those paths; then the story.
 
-## Open question (for the user)
+## Decided (the user, 2026-12-01): buying advantages, yes
 
-- **Buying multipliers or advantages** isn't in the engine. Should it be a new capability, for example spending points from a bank on
-  a ×2 for one castaway, an extra life, or a free swap? If yes, the next round plans the engine step beside the design (the project's
-  rule: open the engine's limits rather than shrink the design).
+A new capability: points buy an advantage. Lane B designs it and writes the engine step beside the design (BACKLOG 323).
+The shape proposed, for the user to confirm in Lane B's story:
+
+- **The familiar model: FPL's chips.** Triple Captain, Bench Boost, Free Hit and Wildcard are power-ups everyone understands, played
+  once and shown to the league when played. Here they're named in the show's own words where it has some (Survivor's advantages and
+  idols).
+- **The currency.** Recommended: a purse, separate from your score. Games that already have a bank spend it; others give everyone a
+  small purse that grows as you play (a coin an episode, more for the night's best). Spending your score instead is the other choice:
+  a real trade-off, but a casual player can end up below zero.
+- **A first menu.** Every effect is something the engine already does once, here for one episode:
+
+  | Advantage | Effect | The engine already does it as |
+  |---|---|---|
+  | Double | One starter scores ×2 | A captain |
+  | Bench boost | Your bench scores too | Best ball / every holding counts |
+  | Shield (Survivor: an idol) | One starter's minus points don't count | New: a floor on one starter |
+  | Extra life | A pool's wrong pick forgiven | A mulligan |
+  | Free swap | One swap outside a waiver window | A waiver swap |
+
+- **The rules of the shop.** Each advantage has a price and a limit (once a season, or once an episode). You buy and play before the
+  lock, and it's revealed at the lock, so everyone sees who played what (the competitive moment).
+- **Where it lives on the league page:**
+  - **My tab:** an Advantages row (what you hold, what you can buy, play one on this episode).
+  - **The header's line:** your purse.
+  - **Faces:** a played advantage as a badge (×2, a shield).
+  - **The night's stories:** they can name it ("Riley's double on Maggie: +3").
+  - **Standings:** a purse column where it counts.
+  - **Rules:** the menu and prices.
+- **The engine step.**
+  - A dial, `extras.advantages { purse, earn, menu: [{ id, cost, limit, effect }] }`.
+  - A buy-and-play move settled at the lock, each effect built on the existing mechanics.
+  - Grammar places: move (buy, play), badge (on the face), table (purse), event (played this episode), line (Rules).
+  - An explorer adapter, so campaigns test it.

@@ -1222,6 +1222,11 @@ Kept here so their numbers still lead somewhere.
   backlog): once an episode's results are final, a card a game posts to the couch's chat with the awards its page shows (the night's
   best, the call only one made, a miss; a pool's ended streaks; who called it), as Sleeper's weekly awards and Yahoo's recap do.
   Hidden from anyone behind until they reveal that episode. Needs its own design (where in the chat, how often, its push words).
+- **323.** Buying advantages (the user, 2026-12-01: yes): points buy an advantage for an episode, FPL's chips in the show's words
+  (a double, a bench boost, a shield or idol, an extra life, a free swap), bought and played before the lock, revealed at it. A new
+  engine capability: a dial (`extras.advantages`: purse, earn, menu), a buy-and-play move, each effect on existing mechanics, its
+  grammar places and an explorer adapter. The proposed shape: [game-page-coverage.md](design-round/game-page-coverage.md). Lane B
+  designs it with the coverage round and writes the engine step; the user confirms the purse (recommended: separate from the score).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 
