@@ -1,7 +1,8 @@
 # The stats table, redesigned (show games first; sports later)
 
-> **Status (2026-12-01): in its design round** (docs/DESIGN-PROCESS.md: Intent → Perception-First Design → Impeccable, one
-> check, a story, a pause). The user, on the informative-picks story: "I like the direction; the ability to switch between pick
+> **Status (2026-12-01): Chosen.** The user took all three recommendations: this is the table; the nameplate as drawn; the season's
+> turning points as span presets. Build it in the show games build's slice 1 ([show-games-build.md](show-games-build.md)). It went
+> through the method (docs/DESIGN-PROCESS.md: Intent → Perception-First Design → Impeccable, one check, a story, a pause). The user, on the informative-picks story: "I like the direction; the ability to switch between pick
 > and stats. I want player nameplates next to cast rather than player names typed out (scales better). Also we can consider a
 > redesign for the stats tables; I certainly want a timespan filter available too. Go thru the methodology for that particular
 > subsection so we get it right and displayed properly. (my guess is the stats will be similar to sports, or if it can be
@@ -312,3 +313,32 @@ The frames are in the mock's `window.PROPOSED` until the user picks.
 1. Is this the table?
 2. Is the nameplate right?
 3. The show's turning points as presets?
+
+## Chosen (the user, 2026-12-01: "ill take all your reccommendations")
+
+1. **This is the table:**
+   - one toolbar (what, who, when);
+   - the player nameplates;
+   - the span;
+   - the caption;
+   - a true bar beside each number.
+2. **The nameplate:**
+   - a lower third in miniature: the player's colour as an angled tag with their initial, then their first name;
+   - yours is YOU in the You badge's bone;
+   - two when they fit, else the first and +N;
+   - Free in an exclusive draft, hueless.
+3. **The season's turning points become span presets** when a season has them, beside Season so far, Last 5, Last 3 and Last
+   episode:
+   - "Since the merge": a phase's first episode;
+   - "Since the swap": the episode a group change took effect.
+
+   They're named in the show's words and drawn from its structure: the rulebook's phases, and the groups' changes as
+   src/lib/stats/groups.ts replays them. A season without them shows none.
+
+**For the build (Lane A, slice 1):**
+- **One table part.** `src/new/stats/stats-table.tsx` becomes this table in every home: a pick's and a lineup's Stats side, a game's
+  Castaways tab, the show's Cast tab and, at the user's later word, sports.
+- **The server already counts a span:** `/api/seasons/<id>/stats?from=&to=`.
+- **The Points chip** is the game's own points an episode (`castWeeks.points`).
+- **The presets need the turning points' first episodes** in the stats read: a small add.
+- **The mock's numbers:** `scripts/dev-test/glance-stats-data.js` against the lane's `--live` world.

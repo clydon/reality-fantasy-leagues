@@ -2528,3 +2528,9 @@
   - **At a pick,** the pickable come first at a tie and the rest say why.
   - **The span button reads its value** and resets in a tap.
 - Sports: improving theirs with this is the user's "tbd", not this round.
+
+## 2026-12-01 · The stats table chosen, the nameplate as drawn, the season's turning points as span presets
+- Decided by: the user ("ill take all your reccommendations"), on the story https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v.
+- What: the table is chosen ([stats-table.md](stats-table.md)). The nameplate stays as drawn: a lower third in miniature, yours YOU
+  in bone. A season's turning points ("Since the merge", "Since the swap") join the span's presets when it has them. It's built in
+  the show games build's slice 1. Sports stay the user's later call.

@@ -263,6 +263,7 @@ Newest first. The plan or archive section named holds the detail.
    a fresh branch from master: BACKLOG 312 (only a show's mid-season draft's numbers). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done and live.
 0b. **The show games redesign (approved for building 2026-12-01; branch `show-games-design`, docs and dev scripts, not pushed):** start at [show-games-build.md](design-round/show-games-build.md) (what was chosen, where to build, the mock's chosen frames, nothing today's page has lost, the slices). Two lanes: A builds it in a worktree made from `show-games-design`; B designs what isn't covered yet in the main checkout ([game-page-coverage.md](design-round/game-page-coverage.md), "For Lane B"). BACKLOG 318-322.
    The designs: [game-page-league.md](design-round/game-page-league.md) (the game page as a fantasy league page, yours first),
+   [stats-table.md](design-round/stats-table.md) (the stats table: nameplates, a span, chosen 2026-12-01),
    [game-compare.md](design-round/game-compare.md), [game-glance.md](design-round/game-glance.md), and the audit of what's left to
    design, [game-page-coverage.md](design-round/game-page-coverage.md). Mock `.impeccable/mocks/glance`; world
    `scripts/dev-test/glance-world.js`. The user (2026-12-01): the live season's timing isn't a deadline; never ruin the leagues' data.

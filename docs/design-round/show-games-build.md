@@ -50,7 +50,7 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 | **Everyone's plays, you and them, the night's stories** | [game-compare.md](game-compare.md) (on the chosen page, everyone's plays are the results tab) | https://claude.ai/artifact/NPcFxodei1onnytde65UcX |
 | **Tonight's board, the Games tab's cards, moves as sheets** | [game-glance.md](game-glance.md): the board, the cards, the `GLANCE` registry and the move sheets stand; its own game page is superseded | https://claude.ai/artifact/Xv2v3pxNdVQiE2wMZH4EDR |
 | **Informative picks and the castaway sheet** (the user's ask, 2026-12-01) | Today's parts on the new page: "Moves" below; [game-page-league.md](game-page-league.md)'s tabs. The user liked the direction (Pick · Stats) | https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY |
-| **The stats table, redesigned** (its own round, 2026-12-01: player nameplates, a time span, the table) | [stats-table.md](stats-table.md): Intent's spec, PFD's R1–R5, Impeccable's brief, the check and its fixes. **Proposed, waiting on the user's look** (its frames are in the mock's `window.PROPOSED`) | https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v |
+| **The stats table, redesigned** (its own round, 2026-12-01: player nameplates, a time span, the table) | [stats-table.md](stats-table.md): Intent's spec, PFD's R1–R5, Impeccable's brief, the check and its fixes. **Chosen** (the user took all three recommendations, including the season's turning points as span presets) | https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v |
 | **One name per game, watchers, the cross-couch link, the season grid** | Round 1, [show-games-journey.md](show-games-journey.md): what of it stands is listed below | https://claude.ai/artifact/GLAc9b2K8cXhG1nwXPBbVK |
 
 **From round 1, these stand:**
@@ -207,6 +207,7 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 | A bench's points | Derived from `castWeeks.points` |
 | Picks and who stayed, records, hearts, episodes won, the cut | Sent |
 | **Small adds** | The game's points table in the games read; one name per game everywhere; everyone's locked answers for the comparison views (the answers read); the season's waiver windows as a list |
+| **The span's turning points** | The stats read (`/api/seasons/<id>/stats`, which already takes `from` and `to`) also names the season's turning points: a phase's first episode, a group change's, in the show's words. A small add |
 | **A watcher's page (slice 3)** | Two adds. The page reads one game with `?only=<id>`, which returns only your own games (`src/app/api/seasons/[seasonId]/games/route.ts`); a couch game you don't play needs that read too, at your mark, as `?others=1` already reads the couch's others. And `castWeeks`, `was` and `bets` go only to a seat (`src/lib/game/game-view.ts`, around 440 and 533–537): a watcher needs them, under the same lock and mark rules |
 
 ## Slices (Lane A)
@@ -217,8 +218,10 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
    - the results tab with the night's stories, and you and them from any tap;
    - Standings with the season grid, Castaways, and Rules with the points table;
    - the lineup sheet (game-glance's, keeping today's controls; Save, and closing saves);
-   - informative picks on every move path (Pick · Stats, Lineup · Stats, all of today's Your moves pieces), the Castaways tab as the
-     stats table, and every castaway's face opening the castaway sheet;
+   - informative picks on every move path (Pick · Stats, Lineup · Stats, all of today's Your moves pieces), and every castaway's face
+     opening the castaway sheet;
+   - the stats table as redesigned ([stats-table.md](stats-table.md)), in every home: the toolbar (what, who, when), the span with
+     its presets and the season's turning points, the player nameplates, the caption, true bars, the pickable first;
    - everything today's page has, in its new home (the table above);
    - the behind state, with today's reveal;
    - the short fix for the cross-couch link (BACKLOG 320).
