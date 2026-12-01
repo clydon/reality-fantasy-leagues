@@ -63,13 +63,14 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const OUT = opt("out", null);
 const STATE = opt("state", null);
-if (STATE && !["draft", "waivers", "finale", "over"].includes(STATE)) throw Error(`--state is draft, waivers, finale or over (not ${STATE})`);
+const STATES = ["draft", "waivers", "finale", "over", "stages", "bots", "oneep", "dials"];
+if (STATE && !STATES.includes(STATE)) throw Error(`--state is ${STATES.join(", ")} (not ${STATE})`);
 const EPISODES = Number(opt("episodes", { draft: 0, waivers: 5, finale: 11, over: 12 }[STATE] ?? 8));
 // The season's length: three more than played mid-season (as before); the finale's next, or played.
 const SEASON = STATE === "finale" ? EPISODES + 1 : STATE === "over" ? EPISODES : EPISODES + 3;
 const AT = opt("at", "claim");
 const SEED = Number(opt("seed", 23));
-const PEOPLE = opt("people", "Conor,Riley,Jordan,Sam,Alex,Morgan").split(",").map((n) => ({ id: n.toLowerCase(), name: n }));
+const PEOPLE = opt("people", STATE === "bots" ? "Conor,Riley,Jordan,Alex,Ada,Max" : "Conor,Riley,Jordan,Sam,Alex,Morgan").split(",").map((n) => ({ id: n.toLowerCase(), name: n }));
 const BEHIND = Object.fromEntries(opt("behind", "sam:2,morgan:1").split(",").filter(Boolean).map((x) => x.split(":")).map(([k, v]) => [k, Number(v)]));
 const DRESS = opt("dress", null);
 const LIVE = args.includes("--live");
@@ -116,8 +117,27 @@ Object.assign(KINDS, {
   exclusive: { name: "Draft Day", seats: ["conor", "riley", "jordan"], spec: { get: { by: "draft", each: 3, own: "exclusive", order: "snake" }, count: { start: 2 }, score: { by: "moments" }, rank: { by: "total" }, extras: { waivers: WAIVERS } } },
   finale: { name: "Weekly Start/Bench", spec: { ...lineup, ask: SEASON_LONG, score: { ...lineup.score, times: [{ times: 2, finale: true }] } } },
 });
-const STATE_GAMES = { draft: "snake,lineup", waivers: "exclusive", finale: "finale,matchup,pool", over: "finale,matchup,pool" };
-const IDS = opt("games", STATE_GAMES[STATE] ?? Object.keys(KINDS).filter((k) => !["snake", "exclusive", "finale"].includes(k)).join(",")).split(",");
+// Round 2 (game-page-lifecycle.md's sequel, docs/design-round/game-page-dials.md): a game in stages split at the merge (live only, as the
+// runtime plays stages: its two halves each a Weekly Lineup of its own, the overall by points); two of the couch's seats computer
+// players (Ada and Max, the app's own bot names: marked in the world, their moves the world's) beside a game against the bot (its call on
+// each question, botCall); two one-episode games (Ep 8's, played, and Ep 9's, to come); and the dials: a captain (×2), Ep 9 counting
+// double, the top scorer's twist, and a bank with stakes on every answer.
+const STAGE = { preset: "weekly-lineup", get: { by: "draft", each: 4, own: "shared", order: "blind" }, count: { start: 2 }, score: { by: "moments" }, rank: { by: "total" } };
+const PICKS2 = { get: { by: "pick", each: 2 }, score: { by: "moments" }, rank: { by: "total" } };
+const TWISTS = [{ id: "double", name: "Double points", times: 2 }, { id: "half", name: "Half points", times: 0.5 }];
+const MERGE = 5;
+Object.assign(KINDS, {
+  stages: { name: "Two Halves", timing: "live-only", spec: { stages: [{ id: "before", name: "Before the merge", game: { ...STAGE, span: { from: 1, to: { phase: "merged" } } } }, { id: "after", name: "Merged", game: { ...STAGE, span: { from: { phase: "merged" } } } }], overall: { by: "points" } } },
+  beat: { name: "Beat the Bot", spec: { get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", settle: { by: "results", take: "out" }, beat: { by: "bot", none: "plays" } }] } },
+  epDone: { name: "Ep 8 Picks", spec: { ...PICKS2, span: { from: 8, to: 8 } } },
+  epNext: { name: "Ep 9 Picks", spec: { ...PICKS2, span: { from: 9, to: 9 } } },
+  captain: { name: "Captain's Choice", spec: { ...lineup, score: { ...lineup.score, captain: { times: 2 }, times: [{ times: 2, episode: 9 }], twist: { of: TWISTS } } } },
+  stakes: { name: "High Stakes", spec: { get: { by: "none" }, score: { by: "answers", bank: { start: 10 } }, rank: { by: "total" }, ask: [{ id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", wager: "total", settle: { by: "results", take: "out" } }] } },
+});
+const BOTS = STATE === "bots" ? ["ada", "max"] : [];
+const STATE_GAMES = { draft: "snake,lineup", waivers: "exclusive", finale: "finale,matchup,pool", over: "finale,matchup,pool", stages: "stages", bots: "lineup,beat", oneep: "epDone,epNext", dials: "captain,stakes" };
+const ROUND_KINDS = ["snake", "exclusive", "finale", "stages", "beat", "epDone", "epNext", "captain", "stakes"];
+const IDS = opt("games", STATE_GAMES[STATE] ?? Object.keys(KINDS).filter((k) => !ROUND_KINDS.includes(k)).join(",")).split(",");
 if (STATE === "draft" && LIVE) throw Error("--state=draft isn't --live: the real app's draft is draft-fixture.js up --live=6");
 
 // A seeded number stream (the world's, so a run is the same run every time).
@@ -140,7 +160,7 @@ function movesFor(s, game, p, only = null) {
   if ((!only || only.has("lineup")) && g.lineup && !g.lineup.locked && g.lineup.epId && Array.isArray(g.lineup.roster)) {
     const still = g.lineup.roster.filter((id) => !g.cast.find((c) => c.id === id)?.knocked);
     const need = g.lineup.slots ?? g.lineup.need ?? 3;
-    if (still.length) out.push({ type: "lineup", gameId: game.id, personId: p.id, eventId: g.lineup.epId, ids: shuffled(still).slice(0, need) });
+    if (still.length) { const ids = shuffled(still).slice(0, need); out.push({ type: "lineup", gameId: game.id, personId: p.id, eventId: g.lineup.epId, ids, ...(spec.score?.captain ? { captainId: ids[0] } : {}) }); }
   }
   if ((!only || only.has("pick")) && g.pick && g.pick.open !== false && !g.pick.pick && (g.pick.available || []).length) {
     const each = spec.get?.each ?? 1;
@@ -151,7 +171,8 @@ function movesFor(s, game, p, only = null) {
       if (q.closed || q.mine != null || skipsQuestion(p)) continue;
       const opts = (q.options || []).map((o) => o.id ?? o);
       if (!opts.length) continue;
-      out.push({ type: "answer", gameId: game.id, personId: p.id, question: q.id, episode: q.episode, answer: (q.pick ?? 1) > 1 ? shuffled(opts).slice(0, q.pick) : pick(opts) });
+      const said = (q.pick ?? 1) > 1 ? shuffled(opts).slice(0, q.pick) : pick(opts);
+      out.push({ type: "answer", gameId: game.id, personId: p.id, question: q.id, episode: q.episode, answer: q.wager != null ? { answer: said, stake: Math.floor(rand() * ((q.stakeMost ?? 0) + 1)) } : said });
     }
   return out;
 }
@@ -262,13 +283,26 @@ function draftMoments(s, games) {
   return out;
 }
 
+/** The bot's call on every open question it hasn't called (beat the bot: its own stream). */
+function botCalls(s, apply, games) {
+  for (const g of games.filter((x) => (x.spec.ask || []).some((q) => q.beat))) {
+    const v = s.project(g.id, VIEWER), called = new Set((s.snapshot().stores.bot?.[g.id] || []).map((r) => `${r.question}|${r.episode}`));
+    for (const q of v.questions || []) if (!q.closed && !called.has(`${q.id}|${q.episode}`)) { const opts = (q.options || []).map((o) => o.id ?? o); if (opts.length) apply({ type: "botCall", gameId: g.id, question: q.id, episode: q.episode, answer: opts[Math.floor(rand2() * opts.length)] }); }
+  }
+}
+/** The top scorer's twist: whoever chooses the next episode's chooses it (double or half, their own stream); the last episode's chooser
+ *  is left to choose, so the move is due. */
+function twistChoose(s, apply) {
+  for (const id of ["captain"]) for (const p of PEOPLE) { const t = s.project(id, p.id).twist; if (t?.next?.youChoose && !t.next.choice) apply({ type: "twist", gameId: id, personId: p.id, twist: rand2() < 0.6 ? "double" : "half" }); }
+}
+
 async function main() {
   const games = [], blocked = [];
   // Each game alone first: one the runtime can't run never blocks the rest.
   for (const id of IDS) {
     const k = KINDS[id];
     if (!k) { blocked.push({ id, why: "unknown kind" }); continue; }
-    const g = { id, name: k.name, contextId: "show", spec: { ...k.spec, span: { from: 1, to: null } }, timing: "own-pace", ...(k.seats ? { seats: k.seats } : {}) };
+    const g = { id, name: k.name, contextId: "show", spec: k.spec.stages ? k.spec : { ...k.spec, span: k.spec.span ?? { from: 1, to: null } }, timing: k.timing ?? "own-pace", ...(k.seats ? { seats: k.seats } : {}) };
     try { R.open(docOf([g])).dispose(); games.push(g); }
     catch (e) { blocked.push({ id, why: e.message, gaps: e.report?.gaps }); }
   }
@@ -279,7 +313,8 @@ async function main() {
   const tally = {};
   const apply = (a) => { const r = s.apply(a, "glance-world"); tally[`${a.type}:${r.status}`] = (tally[`${a.type}:${r.status}`] || 0) + 1; return r; };
   for (let ep = 1; ep <= EPISODES; ep++) {
-    for (const p of PEOPLE) if (!misses(p)) for (const g of games) { STREAM = (STATE === "over" || STATE === "finale") && g.id !== "finale" ? "side" : "glance"; for (const a of movesFor(s, g, p)) apply(a); STREAM = "glance"; }
+    for (const p of PEOPLE) if (!misses(p)) for (const g of STATE === "stages" ? doc.games.filter((x) => x.stageOf) : games) { STREAM = (STATE === "over" || STATE === "finale") && g.id !== "finale" ? "side" : "glance"; for (const a of movesFor(s, g, p)) apply(a); STREAM = "glance"; }
+    if (STATE === "bots") botCalls(s, apply, games);
     const snap = s.snapshot(), world = snap.contexts.show;
     const event = world.events.find((e) => e.number === ep);
     if (Date.parse(event.airAt) + 3600000 > Date.parse(snap.clock)) apply({ type: "clock", at: new Date(Date.parse(event.airAt) + 3600000).toISOString() });
@@ -298,6 +333,7 @@ async function main() {
     const seenTo = STATE === "over" ? EPISODES - 1 : EPISODES;
     for (const p of PEOPLE) if (ep > seenTo - (BEHIND[p.id] ?? 0) && !(STATE === "over" && ep === EPISODES && !BEHIND[p.id])) continue; else apply({ type: "reveal", contextId: "show", personId: p.id, episode: ep });
     if (STATE === "waivers" && ep < EPISODES) claimAll(s, apply, ep);
+    if (STATE === "dials" && ep < EPISODES) twistChoose(s, apply);
   }
   // The viewer's next night, in a mix: a lineup and answers set, picks left due (the glance's due and set both show).
   const viewer = PEOPLE[0];
@@ -314,7 +350,11 @@ async function main() {
   const boots = Object.fromEntries(snap.contexts.show.facts.map((f) => [snap.contexts.show.events.find((e) => e.id === f.eventId)?.number, (f.data.events || []).map((e) => e.castawayId)]).filter(([n]) => n && n <= seen));
   const out = { episodes: EPISODES, season: SEASON, state: STATE, seed: SEED, people: PEOPLE, marks: snap.contexts.show.marks, tally, blocked, answers, boots, games: {}, live: null, ...extra };
   // (A game with seats of its own projects for them; waivers' moment --at is its views.)
-  for (const g of games) out.games[g.id] = { name: g.name, spec: g.spec, views: g.id === "exclusive" && extra.waivers ? extra.waivers[AT].views : Object.fromEntries((STATE ? PEOPLE.map((x) => x.id) : [VIEWER, FRIEND, LATE]).filter((pid) => pid && (!g.seats || g.seats.includes(pid))).map((pid) => [pid, s.project(g.id, pid)])) };
+  const projected = STATE === "stages" ? [...games, ...doc.games.filter((x) => x.stageOf)] : games;
+  if (BOTS.length) out.bots = BOTS;
+  // The bot's call on each window the viewer has seen (beat the bot: "The bot said Devin" on Answers).
+  if (STATE === "bots") out.botCalls = Object.fromEntries(Object.entries(snap.stores.bot || {}).map(([gid, rows]) => [gid, rows.filter((r) => r.episode <= seen).map((r) => ({ q: r.question, ep: r.episode, answer: r.answer }))]));
+  for (const g of projected) out.games[g.id] = { name: g.name, spec: g.spec, views: g.id === "exclusive" && extra.waivers ? extra.waivers[AT].views : Object.fromEntries((STATE ? PEOPLE.map((x) => x.id) : [VIEWER, FRIEND, LATE]).filter((pid) => pid && (!g.seats?.length || g.seats.includes(pid))).map((pid) => [pid, s.project(g.id, pid)])) };
   if (LIVE) {
     // The explorer's own steps (runtime-session.cjs goLive): the rows, then the state at the server's now, then the couch's chat.
     const snap = liveSnap || s.snapshot(), shift = Date.now() - Date.parse(snap.clock);
@@ -339,7 +379,7 @@ async function main() {
 function docOf(games) {
   const d = D.create({
     seed: SEED,
-    world: { contexts: [{ id: "show", kind: "show", format: { id: "survivor" }, engine: { ...CONTEXT, couch: PEOPLE.length, pool: 18 } }], people: PEOPLE },
+    world: { contexts: [{ id: "show", kind: "show", format: { id: "survivor" }, engine: { ...CONTEXT, couch: PEOPLE.length, pool: 18 }, ...(STATE === "stages" ? { phaseStarts: { merged: MERGE } } : {}) }], people: PEOPLE },
     games,
     situation: { clock: "2099-01-10T12:00:00.000Z", viewerId: VIEWER, marks: PEOPLE.map((x) => ({ personId: x.id, contextId: "show", through: 0 })) },
     content: { labels: "normal", completedEvents: 0, eventCount: SEASON },

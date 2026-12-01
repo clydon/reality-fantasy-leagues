@@ -15,10 +15,10 @@
 const fs = require('fs');
 const [IN, OUT] = process.argv.slice(2);
 const w = JSON.parse(fs.readFileSync(IN, 'utf8'));
-const COLORS = { conor: '#8ea8ff', riley: '#ff9b71', jordan: '#5ccfe6', sam: '#c792ea', alex: '#f48fb1', morgan: '#d4b483' };
+const COLORS = { conor: '#8ea8ff', riley: '#ff9b71', jordan: '#5ccfe6', sam: '#c792ea', alex: '#f48fb1', morgan: '#d4b483', ada: '#9ccc65', max: '#90a4ae' }; // (ada, max: computer players, --state=bots)
 const photo = (p) => (p ? '../../../public' + p : null);
 const pickRow = (r) => ({
-  id: r.playerId, name: r.name, you: !!r.you, rank: r.rank, place: r.place, total: r.total, week: r.week ?? null,
+  id: r.playerId, name: r.name, you: !!r.you, rank: r.rank, place: r.place, total: r.total, week: r.week ?? null, bot: !!r.bot || (w.bots || []).includes(r.playerId),
   record: r.record ? { w: r.record.wins, l: r.record.losses, t: r.record.ties || 0, alive: r.record.alive } : null,
   team: r.team || [], last: r.last || [],
   picks: (r.picks || []).map((p) => ({ ep: p.episode, c: p.castawayId, ok: p.correct })),
@@ -33,18 +33,22 @@ function trim(view) {
     lineup: g.lineup ? { ep: g.lineup.episode, slots: g.lineup.slots, starters: g.lineup.starters || [], roster: g.lineup.roster || [], locked: g.lineup.locked, set: g.lineup.set } : null,
     pick: g.pick ? { ep: g.pick.episode, open: g.pick.open, pick: g.pick.pick, picks: g.pick.picks || [], each: g.pick.each, available: g.pick.available || [], blocked: (g.pick.blocked || []).map((b) => ({ id: b.id, ep: b.episode, why: b.reason })) } : null,
     coop: g.coop || null, matchups: g.matchups || null, weeksWon: g.weeksWon || null, bingo: g.bingo || null,
-    twists: g.twists ? { pool: g.twists.pool, cut: g.twists.cut, out: g.twists.out || [], outAfter: g.twists.outAfter } : null,
+    twists: g.twists ? { pool: g.twists.pool, cut: g.twists.cut, out: g.twists.out || [], outAfter: g.twists.outAfter, captain: g.twists.captain || null, times: g.twists.times || null } : null,
+    // Round 2: the top scorer's twist as its route gives it (who chooses the next, what was played), the bot's line, a stage's span.
+    twist: view.twist ? { next: view.twist.next, played: view.twist.played || [], of: view.twist.twist?.of || [] } : null,
+    bot: g.bot || null, to: g.to ?? null, stageOf: g.stageOf ?? null,
     plays: { kind: g.plays?.kind, next: g.plays?.next || null, target: g.plays?.target ?? null, lives: g.plays?.lives || null },
-    page: { main: g.page.main, rank: g.page.rank, facts: g.page.facts || {} },
+    page: { main: g.page.main, rank: g.page.rank, facts: g.page.facts || {}, stages: g.page.stages || null },
     cast: g.cast.map((c) => ({ id: c.id, name: c.name, photo: photo(c.photo), tribe: c.tribe?.name || null, knocked: !!c.knocked, out: c.out ?? null, pts: c.points ?? null })),
     castPoints: g.castWeeks?.points || null,
     // How it works: the game's own sentences, and each moment's points as this game scored them (castWeeks.moments).
     sentence: g.sentence || null, rules: g.rules || [],
     // Each moment's points, and how often it happened in the last three episodes you've seen (the inline line leads with those).
     scoring: (() => { const m = g.castWeeks?.moments; const v = {}, recent = {}; const last = g.through; for (const eps of Object.values(m?.of || {})) (eps || []).forEach((ep, i) => { for (const [li, each, times] of ep || []) { v[m.labels[li]] = each; if (i + 1 > last - 3 && i + 1 <= last) recent[m.labels[li]] = (recent[m.labels[li]] || 0) + (times || 1); } }); return Object.entries(v).map(([label, pts]) => ({ label, pts, recent: recent[label] || 0 })).sort((x, y) => y.pts - x.pts); })(),
-    questions: (view.questions || []).map((q) => ({ id: q.id, ask: q.ask, ep: q.episode, closed: q.closed, mine: q.mine, pick: q.pick || 1, options: (q.options || []).map((o) => o.id ?? o) })),
+    questions: (view.questions || []).map((q) => ({ id: q.id, ask: q.ask, ep: q.episode, closed: q.closed, mine: q.mine, pick: q.pick || 1, wager: q.wager ?? null, stakeMost: q.stakeMost ?? null, options: (q.options || []).map((o) => o.id ?? o) })),
     // A game's season-long answers once they've settled (asked once: episode 0), with their verdicts: Final's best call.
-    decided: (view.decided || []).filter((d) => d.episode === 0).map((d) => ({ id: d.playerId, q: d.question, answer: d.answer, right: d.verdict?.right ?? null, pts: d.points })),
+    // (and, in a game with stakes, every episode's: what each answer paid, the stake in it.)
+    decided: (view.decided || []).filter((d) => d.episode === 0 || (view.questions || []).some((q) => q.wager != null)).map((d) => ({ id: d.playerId, q: d.question, ep: d.episode, answer: d.answer, right: d.verdict?.right ?? null, pts: d.points })),
     rank: g.page.rank, sheet: g.sheet || null,
   };
 }
@@ -74,7 +78,7 @@ const out = {
   // the mock cuts each list at the viewer's own mark).
   moments: (() => { const v = (w.games.lineup || Object.values(w.games)[0])?.views?.conor?.game?.castWeeks?.moments; return v ? { labels: v.labels, of: v.of } : null; })(),
   // A lifecycle world's moment (glance-world.js --state).
-  season: w.season ?? null, state: w.state ?? null,
+  season: w.season ?? null, state: w.state ?? null, bots: w.bots || [], botCalls: w.botCalls || null,
   ...(w.draft ? { draft: { snake: { early: draftOf(w.draft.snake.early), up: draftOf(w.draft.snake.up) }, blind: { open: draftOf(w.draft.blind.open), locked: draftOf(w.draft.blind.locked), size: w.draft.blind.size } } } : {}),
   ...(w.waivers ? { waivers: Object.fromEntries(Object.entries(w.waivers).map(([m, x]) => [m, { views: Object.fromEntries(Object.entries(x.views).map(([pid, v]) => [pid, trim(v)])), weeks: Object.fromEntries(Object.entries(x.weeks).map(([pid, k]) => [pid, weekOf(k)])) }])) } : {}),
 };

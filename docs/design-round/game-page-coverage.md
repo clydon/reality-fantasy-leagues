@@ -128,7 +128,10 @@ design: BACKLOG 325.
     (BACKLOG 325).
   - Its frames moved to `window.CHOSEN`. **Lane A needs the mock copied again** (the whole folder, for `data-<moment>.js` and
     `stats-<moment>.js`).
-- **Round 2, next:** stages, bots, one-episode show games, the dials (a captain, ×2 episodes, a bank with stakes, a twist).
+- **Round 2, stages, bots, one-episode show games and the dials (2026-12-01): proposed, waiting on the user.**
+  - Where it is: [game-page-dials.md](game-page-dials.md), story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h, mock frames
+    `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.PROPOSED`.
+  - Its calls: computer players keep first names (tagged Computer), the stage's own place beside the overall, and picking the frames.
 
 ## The next round
 

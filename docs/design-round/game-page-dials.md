@@ -1,0 +1,263 @@
+# The league page, round 2: stages, bots, one-episode games and the dials (show games)
+
+> **Status (2026-12-01): Proposed, waiting on the user.** Story: https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Mock frames:
+> `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.PROPOSED` (14 frames). Walk: `walks/dials.js` (17 of 17).
+> Lane B's second coverage round ([game-page-coverage.md](game-page-coverage.md), "Lane B's
+> rounds"), the sequel to [game-page-lifecycle.md](game-page-lifecycle.md) on the same chosen page and frame. Intent's page spec,
+> Perception-First Design's first-view requirements, Impeccable's brief, then the check and its one batch of fixes. Worlds:
+> `glance-world.js --state=stages|bots|oneep|dials`.
+
+## 1. Intent: the page spec
+
+### What stays fixed, and the one new rule
+
+The frame is round 1's: the header with your line, four pill tabs at most, yours first, a yellow dot on the tab that needs you, a state
+renaming a tab rather than adding one, and no second row of pills. This round's four subjects aren't moments of a season but **shapes
+of a game** (stages, who's playing, how long it lasts) and **dials on it** (a captain, a doubled episode, a twist, a bank). So:
+
+> **A shape changes what the header says and what the tabs hold. A dial is a mark where it acts.** A dial never earns a block of its
+> own unless it asks you for something (a twist to choose, a stake to set); otherwise it's a chip, a badge or a column on the thing it
+> changes. This is the grammar's rule (badge, event, rider, table places: `grammar.ts`), drawn.
+
+| Subject | Kind | Where it lands |
+|---|---|---|
+| A game in stages | Shape | The header names the stage and the overall; My team is the stage's; Standings is the overall, each stage a segment of its bar; the next stage's draft is the Draft tab, with numbers |
+| Computer players | Who's playing | A row like anyone, with a Bot tag on its face (never ringed); in Standings, Scores, plates, you and them |
+| Playing against the bot | Who's playing | The bot's call joins everyone's answers once locked, as a row; "You beat the bot" on your result; the bot's season in Standings |
+| A one-episode game | Shape | No Standings (one episode's standings are its result): My picks · Picks · Castaways before; Final · Picks · Castaways after, with Again |
+| A captain | Dial (badge) | A "C ×2" on the captain's face wherever it shows; who's captain set in the lineup sheet (today's control) |
+| An episode counting ×2 | Dial (event) | A ×2 chip on that episode: My tab's head before it, its episode head in Scores after |
+| The top scorer's twist | Dial (move, then event) | The chooser gets the move on My tab ("You scored most in Ep 8: choose Ep 9's twist"); everyone else a line on the head ("Alex chooses Ep 9's twist"); once chosen, an event chip |
+| A bank with stakes | Dial (rider, table) | The stake sits on each answer (a control, its payoff in words); the bank left in the header's line; each stake's result in Answers; Standings shows the bank beside the points |
+
+### Rank order, per situation
+
+**A game in stages, mid stage 2 (Two Halves: two Weekly Lineups split at the merge, the overall by points).**
+
+1. **The header's line names the stage and the overall:** "Stage 2 of 2 · Merged · 4th overall · 1.5 pts to catch Alex". The overall
+   is what wins, so it stays in the line; the stage is where you play now.
+2. **A stage strip under it, one line:** "Before the merge: you T2nd (10.5) · Merged: 6th so far". It says a stage ended and how you did,
+   without a pill.
+3. **My team** is the current stage's lineup (Ep 9), as chosen.
+4. **Standings** is the overall: the ladder's bars stacked by stage (stage 1 a quiet segment, stage 2 bright), each row's stage places
+   small ("T2nd · 6th"). One display answers both "who's winning" and "how did each half go", with no Stage/Overall pills.
+5. **Scores** is the current stage's last episode, as chosen.
+
+**The merge: the next stage's draft opens.** The first tab becomes **Draft** for the stage's draft ("Stage 2 · the merge · pick 4"), as in
+round 1, except now the table has numbers: the span reads Ep 1–5 ("Before the merge", a turning point preset), so the pool is ranked by
+what each castaway did in stage 1. Standings stays (the game already counts).
+
+**Computer players (Ada and Max, seated beside four of the couch).**
+
+1. A bot is a row like anyone: the same tile, its name, and a **Bot** tag beside it. It's never ringed (only you are) and never gets a
+   nudge (321). In Standings, Scores, the stats table's plates and you and them.
+2. Tapping a bot opens you and them, as anyone: comparing with a bot is useful ("Ada started Maggie every week").
+3. Nothing else changes. The bar for a bot is "never makes an obvious mistake" (bot-logic.js), so no "why did the bot…" explanations.
+
+**Playing against the bot (Beat the Bot: one question an episode; the bot answers it too).**
+
+1. **My answers:** the question, your answer in place, and one line: "The bot answers too: its call shows when it locks".
+2. **Answers** (the second tab): everyone's answers for the episode, then **the bot's**, as a row with the Bot tag; the right answer
+   marked. Your line says "You beat the bot" when you were right and it wasn't.
+3. **Standings:** the ladder, then the bot's season in a line: "The bot: 0 of 8 right · Alex beat it 3 times, you 0".
+
+**A one-episode game, before its episode (Ep 9 Picks).** Tabs: **My picks** · Picks · Castaways.
+
+1. The header's line: "One episode · Ep 9 · locks Wed 8:00 PM" (no place yet: nobody has scored).
+2. My picks as chosen (Pick · Stats, "Pick Maggie and Linnea").
+3. No Standings tab: a one-episode game's standings are its result, which the Picks tab and then Final show.
+
+**A one-episode game, after it (Ep 8 Picks, over).** Tabs: **Final** · Picks · Castaways.
+
+1. The header's line is the result: "Final · you won · Ep 8".
+2. Final: the podium (round 1's), your picks and what each scored, and **Again for Ep 9** as the tab's one action: a one-night game's
+   natural next move is the next night's game.
+
+**The dials on a lineup game (Captain's Choice: a captain ×2, Ep 9 counting double, the top scorer's twist).**
+
+1. **My team's head carries the episode's dials:** "Ep 9 · your lineup ×2", and under it the twist line: "Alex scored most in Ep 8 and
+   chooses Ep 9's twist: double or half". When both apply, the line says what they make together: "Ep 9 counts double; Alex's twist
+   could make it ×4 or ×1".
+2. **The captain's face wears "C ×2"** in My team; under the lineup, "Captain: Brady ×2 · change it in Edit lineup".
+3. **The chooser's My team** (Alex's) leads with the move: "You scored most in Ep 8: choose Ep 9's twist", two cards (Double points,
+   Half points) with what each does to everyone, and "Locks when Ep 9 starts". It's a due move: the dot.
+4. **Scores** for an episode with a twist or ×2: a chip on its head ("Ep 8 · Sam chose Double points").
+
+**A bank with stakes (High Stakes: one question an episode, a bank of 10 to stake from).**
+
+1. The header's line: "1st · 4 pts · bank 4 of 10 left".
+2. **My answers:** the question, your answer in place, and **the stake**: a stepper from 0 to what's left, presets (None · Half · All
+   4), and the payoff in words that change as it moves: "Right: +2 and +3 back · wrong: −3".
+3. **Answers:** each person's answer with their stake and what it did ("Riley · Devin · staked 2 · −2").
+
+### The drill tree
+
+| Level | Questions | Today | Verdict |
+|---|---|---|---|
+| A stage | Which half is this; how did the last one go? | Stage plates (`Stages`, `StagesDone`) and an Overall line | **Restructure**: the header's line and one stage strip |
+| The overall | Who's winning across both? | The Overall line above a ladder | **New display**: bars stacked by stage |
+| The next stage's draft | Who did well before the merge? | Today's draft room, no numbers | **Reuse**: round 1's Draft tab, the table with the stage's span |
+| A bot | Is that a person? | A row like anyone (the bot flag unused on the page) | **Repaint**: the Bot tag |
+| The bot's call | What did the bot say; did I beat it? | `AgainstTheBot` in the results | **Restructure**: a row in Answers, a line in Standings |
+| A one-episode game | What's this game; did I win; again? | Today's page: the week card is the result, "Again for Ep N" | **Restructure**: no Standings; Final with Again |
+| A captain | Who's my captain? | "Captain: Alexis ×2" line | **Repaint**: a badge on the face, the line kept |
+| ×2 and the twist | Does this episode count more? Who chose what? | `TwistChooser` under your entry; a chip | **Restructure**: the head's chip and line; the chooser's move first |
+| A stake | How much do I risk; what do I win? | The question sheet's stake control | **Reuse** its control, drawn in place with the payoff in words |
+
+### What's left out, and why
+
+- **Three stages, a stage of a different kind (an Outlast after a lineup), head to head inside a stage:** the same header line and
+  stacked bar take any count; not drawn.
+- **A parlay, double or nothing, a ticket:** riders like the stake; they sit on the answer the same way. Not drawn.
+- **A bounty, a secret role, best ball's counted starters, scoring in reverse:** badges on faces and a line in Rules; next to draw when a
+  real game uses them.
+- **Bots drafting and claiming:** they do it through today's routes (bots.ts); the page shows their picks like anyone's.
+
+## 2. Perception-First Design: the first views (Mode 2, derived)
+
+**The problem.** Each of this round's subjects changes how everything else on the page should be read. An "overall" isn't a stage's
+standing, a bot isn't a friend, a one-night game has no season, and a ×2 or a stake changes what a point is worth. The person opening
+the page still brings last week's reading of it. If the change isn't seen first, every number below it gets misread, and a dial that
+asks for a decision gets skipped.
+
+**Foundation (L0), cognitive load.** Working memory holds three to five chunks. Dials multiply: a captain, a doubled episode and a twist
+can all apply to one lineup on one night.
+- **R1. A dial that asks for nothing costs no chunk:** it rides on the thing it changes (a badge on a face, a chip on an episode, a
+  column in a table). Only a dial that asks for a decision now (a twist to choose, a stake to set) takes the first view's first chunk,
+  and only while it's due.
+  **Citations:** Cowan (2001) for the three-to-five-chunk ceiling; Hassin et al. (2009) for unattended marks still spending capacity
+  (so a dial's marks must be few and quiet).
+
+**L1, first impression.** The gist classifies the page before anything is read. The game's shape (a stage of a larger game, one night,
+bots at the table) decides how the rest is read.
+- **R2. The shape is in the header, before the tabs:** the stage and the overall in the line, a one-night game named as one, a bot's
+  tag on its face wherever the face appears. A shape is never discovered on a later tab.
+  **Citations:** Lindgaard et al. (2006) for the 50 ms judgement; Leder et al. (2004) for classification preceding evaluation.
+
+**L2, processing fluency.** A mark means one thing everywhere.
+- **R3. One mark per dial, identical wherever it shows:**
+  - ×2 is the same chip on My team's head and on an episode in Scores;
+  - "C ×2" is the same badge on every face it marks;
+  - Bot is the same tag on every row, plate and comparison;
+  - a multiplier is always written with the times sign;
+  - stacked stage segments read the same in every row, with a key once.
+  **Citations:** Reber & Schwarz (1999) for fluency read as truth; Alter & Oppenheimer (2009) for fluency's reach into trust.
+
+**L3, perception bias.** People act from System 1 and don't do arithmetic on a phone. A 6th in the stage beside a 4th overall reads as
+"I'm losing" unless the page says which counts. Nobody multiplies ×2 by a doubling twist in their head.
+- **R4. The page does the sums and says which number counts:**
+  - "4th overall" leads, and the stage's place comes second, as the stage's;
+  - combined dials are said as their result ("could make it ×4 or ×1");
+  - a stake's payoff is written out for both outcomes, and changes as the stake moves.
+  **Citations:** Kahneman (2011) for decisions on autopilot; Clark (2013) for errors read against expectation.
+
+**L4, decision architecture.** The twist and the stake are real decisions with consequences for others or for yourself. Points aren't
+money, and the couch's casual player must never feel hustled (the round's frame: no casino patterns).
+- **R5. Each decision is shown, not described, and its default is safe:**
+  - each twist option says what it does to everyone's Ep 9;
+  - the stake starts at none, its presets end at "All", and its payoff is shown before you commit;
+  - nothing counts down unless the game has a lock, and the lock is said once;
+  - Again (one-night) is the only act on a finished game.
+  **Citations:** Hertwig & Erev (2009) for experience over description; Trope & Liberman (2010) for concrete words for a near act.
+
+### What satisfies R1 to R5, per situation
+
+| Situation | In the first view | Kept out | The eye's order | Five seconds says |
+|---|---|---|---|---|
+| Stages, mid stage 2 | The header's line "4th overall · 1.5 to catch Alex", the stage strip ("Before the merge: T2nd · Merged: 6th so far"), My team's lineup for Ep 9 | The overall's breakdown (Standings), the stage's own season grid | Overall → the stage strip → the lineup | "Two halves; I'm 4th overall; this half's lineup is next" |
+| The merge's draft | "Stage 2 · the merge · pick 4", who's in, your slots, the pool ranked by Ep 1–5 | The overall ladder | The rule → your slots → the best of stage 1 | "New half, new team; pick from who did well" |
+| Standings in stages | The stacked ladder with its key ("Before the merge · Merged") and each row's two stage places | Per-episode grids (below) | The leader → your row → the segments | "Sam leads overall; I won more of the first half" |
+| Bots at the table | The ladder with Ada and Max tagged Bot | Any explanation of how bots play | Rows → the tags | "Two of these are bots" |
+| Against the bot | My answer in place and "the bot's call shows when it locks"; in Answers, the bot's row and "You beat the bot" | The bot's whole record (Standings) | Your answer → the bot's | "I answer; the bot answers too" |
+| One episode, before | "One episode · Ep 9", My picks with Pick · Stats | Standings (there's none) | The game's span → the pick | "Just tonight; pick two" |
+| One episode, after | "Final · you won · Ep 8", the podium, Again for Ep 9 | A season grid | The result → Again | "I won last night's; play tonight's" |
+| Dials, everyone | My team's head "Ep 9 · your lineup ×2", the twist line with the combined result, the captain's C ×2 on the face | How the twist is chosen (Rules) | ×2 → the twist line → the lineup | "Ep 9 counts double, maybe more; Brady's my captain" |
+| Dials, the chooser | "You scored most in Ep 8: choose Ep 9's twist", two cards with their effect, the lock | The lineup's detail (below it) | The ask → the two cards → the lock | "I get to choose; double or half for everyone" |
+| A bank with stakes | The header's "bank 4 of 10 left", the question, the stake at none with its payoff | Everyone's stakes (Answers) | The question → the stake → the payoff | "Answer, then decide what to risk" |
+
+### Testing the page spec
+
+- **The stake's presets "None · Half · All"** pass R5 only with None selected first. The spec says nothing about the default, so the
+  build must start at none.
+- **The stacked Standings** needs its key once, above the ladder, to pass R3.
+- **The stage strip** is a line inside the header block, not a fourth chunk below the pills: it passes R1.
+- **"Alex chooses Ep 9's twist"** for everyone else passes R1: it's a line on the head, not a block.
+
+### The gap
+
+A twist chosen after you set your lineup changes what your lineup is worth after you've committed. The page can say so ("Alex chooses
+by Ep 9's start; your lineup locks then too"), but the order of the two locks is the game's, not the page's.
+
+## 3. Impeccable: the brief (shape)
+
+- **Job (Operate):** the same couch, the same page; R1 to R5 above. Success is each situation's five-second sentence.
+- **Inside the committed world** (the glance mock's Lower Third). The new marks grow from round 1's:
+  - **the stage rail:** the header block's second line, each stage a labelled segment of one thin bar, the finished stage muted with
+    its result, the current one in bone with "now";
+  - **the stacked ladder:** the chosen ladder's bars split by stage, with a key once;
+  - **the Bot tag:** a nameplate-scale outlined plate, "BOT", after the name; a bot's tile carries a dashed edge (never the yellow ring);
+  - **the captain badge:** a bone corner plate "C ×2" on the face (bone: a fact about yours, not a due move);
+  - **the ×2 chip:** round 1's `.x2`, on every episode it marks;
+  - **the twist cards:** two option cards, each with its effect on everyone in a line, a ring to choose, and the commit naming the
+    choice ("Choose Double points");
+  - **the stake:** a row of stake chips from None to all of what's left (a bank is small), None preselected, with the payoff line
+    rewritten as it moves;
+  - **one-night Final:** round 1's Final, its Again as the tab's one action.
+- **Scope:** `state-*` frames in `window.PROPOSED` (round 1's are chosen and stay untouched), each world's real engine data; choosing in
+  place saves nothing.
+- **Assumed, marked for the user:**
+  - the bots' moves are the world's (the explorer runtime doesn't seat computer players), so the before shows Ada and Max as people;
+  - the merge's draft frame reads the stage game's state at Ep 8 with Ep 1–5's numbers (the world plays the merge's draft at once);
+  - the lock and air times are placeholders.
+
+## 4. The check, and its one batch
+
+PFD's evaluation (65 of 100, perception bias lowest) and Impeccable's critique (25 of 40, from two independent reviewers) ran once
+each. One batch fixed:
+- **The bot and the computer players looked alike.** A computer player is now a row in its own colour, with a quiet ring and a filled
+  **Computer** tag. "The bot" is only Beat the Bot's opponent, with its own chip tile and no tag.
+- **A dashed tile already means an empty seat:** computer players use a solid ring instead.
+- **The captain was left out of the sum:** "Brady counts ×4 in Ep 9 · ×8 if the twist doubles it", with CAPT on the face (an initial
+  read as a person).
+- **The twist is one line, its result first** ("Ep 9 counts ×2 · Alex's twist makes it ×4 or ×1"), not a box, and says what happens if
+  nobody chooses. The chooser's cards are radios.
+- **The stake sits under the answer, as a plate stepper** (None, −, +, All), not pills (which read as a second row of pills). The commit
+  names it ("Answer Mike · stake 2").
+- **The stakes recap disagreed with Answers:** the games read's rows carry no week total for a game of answers, so both now read the
+  engine's own per-answer result (`decided`, the stake in it), and Answers lists everyone, "no answer" included.
+- **The stage rail read backwards:** each stage now fills by episodes played. The stage segments were too faint, so the overall's bars
+  lose their track and each row prints its stages' points ("10.5 + 1.5").
+- **Four names for one stage:** "Before the merge" and "After the merge" throughout.
+- **The one-night lock was said twice,** and its second tab is "Picks" until it airs.
+- **A four-way tie overflowed the podium:** it shows two faces and "+2".
+- Found writing the story: Beat the Bot scores only when you're right and the bot isn't (today's words), so My answers says so.
+
+Declined: naming each one-night pick on Final. The games read's rows don't carry a pick game's picks per person (round 1's Two Picks
+has the same gap); it's a data add.
+
+**Nothing chosen moved:** every chosen frame, round 1's included, renders the same words and pixels as before this round (120 images).
+Round 2's new class names were checked against the chosen ones; `.srow` collided and was renamed (`.strk`).
+
+## Noticed (for the build)
+
+- **Computer players:** the explorer runtime doesn't seat them (`automated`), so the bots world's Ada and Max play as the world plays.
+  The real app seats them through Start a game and `bots.ts` (`playtest.js` does).
+- **A pick game's picks per person** aren't on the games read's table rows (`picks` and `weeks` are empty for a picks game): the build
+  reads them where today's page does.
+- **A game of answers has no week total on its rows** (`week` is null), so the chosen recap line reads "0 pts" for one. The build's
+  recap reads the answers' own results.
+- **The stats read marks "left" at the viewer's mark, not at a span's end:** a draft drawn mid-season "as it was at the merge" can't
+  list who was still in then.
+- **The chosen parts' own contrast** (round 1's noticed): `.lab` at about 3:1, which round 2's labels share.
+
+## How to rebuild the frames
+
+```
+node scripts/dev-test/glance-world.js --state=<stages|bots|oneep|dials> --out=.ui-atlas/glance/world-<state>.json --dress=real [--live]
+node scripts/dev-test/glance-mock-data.js .ui-atlas/glance/world-<state>.json .impeccable/mocks/glance/data-<state>.js
+BASE=http://localhost:3013 node scripts/dev-test/glance-stats-data.js --world=.ui-atlas/glance/world-<state>.json --out=.impeccable/mocks/glance/stats-<state>.js --who=conor
+node scripts/dev-test/story-mock.js --file=.impeccable/mocks/glance/index.html --out=<dir> --only='^state-(stages|bots|oneep|dials)'
+node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/glance/index.html --walk=scripts/dev-test/walks/dials.js
+```
+
+The stats need the world `--live` (and the app running). Take every `--live` world down after (`glance-world.js down <key>`).
