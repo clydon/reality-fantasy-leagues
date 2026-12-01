@@ -413,7 +413,8 @@ const ROW = "h-[50px]";
 const VISIBLE = 7;
 /** A big couch (or a public game's top and you): the top rows and yours, the rest behind All N. */
 const BIG = 8;
-const num = (n: number) => String(Math.round(n * 10) / 10);
+// A true minus and quarter points exact, as everywhere on the page (glance.ts num).
+const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 
 /** What a square holds, in a line under the grid. */
 function keyLine(g: GameView, words: ShowData["words"]): string {

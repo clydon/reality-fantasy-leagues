@@ -28,6 +28,14 @@ export interface ShowChoice {
 
 const firstName = (n: string) => n.split(" ")[0];
 
+/** A face's caption at a pick (Lane B round 3's pass): points with their unit; a count of times in words ("never", "once", "2 times"),
+ *  the column being named in the line above. */
+function capOf<C extends { short: string }>(lead: C, v: number | null, shown: (c: C, v: number | null) => string): string {
+  if (/^pts/i.test(lead.short)) return `${shown(lead, v)} ${lead.short.toLowerCase()}`;
+  if (v == null) return "–";
+  return v === 0 ? "never" : v === 1 ? "once" : `${shown(lead, v)} times`;
+}
+
 export function ShowPick({
   seasonId,
   couchId,
@@ -113,7 +121,7 @@ export function ShowPick({
                 >
                   <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
                   <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>
-                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? `${shown(lead, v)} ${lead.short.toLowerCase()}`)}</small>
+                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? capOf(lead, v, shown))}</small>
                 </button>
               );
             })}

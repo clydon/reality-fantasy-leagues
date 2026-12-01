@@ -454,7 +454,7 @@ function LineupEntry(p: LeagueProps) {
           <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
             {c.name}
           </button>
-          <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : `${plural(c.points ?? 0, "pt")} · ${epName(show.words, wg.through, "short")} ${last ? signed(last) : "0"}`}</small>
+          <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : `${plural(c.points ?? 0, "pt")} · ${last ? signed(last) : "0"} ${epName(show.words, wg.through, "short")}`}</small>
         </span>
         {c.left ? <span /> : <Spark points={series(c.id).slice(-5)} />}
         {btn && editable ? (
@@ -1039,6 +1039,11 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const fin = gl.lines.find((l) => l.kind === "finish");
   const maxV = Math.max(...gl.field.map((x) => Math.abs(x.value)), 1);
   const top = fin?.at ?? maxV;
+  // A total below zero (Lane B round 3's pass): the bars diverge from a zero mark, below it red to its left; nobody below, as before.
+  const lo = fin ? 0 : Math.min(0, ...gl.field.map((x) => x.value));
+  const hiV = Math.max(0, ...gl.field.map((x) => x.value));
+  const span = lo < 0 ? hiV - lo || 1 : top;
+  const zero = lo < 0 ? (-lo / span) * 100 : 0;
   const v = gl.design.value;
   const bars = !(v === "record" || v === "weeks" || v === "streak");
   const maxWon = Math.max(0, ...gl.field.map((x) => x.value));
@@ -1097,8 +1102,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   };
   const unit = gl.unit;
   const rung = (x: GPerson) => {
-    const w = bars ? Math.max(0, (x.value / top) * 100) : null;
-    const lw = x.week != null && x.week > 0 && w != null ? Math.min(w, (x.week / top) * 100) : 0;
+    const w = bars ? Math.max(0, (x.value / span) * 100) : null;
+    const lw = x.week != null && x.week > 0 && w != null ? Math.min(w, (x.week / span) * 100) : 0;
+    const nw = w != null && lo < 0 && x.value < 0 ? (-x.value / span) * 100 : 0;
     const done = nudged.has(x.playerId) || !!can.find((c) => c.playerId === x.playerId)?.nudged;
     const forEp = can.find((c) => c.playerId === x.playerId)?.episode ?? 0;
     const chip = nudgeable(x) ? (
@@ -1128,11 +1134,26 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         <span className="text-right">
           <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
         </span>
-        {w != null && (
-          <span aria-hidden className="col-[3/5] mt-1 flex h-[5px] overflow-hidden rounded-[3px] bg-border">
-            <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
-            <i className={`block h-full ${x.you ? "bg-chyron-line" : "bg-foreground"}`} style={{ width: `${lw}%` }} />
+        {w != null && lo < 0 ? (
+          <span aria-hidden data-ladder-zero className="relative col-[3/5] mt-1 flex h-[5px] bg-border">
+            <i className="block h-full" style={{ width: `${zero - nw}%` }} />
+            {nw ? (
+              <i data-below-zero className="block h-full bg-live" style={{ width: `${nw}%` }} />
+            ) : (
+              <>
+                <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
+                <i className={`block h-full ${x.you ? "bg-chyron-line" : "bg-foreground"}`} style={{ width: `${lw}%` }} />
+              </>
+            )}
+            <i className="absolute -bottom-1 -top-1 w-0.5 bg-muted-foreground" style={{ left: `calc(${zero}% - 1px)` }} />
           </span>
+        ) : (
+          w != null && (
+            <span aria-hidden className="col-[3/5] mt-1 flex h-[5px] overflow-hidden rounded-[3px] bg-border">
+              <i className="block h-full bg-edge" style={{ width: `${w - lw}%` }} />
+              <i className={`block h-full ${x.you ? "bg-chyron-line" : "bg-foreground"}`} style={{ width: `${lw}%` }} />
+            </span>
+          )
         )}
       </>
     );
