@@ -108,6 +108,8 @@ async function says(p) {
       }
       if (sc.path) await p.goto(`${BASE}${sc.path}`, { waitUntil: "load", timeout: 90000 }).catch(() => {});
       await p.waitForTimeout(sc.settle ?? SETTLE);
+      // Next's dev button (a dev server's own overlay) would sit over the shots' words.
+      await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
       let errs = b.errors.length;
       for (const st of sc.steps) {
         let verdict = "look";

@@ -286,7 +286,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false }: { s
     );
   }
   return (
-    <section id="gp-move" className={`${inPanel ? "-mx-2 mt-2" : "mx-4 mt-6"} scroll-mt-4`} data-game-move="questions">
+    <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-6"} scroll-mt-4`} data-game-move="questions">
       {r.isPending ? (
         <div aria-busy className="h-48 animate-pulse rounded-[3px] bg-card" />
       ) : !d ? (
