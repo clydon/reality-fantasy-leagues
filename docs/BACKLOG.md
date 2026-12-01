@@ -1177,6 +1177,13 @@ Kept here so their numbers still lead somewhere.
   a season game opened from the one-episode door comes set to one episode; a game's own numbers (team size, who plays) sit a screen
   deep; a pool is under the fold; two doors by length on the Games tab. Then the build (one component set with Make a game, shows
   and sports).
+- **317.** Closed 2026-11-30: the live view's top strip has your calls (the user: "I did three calls but I don't see how to view
+  them all... the top section is swipable of calls I made (or need to make)"). Each call you're in, and one just made you can still
+  get in on, is its chat card in the strip (still in the chat too): open calls first, newest first (one waiting on you outlined in
+  the chyron's line), your games, then the closed and settled; a new call comes to the front, a closing one keeps you on your card;
+  dots under it. A call's side answers, three across, are their marks alone (names had cut to "Ca…"). live-view.tsx YourGames,
+  call-card.tsx; `scripts/dev-test/check-strip-calls.js` (12). Noticed: a call you're not in reads as open until a tap tries it
+  (its question isn't yours to read until you're in), then says it's closed and moves behind your games.
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
@@ -21,7 +21,7 @@ import { SpotStrip, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
-import { CallCard, CallTally, tallyOf } from "./call-card";
+import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
@@ -641,7 +641,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
               />
             )}
-            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} />}
+            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} stamp={(at) => gameTimeAt(league, game.plays, at)} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -1143,27 +1143,106 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
 }
 
 /**
- * Your games on this game (Round 2m's cards): each a card you swipe, with your place and the table around you, scored live by the
- * server (live-lines.ts) and asked again every 30 s while the game's on. A one-game call says which side you took. `held`: you're
- * behind live on your own clock, and the server's tables are live's, so each card holds its table and place until you're through.
+ * Your games and calls on this game (Round 2m's cards; the user, 2026-11-30: "the top section is swipable of calls I made (or need
+ * to make)"): each a card you swipe. A game's card has your place and the table around you, scored live by the server
+ * (live-lines.ts) and asked again every 30 s while the game's on; a one-game call says which side you took. A call's card is its chat
+ * card (call-card.tsx), answered or followed in either place: the ones you're in, and one just made that you can still get in on.
+ * The order: open calls (newest first: one waiting on you leads, outlined), your games, then the calls that have closed or played
+ * out, newest first; a card that moves (a call closing) keeps the strip on it. Dots under it say how many and which you're on.
+ * `held`: you're behind live on your own clock, and the server's tables are live's, so each game's card holds its table and place
+ * until you're through; a call's card holds what happened until you're past it, and a call made ahead of you waits.
  */
-function YourGames({ league, event, sides, on, held }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean }) {
+function YourGames({ league, event, sides, on, held, couchId, moment, stamp }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; stamp: (at: number) => string | null }) {
   const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
   const reads = useSeasonsGames(seasons, on ? 30_000 : false);
   const leagues = new Set(mine.map((g) => g.leagueId));
-  // A call (Make a game step 5) lives in the chat, as its card: your games on it leave calls out (sports/mine.ts, BACKLOG 308).
+  // Your games on it leave calls out (sports/mine.ts, BACKLOG 308): the calls come from the couch's, below.
   const games = reads.flatMap((r) => r.data?.games ?? []).filter((g) => leagues.has(g.leagueId));
   const pickOf = (leagueId: string) => mine.find((g) => g.leagueId === leagueId)?.pick ?? null;
-  if (!mine.length) return null;
-  if (!games.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
+  const live = !Number.isFinite(moment);
+  const at = live ? null : Math.round(moment);
+  const { calls, stateOf, refetch } = useGameCalls(couchId, league, event, on, at);
+  const room = useLeagueRoom(league, couchId).data;
+  const me = room?.you.userId ?? null;
+  // A call the chat has that the couch's games (read a minute at a time) don't yet: read them again, so it's here as it's there.
+  const behind = (room?.messages ?? []).some((m) => m.event === event && m.call && !calls.some((c) => c.leagueId === m.call));
+  useEffect(() => {
+    if (behind) void refetch();
+  }, [behind, refetch]);
+  // What each call's card shows (it reads the call itself: one you're not in says it's closed only once it's tried).
+  const [shown, setShown] = useState<Record<string, string>>({});
+  const report = useCallback((id: string, s: string) => setShown((x) => (x[id] === s ? x : { ...x, [id]: s })), []);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const t = setInterval(tick, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  // Where you are: now, live; your moment, behind. A call made past it hasn't happened for you yet.
+  const here = live ? now : moment;
+  // Yours (you're in it), and one just made you're not in yet (three minutes, as the sheet's Calls row has it): you can still call it.
+  const callCards = calls.filter((g) => g.call!.at <= here && (g.you?.playing || here - g.call!.at < 3 * 60_000)).reverse();
+  const isOpen = (g: (typeof calls)[number]) => (shown[g.leagueId] ?? stateOf(g.leagueId) ?? "open") === "open";
+  const waiting = new Set(callCards.filter((g) => !g.you?.playing && isOpen(g)).map((g) => `c:${g.leagueId}`));
+  type Card = { key: string; game?: (typeof games)[number]; call?: (typeof calls)[number] };
+  const cards: Card[] = [
+    ...callCards.filter(isOpen).map((c) => ({ key: `c:${c.leagueId}`, call: c })),
+    ...games.map((g) => ({ key: `g:${g.leagueId}`, game: g })),
+    ...callCards.filter((c) => !isOpen(c)).map((c) => ({ key: `c:${c.leagueId}`, call: c })),
+  ];
+
+  // Which card you're on (the dots), and keeping it in view when the order changes under it.
+  const strip = useRef<HTMLElement>(null);
+  const [onKey, setOnKey] = useState<string | null>(null);
+  const order = cards.map((c) => c.key).join("|");
+  const onScroll = () => {
+    const el = strip.current;
+    if (!el) return;
+    const left = el.scrollLeft + el.offsetLeft + 16;
+    let best: HTMLElement | null = null;
+    for (const k of el.children as unknown as HTMLElement[]) if (!best || Math.abs(k.offsetLeft - left) < Math.abs(best.offsetLeft - left)) best = k;
+    const key = best?.dataset.stripKey ?? null;
+    if (key !== onKey) setOnKey(key);
+  };
+  // A call just made (yours, or one waiting on you: it closes at the next snap) comes to the front, where it lands; any other change
+  // (a call closing and moving behind your games) keeps you on your card.
+  const seen = useRef<Set<string> | null>(null);
+  useLayoutEffect(() => {
+    const el = strip.current;
+    const now = new Set(callCards.map((c) => `c:${c.leagueId}`));
+    const fresh = seen.current ? [...now].some((k) => !seen.current!.has(k)) : false;
+    seen.current = now;
+    if (!el) return;
+    if (fresh) return void el.scrollTo({ left: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    const kid = onKey ? el.querySelector<HTMLElement>(`[data-strip-key="${CSS.escape(onKey)}"]`) : null;
+    if (kid) el.scrollLeft = kid.offsetLeft - el.offsetLeft - 16;
+    // Only when the order changes: a swipe sets onKey itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
+
+  if (!mine.length && !callCards.length) return null;
+  if (!cards.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
+  const active = Math.max(0, cards.findIndex((c) => c.key === onKey));
+  const width = cards.length > 1 ? "w-[calc(100%-28px)]" : "w-full";
   return (
-    <section data-sport-cards aria-label="Your games on this game" className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 [scrollbar-width:none]">
-      {games.map((g) => {
+    <>
+    <section ref={strip} onScroll={onScroll} data-sport-cards aria-label="Your games and calls on this game" className="mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 [scrollbar-width:none]">
+      {cards.map((card) => {
+        if (card.call) {
+          const c = card.call.call!;
+          return (
+            <div key={card.key} data-strip-key={card.key} data-strip-call={card.call.leagueId} className={`flex-none snap-start ${width}`}>
+              <CallCard strip league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} onState={report} />
+            </div>
+          );
+        }
+        const g = card.game!;
         const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
         const near = g.you ? g.table.filter((r) => Math.abs(r.place - g.you!.place) <= 1 || r.place === 1).slice(0, 4) : g.table.slice(0, 4);
         return (
-          <article key={g.leagueId} data-sport-card={g.leagueId} className={`flex-none snap-start rounded-[12px] bg-card p-4 ${games.length > 1 ? "w-[calc(100%-28px)]" : "w-full"}`}>
+          <article key={card.key} data-strip-key={card.key} data-sport-card={g.leagueId} className={`flex-none snap-start rounded-[12px] bg-card p-4 ${width}`}>
             <div className="flex items-baseline justify-between gap-3">
               <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
               {on && <small className="flex-none text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
@@ -1194,6 +1273,18 @@ function YourGames({ league, event, sides, on, held }: { league: string; event: 
         );
       })}
     </section>
+    {cards.length > 1 && (
+      <div data-strip-dots={`${active + 1}/${cards.length}`} role="img" aria-label={`Card ${active + 1} of ${cards.length}`} className="mt-2 flex h-2 items-center justify-center gap-1.5">
+        {cards.length <= 9 ? (
+          cards.map((c, i) => <i key={c.key} aria-hidden className={`block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${i === active ? "w-4 bg-foreground" : waiting.has(c.key) ? "w-1.5 bg-chyron-line" : "w-1.5 bg-edge"}`} />)
+        ) : (
+          <small className="type-num text-[12px] leading-none text-muted-foreground">
+            {active + 1} of {cards.length}
+          </small>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 
