@@ -1197,6 +1197,9 @@ Kept here so their numbers still lead somewhere.
   `.impeccable/mocks/glance`): every game's glance generated from its spec (one registry per main block, grown from `NIGHT_ROWS`;
   the spec's places add marks), drawn as Tonight's board, the Games tab's card and the game page, with every move a sheet over any
   screen; mocked on `glance-world.js`'s 14-game world. Waiting on the user: the merged direction, sheets for moves, watchers' view.
+  Round 3 ([game-compare.md](design-round/game-compare.md)): what everyone played and what it scored, per kind (everyone's plays,
+  who picked whom, who said what, who called it, starter against starter), the night's generated awards, and you beside anyone.
+  Waiting on the user: you-and-them from any tap, the night's awards in the couch's chat.
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).

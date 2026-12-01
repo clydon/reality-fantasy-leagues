@@ -13,7 +13,9 @@
 //                                         [--people=Conor,Riley,Jordan,Sam,Alex,Morgan] [--behind=sam:2,morgan:1] [--dress=real]
 //                                         [--live]
 //   node scripts/dev-test/glance-world.js down <key>       remove a --live world's rows (zt-gb-<key>)
-// Writes { episodes, people, marks, games: { <id>: { name, spec, views: { <personId>: { game, questions } } } }, blocked, live }.
+// Writes { episodes, people, marks, answers, boots, games: { <id>: { name, spec, views: { <personId>: { game, questions } } } }, blocked,
+// live }: answers are everyone's to the episodes the viewer has seen ({ <gameId>: [{ personId, question, episode, answer }] }), boots who
+// went home each of those episodes.
 // --dress=real: the cast wears a real season's castaways (explorer/dress.cjs, from the ignored .ui-atlas/fixtures/real recording):
 // names and photos only, everything they do is the world's. --live: the world written to the LOCAL dev database as zt-gb- rows
 // (tools/gameplay-bench/live-db.cjs, the explorer's own materializer), so today's app renders the very same games on its real
@@ -142,7 +144,12 @@ async function main() {
     const only = new Set(["lineup", ...(["ballot", "objectives"].includes(g.id) ? ["answer", "pick"] : []), ...(g.id === "lives" ? ["pick"] : [])]);
     for (const a of movesFor(s, g, viewer, only)) apply(a);
   }
-  const out = { episodes: EPISODES, seed: SEED, people: PEOPLE, marks: s.snapshot().contexts.show.marks, tally, blocked, games: {}, live: null };
+  // Everyone's answers to episodes the viewer has seen (the questions' own rows: what each person said, for the comparison views), and
+  // who went home each episode. Nothing past the viewer's mark: a mock reads only what that person may see.
+  const snap = s.snapshot(), seen = snap.contexts.show.marks.find((m) => m.personId === VIEWER)?.through ?? 0;
+  const answers = Object.fromEntries(Object.entries(snap.stores.answers || {}).map(([gid, rows]) => [gid, rows.filter((x) => x.episode >= 1 && x.episode <= seen).map((x) => ({ personId: x.personId ?? x.playerId ?? x.person, question: x.question, episode: x.episode, answer: x.answer }))]));
+  const boots = Object.fromEntries(snap.contexts.show.facts.map((f) => [snap.contexts.show.events.find((e) => e.id === f.eventId)?.number, (f.data.events || []).map((e) => e.castawayId)]).filter(([n]) => n && n <= seen));
+  const out = { episodes: EPISODES, seed: SEED, people: PEOPLE, marks: snap.contexts.show.marks, tally, blocked, answers, boots, games: {}, live: null };
   for (const g of games) out.games[g.id] = { name: g.name, spec: g.spec, views: Object.fromEntries([VIEWER, FRIEND, LATE].filter(Boolean).map((pid) => [pid, s.project(g.id, pid)])) };
   if (LIVE) {
     // The explorer's own steps (runtime-session.cjs goLive): the rows, then the state at the server's now, then the couch's chat.

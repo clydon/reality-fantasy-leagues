@@ -15,8 +15,10 @@ module.exports = [
     steps: [
       { you: "Look at the board", expect: "Every game a row: where I'm ringed among everyone, my place, Ep 8's change", do: async () => {}, check: async (p) => (await p.locator(".brow").count()) >= 9 && (await p.locator(".brow").first().locator(".dot.you").count()) === 1 && /6th/.test(await p.locator(".brow").first().innerText()) },
       { you: "Look for what's due", expect: "Due games marked in yellow: Last One Standing's pick among them", do: async () => {}, check: async (p) => (await p.locator(".nm small.due").count()) >= 3 && /Pick who stays/.test(await says(p)) },
-      { you: "Tap Last One Standing", expect: "Its page: everyone by streak (mine the best, 8 in a row), then Ep 9's pick", do: (p) => p.locator('.brow[data-open="pool"]').click(), check: async (p) => /Best streak/.test(await says(p)) && /Pick who stays/.test(await says(p)) },
-      { you: "Phone Back", expect: "Tonight's board as it was", do: back, check: async (p) => (await p.locator(".brow").count()) >= 9 },
+      { you: "Tap Last One Standing", expect: "It opens in place: who picked whom in Ep 8 (Jordan's streak ended), and the way into the game", do: (p) => p.locator('.brow[data-toggle="pool"]').click(), check: async (p) => (await p.locator(".bopen").count()) === 1 && /streak ended/.test(await p.locator(".bopen").innerText()) },
+      { you: "Tap Open Last One Standing", expect: "Its page: everyone by streak (mine the best), then Ep 9's pick", do: (p) => p.locator('.bopen [data-open="pool"]').click(), check: async (p) => /Best streak/.test(await says(p)) && /Pick who stays/.test(await says(p)) },
+      { you: "Phone Back", expect: "Tonight, the row still open", do: back, check: async (p) => (await p.locator(".bopen").count()) === 1 },
+      { you: "Phone Back", expect: "Tonight's board, every row shut", do: back, check: async (p) => (await p.locator(".bopen").count()) === 0 && (await p.locator(".brow").count()) >= 9 },
     ],
   },
   {
@@ -52,6 +54,14 @@ module.exports = [
     ],
   },
   {
+    id: "versus", frame: "page-lineup", title: "Me beside Jordan", why: "Jordan had the night. What did Jordan start that I didn't?",
+    steps: [
+      { you: "Look for Ep 8's plays", expect: "Everyone's starters and points, the night's best first, mine with why", do: (p) => p.locator(".box").first().scrollIntoViewIfNeeded(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && /Voted out/.test(await says(p)) },
+      { you: "Tap Jordan's row", expect: "You and Jordan: the gap, every episode side by side, Ep 8 starter against starter", do: (p) => p.locator('.boxrow[data-sheet="vs:jordan"]').click(), check: async (p) => /You and Jordan/.test(await sheetSays(p)) && /outscored you in 6 of 8/.test(await sheetSays(p)) && /Maggie/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The game's page as it was", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator(".box").count()) === 1 },
+    ],
+  },
+  {
     id: "cut", frame: "page-cut", title: "Am I safe from the cut?", why: "The Chopping Block: the lowest still in goes after Ep 10.",
     steps: [
       { you: "Look at the page", expect: "The cut line drawn in the list, me just above it: 0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) && (await p.locator(".cutline").count()) >= 1 },
@@ -60,9 +70,8 @@ module.exports = [
   {
     id: "mistap", frame: "tonight", title: "The wrong row, then the right one", why: "Joanna taps Couch Cup when she meant the lineup game.",
     steps: [
-      { you: "Tap Couch Cup by mistake", expect: "Couch Cup's page; nothing changed, nothing to undo", do: (p) => p.locator('.brow[data-open="outlast"]').click(), check: async (p) => /COUCH CUP/i.test(await says(p)) },
-      { you: "Phone Back", expect: "Tonight's board", do: back, check: async (p) => (await p.locator(".brow").count()) >= 9 },
-      { you: "Tap Weekly Start/Bench", expect: "Its page", do: (p) => p.locator('.brow[data-open="lineup"]').click(), check: async (p) => /WEEKLY START\/BENCH/i.test(await says(p)) },
+      { you: "Tap Couch Cup by mistake", expect: "Couch Cup's row opens in place; nothing changed, nothing to undo", do: (p) => p.locator('.brow[data-toggle="outlast"]').click(), check: async (p) => /COUCH CUP/i.test(await p.locator(".bopen").innerText()) },
+      { you: "Tap Weekly Start/Bench", expect: "Couch Cup shuts, Weekly Start/Bench opens: the night's best, the call only one made, my miss", do: (p) => p.locator('.brow[data-toggle="lineup"]').click(), check: async (p) => (await p.locator(".bopen").count()) === 1 && /The night/i.test(await p.locator(".bopen").innerText()) && /Your miss/i.test(await p.locator(".bopen").innerText()) },
     ],
   },
 ];
