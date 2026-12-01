@@ -56,9 +56,18 @@ module.exports = [
   {
     id: "versus", frame: "page-lineup", title: "Me beside Jordan", why: "Jordan had the night. What did Jordan start that I didn't?",
     steps: [
-      { you: "Look for Ep 8's plays", expect: "Everyone's starters and points, the night's best first, mine with why", do: (p) => p.locator(".box").first().scrollIntoViewIfNeeded(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && /Voted out/.test(await says(p)) },
+      { you: "Tap the Ep 8 tab", expect: "Everyone's starters and points, the night's best first, mine with why", do: (p) => p.locator('.ptabs [data-tab="night"]').click(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && /Voted out/.test(await says(p)) },
       { you: "Tap Jordan's row", expect: "You and Jordan: the gap, every episode side by side, Ep 8 starter against starter", do: (p) => p.locator('.boxrow[data-sheet="vs:jordan"]').click(), check: async (p) => /You and Jordan/.test(await sheetSays(p)) && /outscored you in 6 of 8/.test(await sheetSays(p)) && /Maggie/.test(await sheetSays(p)) },
       { you: "Phone Back", expect: "The game's page as it was", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator(".box").count()) === 1 },
+    ],
+  },
+  {
+    id: "tabs", frame: "page-lineup", title: "The game without a long scroll", why: "Conor wants the points table, then the season, then the standings.",
+    steps: [
+      { you: "Look at the top", expect: "Everyone on the line, the gap to Alex, Ep 9's move, then the tabs", do: async () => {}, check: async (p) => /2 pts to catch Alex/.test(await says(p)) && /Ep 9 · 2 of 3 starting/.test(await says(p)) && (await p.locator(".ptabs button").count()) === 4 },
+      { you: "Tap How it works", expect: "Every moment and its points, grouped; waivers; the rules", do: (p) => p.locator('.ptabs [data-tab="how"]').click(), check: async (p) => /Won the Immunity challenge\s*\+4/.test(await says(p)) && /Voted out\s*−3/.test(await says(p)) && /next after Ep 9/.test(await says(p)) },
+      { you: "Tap Season", expect: "Everyone's last five episodes, the night's best bright, still with the top above", do: (p) => p.locator('.ptabs [data-tab="season"]').click(), check: async (p) => (await p.locator(".sgrid .sc.best").count()) >= 5 && /2 pts to catch Alex/.test(await says(p)) },
+      { you: "Tap Standings", expect: "The ladder again; switching tabs added no Back steps", do: async (p) => { p._h = await p.evaluate(() => history.length); await p.locator('.ptabs [data-tab="standings"]').click(); }, check: async (p) => (await p.locator(".ladder").count()) === 1 && (await p.evaluate(() => history.length)) === p._h },
     ],
   },
   {

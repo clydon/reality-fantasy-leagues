@@ -291,7 +291,18 @@ The confirming walk: 20 of 20.
   sends the app's own reminder with your name ("Riley nudged you: your pick for Ep 9 locks Wed 8 PM"), at most once an episode, seen
   only by them.
 
-## Still open
+## The direction (3a): proposed, waiting on the user's OK
 
-- **The direction (3a):** the merge of round 1's three, or another mix. The user asked to see them again with suggestions in mind:
-  the side-by-side page is https://claude.ai/artifact/7tWxgoqKqvLtiCmnrqDmHm.
+The user (2026-12-01): B's page might be best (no long scrolling), but A's graphics are more informative; is there a combo? The
+combo, mocked (`page-<game>` in the mock; the long page is kept as `page-long-<game>`):
+
+- **The top (B's frame)** never moves: the game's name and kind, everyone on the line with you ringed (A's rail; head to head's
+  pair; co-op's hearts), the gap in words, and this episode's move as one bar whose button opens its sheet.
+- **Four tabs** follow, each drawn A's way. A tab bar replaces history, so Back leaves the page:
+  - **Standings:** A's ladder with the gaps, last episode lit, and the spec's lines.
+  - **Ep N:** round 3's plays.
+  - **Season:** the last five episodes, each night's best bright.
+  - **How it works:** every moment and its points grouped, then waivers and the rules.
+- **The rest of the merge stands:** Tonight's board (C's density, drawn), the Games tab's card (A), B's arrows and the night's best.
+
+The walk: 28 of 28 as expected, with a tabs path. The side-by-side page with the combo first: https://claude.ai/artifact/7tWxgoqKqvLtiCmnrqDmHm.
