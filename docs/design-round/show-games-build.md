@@ -46,6 +46,13 @@ superseded frame opens stamped red, with a link to the chosen one.
 | `games`, `games-watch` | The Games tab's cards |
 | `+<game>`, `+moves`, `+vs:<person>`, `+rules` | A move's sheet, everything before the next episode, you and them, Rules |
 
+**The mock's placeholders (don't copy):**
+- the air time `Wed 8:00 PM`;
+- "next after Ep 9" in the waiver texts;
+- the simulated `!live` state;
+- Swap and Start, which open the sheet (the build swaps in place, as ESPN's My Team does);
+- choosing in place, which saves nothing (the build saves through the existing move routes).
+
 `glance.js` is the glance's prototype (`GLANCE` registry, `glanceOf`), and `compare.js` the comparison's (`DECIDE`, `playsOf`,
 `awardsOf`, `pickedOf`, `saidOf`, `versusOf`). In the app they become `src/lib/game/glance.ts`, grown from `NIGHT_ROWS`, beside
 `pageModel`.

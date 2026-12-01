@@ -2,6 +2,7 @@
 // ?f=<id> and lists its frames in window.FRAMES ([{ id, title, full }]), like .impeccable/mocks/admin-r1/index.html. For each
 // frame it keeps <id>.jpg (the first phone view), <id>.full.jpg (unless the frame says full: false), <id>.txt (its words), and
 // prints OVERLAP lines (words over words: overlaps.js) so a story never ships a collision unseen; then index.json.
+// A mock marks a bar it keeps on screen (a sticky tab bar) data-full-static, and the whole-page shot shows it where it falls instead.
 //
 // Needs: Playwright's Chromium (browser.js finds it); nothing else. Touches no database and no account.
 // Run:   node scripts/dev-test/story-mock.js --file=.impeccable/mocks/admin-r1/index.html --out=.ui-atlas/stories/admin-r1/after
@@ -38,7 +39,12 @@ async function main() {
       await b.page.evaluate(() => document.fonts.ready);
       await b.page.waitForTimeout(250);
       await b.page.screenshot({ path: path.join(OUT, `${f.id}.jpg`), type: "jpeg", quality: 88 });
-      if (f.full) await b.page.screenshot({ path: path.join(OUT, `${f.id}.full.jpg`), type: "jpeg", quality: 84, fullPage: true });
+      if (f.full) {
+        // A bar a mock keeps on the phone's screen (a sticky or fixed tab bar) would land mid-page in a whole-page shot: an element marked
+        // data-full-static sits where it falls in the page instead, for this shot only.
+        await b.page.evaluate(() => document.querySelectorAll("[data-full-static]").forEach((el) => (el.style.position = "static")));
+        await b.page.screenshot({ path: path.join(OUT, `${f.id}.full.jpg`), type: "jpeg", quality: 84, fullPage: true });
+      }
       fs.writeFileSync(path.join(OUT, `${f.id}.txt`), await b.page.evaluate(() => document.body.innerText));
       for (const [a, c] of await overlapsIn(b.page, H)) {
         overlaps++;

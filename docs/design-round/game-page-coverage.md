@@ -46,6 +46,57 @@ league page, rather than design capability by capability. A new dial then lands 
 - **Shape of the game:** one game across two shows.
 - **Sports:** the three sports-only blocks (categories, slate, squares).
 
+## For Lane B: what the design sessions knew (read before starting)
+
+**Where to work.**
+- **Lane B stays in the main checkout** (`C:/Users/conor/reality-fantasy-leagues`, branch `show-games-design`). The mock is gitignored
+  and lives only there.
+- **Lane A builds in its own worktree** (`scripts/lane.js`) from a copy of the mock. Don't run both lanes in one directory.
+- **Changing the mock:** add frames to `window.PROPOSED` in `.impeccable/mocks/glance/index.html`, and never change a frame in
+  `window.CHOSEN`, since Lane A builds to those. When the user picks a proposed frame, move it to `CHOSEN` and add a line to
+  [show-games-build.md](show-games-build.md).
+
+**The tools (all in the repo):**
+
+| Tool | What it does |
+|---|---|
+| `scripts/dev-test/glance-world.js` | The world, on the explorer's runtime. `--dress=real` for real faces; `--live` writes zt-gb- rows to the local database; `down <key>` takes them away. This round adds `--state`. |
+| `scripts/dev-test/glance-mock-data.js` | The world into the mock's `data.js` |
+| `scripts/dev-test/story-mock.js` | Shoots the mock's frames at 390. It reads `window.FRAMES` as `{ id, title, full }`, and a bar marked `data-full-static` sits in place in a whole-page shot. Frame ids can't hold a colon (Windows file names), so the compare sheet is `+vs-<person>`. |
+| `scripts/dev-test/walk-mock.js` with `walks/glance.js` | The walk; its chosen paths are named at its top |
+| `scripts/dev-test/glance-before.js` | Today's app on the same `--live` world, for the before half of a story |
+| `.ui-atlas/stories/glance/league-story/league.html` | The story's page to copy (gitignored, in the main checkout) |
+
+**Each state, and what will trip it up:**
+
+| State | How to make it |
+|---|---|
+| Stages | The runtime makes a game in stages live only (own pace is refused): give it `timing: 'live-only'`. |
+| The draft | The runtime seeds who owns whom and never plays a draft. Use `scripts/dev-test/draft-fixture.js` on the real app (a snake draft 6 picks in with alex up, a blind draft not started), shot with `glance-before.js`'s way. |
+| Waivers | The runtime has the actions (`waiverWindow`, `claim`, `waiverRun`, `freeAgency`: see `tools/gameplay-bench/campaign/generator.cjs` `nextAction`). Open a window after an episode and leave a claim in. `night-fixture.js --owed` is the real-app version. |
+| Bots | The games read's rows carry `bot`. Check whether the runtime seats a bot. If not, `scripts/dev-test/playtest.js` seats computer players. |
+| Dials (a captain, ×2 episodes, a bank with stakes, the top scorer's twist) | The campaign generator's `definition()` already builds each: borrow its specs. |
+| The finale and game over | Season-long questions settle at the finale; `spec.span.to`, or a world whose events have all aired, ends the game. |
+
+**The mock's placeholders** (not real data; Lane B should replace them where its states need it):
+- the air time `Wed 8:00 PM` (data.js `airs`);
+- "next after Ep 9" in the waiver texts (index.html: `howTab`, `mineTab`, the doors);
+- the `!live` state, which the mock simulates;
+- Swap and Start, which open the sheet rather than swapping in place;
+- choosing in place, which lights Lock in but saves nothing.
+
+**The user's rules for new states:**
+- The frame stays the fantasy apps': the header, few pill tabs (four at most), and a dot on the tab that needs you.
+- A state changes a tab's name and content rather than adding tabs: Draft replaces My team before the game counts, and Final replaces
+  it when the game's over.
+- Avoid a second row of pills inside a tab. The "Stage and Overall pills" and "Bracket pill" ideas above need checking against this
+  first.
+- Every design goes through docs/DESIGN-PROCESS.md and reaches the user as a before-and-after story at 390, then pauses.
+- Made-up first names only; zt- accounts only.
+
+**An open rule question to bring to the user:** co-op with someone behind. The engine took a life in Ep 7, though Sam (two behind) had
+that night right ([game-compare.md](game-compare.md), "Noticed").
+
 ## The next round
 
 1. **Worlds.** `glance-world.js` grows a `--state` for each moment of a season:
