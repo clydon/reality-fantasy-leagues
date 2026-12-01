@@ -2512,3 +2512,5 @@
   episode, their numbers; from a move, Pick or Start at its foot). Every move path keeps all of today's Your moves sheet.
 - Faces carry no mark for holding something (2026-11-16's rule: only a mark that reads neutral, none designed yet).
 - The Traitors' Dagger and Seer aren't tracked as holdings (its rulebook declares only Shields): BACKLOG 324.
+- Story: https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY. Open with the user: whether it's drawn right, and a time span for a
+  show's stats like sports' any span (recommended: yes, in slice 1; the server already counts any episode range).
