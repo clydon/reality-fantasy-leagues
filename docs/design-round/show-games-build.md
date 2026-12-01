@@ -472,6 +472,33 @@ world marks its bots in the games (`live-db.cjs markBots`).
 - "The bot answers too" isn't said before the bot calls; Scores' head for a twisted episode ("Sam chose Double points"); a one-episode
   game's results tab is Scores (the mock said Picks before the episode).
 
+## Slice 6, built (Lane A, 2026-12-01)
+
+Story https://claude.ai/artifact/SrYAYPvMLyJK9UDGDWZ7k4. All six slices are built; next, the pre-push checks (a production copy walked,
+`compare-totals.js`) and asking the user about the merge.
+
+| Part | Code |
+|---|---|
+| An empty pair slot: the slot first while it's open (the show's pairs as cards, Choose a pair), and a Pair slot row in the lineup | `PairSlotPanel`, `SlotRows` in `league-moments.tsx` |
+| A secret role: one line in the lineup card, the holder's ("You're the Traitor · +16 so far · only you can see this") and everyone else's ("You're not the Traitor · 1 of the 6 of you is") | `RoleLine`; `game-page.tsx` passes `roles` |
+| Bounties under the ladder (net this season); the ladder below zero with a real minus, also in the season grid's PTS | `BountyPanel`; `valueOf` (`game-page/model.ts`) |
+| A parlay: ×2 and "Both right and both count double", the questions in one bracket; Answers a row a person, both answers ticked, PARLAY ×2 on a hit, the night in one sentence | `MineTab`'s parlay (`facts.parlays`, `compile.ts`), `ParlaySaid` |
+| Three legs: the header's line and rail; Standings three legs stacked, each leg's points in words, a lost leg hatched, Lost in the key | `StageLine`, `StagedStandings` |
+| The twist later: sealed for everyone once chosen, the chooser's own with Change (the cards in place, Keep), the played twist on Scores' episode head | `TwistLater`, `TwistChooser`'s `onDone`, `EpHead`'s `chip`; the twist route's `next.chosen`, `next.by` |
+| Answers for every question game: who went home named, Stayed, No answer at the foot, the open-questions footer only while one is open | `SaidBody` |
+
+**Checked:** `walks/more-app.js` (new: 16 of 16, as Conor, Riley and Jordan); every app walk at once, `walks/run-show-games.js` (new:
+each scenario as its own person, 101 of 101); tests 2773 of 2773; tsc clean, eslint clean in what this slice touched; sports 111 the
+same.
+
+**Noticed, left for later (who takes it):**
+- Bounties show each person's net; the mock's took / gave split needs the engine to keep the two apart. Lane A, with the engine.
+- The twist's lock is its own close time (12 hours before the lineup's in this world); the mock showed the air time. The build says the
+  real one.
+- From slice 5, still open: the merge's draft with numbers; "The bot answers too" before the bot calls; a one-episode game's results
+  tab named Scores (the mock said Picks before the episode).
+- `lineup-sheet.tsx` has an older eslint error (an impure call in render), not this slice's.
+
 ## Not in this build
 
 - **The coverage states still to design** (stages, bots, multipliers, banks, one-episode show games): Lane B's next round
