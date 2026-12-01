@@ -1,6 +1,6 @@
 # Landing on a game (show games, the game page)
 
-> **Status (2026-12-01): Designed and mocked, waiting on the user.** The answer to question 3a after the user turned down the tabs
+> **Status (2026-12-01): Superseded by [game-page-league.md](game-page-league.md)** (the user: stay with familiar fantasy navigation). The answer to question 3a after the user turned down the tabs
 > combo. They worried tabs bury important information, like pills better, and asked what someone needs on landing. It replaces
 > round 2's long page and the tabs. Story: https://claude.ai/artifact/X8QCAzQjnfSh6MQER3KhMs. Mock: `.impeccable/mocks/glance`
 > (`page-<game>`; the older ones kept as `page-long-<game>` and `page-tabs-<game>`). Nothing built. BACKLOG 318.

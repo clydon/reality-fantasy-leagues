@@ -1202,8 +1202,10 @@ Kept here so their numbers still lead somewhere.
   Decided (the user, 2026-12-01): tapping anyone, anywhere, opens you and them (their own season one tap inside); the awards in the
   couch's chat went to the backlog (322); moves in a sheet over any screen; watchers see everything players do, nothing past the
   episode they've watched, and join from where they are where the game allows it (own pace). The game page: [game-page-landing.md]
-  (design-round/game-page-landing.md), the moment slot, the field with three pills, how it scores in a line, doors (the tabs combo
-  turned down). Waiting on the user: that page, and which pill it opens on after a new episode.
+  (design-round/game-page-landing.md), superseded the same night by [game-page-league.md](design-round/game-page-league.md): the
+  game page as a fantasy league page (the user: familiar navigation), a header with your line, an alert when something's due, pill
+  tabs named by job and generated per kind (Scores or Matchup, Team, Standings, Castaways; Picks; Questions), Rules in the header.
+  Waiting on the user: that page, and which tab opens first.
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).

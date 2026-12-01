@@ -72,6 +72,22 @@ module.exports = [
     ],
   },
   {
+    id: "league", frame: "league-lineup", title: "A league page, the way fantasy apps do it", why: "Conor opens Weekly Start/Bench expecting what Sleeper or ESPN would show him.",
+    steps: [
+      { you: "Look at the first screen", expect: "My place and the gap up top, a lineup alert, pill tabs (Scores first), Ep 8's scores", do: async () => {}, check: async (p) => /6th of 6/.test(await says(p)) && /2 pts to catch Alex/.test(await says(p)) && /2 of 3 starting/.test(await says(p)) && (await p.locator(".ltabs button").count()) === 4 && /Only Jordan started Maggie/.test(await says(p)) },
+      { you: "Tap Team", expect: "My roster: who's starting Ep 9, who went home, Edit lineup", do: (p) => p.locator('.ltabs [data-tab="team"]').click(), check: async (p) => /Starting for Ep 9/i.test(await says(p)) && /No one left to start/.test(await says(p)) && /Edit lineup/.test(await says(p)) },
+      { you: "Tap Standings, then Jordan", expect: "Everyone ranked; Jordan opens you and Jordan side by side", do: async (p) => { await p.locator('.ltabs [data-tab="standings"]').click(); await p.waitForTimeout(150); await p.locator('.rung[data-sheet="vs:jordan"]').click(); }, check: async (p) => /You and Jordan/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "Standings, as they were", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator('.ltabs button.on[data-tab="standings"]').count()) === 1 },
+      { you: "Tap Rules", expect: "How it scores (every moment and its points), waivers, how it plays", do: (p) => p.locator('[data-sheet="rules"]').first().click(), check: async (p) => /Won the Immunity challenge\s*\+4/.test(await sheetSays(p)) },
+    ],
+  },
+  {
+    id: "league-pool", frame: "league-pool", title: "A pool's league page", why: "Joanna lands on the pool with her pick due.",
+    steps: [
+      { you: "Look at the first screen", expect: "Picks first with the yellow dot; the pick due once, not twice; last night's who picked whom", do: async () => {}, check: async (p) => (await p.locator(".ltabs .bdot").count()) === 1 && (await p.getByText("Make your pick", { exact: true }).count()) === 1 && /who picked whom/i.test(await says(p)) },
+    ],
+  },
+  {
     id: "cut", frame: "page-cut", title: "Am I safe from the cut?", why: "The Chopping Block: the lowest still in goes after Ep 10.",
     steps: [
       { you: "Look at the page", expect: "The cut line drawn in the list, me just above it: 0.5 pts above the line", do: async () => {}, check: async (p) => /0\.5 pts above the line/.test(await says(p)) && (await p.locator(".cutline").count()) >= 1 },
