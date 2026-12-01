@@ -32,5 +32,7 @@ export function remindMessage(
   season: { id: string; label: string; ep?: string },
   next: { number: number; airAt: string | null } | null,
   byName: string | null,
-  now?: Date
+  now?: Date,
+  /** What they did: "sent a reminder" unless said (a friend's Nudge: "nudged you"). */
+  verb?: string
 ): PushMessage | null;

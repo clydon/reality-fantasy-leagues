@@ -40,7 +40,7 @@ const S = w.live.seasonId;
     await p.goto(`${BASE}/show/${S}`, { waitUntil: "load" });
     await p.waitForTimeout(6000);
     await hide();
-    const section = await first(["[data-game-board]", '[data-night-group="longer"]', "[data-your-night]"]);
+    const section = await first(["[data-game-board]", '[data-night-group="longer"]', "[data-your-night]", "[data-couch-games]"]);
     if (section) {
       await section.scrollIntoViewIfNeeded();
       await p.evaluate(() => window.scrollBy(0, -80));
@@ -76,7 +76,7 @@ const S = w.live.seasonId;
     await p.goto(`${BASE}/show/${S}/games`, { waitUntil: "load" });
     await p.waitForTimeout(6000);
     await hide();
-    const longer = await first(["[data-game-card]", "[data-game-row]"]);
+    const longer = await first(["[data-game-card]", "[data-game-row]", "[data-games-join-season]", "[data-join-row]"]);
     if (longer) {
       await longer.scrollIntoViewIfNeeded();
       await p.evaluate(() => window.scrollBy(0, -90));

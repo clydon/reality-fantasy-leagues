@@ -438,6 +438,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const pieces = StateLogic.piecesOf(view);
   const me = playerId ?? "";
   const seat = playerId !== null;
+  // What a seat reads about the game, not about its own move: a watcher reads it too (OwnPace.watcher).
+  const reads = seat || !!own?.watcher;
   const catchingUp = seat && StateLogic.GhostLogic.isCatchingUp(full, me) && Number.isInteger(seen);
   // Where the game ends as this viewer may know it (BACKLOG 61: an end a phase of the season set stays out of their copy until
   // they've seen its last episode, SpoilerLogic.spanAhead); what's left to reveal below still goes by the game as it stands.
@@ -530,11 +532,11 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     handicap: StateLogic.HandicapLogic.view(view, seat ? me : null),
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
-    bets: seat ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
+    bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
-    castWeeks: seat ? castWeeks(view) : null,
+    castWeeks: reads ? castWeeks(view) : null,
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
-    was: seat && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? placesBefore(full, me, through, userOf) : null,
+    was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? placesBefore(full, me, through, userOf) : null,
   };
 }
 
@@ -551,6 +553,9 @@ function placesBefore(full: LeagueState, me: string, n: number, userOf: UserOf):
 export interface OwnPace {
   marks: Map<string, number>;
   now?: number;
+  /** A couch member who plays none of it, reading its page (show games slice 3): no seat, but everything a player reads about the
+   *  game (each castaway's weeks, the places before the latest episode, the side bets), under the same lock and mark rules. */
+  watcher?: boolean;
 }
 
 /** A head-to-head record without one matchup's result (one that waits on a late move). */

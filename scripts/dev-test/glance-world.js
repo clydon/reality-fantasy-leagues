@@ -11,8 +11,10 @@
 //
 //   node scripts/dev-test/glance-world.js --out=.ui-atlas/glance/world.json [--episodes=8] [--seed=23] [--games=lineup,pool,...]
 //                                         [--people=Conor,Riley,Jordan,Sam,Alex,Morgan] [--behind=sam:2,morgan:1] [--dress=real]
-//                                         [--live]
+//                                         [--live] [--watchers=Casey:8]
 //   node scripts/dev-test/glance-world.js down <key>       remove a --live world's rows (zt-gb-<key>)
+//   node scripts/dev-test/glance-world.js watcher --world=<file> Casey[:8]   add a watcher to a --live world already made (its file
+//                                         gains live.users.casey); `down <key>` removes them with the rest
 // Writes { episodes, people, marks, answers, boots, games: { <id>: { name, spec, views: { <personId>: { game, questions } } } }, blocked,
 // live }: answers are everyone's to the episodes the viewer has seen ({ <gameId>: [{ personId, question, episode, answer }] }), boots who
 // went home each of those episodes.
@@ -20,6 +22,8 @@
 // names and photos only, everything they do is the world's. --live: the world written to the LOCAL dev database as zt-gb- rows
 // (tools/gameplay-bench/live-db.cjs, the explorer's own materializer), so today's app renders the very same games on its real
 // routes (sign-in names printed; password zt-pass-12345); `down <key>` removes them, as `live-db.cjs down-all` does every zt-gb- case.
+// --watchers=Casey:8 (with --live): couch members who play none of the games, each watched to the episode given (default: all of
+// them), for the watcher's frames (show games slice 3); live.users names them too.
 // Nothing else is written but --out (an .ui-atlas path: generated, disposable). The friends are made-up first names, never real people.
 const path = require("path");
 const fs = require("fs");
@@ -42,11 +46,29 @@ const PEOPLE = opt("people", "Conor,Riley,Jordan,Sam,Alex,Morgan").split(",").ma
 const BEHIND = Object.fromEntries(opt("behind", "sam:2,morgan:1").split(",").filter(Boolean).map((x) => x.split(":")).map(([k, v]) => [k, Number(v)]));
 const DRESS = opt("dress", null);
 const LIVE = args.includes("--live");
+const WATCHERS = opt("watchers", "").split(",").filter(Boolean).map((x) => x.split(":")).map(([name, n]) => ({ name, through: n ? Number(n) : null }));
 const VIEWER = PEOPLE[0].id;
 const FRIEND = PEOPLE[1].id;
 const LATE = Object.entries(BEHIND).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 if (args[0] === "down") {
   Live.down(args[1]).then(() => { console.log(`removed zt-gb-${args[1]}`); return Live.close?.(); }).catch((e) => { console.error(e.message); process.exit(1); });
+  return;
+}
+if (args[0] === "watcher") {
+  const file = opt("world", ".ui-atlas/glance/world.json");
+  const w = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [name, n] = (args.find((a, i) => i > 0 && !a.startsWith("--")) || "Casey").split(":");
+  if (!w.live) throw Error("not a --live world");
+  const ids = { key: w.live.key, couchId: w.live.couchId, seasons: { show: { id: w.live.seasonId } }, users: { ...w.live.users } };
+  Live.addWatcher(ids, name, n ? Number(n) : w.episodes)
+    .then((u) => {
+      w.live.users[name.toLowerCase()] = u.username;
+      w.live.watchers = [...new Set([...(w.live.watchers || []), name.toLowerCase()])];
+      fs.writeFileSync(file, JSON.stringify(w));
+      console.log(`watcher ${u.username} (password ${Live.PASSWORD}) on zt-gb-${w.live.key}`);
+      return Live.close?.();
+    })
+    .catch((e) => { console.error(e.message); process.exit(1); });
   return;
 }
 if (!OUT) throw Error("--out=<file> is required");
@@ -157,7 +179,8 @@ async function main() {
     const ids = await Live.up(snap, doc);
     await Live.sync(ids, snap, doc, shift);
     await Live.seedSocial(ids, snap, doc, shift);
-    out.live = { key: ids.key, seasonId: ids.seasons.show.id, couchId: ids.couchId, leagues: ids.leagues, users: Object.fromEntries(Object.entries(ids.users).map(([k, v]) => [k, v.username])) };
+    for (const w of WATCHERS) await Live.addWatcher(ids, w.name, w.through ?? EPISODES);
+    out.live = { key: ids.key, seasonId: ids.seasons.show.id, couchId: ids.couchId, leagues: ids.leagues, users: Object.fromEntries(Object.entries(ids.users).map(([k, v]) => [k, v.username])), watchers: WATCHERS.map((x) => x.name.toLowerCase()) };
     console.log(`live: zt-gb-${ids.key} · season ${ids.seasons.show.id} · sign in as ${Object.values(out.live.users).join(" / ")} (password ${Live.PASSWORD})`);
     await Live.close?.();
   }

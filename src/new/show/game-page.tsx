@@ -293,6 +293,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           go: () => (paced ? void revealHere() : nav.push(paths.reveal(seasonId, revealEp))),
         }
       : null;
+  // On the couch, playing none of it (show games slice 3; the games read's watcher view): the league page with Join first.
+  const watching = !g.you && !g.yourRole && !show.readOnly && !!show.couch;
   // The league page's one colour each (people-look.tsx), for it and its sheets; today's page keeps its own.
   const withLook = (n: ReactNode) => (league ? <LookProvider look={look}>{n}</LookProvider> : n);
   return withLook(
@@ -327,6 +329,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             stage={stage}
             stageDone={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)}
             onAway={setAway}
+            watcher={watching}
           />
         </>
       ) : (

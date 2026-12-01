@@ -5,6 +5,8 @@ import { Check, ChevronDown, ChevronRight, Heart } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { boardState, firstName, glanceOf, lineAt, num, ord, railLayout, rec, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
+import { couches, useAfterCouch, type JoinGame } from "../data";
+import { toast } from "../ui/toast";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -94,8 +96,9 @@ export interface BoardGame {
 
 const GRID = "grid grid-cols-[minmax(0,136px)_minmax(0,1fr)_44px_46px] items-center gap-x-2";
 
-/** Tonight's board (game-glance.md): column heads, then a row a game, nine before "N more". `n`: the last episode you've seen. */
-export function GameBoard({ show, games, n, open }: { show: ShowData; games: BoardGame[]; n: number; open: Opener }) {
+/** Tonight's board (game-glance.md): column heads, then a row a game, nine before "N more". `n`: the last episode you've seen.
+ *  `watcher`: the couch's games for someone who plays none (the mock's tonight-watch): who leads in place of you, the night's best. */
+export function GameBoard({ show, games, n, open, watcher = false }: { show: ShowData; games: BoardGame[]; n: number; open: Opener; watcher?: boolean }) {
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const head = useRef<HTMLSpanElement>(null);
@@ -117,11 +120,11 @@ export function GameBoard({ show, games, n, open }: { show: ShowData; games: Boa
       <div className={`${GRID} border-b border-border pb-1.5 text-[11px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground`}>
         <span className="truncate">Game · {epName(show.words, nextEp, "short")}</span>
         <span ref={head}>Everyone</span>
-        <span className="text-right">You</span>
+        <span className="text-right">{watcher ? "Leads" : "You"}</span>
         <span className="text-right">{epName(show.words, n, "short")}</span>
       </div>
       {shown.map((x) => (
-        <BoardRow key={(x.parent ?? x.g).leagueId} show={show} x={x} n={n} railW={railW} open={opened === (x.parent ?? x.g).leagueId} onToggle={() => setOpened((o) => (o === (x.parent ?? x.g).leagueId ? null : (x.parent ?? x.g).leagueId))} openDoor={open} />
+        <BoardRow key={(x.parent ?? x.g).leagueId} show={show} x={x} n={n} railW={railW} watcher={watcher} open={opened === (x.parent ?? x.g).leagueId} onToggle={() => setOpened((o) => (o === (x.parent ?? x.g).leagueId ? null : (x.parent ?? x.g).leagueId))} openDoor={open} />
       ))}
       {rest.length > 0 && (
         <button type="button" data-board-more={rest.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-b border-border py-2 text-left">
@@ -135,10 +138,10 @@ export function GameBoard({ show, games, n, open }: { show: ShowData; games: Boa
   );
 }
 
-function BoardRow({ show, x, n, railW, open, onToggle, openDoor }: { show: ShowData; x: BoardGame; n: number; railW: number; open: boolean; onToggle: () => void; openDoor: Opener }) {
+function BoardRow({ show, x, n, railW, open, onToggle, openDoor, watcher }: { show: ShowData; x: BoardGame; n: number; railW: number; open: boolean; onToggle: () => void; openDoor: Opener; watcher: boolean }) {
   const { g, parent, name } = x;
   const whole = parent ?? g;
-  const gl = glanceOf(g, { next: show.upNext?.number ?? null });
+  const gl = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
   const st = boardState(gl, (k) => epName(show.words, k, "short"));
   const L = gl.last;
   const played = g.plays.episodes.includes(n);
@@ -150,6 +153,12 @@ function BoardRow({ show, x, n, railW, open, onToggle, openDoor }: { show: ShowD
         <b className="type-num block text-[21px] leading-none">{g.coop.lives}</b>
         <small className="mt-[3px] block text-[11.5px] font-extrabold text-muted-foreground">{g.coop.lives === 1 ? "life" : "lives"}</small>
       </>
+    ) : watcher ? (
+      gl.leader && (
+        <span className="inline-flex" aria-label={`${gl.leader.first} leads`}>
+          <PersonTile id={gl.leader.userId ?? gl.leader.playerId} name={gl.leader.name} size={28} bot={gl.leader.bot} />
+        </span>
+      )
     ) : !you ? null : gl.design.value === "record" ? (
       <>
         <b className="type-num block text-[17px] leading-none">{rec(you.record)}</b>
@@ -169,6 +178,16 @@ function BoardRow({ show, x, n, railW, open, onToggle, openDoor }: { show: ShowD
   const tone = L.tone === "up" ? "text-good" : "text-muted-foreground";
   const chg: ReactNode = !played ? (
     <b className="type-num block text-[17px] leading-none text-muted-foreground">–</b>
+  ) : watcher && gl.design.measure !== "hearts" ? (
+    // Watching: the night's best, by name (a game with no points a night has nothing to say here).
+    L.best ? (
+      <>
+        <b className="type-num block whitespace-nowrap text-[17px] leading-none">{L.best.value}</b>
+        <small className="mt-[3px] block truncate text-[11.5px] font-semibold text-muted-foreground">{L.best.name}</small>
+      </>
+    ) : (
+      <b className="type-num block text-[17px] leading-none text-muted-foreground">–</b>
+    )
   ) : gl.design.last === "result" ? (
     <>
       <b className={`type-num block text-[17px] leading-none ${tone}`}>{L.words}</b>
@@ -219,10 +238,12 @@ function BoardRow({ show, x, n, railW, open, onToggle, openDoor }: { show: ShowD
 // ---------- the Games tab's card ----------
 
 /** A game's card on the Games tab (game-glance.md): its name and kind, everyone's face at their value (head to head this episode's
- *  pair; co-op the couch's hearts), the nearest goal, the last episode in a line, and this episode's move as a chip opening its editor. */
-export function GameCard({ show, g, name }: { show: ShowData; g: GameView; name: string }) {
+ *  pair; co-op the couch's hearts), the nearest goal, the last episode in a line, and this episode's move as a chip opening its editor.
+ *  `watcher` (the mock's games-watch): a couch game you don't play, nobody ringed, who leads, the night's best, and `action` (its way
+ *  in: Join from Ep N, Ask, Asked) where your move would be. */
+export function GameCard({ show, g, name, watcher = false, action = null }: { show: ShowData; g: GameView; name: string; watcher?: boolean; action?: ReactNode }) {
   const nav = useNav();
-  const gl = glanceOf(g, { next: show.upNext?.number ?? null });
+  const gl = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(326);
   useLayoutEffect(() => {
@@ -240,6 +261,14 @@ export function GameCard({ show, g, name }: { show: ShowData; g: GameView; name:
   const lastWords: ReactNode =
     L.ep < 1 ? (
       "Nothing counted yet"
+    ) : watcher ? (
+      L.best ? (
+        <>
+          {ep(L.ep)}: <b className="text-foreground">{`${L.best.name} ${L.best.value}`}</b>, the night&apos;s best
+        </>
+      ) : (
+        `Through ${ep(L.ep)}`
+      )
     ) : gl.design.last === "result" ? (
       <>
         {ep(L.ep)}: <b className="text-foreground">{L.words} {L.score}</b>
@@ -262,8 +291,9 @@ export function GameCard({ show, g, name }: { show: ShowData; g: GameView; name:
         {L.best && L.best.name !== "You" ? ` · ${L.best.name} ${L.best.value} best` : ""}
       </>
     );
-  const chip =
-    n.state === "due" ? (
+  const chip = watcher ? (
+    action
+  ) : n.state === "due" ? (
       <button type="button" data-card-move="due" onClick={() => openEditor(show, g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
         {n.title}
         <ChevronRight className="size-4" aria-hidden />
@@ -312,6 +342,46 @@ export function GameCard({ show, g, name }: { show: ShowData; g: GameView; name:
         {chip}
       </div>
     </article>
+  );
+}
+
+/** A couch game's way in on a watcher's card (the mock's "Join from Ep 9"): Join (today's join sheet), Ask, or Asked (a tap takes the
+ *  request back); nothing for a game nobody new can join. `from`: the episode a new player starts from, when there's one to say. */
+export function JoinChip({ couchId, g, from, onJoin }: { couchId: string; g: JoinGame; from: string | null; onJoin: (g: JoinGame) => void }) {
+  const after = useAfterCouch();
+  const [busy, setBusy] = useState(false);
+  const runner = g.runners[0] ?? "whoever runs it";
+  const act = async (fn: () => Promise<unknown>, said: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      await after();
+      toast(said);
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const CHIP = "nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold disabled:opacity-60";
+  if (g.you?.playing || g.ended || g.mode === "locked") return null;
+  if (g.mode === "open" || g.you?.letIn)
+    return (
+      <button type="button" data-card-join={g.leagueId} onClick={() => onJoin(g)} className={CHIP}>
+        {from ? `Join from ${from}` : "Join"}
+      </button>
+    );
+  if (g.you?.asked)
+    return (
+      <button type="button" data-asked disabled={busy} aria-label={`Asked ${runner}. Tap to take the request back`} onClick={() => act(() => couches.withdraw(couchId, g.leagueId), "Request taken back")} className={`${CHIP} text-muted-foreground`}>
+        <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
+        Asked
+      </button>
+    );
+  return (
+    <button type="button" data-ask-button disabled={busy} onClick={() => act(() => couches.ask(couchId, g.leagueId), `Request sent to ${runner}`)} className={CHIP}>
+      Ask to join
+    </button>
   );
 }
 

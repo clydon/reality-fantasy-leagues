@@ -286,7 +286,7 @@ world, game, tab and viewer). Not yet: a production copy walked (before any push
 - The world has no merge or swap, so the turning-point presets weren't seen on a real season yet.
 - BACKLOG 320's fix wasn't walked (no world puts one person on two couches with a game on each).
 
-## Slice 2, built (Lane A, 2026-12-01; waiting on the user's review)
+## Slice 2, built (Lane A, 2026-12-01; reviewed: the user's two picks are applied, under slice 3)
 
 Before it, the season grid's tile repaint (the user's ask after slice 1's review): `SeasonGrid`'s `tiles` look, above.
 
@@ -317,6 +317,35 @@ sheet listed the replacement owed tonight last under "first due" (now soonest fi
 - ~~The Games tab's heading~~ Decided (the user, 2026-12-01): "Your season games" (and "Season games to join"; Tonight's group label
   over the board "Season games"); a sport's stay "longer games". It still folds after seven, as today's list does.
 - Watchers' board and cards ("The couch's games", nobody ringed, Join): slice 3.
+
+## Slice 3, built (Lane A, 2026-12-01; waiting on the user's review)
+
+Story: https://claude.ai/artifact/CZx8o8VmS29cgRS9YsS9pd. With it, slice 2's two picks (the user: "1 lets do what you recommend in the
+spirit to updating the design. 2 season. 3 continue"): a move's own sheet (`openMove`), "Your season games".
+
+| Part | Code |
+|---|---|
+| The watcher's read: `?only=<id>&couch=` falls back to the couch game you don't play, at your mark, with what a seat reads about the game (castaways' weeks, places before, side bets) under the same lock and mark rules | `src/app/api/seasons/[seasonId]/games/route.ts`; `couchOthers(…, { only })` in `season-games.ts`; `OwnPace.watcher` in `game-view.ts` |
+| The page, watching: Join first (the game's own words, `joinLine`; today's join sheet; Ask, Asked), who leads in the header, the rest the players' own, nobody ringed, no gear, no Leave | `GamePageBody`'s `watching` (`game-page.tsx`); `JoinTab` in `league-page.tsx` |
+| Tonight, watching: "The couch's games after Ep N", the board with Leads and the night's best | `CouchGames` in `night.tsx`; `GameBoard`'s `watcher` in `board.tsx` |
+| The Games tab, watching: "The couch's games" as cards for someone playing none; "Season games to join" as cards for someone playing some (a row not counting yet keeps its row, and opens its page now: 319) | `WhatsOn` in `whats-on.tsx`; `GameCard`'s `watcher` and `JoinChip` in `board.tsx`; the colours read the couch's games too (`games.tsx`) |
+| A friend's Nudge (321): on Standings, a quiet chip on the row of anyone whose move is open by the app's own to-do (someone behind has catching up first); one tap sends the app's reminder with your name ("Conor nudged you"); once an episode per friend per game; only they see it; anyone on the couch | `src/lib/server/move-nudge.ts` (`nudgeable`, `nudgeMove`; `reminder_log` kind "nudge", no migration), `src/app/api/leagues/[leagueId]/nudge/route.ts` (GET, POST), `remindMessage`'s `verb`, `dueMoves`' one-game filter; the chip in `Ladder` (`league-page.tsx`) |
+
+**Checked:** the whole suite, 2,773 of 2,773, with two new tests (a watcher's read in `tests/game-view.test.js`; the nudge's words
+in `tests/remind-moves.test.js`); it found slice 1's `glance.ts` comparing a block by a game type's reserved name (fixed:
+`TEAM_MAINS`). tsc and eslint clean in `src/`. The walk: 34 of 34 as Conor, 2 of 2 as Sam, watch-board and watch-games 9 of 9 as
+Casey, nudge 4 of 4 (run only when named; `nudge-reset.js` first). The nudge's refusals on the real route (yourself, twice, a move
+in, someone behind). `walkthrough.js --world=sports`: all 111 verdicts as on the base commit.
+
+**Tools:** `glance-world.js watcher --world=<file> Casey:8` (a watcher added to a `--live` world; `--watchers=` when making one;
+`live-db.cjs addWatcher`), `nudge-reset.js` (a world's nudges taken back, zt- games only), `tonight-shots.js` finds a watcher's
+sections.
+
+**Noticed, left for later (who takes it):**
+- The join sheet's title names the kind ("Join Weekly Lineup"), not the game: today's sheet, shared with the couch page and invites.
+  Lane A, a one-name pass.
+- Joining wasn't walked to the end (it would seat the world's watcher): the sheet opens and closes.
+- When the Nudge shows (whenever a move is open, or only in the last day before the lock): asked in the story.
 
 ## Not in this build
 

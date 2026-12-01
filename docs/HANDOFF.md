@@ -271,7 +271,9 @@ Newest first. The plan or archive section named holds the detail.
    every designed kind, the stats table in every show home, the lineup sheet, two small reads; story
    https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC. **Slice 2 built** after it (with the season grid's tile repaint the user asked
    for): Tonight's board, the Games tab's cards, every move as a sheet from the strip, story
-   https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj; waiting on the user's review before slice 3
+   https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj. **Slice 3 built** (with slice 2's two picks: a move's own sheet, "Your season
+   games"): watchers on Tonight, the Games tab and the page, and a friend's Nudge, story https://claude.ai/artifact/CZx8o8VmS29cgRS9YsS9pd;
+   waiting on the user's review (when the Nudge shows; slice 4 next) before slice 4
    (show-games-build.md, "Slice 2, built").
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.

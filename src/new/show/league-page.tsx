@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
+import { BellRing, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
+import { couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
+import { joinLine, JoinGameSheet } from "../couch/join-game";
+import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -60,13 +62,15 @@ export interface LeagueProps {
   stage: GameView | null;
   stageDone: GameView[];
   onAway: (away: boolean) => void;
+  /** On the couch, playing none of it (slice 3): nobody is you, the first tab is Join. */
+  watcher?: boolean;
 }
 
 const when = (iso: string) => lockTime(Date.parse(iso));
 
 export function LeaguePage(p: LeagueProps) {
   const { show, wg } = p;
-  const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
+  const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
   const tabs = tabsOf(gl, wg);
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
@@ -111,7 +115,7 @@ export function LeaguePage(p: LeagueProps) {
         </div>
       </div>
       <div className="mx-4 mt-3 min-w-0" role="tabpanel">
-        {on === "mine" && <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />}
+        {on === "mine" && (p.watcher ? <JoinTab {...p} gl={gl} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {(on === "scores" || on === "picks" || on === "answers") && <ResultsTab {...p} gl={gl} kind={on} />}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
@@ -246,6 +250,63 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
       <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-[15px] font-extrabold text-chyron-foreground disabled:opacity-60">
         {reveal.busy ? "Revealing…" : reveal.label}
       </button>
+    </div>
+  );
+}
+
+// ---------- a watcher's first tab: Join ----------
+
+/** A watcher's first tab (the mock's league-<game>-watch; game-glance.md, "Watchers"): join from where you've watched, said in the
+ *  game's own words (join-game.tsx joinLine), today's join sheet behind Join; ask to, or take the request back; a game nobody new can
+ *  join says why. Everything else on the page is the players' own, nobody ringed. */
+function JoinTab({ show, g, gl }: LeagueProps & { gl: GlanceM }) {
+  const couchId = show.couch?.id ?? null;
+  const q = useCouchGames(couchId, !!couchId);
+  const jg = (q.data?.games ?? []).find((x) => x.leagueId === g.leagueId) ?? null;
+  const [joining, setJoining] = useState<JoinGame | null>(null);
+  const [busy, setBusy] = useState(false);
+  const after = useAfterCouch();
+  const ep = (n: number) => epName(show.words, n, "short");
+  const runner = jg?.runners[0] ?? "whoever runs it";
+  const canJoin = !!jg && (jg.mode === "open" || !!jg.you?.letIn);
+  const title = !jg ? gl.now.title : jg.mode === "locked" ? "You're watching" : jg.ownPace ? "Join from where you've watched" : jg.underway ? `Join from ${ep(jg.latest + 1)}` : "Join before it starts";
+  const act = async (fn: () => Promise<unknown>, said: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      await after();
+      toast(said);
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const BTN = "nd-press mt-3 flex h-[50px] w-full items-center justify-center gap-1.5 rounded-[10px] text-[16px] font-extrabold disabled:opacity-60";
+  return (
+    <div data-join-tab>
+      <Panel data="join">
+        <b className="block text-[17px]">{title}</b>
+        <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{jg ? joinLine(jg) : gl.now.sub}</small>
+        {jg && couchId && canJoin && (
+          <button type="button" data-join-button onClick={() => setJoining(jg)} className={`${BTN} bg-chyron text-chyron-foreground`}>
+            Join
+          </button>
+        )}
+        {jg && couchId && !canJoin && jg.mode === "ask" && (
+          jg.you?.asked ? (
+            <button type="button" data-asked disabled={busy} onClick={() => act(() => couches.withdraw(couchId, jg.leagueId), "Request taken back")} className={`${BTN} bg-secondary text-muted-foreground`}>
+              <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
+              Asked {runner} · take it back
+            </button>
+          ) : (
+            <button type="button" data-ask-button disabled={busy} onClick={() => act(() => couches.ask(couchId, jg.leagueId), `Request sent to ${runner}`)} className={`${BTN} bg-secondary`}>
+              Ask {runner} to let you in
+            </button>
+          )
+        )}
+      </Panel>
+      {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
     </div>
   );
 }
@@ -981,6 +1042,30 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const v = gl.design.value;
   const bars = !(v === "record" || v === "weeks" || v === "streak");
   const maxWon = Math.max(0, ...gl.field.map((x) => x.value));
+  // A friend's Nudge (BACKLOG 321; move-nudge.ts): on the row of someone whose move isn't in, by the app's own to-do (someone behind
+  // on results has catching up to do first), for anyone on the couch, playing or watching; the app's reminder with your name, once
+  // an episode, only they see it.
+  const asks = !!show.couch && !show.readOnly && !wg.over;
+  const can = useNudgeable(wg.leagueId, asks).data?.players ?? [];
+  const [nudged, setNudged] = useState<Set<string>>(() => new Set());
+  const nudgeable = (x: GPerson) => asks && !x.you && !x.bot && !x.out && can.some((c) => c.playerId === x.playerId);
+  const sendNudge = async (x: GPerson) => {
+    setNudged((s) => new Set(s).add(x.playerId));
+    try {
+      await nudges.send(wg.leagueId, x.playerId);
+      toast(`Nudged ${x.first} · only ${x.first} sees it`);
+    } catch (e) {
+      const err = e as Error & { status?: number };
+      // Their move came in, or you nudged them already: the chip stays done. Anything else, it's yours to try again.
+      if (err.status !== 409)
+        setNudged((s) => {
+          const t = new Set(s);
+          t.delete(x.playerId);
+          return t;
+        });
+      toast.quiet(err.message);
+    }
+  };
   const sub = (x: GPerson): ReactNode => {
     if (v === "streak" || gl.design.goal === "alive") {
       return (
@@ -1014,13 +1099,31 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const rung = (x: GPerson) => {
     const w = bars ? Math.max(0, (x.value / top) * 100) : null;
     const lw = x.week != null && x.week > 0 && w != null ? Math.min(w, (x.week / top) * 100) : 0;
+    const done = nudged.has(x.playerId) || !!can.find((c) => c.playerId === x.playerId)?.nudged;
+    const forEp = can.find((c) => c.playerId === x.playerId)?.episode ?? 0;
+    const chip = nudgeable(x) ? (
+      <button
+        type="button"
+        data-nudge={x.first}
+        disabled={done}
+        onClick={() => void sendNudge(x)}
+        aria-label={done ? `Nudged ${x.first}` : `Nudge ${x.first}: their ${epName(show.words, forEp, "short")} move isn't in`}
+        className="nd-press relative z-[2] inline-flex h-8 flex-none items-center gap-1 rounded-full px-2.5 text-[13px] font-bold text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[''] disabled:shadow-none"
+      >
+        {done ? <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden /> : <BellRing className="size-3.5" aria-hidden />}
+        {done ? "Nudged" : "Nudge"}
+      </button>
+    ) : null;
     const inner = (
       <>
         <span className={`type-num text-center text-[22px] ${x.you ? "text-chyron-line" : "text-muted-foreground"}`}>{x.out ? "–" : x.place}</span>
         <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out} bot={x.bot} />
-        <span className="min-w-0">
-          <b className="block truncate text-[16px]">{x.you ? "You" : x.first}</b>
-          <small className="block whitespace-nowrap text-[12.5px] text-muted-foreground">{sub(x)}</small>
+        <span className="flex min-w-0 items-center justify-between gap-2">
+          <span className="min-w-0">
+            <b className="block truncate text-[16px]">{x.you ? "You" : x.first}</b>
+            <small className="block whitespace-nowrap text-[12.5px] text-muted-foreground">{sub(x)}</small>
+          </span>
+          {chip}
         </span>
         <span className="text-right">
           <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
@@ -1037,6 +1140,12 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     return x.you ? (
       <div key={x.playerId} data-rung="you" className={cls}>
         {inner}
+      </div>
+    ) : chip ? (
+      // The Nudge can't sit inside the row's button: the row opens you and them from a button stretched under the chip.
+      <div key={x.playerId} data-rung={x.first} className={cls}>
+        {inner}
+        <button type="button" aria-label={`You and ${x.first}`} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="absolute inset-0 z-[1]" />
       </div>
     ) : (
       <button key={x.playerId} type="button" data-rung={x.first} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className={`nd-press ${cls}`}>

@@ -6,8 +6,10 @@
 // Each expectation was written before its step was played. It reads the world's ids from the world file, so it names that world's
 // people and numbers (Conor 6th of 6 in Weekly Start/Bench, 2 pts behind Alex; Linnea and Rob the two he can still pick in Last One
 // Standing). Read only: nothing is saved (a pick is chosen, never saved). Labels drawn in capitals read in capitals (innerText applies
-// text-transform), so those checks ignore case. The mock's league-watch path (a watcher's page) is slice 3's: a couch member who plays
-// nothing can't open a game page yet. Someone behind (Sam) is its own scenario, signed in as Sam: --only=behind --user=<sam's sign-in>.
+// text-transform), so those checks ignore case. Someone behind (Sam) is its own scenario, signed in as Sam: --only=behind
+// --user=<sam's sign-in>. A watcher (slice 3: a couch member who plays nothing, added by `glance-world.js watcher --world=<file> Casey:8`)
+// is watch-board and watch-games, signed in as Casey. The nudge (slice 3, BACKLOG 321) writes: it sends Jordan a real nudge on the zt
+// world, so it's only run when named (--only=nudge, as Conor), after `node scripts/dev-test/nudge-reset.js --world=<file>`.
 const fs = require("fs");
 const path = require("path");
 
@@ -280,6 +282,117 @@ module.exports = (ctx) => {
           wait: 700,
           check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /The night/i.test(await p.locator('[data-board-open="open"]').innerText()) && /Your miss/i.test(await p.locator('[data-board-open="open"]').innerText()),
         },
+      ],
+    },
+    {
+      id: "nudge",
+      path: `${page("pool")}?tab=standings`,
+      title: "A friend who hasn't picked: one tap",
+      why: "Conor, the day before Ep 9 locks: Jordan and Alex haven't picked. Sam is behind (catching up comes first for him).",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the standings",
+          expect: "A Nudge on Jordan's and Alex's rows; none on Sam's (behind), Morgan's, or mine",
+          do: async () => {},
+          wait: 1500,
+          check: async (p) =>
+            (await p.locator('[data-nudge="Jordan"]').count()) === 1 && (await p.locator('[data-nudge="Alex"]').count()) === 1 && (await p.locator('[data-nudge="Sam"]').count()) === 0 && (await p.locator('[data-rung="you"] [data-nudge]').count()) === 0,
+        },
+        {
+          you: "Tap Nudge on Jordan's row",
+          expect: "It says Nudged and can't be tapped again; a note says only Jordan sees it",
+          do: (p) => p.locator('[data-nudge="Jordan"]').click(),
+          wait: 1200,
+          check: async (p) => /Nudged/.test(await p.locator('[data-nudge="Jordan"]').innerText()) && (await p.locator('[data-nudge="Jordan"]').isDisabled()) && /only Jordan sees it/.test(await says(p)),
+        },
+        {
+          you: "Tap Jordan's name (not the chip)",
+          expect: "You and Jordan opens, as any row does",
+          do: (p) => p.locator('[data-rung="Jordan"] b', { hasText: "Jordan" }).first().click({ force: true }),
+          wait: 900,
+          check: async (p) => (await sheets(p)) === 1 && /Jordan/.test(await sheetSays(p)),
+        },
+        { you: "Phone Back", expect: "The standings, Jordan still Nudged", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && /Nudged/.test(await p.locator('[data-nudge="Jordan"]').innerText()) },
+      ],
+    },
+    {
+      id: "watch-board",
+      path: `/show/${S}`,
+      title: "Watching: the couch's games on Tonight",
+      why: "Casey is on the couch and plays nothing (sign in as Casey): who's winning, and a way to look closer.",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the couch's games",
+          expect: "The couch's games after Ep 8, stamped Final: Leads in place of You, Riley leads Weekly Start/Bench, Jordan +2 the night's best",
+          do: (p) => p.locator("[data-game-board]").scrollIntoViewIfNeeded(),
+          wait: 800,
+          check: async (p) => {
+            const t = await p.locator("[data-couch-games]").innerText();
+            return /The couch.s games after Ep 8/i.test(t) && /Leads/i.test(t) && /Riley leads/.test(t) && (await p.locator('[data-dot="you"]').count()) === 0;
+          },
+        },
+        {
+          you: "Tap Weekly Start/Bench",
+          expect: "It opens in place: the night (Jordan and Sam +2), everyone's lineup, and the way into the game",
+          do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
+          wait: 900,
+          check: async (p) => /Jordan and Sam \+2/.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
+        },
+        {
+          you: "Tap Open Weekly Start/Bench",
+          expect: "Its page as the players see it, Join first: Riley leads by 1 pt, nobody ringed",
+          do: (p) => p.locator("[data-board-open-game]").click(),
+          wait: 3500,
+          check: async (p) => /Riley leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()) && (await p.locator("[data-game-manage]").count()) === 0,
+        },
+        { you: "Phone Back", expect: "Tonight's board again", do: back, wait: 1200, check: async (p) => (await p.locator("[data-couch-games]").count()) === 1 },
+      ],
+    },
+    {
+      id: "watch-games",
+      path: `/show/${S}/games`,
+      title: "Watching: look, then maybe join",
+      why: "Casey plays nothing yet: the Games tab is the couch's games, each a card with a way in.",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the couch's games",
+          expect: "The couch's games, each a card: Riley leads by 1 pt, Ep 8's best, Join from Ep 9",
+          do: (p) => p.locator("[data-games-couch]").scrollIntoViewIfNeeded(),
+          wait: 800,
+          check: async (p) => {
+            const t = await p.locator(`[data-game-card="${w.live.leagues.lineup}"]`).innerText();
+            return /Riley leads/.test(t) && /the night.s best/.test(t) && /Join from Ep 9/.test(t);
+          },
+        },
+        {
+          you: "Tap the Weekly Start/Bench card",
+          expect: "Its page, Join first: join from where you've watched, in the game's own words",
+          do: (p) => p.locator(`[data-card-open="${w.live.leagues.lineup}"]`).click(),
+          wait: 3500,
+          check: async (p) => /Join from where you.ve watched/.test(await says(p)) && (await p.locator("[data-join-tab] [data-join-button]").count()) === 1,
+        },
+        {
+          you: "Tap Standings",
+          expect: "Everyone ranked as the players see it; nobody is me",
+          do: (p) => tab(p, "standings"),
+          wait: 900,
+          check: async (p) => (await p.locator("[data-rung]").count()) >= 6 && (await p.locator('[data-rung="you"]').count()) === 0,
+        },
+        {
+          you: "Tap Join, then Join",
+          expect: "Today's join sheet opens (where I'd start, my team); nothing's joined until I finish it",
+          do: async (p) => {
+            await tab(p, "mine");
+            await p.waitForTimeout(400);
+            await p.locator("[data-join-tab] [data-join-button]").click();
+          },
+          wait: 1500,
+          check: async (p) => (await sheets(p)) === 1 && /Join/i.test(await sheetSays(p)),
+        },
+        { you: "Phone Back", expect: "The page, still watching: Join first", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator("[data-join-tab]").count()) === 1 },
       ],
     },
     {

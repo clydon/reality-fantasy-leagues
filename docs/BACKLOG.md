@@ -1209,14 +1209,16 @@ Kept here so their numbers still lead somewhere.
   a list. Still to design (Lane B): the coverage states in [game-page-coverage.md](design-round/game-page-coverage.md).
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's design: watchers see
-  everything players see, nothing past their mark, and join from where they are (own pace); built with 318.
+  everything players see, nothing past their mark, and join from where they are (own pace); built with 318. Built in Lane A's slice 3
+  (`show-games-build`, "Slice 3, built"): the watcher's read, cards, board and page, Join first.
 - **320.** A game on another of your couches is refused by its own link: the game page says "This game isn't one of yours here" while
   another couch is picked (found walking the Challenge replays, whose games sit on three couches). A reminder or push that links to it
   lands there. Fix: open it on its couch (switch, said once). A fix that leaves the page as it is (ready; a short session).
   Built in Lane A's slice 1 (`show-games-build`, `GamePageScreen`), not yet walked: no world puts one person on two couches.
 - **321.** Nobody's told when a friend keeps missing: one player of the couch's survival pool has made no pick since Episode 4. Her own
   page shows it; the couch's doesn't. Decided (the user, 2026-12-01): a one-tap Nudge on their row when they have something due,
-  sending the app's own reminder with your name, at most once an episode, seen only by them; built with 318.
+  sending the app's own reminder with your name, at most once an episode, seen only by them; built with 318. Built in Lane A's slice 3
+  (`move-nudge.ts`, the Standings' chip); when it shows is asked in its story.
 - **322.** The night's awards in the couch's chat (318's round 3, [game-compare.md](design-round/game-compare.md); the user, 2026-12-01:
   backlog): once an episode's results are final, a card a game posts to the couch's chat with the awards its page shows (the night's
   best, the call only one made, a miss; a pool's ended streaks; who called it), as Sleeper's weekly awards and Yahoo's recap do.

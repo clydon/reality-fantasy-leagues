@@ -156,6 +156,8 @@ export interface GameHere {
   userOf: UserOf;
   /** Open read-only from the desk (read-only.ts): the couch's game with no seat of yours in it; `playerId` is "". */
   readOnly?: true;
+  /** A couch member who plays none of it, opening its page (show games slice 3): read-only, and everything a player reads about it. */
+  watcher?: true;
   /** Every seat's mark, by player (seatsIn): a game at your own pace says where the others are. */
   marks?: Map<string, number | null>;
   /** Step A11 part 2b: a game of questions that races or knocks players out, its answers, read once for its walk (answer-points.ts
@@ -462,9 +464,10 @@ export async function seasonArchive(
  * on: not archived, not over by your mark. Asked for by the sheet alone (`?others=1`), so Tonight, the Games tab and every move
  * stay about your own games.
  */
-export async function couchOthers(user: SessionUser, seasonId: string, couchId: string): Promise<{ games: GameView[] }> {
+export async function couchOthers(user: SessionUser, seasonId: string, couchId: string, opts: { only?: string } = {}): Promise<{ games: GameView[] }> {
   const [list, seen] = await Promise.all([games(user.id, { couchIds: [couchId], seasonId }), seenThrough(user.id, seasonId)]);
-  const theirs = list.filter((g) => !g.yourRole && !g.archived && !g.solo && !g.liveCall);
+  // `only`: one couch game's page, for a member who plays none of it (show games slice 3, BACKLOG 319): a watcher's read, kept once over.
+  const theirs = list.filter((g) => !g.yourRole && !g.archived && !g.solo && !g.liveCall && (!opts.only || g.leagueId === opts.only));
   if (!theirs.length) return { games: [] };
   const ids = theirs.map((g) => g.leagueId);
   const [{ users }, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);
@@ -476,9 +479,9 @@ export async function couchOthers(user: SessionUser, seasonId: string, couchId: 
     try {
       const ready = await readyLeague(g.leagueId, state, { live: seen === EVERYTHING });
       const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
-      const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark: seen === EVERYTHING ? null : seen, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(answers ? { answers } : {}) };
+      const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark: seen === EVERYTHING ? null : seen, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(opts.only ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
       const view = await viewWithCalls(user, seasonId, h, memo);
-      if (!view.over) out.push(view);
+      if (opts.only || !view.over) out.push(view);
     } catch (e) {
       console.error(`[season-games] couch game ${g.leagueId}:`, e);
     }
@@ -517,7 +520,7 @@ export async function viewWithCalls(user: SessionUser, seasonId: string, h: Game
   const marks = await paceMarks(h.game.leagueId, h.state, undefined, memo).catch(() => new Map<string, number>());
   // How it plays says when a moment the show adds counts (BACKLOG 243): the game's choice, else the show's default.
   const ref = h.state.settings.rulebook && !h.state.settings.newMoments ? { ...h.ref, newMoments: await showNewMoments(seasonId) } : h.ref;
-  const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks });
+  const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks, watcher: !!h.watcher });
   // A game at your own pace: where the others are, for its plate and its reveal button, and the season's last episode
   // (docs/PLAN-own-pace-games.md).
   if (!h.readOnly && StateLogic.GhostLogic.ownPace(h.state)) {

@@ -494,9 +494,12 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 
 /** The page's pill tabs, generated from the game, yours first (game-page-league.md): a state renames a tab (watching: Join); it never
  *  adds one. */
+/** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
+const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
+
 export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup">): TabM[] {
   const k = gl.design.compare;
-  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? "My answers" : k === "called" ? "My answer" : g.lineup || gl.main === "team" || gl.main === "race" || gl.main === "worth" || gl.main === "stages" ? "My team" : "My picks";
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? "My answers" : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
   if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });
   else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });

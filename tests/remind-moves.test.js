@@ -45,6 +45,10 @@ test("one push per person: the news first (when the episode's moves lock), the s
 
   // The hourly job's own: no sender.
   assert.equal(remindMessage([pick], SEASON, next, null, NOW).body, "Survivor 51 · Make your pick");
+
+  // A friend's Nudge (BACKLOG 321, move-nudge.ts): the same reminder, saying who nudged.
+  assert.equal(remindMessage([pick], SEASON, next, "Riley", NOW, "nudged you").body, "Survivor 51 · Riley nudged you · Make your pick");
+  assert.equal(remindMessage([pick], SEASON, next, "Riley", NOW, "nudged you").title, "Ep 6 locks in about 3 hours");
 });
 
 test("at your own pace: before it airs, when it airs (it locks as you watch); once aired, set it first", () => {

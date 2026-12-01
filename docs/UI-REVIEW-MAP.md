@@ -19,12 +19,12 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 
 | Screen | What of a game it shows | Code |
 | --- | --- | --- |
-| Game page (a show's: the league page) | A fantasy league page, yours first: the header and your line, the pill tabs by kind (`tabsOf`), your entry for the next episode, everyone's results, Standings (the ladder, the season grid), Castaways (the stats table), Rules | `src/new/show/league-page.tsx`, `src/lib/game/glance.ts` (`GLANCE`, `glanceOf`, `tabsOf`), `league-sheets.tsx`, `src/new/stats/stat-table.tsx` |
+| Game page (a show's: the league page) | A fantasy league page, yours first: the header and your line, the pill tabs by kind (`tabsOf`), your entry for the next episode, everyone's results, Standings (the ladder with a friend's Nudge, the season grid), Castaways (the stats table), Rules; a watcher's (on the couch, playing none of it): Join first, nobody ringed | `src/new/show/league-page.tsx` (JoinTab, Ladder's nudge), `src/lib/game/glance.ts` (`GLANCE`, `glanceOf`, `tabsOf`), `league-sheets.tsx`, `src/new/stats/stat-table.tsx`; the watcher's read `season-games.ts` (couchOthers' `only`), the nudge `src/lib/server/move-nudge.ts` |
 | Game page (a sport's, a one-episode show game) | Today's page, whole | `src/new/show/game-page.tsx`, `game-page-parts.tsx`, `src/lib/game/game-page/` |
-| Tonight's board | The last episode, a row a longer game (its state, everyone on its rail, your place and move, the change), opening in place to the night; one-episode games above it | `src/new/show/board.tsx` (GameBoard), `night.tsx` (YourNight), `src/lib/game/glance.ts` |
+| Tonight's board | The last episode, a row a longer game (its state, everyone on its rail, your place and move, the change), opening in place to the night; one-episode games above it; a watcher's, the couch's games (who leads, the night's best) | `src/new/show/board.tsx` (GameBoard, `watcher`), `night.tsx` (YourNight, CouchGames), `src/lib/game/glance.ts` |
 | Tonight's next episode | One-episode games to play or join | `src/new/show/whats-on.tsx` (NightRow), `night.tsx` (JoinRows) |
 | The strip and Your moves | What's yours to set and by when; the strip opens one sheet of every move, each opening its editor | `src/new/show/strip.tsx`, `moves-list.tsx`, `your-move.ts`, `moves.ts`, `dock.tsx` |
-| Games tab | The way into games: the next episode's one-episode games (yours, to join, Start one), a card per counting longer game (`GameCard`: everyone at their value, the nearest goal, the last episode, the move's chip), today's row for a draft, a game not started, an archived one and a public pool (`LongRow`, from `NIGHT_ROWS`), your record | `src/new/show/board.tsx` (GameCard), `games.tsx` (LongRow), `whats-on.tsx` (WhatsOn, QuickRow, LaunchRow) |
+| Games tab | The way into games: the next episode's one-episode games (yours, to join, Start one), a card per counting longer game (`GameCard`: everyone at their value, the nearest goal, the last episode, the move's chip), today's row for a draft, a game not started, an archived one and a public pool (`LongRow`, from `NIGHT_ROWS`), your record; the couch's games you don't play as watcher cards (who leads, the night's best, `JoinChip`: Join from Ep N, Ask, Asked), all of them for someone playing none ("The couch's games") | `src/new/show/board.tsx` (GameCard, JoinChip), `games.tsx` (LongRow), `whats-on.tsx` (WhatsOn, QuickRow, LaunchRow) |
 | Drill sheets | A person, an episode (everyone's night), a matchup, a compare, a castaway | `src/new/show/game-sheets.tsx`, `game-week.tsx`, `cast-sheet.tsx` |
 | The reveal | An episode's beats across every game | `src/new/show/reveal.tsx`, `src/lib/game/episode-view.ts` (revealIn) |
 | Episodes | An episode's page and each game's line for it | `src/new/show/episodes.tsx` |
@@ -53,7 +53,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 `src/lib/game/glance.ts` (`GLANCE`, docs/design-round/game-glance.md and game-compare.md) says, per main block, how a game answers
 where am I, against whom, what just happened, what's on now and do it, and how everyone's choices compare; the spec's places add marks
 (a cut line, a finish, a playoff line, a pool's lives). The league page (show-games-build.md, slice 1) draws it now; Tonight's board
-and the Games tab's cards draw it from slice 2. `tests/glance.test.js` runs glance-world.js's 14 games through it for the viewer, a
+and the Games tab's cards draw it from slice 2, a watcher's (`glanceOf(g, { watcher })`: nobody is you, who leads) from slice 3. `tests/glance.test.js` runs glance-world.js's 14 games through it for the viewer, a
 friend, someone behind and a watcher, and checks the board's and cards' rail (equal values stacked, no overlap, inside its width).
 
 ## Tonight's row, by main block

@@ -815,6 +815,21 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return out as T;
 }
 
+/** A friend's Nudge (BACKLOG 321, move-nudge.ts): the app's reminder of their open move in a game, with your name, once an episode. */
+export const nudges = {
+  send: (leagueId: string, playerId: string) => post<{ episode: number; name: string }>(`/api/leagues/${leagueId}/nudge`, { playerId }),
+};
+
+/** Who on a game you could nudge now, and whom you have this episode (GET .../nudge): the Standings' chips. */
+export function useNudgeable(leagueId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "nudgeable", leagueId],
+    queryFn: () => get<{ players: { playerId: string; episode: number; nudged: boolean }[] }>(`/api/leagues/${leagueId}/nudge`),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
 /** Backstage for this couch's season (GET .../backstage): the open episodes, what needs you, where results stand. `show`: Show me. */
 export function useBackstage(seasonId: string, couchId: string | null, episode: number | null, opts: { show?: boolean; enabled?: boolean } = {}) {
   const query: Record<string, string> = { couch: couchId ?? "" };

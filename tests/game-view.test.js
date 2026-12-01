@@ -131,3 +131,22 @@ test("each game's rules come from its own settings", () => {
   off.settings.bonusEnabled = false;
   assert.ok(!gameRules(off).some((r) => /^Predictions/.test(r)), "no predictions line when they're off");
 });
+
+test("a watcher (on the couch, no seat) reads what players read about the game, at their own mark, and no one's move", () => {
+  const state = league("active-roster");
+  const w = gameView(ref("active-roster"), state, null, CURSOR, userOf, undefined, { marks: new Map(), watcher: true });
+  assert.equal(w.through, CURSOR);
+  assert.ok(w.table.length === 3 && w.table.every((r) => !r.you), "nobody is the watcher");
+  assert.equal(w.lineup, null);
+  assert.deepEqual(w.predictions, []);
+  assert.ok(w.castWeeks && w.castWeeks.episodes.length > 0, "each castaway's weeks, as a seat reads them");
+  assert.ok(w.was, "the places before the latest episode");
+  // The desk's read-only look (no seat, not a watcher) stays as it was.
+  const desk = gameView(ref("active-roster"), state, null, CURSOR, userOf);
+  assert.equal(desk.castWeeks, null);
+  assert.equal(desk.was, null);
+  // Behind: nothing past their mark, in the weeks either.
+  const behind = gameView(ref("active-roster"), state, null, 3, userOf, undefined, { marks: new Map(), watcher: true });
+  assert.equal(behind.through, 3);
+  assert.ok(behind.castWeeks.episodes.every((n) => n <= 3), `weeks past the mark: ${behind.castWeeks.episodes}`);
+});

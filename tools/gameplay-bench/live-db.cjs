@@ -428,6 +428,20 @@ async function down(key, dbUrl) {
   if (await hasSports(db)) await db.query(`DELETE FROM sports_events WHERE provider = $1 AND event_id LIKE $2`, [PROVIDER, like]);
   if (users.length) await db.query(`DELETE FROM "user" WHERE id = ANY($1::text[])`, [users]);
 }
+/** A couch member who plays none of the case's games (a watcher: show games slice 3, BACKLOG 319): their sign-in (the bench's
+ *  password), their place on the case's couch, and their mark on each of its seasons (show_follows.seen_through), so the couch's games
+ *  read at it. Named as the case's people are, so down(key) removes them with the rest. Returns { id, username }. */
+async function addWatcher(ids, name, through, dbUrl) {
+  const db = await checked(ids.db || dbUrl || undefined);
+  const { hashPassword } = await import('better-auth/crypto');
+  const id = crypto.randomUUID().replace(/-/g, ''), username = usernameOf(ids.key, Object.keys(ids.users).length + 1, name);
+  await db.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $2, now(), now())`, [id, name, username + '@example.invalid', username]);
+  await db.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), id, await hashPassword(PASSWORD)]);
+  await db.query(`INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')`, [ids.couchId, id]);
+  for (const s of Object.values(ids.seasons)) await db.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = EXCLUDED.seen_through`, [id, s.id, through]);
+  ids.users[name.toLowerCase()] = { id, username };
+  return { id, username };
+}
 /** Remove every bench case's rows (after a crash or an Atlas restart). */
 async function downAll(dbUrl) {
   const db = await checked(dbUrl || undefined);
@@ -452,7 +466,7 @@ async function downStale(olderThanMs, keep = new Set(), dbUrl) {
   return gone;
 }
 const close = async () => { const all = [...pools.values()]; pools.clear(); await Promise.all(all.map(p => p.end())); };
-module.exports = { up, sync, seedSocial, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
+module.exports = { up, sync, seedSocial, addWatcher, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
 
 if (require.main === module) {
   // down-all: this checkout's database and every worktree's (cases may have rendered in a worktree's app).

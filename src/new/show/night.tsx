@@ -848,9 +848,27 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const others = useCouchOthers(seasonId, on ? couchId : null);
   const joins = useCouchGames(couchId, on);
   const [opened, setOpened] = useState<string | null>(null);
+  const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   if (!on || !n) return null;
   const games = (others.data?.games ?? []).filter((g) => !g.stageOf && !oneGame(g));
   if (!games.length) return null;
+  // A show's: Tonight's board as the couch's (show games slice 3; the mock's tonight-watch): who leads in place of you, the night's
+  // best, each row opening in place to the night and the way into the game. A sport's keeps today's rows.
+  if (show.header?.show.kind !== "sport") {
+    const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
+    const behind = n < show.latestAired;
+    return (
+      <section data-couch-games={n} className="mt-[22px] px-4">
+        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          The couch&rsquo;s games after {epName(show.words, n, "short")}
+          <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
+        </p>
+        <LookProvider look={look}>
+          <GameBoard show={show} games={games.map((g) => ({ g, parent: null, name: g.name }))} n={n} open={open} watcher />
+        </LookProvider>
+      </section>
+    );
+  }
   const joinable = new Set((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing && (j.mode === "open" || (j.mode === "ask" && !!j.you?.letIn))).map((j) => j.leagueId));
   return (
     <section data-couch-games={n} className="mt-[22px] px-4">

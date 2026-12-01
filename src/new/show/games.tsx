@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { airTime } from "../clock";
-import { backstage, gamesApi, useAfterReveal, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
+import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
@@ -171,8 +171,10 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // games (docs/design-round/games-launcher-spec.md). Solo, or a show nobody's set up, keeps Play it.
   const launcher = playing || (!!show.couch && !show.solo && show.ready);
   const twins = (g: GameView) => (show.play ?? []).filter((x) => x.gameType === g.gameType && !oneGame(x)).length > 1;
-  // The cards' people, one colour each across the couch (people-look.tsx).
-  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
+  const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
+  const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
+  const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   return (
     <LookProvider look={look}>
       {launcher ? (
