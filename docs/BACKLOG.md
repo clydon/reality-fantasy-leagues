@@ -1186,6 +1186,23 @@ Kept here so their numbers still lead somewhere.
   filled, what happened ticked; a locked drive call's four on one line at 390. live-view.tsx YourGames, call-card.tsx;
   `scripts/dev-test/check-strip-calls.js` (14). Noticed: a call you're not in reads as open until a tap tries it
   (its question isn't yours to read until you're in), then says it's closed and moves behind your games.
+- **318.** The show games, redesigned (2026-12-01, a human walkthrough design session on production's Survivor 51, The Challenge 41
+  and The Traitors 4; the journey [show-games-journey.md](design-round/show-games-journey.md), the mock `.impeccable/mocks/show-games`,
+  local only, three directions): designed, waiting on the user's pick. The walk's findings it closes, worst first: point values for
+  moments nowhere a player can reach; the Games tab's rows say only "3rd of 3"; a game has two names (its own and its kind's); the
+  waiver schedule three taps down, its window labelled "EP 10" for Ep 11; How the show works at the bottom of the Games tab; the season
+  grid in seat order; a friend never beside you; "Change your lineup" in a pick game; "3 left" reads as players; a finished game is
+  "1 Finished game · No firsts yet". The build's small adds: the game's own points table in the games read, one name a game, the
+  season's waiver windows as a list.
+- **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
+  though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
+  then the game as players see it, Join from the next episode).
+- **320.** A game on another of your couches is refused by its own link: the game page says "This game isn't one of yours here" while
+  another couch is picked (found walking the Challenge replays, whose games sit on three couches). A reminder or push that links to it
+  lands there. Fix: open it on its couch (switch, said once). A fix that leaves the page as it is (ready; a short session).
+- **321.** Nobody's told when a friend keeps missing: one player of the couch's survival pool has made no pick since Episode 4. Her own
+  page shows it; the couch's doesn't. A question for the user (318's journey, open question 3): a one-tap nudge from their row, or
+  leave it to the app's reminders.
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 

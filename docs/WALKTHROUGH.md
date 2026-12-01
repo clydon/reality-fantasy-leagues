@@ -87,6 +87,27 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 17 (2026-12-01, a human walkthrough design session: the show games, before their redesign)
+
+`walk-app.js` (new: walks the real app on any local database, a restored copy of production with a seat lent to a throwaway account,
+or a test world) with `walks/show-games-today.js` and `walks/show-games-doors.js`, on three worlds: production's Survivor 51 after
+Episode 10 (the couch's three real games; restored as `restore_walk`, its own dev server, Conor's and a friend's seats lent), and The
+Challenge 41 and The Traitors (US) 4 replayed mid-season (`playtest.js run --keep` on the playtest database, the stand-ins), plus two
+watchers (`walk-watchers.js`). What went wrong: **point values are nowhere a player can reach** in a game scored by moments (its rules
+list categories, two twice); the Games tab's rows say only "3rd of 3"; a couch member who plays nothing **can't open the couch's games**
+from the Games tab (Join or Ask; Tonight already says who leads); **a game on another of your couches is refused by its own link**
+("isn't one of yours here"); a game has two names (its own, and its kind's); the waiver schedule is three taps down and the window is
+labelled "EP 10" when it's for Ep 11; How Survivor works sits at the bottom of the Games tab; the 8-player season grid is in seat order;
+a friend's sheet is never beside yours; "Change your lineup" in a pick game; "3 left" reads as players; a finished game is "1 Finished
+game · No firsts yet". What held up: the game page's gap line ("4.5 behind riley"), the season grid's data, the friend behind gets
+"Pick a survivor for Episode 10 · Before you start watching" in one tap, Tonight's The couch's games for a watcher. Then the journey's
+paths on the redesign's mock (`walk-mock.js --walk=scripts/dev-test/walks/show-games.js`, 23 steps): one surprise (the scoring ticket
+led with "+3 Tribe won immunity" after the merge), fixed; the confirming walk all as expected. Findings: BACKLOG 318 to 321; the journey:
+docs/design-round/show-games-journey.md.
+
+Noticed, not filed: the hub's couch feed names the lent seat's throwaway account (the walk's lending, not the app); the replays' clock
+airs episodes at odd hours (Mon 12:19 PM).
+
 ## Round 16 (2026-11-30, a human walkthrough design session: Start a game, before its redesign)
 
 `walkthrough.js --world=more --only=start-fantasy,start-pool-fast,start-tonight` on today's Start a game, then the journey's paths
