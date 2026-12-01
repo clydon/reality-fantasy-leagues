@@ -17,9 +17,16 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master, sports-polish, deployed 2026-11-29)
+## Live (production = origin/master at 792320dd, pushed 2026-11-30)
 
 Newest first. The plan or archive section named holds the detail.
+- **Make a game steps 1-5, Watch along late or after, a sports game's place, picking by the numbers** (2026-11-30, pushed in
+  steps through 792320dd; migrations 0464 `sports_plays`, 0465 watch-along places and 0466 `sports_call`). [PLAN-make-a-game.md](PLAN-make-a-game.md)
+  steps 1-5 (part of a game in the engine, what a part game counts, kinds of play, the sheet, calls in the chat) and BACKLOG 308 (a
+  call outside the chat); BACKLOG 306, slices 1 and 2 ([the journey](design-round/watch-along-late-journey.md)); a sports game's
+  place (54ec3f11) and its name in lists (305); [PLAN-player-stats.md](PLAN-player-stats.md)'s build (the Players tab with any span,
+  the one stats table, Pick · Stats); Start a game's redesign, designed (1d93ef82, BACKLOG 316); the live view's top strip with your
+  calls (4f4c6933) and a closed call's answers as a line of words (792320dd).
 - **Sports polish, NFL first, and walkthrough rounds 1-3** (2026-11-29, branch sports-polish, pushed on the user's word; no
   migration). [PLAN-sports-polish.md](PLAN-sports-polish.md) steps 0-6: the game card's row is the call (no split row), This week
   in the order you'd ask (your team's game first, More to play after), a game's sheet leads with its card, the phone's back steps
@@ -252,9 +259,9 @@ Newest first. The plan or archive section named holds the detail.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";
-   story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next on
-   the same branch: BACKLOG 312 (only a show's mid-season draft's numbers). Then the user's look at the story, a merge and a push (ask). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done.
-0b. **The show games redesign (designed 2026-12-01, build next; branch `show-games-design`, not pushed):** start at [show-games-build.md](design-round/show-games-build.md) (what was chosen, the mock's chosen frames, the slices). BACKLOG 318-322.
+   story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next, on
+   a fresh branch from master: BACKLOG 312 (only a show's mid-season draft's numbers). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done and live.
+0b. **The show games redesign (approved for building 2026-12-01; branch `show-games-design`, docs and dev scripts, not pushed):** start at [show-games-build.md](design-round/show-games-build.md) (what was chosen, where to build, the mock's chosen frames, nothing today's page has lost, the slices). Two lanes: A builds it in a worktree made from `show-games-design`; B designs what isn't covered yet in the main checkout ([game-page-coverage.md](design-round/game-page-coverage.md), "For Lane B"). BACKLOG 318-322.
    The designs: [game-page-league.md](design-round/game-page-league.md) (the game page as a fantasy league page, yours first),
    [game-compare.md](design-round/game-compare.md), [game-glance.md](design-round/game-glance.md), and the audit of what's left to
    design, [game-page-coverage.md](design-round/game-page-coverage.md). Mock `.impeccable/mocks/glance`; world

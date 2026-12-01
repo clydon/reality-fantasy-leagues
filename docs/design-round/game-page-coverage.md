@@ -82,8 +82,12 @@ league page, rather than design capability by capability. A new dial then lands 
 - the air time `Wed 8:00 PM` (data.js `airs`);
 - "next after Ep 9" in the waiver texts (index.html: `howTab`, `mineTab`, the doors);
 - the `!live` state, which the mock simulates;
-- Swap and Start, which open the sheet rather than swapping in place;
-- choosing in place, which lights Lock in but saves nothing.
+- choosing in place, which lights "Pick Linnea" but saves nothing;
+- Rules' points table, which lists only the moments that happened in the world;
+- bingo's squares on My card (the show's moments: the world deals no card);
+- the gear, shown to everyone but a watcher (the build: only to whoever runs the game).
+
+(Swap and Start opening the lineup sheet isn't a placeholder: it's the design.)
 
 **The user's rules for new states:**
 - The frame stays the fantasy apps': the header, few pill tabs (four at most), and a dot on the tab that needs you.

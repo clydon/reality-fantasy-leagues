@@ -205,7 +205,8 @@ leaves the screen as it was.
   - the line is who leads ("Riley leads · by 1 pt");
   - "Join from Ep N" sits where the move would be.
 
-  It closes BACKLOG 319, whose data is sent today by `/games?others=1`.
+  It closes BACKLOG 319. `/games?others=1` sends the couch's games and their tables today; a watcher's full view (each castaway's
+  points, `was`, side bets) is sent only to a seat (`game-view.ts`, around 440 and 533–537), so it's a small add.
 - **Behind:**
   - the board holds at your mark, stamped "Your pace";
   - "Ep 7 and 8 are out" with a way to watch;
@@ -272,7 +273,8 @@ The confirming walk: 20 of 20.
 | Matchups, hearts, episodes won, the cut, a pool's lives | `matchups`, `coop`, `weeksWon`, `twists.cut/out`, picks' `correct` | Free |
 | The waiver move in the glance | the waivers read (the strip has it today) | Small add |
 | The results stage (early, final) as the board's stamp | the episode's results stage | Small add |
-| A watcher's games | `/games?others=1` | Free |
+| A watcher's games and tables | `/games?others=1` | Free |
+| A watcher's full view (`castWeeks`, `was`, `bets`) | sent only to a seat today (`game-view.ts`) | Small add |
 
 ## Not shown yet
 

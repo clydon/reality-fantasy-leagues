@@ -5,7 +5,7 @@
 // case). Each expectation was written before its step was played. When the design is built, these become
 // walkthrough.js scenarios on the app, on the same world written to the local database (glance-world.js --live).
 // Which paths walk the chosen design (docs/design-round/show-games-build.md): board, moves, card-edit, behind, league, league-pool,
-// mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames (landing, versus, watcher's
+// league-watch, mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames (landing, versus, watcher's
 // second step, cut) walk superseded page designs, kept as the record; their ideas (you and them, the cut line, Join) live on in
 // league-* and are the build's to walk there.
 const says = (p) => p.locator("#app").innerText().then((t) => (t ?? "").replace(/\s+/g, " "));
@@ -20,7 +20,7 @@ module.exports = [
       { you: "Look at the board", expect: "Every game a row: where I'm ringed among everyone, my place, Ep 8's change", do: async () => {}, check: async (p) => (await p.locator(".brow").count()) >= 9 && (await p.locator(".brow").first().locator(".dot.you").count()) === 1 && /6th/.test(await p.locator(".brow").first().innerText()) },
       { you: "Look for what's due", expect: "Due games marked in yellow: Last One Standing's pick among them", do: async () => {}, check: async (p) => (await p.locator(".nm small.due").count()) >= 3 && /Pick who stays/.test(await says(p)) },
       { you: "Tap Last One Standing", expect: "It opens in place: who picked whom in Ep 8 (Jordan's streak ended), and the way into the game", do: (p) => p.locator('.brow[data-toggle="pool"]').click(), check: async (p) => (await p.locator(".bopen").count()) === 1 && /streak ended/.test(await p.locator(".bopen").innerText()) },
-      { you: "Tap Open Last One Standing", expect: "Its page: everyone by streak (mine the best), then Ep 9's pick", do: (p) => p.locator('.bopen [data-open="pool"]').click(), check: async (p) => /Best streak/.test(await says(p)) && /Pick who stays/.test(await says(p)) },
+      { you: "Tap Open Last One Standing", expect: "Its league page, My pick first: my streak in the header, Ep 9's pick in place", do: (p) => p.locator('.bopen [data-open="pool"]').click(), check: async (p) => /#league-pool$/.test(p.url()) && /^My pick/.test(await p.locator(".ltabs .on").innerText()) && /best streak/i.test(await says(p)) && /Ep 9 · your pick/i.test(await says(p)) },
       { you: "Phone Back", expect: "Tonight, the row still open", do: back, check: async (p) => (await p.locator(".bopen").count()) === 1 },
       { you: "Phone Back", expect: "Tonight's board, every row shut", do: back, check: async (p) => (await p.locator(".bopen").count()) === 0 && (await p.locator(".brow").count()) >= 9 },
     ],
@@ -89,7 +89,15 @@ module.exports = [
     id: "league-pool", frame: "league-pool", title: "A pool, the pick first", why: "Joanna lands on the pool with her pick due.",
     steps: [
       { you: "Look at the first screen", expect: "My pick first with the yellow dot: the two I can still pick, right there", do: async () => {}, check: async (p) => (await p.locator(".ltabs .bdot").count()) === 1 && (await p.locator(".mine [data-choose]").count()) === 2 && (await p.locator(".lockin[disabled]").count()) === 1 },
-      { you: "Tap Linnea", expect: "Linnea chosen; Lock in Linnea lights up", do: (p) => p.locator('.mine [data-choose="Linnea"]').click(), check: async (p) => /Lock in Linnea/.test(await p.locator(".lockin").innerText()) && !(await p.locator(".lockin").isDisabled()) },
+      { you: "Tap Linnea", expect: "Linnea chosen; Pick Linnea lights up (Lock in is the strip's word)", do: (p) => p.locator('.mine [data-choose="Linnea"]').click(), check: async (p) => /^Pick Linnea$/.test((await p.locator(".lockin").innerText()).trim()) && !(await p.locator(".lockin").isDisabled()) },
+    ],
+  },
+  {
+    id: "league-watch", frame: "league-lineup-watch", title: "Watching a game I don't play", why: "On the couch, not playing: everything players see, and a way in.",
+    steps: [
+      { you: "Look at the first screen", expect: "Join first, with Join from where you've watched; who leads in the header; no gear (I don't run it)", do: async () => {}, check: async (p) => /^Join/.test(await p.locator(".ltabs .on").innerText()) && /Join from where you've watched/i.test(await says(p)) && /Riley leads/.test(await says(p)) && (await p.locator('[aria-label="Manage this game"]').count()) === 0 },
+      { you: "Tap Standings", expect: "Still watching: the ladder and the season grid, nobody ringed, Conor by name", do: (p) => p.locator('.ltabs [data-tab="standings"]').click(), check: async (p) => /league-lineup-watch~standings$/.test(p.url()) && (await p.locator(".sgrid").count()) === 1 && (await p.locator(".rung.you").count()) === 0 && (await p.locator('[aria-label="Manage this game"]').count()) === 0 },
+      { you: "Tap Join (the first tab)", expect: "Back on Join, still watching", do: (p) => p.locator('.ltabs [data-tab="mine"]').click(), check: async (p) => /Join from where you've watched/i.test(await says(p)) && !/your lineup/i.test(await says(p)) },
     ],
   },
   {

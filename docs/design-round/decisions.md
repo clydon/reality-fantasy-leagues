@@ -2457,3 +2457,43 @@
 - Research writes each hand-added moment's short name (`customMoments[].short`, the rulebook research prompt); the desk can
   still set `momentNotes[id].short`. Survivor's own vote question already asks every attendee's count, so plan 1.7 needed no change.
 - "Who goes home?" leads most-in-danger first; a survival pick (who stays), fewest first.
+
+## 2026-12-01 · Show games: the game page is a fantasy league page, yours first (BACKLOG 318)
+- Decided by: the user. On the landing page: "I feel like we are starting to stray from a comfortable typical fantasy style app
+  navigation. We want the navigation to be natural and familiar and informative." On its first draft: "Shouldn't edits to their
+  upcoming week (or view of their current picks/lineup) be upfront?" Then "Looking better!", and the build is next.
+- What: a header with your line, Rules, the gear and ⋯; pill tabs named by job and generated per kind, your own first (My team, My
+  pick, My answers, My card), then everyone's results, Standings (with the season grid), Castaways; a yellow dot on your tab when
+  something's due; an alert only when you're behind. [game-page-league.md](game-page-league.md); build from
+  [show-games-build.md](show-games-build.md).
+- Rejected: the landing page's moment slot and view pills, the four-tab combo, the league page with Scores first (all kept in the
+  mock, stamped superseded).
+- Rests on: Sleeper, ESPN, Yahoo, FPL and Splash's league pages (familiar beats clever for navigation).
+
+## 2026-12-01 · Show games: you and them from any tap, moves as sheets, watchers, the nudge (BACKLOG 319, 321, 322)
+- Decided by: the user ("1 Yes. 2 backlog." and "3b, the sheet, like your rec. 3c, everything, nothing past their watched episode,
+  and the ability to join from where they are at if possible. 3d, your rec.").
+- What: tapping anyone opens you and them side by side; every move is a sheet over wherever you are; a watcher sees everything players
+  see, nothing past their mark, and joins from where they are where the game allows it; a one-tap Nudge for a friend who keeps
+  missing, once an episode, seen only by them. The night's awards in the couch's chat went to the backlog (322).
+
+## 2026-12-01 · Show games: the live season's timing isn't a deadline
+- Decided by: the user ("I don't care about the current survivor season, that's not a road block as long as we don't ruin the data").
+- What: the redesign is built when it's ready, not before the finale; the three real leagues' data must never be damaged, so every
+  slice is rehearsed on a production copy with a totals comparison before a push.
+
+## 2026-12-01 · Buying advantages: yes, then paused as an idea (BACKLOG 323)
+- Decided by: the user ("yes buying advantages", then "lets actually pause this feature and add it to the backlog of ideas").
+- What: out of the coverage round; its proposed shape (FPL's chips in the show's words, bought from a purse, played before the lock,
+  revealed at it) is kept in [game-page-coverage.md](game-page-coverage.md) for whenever it's picked up.
+
+## 2026-12-01 · Show games: the details the build draws (Claude's defaults, after the user's picks)
+- Decided by: Claude (default), filling in what the chosen page left open; each is drawn in the mock's chosen frames.
+- What:
+  - A pick or an answer chosen on the tab lights "Pick Linnea" or "Answer Devin"; "Lock in" stays the strip's word for closing all
+    your moves.
+  - A lineup changes in its sheet: Swap and Start open today's lineup editor.
+  - A watcher's first tab is named Join (a state renames a tab, never adds one); they see no gear.
+  - Bingo's first tab is My card; Outlast's is My team, with nothing to set each episode.
+  - Standings carries today's season grid under the ladder; the gear and ⋯ stay in the header, as today.
+- Why: nothing today's page has is lost (show-games-build.md's table), and the words stay the app's own.
