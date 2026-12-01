@@ -327,7 +327,11 @@ if (require.main === module) {
   const pool = new Pool({ connectionString: DB });
   const cmd = process.argv[2];
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
-  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), slots: process.argv.includes("--slots") }) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : Promise.reject(new Error("usage: up | down")))
+  const world = flag("world");
+  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), slots: process.argv.includes("--slots") }).then((r) => {
+    // (glance-before.js's world shape: the season, each person's sign-in, each game's league; nothing else is read.)
+    if (world) require("fs").writeFileSync(world, JSON.stringify({ people: PEOPLE.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) })), games: { outlast: { name: "Couch Cup" }, lineup: { name: "Lineup League" } }, live: { key: "zt-dr", seasonId: r.seasonId, couchId: r.couchId, leagues: r.leagues, users: Object.fromEntries(PEOPLE.map((id) => [id, username(id)])) } }));
+  }) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : Promise.reject(new Error("usage: up | down")))
     .catch((e) => {
       console.error(e);
       process.exitCode = 1;

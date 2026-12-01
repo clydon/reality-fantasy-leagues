@@ -20,7 +20,7 @@ Then copy three ignored folders from the main checkout into `../rfl-show-games` 
 
 | Folder | What it is |
 |---|---|
-| `.impeccable/mocks/glance/` | The mock: the chosen frames to build to. Its `data.js` (the world) and `stats.js` (the server's stats tables at every span, `glance-stats-data.js`) come with it |
+| `.impeccable/mocks/glance/` | The mock: the chosen frames to build to. Its `data.js` (the world) and `stats.js` (the server's stats tables at every span, `glance-stats-data.js`) come with it, and each lifecycle moment's own world (`data-<moment>.js`, `stats-<moment>.js` for draft, waivers, finale and over): copy the folder whole |
 | `.ui-atlas/fixtures/real/` | The real dress's recording. Without it, `glance-world.js --dress=real` quietly keeps generated names and faces |
 | `.ui-atlas/stories/glance/league-story/` | The story page to copy for the before and after |
 
@@ -52,6 +52,9 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 | **Informative picks and the castaway sheet** (the user's ask, 2026-12-01) | Today's parts on the new page: "Moves" below; [game-page-league.md](game-page-league.md)'s tabs. The user liked the direction (Pick · Stats) | https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY |
 | **The stats table, redesigned** (its own round, 2026-12-01: player nameplates, a time span, the table) | [stats-table.md](stats-table.md): Intent's spec, PFD's R1–R5, Impeccable's brief, the check and its fixes. **Chosen** (the user took all three recommendations, including the season's turning points as span presets) | https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v |
 | **One name per game, watchers, the cross-couch link, the season grid** | Round 1, [show-games-journey.md](show-games-journey.md): what of it stands is listed below | https://claude.ai/artifact/GLAc9b2K8cXhG1nwXPBbVK |
+| **The last dials and round 2's later moments** (Lane B round 3, chosen 2026-12-01: everyone told plainly whether they hold the secret role; the check's fixes to chosen frames taken) | [game-page-dials.md](game-page-dials.md) section 6: a pair slot, bounties, a secret role, a parlay, three legs; a twist sealed, the chooser's Change, a twist looking back, beating the bot, a lost stake. Slice 6 below | https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm |
+| **Stages, bots, one-episode games and the dials** (Lane B round 2, chosen 2026-12-01: computer players with robot faces) | [game-page-dials.md](game-page-dials.md): a game in stages (the header, the rail, the overall stacked by stage, the merge's draft), computer players and Beat the Bot's opponent, one-night games, the dials (×2, the twist, the captain, stakes). Slice 5 below | https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h |
+| **The season's lifecycle** (Lane B round 1, chosen 2026-12-01: the user took all four recommendations and picked the frames) | [game-page-lifecycle.md](game-page-lifecycle.md): the draft (snake and blind), a waiver window (the block, the claim sheet, the run), the finale, Final. Slice 4 below | https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt |
 
 **From round 1, these stand:**
 - one name per game (its kind the small word under it);
@@ -113,6 +116,26 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 - **The live season's timing isn't a deadline.** The three real leagues' data must never be damaged, and nothing they have today is
   lost (below).
 - **Sports games are out:** they keep today's page (below; decisions.md, 2026-11-30, "A sports game's place").
+- **The season's lifecycle** (Lane B round 1, [game-page-lifecycle.md](game-page-lifecycle.md)):
+  - A state renames the first tab: Draft before the game counts, Final once it's over.
+  - Standings sits out a draft until Ep 1 counts (three tabs, or two for a blind draft).
+  - The finale picks lead My team while they're due.
+  - Co-op with someone behind counts their answer once they catch up, so a lost life can come back. That's an engine step, BACKLOG 325;
+    until it ships, the build draws the engine's verdict.
+- **Stages, bots, one-episode games and the dials** (Lane B round 2, [game-page-dials.md](game-page-dials.md)):
+  - A game's shape (stages, one episode, who's playing) changes the header and the tabs. A dial is a mark where it acts, and gets a
+    block only while it asks for something (a twist to choose, a stake to set).
+  - **Computer players keep their names, with a robot as their face** wherever a face or nameplate shows (the user: "fine with the
+    names as long as we give them a robot nameplate profile picture"). "The bot" is only Beat the Bot's opponent, with its own tile.
+  - **A game in stages keeps the stage's own place** ("6th so far") on the rail beside the overall.
+- **The last dials and round 2's later moments** (Lane B round 3, [game-page-dials.md](game-page-dials.md) section 6):
+  - **A secret role is said plainly to everyone** (the user: "so a player always definitively knows"): its holder's line "You're the
+    Traitor" (its points, added at the end; only you can see this), everyone else's "You're not the Traitor" (1 of the 6 of you is);
+    never who.
+  - **Numbers, on every frame:** a real minus sign, and quarter points shown exactly (a halved episode's cells add up to its total);
+    a ladder with a total below zero diverges from a zero mark. The user took the check's pass on chosen frames too: Beat the Bot's Won
+    tag solid, the stakes head "Ep N: answers and stakes" with "staked" only where someone staked, a face's caption at a pick a count
+    in words ("2 times", "once", "never"), a lineup row's last episode the ladder's way ("+2 Ep 8").
 
 ## Nothing today's page has is lost
 
@@ -125,31 +148,32 @@ component goes there unchanged, in today's order.
 | Your moves sheet (`dock.tsx`): the episode night's gate, closing saves, Pick · Stats and Lineup · Stats, a pool's second pick, lives, mulligans, buy-backs, the finale's "Who wins?", "Reveal Ep N first", the replacement row | Every way of making a move: in place on My tab, its sheet, `+moves` | Pick · Stats and Lineup · Stats |
 | "Change your lineup" | My team's Edit lineup, always there (a bench or not) | Drawn |
 | The castaway sheet (`cast-sheet.tsx`) | Any castaway's face or name, on the page and in the sheets | `+cast-<id>` |
-| The week card (`WeekBlock`): Final and its line ("Jordan won · you 2nd of 4"), the champion, missed the playoffs, out, "Lineups locked · results when they're in", a bye, the middle score | Your line in the header becomes the state's line, until Lane B's Final | Not drawn |
-| A one-episode show game (no season grid; the week card is its result; "Again for Ep N") | Today's page, whole, until Lane B designs it | Not drawn |
+| The week card (`WeekBlock`): Final and its line ("Jordan won · you 2nd of 4"), the champion, missed the playoffs, out, "Lineups locked · results when they're in", a bye, the middle score | Over: the Final tab and the header's result line ("Final · Sam won · you 5th of 6"; slice 4). The rest: your line in the header becomes the state's line | Final: `state-over*`; the rest not drawn |
+| A one-episode show game (no season grid; the week card is its result; "Again for Ep N") | No Standings: My picks · Picks · Castaways, then Final with Play again (slice 5) | `state-oneep*` |
 | The reveal (`reveal`): "I've watched Ep N · Reveal" (own pace, revealed in place); "Reveal Ep N" (the episode's reveal across your games); "Reveal Ep N's early results" | The behind alert's button, with today's words and actions | Own pace: `league-lineup-sam` |
 | A new result, highlighted once (`news`) | The recap line at My tab's foot, highlighted the first time it's seen | Not drawn |
 | The game's sentence on a first visit (`firstVisit`) | Under the kind line in the header, until you've scored | Not drawn |
 | Side bets (`SideBetsRow`) | My tab, under your entry, opening today's bets sheet | Not drawn |
-| Questions in place, finale picks (`InPlaceQuestions`) | My answers for a question game; under your entry for any other (an Outlast's finale picks) | Not drawn |
-| A twist to choose, group slots (`TwistChooser`, `SlotPicker`) | My tab, under your entry | Not drawn |
-| Lives, a secret role (`Notes`) | My tab (only yours) | Not drawn |
-| The captain line ("Captain: Alexis ×2") | My team, under the lineup | Not drawn |
-| The waiver line (`waiverLine`: "Your claim is in…", "You're owed a replacement", "You got Kelly") | My team, above the lineup, opening today's Waivers page | Not drawn |
+| Questions in place, finale picks (`InPlaceQuestions`) | My answers for a question game; under your entry for any other, except the finale's picks, which lead while they're due (slice 4). A parlay: one ×2 bracket across its questions; Answers marks a hit (slice 6) | `state-finale`, `state-more-parlay*` |
+| A twist to choose, group slots (`TwistChooser`, `SlotPicker`) | The chooser's move first on My tab (two cards); everyone else's twist line on the head (slice 5); once chosen, a sealed line for everyone, the chooser's with Change (slice 6). Group slots: "your pair slot" first on My team while it's empty, every pair as a card, and a Pair slot row in the lineup (slice 6) | `state-dials*`, `state-more-captain2*`, `state-more-tricks` |
+| Lives, a secret role (`Notes`) | My tab. A secret role: one quiet line under the lineup's head, for its holder and for everyone else (slice 6) | The role: `state-more-tricks[-riley]`; lives not drawn |
+| Bounties (today: the rules line only) | Standings: each person's net as a bar from a centre line, right under the ladder, "already in the totals" (slice 6) | `state-more-tricks~standings` |
+| The captain line ("Captain: Alexis ×2") | CAPT on the captain's face, and "Brady counts ×4 in Ep 9" under the lineup (slice 5) | `state-dials` |
+| The waiver line (`waiverLine`: "Your claim is in…", "You're owed a replacement", "You got Kelly") | My team's waiver block above the lineup (owed, claim in, the run), the claim sheet and the run's sheet (slice 4) | `state-waivers-*` |
 | Your team week by week (`YourTeam`) | My team: each castaway's season, and "Week by week" to today's sheet | Partly |
 | The other matchups (`WeekGames`) | Matchup, under your pair | Not drawn |
-| A game in stages (`Stages`, `StagesDone`, the Overall line) | The stage plates under the header; the Overall line in Standings, above the ladder | Not drawn |
+| A game in stages (`Stages`, `StagesDone`, the Overall line) | The header's line ("After the merge · 4th overall") and the stage rail; Standings is the overall stacked by stage (slice 5); three legs the same, a leg below zero cutting back from the bar's end (slice 6) | `state-stages*`, `state-more-legs*` |
 | The season grid (`SeasonGrid`) | Standings, under the ladder | Drawn |
-| Against the bot (`AgainstTheBot`) | The results tab | Not drawn |
+| Against the bot (`AgainstTheBot`) | The bot's call in Answers, its season in Standings, the score against it in the header (slice 5) | `state-bots-beat*` |
 | Everyone in this game | Castaways | Drawn |
-| Again, once it's over (`AgainRow`) | My tab when the game's over | Not drawn |
+| Again, once it's over (`AgainRow`) | The Final tab's foot | `state-over` |
 | How it plays | Rules | Drawn |
 | The gear (Manage this game) and ⋯ (About this game, Leave last) | The header, as today | Drawn |
 
-**States Lane B hasn't designed yet keep today's component** in the home above: the draft (its strip in My tab), a waiver window's
-claims, stages, the finale and Final, captains and multipliers, banks and stakes, bots, an episode airing (its strip in My tab).
-Each stays until the user picks Lane B's design for it. The real games reach these now (waiver windows, the finale on 2026-12-16),
-so none of them may vanish.
+**The draft, a waiver window, the finale and Final are designed** (slice 4), and **stages, bots, one-episode games and the dials**
+(slice 5), and **group slots, bounties, secret roles, parlays and three legs** (slice 6). **States Lane B hasn't designed yet keep
+today's component** in the home above: an episode airing (its strip in My tab), lives, and game-page-dials.md section 6.5's "not drawn". Each stays until the user picks Lane B's design for it. The real games reach these now (waiver windows, the
+finale on 2026-12-16), so none of them may vanish: until slice 4 ships, the draft, waivers, the finale and Final keep today's too.
 
 ## Sports keep today's page
 
@@ -181,6 +205,9 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 | `tonight`, `tonight-open-<game>`, `tonight-all`, `tonight-sam`, `tonight-watch` | Tonight's board, a row opened to the night |
 | `games`, `games-watch` | The Games tab's cards |
 | `+<game>`, `+moves`, `+vs-<person>`, `+rules`, `+cast-<castaway id>` | A move's sheet, everything before the next episode, you and them, Rules, a castaway's sheet |
+| `state-more-tricks[-riley][~standings]`, `state-more-parlay[~answers]`, `state-more-legs[~standings]`, `state-more-captain2[-jordan][~scores]`, `state-more-beat2~answers`, `state-dials-stakes~answers.ep-7` | The last dials and round 2's later moments (slice 6) |
+| `state-stages[-draft][~standings]`, `state-bots[~standings\|~scores]`, `state-bots-beat[~answers\|~standings]`, `state-oneep[-done]`, `state-dials[-alex\|-stakes][~answers]` | Stages, bots, one-episode games, the dials (slice 5) |
+| `state-draft-snake[-up][~board\|~castaways]`, `state-draft-blind[-ready\|-locked]`, `state-waivers-<owed\|claim\|run>[~castaways][+claim.w-free\|+run]`, `state-finale`, `state-over[-matchup\|-pool\|-morgan][~standings]` | The season's lifecycle (slice 4): each reads its own world (the guide's links reload into it) |
 
 **The mock's placeholders (don't copy):**
 - the air time `Wed 8:00 PM`;
@@ -195,6 +222,8 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 - the castaway sheet's bio and holdings: the world has neither (a bio comes from the show's billing, a holding from research's
   ledger), so the mock writes "As billed: hometown, age, job" and counts a holding from the world's own idol moments. The build
   draws today's sheet.
+- the lifecycle frames' "Hometown · age · job" line under each castaway before the premiere (the build reads the show's billing),
+  and the claim and free-agency times "Tue 8:00 PM" and "Wed 8:00 PM" (the build reads the week's own `due` and `until`).
 
 `glance.js` is the glance's prototype (`GLANCE` registry, `glanceOf`), and `compare.js` the comparison's (`DECIDE`, `playsOf`,
 `awardsOf`, `pickedOf`, `saidOf`, `versusOf`). In the app they become `src/lib/game/glance.ts`, grown from `NIGHT_ROWS`, beside
@@ -228,6 +257,50 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
    - the short fix for the cross-couch link (BACKLOG 320).
 2. **Tonight's board, the Games tab's cards, and moves as sheets** (`+moves` from the strip).
 3. **Watchers:** their way in from the Games tab (319), their page and data (the adds above), and the nudge (321).
+4. **The season's lifecycle** (Lane B round 1, [game-page-lifecycle.md](game-page-lifecycle.md), its sections 1 to 4):
+   - **the draft as the first tab:** Draft (the clock as faces in order, your slots, your queue, who's left in the stats table's
+     no-numbers state with a star to queue and a ring to draft) and Board (every pick by round); a blind draft's Draft (the rule, who's
+     in, your slots, Lock in, changeable until everyone's in); today's draft read (`useSeasonDraft`, `draft-view.ts`) on the page, and
+     today's room's commissioner controls behind the gear and on the clock;
+   - **a waiver window:** My team's block above the lineup (owed with Replace <name>, claim in, the run), the claim sheet (the stats
+     table on Free, rings marked 1st and 2nd in tap order), the run's sheet, and Castaways with Free as a plate and a list; today's
+     waiver read (`useSeasonWaivers`, `waiver-view.ts`);
+   - **the finale:** the ×2 chip, the stakes line, and the finale picks leading while due (everyone still in, Pick · Stats);
+   - **Final:** the tab, the podium (a tie shares it; head to head's champion is the playoff's), your season as a picture (your place
+     each episode for a points game; points and why your playoff ended for head to head; your picks for a pool), the season's best,
+     your season picks settled, Again; the header's result line; someone behind keeps the behind state until they reveal;
+   - **checked the same way:** `walks/lifecycle.js`'s paths rewritten for the app, on the lifecycle worlds (`glance-world.js --state=…
+     --live`; the draft on `draft-fixture.js up --live=6`).
+5. **Stages, bots, one-episode games and the dials** (Lane B round 2, [game-page-dials.md](game-page-dials.md), its sections 1 to 4):
+   - **stages:** the header's line and the stage rail (each stage filled by episodes played), My team the current stage's, Standings
+     the overall with each bar split by stage and each stage's points in words, the next stage's draft as round 1's Draft tab with the
+     stats table on the span before the merge;
+   - **computer players:** a robot face in their own colour wherever a face or a nameplate shows (`TableRow.bot`); **Beat the Bot:** the
+     rule in its words, the bot's call in Answers once locked (its own tile), the verdict first, its season in Standings;
+   - **one-episode games:** no Standings tab; Final with Play again for the next episode;
+   - **the dials:** ×2 on the episode's name; the twist as one line with its result (the chooser's move as two cards, radios, with the
+     no-choice fallback); CAPT and the captain's sum; the stake under the answer (a stepper from None, presets, the payoff written out,
+     the commit naming it), the bank in the header, everyone's results in Answers;
+   - **data adds:** a pick game's picks per person on the games read's rows; a game of answers' per-episode result for the recap line;
+   - **checked the same way:** `walks/dials.js`'s paths rewritten for the app.
+6. **The last dials and round 2's later moments** (Lane B round 3, [game-page-dials.md](game-page-dials.md) section 6 and 7):
+   - **a pair slot** (`get.groups`): "Ep N · your pair slot" first on My team while it's empty (every pair the show formed as a card: two
+     faces, each one's season, "already yours: counts in both"), and its own Pair slot row in the lineup; filled, the row with the
+     pair's faces;
+   - **bounties:** Standings, right under the ladder, each person's net as a bar from a centre line (took right, gave left), "already
+     in the totals above, not in the episodes below";
+   - **a secret role:** one quiet line under the lineup's head, for its holder and for everyone else (never who);
+   - **a parlay:** the questions in place inside one ×2 bracket with its worth, the first question's top three faces so all fit,
+     Yes and No as buttons, the commit naming both; Answers ticks right answers and marks a hit;
+   - **three legs:** slice 5's stages with three segments, the rail's captions one form, a leg below zero hatched back from the bar's
+     end, Lost in the key;
+   - **the twist later:** a sealed line for everyone once chosen, the chooser's with Change (the two cards in place) until the lock,
+     and "Half points · Jordan's twist" on that episode in Scores; **beating the bot:** the Won tag solid, leading Answers; **a lost
+     stake:** "staked 1" and −1;
+   - **across every frame (the chosen-frame pass):** a real minus; quarter points exact; a ladder with a total below zero diverges from a
+     zero mark; a pick's caption a count in words; a lineup row's last episode "+2 Ep 8"; the stakes head and rows;
+   - **data adds:** the role's name and count beside `roles` (today from the spec, `ROLES`' defaults);
+   - **checked the same way:** `walks/more.js`'s paths rewritten for the app.
 
 **Each slice is checked the same way:**
 
@@ -349,12 +422,12 @@ sections.
 
 ## Not in this build
 
-- **The coverage states** (the draft, waivers' editor, stages, the end game's Final, bots, multipliers, banks): Lane B designs them
-  first ([game-page-coverage.md](game-page-coverage.md)). Until then they keep today's components (above).
+- **The coverage states still to design** (stages, bots, multipliers, banks, one-episode show games): Lane B's next round
+  ([game-page-coverage.md](game-page-coverage.md)). Until then they keep today's components (above).
 - **The night's awards in the couch's chat** (BACKLOG 322).
 - **Buying advantages** (paused, an idea: 323).
-- **Co-op with someone behind** (the engine's rule question in game-compare.md, "Noticed"): the build draws the engine's verdict and
-  changes no rule.
+- **Co-op with someone behind:** decided (the user, 2026-12-01: a behind player's answer counts once they catch up, so a lost life can
+  come back). It's an engine step and a small design, BACKLOG 325. The build draws the engine's verdict until it ships.
 - **Sports games:** today's page.
 - **One-episode show games:** today's page, until Lane B designs them.
 - **The Traitors' Dagger and Seer as holdings:** its rulebook tracks only Shields as something held; the mission powers are a moment

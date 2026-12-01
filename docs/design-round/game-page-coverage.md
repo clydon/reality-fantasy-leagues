@@ -114,8 +114,32 @@ not a new one:
 - Every design goes through docs/DESIGN-PROCESS.md and reaches the user as a before-and-after story at 390, then pauses.
 - Made-up first names only; zt- accounts only.
 
-**An open rule question to bring to the user:** co-op with someone behind. The engine took a life in Ep 7, though Sam (two behind) had
-that night right ([game-compare.md](game-compare.md), "Noticed").
+**The co-op rule question, decided (the user, 2026-12-01):** with someone behind, their answer counts once they catch up, so a life the
+couch lost can come back ("Ep 7 cost a life · Sam hasn't watched yet, and Sam's answer could still save it"). An engine step and a small
+design: BACKLOG 325.
+
+## Lane B's rounds
+
+- **Round 1, the season's lifecycle (2026-12-01): chosen** (the user took all four recommendations; slice 4 of the build).
+  - What it covers: the draft (snake and blind), a waiver window, the finale and Final.
+  - Where it is: [game-page-lifecycle.md](game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt, mock
+    frames `state-*` in `window.PROPOSED`.
+  - Decided: Standings sits out a draft; the finale picks lead while due; co-op counts a behind player's answer once they catch up
+    (BACKLOG 325).
+  - Its frames moved to `window.CHOSEN`. **Lane A needs the mock copied again** (the whole folder, for `data-<moment>.js` and
+    `stats-<moment>.js`).
+- **Round 2, stages, bots, one-episode show games and the dials (2026-12-01): chosen** (slice 5 of the build; computer players with robot faces).
+  - Where it is: [game-page-dials.md](game-page-dials.md), story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h, mock frames
+    `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.CHOSEN`. **Lane A needs the mock copied again.**
+  - Decided: computer players keep their names with a robot face; the stage's own place stays beside the overall.
+- **Round 3, the last dials and round 2's later moments (2026-12-01): chosen** (slice 6 of the build).
+  - What it covers: a pair slot (the show's groups), bounties, a secret role, a parlay, three legs; a twist chosen but sealed, the
+    chooser's Change, a twist looking back, beating the bot, a lost stake.
+  - Where it is: [game-page-dials.md](game-page-dials.md) section 6, story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm, mock frames
+    `state-more-*` and `state-dials-stakes~answers.ep-7` in `window.CHOSEN` (world `glance-world.js --state=more`).
+  - Decided: everyone is told plainly whether they hold the secret role (never who); the check's fixes to chosen frames went in (a
+    real minus, quarter points, a negative total's bar, Beat the Bot's Won tag, the stakes head, a pick's caption, a lineup row's
+    last episode). **Lane A needs the mock copied again** (the whole folder).
 
 ## The next round
 

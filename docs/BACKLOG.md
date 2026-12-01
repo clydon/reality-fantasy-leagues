@@ -432,6 +432,19 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ### Engine and rules
 
+**325. Co-op counts a behind player's answer once they catch up** (the user, 2026-12-01, Lane B round 1's call 3). Today a co-op
+night (A11 part 3, `AnswerLogic.walk`: "whoever's answers count: everyone in it from their start and caught up") counts only the
+answers of people caught up when the episode settles, so Sam (two behind) had Ep 7 right and the couch still lost the life.
+- **The rule:** an answer made before its lock counts once its player has watched that episode, so a lost life can come back; the
+  couch's result settles only once everyone in it is past the episode (or out), and "lost by all" can undo itself until then.
+- **Display:** show the life as pending while someone with an answer hasn't watched: "Ep 7 cost a life · Sam hasn't watched yet, and
+  Sam's answer could still save it", on the couch's tab and Tonight's row. It needs a small design pass; nothing is drawn yet.
+- **Settled:** spoilers hold, since the answer is Sam's own, made before the lock, and the couch sees it only once Sam reveals.
+- **Checks:** the walk on own-pace co-op worlds (`glance-world.js`'s together game with `--behind`); a campaign case where a behind
+  answer saves the last life.
+
+[M · engine + a small design]
+
 **48. A team game with a cut ends at Episode 1 when nobody's on a team yet.** `Seq.lastLeft` counts "none left" as "one left",
 so a teams game with a cut, started at own pace on an aired season, ends at once. Skip nights no team plays. The assumed rule is
 that such a night counts for nobody: say so in the step, and the user can overrule it. Done when
@@ -1206,7 +1219,9 @@ Kept here so their numbers still lead somewhere.
   - the grid in seat order;
   - a friend never beside you.
   Small adds: the game's points table in the games read, one name per game, everyone's locked answers, the waiver windows as
-  a list. Still to design (Lane B): the coverage states in [game-page-coverage.md](design-round/game-page-coverage.md).
+  a list. The season's lifecycle (the draft, waivers, the finale, Final) is designed and chosen as slice 4
+  ([game-page-lifecycle.md](design-round/game-page-lifecycle.md)); still to design (Lane B's round 2): stages, bots, one-episode show
+  games and the dials ([game-page-coverage.md](design-round/game-page-coverage.md)).
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's design: watchers see
   everything players see, nothing past their mark, and join from where they are (own pace); built with 318. Built in Lane A's slice 3

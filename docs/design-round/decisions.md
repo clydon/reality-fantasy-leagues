@@ -2534,3 +2534,40 @@
 - What: the table is chosen ([stats-table.md](stats-table.md)). The nameplate stays as drawn: a lower third in miniature, yours YOU
   in bone. A season's turning points ("Since the merge", "Since the swap") join the span's presets when it has them. It's built in
   the show games build's slice 1. Sports stay the user's later call.
+
+## 2026-12-01 · Show games, the season's lifecycle chosen (Lane B round 1), and co-op with someone behind
+- Decided by: the user ("Go with your recommendations on all four, and pick the frames"), on the story
+  https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt.
+- What: the league page across a season is chosen ([game-page-lifecycle.md](game-page-lifecycle.md)): the draft as the first tab (Draft
+  and Board for a snake; Draft for a blind draft), a waiver window's block, claim sheet and run, the finale, and Final with the
+  header's result line. The `state-*` frames moved to the mock's `window.CHOSEN`; the build makes them slice 4 of
+  [show-games-build.md](show-games-build.md). Lane A needs the mock copied again.
+- **Standings sits out a draft** until Ep 1 counts: three tabs, or two for a blind draft, then four.
+- **The finale picks lead My team while they're due,** above the lineup.
+- **Co-op with someone behind:** their answer counts once they catch up, so a life the couch lost can come back, shown as "Ep 7 cost a
+  life · Sam hasn't watched yet, and Sam's answer could still save it". Chosen over the engine's rule today (only answers from people
+  caught up when the episode settles count), which makes a behind player's answer count for nothing. BACKLOG 325.
+
+## 2026-12-01 · Show games: stages, bots, one-episode games and the dials chosen (Lane B round 2)
+- Decided by: the user ("1, for Bots im fine with the names as long as we give them a robot nameplate profile picture. 2 not sure i
+  fully understand but ill take your rec. 3 yes"), on the story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h.
+- What: round 2 is chosen ([game-page-dials.md](game-page-dials.md)) and becomes slice 5 of [show-games-build.md](show-games-build.md).
+  A game's shape changes the header and the tabs; a dial is a mark where it acts, a block only while it asks for something.
+- **Computer players keep their names (Ada, Max, Ivy) with a robot as their face,** in their own colour, wherever a face or a nameplate
+  shows. "The bot" stays Beat the Bot's opponent, with its own tile.
+- **A game in stages keeps the stage's own place** ("6th so far") on the rail beside the overall (Claude's recommendation, taken).
+- Lane A needs the mock copied again.
+
+## 2026-12-01 · Show games: the last dials and round 2's later moments chosen (Lane B round 3)
+- Decided by: the user ("1 yes. 2 id go with the latter so a player always definitively knows. 3 yes fix all"), on the story
+  https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm.
+- What: round 3 is chosen ([game-page-dials.md](game-page-dials.md) sections 6 and 7) and becomes slice 6 of
+  [show-games-build.md](show-games-build.md): a pair slot, bounties, a secret role, a parlay, three legs; a twist sealed until its
+  episode starts, the chooser's Change, a twist looking back, beating the bot, a lost stake.
+- **A secret role is said plainly to everyone, never who:** its holder sees "You're the Traitor", everyone else "You're not the
+  Traitor" (1 of the 6 of you is). Chosen over showing non-holders nothing (Claude's recommendation), "so a player always definitively
+  knows".
+- **The check's fixes to chosen frames, all taken:** a real minus and quarter points exact everywhere; a ladder with a total below zero
+  diverges from a zero mark; Beat the Bot's Won tag solid; the stakes head on one line and "staked" only where someone staked; a pick's
+  caption a count in words; a lineup row's last episode "+2 Ep 8".
+- Lane A needs the mock copied again (the whole folder).
