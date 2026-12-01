@@ -1199,7 +1199,8 @@ Kept here so their numbers still lead somewhere.
   screen; mocked on `glance-world.js`'s 14-game world. Waiting on the user: the merged direction, sheets for moves, watchers' view.
   Round 3 ([game-compare.md](design-round/game-compare.md)): what everyone played and what it scored, per kind (everyone's plays,
   who picked whom, who said what, who called it, starter against starter), the night's generated awards, and you beside anyone.
-  Waiting on the user: you-and-them from any tap, the night's awards in the couch's chat.
+  Decided (the user, 2026-12-01): tapping anyone, anywhere, opens you and them (their own season one tap inside); the awards in the
+  couch's chat went to the backlog (322). Waiting on the user: the merged direction, sheets for moves, watchers' view.
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
   though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
   then the game as players see it, Join from the next episode).
@@ -1209,6 +1210,10 @@ Kept here so their numbers still lead somewhere.
 - **321.** Nobody's told when a friend keeps missing: one player of the couch's survival pool has made no pick since Episode 4. Her own
   page shows it; the couch's doesn't. A question for the user (318's journey, open question 3): a one-tap nudge from their row, or
   leave it to the app's reminders.
+- **322.** The night's awards in the couch's chat (318's round 3, [game-compare.md](design-round/game-compare.md); the user, 2026-12-01:
+  backlog): once an episode's results are final, a card a game posts to the couch's chat with the awards its page shows (the night's
+  best, the call only one made, a miss; a pool's ended streaks; who called it), as Sleeper's weekly awards and Yahoo's recap do.
+  Hidden from anyone behind until they reveal that episode. Needs its own design (where in the chat, how often, its push words).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 

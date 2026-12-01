@@ -1,6 +1,6 @@
 # Comparing everyone's plays (show games, round 3)
 
-> **Status (2026-12-01): Designed and mocked, waiting on the user.** Round 3 of the show games redesign, on round 2's glance
+> **Status (2026-12-01): Designed and mocked; two decisions made (below).** Round 3 of the show games redesign, on round 2's glance
 > ([game-glance.md](game-glance.md)) and world (`scripts/dev-test/glance-world.js`). The mock: `.impeccable/mocks/glance`
 > (`compare.js`). Nothing built. BACKLOG 318.
 
@@ -125,10 +125,9 @@ The walk: 24 of 24 as expected, with round 2's paths updated now that rows open 
 - **Today's ranking in the row.** Tonight's open row sorts by season place, so the night's joint best (Sam) sits folded under "…".
   The design sorts the night by the night.
 
-## Open questions (for the user)
+## Decided (the user, 2026-12-01)
 
-1. Should tapping a friend anywhere open **You and them**, with their own season one tap inside, instead of their sheet alone?
-   (Recommended: yes.)
-2. Should the night's awards also post to the couch's chat once results are final (Sleeper's and Yahoo's weekly ritual)? They would
-   stay hidden from anyone behind until they reveal the episode. (Recommended: yes, a follow-up design.)
-3. Round 2's three still stand: the merged direction, moves as sheets, watchers' view of teams.
+1. **Yes:** tapping anyone, anywhere, opens **You and them**, with their own season one tap inside, never their sheet alone.
+2. **Backlog:** the night's awards posted to the couch's chat once results are final (BACKLOG 322, its own design later).
+
+Still open: round 2's three (the merged direction, moves as sheets, watchers' view of teams) and round 1's nudge (BACKLOG 321).
