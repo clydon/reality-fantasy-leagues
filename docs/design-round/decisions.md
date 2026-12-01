@@ -2534,3 +2534,16 @@
 - What: the table is chosen ([stats-table.md](stats-table.md)). The nameplate stays as drawn: a lower third in miniature, yours YOU
   in bone. A season's turning points ("Since the merge", "Since the swap") join the span's presets when it has them. It's built in
   the show games build's slice 1. Sports stay the user's later call.
+
+## 2026-12-01 · Show games, the season's lifecycle chosen (Lane B round 1), and co-op with someone behind
+- Decided by: the user ("Go with your recommendations on all four, and pick the frames"), on the story
+  https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt.
+- What: the league page across a season is chosen ([game-page-lifecycle.md](game-page-lifecycle.md)): the draft as the first tab (Draft
+  and Board for a snake; Draft for a blind draft), a waiver window's block, claim sheet and run, the finale, and Final with the
+  header's result line. The `state-*` frames moved to the mock's `window.CHOSEN`; the build makes them slice 4 of
+  [show-games-build.md](show-games-build.md). Lane A needs the mock copied again.
+- **Standings sits out a draft** until Ep 1 counts: three tabs, or two for a blind draft, then four.
+- **The finale picks lead My team while they're due,** above the lineup.
+- **Co-op with someone behind:** their answer counts once they catch up, so a life the couch lost can come back, shown as "Ep 7 cost a
+  life · Sam hasn't watched yet, and Sam's answer could still save it". Chosen over the engine's rule today (only answers from people
+  caught up when the episode settles count), which makes a behind player's answer count for nothing. BACKLOG 325.

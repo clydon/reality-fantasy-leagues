@@ -1,12 +1,13 @@
 # The league page across a season: the draft, waivers, the finale, Final (show games)
 
-> **Status (2026-12-01): Proposed, waiting on the user.** Lane B's first coverage round ([game-page-coverage.md](game-page-coverage.md),
+> **Status (2026-12-01): Chosen; build it as slice 4 of [show-games-build.md](show-games-build.md).** The user took all four
+> recommendations and picked the frames (decisions.md, 2026-12-01): Standings sits out a draft, the finale picks lead while due, co-op
+> counts a behind player's answer once they catch up (BACKLOG 325), and the `state-*` frames are chosen. Lane B's first coverage round ([game-page-coverage.md](game-page-coverage.md),
 > "For Lane B"): the season's lifecycle on the chosen league page ([game-page-league.md](game-page-league.md)). Intent's page spec,
 > Perception-First Design's first-view requirements, Impeccable's brief, then the check and its one batch of fixes. Story (before and
-> after at 390): https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt. Mock frames: `state-*` in `window.PROPOSED`
+> after at 390): https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt. Mock frames: `state-*` in `window.CHOSEN`
 > (`.impeccable/mocks/glance`, 20 frames). Worlds: `glance-world.js --state=draft|waivers|finale|over`. Walk: `walks/lifecycle.js`
-> (24 of 24). Four calls for the user at the end of the story: Standings in a draft, the finale picks leading, co-op with someone
-> behind, and picking the frames.
+> (24 of 24).
 
 ## 1. Intent: the page spec
 
@@ -158,10 +159,10 @@ reveal the finale.
 - **Waivers in a game at its own pace** (the week waits for everyone's episode, `pace.gather`): the block's owed line says who it's
   waiting on; not drawn.
 
-### Choices for the user
+### Choices for the user (decided 2026-12-01: both as recommended)
 
-1. **Standings during a draft:** leave it out until Ep 1 counts (recommended), or keep it showing "Standings start after Ep 1".
-2. **The finale picks lead when they're due** (recommended), or stay under the lineup as the chosen page has them.
+1. **Standings during a draft:** left out until Ep 1 counts (recommended and chosen), rather than showing "Standings start after Ep 1".
+2. **The finale picks lead when they're due** (recommended and chosen), rather than staying under the lineup.
 
 ## 2. Perception-First Design: the first views (Mode 2, derived)
 

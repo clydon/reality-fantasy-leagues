@@ -114,16 +114,21 @@ not a new one:
 - Every design goes through docs/DESIGN-PROCESS.md and reaches the user as a before-and-after story at 390, then pauses.
 - Made-up first names only; zt- accounts only.
 
-**An open rule question to bring to the user:** co-op with someone behind. The engine took a life in Ep 7, though Sam (two behind) had
-that night right ([game-compare.md](game-compare.md), "Noticed").
+**The co-op rule question, decided (the user, 2026-12-01):** with someone behind, their answer counts once they catch up, so a life the
+couch lost can come back ("Ep 7 cost a life · Sam hasn't watched yet, and Sam's answer could still save it"). An engine step and a small
+design: BACKLOG 325.
 
 ## Lane B's rounds
 
-- **Round 1, the season's lifecycle (2026-12-01): proposed, waiting on the user.**
+- **Round 1, the season's lifecycle (2026-12-01): chosen** (the user took all four recommendations; slice 4 of the build).
   - What it covers: the draft (snake and blind), a waiver window, the finale and Final.
   - Where it is: [game-page-lifecycle.md](game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt, mock
     frames `state-*` in `window.PROPOSED`.
-  - Its open calls: Standings during a draft, the finale picks leading, the co-op question below, and picking the frames.
+  - Decided: Standings sits out a draft; the finale picks lead while due; co-op counts a behind player's answer once they catch up
+    (BACKLOG 325).
+  - Its frames moved to `window.CHOSEN`. **Lane A needs the mock copied again** (the whole folder, for `data-<moment>.js` and
+    `stats-<moment>.js`).
+- **Round 2, next:** stages, bots, one-episode show games, the dials (a captain, ×2 episodes, a bank with stakes, a twist).
 
 ## The next round
 

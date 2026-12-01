@@ -120,8 +120,8 @@ The walk: 24 of 24 as expected, with round 2's paths updated now that rows open 
 ## Noticed (for the build)
 
 - **Co-op with someone behind.** In the viewer's copy the couch lost a life in Ep 7, though Sam (two behind) had that episode's
-  answer right. The engine's verdict is drawn; whether own pace should count Sam's answer once he catches up is a rule question.
-  Check it against A11 part 3 before the build.
+  answer right. Decided (the user, 2026-12-01): a behind player's answer counts once they catch up, so the life can come back.
+  BACKLOG 325 (the engine step and its small design); the build draws the engine's verdict until then.
 - **Today's colours.** People's colours collide across a couch (Jordan and Conor both orange). The mock gives each person one colour
   in every game.
 - **Today's ranking in the row.** Tonight's open row sorts by season place, so the night's joint best (Sam) sits folded under "…".
