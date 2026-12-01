@@ -117,6 +117,14 @@ not a new one:
 **An open rule question to bring to the user:** co-op with someone behind. The engine took a life in Ep 7, though Sam (two behind) had
 that night right ([game-compare.md](game-compare.md), "Noticed").
 
+## Lane B's rounds
+
+- **Round 1, the season's lifecycle (2026-12-01): proposed, waiting on the user.**
+  - What it covers: the draft (snake and blind), a waiver window, the finale and Final.
+  - Where it is: [game-page-lifecycle.md](game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt, mock
+    frames `state-*` in `window.PROPOSED`.
+  - Its open calls: Standings during a draft, the finale picks leading, the co-op question below, and picking the frames.
+
 ## The next round
 
 1. **Worlds.** `glance-world.js` grows a `--state` for each moment of a season:

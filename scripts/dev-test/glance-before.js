@@ -8,7 +8,9 @@
 //   game's season grid (compare.tonight-row-open, compare.episode-sheet, compare.person-sheet).
 //
 //   BASE=http://localhost:3016 node scripts/dev-test/glance-before.js --world=.ui-atlas/glance/world.json --who=conor
-//        --out=.ui-atlas/stories/<round>/before/<who> [--pages=0] [--compare]
+//        --out=.ui-atlas/stories/<round>/before/<who> [--pages=0] [--compare] [--extra=draft,blind,waivers] [--only=<game ids>]
+// --extra: also the show's pages pushed over it (/show/<season>/<page>: the draft room, the blind draft, Waivers), page.<name>.jpg.
+// --only: the game pages of just these games (the world's ids). --pages=0 skips the game pages, --top=0 Tonight and Games.
 // Reads only; writes the frames. Take the world down after: node scripts/dev-test/glance-world.js down <key>.
 process.env.BASE = process.env.BASE || "http://localhost:3000";
 const fs = require("fs");
@@ -22,6 +24,9 @@ const WHO = opt("who", "conor");
 const OUT = path.resolve(opt("out", `.ui-atlas/stories/glance/before/${WHO}`));
 const PAGES = opt("pages", "1") !== "0";
 const COMPARE = args.includes("--compare");
+const EXTRA = opt("extra", "").split(",").filter(Boolean);
+const ONLY = opt("only", "").split(",").filter(Boolean);
+const TOP = opt("top", "1") !== "0";
 
 const w = JSON.parse(fs.readFileSync(WORLD, "utf8"));
 if (!w.live) throw new Error("this world isn't in the database: run glance-world.js with --live first");
@@ -32,7 +37,7 @@ const words = async (p, f) => fs.writeFileSync(path.join(OUT, `${f}.txt`), (awai
   fs.mkdirSync(OUT, { recursive: true });
   const { page: p, close } = await open({ user: w.live.users[WHO], pass: "zt-pass-12345", width: 390, height: 844, motion: "off" });
   try {
-    for (const [name, url] of [["tonight", `/show/${S}`], ["games", `/show/${S}/games`]]) {
+    for (const [name, url] of TOP ? [["tonight", `/show/${S}`], ["games", `/show/${S}/games`]] : []) {
       await p.goto(`${BASE}${url}`, { waitUntil: "domcontentloaded" });
       await p.waitForTimeout(7000);
       await p.screenshot({ path: path.join(OUT, `${name}.top.jpg`), quality: 80 });
@@ -41,13 +46,21 @@ const words = async (p, f) => fs.writeFileSync(path.join(OUT, `${f}.txt`), (awai
       console.log("shot", name);
     }
     if (PAGES)
-      for (const [id, leagueId] of Object.entries(w.live.leagues)) {
+      for (const [id, leagueId] of Object.entries(w.live.leagues).filter(([id]) => !ONLY.length || ONLY.includes(id))) {
         await p.goto(`${BASE}/show/${S}/game/${leagueId}`, { waitUntil: "domcontentloaded" });
         await p.waitForTimeout(4500);
         await p.screenshot({ path: path.join(OUT, `page.${id}.jpg`), quality: 80 });
         await words(p, `page.${id}`);
         console.log("shot page", id);
       }
+    for (const name of EXTRA) {
+      await p.goto(`${BASE}/show/${S}/${name}`, { waitUntil: "domcontentloaded" });
+      await p.waitForTimeout(5000);
+      await p.screenshot({ path: path.join(OUT, `page.${name}.jpg`), quality: 80 });
+      await p.screenshot({ path: path.join(OUT, `page.${name}.full.jpg`), quality: 75, fullPage: true });
+      await words(p, `page.${name}`);
+      console.log("shot", name);
+    }
     if (COMPARE) {
       const first = Object.keys(w.live.leagues)[0];
       const name = w.games[first].name;
