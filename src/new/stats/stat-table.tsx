@@ -248,7 +248,7 @@ export function StatTable({
     const dim = x.out || (ring && !can);
     const why = ring && !can && !x.out ? (pick!.why(pickKey(x)) ?? null) : null;
     const own = plates && x.id ? (owners.get(x.id) ?? []) : [];
-    const sub = plates && own.length ? <Plates owners={own} room={plateRoom} /> : plates && exclusive && !x.out && x.id ? <FreePlate /> : why ? <span className="truncate text-[13px] text-muted-foreground">{why}</span> : null;
+    const sub = plates && own.length ? <Plates owners={own} room={plateRoom} /> : plates && exclusive && !x.out && x.id && whoId !== "free" ? <FreePlate /> : why ? <span className="truncate text-[13px] text-muted-foreground">{why}</span> : null;
     return (
       <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-12 w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: cols }}>
         <span role="cell" className="sticky left-0 z-[1] flex min-w-0 items-center gap-2 self-stretch pr-2" style={{ background: ground, paddingLeft: pad }}>

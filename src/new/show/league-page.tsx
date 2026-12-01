@@ -483,6 +483,8 @@ function LineupEntry(p: LeagueProps) {
   const open = Math.max(0, L.slots - starters.length);
   const editable = !L.locked && !wg.revealFirst;
   const edit = () => openMove("lineup", wg.leagueId);
+  // Waivers just ran: who came in for you is tagged New on the bench (slice 4).
+  const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : []);
   const row = (c: NonNullable<ReturnType<typeof castOf>>, btn: string | null) => {
     const last = lastPts(c.id);
     return (
@@ -493,6 +495,7 @@ function LineupEntry(p: LeagueProps) {
         <span className="min-w-0">
           <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
             {c.name}
+            {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
           <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : `${plural(c.points ?? 0, "pt")} · ${last ? signed(last) : "0"} ${epName(show.words, wg.through, "short")}`}</small>
         </span>
