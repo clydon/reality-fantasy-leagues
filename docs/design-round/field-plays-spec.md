@@ -168,3 +168,21 @@ an arrow, flipping the instant it changes; the broadcast's own marks; a walk-off
   to the new, in the direction it was walked, labelled with the flagged side's tag and the yards ("HOU 4 YDS"); the flag lies
   beside the pile, where the linemen don't hide it.
 - **The yards join the name** ("MONTGOMERY | +10", "CLOWNEY | −8"); the ball keeps a soft glow so the eye can find it.
+
+## Round 4: top-down, the ball only (2026-11-30) — supersedes rounds 2 and 3
+
+The user, on the 3D field: "This 3D looks terrible. Let's not stray too far from what other apps use. We can add some flair
+ourselves. But this should mainly be a bird's eye top down view of the field. Just a representation of 'where the football
+is' so no makeshift players. Penalties color the field yellow when it was lost. I'm fine with 'arched trajectories' for throws
+and straight lines forward for rushing. But there should be a clear 'who has possession, which way is the ball currently
+going'." The mock: `.impeccable/mocks/field-top` (local), version 4 of the same link.
+
+- **Top down, as the sports apps draw it:** the field from above (team-colour end zones with their names, yard numbers,
+  hashes), the ball, and nothing else on it. No players.
+- **Throws** are arcs; **runs, the run after a catch and returns** are straight lines forward along the ball's own line, in
+  the carrier's colour; kicks are tall dotted arcs.
+- **Possession and direction:** a tag in the side's colour on top of the line of scrimmage ("◀ HOU"), its arrow the way
+  they're going, flipping with a pop the moment the ball changes hands; and the score bar's football under that side.
+- **Penalties:** the field between the old spot and the new turns yellow, labelled with the flagged side and the yards
+  ("HOU 4 YDS"); the old line stays dashed.
+- **Kept:** nothing told before the ball gets there; the result line; the lower thirds and the end-zone flood; 130 px.
