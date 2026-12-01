@@ -7,7 +7,8 @@ import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, t
 import { GAME_NAMES } from "@/lib/server/league-season";
 import type { ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
-import { ScopeSwitch, StatsTableView, TableChips, TwoWay, firstSort, type TableSort } from "../stats/stats-table";
+import { TwoWay } from "../stats/stats-table";
+import { StatTable } from "../stats/stat-table";
 import { EmptyState } from "../ui/parts";
 import { SheetCaption, plate, type Athlete } from "./cast-sheet";
 import { useGameDrill } from "./game-sheets";
@@ -164,6 +165,9 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         ) : (
           <CastStatsTable
             d={all}
+            seasonId={seasonId}
+            couchId={couchId}
+            latest={show.latestAired ?? null}
             rank={rank}
             onOpen={(name) => {
               const c = all.cast.find((x) => x.name === name);
@@ -226,46 +230,24 @@ function MakeupStrip({ d }: { d: SeasonStats }) {
   );
 }
 
-/** The Stats side: the shared table on the show's own chips (src/lib/stats/show.ts), Still in · Everyone, through your mark. */
-function CastStatsTable({ d, rank, onOpen }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void }) {
-  const table = d.table;
-  const start = rank ? table.chips.find((c) => c.cols.some((x) => x.id === rank)) : null;
-  const [chipKey, setChipKey] = useState<string | null>(start?.key ?? null);
-  const [sort, setSort] = useState<TableSort | null>(() => {
-    const c = start?.cols.find((x) => x.id === rank);
-    return c ? firstSort(c, true) : null;
-  });
-  const [scope, setScope] = useState<"in" | "all">("all");
-  const chip = table.chips.find((c) => c.key === chipKey) ?? table.chips[0] ?? null;
-  if (!chip) return <p className="mt-4 text-[14px] text-muted-foreground">Nothing counted yet. {table.through}.</p>;
-  const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(chip.cols[0], true);
-  const rows = scope === "in" ? table.rows.filter((r) => !r.left) : table.rows;
+/** The Stats side: the stats table as redesigned (stat-table.tsx; docs/design-round/stats-table.md, chosen 2026-12-01) on the show's own
+ *  chips, Still in · Everyone, with the span; never a game's points or who has whom (a game's facts live inside the game). */
+function CastStatsTable({ d, rank, onOpen, seasonId, couchId, latest }: { d: SeasonStats; rank: string | null; onOpen: (name: string) => void; seasonId: string; couchId: string | null; latest: number | null }) {
+  if (!d.table.chips.length) return <p className="mt-4 text-[14px] text-muted-foreground">Nothing counted yet. {d.table.through}.</p>;
   return (
     <div className="mt-3" data-cast-stats>
-      <TableChips
-        chips={table.chips}
-        value={chip.key}
-        label="Part of the show"
-        onPick={(k) => {
-          setChipKey(k);
-          setSort(null);
-        }}
+      <StatTable
+        seasonId={seasonId}
+        couchId={couchId}
+        who={[
+          { id: "in", label: "Still in" },
+          { id: "all", label: "Everyone" },
+        ]}
+        rank={rank}
+        surface="page"
+        latest={latest}
+        onOpen={(_, name) => onOpen(name)}
       />
-      <div className="flex items-center justify-between gap-2 pb-1 pt-2.5">
-        <ScopeSwitch
-          value={scope}
-          onPick={setScope}
-          label="Who"
-          options={[
-            { id: "in", label: "Still in" },
-            { id: "all", label: "Everyone" },
-          ]}
-        />
-        <span className="text-right text-[13px] text-muted-foreground" data-through>
-          {table.through}
-        </span>
-      </div>
-      <StatsTableView table={table} chip={chip} rows={rows} sort={s} onSort={setSort} sport={false} onOpen={(r) => onOpen(r.id)} restLabel={(n) => `Nothing counted · ${n}`} />
     </div>
   );
 }

@@ -4,7 +4,9 @@ Every engine capability shows up on several screens. When one is added or change
 listed for it, at 390 px, on a real game of that kind (a competition show first; a sport too when the capability plays there).
 Then:
 
-- update the screen's registry where it has one (Tonight: `seen` in `src/lib/game/night-rows.ts`; the game page: its grammar);
+- update the screen's registry where it has one (the glance: `GLANCE` in `src/lib/game/glance.ts`, which the league page draws and
+  Tonight and the Games tab will draw in slice 2; Tonight until then: `seen` in `src/lib/game/night-rows.ts`; the game page: its
+  grammar);
 - add a frame to the story of whatever round the change belongs to;
 - write anything left unreviewed in BACKLOG.md, naming the screen.
 
@@ -17,7 +19,8 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 
 | Screen | What of a game it shows | Code |
 | --- | --- | --- |
-| Game page | The whole game: its main block, the season grid, the table, How it plays | `src/new/show/game-page.tsx`, `src/lib/game/game-page/` |
+| Game page (a show's: the league page) | A fantasy league page, yours first: the header and your line, the pill tabs by kind (`tabsOf`), your entry for the next episode, everyone's results, Standings (the ladder, the season grid), Castaways (the stats table), Rules | `src/new/show/league-page.tsx`, `src/lib/game/glance.ts` (`GLANCE`, `glanceOf`, `tabsOf`), `league-sheets.tsx`, `src/new/stats/stat-table.tsx` |
+| Game page (a sport's, a one-episode show game) | Today's page, whole | `src/new/show/game-page.tsx`, `game-page-parts.tsx`, `src/lib/game/game-page/` |
 | Tonight's night | The last episode, a row each (closed and open), by main block | `src/new/show/night.tsx`, `src/lib/game/night-rows.ts` |
 | Tonight's next episode | One-episode games to play or join | `src/new/show/whats-on.tsx` (NightRow), `night.tsx` (JoinRows) |
 | The strip and Your moves | What's yours to set and by when | `src/new/show/strip.tsx`, `your-move.ts`, `moves.ts` |
@@ -35,15 +38,23 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 
 | The engine change | Review | Check |
 | --- | --- | --- |
-| **A new main block** (a new way a game is about: a rank, a way to get, a scoring heart) | Game page main block; Tonight's row and open (add it to `NIGHT_ROWS`); Games tab row (reads the same `NIGHT_ROWS` entry's faces and place); drill sheets (the episode block by kind); the reveal's beat; Start a game's base screen and preview; How it plays | **fails**: tsc (`NIGHT_ROWS` is a `Record<MainBlock, …>`); `tests/night-rows.test.js`; `tests/game-page.test.js` |
+| **A new main block** (a new way a game is about: a rank, a way to get, a scoring heart) | Its glance (add it to `GLANCE`: how its field is drawn, what places people, the nearest goal, the last episode, its moves and how everyone's choices compare) and so the league page's header, tabs, results tab and ladder; Tonight's row and open (add it to `NIGHT_ROWS`); Games tab row (reads the same `NIGHT_ROWS` entry's faces and place); drill sheets (the episode block by kind); the reveal's beat; Start a game's base screen and preview; How it plays | **fails**: tsc (`GLANCE` and `NIGHT_ROWS` are `Record<MainBlock, …>`); `tests/glance.test.js`; `tests/night-rows.test.js`; `tests/game-page.test.js` |
 | **A new dial value** (a twist, a scoring rule, a lock, a pace) | Game page places (its grammar); How it plays; Game settings; Tonight's change or line if it changes what an episode does; the reveal if it has a moment | **fails**: `tests/game-page.test.js` (a dial value with no place is a hole) |
 | **A new square or block kind** (`GridKind`, `BlockKind` in `game-plays.ts`) | The season grid; the person sheet's strip and episode block; the episode sheet; Tonight's faces and change (`picksOf`, `changeOf` in `night.tsx`) | by hand |
-| **A new move** (a pick, a lineup, answers, a claim, a draft turn) | The strip and Your moves; the Games tab row's glance; Tonight's next-episode rows; notifications; the catch-up sheet | by hand |
+| **A new move** (a pick, a lineup, answers, a claim, a draft turn) | Its editor (`EDITOR_OF` in `glance.ts`) and the league page's My tab that draws it in place or opens it; the strip and Your moves; the Games tab row's glance; Tonight's next-episode rows; notifications; the catch-up sheet | **fails**: tsc (`EDITOR_OF` is a `Record<MoveKind, …>`); `tests/glance.test.js` (a move with no editor) |
 | **Pace, locks or spoilers** (who sees what when, own pace, live only) | The progress control; the reveal; Tonight's night at your mark (rows for whoever hasn't watched); every drill sheet; notifications' words | by hand; `tests/dst.test.js` for times |
 | **Who sees others' moves** (privacy, secret roles, lock-time reveals) | Tonight's everyone rows and news line; the game page's table; the episode and matchup sheets; waivers' everyone's moves | by hand |
 | **Spans and stages** (a game over some episodes, a game in stages) | Tonight's length words and its groups (one-episode first, then soonest to end); the Games tab's grouping and archive; the game page's stages | by hand |
 | **Results kept outside a game's state** (bingo, calls, trivia, answers, community scoring's drafts) | Last time's Bingo and trivia expander (the moments that hit, who got bingo; each question, its answer, who got it right); the episode page; the reveal; the watch along's Score it, covered results and draft standings | by hand; `scripts/dev-test/check-community-scoring.js` for what reaches whom |
 | **A sport's capability** | The sport's own parts (sports keep their own components); the same rows above where a sport's game reaches them | by hand; the sport's checks |
+
+## The glance, by main block
+
+`src/lib/game/glance.ts` (`GLANCE`, docs/design-round/game-glance.md and game-compare.md) says, per main block, how a game answers
+where am I, against whom, what just happened, what's on now and do it, and how everyone's choices compare; the spec's places add marks
+(a cut line, a finish, a playoff line, a pool's lives). The league page (show-games-build.md, slice 1) draws it now; Tonight's board
+and the Games tab's cards draw it from slice 2. `tests/glance.test.js` runs glance-world.js's 14 games through it for the viewer, a
+friend, someone behind and a watcher.
 
 ## Tonight's row, by main block
 

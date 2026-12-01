@@ -248,6 +248,39 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 
   No merge on a Wednesday; ask before pushing.
 
+## Slice 1, built (Lane A, 2026-12-01, branch `show-games-build`; waiting on the user's review)
+
+**Where it is:**
+
+| Part | Code |
+|---|---|
+| `GLANCE`, `glanceOf`, `tabsOf`, `EDITOR_OF`, everyone's plays (`playsOf`, `awardsOf`, `pickedOf`, `versusOf`) | `src/lib/game/glance.ts` (a `Record<MainBlock, …>`; the page's facts carry `scoreBy` for "how far yours go") |
+| The league page: header, your line, the behind alert, pill tabs, every tab | `src/new/show/league-page.tsx`, switched on in `game-page.tsx` once `show.header` says a show (a sport, and a one-episode show game, keep today's page) |
+| Today's page's parts, shared by both | `src/new/show/game-page-parts.tsx` (moved out of `game-page.tsx`, unchanged) |
+| You and them; Rules (every moment's points) | `src/new/show/league-sheets.tsx`, drill doors `you-them` and `league-rules` in `game-sheets.tsx` |
+| One colour per person on the page; the person tile; the nameplate; the spark | `src/new/show/people-look.tsx` |
+| The stats table as chosen | `src/new/stats/stat-table.tsx`, in Castaways, Pick · Stats (`ShowPick`), a question's Stats side, the lineup sheet's Stats and the show's Cast tab. Sports keep `stats-table.tsx` |
+| A pick made in place, with all of Your moves | `MovesInPlace` in `dock.tsx` (its button "Pick Linnea") |
+| The lineup sheet (the rule, sparks, presets, filled for you; captain, group slots, the replacement row and Lineup · Stats kept) | `LineupRows` in `dock.tsx`, for a show's lineup; a sport's keeps its tiles |
+| The game's points table (a small add) | `GET /api/leagues/[id]/points` (`useGamePoints`), read when Rules opens |
+| The season's turning points (a small add) | `SeasonStats.turns` in `src/lib/server/season-stats.ts` (a phase's name, "Tribes changed") |
+| BACKLOG 320 | `GamePageScreen`: a game's link on another of your couches switches to its couch, said once |
+
+**Checked:** `tests/glance.test.js` (new; 4 of 4) and the tests touching the page, the plays and the stats (59 of 59); tsc and eslint
+clean; the walk ported to the app, `scripts/dev-test/walks/glance-app.js` (league, league-pool, league-stats, league-cut: 20 of 20 as
+expected; behind, as Sam: 1 of 1); `walkthrough.js --world=sports`; the before and after at 390 (`league-shots.js`, reusable for any
+world, game, tab and viewer). Not yet: a production copy walked (before any push).
+
+**Noticed, left for later (who takes it):**
+- Watchers (slice 3): a couch member who plays nothing still can't open a game page, so the Join tab isn't reachable yet.
+- Answers: when nobody called it, the tab says "Nobody saw it coming" without naming who went home (the verdict isn't read yet). Lane A, slice 2.
+- Scores: someone behind shows "No lineup" for an episode they haven't watched, where the design says "Hasn't watched it" (the page
+  doesn't read others' marks outside own pace). Lane A, with slice 3's watcher reads.
+- The season grid keeps today's look under the ladder (standings order fixed, the page's colours); the mock's tile repaint isn't done.
+- The span past 12 episodes narrows its stops (numbered every 5th and at the ends) rather than drawing two drag thumbs.
+- The world has no merge or swap, so the turning-point presets weren't seen on a real season yet.
+- BACKLOG 320's fix wasn't walked (no world puts one person on two couches with a game on each).
+
 ## Not in this build
 
 - **The coverage states** (the draft, waivers' editor, stages, the end game's Final, bots, multipliers, banks): Lane B designs them

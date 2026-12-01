@@ -563,7 +563,9 @@ export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
   const counts = new Map<string, number>();
   for (const r of played) for (const x of r.plays) counts.set(x.id, (counts.get(x.id) ?? 0) + 1);
   const lone = played.flatMap((r) => r.plays.filter((x) => counts.get(x.id) === 1 && x.pts > 0).map((x) => ({ r, x }))).sort((a, b) => b.x.pts - a.x.pts)[0];
-  if (lone) out.push({ tag: "Only one", tone: "chy", text: `${lone.r.person.you ? "Only you" : `Only ${lone.r.person.first}`} played ${name(lone.x.id)} (${signed(lone.x.pts)})` });
+  // A lineup's starters were started; a pick's, picked.
+  const verb = g.lineup || rows.some((r) => r.bench.length) ? "started" : "picked";
+  if (lone) out.push({ tag: "Only one", tone: "chy", text: `${lone.r.person.you ? "Only you" : `Only ${lone.r.person.first}`} ${verb} ${name(lone.x.id)} (${signed(lone.x.pts)})` });
   const me = rows.find((r) => r.person.you);
   if (me?.played) {
     const worst = [...me.plays].sort((a, b) => a.pts - b.pts)[0];

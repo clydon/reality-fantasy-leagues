@@ -192,7 +192,7 @@ function YourLine({ wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   let rest = "";
   if (gl.design.measure === "hearts" && wg.coop) {
     bold = `${plural(wg.coop.lives, "life", "lives")} left`;
-    rest = `of ${wg.coop.of} · the couch together`;
+    rest = `of ${wg.coop.of}, the couch together`;
   } else if (you) {
     const v = gl.design.value;
     bold =
@@ -206,11 +206,11 @@ function YourLine({ wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   }
   return (
     <div data-your-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
-      {you && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
+      {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{bold}</b>
-        {state ? <span data-your-line-state> · {state}</span> : rest ? ` · ${rest}` : ""}
+        {state ? <span data-your-line-state> · {state}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
       </span>
     </div>
   );
@@ -220,7 +220,7 @@ function Hearts({ left, of, size = 20 }: { left: number; of: number; size?: numb
   return (
     <span className="flex flex-none items-center gap-1" aria-label={`${left} of ${of} lives left`} data-hearts>
       {Array.from({ length: of }, (_, i) => (
-        <Heart key={i} style={{ width: size, height: size }} className={i < left ? "fill-live text-live" : "text-edge"} aria-hidden />
+        <Heart key={i} style={{ width: size, height: size }} className={i < left ? "fill-foreground text-foreground" : "text-edge"} aria-hidden />
       ))}
     </span>
   );
@@ -278,7 +278,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel due={n.state === "due"} data="answers">
         <MineHead title={`${epName(show.words, n.ep, "short")} · ${n.title && n.state === "due" ? n.title : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
         {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-[13.5px] text-muted-foreground">The couch has {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
-        <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <InPlaceQuestions inPanel seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
       </Panel>
     ) : wg.bingo ? (
       <Panel data="card">
@@ -313,7 +313,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         {m.inPlace === "questions" && !(n.editor === "answers") && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
         {m.inPlace === "twist" && p.twist?.next && <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} />}
         {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
-        {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
+        {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
+        {((m.hero.lives && gl.design.measure !== "hearts") || m.hero.notes.length > 0) && <Notes hero={gl.design.measure === "hearts" ? { ...m.hero, lives: null } : m.hero} />}
       </div>
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />
@@ -968,7 +969,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     if (v === "streak" || gl.design.goal === "alive") {
       return (
         <span className="mt-1 inline-flex items-center gap-[3px]">
-          {x.picks.slice(-5).map((k) => (
+          {x.picks.filter((k) => k.correct !== null).slice(-5).map((k) => (
             <i key={k.episode} className={`grid size-4 place-items-center rounded-[4px] text-[10px] font-black not-italic ${k.correct === true ? "bg-good/20 text-good" : k.correct === false ? "bg-live/20 text-live" : "bg-secondary text-muted-foreground"}`}>
               {k.correct === true ? "✓" : k.correct === false ? "✕" : "·"}
             </i>

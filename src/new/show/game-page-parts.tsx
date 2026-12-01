@@ -268,7 +268,7 @@ export function Stages({ stages, seasonId }: { stages: NonNullable<HeroM["stages
 
 /** A game of questions answered on the page. Once every open question has your answer it folds to one line, your answers and
  *  "Change your answers" (as the twist chooser folds), so the season grid comes back into the first screen. */
-export function InPlaceQuestions({ seasonId, g, onPlayer }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void }) {
+export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void; inPanel?: boolean }) {
   const r = useGameQuestions(seasonId, g.leagueId, null);
   const d = r.data;
   const [editing, setEditing] = useState<boolean | null>(null);
@@ -277,7 +277,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer }: { seasonId: string; 
   if (d && done && !(editing ?? !done)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (
-      <section id="gp-move" className="mx-4 mt-4 scroll-mt-4" data-game-move="questions" data-questions-state="saved">
+      <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="questions" data-questions-state="saved">
         <p className="text-[15px] font-semibold leading-snug">{open.map((q) => answerWords(q, q.mine, cast)).join(" · ")}</p>
         <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
           Change your answers
@@ -286,7 +286,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer }: { seasonId: string; 
     );
   }
   return (
-    <section id="gp-move" className="mx-4 mt-6 scroll-mt-4" data-game-move="questions">
+    <section id="gp-move" className={`${inPanel ? "-mx-2 mt-2" : "mx-4 mt-6"} scroll-mt-4`} data-game-move="questions">
       {r.isPending ? (
         <div aria-busy className="h-48 animate-pulse rounded-[3px] bg-card" />
       ) : !d ? (

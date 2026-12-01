@@ -9,7 +9,7 @@ import { SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion } from "..
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
-import { couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
+import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
@@ -59,6 +59,17 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
   // A call (BACKLOG 308) is a moment of a game's watch along, not a season's game: its page is the call (sports/call-page.tsx).
   const couchCalls = useCouchGames(show.couch?.id ?? null, !!show.couch && show.header?.show.kind === "sport", { calls: true });
   const asCall = (couchCalls.data?.games ?? []).find((x) => x.leagueId === leagueId && x.call !== undefined) ?? null;
+  // BACKLOG 320: a game on another of your couches, opened by its own link (a reminder, a push) while another couch is picked: open it
+  // on its couch, said once, never "This game isn't one of yours here".
+  const home = useHome();
+  const settled = !!show.play && !inPlay && !one.isLoading && !one.data?.games[0];
+  const elsewhere = settled && !show.readOnly ? (home.data?.couches.find((c) => c.id !== show.couch?.id && c.games.some((x) => x.leagueId === leagueId)) ?? null) : null;
+  useEffect(() => {
+    if (!elsewhere) return;
+    setCouch(elsewhere.id);
+    toast(`Opened on ${elsewhere.name}, the couch it's played on`);
+  }, [elsewhere]);
+  if (elsewhere) return <Loading onBack={back} />;
   if (asCall) return <CallPage c={asCall} couchId={show.couch?.id ?? null} onBack={() => nav.back(paths.home)} />;
   // Until the show's header is in (a read of its own), Loading: it says whether this is a show's game (the league page) or a sport's
   // (today's page), and a sports game opened from a link would otherwise draw the league page first (show-games-build.md).

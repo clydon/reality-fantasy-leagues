@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Heart, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { airTime } from "../clock";
-import { moves as write, setGroupSlot, useAfterSave, type GameView, type Move } from "../data";
+import { moves as write, setGroupSlot, useAfterSave, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -14,7 +14,7 @@ import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { Face, IconBox } from "./parts";
-import { ShowPick } from "../stats/show-pick";
+import { PersonSheet, ShowPick } from "../stats/show-pick";
 import { LineupStats } from "../stats/lineup-stats";
 import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
@@ -558,6 +558,9 @@ function LineupPanel({
 }) {
   const l = g.lineup;
   const [view, setView] = useState<"lineup" | "stats">("lineup");
+  // A name on the Stats side opens the person (their episodes, their number), Start or Bench at the foot; Back returns here.
+  const [openedName, setOpenedName] = useState<string | null>(null);
+  const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
   if (g.revealFirst) return <RevealFirst episode={g.revealFirst} what="who you can start" />;
   if (!l) return <Note>{g.blocked ? `${g.blocked}: nothing to set.` : "No episode to set a lineup for yet."}</Note>;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
@@ -612,9 +615,37 @@ function LineupPanel({
             wide
             plates
             pick={{ can: (id) => l.roster.includes(id) && !faceIn(g, id)?.left && !stuck.has(id), why: (id) => (l.roster.includes(id) ? why(id) : "Not on your team"), chosen: starters, verb: "Start", onToggle: toggle }}
-            onOpen={() => {}}
+            onOpen={(_, name) => setOpenedName(name)}
           />
         </div>
+        {g.lead && statsQ.data && (() => {
+          const c = g.cast.find((x) => x.name === openedName) ?? null;
+          const mine = !!c && l.roster.includes(c.id) && !c.left && !stuck.has(c.id);
+          const on = !!c && starters.includes(c.id);
+          return (
+            <PersonSheet
+              d={statsQ.data}
+              c={statsQ.data.cast.find((x) => x.name === openedName) ?? null}
+              lead={g.lead}
+              open={!!openedName}
+              onClose={() => setOpenedName(null)}
+              back="Your lineup"
+              foot={
+                mine ? (
+                  <div data-person-foot className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1">
+                      <b className="type-caption block truncate text-[20px]">{on ? `Starting ${first(c!.name)}` : `Start ${first(c!.name)}`}</b>
+                      <span className="block truncate text-[13px] text-muted-foreground">{g.name} · Ep {l.episode}</span>
+                    </span>
+                    <button type="button" data-person-start onClick={() => (toggle(c!.id), setOpenedName(null))} className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground">
+                      {on ? "Bench" : "Start"}
+                    </button>
+                  </div>
+                ) : null
+              }
+            />
+          );
+        })()}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       </>
     );
@@ -749,7 +780,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
   const best = [...still].sort((a, b) => lately(g, b.id) - lately(g, a.id)).slice(0, l.slots).map((c) => c.id);
   const lastWeek = g.you?.weeks.at(-1) ?? null;
   const same = (lastWeek?.started ?? []).map((s) => s.id).filter((id) => still.some((c) => c.id === id)).slice(0, l.slots);
-  const goneNames = gone.filter((c) => l.starters.includes(c.id) || filled.length).map((c) => first(c.name));
+  const goneNames = gone.map((c) => first(c.name));
   const ep = l.episode;
   const presets: [string, string[] | null][] = [
     ["Best lately", best],

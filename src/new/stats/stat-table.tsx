@@ -99,6 +99,7 @@ export function StatTable({
   onSpan,
   wide = false,
   castWord,
+  rank = null,
 }: {
   seasonId: string;
   couchId: string | null;
@@ -124,6 +125,8 @@ export function StatTable({
   onSpan?: (s: Span) => void;
   wide?: boolean;
   castWord?: string;
+  /** Open sorted by this column (a stat's board's foot: the Cast tab's ?rank=). */
+  rank?: string | null;
 }) {
   const [ownSpan, setOwnSpan] = useState<Span>(null);
   const span = spanIn !== undefined ? spanIn : ownSpan;
@@ -192,8 +195,10 @@ export function StatTable({
       const placed = chipsFor(d.table.chips, lead);
       return { chip: placed.chip ?? chips[0]?.key, col: placed.col ?? null, flip: false };
     }
+    const ranked = rank ? chips.find((c) => c.cols.some((x) => x.id === rank)) : null;
+    if (ranked) return { chip: ranked.key, col: rank, flip: false };
     return { chip: chips[0]?.key, col: chips[0]?.cols[0]?.id ?? null, flip: false };
-  }, [d, lead, chips]);
+  }, [d, lead, chips, rank]);
 
   if (!d || !chips.length || !leadAt)
     return (
