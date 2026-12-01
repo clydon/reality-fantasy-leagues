@@ -12,7 +12,7 @@ import type { ShowData } from "../screens/show-space";
 import { Sheet } from "../ui/sheet";
 import { openBingo } from "./bingo";
 import { openCall } from "./calls";
-import { isRequired, moveCard, openMoves } from "./moves";
+import { isRequired, moveCard, openMove, openMoves } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
 import { showLabel } from "./react";
@@ -46,13 +46,13 @@ function useMovesList() {
   );
 }
 
-/** Opens a game's move in its own editor, over wherever you are: the lineup sheet, the pick, the questions, the card; anything else,
- *  the game's page. */
+/** Opens a game's move in its own sheet, over wherever you are (openMove: the lineup, the pick, titled by the move), the questions,
+ *  the card; anything else, the game's page. */
 export function openEditor(show: ShowData, g: GameView, gl: GlanceM, push: (href: string) => void) {
   const seasonId = show.header?.seasonId ?? "";
   const e = gl.now.editor;
-  if (e === "lineup") return openMoves("lineup", g.leagueId);
-  if (e === "pick") return openMoves(g.gameType === "pickem" ? "pool" : "lineup", g.leagueId);
+  if (e === "lineup") return openMove("lineup", g.leagueId);
+  if (e === "pick") return openMove(g.gameType === "pickem" ? "pool" : "lineup", g.leagueId);
   if (e === "answers") return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName, finale: g.sheet?.finale });
   if (e === "tick" && g.bingo) return openBingo({ seasonId, couchId: show.couch?.id ?? null, episode: g.bingo.episode, label: show.header?.show.name ?? "", solo: show.solo });
   push(paths.gamePage(seasonId, g.leagueId));
@@ -103,7 +103,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
           return nav.push(c.href);
         }
         if (c.call != null) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: c.call, label: showLabel(show), solo: show.solo });
-        if (c.tab) return openMoves(c.tab, c.leagueId ?? m.leagueId);
+        // One game's move in its own sheet; side bets (across games) in Your moves.
+        if (c.tab) return c.tab === "predict" ? openMoves(c.tab, c.leagueId ?? m.leagueId) : openMove(c.tab, c.leagueId ?? m.leagueId);
       },
     });
   }

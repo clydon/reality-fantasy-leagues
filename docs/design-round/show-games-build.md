@@ -307,10 +307,15 @@ sheet listed the replacement owed tonight last under "first due" (now soonest fi
 "Before Ep 9" quoting Ep 7's past airtime (it keeps today's Your moves at Ep 7 now, and the list words a catch-up row "until you reveal it").
 
 **Noticed, left for later (who takes it):**
-- The editors are today's Your moves at that game's tab (it keeps all of today's sheet), not a sheet a move as the mock drew; its
-  other games' tabs stay along the top. Asked in the story; Lane A, if the user wants single-move sheets.
+- ~~The editors are today's Your moves at that game's tab~~ Decided (the user, 2026-12-01, "what you recommend in the spirit of
+  updating the design"): a move's own sheet, as the mock drew it. `openMove` (moves.ts) opens Your moves on that one game: titled by
+  the move ("Your lineup for Ep 9", "Your pick for Ep 9", "Your 3 picks for Ep 9"), the game and its lock under it, no other games'
+  tabs, side bets left to Your moves; everything inside as today's (Lineup · Stats, presets, Save, closing saves). From the moves
+  list, a card's chip and the league page's Edit lineup. The whole Your moves stays for the episode night's window, own-pace
+  catch-up, the hub's `?moves=`, side bets and the sport and one-episode pages.
 - Ties on a card's track overlap (the face beneath shows an edge), as the mock draws them.
-- The Games tab's heading still says "Your longer games" (the mock: "Your season games"), and folds after seven as today's list does.
+- ~~The Games tab's heading~~ Decided (the user, 2026-12-01): "Your season games" (and "Season games to join"; Tonight's group label
+  over the board "Season games"); a sport's stay "longer games". It still folds after seven, as today's list does.
 - Watchers' board and cards ("The couch's games", nobody ringed, Join): slice 3.
 
 ## Not in this build

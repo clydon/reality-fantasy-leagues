@@ -70,7 +70,7 @@ module.exports = (ctx) => {
             await p.locator("[data-edit-lineup]").click();
           },
           wait: 900,
-          check: async (p) => /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)) && /Best lately/.test(await sheetSays(p)) && (await p.locator('[role="dialog"] [data-spark]').count()) >= 2,
+          check: async (p) => /Your lineup for Ep 9/i.test(await sheetSays(p)) && /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)) && /Best lately/.test(await sheetSays(p)) && (await p.locator('[role="dialog"] [data-spark]').count()) >= 2,
         },
         { you: "Phone Back", expect: "My team again, nothing changed", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await tabOn(p, "mine")) },
       ],
@@ -220,10 +220,13 @@ module.exports = (ctx) => {
         },
         {
           you: "Tap Pick who stays",
-          expect: "The pick over the list: who I can pick, the used ones greyed with when",
+          expect: "The pick in a sheet of its own over the list (Your pick for Ep 9 · Last One Standing): who I can pick, the used ones greyed with when; no other game's tab",
           do: (p) => p.locator("[data-moves-row]", { hasText: "Pick who stays" }).click(),
           wait: 1500,
-          check: async (p) => /Your moves/i.test(await sheetSays(p)) && /Used Ep/.test(await sheetSays(p)),
+          check: async (p) => {
+            const t = await sheetSays(p);
+            return /Your pick for Ep 9/i.test(t) && /Last One Standing/.test(t) && /Used Ep/.test(t) && !/Weekly Start\/Bench|Two Picks/.test(t);
+          },
         },
         { you: "Phone Back", expect: "The list of moves again", do: back, wait: 900, check: async (p) => /To do/i.test(await sheetSays(p)) && (await p.locator("[data-moves-list]").count()) === 1 },
         { you: "Phone Back", expect: "Tonight, nothing changed", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 },
@@ -243,10 +246,13 @@ module.exports = (ctx) => {
         },
         {
           you: "Tap 2 of 3 starting",
-          expect: "The lineup sheet over the Games tab: why only 2 can start, and where to replace the rest",
+          expect: "Its lineup in a sheet of its own over the Games tab (Your lineup for Ep 9): why only 2 can start, and where to replace the rest",
           do: (p) => p.locator(`[data-game-card="${w.live.leagues.lineup}"] [data-card-move]`).click(),
           wait: 1200,
-          check: async (p) => /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)),
+          check: async (p) => {
+            const t = await sheetSays(p);
+            return /Your lineup for Ep 9/i.test(t) && /only 2 of your 5 can start/i.test(t) && /Waivers/.test(t) && !/Race to 40|The Chopping Block/.test(t);
+          },
         },
         { you: "Phone Back", expect: "The Games tab, every card still there (seven, then the rest folded, as the list holds its height)", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator("[data-game-card]").count()) >= 7 },
       ],

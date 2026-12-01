@@ -18,7 +18,7 @@ import { AgainstTheBot, Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonG
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { SideBetsRow, waiverLine, WeekGames } from "./game-week";
-import { openMoves } from "./moves";
+import { openMove } from "./moves";
 import { Face } from "./parts";
 import { PersonTile, Spark } from "./people-look";
 import type { WeekCard } from "./this-week";
@@ -381,7 +381,7 @@ function LineupEntry(p: LeagueProps) {
   const gone = roster.filter((c) => c.left);
   const open = Math.max(0, L.slots - starters.length);
   const editable = !L.locked && !wg.revealFirst;
-  const edit = () => openMoves("lineup", wg.leagueId);
+  const edit = () => openMove("lineup", wg.leagueId);
   const row = (c: NonNullable<ReturnType<typeof castOf>>, btn: string | null) => {
     const last = lastPts(c.id);
     return (

@@ -284,7 +284,8 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const home = show.upNext?.number === airing ? airing : next <= show.latestAired ? next : null;
   const reach = Math.max(next, airing);
   const blocks = [...new Set([...eps, ...(home !== null ? [home] : []), ...open.filter((g) => g.span && g.span.from === g.span.to && g.span.from >= next && g.span.from <= reach).map((g) => g.span!.from)])].sort((a, b) => a - b);
-  // Your longer games, soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
+  // Your season games (a sport's: longer games), soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
+  const sport = show.header?.show.kind === "sport";
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
   const longer = [...[...season].sort((a, b) => endOf(a) - endOf(b)), ...[...later].filter((g) => !oneGame(g)).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))];
   // Five, or four and a fold; a game whose move is due never folds (the check: a due move hidden under "4 more").
@@ -367,7 +368,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
         );
       })}
       {longer.length > 0 && (
-        <Block title="Your longer games" aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
+        <Block title={sport ? "Your longer games" : "Your season games"} aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
           <div data-games-season className="flex flex-col">
             {longShown.map((g) => row(g))}
             {longFolded.length > 0 && (
@@ -383,7 +384,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
         </Block>
       )}
       {couchId && longTo.length > 0 && (
-        <Block title="Longer games to join" aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
+        <Block title={sport ? "Longer games to join" : "Season games to join"} aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
           <div data-games-join-season className="flex flex-col">
             {joinShown.map((g) => (
               <LaunchRow

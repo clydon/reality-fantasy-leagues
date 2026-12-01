@@ -803,7 +803,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         )}
         {ordered.length > 0 && (
           <div data-night-group="longer" className={short ? "mt-5" : undefined}>
-            {short && <GroupLabel>Longer games</GroupLabel>}
+            {short && <GroupLabel>{show.header.show.kind === "sport" ? "Longer games" : "Season games"}</GroupLabel>}
             {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. A sport's
                 games keep today's cards (sports keep today's: show-games-build.md). */}
             {show.header.show.kind === "sport" ? (

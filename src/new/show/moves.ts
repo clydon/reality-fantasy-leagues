@@ -240,14 +240,20 @@ export function tabOf(m: Move | undefined): MovesTab {
 
 // ---- the sheet: one per show, opened from Tonight's cards, its Extras and the dock ----
 
-let sheet: { open: boolean; tab: MovesTab; leagueId: string | null } = { open: false, tab: "lineup", leagueId: null };
+let sheet: { open: boolean; tab: MovesTab; leagueId: string | null; only: boolean } = { open: false, tab: "lineup", leagueId: null, only: false };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 /** Opens Your moves at a tab: that game's, when `leagueId` says which. */
-export function openMoves(tab: MovesTab, leagueId: string | null = null) {
-  sheet = { open: true, tab, leagueId };
+export function openMoves(tab: MovesTab, leagueId: string | null = null, only = false) {
+  sheet = { open: true, tab, leagueId, only };
   emit();
+}
+
+/** One game's move in a sheet of its own (show games slice 2; the mock's lineup and pick sheets): no other games' tabs, titled by the
+ *  move ("Your lineup for Ep 9", the game and its lock under it), everything today's sheet has for that game inside. */
+export function openMove(tab: MovesTab, leagueId: string) {
+  openMoves(tab, leagueId, true);
 }
 
 export function closeMoves() {
@@ -255,7 +261,7 @@ export function closeMoves() {
   emit();
 }
 
-const CLOSED = { open: false, tab: "lineup" as MovesTab, leagueId: null };
+const CLOSED = { open: false, tab: "lineup" as MovesTab, leagueId: null, only: false };
 
 export function useMovesSheet() {
   return useSyncExternalStore(

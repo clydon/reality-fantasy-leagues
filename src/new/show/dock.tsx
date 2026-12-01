@@ -13,6 +13,8 @@ import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
+import { catchingUpIn } from "./pace-plate";
+import { epName } from "@/lib/game/show-words";
 import { Face, IconBox } from "./parts";
 import { PersonSheet, ShowPick } from "../stats/show-pick";
 import { LineupStats } from "../stats/lineup-stats";
@@ -34,7 +36,9 @@ import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 // ---------- the "Your moves" sheet ----------
 
 export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: string }) {
-  const { open, tab, leagueId } = useMovesSheet();
+  const { open, tab, leagueId, only } = useMovesSheet();
+  // One game's move (openMove): its own sheet, titled by the move.
+  const one = only ? ((show.play ?? []).find((g) => g.leagueId === leagueId) ?? null) : null;
   const closeRef = useRef<(() => void) | null>(null);
   // Opened from the address (`?moves=<tab>&game=<leagueId>`): the hub's next thing goes straight to its move, one tap (the design
   // round's step 7). Once the games are read, then the address drops it, so back and a reload don't open it again.
@@ -88,15 +92,32 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   return (
     // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
     // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
-    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title="Your moves" subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle}>
       {show.play ? (
         // A fresh body each time it opens, at the tab it was opened for, from what's saved.
-        <MovesBody key={`${open}-${tab}-${leagueId}`} show={show} play={show.play} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
+        <MovesBody key={`${open}-${tab}-${leagueId}-${only}`} show={show} play={one ? [one] : show.play} only={!!one} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
       ) : (
         <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
       )}
     </Sheet>
   );
+}
+
+/** A move's own sheet, titled by the move: "Your lineup for Ep 9", "Your pick for Ep 9", "Your 3 picks for Ep 9". */
+function moveTitle(show: ShowData, g: GameView): string {
+  const ep = g.lineup?.episode ?? g.pick?.episode ?? show.upNext?.number ?? null;
+  const at = ep != null ? ` for ${epName(show.words, ep, "short")}` : "";
+  if (g.lineup) return `Your lineup${at}`;
+  if (g.pick) return g.pick.each > 1 ? `Your ${g.pick.each} picks${at}` : `Your pick${at}`;
+  return g.name;
+}
+
+/** Under it, the game and when the move locks: at its time, when you reveal it (your own pace), when you start watching (the window). */
+function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
+  const locks = g.lineup ? (g.lineup.locksAt ?? g.lineup.airsAt) : (g.pick?.airsAt ?? null);
+  const shut = g.lineup ? g.lineup.locked : g.pick ? !g.pick.open : false;
+  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : locks ? `locks ${airTime(Date.parse(locks))}` : null;
+  return [g.name, when].filter(Boolean).join(" · ");
 }
 
 /**
@@ -131,6 +152,7 @@ function MovesBody({
   inWindow = false,
   closeRef,
   place = "sheet",
+  only = false,
 }: {
   show: ShowData;
   play: GameView[];
@@ -144,8 +166,10 @@ function MovesBody({
   inWindow?: boolean;
   /** "page": one game's moves drawn in place on its league page (MovesInPlace): no sheet to close, its button in the move's words. */
   place?: "sheet" | "page";
+  /** A move's own sheet (openMove): that game's move only, its side bets left to Your moves. */
+  only?: boolean;
 }) {
-  const tabs = sheetTabs(play);
+  const tabs = only ? sheetTabs(play).filter((t) => t.kind !== "predict") : sheetTabs(play);
   const [seg, setSeg] = useState(
     () => (tabs.find((t) => t.kind === initial && (!initialLeague || !t.leagueId || t.leagueId === initialLeague)) ?? tabs.find((t) => t.kind === initial) ?? tabs[0])?.key
   );
