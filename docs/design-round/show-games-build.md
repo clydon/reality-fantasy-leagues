@@ -286,6 +286,33 @@ world, game, tab and viewer). Not yet: a production copy walked (before any push
 - The world has no merge or swap, so the turning-point presets weren't seen on a real season yet.
 - BACKLOG 320's fix wasn't walked (no world puts one person on two couches with a game on each).
 
+## Slice 2, built (Lane A, 2026-12-01; waiting on the user's review)
+
+Before it, the season grid's tile repaint (the user's ask after slice 1's review): `SeasonGrid`'s `tiles` look, above.
+
+| Part | Code |
+|---|---|
+| Tonight's board: column heads, a row a longer game (its own name and this episode's state, yellow when due; everyone on its rail, you ringed, the spec's lines; your place and move; the change), nine then the rest folded, stamped Final, Early or Your pace; a row opens in place to the night (the awards, everyone's plays compactly, head to head's matchups) and the way into the game; after a reveal each dot slides once from where it was | `GameBoard` in `src/new/show/board.tsx`, in `night.tsx` YourNight (one-episode games keep their cards above it) |
+| The Games tab's cards: name and kind, everyone's face at their value (head to head this episode's pair, co-op the hearts), the nearest goal, the last episode in a line, the move's chip opening its editor | `GameCard` in `board.tsx`, in `games.tsx` for a counting game (a draft, a game not started, an archived game and a public pool keep `LongRow`) |
+| Every move as a sheet: the strip opens "Before Ep N", to do (soonest first, "first due" when something's due before airtime) then set, a row a move, each opening its own editor over the list (Back returns to it); a card's chip opens the same editor | `MovesListSheet`, `openEditor` in `src/new/show/moves-list.tsx`; the strip's `go` in `strip.tsx` (an episode night's window, own-pace catch-up (`StripState.paced`), a draft and a page of their own keep their direct way in) |
+| The rail's layout, a line's place, the row's state words | `railLayout`, `lineAt`, `boardState` in `src/lib/game/glance.ts` |
+| Sports keep today's: a sport's Tonight cards, Games rows and strip | the `show.kind === "sport"` guards in `night.tsx`, `games.tsx`, `strip.tsx` |
+
+**Checked:** `tests/glance.test.js` 5 of 5 (the rail stacks equals, never overlaps or leaves its width; every row says its state);
+tsc and eslint clean in the files this build touched (`lineup-sheet.tsx`'s render-time clock read predates it); the walk
+(`walks/glance-app.js`, slice 1's paths and board, moves, card-edit, mistap): 34 of 34 as Conor, 2 of 2 as Sam (behind-board,
+behind); `walkthrough.js --world=sports` at slice 2: all 111 verdicts as on the base commit; the before and after at 390
+(`tonight-shots.js`, reusable on any commit). Story: https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj. Fixed while making it: the
+sheet listed the replacement owed tonight last under "first due" (now soonest first); Sam's catch-up strip opened the list as
+"Before Ep 9" quoting Ep 7's past airtime (it keeps today's Your moves at Ep 7 now, and the list words a catch-up row "until you reveal it").
+
+**Noticed, left for later (who takes it):**
+- The editors are today's Your moves at that game's tab (it keeps all of today's sheet), not a sheet a move as the mock drew; its
+  other games' tabs stay along the top. Asked in the story; Lane A, if the user wants single-move sheets.
+- Ties on a card's track overlap (the face beneath shows an edge), as the mock draws them.
+- The Games tab's heading still says "Your longer games" (the mock: "Your season games"), and folds after seven as today's list does.
+- Watchers' board and cards ("The couch's games", nobody ringed, Join): slice 3.
+
 ## Not in this build
 
 - **The coverage states** (the draft, waivers' editor, stages, the end game's Final, bots, multipliers, banks): Lane B designs them

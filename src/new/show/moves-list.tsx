@@ -13,6 +13,7 @@ import { Sheet } from "../ui/sheet";
 import { openBingo } from "./bingo";
 import { openCall } from "./calls";
 import { isRequired, moveCard, openMoves } from "./moves";
+import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
 import { showLabel } from "./react";
 
@@ -57,7 +58,7 @@ export function openEditor(show: ShowData, g: GameView, gl: GlanceM, push: (href
   push(paths.gamePage(seasonId, g.leagueId));
 }
 
-type Row = { key: string; title: string; sub: string; due: boolean; go: () => void; at?: number | null };
+type Row = { key: string; title: string; sub: string; due: boolean; go: () => void; at?: number | null; ep: number | null };
 
 /** Before the next episode: every move of yours on this show, what's to do first, then what's set. */
 export function MovesListSheet({ show }: { show: ShowData }) {
@@ -72,12 +73,16 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     const gl = glanceOf(g, { next });
     if (!gl.now.editor || !["due", "set", "locked"].includes(gl.now.state)) continue;
     named.add(g.leagueId);
+    // At your own pace on an aired episode, a move locks when you reveal it: its airtime has passed and isn't a deadline.
+    const paced = catchingUpIn(g);
+    const locks = paced ? null : gl.now.locks;
     rows.push({
       key: g.leagueId,
       title: gl.now.title,
-      sub: [g.name, gl.now.sub || (gl.now.locks ? `Locks ${airTime(Date.parse(gl.now.locks))}` : "")].filter(Boolean).join(" · "),
+      sub: [g.name, gl.now.sub || (paced ? "Change it until you reveal it" : locks ? `Locks ${airTime(Date.parse(locks))}` : "")].filter(Boolean).join(" · "),
       due: gl.now.state === "due",
-      at: gl.now.locks ? Date.parse(gl.now.locks) : null,
+      at: locks ? Date.parse(locks) : null,
+      ep: gl.now.ep,
       go: () => openEditor(show, g, gl, nav.push),
     });
   }
@@ -91,6 +96,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
       sub: [m.leagueName, m.deadline ? `Due ${airTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
       at: m.deadline ? Date.parse(m.deadline) : null,
+      ep: m.episode ?? null,
       go: () => {
         if (c.href) {
           closeMovesList();
@@ -101,10 +107,14 @@ export function MovesListSheet({ show }: { show: ShowData }) {
       },
     });
   }
-  const due = rows.filter((r) => r.due);
+  // Soonest first (a replacement owed tonight before the picks that lock at airtime); a tie keeps the games' order.
+  const due = rows.filter((r) => r.due).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   const set = rows.filter((r) => !r.due);
   const until = show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null;
-  const title = next ? `Before ${epName(show.words, next, "short")}` : "Your moves";
+  // The episode the moves are for: the next one, or the one you're catching up on when every row is for it.
+  const eps = new Set(rows.map((r) => r.ep).filter((e): e is number => e != null));
+  const forEp = eps.size === 1 ? [...eps][0] : next;
+  const title = forEp ? `Before ${epName(show.words, forEp, "short")}` : "Your moves";
   // When it locks: at airtime, said once; something due sooner (a replacement owed) says the first time instead.
   const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
   const soonest = due.map((r) => r.at ?? null).filter((t): t is number => t != null).sort((a, b) => a - b)[0] ?? null;

@@ -269,7 +269,10 @@ Newest first. The plan or archive section named holds the detail.
    `scripts/dev-test/glance-world.js`. The user (2026-12-01): the live season's timing isn't a deadline; never ruin the leagues' data.
    **Lane A, slice 1 built** (2026-12-01, branch `show-games-build` in `../rfl-show-games`, not pushed or merged): the league page for
    every designed kind, the stats table in every show home, the lineup sheet, two small reads; story
-   https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC; waiting on the user's review before slice 2 (show-games-build.md, "Slice 1, built").
+   https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC. **Slice 2 built** after it (with the season grid's tile repaint the user asked
+   for): Tonight's board, the Games tab's cards, every move as a sheet from the strip, story
+   https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj; waiting on the user's review before slice 3
+   (show-games-build.md, "Slice 2, built").
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's

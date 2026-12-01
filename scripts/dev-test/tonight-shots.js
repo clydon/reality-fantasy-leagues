@@ -8,7 +8,8 @@
 //   tonight-open.jpg    the same with its first longer game opened in place
 //   strip.jpg           the strip tapped (the sheet it opens)
 //   strip-move.jpg      that sheet's first due row tapped, where there is a list (the move's own editor over it)
-//   games.jpg           the Games tab at its longer games; games-move.jpg the first card's move chip tapped, where there are cards
+//   games.jpg           the Games tab at its longer games; games-more.jpg a screen further down;
+//   games-move.jpg      the first card's move chip tapped, where there are cards
 // Today's markup and the new are both found (it shoots what's there), so the same run makes a before on an older commit. Reads only:
 // nothing is saved (a sheet is opened and shut, never saved). Take the world down after: glance-world.js down <key>.
 process.env.BASE = process.env.BASE || "http://localhost:3000";
@@ -82,6 +83,11 @@ const S = w.live.seasonId;
       await p.waitForTimeout(600);
     }
     await shot("games");
+    await p.evaluate(() => window.scrollBy(0, 640));
+    await p.waitForTimeout(500);
+    await shot("games-more");
+    await p.evaluate(() => window.scrollBy(0, -640));
+    await p.waitForTimeout(300);
     const chip = await first(["[data-game-card] [data-card-move]:not([data-card-move=none])"]);
     if (chip) {
       await chip.click();
