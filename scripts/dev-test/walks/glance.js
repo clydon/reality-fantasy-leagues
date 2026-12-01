@@ -4,6 +4,10 @@
 // that world's people and numbers (labels drawn in capitals read in capitals: innerText applies text-transform, so those checks ignore
 // case). Each expectation was written before its step was played. When the design is built, these become
 // walkthrough.js scenarios on the app, on the same world written to the local database (glance-world.js --live).
+// Which paths walk the chosen design (docs/design-round/show-games-build.md): board, moves, card-edit, behind, league, league-pool,
+// mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames (landing, versus, watcher's
+// second step, cut) walk superseded page designs, kept as the record; their ideas (you and them, the cut line, Join) live on in
+// league-* and are the build's to walk there.
 const says = (p) => p.locator("#app").innerText().then((t) => (t ?? "").replace(/\s+/g, " "));
 const sheetSays = (p) => p.locator('[role="dialog"]').last().innerText().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
 const back = (p) => p.goBack();

@@ -1,6 +1,6 @@
 # The game page as a fantasy league page (show games)
 
-> **Status (2026-12-01): Designed and mocked, waiting on the user.** The user, after the landing page
+> **Status (2026-12-01): Chosen; build from [show-games-build.md](show-games-build.md).** The user, after the landing page
 > ([game-page-landing.md](game-page-landing.md)): "we are starting to stray from a comfortable typical fantasy style app navigation.
 > We want the navigation to be natural and familiar and informative." It supersedes the landing page and the earlier tabs. Story:
 > https://claude.ai/artifact/Bd3BfLyQPkBLysQpvaTKgB. Mock: `.impeccable/mocks/glance`, `league-<game>[~tab]`. Nothing built.

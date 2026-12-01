@@ -254,7 +254,7 @@ Newest first. The plan or archive section named holds the detail.
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";
    story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next on
    the same branch: BACKLOG 312 (only a show's mid-season draft's numbers). Then the user's look at the story, a merge and a push (ask). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done.
-0b. **The show games redesign (designed 2026-12-01, build next; branch `show-games-design`, not pushed):** BACKLOG 318-322.
+0b. **The show games redesign (designed 2026-12-01, build next; branch `show-games-design`, not pushed):** start at [show-games-build.md](design-round/show-games-build.md) (what was chosen, the mock's chosen frames, the slices). BACKLOG 318-322.
    The designs: [game-page-league.md](design-round/game-page-league.md) (the game page as a fantasy league page, yours first),
    [game-compare.md](design-round/game-compare.md), [game-glance.md](design-round/game-glance.md), and the audit of what's left to
    design, [game-page-coverage.md](design-round/game-page-coverage.md). Mock `.impeccable/mocks/glance`; world
