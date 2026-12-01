@@ -49,25 +49,26 @@ module.exports = [
     id: "watcher", frame: "games-watch", title: "On the couch, playing nothing", why: "Casey watches with the couch: who's winning, and could she join?",
     steps: [
       { you: "Look at the couch's games", expect: "Who leads each, everyone on the line, nobody marked as me", do: async () => {}, check: async (p) => /Riley leads/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
-      { you: "Tap Weekly Start/Bench", expect: "Its page as the players see it, Join from Ep 9 where the move would be", do: (p) => p.locator('.gcard[data-open="lineup"] header').click(), check: async (p) => /Join from Ep 9/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
+      { you: "Tap Weekly Start/Bench", expect: "Its page as the players see it, Join from Ep 9 where the move would be", do: (p) => p.locator('.gcard[data-open="lineup"] header').click(), check: async (p) => /Join from where you've watched/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
       { you: "Phone Back", expect: "The couch's games", do: back, check: async (p) => /The couch's games/i.test(await says(p)) },
     ],
   },
   {
     id: "versus", frame: "page-lineup", title: "Me beside Jordan", why: "Jordan had the night. What did Jordan start that I didn't?",
     steps: [
-      { you: "Tap the Ep 8 tab", expect: "Everyone's starters and points, the night's best first, mine with why", do: (p) => p.locator('.ptabs [data-tab="night"]').click(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && /Voted out/.test(await says(p)) },
+      { you: "Tap the Ep 8 pill", expect: "Everyone's starters and points, the night's best first, mine with why", do: (p) => p.locator('.lenses [data-tab="night"]').click(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && /Voted out/.test(await says(p)) },
       { you: "Tap Jordan's row", expect: "You and Jordan: the gap, every episode side by side, Ep 8 starter against starter", do: (p) => p.locator('.boxrow[data-sheet="vs:jordan"]').click(), check: async (p) => /You and Jordan/.test(await sheetSays(p)) && /outscored you in 6 of 8/.test(await sheetSays(p)) && /Maggie/.test(await sheetSays(p)) },
       { you: "Phone Back", expect: "The game's page as it was", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator(".box").count()) === 1 },
     ],
   },
   {
-    id: "tabs", frame: "page-lineup", title: "The game without a long scroll", why: "Conor wants the points table, then the season, then the standings.",
+    id: "landing", frame: "page-lineup", title: "Landing on a game", why: "Conor opens Weekly Start/Bench the morning after Ep 8: what's due, how last night went, where he stands.",
     steps: [
-      { you: "Look at the top", expect: "Everyone on the line, the gap to Alex, Ep 9's move, then the tabs", do: async () => {}, check: async (p) => /2 pts to catch Alex/.test(await says(p)) && /Ep 9 · 2 of 3 starting/.test(await says(p)) && (await p.locator(".ptabs button").count()) === 4 },
-      { you: "Tap How it works", expect: "Every moment and its points, grouped; waivers; the rules", do: (p) => p.locator('.ptabs [data-tab="how"]').click(), check: async (p) => /Won the Immunity challenge\s*\+4/.test(await says(p)) && /Voted out\s*−3/.test(await says(p)) && /next after Ep 9/.test(await says(p)) },
-      { you: "Tap Season", expect: "Everyone's last five episodes, the night's best bright, still with the top above", do: (p) => p.locator('.ptabs [data-tab="season"]').click(), check: async (p) => (await p.locator(".sgrid .sc.best").count()) >= 5 && /2 pts to catch Alex/.test(await says(p)) },
-      { you: "Tap Standings", expect: "The ladder again; switching tabs added no Back steps", do: async (p) => { p._h = await p.evaluate(() => history.length); await p.locator('.ptabs [data-tab="standings"]').click(); }, check: async (p) => (await p.locator(".ladder").count()) === 1 && (await p.evaluate(() => history.length)) === p._h },
+      { you: "Look at the first screen", expect: "Ep 9's move with its lock, Ep 8's result and the night's headline, then everyone with the gap to Alex", do: async () => {}, check: async (p) => /2 of 3 starting/.test(await says(p)) && /Jordan and Sam had the night/.test(await says(p)) && /2 pts to catch Alex/.test(await says(p)) && (await p.locator(".ladder .rung").count()) === 6 && (await p.locator(".lenses button").count()) === 3 },
+      { you: "Tap The night", expect: "The same people, now their Ep 8 plays, the night's best first", do: (p) => p.locator('.moment [data-tab="night"]').click(), check: async (p) => /Only Jordan started Maggie/.test(await says(p)) && (await p.locator('.lenses button.on[data-tab="night"]').count()) === 1 },
+      { you: "Tap Season", expect: "Everyone's last five episodes, the night's best bright", do: (p) => p.locator('.lenses [data-tab="season"]').click(), check: async (p) => (await p.locator(".sgrid .sc.best").count()) >= 5 },
+      { you: "Tap All 19 moments and their points", expect: "Every moment and its points, grouped", do: (p) => p.locator('[data-sheet="scoring"]').click(), check: async (p) => /Won the Immunity challenge\s*\+4/.test(await sheetSays(p)) && /Voted out\s*−3/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The page, still on Season; the pills added no Back steps", do: back, check: async (p) => (await sheets(p)) === 0 && (await p.locator('.lenses button.on[data-tab="season"]').count()) === 1 },
     ],
   },
   {

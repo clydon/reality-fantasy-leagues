@@ -291,7 +291,13 @@ The confirming walk: 20 of 20.
   sends the app's own reminder with your name ("Riley nudged you: your pick for Ep 9 locks Wed 8 PM"), at most once an episode, seen
   only by them.
 
-## The direction (3a): proposed, waiting on the user's OK
+## The direction (3a): superseded by [game-page-landing.md](game-page-landing.md)
+
+The user turned the tabs combo down (2026-12-01: tabs could bury important information; pills preferred) and asked what someone
+needs on landing. The answer is in game-page-landing.md: a moment slot, the field with three pills as views of the same people, how it
+scores in a line, and doors. The combo below is kept as the record of what was tried.
+
+### The tabs combo (not taken)
 
 The user (2026-12-01): B's page might be best (no long scrolling), but A's graphics are more informative; is there a combo? The
 combo, mocked (`page-<game>` in the mock; the long page is kept as `page-long-<game>`):
