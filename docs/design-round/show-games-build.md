@@ -279,7 +279,9 @@ world, game, tab and viewer). Not yet: a production copy walked (before any push
 - Answers: when nobody called it, the tab says "Nobody saw it coming" without naming who went home (the verdict isn't read yet). Lane A, slice 2.
 - Scores: someone behind shows "No lineup" for an episode they haven't watched, where the design says "Hasn't watched it" (the page
   doesn't read others' marks outside own pace). Lane A, with slice 3's watcher reads.
-- The season grid keeps today's look under the ladder (standings order fixed, the page's colours); the mock's tile repaint isn't done.
+- ~~The season grid's tile repaint~~: done after the review (the user, 2026-12-01): `SeasonGrid`'s `tiles` look on the league page (the
+  mock's sgrid: a tile a square, the night's best in bone, a won week teal, the latest five whole in view, your name in the chyron
+  line, a name opening you and them). Today's page keeps its own look.
 - The span past 12 episodes narrows its stops (numbered every 5th and at the ends) rather than drawing two drag thumbs.
 - The world has no merge or swap, so the turning-point presets weren't seen on a real season yet.
 - BACKLOG 320's fix wasn't walked (no world puts one person on two couches with a game on each).

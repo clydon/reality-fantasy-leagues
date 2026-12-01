@@ -435,7 +435,10 @@ function keyWords(g: GameView): string {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void }) {
+  // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
+  // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
+  // you and them (`onPerson`). Today's page keeps its own look.
   const p = g.plays;
   const all = [...m.couch.podium, ...m.couch.rows];
   const [open, setOpen] = useState(false);
@@ -444,8 +447,14 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
   const eps = p.episodes;
   const latest = eps.at(-1) ?? null;
   const cols = eps.length + (p.next ? 1 : 0);
-  const many = cols > VISIBLE + 1;
-  const tmpl = many ? `repeat(${cols}, 30px)` : `repeat(${cols}, minmax(0, 1fr))`;
+  const many = cols > (tiles ? 5 : VISIBLE) + 1;
+  // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
+  const [room, setRoom] = useState<number | null>(null);
+  const shown = Math.min(cols, 6);
+  const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
+  const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
+  const RH = tiles ? "h-[38px]" : ROW;
+  const line = tiles ? "" : "border-t border-border";
   const box = useRestack(rows.map((s) => s.playerId));
   // On the league page, everyone in the colour the rest of the page gives them.
   const look = useLookOrNull();
@@ -454,9 +463,19 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
   useLayoutEffect(() => {
     const c = scroller.current;
     if (c && many) c.scrollLeft = c.scrollWidth;
-  }, [many, cols]);
+  }, [many, cols, room]);
+  useLayoutEffect(() => {
+    const c = scroller.current;
+    if (!c || !tiles) return;
+    const fit = () => setRoom(c.clientWidth);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, [tiles]);
   const rowOf = new Map(g.table.map((r) => [r.playerId, r]));
   const person = (playerId: string, episode: number | null) => drill.open({ kind: "person", playerId, episode });
+  const name = (playerId: string) => (onPerson ? onPerson(playerId) : person(playerId, latest));
   const square = (playerId: string, episode: number) => (p.kind === "result" ? drill.open({ kind: "matchup", playerId, episode }) : person(playerId, episode));
   const po = p.kind === "result" ? g.matchups?.playoffs : null;
   const cut = m.couch.cutAfter ?? (po && all.length > po.teams ? po.teams : null);
@@ -465,14 +484,16 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
   const unit = m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;
   return (
-    <section className="mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4" data-game-couch={m.couch.unit} data-game-grid={p.kind}>
-      <div className="mb-2.5 flex items-baseline justify-between gap-2">
-        <h2 className="type-caption text-[24px]">The season</h2>
-      </div>
+    <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
+      {!tiles && (
+        <div className="mb-2.5 flex items-baseline justify-between gap-2">
+          <h2 className="type-caption text-[24px]">The season</h2>
+        </div>
+      )}
       {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
-        <div className="w-[84px] flex-none">
+        <div className={`${tiles ? "w-[80px]" : "w-[84px]"} flex-none`}>
           <div className="h-[26px]" />
           {rows.map((s, i) => (
             <div key={s.playerId}>
@@ -482,36 +503,36 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
                 data-restack={s.playerId}
                 data-player={s.name}
                 data-door-person={s.playerId}
-                onClick={() => person(s.playerId, latest)}
-                className={`nd-press flex ${ROW} items-center gap-1.5 border-t border-border text-left ${s.you ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
+                onClick={() => name(s.playerId)}
+                className={`nd-press flex ${RH} items-center gap-1.5 ${line} text-left ${s.you && !tiles ? "-ml-2 w-[calc(100%+8px)] rounded-l-[3px] bg-secondary pl-2" : "w-full"}`}
               >
                 <Avatar id={s.userId ?? s.playerId} name={s.name} size={20} colour={look?.colour(s.userId ?? s.playerId)} />
-                <span className={`min-w-0 truncate text-[14px] font-semibold ${s.out && p.kind !== "result" ? "text-muted-foreground" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
+                <span className={`min-w-0 truncate text-[14px] ${tiles ? "font-bold" : "font-semibold"} ${s.out && p.kind !== "result" ? "text-muted-foreground" : tiles && s.you ? "text-chyron-line" : ""}`}>{s.you ? "You" : s.name.split(" ")[0]}</span>
               </button>
             </div>
           ))}
-          {lives && <div className={`flex ${ROW} items-center border-t border-border text-[13px] font-semibold text-muted-foreground`}>Lives</div>}
+          {lives && <div className={`flex ${RH} items-center ${line} text-[13px] font-semibold text-muted-foreground`}>Lives</div>}
         </div>
         {/* The episodes: the latest seven in view, earlier ones a scroll away. */}
         <div ref={scroller} className={`min-w-0 flex-1 ${many ? "overflow-x-auto [scrollbar-width:none]" : ""}`}>
           <div style={{ width: many ? "max-content" : undefined }}>
-            <div className="grid h-[26px]" style={{ gridTemplateColumns: tmpl }}>
+            <div className="grid h-[26px]" style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={`type-caption grid h-[26px] place-items-center rounded-t-[3px] text-[13px] ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
-                  {epName(words, n, "col")}
+                <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid h-[26px] place-items-center rounded-t-[3px] text-[13px] ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                  {epName(words, n, tiles ? "short" : "col")}
                 </button>
               ))}
-              {p.next && <span className="type-caption grid h-[26px] place-items-center text-[13px] text-muted-foreground">{epName(words, p.next.episode, "col")}</span>}
+              {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold text-muted-foreground" : "type-caption grid h-[26px] place-items-center text-[13px] text-muted-foreground"}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
               const sq = p.rows[s.playerId] ?? [];
               return (
                 <div key={s.playerId}>
                   {cutAt(i) && <CutRow />}
-                  <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${ROW} border-t border-border ${s.you ? "bg-secondary" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl }}>
+                  <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
-                      <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        <Cell g={g} x={x} />
+                      <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
+                        {tiles ? <Tile g={g} x={x} /> : <Cell g={g} x={x} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -521,7 +542,7 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
               );
             })}
             {lives && (
-              <div className={`grid ${ROW} border-t border-border`} style={{ gridTemplateColumns: tmpl }} data-game-lives>
+              <div className={`grid ${RH} ${line} ${tiles ? "items-center" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }} data-game-lives>
                 {eps.map((n) => (
                   <span key={n} className="type-num grid place-items-center text-[16px] text-muted-foreground">
                     {lives.after[n] ?? "–"}
@@ -537,8 +558,8 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
-              <div data-restack={s.playerId} className={`flex ${ROW} flex-col items-end justify-center border-t border-border ${s.you ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
-                <b className={`type-num text-[20px] leading-none ${s.out && p.kind !== "result" ? "text-muted-foreground" : ""}`}>{s.value}</b>
+              <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
+                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${s.out && p.kind !== "result" ? "text-muted-foreground" : ""}`}>{s.value}</b>
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
                     <span className="type-caption mt-1 rounded-[2px] bg-good px-1 text-[11px] tracking-[0.04em] text-good-foreground">Champ</span>
@@ -552,8 +573,8 @@ export function SeasonGrid({ g, m, words, due, drill }: { g: GameView; m: PageMo
             </div>
           ))}
           {lives && (
-            <div className={`flex ${ROW} items-center justify-end border-t border-border`}>
-              <b className="type-num text-[20px]">{m.couch.coop?.lives ?? lives.of}</b>
+            <div className={`flex ${RH} items-center justify-end ${line}`}>
+              <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"}`}>{m.couch.coop?.lives ?? lives.of}</b>
             </div>
           )}
         </div>
@@ -598,6 +619,33 @@ export function CutRow({ label }: { label?: string }) {
   );
 }
 
+/** One square as a tile (the league page's grid, the mock's sgrid .sc): the night's best in bone, a won week in teal, a loss in muted
+ *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
+function Tile({ g, x }: { g: GameView; x: Square }) {
+  const k = g.plays.kind;
+  const base = "type-num relative grid h-[30px] w-full place-items-center rounded-[6px] text-[12.5px]";
+  const quiet = <span className={`${base} bg-secondary/45 text-muted-foreground`}>–</span>;
+  if (k === "pick") return x.pick ? <span className={`${base} bg-secondary`}><NightCell g={g} pk={x.pick} tile /></span> : quiet;
+  if (k === "result") {
+    if (!x.result) return quiet;
+    if (x.waiting) return <b data-waiting className={`${base} border border-dashed border-edge text-muted-foreground`}>…</b>;
+    return <b className={`${base} ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-secondary text-foreground"}`}>{x.result.r}</b>;
+  }
+  if (g.plays.blocks.includes("boots") && x.held) {
+    const left = x.held.length - (x.left?.length ?? 0);
+    return (
+      <b className={`${base} bg-secondary text-foreground`}>
+        {left}
+        {!!x.left?.length && <i aria-label="one went home" className="absolute right-1 top-1 size-1.5 rounded-full bg-live" />}
+      </b>
+    );
+  }
+  if (x.points === null) return quiet;
+  const v = k === "race" ? (x.total ?? 0) : x.points;
+  const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
+  return <b className={`${base} ${x.won ? "bg-good text-good-foreground" : x.best ? "bg-foreground text-background" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
+}
+
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
 function Cell({ g, x }: { g: GameView; x: Square }) {
   const k = g.plays.kind;
@@ -628,7 +676,7 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
  * line); a skipped night is a dash, never a miss; a second pick that counted is a pip at the square's foot. One glyph a square, so
  * it reads at 30 columns.
  */
-function NightCell({ g, pk }: { g: GameView; pk: NonNullable<Square["pick"]> }) {
+function NightCell({ g, pk, tile = false }: { g: GameView; pk: NonNullable<Square["pick"]>; tile?: boolean }) {
   const kind = nightKind(pk);
   if (kind === "skipped") return <Minus data-night="skipped" className="size-4 text-muted-foreground" aria-label="skipped: nobody left to pick" />;
   const deciding = pk.correct !== false && pk.second && !pk.second.void && pk.second.correct === false ? pk.second.id : pk.id;
@@ -636,7 +684,7 @@ function NightCell({ g, pk }: { g: GameView; pk: NonNullable<Square["pick"]> }) 
   return (
     <span className="relative block size-6" data-night-cell={kind ?? "waiting"}>
       {c ? <Face src={c.photo} name={c.name} className={`size-6 rounded-[2px] text-[10px] ${kind && kind !== "stayed" ? "opacity-50 grayscale" : ""}`} /> : <span aria-label="No pick" className="block size-6 rounded-[2px] border border-dashed border-edge" />}
-      {kind && <NightBadge kind={kind} cost={pk.boughtBack} className="absolute -right-[5px] -top-[5px] size-3.5" />}
+      {kind && <NightBadge kind={kind} cost={pk.boughtBack} className={tile ? "absolute -bottom-[3px] -right-[7px] size-3" : "absolute -right-[5px] -top-[5px] size-3.5"} />}
       {pk.second && !pk.second.void && <i role="img" data-night-second aria-label="a second pick counted" className="absolute -bottom-[5px] left-1/2 h-[3px] w-3 -translate-x-1/2 rounded-full bg-foreground" />}
     </span>
   );

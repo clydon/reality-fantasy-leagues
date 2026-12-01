@@ -945,7 +945,9 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
         </p>
       )}
       <Ladder {...p} gl={gl} />
-      {!(gl.design.measure === "hearts") && <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} />}
+      {!(gl.design.measure === "hearts") && (
+        <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
+      )}
     </div>
   );
 }
