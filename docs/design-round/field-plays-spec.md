@@ -1,0 +1,127 @@
+# The field, play by play: the page spec (Intent)
+
+The user, 2026-11-30: "really take a great approach to the field view, mock some beautiful animations that are unique to
+different plays. They should be informative and exciting. The height should not be more than double what it currently is,
+preferably a bit less. I want to see rushes, throws, penalties, kicks, interceptions, fumbles, etc."
+
+## The strip's one job
+
+Show how the ball got where it is, in the second after the play reaches you, then hold where the game stands for the next
+snap. Today the strip jumps: the line of scrimmage slides, and how it got there is only in the words of the play list. A
+40-second wait between snaps ends in a silent leap.
+
+## Two people, two arcs (not smoothed into one)
+
+- **With the game on TV** (most of the couch). The phone is a second screen, and they look down between snaps. The animation is
+  a recap of what they just saw. They need it short, and its settled state has to carry the facts on its own: who, how far,
+  the new down. The excitement is a bonus.
+- **Following without the broadcast** (at work, at a kid's game, a game they're catching up on later). The animation is the
+  play. They need it readable as a play (a throw looks like a throw, a turnover looks like a turnover) and worth watching.
+- Across both, the **casual player** needs "good or bad for my side?" in a glance (colour, direction, one big word:
+  TOUCHDOWN, INTERCEPTED). The **sweat** wants who, how far, the yards after the catch and the spot.
+
+## Situations, and what the strip shows in each (in rank order)
+
+| Situation | What it shows |
+|---|---|
+| A play reaches you, live or on your own clock (plays come at their broadcast gaps) | 1. The play's motion. 2. At landing: the yards at the ball, then a first down if it earned one, then the next snap's down and distance, then the result line. 3. Settled: the play's trace, the new spots. |
+| Several plays at once (Watch from, jumping ahead, the app reopened) | No chain of animations. The field settles straight to the newest play's end: its trace, its result line, the spots. Tap to replay it. |
+| A break (timeout, two-minute warning, end of a quarter or half) | No motion. The field dims a little, a quiet plate names the break ("Timeout · DET · 2 left"), and the last play's trace stays. |
+| A score or a turnover | The big caption (TOUCHDOWN, INTERCEPTED, FUMBLE, SAFETY, GOOD) holds about 1.5 s, then folds into the result line. |
+| Reduced motion | Each play lands straight in its settled state (trace, yards, result line) with a short crossfade. Nothing moves. |
+| You looked away, the screen went off, or the tab was hidden | Coming back to a newer play settles it rather than replaying something minutes old. |
+
+## Nothing is told before the ball gets there
+
+- At the snap, the header keeps the down and distance the play **started** from. Its right side (the result line) fades out.
+- The motion runs. The outcome lands **when the ball stops** (the tackle, the catch, the kick coming down), in this order:
+  1. the yards at the ball (+12, −8);
+  2. the line to gain moves, with a 1ST DOWN stamp if one was earned;
+  3. the header turns to the next snap's down and distance;
+  4. the result line: who and what.
+- **The score bar waits too.** A touchdown's 6 lands when the ball crosses the goal line, a field goal's 3 when the ball passes
+  the uprights. Today the score bar would give it away first: the live view holds its new score until the strip says the play
+  landed. Likewise, the play list's new row slides in at landing, not at arrival.
+
+## What each kind of play must say
+
+The motion's grammar follows what fans already know from ESPN's Gamecast, the NFL app's drive chart and broadcast telestrators: a
+**solid line is a run**, a **dashed arc is a throw**, a **tall arc is a kick**, a **colour flip is a turnover**, and a **yellow flag is a penalty**.
+
+| Kind | The motion | The result line (who, how far) | After |
+|---|---|---|---|
+| Run | Handoff, a burst through the gap the words name (left end … up the middle … right end), a solid trail | "J. Williams +12" | The new down. A first down stamps at the line to gain |
+| Run for a loss | The burst meets the wall and is driven back | "J. Gibbs −3" | The new down |
+| Run for a touchdown | The run, then the end zone floods with the scorer's colour | TOUCHDOWN caption, then "K. Turpin 22-yd run" | The score ticks at the line; then the kickoff spot |
+| Short pass | A short dropback, a low quick throw to the side named, the catch, then the run after it | "C. Williams → K. Raymond +12 (6 after the catch)" | The new down |
+| Deep pass | A longer dropback, a high arc with hang time, the catch | "J. Goff → J. Williams +39" | The new down |
+| Touchdown pass | The deep pass into the end zone; the flood | TOUCHDOWN, then "Stroud → N. Collins 42 yds" | The score ticks at the catch |
+| Incomplete | The throw to where it was aimed; the ball falls and bounces; an ✕ | "Incomplete · deep right for J. Williams" | Same spot, the next down |
+| Sack | Dropback, the rusher closes, a hit, the passer driven back | "SACK · D. Moore −8" (the defence's colour) | The new down |
+| Interception | The throw is cut off where it was picked; possession flips (arrow and colours); the return runs back the other way | INTERCEPTED, then "A. Haulcy, 2-yd return" | The other side's ball |
+| Fumble lost | The run or catch, the ball pops loose and bounces, a scramble, the recovery in the other colour | FUMBLE, then "C. Donaldson · recovered by CHI A. Booker" | The other side's ball |
+| Punt | The punter steps back, a tall tumbling arc with hang time, the landing; then a return run, a fair catch (FC) or a touchback (the ball rolls in and is placed) | "Punt 64 yds · K. Turpin 24-yd return" | The other side's ball |
+| Kickoff | The tee at the 35, a long arc; a touchback is placed, a return runs | "Touchback · CHI 35" or "D. Carter 23-yd return" | The receiving side's ball |
+| Field goal good | The snap back, the kick toward the uprights, through; the uprights flash | GOOD, then "C. Santos 40 yds" | The score ticks at the uprights; then the kickoff |
+| Field goal missed | The kick veers the way the words say (wide left or right) or drops short | "No good · B. Aubrey 40 yds, wide left" | The other side's ball at the spot |
+| Flag before the snap | The flag is tossed in, lands at the line, the ball is walked off | "False Start · J. Scruggs · 5 yds" (the flagged side's tag) | The same down, the new distance |
+| Flag that wipes out a play | The play runs as a ghost, the flag lands at the foul, the ghost is struck out, the ball is walked off | "Defensive Holding · IND K. Harris · 5 yds, auto 1st down" | The new down |
+| Safety | Driven back into his own end zone; the end zone floods with the defence's colour | SAFETY, then "D. Jones sacked by W. Anderson" | The score ticks; then the free kick |
+| Kneel or spike | A small dip, or the ball slapped down | "Kneel" | The clock runs |
+| Timeout, two-minute warning, a quarter's end | No motion (see Situations) | "Timeout · DET · 2 left" | |
+
+**Lanes are a fair picture, the numbers are exact.** The words say left, middle or right, and short or deep, so the throw goes to that
+third of the field. The yards, spots, downs and names are ESPN's own. No play draws all 22 players or a route: nothing in the data
+places them, and a made-up formation would be a false picture.
+
+## Settled state (until the next play)
+
+- The last play's trace, faint: the throw dashed, the run solid, a kick a dotted arc, a turnover's return in the other colour.
+- The line of scrimmage and the line to gain for the next snap. The drive so far as a thin band in the offence's colour.
+- The header: left, the next snap's down and distance with its spot; right, the last play's result line.
+
+## Replay
+
+- Tap the field to replay the last play. A small replay mark shows once it settles; the whole field is the target.
+- History stays in the play list below. Tapping a row there to play it on the field is a natural next step, but it isn't in
+  this round.
+
+## Size
+
+At 390 the strip today is 80 px (a 28 px line over a 46 px field). The new one is 28 px + 6 px + a 96 px field = **130 px**,
+1.6×, under the user's ceiling of 2×. The height gives the field its width in lanes: left, middle, right, and the hashes.
+
+## Accessibility
+
+- At landing a polite live region says the result line in words: "Pass complete, Caleb Williams to Kalif Raymond, 12 yards,
+  first down."
+- Colour never stands alone: every turnover and score has its word.
+- Reduced motion lands every play settled (above).
+
+## Left out, and why
+
+- 22 players, formations and routes: the data doesn't have them.
+- A 3D camera or perspective field: at 96 px it costs readability for little.
+- Sound and haptics: not now; later as an opt-in.
+- Playing older plays from the list: the next step, not this round.
+- College football: its words name directions differently, so it gets these once its reader parses them.
+
+## Open questions (about the flow)
+
+- Does the score bar hold a touchdown until the ball crosses the line? Recommended yes, and the play list's row the same.
+- On catch-up, settle on the newest play (recommended), or play a fast reel of the batch?
+
+## First-view requirements (Perception-First Design, 2026-11-30)
+
+- **R1, one mover.** During a play only the ball (and whoever carries it) moves. Labels appear when it stops, and the landing
+  adds at most three new facts (the yards, the down, the result line). No yard counter ticks along a run.
+- **R2, the settled frame tells it all.** The trace's shape says the kind of play, its colour says whose, its end says how far,
+  and a score or turnover always leaves its word. Most people see only this frame.
+- **R3, one grammar.** Solid = carried, dashed = thrown, a tall arc = kicked, the team's colour = whose, the other side's
+  colour = a turnover. Yellow belongs only to the rule's own marks (the line to gain, the flag): a first down is the line
+  moving and a white plate, and the uprights are white. Every result line reads who · what · yards.
+- **R4, intensity follows consequence.** Three tiers: routine (about 1 s, quiet), big (20+ yards: longer, a caption), and
+  turnover or score (a hit-pause, the colour flip or the end-zone flood, a caption that holds). Direction toward the other end
+  zone reads as good for the offence from the motion alone.
+- **R5, true to time and honest.** Facts land in order when the ball stops (yards, first down, down and distance, result line,
+  then score); a lane drawn from "deep right" looks approximate; the last play is one tap from replay.
