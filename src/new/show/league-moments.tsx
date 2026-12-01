@@ -928,7 +928,9 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
 
 /** A blind draft's Draft tab: the rule and the privacy, your team a slot each, who's in (faces, never their picks), the commit beside
  *  your slots ("Choose 2 more", then "Lock in your team"); locked in, Change until everyone's in. Then the pool with rings. */
-export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d: DraftGame }) {
+/** A blind draft: your team in slots, who's in, Lock in. At a stage's draft (`prev`: the stage just played, the merge's draft) it's a
+ *  new team for this stage, and the cast is the stats table, still in first, ranked by what each did in that stage's episodes. */
+export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg: GameView; d: DraftGame; prev?: GameView | null }) {
   const seasonId = show.header?.seasonId ?? "";
   const write = useDraftWrite(seasonId);
   const me = d.you;
@@ -961,17 +963,25 @@ export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
     setBusy(false);
   };
   const names = (xs: typeof d.seats) => andList(xs.map((x) => (x.you ? "you" : firstName(x.name))));
+  const here = prev ? stageName(wg) : null;
+  // The numbers to pick by: the stage just played's episodes (the season's so far for a draft that starts late), once there are any.
+  const seen = show.seenThrough ?? 0;
+  const span: [number, number] | null = prev && prev.from ? [prev.from, Math.min(prev.to ?? seen, seen)] : seen >= 1 ? [1, seen] : null;
+  const [tSpan, setTSpan] = useState<[number, number] | null | undefined>(undefined);
   if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
   return (
     <div data-draft-tab="blind">
       <section data-mine-panel="blind" data-due={locked ? "no" : "yes"} className={`rounded-[14px] bg-card p-3.5 ${locked ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
         <b className="block text-[19px]">
-          Pick {d.size}
-          {start ? ` · start ${start} each episode` : ""}
+          {here ? `${here}: pick ${d.size}` : `Pick ${d.size}`}
+          {start ? ` · start ${start}${here ? "" : " each episode"}` : ""}
         </b>
-        <p className="mt-1 text-[14px] text-muted-foreground">{locked ? "Locked in. You can change it until everyone is in." : "Anyone can be on more than one team. Change it until everyone's in."}</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">
+          {prev && !locked ? `${stageName(prev)} is done: your team there stays as it was. ` : ""}
+          {locked ? "Locked in. You can change it until everyone is in." : "Anyone can be on more than one team. Change it until everyone's in."}
+        </p>
         <p className="mb-2 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
-          Your team · {now.length} of {d.size}
+          Your {here ? `${here} ` : ""}team · {now.length} of {d.size}
         </p>
         <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, d.size)}, minmax(0,1fr))` }}>
           {Array.from({ length: d.size }, (_, i) => {
@@ -1006,6 +1016,34 @@ export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
           </button>
         )}
       </section>
+      {span ? (
+        <>
+          <p className="mb-2 mt-4 text-[14.5px] text-muted-foreground">
+            Ranked by what each did in {span[0] === span[1] ? epName(show.words, span[0], "short") : `Ep ${span[0]}–${span[1]}`}
+            {prev ? ` (${stageName(prev)})` : ", the season so far"}.
+          </p>
+          <StatTable
+            seasonId={show.header?.seasonId ?? ""}
+            couchId={show.couch?.id ?? null}
+            // (Its Points: the stage just played's, the same scoring over the episodes it ranks by; the new stage has none yet.)
+            game={prev ?? wg}
+            who={[{ id: "in", label: "Still in" }, { id: "all", label: "Everyone" }]}
+            surface="page"
+            span={tSpan === undefined ? span : tSpan}
+            onSpan={setTSpan}
+            pick={{
+              can: (id) => !locked && !d.cast.find((c) => c.id === id)?.left,
+              why: (id) => (d.cast.find((c) => c.id === id)?.left ? "Went home" : null),
+              chosen: now,
+              verb: "Add",
+              onToggle: toggle,
+            }}
+            onOpen={() => {}}
+            latest={show.latestAired}
+          />
+        </>
+      ) : (
+      <>
       <div className="mt-4 flex items-baseline justify-between">
         <b className="text-[16px]">Everyone</b>
         <small className="text-[13.5px] text-muted-foreground">A to Z</small>
@@ -1014,6 +1052,8 @@ export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
       {[...d.cast].sort((a, b) => a.name.localeCompare(b.name)).map((f) => (
         <PoolRow key={f.id} f={f} line={now.includes(f.id) ? "On your team" : (f.tribe?.name ?? "")} control={locked ? (now.includes(f.id) ? <Check className="size-5 text-good" aria-hidden /> : null) : <Ring on={now.includes(f.id)} label={`Choose ${firstName(f.name)}`} onTap={() => toggle(f.id)} />} />
       ))}
+      </>
+      )}
     </div>
   );
 }
@@ -1026,7 +1066,7 @@ const stageName = (x: GameView) => x.name.split(" · ").slice(-1)[0];
 
 /** The header's line for a game in stages (Lane B round 2): the stage you're in and your place overall, the nearest goal overall, then
  *  the stages as a rail (each filled by the episodes it's played; a stage done says how you did, the current one how far it's gone). */
-export function StageLine({ show, g }: { show: ShowData; g: GameView }) {
+export function StageLine({ show, g, drafting = null }: { show: ShowData; g: GameView; drafting?: DraftGame | null }) {
   const all = glanceOf(g, { next: show.upNext?.number ?? null });
   const stages = stagesOf(show, g);
   const now = stages.find((x) => !x.over && x.from !== null && x.from <= g.through + 1) ?? stages.find((x) => !x.over) ?? stages[stages.length - 1] ?? null;
@@ -1039,9 +1079,10 @@ export function StageLine({ show, g }: { show: ShowData; g: GameView }) {
         <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
           <b className="text-[15.5px] text-foreground">
             {now ? stageName(now) : g.name}
-            {you ? ` · ${you.tied ? `T${you.place}` : ord(you.place)} overall` : ""}
+            {/* At a stage's draft (the merge's): a new team, and where you stand overall going in. */}
+            {drafting ? " · a new team" : you ? ` · ${you.tied ? `T${you.place}` : ord(you.place)} overall` : ""}
           </b>
-          {all.goal ? ` · ${all.goal}` : ""}
+          {drafting ? (you ? ` · ${you.tied ? "tied " : ""}${ord(you.place)} overall going in` : "") : all.goal ? ` · ${all.goal}` : ""}
         </span>
       </div>
       <div className="mt-2.5 grid gap-3 pl-10" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }}>
@@ -1058,7 +1099,7 @@ export function StageLine({ show, g }: { show: ShowData; g: GameView }) {
               </span>
               <b className={`mt-1.5 block truncate text-[14px] ${cur ? "text-foreground" : "text-muted-foreground"}`}>{stageName(x)}</b>
               <small className="block text-[13px] text-muted-foreground">
-                {x.over ? (me ? `you ${String(me.rank).startsWith("T") ? "tied " : ""}${ord(me.place)} · ${num(me.total)}` : "done") : played > 0 ? `${played} of ${len} played${me ? ` · ${ord(me.place)} so far` : ""}` : `from ${epName(show.words, from, "short")}`}
+                {x.over ? (me ? `${drafting ? "done · " : ""}you ${String(me.rank).startsWith("T") ? "tied " : ""}${ord(me.place)} · ${num(me.total)}` : "done") : cur && drafting ? (drafting.phase === "waiting" ? "its draft is next" : "drafting now") : played > 0 ? `${played} of ${len} played${me ? ` · ${ord(me.place)} so far` : ""}` : `from ${epName(show.words, from, "short")}`}
               </small>
             </span>
           );
@@ -1280,20 +1321,24 @@ export function BountyPanel({ wg, gl }: { wg: GameView; gl: GlanceM }) {
   const rows = [...gl.field].sort((x, y) => (b[y.playerId] ?? 0) - (b[x.playerId] ?? 0));
   return (
     <section data-bounties className="rounded-[14px] bg-card p-3.5">
-      <b className="block text-[18px]">Bounties, net this season</b>
-      <p className="mt-1 text-[14px] leading-snug text-muted-foreground">Already in the totals above, not in the episodes below. When one of yours votes out someone else&apos;s starter, you take points from that starter&apos;s owner.</p>
+      <div className="flex items-baseline justify-between gap-2.5">
+        <b className="min-w-0 text-[18px]">Bounties, net this season</b>
+        {wg.page.facts.bounty && <span className="flex-none text-[13px] text-muted-foreground">{plural(wg.page.facts.bounty.points, "pt")} a vote-out</span>}
+      </div>
+      <p className="mt-1 text-[14px] leading-snug text-muted-foreground">Already in the totals above, not in the episodes below. When one of yours votes out someone else&apos;s starter, you take {wg.page.facts.bounty ? plural(wg.page.facts.bounty.points, "point") : "points"} from that starter&apos;s owner.</p>
       {rows.map((p) => {
         const v = b[p.playerId] ?? 0;
         const w = (Math.abs(v) / top) * 50;
         return (
-          <div key={p.playerId} data-bounty={p.first} className="mt-2 grid grid-cols-[28px_64px_minmax(0,1fr)_44px] items-center gap-2.5">
+          <div key={p.playerId} data-bounty={p.first} className="mt-2 grid grid-cols-[28px_64px_minmax(0,1fr)_66px] items-center gap-2.5">
             <PersonTile id={p.userId ?? p.playerId} name={p.name} size={26} you={p.you} bot={p.bot} />
             <span className="truncate text-[14.5px] font-semibold">{p.you ? "You" : p.first}</span>
             <span aria-hidden className="relative h-2.5 rounded-[2px] bg-border">
               <i className="absolute -bottom-1 -top-1 left-1/2 w-0.5 -translate-x-1/2 bg-muted-foreground" />
               {v !== 0 && <i className={`absolute inset-y-0 rounded-[2px] ${v > 0 ? "bg-good" : "bg-live"}`} style={v > 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />}
             </span>
-            <b className={`type-num text-right text-[16px] ${v > 0 ? "text-good" : "text-muted-foreground"}`}>{v ? signed(v) : "0"}</b>
+            {/* The net in words (the mock's): taken from others, given to them, or even. */}
+            <b className={`type-num whitespace-nowrap text-right text-[16px] ${v > 0 ? "text-good" : "text-muted-foreground"}`}>{v > 0 ? `took ${num(v)}` : v < 0 ? `gave ${num(-v)}` : "even"}</b>
           </div>
         );
       })}

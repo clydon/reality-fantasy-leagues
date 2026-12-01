@@ -268,7 +268,7 @@ export function Stages({ stages, seasonId }: { stages: NonNullable<HeroM["stages
 
 /** A game of questions answered on the page. Once every open question has your answer it folds to one line, your answers and
  *  "Change your answers" (as the twist chooser folds), so the season grid comes back into the first screen. */
-export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start = false }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void; inPanel?: boolean; start?: boolean }) {
+export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start = false, titledBy = null }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void; inPanel?: boolean; start?: boolean; titledBy?: string | null }) {
   const r = useGameQuestions(seasonId, g.leagueId, null);
   const d = r.data;
   // `start`: open to choose even when every question has an answer (the finale's: an answer that went home is due again).
@@ -293,7 +293,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
       ) : !d ? (
         <p className="text-sm text-muted-foreground">Couldn&apos;t load the questions. Try again in a moment.</p>
       ) : (
-        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, q.mine, q.status]))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} />
+        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, q.mine, q.status]))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} titled={!!titledBy && open.length === 1 && open[0].ask === titledBy} />
       )}
     </section>
   );

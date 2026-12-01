@@ -86,11 +86,15 @@ export function LeaguePage(p: LeagueProps) {
   const drafting = !p.watcher && draftOn(p.draft) ? p.draft : null;
   // A one-episode game (slice 5): no Standings (one episode's standings are its result: the results tab, then Final).
   const oneEp = oneGame(wg);
+  // Before its one episode, its results tab is everyone's picks (the mock's state-oneep): Scores once the episode counts.
+  const oneEpBefore = oneEp && wg.through < (wg.from ?? 0);
+  // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
+  const counted = !!drafting && p.g.plays.kind === "staged" && p.stageDone.length > 0;
   const tabs = drafting
-    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
+    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
     : tabsOf(gl, wg)
         .filter((t) => !(oneEp && t.key === "standings"))
-        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : t));
+        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const t = new URL(window.location.href).searchParams.get("tab") as TabKey | null;
@@ -135,13 +139,14 @@ export function LeaguePage(p: LeagueProps) {
       <div className="mx-4 mt-3 min-w-0" role="tabpanel">
         {on === "mine" && drafting && (
           <>
-            {drafting.kind === "snake" ? <SnakeDraftTab show={show} wg={wg} d={drafting} /> : <BlindDraftTab show={show} wg={wg} d={drafting} />}
+            {drafting.kind === "snake" ? <SnakeDraftTab show={show} wg={wg} d={drafting} /> : <BlindDraftTab show={show} wg={wg} d={drafting} prev={counted ? p.stageDone[p.stageDone.length - 1] : null} />}
             <DraftRoomLink show={show} d={drafting} />
           </>
         )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
         {on === "mine" && !drafting && (p.watcher ? <JoinTab {...p} gl={gl} /> : final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
-        {(on === "scores" || on === "picks" || on === "answers") && <ResultsTab {...p} gl={gl} kind={on} />}
+        {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
+        {(on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} />)}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} />)}
@@ -205,8 +210,8 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         )}
       </div>
       {/* A game in stages (slice 5): the header's line names the stage and your place overall, the stages a rail under it. */}
-      {g.plays.kind === "staged" && !p.drafting && !p.final ? (
-        <StageLine show={show} g={g} />
+      {g.plays.kind === "staged" && !p.final ? (
+        <StageLine show={show} g={g} drafting={p.drafting} />
       ) : (
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
@@ -393,7 +398,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         )}
         {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-[13.5px] text-muted-foreground">The couch has {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
         <div className={parlay ? "relative mt-1 border-l-2 border-foreground/70 pl-3 before:absolute before:-left-0.5 before:top-0 before:w-3 before:border-t-2 before:border-foreground/70 before:content-[''] after:absolute after:-left-0.5 after:bottom-0 after:w-3 after:border-b-2 after:border-foreground/70 after:content-['']" : undefined} data-parlay-bracket={parlay ? "" : undefined}>
-          <InPlaceQuestions inPanel seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+          <InPlaceQuestions inPanel seasonId={seasonId} g={g} titledBy={!parlay && n.title && n.state === "due" ? n.title : null} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
         </div>
       </Panel>
     ) : wg.bingo ? (
@@ -793,7 +798,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   if (!eps.length || gl.through < 1)
     return (
       <Panel>
-        <p className="text-[15px] text-muted-foreground">Nothing counted yet, as far as you&apos;ve watched.</p>
+        <p className="text-[15px] text-muted-foreground">{oneGame(wg) && wg.from ? `Everyone's picks show here once ${epName(show.words, wg.from, "short")} locks, and their points once it's played.` : "Nothing counted yet, as far as you've watched."}</p>
       </Panel>
     );
   return (

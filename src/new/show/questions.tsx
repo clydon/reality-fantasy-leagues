@@ -162,7 +162,8 @@ function worth(q: QuestionView): string {
   if (q.bot) {
     if (q.answer === "number") return `Closest gets ${pts(q.points)}, if closer than the bot`;
     if ((q.answer === "person" || q.answer === "group") && ((q.pick ?? 1) > 1 || q.each)) return `${(q.pick ?? 1) > 1 ? `Name ${q.pick} · ` : ""}${pts(q.points)} for each one right that the bot didn't name`;
-    return `${pts(q.points)} if you're right and the bot ${q.answer === "person" || q.answer === "group" ? "named someone else" : "said otherwise"}`;
+    // (Round 2's words: "the bot isn't"; while it's open, that the bot answers too and when its call shows.)
+    return `${pts(q.points)} if you're right and the bot isn't${q.status === "open" ? ". The bot answers too: its call shows when it locks." : ""}`;
   }
   if (q.answer === "chips") return `${pts(q.points)} for each chip on someone right`;
   if (q.answer === "order") return `${pts(q.points)} for each one in the right place`;
@@ -219,7 +220,7 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
  *  the yellow; on a game's own page (`place` "page", the move made in place: game-page.tsx) the strip has the screen's one yellow, so
  *  Save is a white confirm that names what it saves, and the score is the page's big graphic, not a plate here. */
 /** `onPlayer`: open a named player's season (a sport's pick table: the game page's drill, BACKLOG 263). */
-export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void }) {
+export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, titled = false }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
   const after = useAfterAnswers();
   // The groups (tribes) too, for a group answer (A6): their ids never meet a castaway's.
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
@@ -281,7 +282,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer }: 
               <LockLine at={lock} closed={!gOpen.length} />
             </div>
             {g.list.map((q) => (
-              <Question key={q.id} q={q} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} />
+              <Question key={q.id} q={q} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} titled={titled} />
             ))}
           </section>
         );
@@ -314,14 +315,15 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer }: 
 }
 
 /** One question: its answer to give (open), why it waits (behind, or its game's line not out yet), or how it went (closed). */
-function Question({ q, d, cast, value, onValue, others, onPlayer }: { q: QuestionView; d: GameQuestions; cast: Map<string, QuestionFace>; value: unknown; onValue: (v: unknown) => void; others: QuestionView[]; onPlayer?: (id: string, name: string) => void }) {
+function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false }: { q: QuestionView; d: GameQuestions; cast: Map<string, QuestionFace>; value: unknown; onValue: (v: unknown) => void; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
+  // `titled`: the panel's head already asks it (a game of one question on the league page), so its own heading is for screen readers.
   return (
-    <div data-question={q.id} data-question-status={q.status} className="border-b border-border py-3.5 last:border-b-0">
-      <div className="flex items-baseline justify-between gap-3">
+    <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : "py-3.5"}`}>
+      <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
         <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>
       </div>
-      <small className="mt-0.5 block text-[13px] text-muted-foreground">
+      <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-[13px]"}`}>
         {worth(q)}
         {q.status === "open" && (q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1 ? ` · ${idsOf(value).length} of ${q.pick} named` : ""}
       </small>
