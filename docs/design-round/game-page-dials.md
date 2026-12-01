@@ -269,3 +269,150 @@ The stats need the world `--live` (and the app running). Take every `--live` wor
 - **Computer players' faces are robots** (the user's call), in their own colour, in every tile and nameplate (`botMarks`: the initial
   becomes a robot drawn in one stroke, with an accessible name "Ada, a computer player"). The face says it at every size, so the
   Computer text tag went (say each thing once). Through Impeccable alone, as a small change on the user's decision; the walk is 17 of 17.
+
+## 6. Round 3: the last dials and round 2's later moments
+
+Status: **proposed 2026-12-01**, waiting on the user (story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm; three calls in it). The same page, frame and shape-and-dial rule. World:
+`glance-world.js --state=more` (Every Trick: a group slot, a bounty and a secret role on one lineup; Parlay Night; Three Legs; Captain's
+Choice with Ep 7 doubled and Ep 9's twist chosen; Beat the Bot going the viewer's way in Ep 8).
+
+### 6.1 Intent: the page spec
+
+| Subject | Kind | Where it lands |
+|---|---|---|
+| A group slot (a pair the show forms) | Dial that asks (a move) | My team, above the lineup while it's empty: "Pick a pair for your slot", the pairs on offer as cards, the slot's rule in a line; filled, it's a row of the lineup (the pair's two faces) |
+| A bounty | Dial (table) | Standings: each person's season of bounties as one diverging bar (taken right, given left), under the ladder; the night's bounty in Scores' stories; the rule in Rules |
+| A secret role | Dial, private | Only its holder's My team, a quiet line: "Your secret role: Traitor · +16 so far · only you see this until the end"; nobody else sees anything until the reveal |
+| A parlay | Rider | My answers shows both questions in place and the parlay as one line across them ("Both right and both count double: up to 6"); Answers marks a parlay that hit |
+| Three legs | Shape | Round 2's header and rail with three segments; Standings stacked in three; nothing else changes |
+| A twist chosen (hidden until it starts) | Event, pending | Everyone else's twist line: "Jordan has chosen Ep 9's twist · it shows when Ep 9 starts"; the chooser's: "You chose Double points · change it until Ep 9 starts" |
+| An episode's twist looking back | Event | Scores' episode head carries a chip: "Double points · Sam's twist" |
+| A lost stake | Rider result | Answers: the row's "staked 1 · −1"; the recap line "Ep 7: −1 · staked 1" |
+| Beating the bot | Result | Answers' verdict leads: a teal Won tag and "You beat the bot"; the header's tally moves |
+
+**Rank order where something asks.**
+- **Every Trick, Conor (slot empty):** the slot block first (due: the dot), then the lineup. The bounty and role ask nothing, so neither
+  shows on Conor's My team.
+- **Every Trick, Riley (role holder):** the lineup as chosen, the role line under the lineup's head: private, so never above the move.
+- **Parlay Night:** two questions in place, one under the other, each with its answer grid kept short (the faces most likely first); the
+  parlay line between the head and the first question.
+
+**Left out:** pairs that change partway through an episode, a slot that can swap (spec `swap`), a role that counts votes rather than
+boots, parlays of three, bounty disputes. Each lands in the same place as its drawn sibling.
+
+### 6.2 Perception-First Design (Mode 2, derived)
+
+**The problem.** The remaining dials are the ones people misread most. A pair is two people filling one slot, a bounty moves points
+*between* players, a secret role must stay secret, a parlay ties two answers together, and a hidden twist is known to exist but not
+what it is. Each looks like ordinary information unless its nature is visible.
+
+- **L0. R1: one decision at a time in the first view.** A slot to fill is the only new chunk on My team, and while it's due it goes
+  first. A parlay's two questions read as one decision (one line ties them), not two blocks.
+  **Citations:** Cowan (2001) for the chunk ceiling; Hassin et al. (2009) for marks costing capacity.
+- **L1. R2: the unit is visible at a glance.** A pair is drawn as two faces joined, a bounty as a two-sided bar (points left you,
+  points came to you), a hidden twist as a sealed state ("chosen · shows when Ep 9 starts").
+  **Citations:** Lindgaard et al. (2006); Leder et al. (2004).
+- **L2. R3: the privacy of a thing is visible in its form.** The role line wears "only you" and sits in the quiet style. Nothing about
+  a role ever appears on anyone else's page before the reveal.
+  **Citations:** Reber & Schwarz (1999); Alter & Oppenheimer (2009).
+- **L3. R4: results that move between people say so.**
+  - A bounty is "you took 2 from Sam", never just "+2".
+  - A parlay says what both-right is worth before you answer.
+  - A lost stake reads as a loss you chose ("staked 1 · −1").
+  - Beating the bot is said as a win, first.
+  **Citations:** Kahneman (2011); Clark (2013).
+- **L4. R5: the move is in place and safe.**
+  - Filling a slot is a ring on a pair card, with the commit naming the pair.
+  - The rule's consequence sits beside the move ("no pair, the slot scores nothing").
+  - The chooser of a twist can still change it until the lock.
+  **Citations:** Hertwig & Erev (2009); Trope & Liberman (2010).
+
+| Situation | First view | Kept out | Five seconds says |
+|---|---|---|---|
+| Group slot due | "Pick a pair for your slot", three pair cards (two faces joined each), the commit | The bounty, the role | "I pick a pair as well as my lineup" |
+| Bounties (Standings) | The ladder, then the bounty bars below it | Per-episode bounty detail (Scores) | "Sam's been taking points off people; it's cost me 38" |
+| A secret role (its holder) | The lineup, with the quiet "only you" role line | Anything about others' roles | "I'm the Traitor; nobody knows" |
+| A parlay | The parlay line, then both questions with their answers | Everyone's answers | "Get both right and they count double" |
+| Three legs | The header's three-segment rail | — | "Third leg of three; I'm 2nd overall" |
+| A twist chosen, hidden | The twist line: "Jordan has chosen · shows when Ep 9 starts" | Any guess at what it is | "It's decided; I'll see at the start" |
+| Beating the bot | A teal Won tag and "You beat the bot" leading Answers | — | "I beat it" |
+
+### 6.3 Impeccable: the brief
+
+- **Inside the committed world.** The new marks:
+  - **a pair card:** two faces overlapped, the pair's names, what they've scored, and a ring to choose;
+  - **bounty bars:** one diverging bar a person from a centre line, taken in teal to the right, given in red to the left, the net in
+    words;
+  - **the role line:** a quiet line with a lock and "only you";
+  - **the parlay line:** a bracket in the question card's gutter tying the two questions, with its worth;
+  - **three legs:** round 2's rail and stacked bars, three segments;
+  - **the pending twist:** the twist line with a sealed mark;
+  - **the twist chip:** round 2's chip on Scores' episode head.
+- **States:** the slot due; the role (its holder); bounties in Standings; the parlay unanswered and its results; three legs; the twist
+  pending, chosen by its chooser, looking back; a lost stake (Ep 7); beating the bot (Ep 8).
+- **Scope:** `state-more-*` frames in `window.PROPOSED`; chosen frames untouched.
+
+### 6.4 The check, and its one batch
+
+PFD's evaluation (65 of 100; perception bias lowest at 55, where numbers stopped adding up) and Impeccable's critique (22 of 36) ran
+once each, on the first renders. The walk found four of the same things first. One batch fixed:
+- **The bounties were two screens down,** under the season's grid, while the ladder showed −24 unexplained. They now sit right under the
+  ladder, "already in the totals above, not in the episodes below"; the rule names "that starter's owner"; a "gave" number is muted
+  (the bar stays red).
+- **The pair slot read as the lineup's empty spot** (the dashed "No one left to start" just below it). Its block is now "Ep 9 · your pair
+  slot", and the lineup has its own dashed **Pair slot** row ("No pair yet · choose one above"). All five pairs show (four did).
+- **"2 pts each, on average"** read as per episode: each card now gives each person's season ("Lewis 7 · Jenna 8 this season") and
+  says when one is already yours ("counts in both": the slot is `own: shared`).
+- **The parlay was a callout over the first question,** with the second off screen. It's now a bracket headed ×2 across both
+  questions; the first question shows its top three faces, so Yes and No are in the first view, drawn as buttons (they were bare words).
+- **The parlay's recap said "Ep 8: 0 pts"** while Answers said +1 (a game of answers has no week total: round 2's noticed). It reads the
+  answers' own results.
+- **Answers:** "No answer · no answer" is "Didn't answer"; a tick marks each right answer; the note gives the second question's result
+  and who got both.
+- **Three legs:** a leg below zero was dropped from the stacked bars (Jordan's bar drew 6.5 for a total of 4). It now cuts back from the
+  bar's end, hatched red, with Lost in the key; "6 + -1" reads "6 − 1"; the footnote says three legs; the rail's captions are one form
+  ("you 3rd · 2 of 5"); the key's swatches are bigger. (`stackedLadder` changes only when a stage is negative: the chosen stages frames
+  render the same.)
+- **The chooser's "change it until then" had nothing to tap:** a Change pill opens the two cards in place, the current one ringed, and
+  the line names the lock ("until Wed 8:00 PM").
+- **"×½"** was cryptic in the condensed face: the chip says "Half points · Jordan's twist".
+- **The role line** was louder than a private line should be, and its lock sat under "Locks Wed": it's quieter, with a hidden-eye mark,
+  and says when its points count ("+16 so far, added at the end of the game").
+- **Numbers:** a hyphen for minus, and halved points rounded apart from their totals (+0.8 + 0 − 3.5 beside −2.8). Round 3's frames show
+  the build's rule, a real minus and quarter points exact (`window.G_NUM`, on for the `more` moment only, so no chosen frame moves).
+
+Declined: each bounty's label at its own bar's end (a right-hand column scans better down six rows); the parlay's chip at the bracket's
+middle (it heads the bracket, where the eye comes in); a robot for the bot in Beat the Bot (round 2 kept the opponent distinct from the
+computer players on purpose).
+
+Left in chosen code, as the story's call 3 (each would move a chosen frame): the hyphen and rounding everywhere (the waivers frames show
+"-1 pts"); a ladder bar can't show a negative total (Every Trick's −24 and −53.5 both draw empty); Beat the Bot's Won tag shares its
+teal with the question tag; the stakes head wraps ("Ep 7: who said what, and staked") and five rows say "staked none"; "2 had votes";
+"Ep 8 0" in lineup rows.
+
+**The walk:** 19 of 19 (`walks/more.js`; the batch's new words went into its checks, and it gained the Change step). Rounds 1 and 2's
+walks still pass (24, 17).
+
+**Nothing chosen moved:** every chosen and superseded frame (88) renders the same words and pixels from the mock before round 3 and
+after (152 images). Round 3's classes were checked against the chosen ones (`.pairs` and `.pair` collided and were renamed).
+
+### 6.5 Noticed (for the build)
+
+- **Today's season table, in Conor's view, lists You (−24) above Morgan (15)** (Riley's view orders it right).
+- **Today tells someone without the secret role "You're not a Traitor"** (Jordan) and Conor nothing; the design shows non-holders
+  nothing (the story's call 2).
+- **Who voted for whom** (the bounties) is drawn by the world (`Data.voteFacts` on the state stream), not research.
+- **Not drawn:** a filled pair slot (the lineup row with the pair's two faces), a night's bounty in Scores' stories, the role's reveal,
+  parlays of three, a pair the show changes partway through an episode.
+
+### 6.6 How to rebuild the frames
+
+```
+node scripts/dev-test/glance-world.js --state=more --out=.ui-atlas/glance/world-more.json --dress=real [--live]
+node scripts/dev-test/glance-mock-data.js .ui-atlas/glance/world-more.json .impeccable/mocks/glance/data-more.js
+BASE=http://localhost:3013 node scripts/dev-test/glance-stats-data.js --world=.ui-atlas/glance/world-more.json --out=.impeccable/mocks/glance/stats-more.js --who=conor,riley,jordan
+node scripts/dev-test/story-mock.js --file=.impeccable/mocks/glance/index.html --out=<dir> --only='^state-(more|dials-stakes~answers\.ep-7)'
+node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/glance/index.html --walk=scripts/dev-test/walks/more.js
+```
+
+The stats need the world `--live`; take it down after (`glance-world.js down <key>`). This round's (`zt-gb-df68eb8f`) is down.

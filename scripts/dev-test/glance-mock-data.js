@@ -33,10 +33,12 @@ function trim(view) {
     lineup: g.lineup ? { ep: g.lineup.episode, slots: g.lineup.slots, starters: g.lineup.starters || [], roster: g.lineup.roster || [], locked: g.lineup.locked, set: g.lineup.set } : null,
     pick: g.pick ? { ep: g.pick.episode, open: g.pick.open, pick: g.pick.pick, picks: g.pick.picks || [], each: g.pick.each, available: g.pick.available || [], blocked: (g.pick.blocked || []).map((b) => ({ id: b.id, ep: b.episode, why: b.reason })) } : null,
     coop: g.coop || null, matchups: g.matchups || null, weeksWon: g.weeksWon || null, bingo: g.bingo || null,
-    twists: g.twists ? { pool: g.twists.pool, cut: g.twists.cut, out: g.twists.out || [], outAfter: g.twists.outAfter, captain: g.twists.captain || null, times: g.twists.times || null } : null,
+    twists: g.twists ? { pool: g.twists.pool, cut: g.twists.cut, out: g.twists.out || [], outAfter: g.twists.outAfter, captain: g.twists.captain || null, times: g.twists.times || null, slots: g.twists.slots || null, offered: g.twists.offered || null, bounty: g.twists.bounty || null } : null,
     // Round 2: the top scorer's twist as its route gives it (who chooses the next, what was played), the bot's line, a stage's span.
     twist: view.twist ? { next: view.twist.next, played: view.twist.played || [], of: view.twist.twist?.of || [] } : null,
     bot: g.bot || null, to: g.to ?? null, stageOf: g.stageOf ?? null,
+    // Round 3: a secret role as its route gives it to this person (theirs only, never anyone else's before the reveal).
+    roles: view.roles ? { dealt: view.roles.dealt, mine: view.roles.mine, revealed: view.roles.revealed } : null,
     plays: { kind: g.plays?.kind, next: g.plays?.next || null, target: g.plays?.target ?? null, lives: g.plays?.lives || null },
     page: { main: g.page.main, rank: g.page.rank, facts: g.page.facts || {}, stages: g.page.stages || null },
     cast: g.cast.map((c) => ({ id: c.id, name: c.name, photo: photo(c.photo), tribe: c.tribe?.name || null, knocked: !!c.knocked, out: c.out ?? null, pts: c.points ?? null })),
@@ -48,7 +50,7 @@ function trim(view) {
     questions: (view.questions || []).map((q) => ({ id: q.id, ask: q.ask, ep: q.episode, closed: q.closed, mine: q.mine, pick: q.pick || 1, wager: q.wager ?? null, stakeMost: q.stakeMost ?? null, options: (q.options || []).map((o) => o.id ?? o) })),
     // A game's season-long answers once they've settled (asked once: episode 0), with their verdicts: Final's best call.
     // (and, in a game with stakes, every episode's: what each answer paid, the stake in it.)
-    decided: (view.decided || []).filter((d) => d.episode === 0 || (view.questions || []).some((q) => q.wager != null)).map((d) => ({ id: d.playerId, q: d.question, ep: d.episode, answer: d.answer, right: d.verdict?.right ?? null, pts: d.points })),
+    decided: (view.decided || []).filter((d) => d.episode === 0 || (view.questions || []).some((q) => q.wager != null) || (view.questions || []).length > 1).map((d) => ({ id: d.playerId, q: d.question, ep: d.episode, answer: d.answer, right: d.verdict?.right ?? null, pts: d.points })),
     rank: g.page.rank, sheet: g.sheet || null,
   };
 }
