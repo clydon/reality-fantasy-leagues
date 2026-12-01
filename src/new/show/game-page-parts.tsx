@@ -301,7 +301,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
 
 /** The top scorer's twist, chosen on the page: each option a plate with its multiplier on the tag (the chosen one white, the rest
  *  dim), a named white confirm only while there's a change to save; once chosen it folds to one line, "Change it" opening it. */
-export function TwistChooser({ leagueId, t, words }: { leagueId: string; t: LeagueTwist; words: ShowData["words"] }) {
+export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1 }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; inPanel?: boolean; times?: number }) {
   const qc = useQueryClient();
   const [picked, setPicked] = useState<string | null>(t.next?.choice ?? null);
   const [saving, setSaving] = useState(false);
@@ -324,25 +324,47 @@ export function TwistChooser({ leagueId, t, words }: { leagueId: string; t: Leag
   };
   if (!editing)
     return (
-      <section id="gp-move" className="mx-4 mt-4 scroll-mt-4" data-game-move="twist" data-twist-state="chosen">
+      <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="twist" data-twist-state="chosen">
         <button type="button" data-twist-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
           Change your twist
         </button>
       </section>
     );
   return (
-    <section id="gp-move" className="mx-4 mt-6 scroll-mt-4" data-game-move="twist">
+    <section id="gp-move" className={`${inPanel ? "mt-3" : "mx-4 mt-6"} scroll-mt-4`} data-game-move="twist">
       <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="The twist">
-        {t.twist.of.map((o) => (
-          <button key={o.id} type="button" role="radio" aria-checked={picked === o.id} data-twist-option={o.id} onClick={() => setPicked(o.id)} className="nd-press block w-full text-left">
-            <Plate tag={`×${o.times}`} tone={picked === o.id ? "you" : "quiet"} title={o.name} size="sm" dim={picked !== null && picked !== o.id} />
-          </button>
-        ))}
+        {t.twist.of.map((o) =>
+          inPanel ? (
+            // The league page's chooser (slice 5): a card each, what it does to everyone (with the episode's own ×), a radio.
+            <button key={o.id} type="button" role="radio" aria-checked={picked === o.id} data-twist-option={o.id} onClick={() => setPicked(o.id)} className={`nd-press grid w-full grid-cols-[52px_minmax(0,1fr)_32px] items-center gap-3 rounded-[12px] bg-secondary p-2.5 text-left ${picked === o.id ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""}`}>
+              <span className="type-num grid h-12 place-items-center rounded-[8px] bg-background text-[20px]">×{o.times}</span>
+              <span className="min-w-0">
+                <b className="block text-[16.5px]">{o.name}</b>
+                <small className="text-[13.5px] leading-snug text-muted-foreground">
+                  Everyone&apos;s {epName(words, t.next?.episode ?? 0, "short")} points ×{o.times}
+                  {times > 1 ? ` (×${o.times * times} with the episode's ×${times})` : ""}
+                </small>
+              </span>
+              <i aria-hidden className={`grid size-7 place-items-center rounded-full ${picked === o.id ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{picked === o.id && <i className="size-2.5 rounded-full bg-background" />}</i>
+            </button>
+          ) : (
+            <button key={o.id} type="button" role="radio" aria-checked={picked === o.id} data-twist-option={o.id} onClick={() => setPicked(o.id)} className="nd-press block w-full text-left">
+              <Plate tag={`×${o.times}`} tone={picked === o.id ? "you" : "quiet"} title={o.name} size="sm" dim={picked !== null && picked !== o.id} />
+            </button>
+          )
+        )}
       </div>
-      {picked && changed && (
-        <button type="button" data-twist-save disabled={saving} onClick={save} className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:opacity-60">
-          {saving ? "Saving…" : `Choose ${name}`}
+      {inPanel ? (
+        <button type="button" data-twist-save disabled={saving || !picked || !changed} onClick={save} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"}`}>
+          {saving ? "Saving…" : picked && changed ? `Choose ${name}` : "Choose one"}
         </button>
+      ) : (
+        picked &&
+        changed && (
+          <button type="button" data-twist-save disabled={saving} onClick={save} className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:opacity-60">
+            {saving ? "Saving…" : `Choose ${name}`}
+          </button>
+        )
       )}
     </section>
   );

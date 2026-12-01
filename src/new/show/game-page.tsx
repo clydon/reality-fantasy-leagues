@@ -282,7 +282,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const manage = show.couch && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
   // The league page (docs/design-round/show-games-build.md, slice 1): a show's game, once the header says so. A sport's game, and a
   // one-episode show game (Lane B designs it), keep today's page whole.
-  const league = show.header?.show.kind !== "sport" && !sportLeague && !singleGame;
+  // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
+  const league = show.header?.show.kind !== "sport" && !sportLeague;
   const look = usePeopleLook(g.table.map((r) => r.userId ?? r.playerId));
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null

@@ -100,12 +100,23 @@ export function FinalePanel({ show, wg, gl, picks, onPlayer }: { show: ShowData;
   );
 }
 
-/** The ×2 chip on a move's head (the finale counts double). */
-export const X2 = () => (
+/** The ×2 chip on a move's head (an episode that counts more: the finale's, or one the game names). */
+export const X2 = ({ times = 2 }: { times?: number }) => (
   <span data-x2 className="ml-1.5 inline-grid h-[22px] place-items-center rounded-[4px] bg-foreground px-1.5 align-[2px] text-[13px] font-extrabold text-background">
-    ×2
+    ×{num(times)}
   </span>
 );
+
+/** What the next episode counts (the grammar's event place, facts.times): the finale's ×2 on the season's last episode, an episode the
+ *  game names; 1 otherwise (a phase's is read where the phase is known). */
+export function episodeTimes(show: ShowData, wg: GameView): number {
+  const t = wg.page.facts.times as { times?: number; episode?: number | null; finale?: boolean } | null | undefined;
+  const ep = wg.lineup?.episode ?? wg.pick?.episode ?? wg.through + 1;
+  if (!t?.times || wg.over) return 1;
+  if (t.finale) return ep === episodesOf(show) ? t.times : 1;
+  if (t.episode != null) return ep === t.episode ? t.times : 1;
+  return 1;
+}
 
 // ---------- Final ----------
 
@@ -143,8 +154,20 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
 export const wonBy = (ps: GPerson[]) => andList(ps.map((p) => (p.you ? "You" : p.first)));
 const placeWords = (p: GPerson) => (p.tied ? `tied ${ord(p.place)}` : ord(p.place));
 
-/** The header's line once it's over: the winner's tile, "Final · Sam won", and you. */
-export function FinalLine({ gl, champs }: { gl: GlanceM; champs: Champs }) {
+/** A one-episode game's header line before it counts: "One episode · Ep 9 · it's over when Ep 9 is". */
+export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
+  const ep = epName(show.words, wg.from ?? wg.through + 1, "short");
+  return (
+    <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-[12px] bg-card px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
+      <span className="min-w-0">
+        <b className="text-[15.5px] text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
+      </span>
+    </div>
+  );
+}
+
+/** The header's line once it's over: the winner's tile, "Final · Sam won", and you (a one-episode game: which episode). */
+export function FinalLine({ gl, champs, oneEp = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null }) {
   const you = gl.you;
   const youWon = champs.list.some((p) => p.you);
   return (
@@ -155,14 +178,24 @@ export function FinalLine({ gl, champs }: { gl: GlanceM; champs: Champs }) {
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">Final · {wonBy(champs.list)} won</b>
         {youWon ? (champs.list.length > 1 ? " · a tie" : "") : you ? ` · you ${placeWords(you)} of ${gl.field.length}` : ""}
+        {oneEp ? ` · one episode, ${oneEp}` : ""}
       </span>
     </div>
   );
 }
 
 /** Final, the first tab once the game is over: the podium, your season as a picture, the season's best, your season picks. */
-export function FinalTab({ show, wg, gl, drill, again }: { show: ShowData; wg: GameView; gl: GlanceM; drill: DrillState; again: ReactNode }) {
+export function FinalTab({ show, wg, gl, drill, again, recap = null }: { show: ShowData; wg: GameView; gl: GlanceM; drill: DrillState; again: ReactNode; recap?: ReactNode }) {
   const champs = championsOf(wg, gl);
+  // A one-episode game (slice 5): the podium, the episode's line, Play again for the next; no season to draw.
+  if (recap)
+    return (
+      <div data-final-tab="one">
+        <Podium podium={champs.podium} onPerson={(id) => drill.open({ kind: "you-them", playerId: id })} />
+        <div className="mt-3">{recap}</div>
+        <div className="mt-1">{again}</div>
+      </div>
+    );
   return (
     <div data-final-tab>
       <Podium podium={champs.podium} onPerson={(id) => drill.open({ kind: "you-them", playerId: id })} />

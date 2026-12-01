@@ -27,7 +27,8 @@ import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
-import { BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { oneGame } from "./this-week";
+import { episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -81,9 +82,13 @@ export function LeaguePage(p: LeagueProps) {
   const final = wg.over && !behind && !p.watcher;
   // A draft (slice 4): Draft · Board · Castaways for a snake, Draft · Castaways for a blind draft; Standings sits out until Ep 1 counts.
   const drafting = !p.watcher && draftOn(p.draft) ? p.draft : null;
+  // A one-episode game (slice 5): no Standings (one episode's standings are its result: the results tab, then Final).
+  const oneEp = oneGame(wg);
   const tabs = drafting
     ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
-    : tabsOf(gl, wg).map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : t));
+    : tabsOf(gl, wg)
+        .filter((t) => !(oneEp && t.key === "standings"))
+        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const t = new URL(window.location.href).searchParams.get("tab") as TabKey | null;
@@ -105,7 +110,7 @@ export function LeaguePage(p: LeagueProps) {
   const due = drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
   return (
     <div data-league-page={wg.leagueId} data-league-tab={on}>
-      <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} />
+      <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} />
       {behind && <BehindAlert {...p} gl={gl} />}
       <div className="mx-4 mt-4">
         <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 rounded-[22px] bg-card p-[3px]">
@@ -133,7 +138,7 @@ export function LeaguePage(p: LeagueProps) {
           </>
         )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
-        {on === "mine" && !drafting && (p.watcher ? <JoinTab {...p} gl={gl} /> : final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null ? <AgainRow show={show} g={wg} /> : null} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
+        {on === "mine" && !drafting && (p.watcher ? <JoinTab {...p} gl={gl} /> : final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {(on === "scores" || on === "picks" || on === "answers") && <ResultsTab {...p} gl={gl} kind={on} />}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
@@ -150,7 +155,7 @@ export function LeaguePage(p: LeagueProps) {
 /** A header button over the art: a dark plate the art shows through (the mock's .back), 44 px tall. */
 const BAR_BTN = "nd-press inline-flex h-10 items-center rounded-[10px] bg-[rgba(22,20,29,.72)] text-[16px] font-bold text-white";
 
-function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null }) {
+function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null; oneEp: boolean }) {
   const { show, g, wg, m, gl } = p;
   const waiverNote = waiversNote(p);
   return (
@@ -204,7 +209,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -213,8 +218,11 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
 
 /** Your line, as ESPN's team header: your place, your total in the game's unit, the nearest goal; head to head your record and who's
  *  next; co-op the couch's lives. Once the game's over (or you're out, or the lineups have locked), the state's own line. */
-function YourLine({ wg, gl, week }: LeagueProps & { gl: GlanceM }) {
+function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const you = gl.you;
+  // A bank with stakes (slice 5): what's left of yours to stake, from the answers read (its open question's most).
+  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!wg.page.facts.bank && !!you);
+  const bankLeft = bankQ.data?.questions.find((q) => q.stakeMost != null)?.stakeMost ?? null;
   const state = wg.over ? finalLine(wg) : week && ["out", "locked", "waiting"].includes(week.tone) ? week.state : null;
   const place = (x: GPerson) => (x.tied ? `T${x.place}` : ord(x.place));
   let bold: ReactNode = null;
@@ -228,7 +236,7 @@ function YourLine({ wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       v === "record"
         ? `${rec(you.record)} · ${place(you)}`
         : `${place(you)} of ${gl.field.length} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : `${num(you.value)} pts`}`;
-    rest = wg.bot ? (botTally(wg) ?? gl.goal) : gl.goal;
+    rest = wg.bot ? (botTally(wg) ?? gl.goal) : bankLeft != null ? `${bankLeft} left in your bank` : gl.goal;
   } else {
     bold = gl.standing;
     rest = gl.goal;
@@ -400,6 +408,15 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </NavLink>
       )}
+      {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
+      {m.inPlace === "twist" && p.twist?.next?.youChoose && (
+        <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[14px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
+          <MineHead title={`You scored most in ${epName(show.words, p.twist.next.episode - 1, "short")}`} lock={p.twist.next.closesAt ? `Locks ${when(p.twist.next.closesAt)}` : ""} due={!p.twist.next.choice} />
+          <p className="mt-1 text-[14px] text-muted-foreground">So you choose {epName(show.words, p.twist.next.episode, "short")}&apos;s twist. It applies to everyone, you too.</p>
+          <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} inPanel times={episodeTimes(show, wg)} />
+          {p.twist.next.closesAt && <p className="mt-2 text-[13.5px] text-muted-foreground">No choice by {when(p.twist.next.closesAt)}: no twist.</p>}
+        </section>
+      )}
       {/* The finale (slice 4): its season picks lead while one is due (a winner who went home), else follow the lineup. */}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
         <div className="mb-3">
@@ -416,13 +433,13 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <div className="mt-3 grid gap-3 empty:hidden">
         <SideBetsRow g={wg} words={show.words} runs={p.runs} onOpen={() => drill.open({ kind: "bets" })} />
         {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
-        {m.inPlace === "twist" && p.twist?.next && <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} />}
         {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
         {((m.hero.lives && gl.design.measure !== "hearts") || m.hero.notes.length > 0) && <Notes hero={gl.design.measure === "hearts" ? { ...m.hero, lives: null } : m.hero} />}
       </div>
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
-      <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />
+      {/* (A one-episode game before its episode has no last episode of its own.) */}
+      {!(oneGame(wg) && wg.through < (wg.from ?? 0)) && <RecapLine {...p} gl={gl} second={p.second} onTab={p.onTab} />}
       {wg.you && (wg.you.weeks.length > 0 || wg.you.picks.length > 0) && (
         <button type="button" data-week-by-week onClick={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} className="nd-press mt-2 flex min-h-12 w-full items-center justify-between px-1 text-left text-[14.5px] font-semibold">
           <span>
@@ -444,12 +461,12 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
   );
 }
 
-function MineHead({ title, lock, due = false, x2 = false }: { title: string; lock: string; due?: boolean; x2?: boolean }) {
+function MineHead({ title, lock, due = false, x2 = false, times = 1 }: { title: string; lock: string; due?: boolean; x2?: boolean; times?: number }) {
   return (
     <div className="flex items-baseline justify-between gap-2.5">
       <b className="min-w-0 text-[17px]">
         {title}
-        {x2 && <X2 />}
+        {(x2 || times > 1) && <X2 times={times > 1 ? times : 2} />}
       </b>
       {lock && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-chyron-line" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
@@ -497,7 +514,10 @@ function LineupEntry(p: LeagueProps) {
     return (
       <div key={c.id} data-lineup-row={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "opacity-45" : ""}`}>
         <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })} className="nd-press">
-          <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
+          <span className="relative block">
+            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
+            {wg.twists?.captain?.castawayId === c.id && <b data-capt className="type-caption absolute inset-x-0 bottom-0 rounded-b-[8px] bg-foreground text-center text-[10px] leading-[14px] tracking-[0.04em] text-background">CAPT</b>}
+          </span>
         </button>
         <span className="min-w-0">
           <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
@@ -518,9 +538,23 @@ function LineupEntry(p: LeagueProps) {
     );
   };
   const cap = wg.twists?.captain ?? null;
+  const times = episodeTimes(show, wg);
+  const tw = p.twist?.next && p.twist.next.episode === L.episode ? p.twist : null;
+  // Who chooses: last episode's top scorer (the twist's rule; the read says only whether it's you).
+  const chooser = gl.last.best?.name ?? "The top scorer";
   return (
     <Panel due={n.state === "due"} data="lineup">
-      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} x2={finaleNext(show, wg)} />
+      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} times={times} />
+      {/* The top scorer's twist (slice 5): what it could make the episode, said once on the head; the chooser has it as a move first. */}
+      {tw && !tw.next!.youChoose && (
+        <p data-twist-line className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
+          <b className="text-[15px] text-foreground">
+            {tw.next!.choice ? `${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name ?? "A twist"} for ${epName(show.words, tw.next!.episode, "short")}` : times > 1 ? `${epName(show.words, tw.next!.episode, "short")} counts ×${num(times)} · ${chooser}'s twist makes it ${tw.twist.of.map((o) => `×${num(o.times * times)}`).join(" or ")}` : `${chooser}'s twist could make ${epName(show.words, tw.next!.episode, "short")} ${tw.twist.of.map((o) => `×${num(o.times)}`).join(" or ")}`}
+          </b>
+          <br />
+          {chooser} scored most in {epName(show.words, tw.next!.episode - 1, "short")} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
+        </p>
+      )}
       <p className="mb-1.5 mt-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
         Starting · {starters.length} of {L.slots}
         {L.carried && editable ? " · your last lineup carries over" : ""}
@@ -551,10 +585,19 @@ function LineupEntry(p: LeagueProps) {
         </>
       )}
       {gone.length > 0 && <GoneList n={gone.length}>{gone.map((c) => row(c, null))}</GoneList>}
-      {/* The captain line ("Captain: Alexis ×2"), under the lineup. */}
+      {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
       {cap && (
-        <p data-page-captain className="mt-2 text-[13px] text-muted-foreground">
-          {cap.castawayId ? `Captain: ${firstName(castOf(cap.castawayId)?.name)} ×${cap.times}` : "No captain yet: name one in your lineup"}
+        <p data-page-captain className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
+          {cap.castawayId ? (
+            <>
+              <b className="text-[15px] text-foreground">
+                {firstName(castOf(cap.castawayId)?.name)} counts ×{num(cap.times * times)} in {epName(show.words, L.episode, "short")}
+              </b>
+              {` · captain ×${num(cap.times)}${times > 1 ? ` and the episode's ×${num(times)}` : ""}${tw && !tw.next!.choice ? ` · ×${num(cap.times * times * Math.max(...tw.twist.of.map((o) => o.times)))} if the twist doubles it` : ""}. Change your captain in Edit lineup.`}
+            </>
+          ) : (
+            "No captain yet: name one in your lineup"
+          )}
         </p>
       )}
       {editable && (
