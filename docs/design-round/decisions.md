@@ -2514,3 +2514,17 @@
 - The Traitors' Dagger and Seer aren't tracked as holdings (its rulebook declares only Shields): BACKLOG 324.
 - Story: https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY. Open with the user: whether it's drawn right, and a time span for a
   show's stats like sports' any span (recommended: yes, in slice 1; the server already counts any episode range).
+
+## 2026-12-01 · The stats table: player nameplates, a time span, and its own design round
+- Decided by: the user ("I like the direction; the ability to switch between pick and stats. I want player nameplates next to
+  cast rather than player names typed out (scales better). Also we can consider a redesign for the stats tables; I certainly want
+  a timespan filter available too. Go thru the methodology for that particular subsection").
+- What: Pick · Stats stays. Who has each castaway shows as player nameplates, and a show's stats get a span. The table went through
+  the method ([stats-table.md](stats-table.md)), and its design is proposed, waiting on the user's look (story
+  https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v).
+- Claude's defaults inside it, open to the user's no:
+  - **The nameplate:** a lower third in miniature; yours is YOU in the You badge's bone (the One Chyron Rule).
+  - **The bar measures the number beside it,** never inverted for "fewest first".
+  - **At a pick,** the pickable come first at a tie and the rest say why.
+  - **The span button reads its value** and resets in a tap.
+- Sports: improving theirs with this is the user's "tbd", not this round.

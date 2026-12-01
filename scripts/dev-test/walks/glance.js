@@ -103,12 +103,12 @@ module.exports = [
   {
     id: "league-stats", frame: "league-pool", title: "Pick by the numbers", why: "Who's safest to keep? Look before choosing, then choose (the user, 2026-12-01: informative picks).",
     steps: [
-      { you: "Tap Stats", expect: "The table on votes against, fewest first, a ring on the two I can still pick", do: (p) => p.locator('.twoway [data-sub="stats"]').click(), check: async (p) => /fewest first/i.test(await says(p)) && (await p.locator(".stable .ring").count()) === 2 },
+      { you: "Tap Stats", expect: "The table on Had votes, fewest first, the two I can still pick on top with rings, the used ones dimmed with why", do: (p) => p.locator('.twoway [data-sub="stats"]').click(), check: async (p) => /fewest first/i.test(await says(p)) && (await p.locator(".st3 .ring").count()) === 2 && /Used Ep/.test(await says(p)) && (await p.locator(".st3 .r:not(.h)").first().locator(".ring").count()) === 1 },
       { you: "Tap Linnea's ring", expect: "Pick Linnea lights up", do: (p) => p.locator('.ring[data-choose="Linnea"]').click(), check: async (p) => /^Pick Linnea$/.test((await p.locator(".lockin").innerText()).trim()) },
-      { you: "Tap Linnea's name", expect: "Her sheet: each episode, her numbers, Pick Linnea at its foot", do: (p) => p.locator('.strow .who[data-cast^="show-participant-14"]').click(), check: async (p) => /Each episode/i.test(await sheetSays(p)) && /Their numbers/i.test(await sheetSays(p)) && /Pick Linnea/.test(await sheetSays(p)) },
+      { you: "Tap Linnea's name", expect: "Her sheet: each episode, her numbers, Pick Linnea at its foot", do: (p) => p.locator('.st3 .who[data-cast^="show-participant-14"]').click(), check: async (p) => /Each episode/i.test(await sheetSays(p)) && /Their numbers/i.test(await sheetSays(p)) && /Pick Linnea/.test(await sheetSays(p)) },
       { you: "Phone Back", expect: "The Stats side, where I was", do: back, check: async (p) => (await sheets(p)) === 0 && /fewest first/i.test(await says(p)) },
-      { you: "Tap Castaways, then Idols", expect: "Everyone still in by idols, most first", do: async (p) => { await p.locator('.ltabs [data-tab="castaways"]').click(); await p.locator('.chips [data-sub="idols"]').click(); }, check: async (p) => /idol or advantage, most first/i.test(await says(p)) },
-      { you: "Tap Devin Way", expect: "His sheet says what he holds, in plain words", do: (p) => p.locator('.strow .who[data-cast="show-participant-7"]').click(), check: async (p) => /Has an idol or advantage · found Ep 4/.test(await sheetSays(p)) },
+      { you: "Tap Castaways, then Idols", expect: "Everyone still in by idols, most first, said in words over the table", do: async (p) => { await p.locator('.ltabs [data-tab="castaways"]').click(); await p.locator(".chips2 button", { hasText: "Idols and advantages" }).click(); }, check: async (p) => /idol or advantage · most first/i.test(await says(p)) },
+      { you: "Tap Devin Way", expect: "His sheet says what he holds, in plain words", do: (p) => p.locator('.st3 .who[data-cast^="show-participant-7"]').click(), check: async (p) => /Has an idol or advantage · found Ep 4/.test(await sheetSays(p)) },
     ],
   },
   {

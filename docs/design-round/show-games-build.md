@@ -49,7 +49,8 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 | **The game page** | A fantasy league page, yours first: [game-page-league.md](game-page-league.md) | https://claude.ai/artifact/Bd3BfLyQPkBLysQpvaTKgB |
 | **Everyone's plays, you and them, the night's stories** | [game-compare.md](game-compare.md) (on the chosen page, everyone's plays are the results tab) | https://claude.ai/artifact/NPcFxodei1onnytde65UcX |
 | **Tonight's board, the Games tab's cards, moves as sheets** | [game-glance.md](game-glance.md): the board, the cards, the `GLANCE` registry and the move sheets stand; its own game page is superseded | https://claude.ai/artifact/Xv2v3pxNdVQiE2wMZH4EDR |
-| **Informative picks and the castaway sheet** (the user's ask, 2026-12-01) | Today's parts on the new page: "Moves" below; [game-page-league.md](game-page-league.md)'s tabs | https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY (waiting on the user's look: is it right, and a span for a show's stats?) |
+| **Informative picks and the castaway sheet** (the user's ask, 2026-12-01) | Today's parts on the new page: "Moves" below; [game-page-league.md](game-page-league.md)'s tabs. The user liked the direction (Pick · Stats) | https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY |
+| **The stats table, redesigned** (its own round, 2026-12-01: player nameplates, a time span, the table) | [stats-table.md](stats-table.md): Intent's spec, PFD's R1–R5, Impeccable's brief, the check and its fixes. **Proposed, waiting on the user's look** (its frames are in the mock's `window.PROPOSED`) | https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v |
 | **One name per game, watchers, the cross-couch link, the season grid** | Round 1, [show-games-journey.md](show-games-journey.md): what of it stands is listed below | https://claude.ai/artifact/GLAc9b2K8cXhG1nwXPBbVK |
 
 **From round 1, these stand:**
