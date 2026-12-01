@@ -128,13 +128,18 @@ export function CallCard(p: {
         </div>
       )}
       <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
-      <div role="radiogroup" aria-label={view?.ask ?? p.text} className={`mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      {/* Open, the answers are buttons; once it's closed (locked, settled), a row of pills: every answer still there, yours filled,
+          what happened ticked, but nothing that asks for a tap (the user, 2026-11-30: "once locked... a bit smaller"): a line of words,
+          most often one. */}
+      <div role="radiogroup" aria-label={view?.ask ?? p.text} className={open ? `mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}` : "-ml-2 mt-1.5 flex flex-wrap gap-1"}>
         {options.map((o) => {
           const side = ordered.find((s) => s.id === o.value) ?? null;
           const on = mine === o.value;
           const won = !!right?.includes(o.value);
           const lost = on && !!right && !won;
-          const faces = byAnswer.get(o.value) ?? [];
+          // Closed, your own face leaves your answer (its fill says it's yours); everyone else's stays.
+          const faces = (byAnswer.get(o.value) ?? []).filter((f) => open || !f.you);
+          const across = !!side && options.length === 3 && open;
           return (
             <button
               key={o.value}
@@ -144,19 +149,19 @@ export function CallCard(p: {
               data-call-option={o.value}
               disabled={!!busy || (!open && !on)}
               onClick={() => void answer(o.value)}
-              className={`nd-press relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-left ${side && options.length === 3 ? "justify-center" : ""} text-[15px] font-bold disabled:opacity-100 ${
-                on ? "bg-foreground text-background" : won ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-good" : "outline-1 -outline-offset-1 outline-edge"
+              className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
+                on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
               } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
             >
-              {side && <TeamMark abbr={side.abbr} color={side.color} size="sm" team={`team:${p.league}:${side.id}`} />}
+              {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
               {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
-              <span className={side && options.length === 3 ? "sr-only" : "min-w-0 flex-1 truncate"}>{o.label}</span>
-              {won && <Check className={`size-4 flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
-              {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
+              <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
+              {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
+              {lost && <Cross className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3]`} aria-label="Not this time" />}
               {faces.length > 0 && !won && !lost && (
                 <span className="flex flex-none -space-x-1" aria-label={faces.map((f) => (f.you ? "You" : f.name)).join(", ")}>
                   {faces.slice(0, 3).map((f) => (
-                    <Avatar key={`${f.userId}-${f.name}`} id={f.userId ?? f.name} name={f.name} size={16} />
+                    <Avatar key={`${f.userId}-${f.name}`} id={f.userId ?? f.name} name={f.name} size={open ? 16 : 14} />
                   ))}
                 </span>
               )}

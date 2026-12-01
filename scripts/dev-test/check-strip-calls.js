@@ -137,6 +137,23 @@ async function main() {
     await p.locator("[data-sport-cards]").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
     await p.waitForTimeout(800);
     await shoot("5-closed-last");
+    const pills = await p.locator('[data-sport-cards] [data-call-state]:not([data-call-state="open"]) [data-call-option]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    ok(pills.length >= 2 && pills.every((h) => h <= 30), "a closed call's answers are a line of words, every one still there (none a 48 px button)", pills.join(","));
+    const tops = await p.locator('[data-sport-cards] [data-call-state="locked"]').first().locator("[data-call-option]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    ok(tops.length === 4 && new Set(tops).size === 1, "...a locked drive call's four on one line at this width", tops.join(","));
+    // Settled (the replay on again): what happened ticked. A frame, not a check: the recording decides when a drive ends.
+    w.replay.set(w.replay.at() + 10 * 60_000);
+    for (let t = 0; t < 24; t++) {
+      const settled = p.locator('[data-sport-cards] [data-call-state="settled"]').first();
+      if (await settled.count()) {
+        await settled.evaluate((e) => e.closest("[data-strip-key]").scrollIntoView({ inline: "start", block: "nearest" }));
+        await p.waitForTimeout(800);
+        await shoot("6-settled");
+        console.log("  (a settled call's frame: 6-settled)");
+        break;
+      }
+      await p.waitForTimeout(5000);
+    }
 
     ok((await p.locator("[data-chat-call]").count()) >= 3, "every call is still in the chat", String(await p.locator("[data-chat-call]").count()));
     ok(a.errors.length === 0, "no page errors", a.errors.slice(0, 3).join(" | "));
