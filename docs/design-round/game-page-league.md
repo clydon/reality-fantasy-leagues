@@ -35,17 +35,20 @@ Familiar beats clever for navigation (the project's own rule: study how establis
    - Behind: "Ep 7 and 8 are out · Watch Ep 7".
    - Watching: "Join from where you've watched".
    - No alert when the tab you're on already holds the move, so nothing is said twice.
-3. **Pill tabs, named by job and generated from the game.** A yellow dot marks the tab that holds a due move. The first tab is the
-   episode's contest, and it opens first.
+3. **Pill tabs, named by job and generated from the game, yours first.** The user (2026-12-01): "Shouldn't edits to their upcoming
+   week (or view of their current picks/lineup) be upfront?" Yes: ESPN opens on My Team and FPL on Pick Team. The first tab is your
+   entry for the upcoming episode, seen and edited in place, with the last episode as one line at its foot that opens the second tab.
+   The second tab is everyone's results. A yellow dot on your tab marks a due move. With your entry first, the alert banner is only for
+   being behind or watching.
 
    | Kind of game | Tabs |
    |---|---|
-   | Lineup, draft, race, cut, stock market | **Scores** · Team · Standings · Castaways |
-   | Head to head | **Matchup** · Team · Standings · Castaways |
-   | Picks (two a night, objectives, episodes won) | **Scores** · Picks · Standings · Castaways |
-   | A pool | **Picks** · Standings · Castaways |
-   | Questions | **Questions** · Standings |
-   | Co-op | **Questions** · The couch |
+   | Lineup, draft, race, cut, stock market | **My team** · Scores · Standings · Castaways |
+   | Head to head | **My team** (with "vs Jordan") · Matchup · Standings · Castaways |
+   | Picks (two a night, objectives, episodes won) | **My picks** · Scores · Standings · Castaways |
+   | A pool | **My pick** · Picks · Standings · Castaways |
+   | Questions | **My answers** · Answers · Standings |
+   | Co-op | **My answer** · The couch |
 
    "Castaways" is the show's own word (show-words), the Players tab of a fantasy app. A sport's says Players.
 
@@ -55,7 +58,9 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 |---|---|
 | Scores | ‹ Ep N ›, Final or Early, the night's three stories, everyone's plays with points, best first (round 3). Tap anyone for you and them. |
 | Matchup | Sleeper's matchup: Ep N's pair, starter against starter, then the next episode's opponent ("theirs shows when it locks"). |
-| Team | ESPN's My Team: starting for the next episode, the bench, who went home, each one's season points and last five episodes, Edit lineup. A start that can't be filled says so and where to replace. |
+| My team | ESPN's My Team, for the upcoming episode and its lock: who's starting, the bench (Swap and Start in place), the empty spot and why, who went home folded away. Each one shows season points, last episode and last five. At the foot: "Ep 8: −1 pts · 6th ›" (head to head: "tied Sam, −1 to −1 · 4–3–1"). |
+| My pick, My picks | The castaways you can still pick, right there; choosing one lights "Lock in Linnea". The rule in a line, how many you've used, your picks so far. At the foot: last episode's line. |
+| My answers, My answer | The upcoming question, answered in place, and what rides on it (co-op: the couch's last life). |
 | Picks | The next pick (Make your pick), then the last episode's who picked whom, and your pick history. |
 | Questions | The next episode's questions (Answer), then the last episode's who said what. |
 | Standings | The ladder (rank, gap, last episode lit on each bar, the spec's lines). Tap anyone for you and them. |
@@ -73,12 +78,14 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 
 ## The walk
 
-`scripts/dev-test/walks/glance.js`, paths "league" and "league-pool": 35 of 35 as expected. They cover the first screen (your line,
-the alert, four pills, Ep 8's scores), Team, Standings to You and Jordan and back, Rules (+4), and a pool landing on Picks with the
-pick once and the yellow dot.
+`scripts/dev-test/walks/glance.js`, paths "league" and "league-pool": 36 of 36 as expected. They cover landing on My team (Ep 9's
+lineup, the empty spot, Ep 8's line), Ep 8's line opening Scores, Standings to You and Jordan and back, and Rules (+4). In the pool,
+the pick sits in place, and tapping Linnea lights "Lock in Linnea".
 
-## Open questions (for the user)
+## Decided (the user, 2026-12-01)
 
-1. Is this the game page? Recommended: yes.
-2. Which tab opens first: the episode's contest, as Sleeper and FPL do, or Team when you have a lineup, as ESPN does? Recommended:
-   the contest. The alert and the yellow dot already say when your lineup needs you.
+- **The first tab is yours,** your entry for the upcoming episode, edited in place.
+
+## Open question (for the user)
+
+1. Is this the game page? Recommended: yes. Then every question is answered and the build can start.
