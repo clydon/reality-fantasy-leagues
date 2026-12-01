@@ -2557,3 +2557,17 @@
   shows. "The bot" stays Beat the Bot's opponent, with its own tile.
 - **A game in stages keeps the stage's own place** ("6th so far") on the rail beside the overall (Claude's recommendation, taken).
 - Lane A needs the mock copied again.
+
+## 2026-12-01 · Show games: the last dials and round 2's later moments chosen (Lane B round 3)
+- Decided by: the user ("1 yes. 2 id go with the latter so a player always definitively knows. 3 yes fix all"), on the story
+  https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm.
+- What: round 3 is chosen ([game-page-dials.md](game-page-dials.md) sections 6 and 7) and becomes slice 6 of
+  [show-games-build.md](show-games-build.md): a pair slot, bounties, a secret role, a parlay, three legs; a twist sealed until its
+  episode starts, the chooser's Change, a twist looking back, beating the bot, a lost stake.
+- **A secret role is said plainly to everyone, never who:** its holder sees "You're the Traitor", everyone else "You're not the
+  Traitor" (1 of the 6 of you is). Chosen over showing non-holders nothing (Claude's recommendation), "so a player always definitively
+  knows".
+- **The check's fixes to chosen frames, all taken:** a real minus and quarter points exact everywhere; a ladder with a total below zero
+  diverges from a zero mark; Beat the Bot's Won tag solid; the stakes head on one line and "staked" only where someone staked; a pick's
+  caption a count in words; a lineup row's last episode "+2 Ep 8".
+- Lane A needs the mock copied again (the whole folder).

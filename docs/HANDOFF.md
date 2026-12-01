@@ -272,8 +272,9 @@ Newest first. The plan or archive section named holds the detail.
    the mock copied again. Co-op with someone behind: decided, BACKLOG 325. **Lane B round 2 (stages, bots, one-episode games, the
    dials): chosen 2026-12-01** as slice 5 (computer players with robot faces), [game-page-dials.md](design-round/game-page-dials.md),
    story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Lane A needs the mock copied again (the whole folder). **Lane B round 3 (pair
-   slots, bounties, a secret role, a parlay, three legs, round 2's later moments): proposed 2026-12-01**, waiting on the user's three
-   calls, [game-page-dials.md](design-round/game-page-dials.md) section 6, story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm.
+   slots, bounties, a secret role, a parlay, three legs, round 2's later moments): chosen 2026-12-01** as slice 6 (everyone told
+   plainly whether they hold the secret role; the check's fixes to chosen frames taken), [game-page-dials.md](design-round/game-page-dials.md)
+   sections 6 and 7, story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm. Lane A needs the mock copied again (the whole folder).
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's

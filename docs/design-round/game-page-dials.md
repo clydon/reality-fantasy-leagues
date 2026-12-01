@@ -272,7 +272,7 @@ The stats need the world `--live` (and the app running). Take every `--live` wor
 
 ## 6. Round 3: the last dials and round 2's later moments
 
-Status: **proposed 2026-12-01**, waiting on the user (story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm; three calls in it). The same page, frame and shape-and-dial rule. World:
+Status: **chosen 2026-12-01** (slice 6 of the build; story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm). The user's three calls are in section 7. The same page, frame and shape-and-dial rule. World:
 `glance-world.js --state=more` (Every Trick: a group slot, a bounty and a secret role on one lineup; Parlay Night; Three Legs; Captain's
 Choice with Ep 7 doubled and Ep 9's twist chosen; Beat the Bot going the viewer's way in Ep 8).
 
@@ -385,7 +385,7 @@ Declined: each bounty's label at its own bar's end (a right-hand column scans be
 middle (it heads the bracket, where the eye comes in); a robot for the bot in Beat the Bot (round 2 kept the opponent distinct from the
 computer players on purpose).
 
-Left in chosen code, as the story's call 3 (each would move a chosen frame): the hyphen and rounding everywhere (the waivers frames show
+Left in chosen code, as the story's call 3 (each would move a chosen frame; done, section 7): the hyphen and rounding everywhere (the waivers frames show
 "-1 pts"); a ladder bar can't show a negative total (Every Trick's −24 and −53.5 both draw empty); Beat the Bot's Won tag shares its
 teal with the question tag; the stakes head wraps ("Ep 7: who said what, and staked") and five rows say "staked none"; "2 had votes";
 "Ep 8 0" in lineup rows.
@@ -399,8 +399,8 @@ after (152 images). Round 3's classes were checked against the chosen ones (`.pa
 ### 6.5 Noticed (for the build)
 
 - **Today's season table, in Conor's view, lists You (−24) above Morgan (15)** (Riley's view orders it right).
-- **Today tells someone without the secret role "You're not a Traitor"** (Jordan) and Conor nothing; the design shows non-holders
-  nothing (the story's call 2).
+- **Today tells someone without the secret role "You're not a Traitor"** (Jordan) and Conor nothing. Decided: everyone is told
+  (section 7).
 - **Who voted for whom** (the bounties) is drawn by the world (`Data.voteFacts` on the state stream), not research.
 - **Not drawn:** a filled pair slot (the lineup row with the pair's two faces), a night's bounty in Scores' stories, the role's reveal,
   parlays of three, a pair the show changes partway through an episode.
@@ -416,3 +416,25 @@ node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/glance/index.html --
 ```
 
 The stats need the world `--live`; take it down after (`glance-world.js down <key>`). This round's (`zt-gb-df68eb8f`) is down.
+
+## 7. After the user's look (round 3, 2026-12-01)
+
+The user: "1 yes. 2 id go with the latter so a player always definitively knows. 3 yes fix all". Through Impeccable alone, as small
+changes on the user's decisions.
+
+- **The frames are chosen** (moved to `window.CHOSEN`; slice 6 of the build). **Lane A needs the mock copied again** (the whole folder:
+  `glance.js` changed too).
+- **A secret role is said plainly to everyone,** never who: its holder's line is "Secret role · You're the Traitor" (+16 so far, added
+  at the end of the game · only you can see this); everyone else's, in the same place and form, "Secret role · You're not the Traitor"
+  (1 of the 6 of you is · everyone finds out at the end of the game). The name and count come from the spec, with the schema's
+  defaults (`ROLES`: one Traitor); a watcher sees no line.
+- **The check's fixes to chosen frames,** all of them:
+  - a real minus sign and quarter points exact in every frame (`glance.js` `num`; the round 3 switch is gone);
+  - a ladder with a total below zero diverges from a zero mark, red to its left (unchanged when nobody is below zero);
+  - Beat the Bot: the Won tag solid teal, the question's tag beside it quiet;
+  - the stakes head "Ep N: answers and stakes" (one line), "staked" only where someone staked;
+  - a face's caption at a pick is a count in words ("2 times", "once", "never"; points keep "pts"), the column named in the line above;
+  - a lineup row's last episode the ladder's way ("8 pts · +1 Ep 8", "1.5 pts · 0 Ep 8").
+- **Checked:** every frame re-rendered (100). Its words changed only where these say (the lineup rows, the minus signs, the captions, the
+  stakes head and rows, one quarter value, the role lines); the walks pass (round 3's 19, with the non-holder's step rewritten for the
+  decision; round 2's 17; round 1's 24).

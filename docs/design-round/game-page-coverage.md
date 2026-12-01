@@ -132,13 +132,14 @@ design: BACKLOG 325.
   - Where it is: [game-page-dials.md](game-page-dials.md), story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h, mock frames
     `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.CHOSEN`. **Lane A needs the mock copied again.**
   - Decided: computer players keep their names with a robot face; the stage's own place stays beside the overall.
-- **Round 3, the last dials and round 2's later moments (2026-12-01): proposed,** waiting on the user.
+- **Round 3, the last dials and round 2's later moments (2026-12-01): chosen** (slice 6 of the build).
   - What it covers: a pair slot (the show's groups), bounties, a secret role, a parlay, three legs; a twist chosen but sealed, the
     chooser's Change, a twist looking back, beating the bot, a lost stake.
   - Where it is: [game-page-dials.md](game-page-dials.md) section 6, story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm, mock frames
-    `state-more-*` and `state-dials-stakes~answers.ep-7` in `window.PROPOSED` (world `glance-world.js --state=more`).
-  - The calls: the frames; what someone without the secret role sees (recommended: nothing); and one small pass on chosen frames for
-    the fixes the check found there (the real minus, quarter points, a negative total's bar, Beat the Bot's Won tag, the stakes head).
+    `state-more-*` and `state-dials-stakes~answers.ep-7` in `window.CHOSEN` (world `glance-world.js --state=more`).
+  - Decided: everyone is told plainly whether they hold the secret role (never who); the check's fixes to chosen frames went in (a
+    real minus, quarter points, a negative total's bar, Beat the Bot's Won tag, the stakes head, a pick's caption, a lineup row's
+    last episode). **Lane A needs the mock copied again** (the whole folder).
 
 ## The next round
 

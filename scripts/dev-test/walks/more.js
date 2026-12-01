@@ -18,15 +18,15 @@ module.exports = [
     ],
   },
   {
-    id: "role-hidden", frame: "state-more-tricks", title: "Nobody else's role shows", why: "Riley holds a secret role; Conor mustn't see it.",
+    id: "role-hidden", frame: "state-more-tricks", title: "I know I'm not the Traitor, and not who is", why: "Riley holds the secret role; Conor is told plainly he doesn't (the user, 2026-12-01), never who does.",
     steps: [
-      { you: "Look at My team, then Standings", expect: "No role anywhere: no Traitor, no 'secret role'", do: async () => {}, check: async (p) => { const a = await says(p); await p.locator('.ltabs [data-tab="standings"]').click(); const b = await says(p); return !/Traitor|secret role/i.test(a + b); } },
+      { you: "Look at My team, then Standings", expect: "One quiet line: You're not the Traitor, 1 of the 6 of you is; Riley's name nowhere near a role, and nothing in Standings", do: async () => {}, check: async (p) => { const line = (await p.locator(".roleline").innerText()).replace(/\s+/g, " "); const ok = /Secret role · You.re not the Traitor/.test(line) && /1 of the 6 of you is/.test(line) && !/Riley/.test(line) && (await p.locator(".roleline").count()) === 1; await p.locator('.ltabs [data-tab="standings"]').click(); return ok && !/Traitor|secret role/i.test(await says(p)); } },
     ],
   },
   {
     id: "role", frame: "state-more-tricks-riley", title: "My secret role", why: "Riley was dealt the Traitor; only Riley sees it until the end.",
     steps: [
-      { you: "Look at My team", expect: "Secret role · Traitor, its points so far, and that only I can see it", do: async () => {}, check: async (p) => /Secret role · Traitor/.test(await says(p)) && /only you can see this/.test(await says(p)) && (await p.locator(".roleline").count()) === 1 },
+      { you: "Look at My team", expect: "Secret role · You're the Traitor, its points so far, and that only I can see it", do: async () => {}, check: async (p) => /Secret role · You.re the Traitor/.test(await says(p)) && /only you can see this/.test(await says(p)) && (await p.locator(".roleline").count()) === 1 },
     ],
   },
   {
