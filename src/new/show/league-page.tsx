@@ -806,7 +806,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
           const body = (
             <>
               <span className="type-num text-center text-[17px] text-muted-foreground">{r.played ? place : "–"}</span>
-              <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} />
+              <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} bot={r.person.bot} />
               <span className="min-w-0">
                 <b className="block truncate text-[15px]">{you ? "You" : r.person.first}</b>
                 {!you && !compact && <small className="text-[12px] text-muted-foreground">vs you ›</small>}
@@ -885,7 +885,7 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                   <PersonTile key={q.playerId} id={q.userId ?? q.playerId} name={q.name} size={28} you />
                 ) : (
                   <button key={q.playerId} type="button" aria-label={`You and ${q.first}`} onClick={() => drill.open({ kind: "you-them", playerId: q.playerId })}>
-                    <PersonTile id={q.userId ?? q.playerId} name={q.name} size={28} />
+                    <PersonTile id={q.userId ?? q.playerId} name={q.name} size={28} bot={isBotSeatId(wg, q.playerId)} />
                   </button>
                 )
               )}
@@ -1064,7 +1064,7 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
             <span className={`text-[13px] font-extrabold ${l.result === "win" ? "text-good" : "text-muted-foreground"}`}>{result}</span>
             <span className="flex items-center justify-end gap-2">
               <b className="type-num text-[24px]">{signed(them.total)}</b>
-              <PersonTile id={them.person.userId ?? them.person.playerId} name={them.person.name} size={34} />
+              <PersonTile id={them.person.userId ?? them.person.playerId} name={them.person.name} size={34} bot={them.person.bot} />
             </span>
           </div>
           <div className="mt-2.5">
@@ -1160,7 +1160,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
             vs
           </span>
           <button type="button" onClick={() => drill.open({ kind: "you-them", playerId: opp.playerId })} className="grid justify-items-center gap-1">
-            <PersonTile id={opp.userId ?? opp.playerId} name={opp.name} size={44} />
+            <PersonTile id={opp.userId ?? opp.playerId} name={opp.name} size={44} bot={opp.bot} />
             <b>{opp.first}</b>
             <small className="text-[13px] text-muted-foreground">{rec(opp.record)}</small>
           </button>

@@ -670,7 +670,7 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
   // The chosen stake (Lane B round 2's dials): from None, presets, and the payoff in words that change as it moves.
   const pts = q.points ?? 0;
   const win = stake * (pays ?? 1);
-  const payoff = q.odds === "pool" ? (stake ? `Right: +${pts} and a share of the wrong stakes · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`) : stake ? `Right: +${pts} and +${win} · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`;
+  const payoff = q.odds === "pool" ? (stake ? `Right: +${pts} and a share of the wrong stakes · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`) : stake ? `Right: +${pts + win} · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`;
   // None and All (the chosen frame's two: a middle preset wrapped the row at 390).
   const presets = [...new Set([0, most])];
   return (

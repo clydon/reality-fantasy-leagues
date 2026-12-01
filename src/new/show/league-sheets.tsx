@@ -63,7 +63,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
           {gap > 0 && <small className="text-[13px] text-muted-foreground">by {amount(gap)}</small>}
         </span>
         <span className="grid justify-items-center gap-1">
-          <PersonTile id={them.userId ?? them.playerId} name={them.name} size={44} />
+          <PersonTile id={them.userId ?? them.playerId} name={them.name} size={44} bot={them.bot} />
           <b className="type-num text-[30px]">{valueOf(them)}</b>
           <small className="text-[13px] text-muted-foreground">{them.first}</small>
         </span>
@@ -73,7 +73,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
           <p className="mb-1.5 mt-2 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Every pick, episode by episode</p>
           <p className="mt-2 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={you.userId ?? you.playerId} name={you.name} size={22} you /> You · best streak {num(you.value)}</p>
           {pickStrip(you)}
-          <p className="mt-4 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={them.userId ?? them.playerId} name={them.name} size={22} /> {them.first} · best streak {num(them.value)}</p>
+          <p className="mt-4 flex items-center gap-2 text-[14px] font-bold"><PersonTile id={them.userId ?? them.playerId} name={them.name} size={22} bot={them.bot} /> {them.first} · best streak {num(them.value)}</p>
           {pickStrip(them)}
         </>
       ) : (

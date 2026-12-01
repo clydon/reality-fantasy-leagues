@@ -445,7 +445,7 @@ function Versus({ gl, show }: { gl: GlanceM; show: ShowData }) {
             {rec(opp.record)} · {place(opp)}
           </small>
         </span>
-        <PersonTile id={opp.userId ?? opp.playerId} name={opp.name} size={34} />
+        <PersonTile id={opp.userId ?? opp.playerId} name={opp.name} size={34} bot={opp.bot} />
       </span>
     </div>
   );
