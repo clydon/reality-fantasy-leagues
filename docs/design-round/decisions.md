@@ -2500,3 +2500,15 @@
   - Standings carries today's season grid under the ladder; the gear and ⋯ stay in the header, as today.
 - Why: nothing today's page has is lost (show-games-build.md's table), and the words stay the app's own. States not designed yet
   keep today's components until the user picks Lane B's designs.
+
+## 2026-12-01 · Show games: informative picks and the castaway sheet on the new page (BACKLOG 318)
+- Decided by: the user ("i think theres one thing we are missing. 'Informative Picks', in other words the ability to see/sort/filter
+  the cast stats (to whatever I want) while making a pick, lineup selections, etc." and "tapping on a cast members icon ... should
+  bring up their bio and a stats page, which would not only show their stats but if they are 'holding' any advantages").
+- What: both are today's, live (picking by the numbers, PLAN-player-stats.md, 2026-11-30; holdings, PLAN-cast-properties.md 6b), and
+  the redesign had dropped them from its new move paths. Drawn on the chosen page: Pick · Stats on My pick and My answers, Lineup ·
+  Stats in the lineup sheet, the Castaways tab as the stats table (any of the show's stats as chips, Still in · Everyone, who has each
+  one by name), and every castaway's face opening today's castaway sheet (the bio as billed, what they hold in plain words, each
+  episode, their numbers; from a move, Pick or Start at its foot). Every move path keeps all of today's Your moves sheet.
+- Faces carry no mark for holding something (2026-11-16's rule: only a mark that reads neutral, none designed yet).
+- The Traitors' Dagger and Seer aren't tracked as holdings (its rulebook declares only Shields): BACKLOG 324.

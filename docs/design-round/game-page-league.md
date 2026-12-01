@@ -63,14 +63,14 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 |---|---|
 | Scores | ‹ Ep N ›, Final or Early, the night's three stories, everyone's plays with points, best first (round 3). Tap anyone for you and them. |
 | Matchup | Sleeper's matchup: Ep N's pair, starter against starter, then the next episode's opponent ("theirs shows when it locks"). |
-| My team | ESPN's My Team, for the upcoming episode and its lock: who's starting, the bench, the empty spot and why, who went home folded away. Each one shows season points, last episode and last five. Swap and Start open the lineup sheet: game-glance's design (the rule, sparks, presets, "filled for you"), keeping today's captain, group slots and Lineup · Stats, saved with Save as today (saving never locks). There's no in-place swap. Under it, everything else of yours today's page draws: side bets, the game's finale or in-place questions, a twist to choose, group slots, your lives and secret role, Week by week. At the foot: "Ep 8: −1 pts · 6th ›" (head to head: "tied Sam, −1 to −1 · 4–3–1"). |
-| My pick, My picks | The castaways you can still pick, right there; choosing one lights "Pick Linnea" (not "Lock in": that's the strip's word for closing all your moves). The rule in a line, how many you've used, your picks so far. At the foot: last episode's line. |
+| My team | ESPN's My Team, for the upcoming episode and its lock: who's starting, the bench, the empty spot and why, who went home folded away. Each one shows season points, last episode and last five. Swap, Start and Edit lineup (always there, a bench or not) open the lineup sheet: game-glance's design (the rule, sparks, presets, "filled for you"), with today's **Lineup · Stats**, captain and group slots; Save, or closing saves (as today; saving never locks). There's no in-place swap. A castaway's name opens their sheet. Under it, everything else of yours today's page draws: side bets, the game's finale or in-place questions, a twist to choose, group slots, your lives and secret role, Week by week. At the foot: "Ep 8: −1 pts · 6th ›" (head to head: "tied Sam, −1 to −1 · 4–3–1"). |
+| My pick, My picks | **Pick · Stats** under the head, as at every pick today: Pick shows the castaways you can still pick, right there, each with the question's one number, best first; Stats is the stats table on that number, rings on who you can pick. Choosing one lights "Pick Linnea" (not "Lock in": that's the strip's word for closing all your moves). A name opens the castaway's sheet, with Pick at its foot. The rule in a line, how many you've used, your picks so far. At the foot: last episode's line. |
 | My answers, My answer | The upcoming question, answered in place ("Answer Devin"), and what rides on it (co-op: the couch's last life). |
 | My card | This episode's bingo card (today's card), ticked as it airs. |
 | Picks (a pool's second tab) | Everyone's picks, the last episode first (who picked whom, stayed or went), ‹ Ep N › to step back. |
 | Answers (a question game's second tab) | Everyone's answers, the last episode first (who said what, the answer), ‹ Ep N ›. |
 | Standings | The ladder (rank, gap, last episode lit on each bar, the spec's lines), then today's season grid under it (standings order, the latest episodes in view). Tap anyone for you and them. |
-| Castaways | Everyone still in by points, with whose team each one is on, or who picked them in a pool. Claiming from here is the coverage round's waivers design; until then, a waiver window is a link from My team to today's Waivers page. |
+| Castaways | Today's stats table: the show's own stats as chips to sort by, Still in · Everyone, each row's number with a bar against the leader, whose team each one is on (or who picked them in a pool); a name opens the castaway's sheet (bio, what they hold, every episode). Claiming from here is the coverage round's waivers design; until then, a waiver window is a link from My team to today's Waivers page. |
 | The couch (co-op) | The hearts and the couch's nights. |
 | Rules (a sheet) | Every moment and its points grouped, waivers, how this game plays, how the show works. |
 
@@ -84,10 +84,12 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 
 ## The walk
 
-`scripts/dev-test/walks/glance.js`, paths "league", "league-pool" and "league-watch" (the whole walk: 39 of 39 as expected). They
+`scripts/dev-test/walks/glance.js`, paths "league", "league-pool", "league-watch" and "league-stats" (the whole walk: 45 of 45 as
+expected). They
 cover landing on My team (Ep 9's lineup, the empty spot, Ep 8's line), Ep 8's line opening Scores, Standings to You and Jordan and
 back, and Rules (+4). In the pool, the pick sits in place, and tapping Linnea lights "Pick Linnea". Watching, the first tab is Join,
-there's no gear, and Standings stays a watcher's (nobody ringed).
+there's no gear, and Standings stays a watcher's (nobody ringed). By the numbers: Stats, a ring that lights "Pick Linnea", her
+sheet with Pick at its foot and Back to where you were, then Castaways sorted by idols and Devin's sheet saying what he holds.
 
 ## Decided (the user, 2026-12-01)
 

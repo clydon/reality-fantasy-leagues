@@ -5,7 +5,7 @@
 // case). Each expectation was written before its step was played. When the design is built, these become
 // walkthrough.js scenarios on the app, on the same world written to the local database (glance-world.js --live).
 // Which paths walk the chosen design (docs/design-round/show-games-build.md): board, moves, card-edit, behind, watcher, league,
-// league-pool, league-watch, mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames
+// league-pool, league-watch, league-stats, mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames
 // (landing, versus, cut) walk superseded page designs, kept as the record; their ideas (you and them, the cut line) live on in
 // league-* and are the build's to walk there.
 const says = (p) => p.locator("#app").innerText().then((t) => (t ?? "").replace(/\s+/g, " "));
@@ -98,6 +98,17 @@ module.exports = [
       { you: "Look at the first screen", expect: "Join first, with Join from where you've watched; who leads in the header; no gear (I don't run it)", do: async () => {}, check: async (p) => /^Join/.test(await p.locator(".ltabs .on").innerText()) && /Join from where you've watched/i.test(await says(p)) && /Riley leads/.test(await says(p)) && (await p.locator('[aria-label="Manage this game"]').count()) === 0 },
       { you: "Tap Standings", expect: "Still watching: the ladder and the season grid, nobody ringed, Conor by name", do: (p) => p.locator('.ltabs [data-tab="standings"]').click(), check: async (p) => /league-lineup-watch~standings$/.test(p.url()) && (await p.locator(".sgrid").count()) === 1 && (await p.locator(".rung.you").count()) === 0 && (await p.locator('[aria-label="Manage this game"]').count()) === 0 },
       { you: "Tap Join (the first tab)", expect: "Back on Join, still watching", do: (p) => p.locator('.ltabs [data-tab="mine"]').click(), check: async (p) => /Join from where you've watched/i.test(await says(p)) && !/your lineup/i.test(await says(p)) },
+    ],
+  },
+  {
+    id: "league-stats", frame: "league-pool", title: "Pick by the numbers", why: "Who's safest to keep? Look before choosing, then choose (the user, 2026-12-01: informative picks).",
+    steps: [
+      { you: "Tap Stats", expect: "The table on votes against, fewest first, a ring on the two I can still pick", do: (p) => p.locator('.twoway [data-sub="stats"]').click(), check: async (p) => /fewest first/i.test(await says(p)) && (await p.locator(".stable .ring").count()) === 2 },
+      { you: "Tap Linnea's ring", expect: "Pick Linnea lights up", do: (p) => p.locator('.ring[data-choose="Linnea"]').click(), check: async (p) => /^Pick Linnea$/.test((await p.locator(".lockin").innerText()).trim()) },
+      { you: "Tap Linnea's name", expect: "Her sheet: each episode, her numbers, Pick Linnea at its foot", do: (p) => p.locator('.strow .who[data-cast^="show-participant-14"]').click(), check: async (p) => /Each episode/i.test(await sheetSays(p)) && /Their numbers/i.test(await sheetSays(p)) && /Pick Linnea/.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The Stats side, where I was", do: back, check: async (p) => (await sheets(p)) === 0 && /fewest first/i.test(await says(p)) },
+      { you: "Tap Castaways, then Idols", expect: "Everyone still in by idols, most first", do: async (p) => { await p.locator('.ltabs [data-tab="castaways"]').click(); await p.locator('.chips [data-sub="idols"]').click(); }, check: async (p) => /idol or advantage, most first/i.test(await says(p)) },
+      { you: "Tap Devin Way", expect: "His sheet says what he holds, in plain words", do: (p) => p.locator('.strow .who[data-cast="show-participant-7"]').click(), check: async (p) => /Has an idol or advantage · found Ep 4/.test(await sheetSays(p)) },
     ],
   },
   {

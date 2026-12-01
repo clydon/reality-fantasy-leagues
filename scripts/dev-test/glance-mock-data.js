@@ -2,7 +2,8 @@
 // engine's real GameViews. It trims each game's view (for the viewer, a friend and whoever's behind) to what the mock reads: the
 // table with everyone's plays and picks, the lineup or pick or questions, the hearts, matchups, weeks won, the cut, the cast with its
 // photos (the app's public/photos), each castaway's points by episode, the game's sentence and rules, and each moment's points with
-// how often it scored lately. Everyone's answers and each episode's boot come along for the comparison views.
+// how often it scored lately. Everyone's answers and each episode's boot come along for the comparison views, and the show's moments
+// for each castaway an episode (the stats table and the castaway's sheet).
 //
 //   node scripts/dev-test/glance-world.js --out=.ui-atlas/glance/world.json --episodes=8 --dress=real   (the world)
 //   node scripts/dev-test/glance-mock-data.js .ui-atlas/glance/world.json .impeccable/mocks/glance/data.js
@@ -46,6 +47,10 @@ const out = {
   marks: Object.fromEntries(w.marks.map((m) => [m.personId, m.through])),
   answers: w.answers || {}, boots: w.boots || {},
   games: Object.entries(w.games).map(([id, g]) => ({ id, name: g.name, spec: g.spec, views: Object.fromEntries(Object.entries(g.views).map(([pid, v]) => [pid, trim(v)])) })),
+  // The show's moments for picking by the numbers (the stats table, a castaway's sheet): each castaway's moments an episode,
+  // [label index, points as the lineup game scores them, how many], from the viewer's view (a count is the same in every game;
+  // the mock cuts each list at the viewer's own mark).
+  moments: (() => { const v = w.games.lineup?.views?.conor?.game?.castWeeks?.moments; return v ? { labels: v.labels, of: v.of } : null; })(),
 };
 fs.writeFileSync(OUT, 'window.WORLD = ' + JSON.stringify(out) + ';\n');
 console.log('wrote', OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', out.games.length, 'games');

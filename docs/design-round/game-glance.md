@@ -242,7 +242,7 @@ leaves the screen as it was.
 | A lineup that can't fill | "2 of 3 starting · only 2 of your 5 still in", and Waivers | Nothing |
 | Before the game counts | Everyone on 0, "Starts Ep N" | Nothing |
 | Over | The final field, the winner first | Nothing |
-| A sheet open | The edit over the screen | Back or ✕ closes it; nothing saved until Save (saving never locks: airtime does, or the strip's Lock in) |
+| A sheet open | The edit over the screen | Back or ✕ closes it and saves what you chose, saying so (BACKLOG 281), as Save does; saving never locks (airtime does, or the strip's Lock in) |
 | Watching | No ring; who leads; Join | Join asks first (it seats you) |
 
 ## Paths a person takes (walked on the mock: `scripts/dev-test/walks/glance.js`)

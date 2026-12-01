@@ -78,7 +78,8 @@ league page, rather than design capability by capability. A new dial then lands 
 | Waivers | The runtime has the actions (`waiverWindow`, `claim`, `waiverRun`, `freeAgency`: see `tools/gameplay-bench/campaign/generator.cjs` `nextAction`). Open a window after an episode and leave a claim in. `night-fixture.js --owed` is the real-app version. |
 | Bots | The games read's rows carry `bot`. Check whether the runtime seats a bot. If not, `scripts/dev-test/playtest.js` seats computer players. |
 | Dials (a captain, ×2 episodes, a bank with stakes, the top scorer's twist) | The campaign generator's `definition()` already builds each: borrow its specs. |
-| The finale and game over | Season-long questions settle at the finale; `spec.span.to`, or a world whose events have all aired, ends the game. |
+| The finale and game over | Season-long questions settle at the finale; `spec.span.to`, or a world whose events have all aired, ends the game. Today's week card (`WeekBlock`) draws Final, its line ("Jordan won · you 2nd of 4") and the champion: the build puts that line in the header until this round's Final. |
+| A one-episode show game | `glance-world.js` plays only full-season games: add one (`span` of one episode). Today's page treats it apart (no season grid, the week card is its result, "Again for Ep N"), and the build keeps today's page for it until this round designs it. |
 
 **The mock's placeholders** (not real data; Lane B should replace them where its states need it):
 - the air time `Wed 8:00 PM` (data.js `airs`);

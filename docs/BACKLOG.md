@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 312.**
+  item takes the next free number: **the next is 325.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -896,6 +896,13 @@ designs' approval]
   starts below the first view for players; two in-step rings breathe while live.
 
 ### Research and the desk
+
+**324. The Traitors' mission powers as something held** (the user, 2026-12-01, naming the Dagger). Holdings
+(src/lib/game/holdings.ts, PLAN-cast-properties.md chunk 6b) follow a rulebook's advantage twists, and The Traitors' declares only
+Shields (traitors.blocks.js); the Dagger and the Seer are a moment ("Won a mission power"), so the castaway sheet never says
+"Has the Dagger". Add each power as an advantage twist in the rulebook (what it does, how long it lasts, `momentsOff` where a moment
+already counts it), so research asks about it each episode and the ledger tracks it; check The Traitors' library rulebook and any
+season already researched. The universal rule holds: the rulebook declares it, no code for one show. [S · research]
 
 **92. Backstage says "All clear" above "Results · Episode 8 · 5 waiting".** Needs you lists waiting results only for episodes
 not yet final, but the Results row counts them on a final one too (backstage.ts L384-412, show-pages.tsx `resultsLine`). Look at

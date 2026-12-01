@@ -75,11 +75,35 @@ It prints the sign-in names (password zt-pass-12345); `glance-world.js down <key
 - **Moves:**
   - **A lineup changes in its sheet.** Swap and Start on My team open the lineup sheet in game-glance's design: the rule in a line,
     each castaway's spark, the presets, "filled for you". It keeps what today's sheet does (`dock.tsx`'s Your moves: a captain,
-    group slots, Lineup · Stats). Its button is **Save**, as today: saving never locks, airtime does.
+    group slots, Lineup · Stats). It saves as today's does: Save, or closing it saves what you chose and says so (BACKLOG 281).
+    Saving never locks; airtime does.
   - **A pick or an answer is chosen right on the tab:** "Pick Linnea", "Answer Devin".
   - **"Lock in" stays the strip's word:** a real lock that closes all your moves early (`useLockIn`), never a save.
   - **The same sheet from any screen:** every move's sheet is one sheet, and Tonight's strip lists them all (`+moves`).
-- **Tapping anyone, anywhere,** opens you and them, side by side, never their sheet alone.
+  - **Every way of making a move keeps all of today's Your moves sheet** (`dock.tsx`), whether in place on My tab, in its sheet
+    or from `+moves`:
+    - the episode night's gate: "Have you started watching Ep N?" for a move still open after its episode aired (every game that
+      isn't strict), "Not started Ep N · change anything until you do", and the read-only state once you've locked in;
+    - closing saves what you chose and says so (281);
+    - **picking by the numbers** ([PLAN-player-stats.md](../PLAN-player-stats.md), live since 2026-11-30): **Pick · Stats** at every
+      pick, each candidate with the question's one number, best first; **Lineup · Stats** in the lineup sheet; the "Most X" picker;
+      a group's record; a moment question's track record;
+    - a pool's second pick, lives, mulligans and buy-backs; the finale's "Who wins?"; "Reveal Ep N first";
+    - a lineup's captain, its group slots and the replacement row.
+- **Informative picks, the user's ask (2026-12-01):** see, sort and filter the cast's stats while making any pick or lineup. They
+  are the parts above, drawn on the chosen page: Pick · Stats on My pick and My answers, Lineup · Stats in the lineup sheet, and the
+  Castaways tab as the same stats table.
+- **The Castaways tab is today's stats table** (`StatsTable`, the Cast tab's Stats side): the show's own stats as chips to sort by,
+  Still in · Everyone, whose team each one is on, and a stat's board a tap away.
+- **Tapping a castaway, anywhere,** opens today's castaway sheet (`cast-sheet.tsx`, the same from every way in):
+  - who they are: the photo, their group and properties, the bio as billed (hometown, age, job), still in or out, and what they
+    hold now ("Has a Hidden Immunity Idol · found Ep 3": the thing itself, in plain words, never good or bad);
+  - each episode's moments, their numbers (each opening the stat's board), their story, and Compare with….
+
+  Opened from a move, its foot picks or starts them and Back returns to the move as you left it ("The person's page" in
+  PLAN-player-stats.md). Faces carry no mark for holding something: the user wants one only if it reads neutral, and none is
+  designed yet (PLAN-cast-properties.md, "Holdings").
+- **Tapping a player** (a person on the couch), anywhere, opens you and them, side by side, never their sheet alone.
 - **Watchers** (on the couch, not playing) see everything players see, nothing past the episode they've watched, and join from
   where they are where the game allows it (own pace).
 - **A friend who keeps missing:** a one-tap Nudge on their row, at most once an episode, seen only by them.
@@ -95,6 +119,11 @@ component goes there unchanged, in today's order.
 | Today's section | Its home | In the mock |
 |---|---|---|
 | The strip (your move) | My tab, first, with the yellow dot | Drawn |
+| Your moves sheet (`dock.tsx`): the episode night's gate, closing saves, Pick · Stats and Lineup · Stats, a pool's second pick, lives, mulligans, buy-backs, the finale's "Who wins?", "Reveal Ep N first", the replacement row | Every way of making a move: in place on My tab, its sheet, `+moves` | Pick · Stats and Lineup · Stats |
+| "Change your lineup" | My team's Edit lineup, always there (a bench or not) | Drawn |
+| The castaway sheet (`cast-sheet.tsx`) | Any castaway's face or name, on the page and in the sheets | `+cast-<id>` |
+| The week card (`WeekBlock`): Final and its line ("Jordan won · you 2nd of 4"), the champion, missed the playoffs, out, "Lineups locked · results when they're in", a bye, the middle score | Your line in the header becomes the state's line, until Lane B's Final | Not drawn |
+| A one-episode show game (no season grid; the week card is its result; "Again for Ep N") | Today's page, whole, until Lane B designs it | Not drawn |
 | The reveal (`reveal`): "I've watched Ep N · Reveal" (own pace, revealed in place); "Reveal Ep N" (the episode's reveal across your games); "Reveal Ep N's early results" | The behind alert's button, with today's words and actions | Own pace: `league-lineup-sam` |
 | A new result, highlighted once (`news`) | The recap line at My tab's foot, highlighted the first time it's seen | Not drawn |
 | The game's sentence on a first visit (`firstVisit`) | Under the kind line in the header, until you've scored | Not drawn |
@@ -126,8 +155,9 @@ so none of them may vanish.
 - a one-question sports game (`sportQ`: SportGameCard, SportPicks, SportHowItPlays);
 - a sports game's title (`sportTitle`).
 
-The league page replaces the body only for a show game (`show.header?.show.kind !== "sport"`). Every sports path stays as it is,
-and `walkthrough.js --world=sports` checks it didn't move.
+The league page replaces the body only for a show game, and only once `show.header` has loaded (it's a query of its own): until
+then, Loading, or a sports game opened from a link would draw the league page first. Then `show.header.show.kind !== "sport"`
+picks the league page. Every sports path stays as it is, and `walkthrough.js --world=sports` checks it didn't move.
 
 ## Superseded (don't build)
 
@@ -147,7 +177,7 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 | `league-<game>[-watch \| -sam][~tab]` (for example `league-lineup-watch~standings`) | The game page per kind (lineup, outlast, pool, lives, picks, objectives, week, race, cut, matchup, worth, together, card, ballot), each tab, watching (the first tab is Join) and behind |
 | `tonight`, `tonight-open-<game>`, `tonight-all`, `tonight-sam`, `tonight-watch` | Tonight's board, a row opened to the night |
 | `games`, `games-watch` | The Games tab's cards |
-| `+<game>`, `+moves`, `+vs-<person>`, `+rules` | A move's sheet, everything before the next episode, you and them, Rules |
+| `+<game>`, `+moves`, `+vs-<person>`, `+rules`, `+cast-<castaway id>` | A move's sheet, everything before the next episode, you and them, Rules, a castaway's sheet |
 
 **The mock's placeholders (don't copy):**
 - the air time `Wed 8:00 PM`;
@@ -158,7 +188,10 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 - bingo's squares on My card, which are the show's moments (the world has no card: the build deals the episode's card from its bank,
   `bingo.ts` `dealCard`, as today's card does);
 - the gear, which shows to everyone but a watcher in the mock (the build shows it only to whoever runs the game, as today);
-- airing, which no chosen frame draws (the mock's `!live` was the superseded landing page's): today's strip, as above.
+- airing, which no chosen frame draws (the mock's `!live` was the superseded landing page's): today's strip, as above;
+- the castaway sheet's bio and holdings: the world has neither (a bio comes from the show's billing, a holding from research's
+  ledger), so the mock writes "As billed: hometown, age, job" and counts a holding from the world's own idol moments. The build
+  draws today's sheet.
 
 `glance.js` is the glance's prototype (`GLANCE` registry, `glanceOf`), and `compare.js` the comparison's (`DECIDE`, `playsOf`,
 `awardsOf`, `pickedOf`, `saidOf`, `versusOf`). In the app they become `src/lib/game/glance.ts`, grown from `NIGHT_ROWS`, beside
@@ -181,7 +214,9 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
    - the header (Rules, the gear, ⋯) and the tabs, yours first;
    - the results tab with the night's stories, and you and them from any tap;
    - Standings with the season grid, Castaways, and Rules with the points table;
-   - the lineup sheet (game-glance's, keeping today's controls, with Save);
+   - the lineup sheet (game-glance's, keeping today's controls; Save, and closing saves);
+   - informative picks on every move path (Pick · Stats, Lineup · Stats, all of today's Your moves pieces), the Castaways tab as the
+     stats table, and every castaway's face opening the castaway sheet;
    - everything today's page has, in its new home (the table above);
    - the behind state, with today's reveal;
    - the short fix for the cross-couch link (BACKLOG 320).
@@ -199,7 +234,10 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 - **The story:** a before and after at 390 (`glance-before.js` for the before).
 - **Before any push:**
   - a production copy: `node scripts/restore-leagues.js <backup> --into=restore_<name>`;
-  - walked as a real seat: `walk-app.js --lend=<username> --db=restore_<name>`;
+  - walked as a real seat, on a second dev server serving the copy, its AI keys blanked:
+    `NEXT_DIST_DIR=.next-restore AUTH_DATABASE_URL=<…/restore_<name>> BETTER_AUTH_URL=http://localhost:3023 ANTHROPIC_API_KEY= LLM_BROWSER_API_URL= npx next dev -p 3023`,
+    zt_tester seeded into the copy (`db/seed-dev-admin.js` with `SEED_ADMIN_USERNAME=zt_tester`), then
+    `walk-app.js --walk=<file> --base=http://localhost:3023 --lend=<username> --db=restore_<name>`;
   - `compare-totals.js --backup=<backup>`, with no league moves.
 
   No merge on a Wednesday; ask before pushing.
@@ -213,3 +251,6 @@ game has a `league-<game>` frame) and the placeholders. Any superseded frame ope
 - **Co-op with someone behind** (the engine's rule question in game-compare.md, "Noticed"): the build draws the engine's verdict and
   changes no rule.
 - **Sports games:** today's page.
+- **One-episode show games:** today's page, until Lane B designs them.
+- **The Traitors' Dagger and Seer as holdings:** its rulebook tracks only Shields as something held; the mission powers are a moment
+  ("Won a mission power"). Adding them is a rulebook and research step (BACKLOG 324), not this build.
