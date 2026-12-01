@@ -1,16 +1,15 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { SeasonStats } from "@/lib/server/season-stats";
-import { chipsFor } from "@/lib/sports/leaders";
 import { shown, sortRows, valueOf, type TableCol, type TableRow } from "@/lib/stats/table";
 import { useSeasonStats } from "../data";
 import { Face } from "../show/parts";
 import { Sheet } from "../ui/sheet";
 import { PickStatsSwitch } from "./pick-list";
-import { ScopeSwitch, StatsTableView, TableChips, type TableSort } from "./stats-table";
+import { spanWords, StatTable, type Span } from "./stat-table";
+import type { GameView } from "@/lib/game/game-view";
 
 // A show's pick with its numbers (docs/PLAN-player-stats.md Phase 4; the mock's t-pick, t-stats, t-person; the journey's path 2,
 // Joanna: "I'll take whoever the numbers say"): Pick · Stats under the question. Pick keeps the face plates (a plate picks, as
@@ -38,6 +37,9 @@ export function ShowPick({
   onTap,
   pickName,
   plates,
+  game = null,
+  onlyPickable = false,
+  verb = "Pick",
 }: {
   seasonId: string;
   couchId: string | null;
@@ -50,28 +52,37 @@ export function ShowPick({
   pickName: string;
   /** The plates as they were, for a pick nothing informs. */
   plates: ReactNode;
+  /** The game it's a pick in (the table's own Points chip; who's whose). */
+  game?: GameView | null;
+  /** On the league page: only who you can pick (six at most), the rest on the Stats side, dimmed with why. */
+  onlyPickable?: boolean;
+  /** The ring's and the foot's word: Pick, Answer. */
+  verb?: string;
 }) {
   const q = useSeasonStats(seasonId, couchId);
   const d = q.data ?? null;
   const [view, setView] = useState<"pick" | "stats">("pick");
-  const [scope, setScope] = useState<"in" | "all">("in");
-  const [chipKey, setChipKey] = useState<string | null>(null);
-  const [sort, setSort] = useState<TableSort | null>(null);
+  // The span chosen on the Stats side carries to the Pick side's numbers and the castaway's sheet (stats-table.md, the check's batch).
+  const [span, setSpan] = useState<Span>(null);
+  const ranged = useSeasonStats(seasonId, couchId, span, !!span);
   const [opened, setOpened] = useState<string | null>(null);
-  const byName = useMemo(() => new Map((d?.table.rows ?? []).map((r) => [r.name.toLowerCase(), r])), [d]);
-  const idOfName = useMemo(() => new Map(choices.map((c) => [c.name.toLowerCase(), c.id])), [choices]);
-  if (!lead || !d || !d.table.rows.length) return <>{plates}</>;
+  const t = (span ? ranged.data : null) ?? d;
+  const byName = useMemo(() => new Map((t?.table.rows ?? []).map((r) => [r.name.toLowerCase(), r])), [t]);
+  if (!lead || !d || !t || !d.table.rows.length) return <>{plates}</>;
   const rowOf = (c: ShowChoice): TableRow => byName.get(c.name.toLowerCase()) ?? { id: c.name, name: c.name, short: firstName(c.name), photo: c.photo, tag: null, sub: null, team: null, games: 0, stats: {} };
   // The plates in the lead's order (best first), whoever can't be picked after them.
   const order = sortRows(choices.filter((c) => !c.why).map(rowOf), null, lead);
   const rank = new Map(order.map((x, i) => [x.row.name.toLowerCase(), i]));
   const sorted = [...choices].sort((a, b) => Number(!!a.why) - Number(!!b.why) || (rank.get(a.name.toLowerCase()) ?? 999) - (rank.get(b.name.toLowerCase()) ?? 999));
-  const through = d.table.through.replace(/^Through /, "through ");
-  const placed = chipsFor(d.table.chips, lead);
-  const chip = placed.chips.find((c) => c.key === (chipKey ?? placed.chip)) ?? placed.chips[0];
-  const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : chip.key === placed.chip && placed.col ? { col: placed.col, flip: false } : { col: chip.cols[0].id, flip: false };
+  const shownList = onlyPickable ? sorted.filter((c) => !c.why) : sorted;
+  const tiles = onlyPickable ? shownList.slice(0, 6) : shownList;
+  const more = shownList.length - tiles.length;
+  const seen = Math.max(1, d.through ?? 1);
+  const sw = spanWords(span, seen, d.turns ?? []);
   const picked = new Set(chosen);
-  const choiceOf = (r: TableRow) => choices.find((c) => c.id === idOfName.get(r.name.toLowerCase())) ?? null;
+  // A choice by the table's key: the game's castaway id inside a game, else the person's name.
+  const keyOf = (c: ShowChoice) => (game ? c.id : c.name);
+  const choiceOf = (key: string) => choices.find((c) => c.id === key || c.name.toLowerCase() === key.toLowerCase()) ?? null;
   const pickedName = choices.find((c) => picked.has(c.id))?.name ?? null;
   const person = opened ? (d.cast.find((c) => c.name === opened) ?? null) : null;
   const personChoice = person ? (choices.find((c) => c.name === person.name) ?? null) : null;
@@ -80,19 +91,13 @@ export function ShowPick({
       <PickStatsSwitch view={view} onView={setView} picked={pickedName ? firstName(pickedName) : null} />
       {view === "pick" ? (
         <>
-          <p className="flex items-baseline justify-between gap-2 pb-2 pt-3.5 text-[13px] text-muted-foreground">
-            <span className="min-w-0">
-              <b className="font-bold text-foreground">{lead.short}</b> · {through}
-            </span>
-            <span className="flex-none">{lead.better === "lower" ? "fewest first" : "most first"}</span>
+          <p className="pb-1 pt-3 text-[13px] text-muted-foreground">
+            <b className="font-bold text-foreground">{lead.short}</b> · {sw.narrowed ? sw.label : `through Ep ${seen}`} · {lead.better === "lower" ? "fewest first" : "most first"}
           </p>
-          <div className="grid grid-cols-3 gap-2 pb-1" data-pick-plates>
-            {sorted.map((c) => {
+          <div className="grid grid-cols-3 gap-2.5 pt-2" data-pick-plates>
+            {tiles.map((c) => {
               const on = picked.has(c.id);
-              const row = rowOf(c);
-              const v = c.why ? null : valueOf(lead, row);
-              // A question's faces carry no group: the stats row's (their tribe now) stands in.
-              const group = c.group ?? (row.tag ? { name: row.tag.label, color: row.tag.colour } : null);
+              const v = c.why ? null : valueOf(lead, rowOf(c));
               return (
                 <button
                   key={c.id}
@@ -104,81 +109,60 @@ export function ShowPick({
                   onClick={() => onTap(c.id)}
                   aria-pressed={on}
                   aria-label={`${c.name}, ${shown(lead, v)} ${lead.label.toLowerCase()}`}
-                  className={`relative overflow-hidden rounded-[5px] bg-plate text-left text-plate-foreground ${c.why ? "opacity-45" : ""} ${on ? "shadow-[0_0_0_3px_var(--card),0_0_0_5px_var(--foreground)]" : ""}`}
+                  className={`nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "shadow-[inset_0_0_0_2.5px_var(--chyron-line)]" : ""}`}
                 >
-                  <Face src={c.photo} name={c.name} className="aspect-[4/4.4] w-full text-[28px]" />
-                  {on && (
-                    <span className="absolute right-1.5 top-1.5 grid size-[26px] place-items-center rounded-full bg-foreground text-background shadow-[0_1px_4px_rgba(0,0,0,.4)]">
-                      <Check className="size-[15px]" strokeWidth={3} aria-hidden />
-                    </span>
-                  )}
-                  <span className="block px-2 pb-2 pt-1.5">
-                    <b className="type-caption block truncate text-[17px]">{firstName(c.name)}</b>
-                    <span className="mt-0.5 flex items-center justify-between gap-1 text-[12.5px] text-plate-muted">
-                      <span className="inline-flex min-w-0 items-center gap-1">
-                        {group && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: group.color ?? "var(--plate-muted)" }} />}
-                        <span className="truncate">{c.why ?? group?.name ?? "Still in"}</span>
-                      </span>
-                      {v !== null && <b className="type-num flex-none text-[18px] text-plate-foreground">{shown(lead, v)}</b>}
-                    </span>
-                  </span>
+                  <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
+                  <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>
+                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? `${shown(lead, v)} ${lead.short.toLowerCase()}`)}</small>
                 </button>
               );
             })}
           </div>
+          {more > 0 && (
+            <p className="mt-1.5 text-[13.5px] text-muted-foreground">
+              {more} more ·{" "}
+              <button type="button" onClick={() => setView("stats")} className="font-bold text-foreground">
+                Stats has everyone
+              </button>
+            </p>
+          )}
         </>
       ) : (
-        <div className="mt-3" data-pick-stats>
-          <TableChips
-            chips={placed.chips}
-            value={chip.key}
-            label="Part of the show"
-            onPick={(k) => {
-              setChipKey(k);
-              setSort(null);
-            }}
-          />
-          <div className="flex items-center justify-between gap-2 pb-1 pt-2.5">
-            <ScopeSwitch
-              value={scope}
-              onPick={setScope}
-              label="Who"
-              options={[
-                { id: "in", label: "Still in" },
-                { id: "all", label: "Everyone" },
-              ]}
-            />
-            <span className="text-right text-[13px] text-muted-foreground">{d.table.through}</span>
-          </div>
-          <StatsTableView
-            table={d.table}
-            chip={chip}
-            rows={scope === "in" ? d.table.rows.filter((r) => !r.left) : d.table.rows}
-            sort={s}
-            onSort={setSort}
-            sport={false}
-            ground="bg-card"
-            onOpen={(r) => setOpened(r.name)}
-            restLabel={(n) => `Nothing counted · ${n}`}
+        <div className="mt-1" data-pick-stats>
+          <StatTable
+            seasonId={seasonId}
+            couchId={couchId}
+            game={game}
+            who={[
+              { id: "in", label: "Still in" },
+              { id: "all", label: "Everyone" },
+            ]}
+            lead={lead}
+            surface="panel"
+            span={span}
+            onSpan={setSpan}
             pick={{
-              why: (r) => {
-                const c = choiceOf(r);
-                return !c ? (r.left ? "Out" : "Not in this pick") : c.why;
+              can: (key) => {
+                const c = choiceOf(key);
+                return !!c && !c.why;
               },
-              picked: (r) => {
-                const c = choiceOf(r);
-                return !!c && picked.has(c.id);
+              why: (key) => {
+                const c = choiceOf(key);
+                return !c ? "Not in this pick" : c.why;
               },
-              onToggle: (r) => {
-                const c = choiceOf(r);
+              chosen: choices.filter((c) => picked.has(c.id)).map(keyOf),
+              verb,
+              onToggle: (key) => {
+                const c = choiceOf(key);
                 if (c && !c.why) onTap(c.id);
               },
             }}
+            onOpen={(_, name) => setOpened(name)}
           />
         </div>
       )}
       <PersonSheet
-        d={d}
+        d={t}
         c={person}
         lead={lead}
         open={!!person}
@@ -187,7 +171,7 @@ export function ShowPick({
           personChoice && !personChoice.why ? (
             <div data-person-foot className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
-                <b className="type-caption block truncate text-[20px]">{picked.has(personChoice.id) ? "Picked" : `Pick ${firstName(personChoice.name)}`}</b>
+                <b className="type-caption block truncate text-[20px]">{picked.has(personChoice.id) ? "Picked" : `${verb} ${firstName(personChoice.name)}`}</b>
                 <span className="block truncate text-[13px] text-muted-foreground">{pickName}</span>
               </span>
               <button
@@ -199,7 +183,7 @@ export function ShowPick({
                 }}
                 className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground"
               >
-                {picked.has(personChoice.id) ? "Back" : `Pick ${firstName(personChoice.name)}`}
+                {picked.has(personChoice.id) ? "Back" : `${verb} ${firstName(personChoice.name)}`}
               </button>
             </div>
           ) : null

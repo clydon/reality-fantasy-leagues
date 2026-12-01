@@ -13,9 +13,9 @@ import { useTitleStep } from "../ui/title-card";
 // screen, the card is the game's introduction). No state (no record, place or "Final"), so it can't spoil; not a control. When its
 // name scrolls under the top, the page's bar takes the name (`onAway`), so the name is on screen once.
 
-export function GameTitleCard({ kicker, name, sentence, onAway }: { kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void }) {
+export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: { kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[] }) {
   const ref = useRef<HTMLHeadingElement>(null);
-  const size = useTitleStep(ref, name);
+  const size = useTitleStep(ref, name, steps);
   useEffect(() => {
     const el = ref.current;
     if (!el || !onAway) return;
@@ -32,6 +32,12 @@ export function GameTitleCard({ kicker, name, sentence, onAway }: { kicker: stri
       <h1 ref={ref} data-game-card-name className="type-caption mt-1 break-words leading-[0.86]" style={{ fontSize: size }}>
         {name}
       </h1>
+      {/* The league page's kind in two words ("Lineup · points": glance.ts kindOf), under the name. */}
+      {line && (
+        <p data-game-kind className="mt-2 text-[14.5px] text-muted-foreground">
+          {line}
+        </p>
+      )}
       {sentence && (
         <p data-game-sentence className="mt-2 text-[15px] leading-snug text-foreground/90">
           {sentence}

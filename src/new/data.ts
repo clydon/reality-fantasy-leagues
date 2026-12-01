@@ -1331,6 +1331,20 @@ export function usePerson(userId: string): PersonFace | null {
   return data ?? null;
 }
 
+/** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
+ *  league page (show/people-look.tsx). */
+export function useFaces(): Map<string, { colour: string | null; picture: number | null }> {
+  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
+  return data ?? NO_FACES;
+}
+const NO_FACES = new Map<string, { colour: string | null; picture: number | null }>();
+function facesOf(h: Home): Map<string, { colour: string | null; picture: number | null }> {
+  const m = new Map<string, { colour: string | null; picture: number | null }>();
+  m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null });
+  for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null });
+  return m;
+}
+
 function faceIn(h: Home, userId: string): PersonFace | null {
   if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null };
   for (const c of h.couches) {
@@ -1954,6 +1968,18 @@ export function useLeagueRoles(leagueId: string, enabled: boolean) {
 
 export function useLeagueTwist(leagueId: string, enabled: boolean) {
   return useQuery({ queryKey: ["new-design", "twist", leagueId], queryFn: () => get<LeagueTwist>(`/api/leagues/${leagueId}/twist`), enabled, staleTime: 30_000, retry: false });
+}
+
+/** A game's points table for its Rules sheet (GET /api/leagues/[id]/points): every moment and what it's worth here, grouped as How it
+ *  works groups them, at your mark; null groups for a game not scored by moments. Read when Rules opens. */
+export function useGamePoints(leagueId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "points", leagueId],
+    queryFn: () => get<{ groups: import("@/lib/game/formats/rulebook-describe").PointGroup[] | null }>(`/api/leagues/${leagueId}/points`),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 }
 
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */
