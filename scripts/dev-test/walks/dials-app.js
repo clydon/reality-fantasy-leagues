@@ -5,7 +5,8 @@
 //        --user=<that world's conor sign-in (twist: alex's)> --pass=zt-pass-12345 --only=<its scenarios>
 // stages · bots, beat · one-episode, one-episode-done · dials, stakes (as Conor) · twist (as Alex, who scored most in Ep 8). A scenario
 // reads its world from --var=<stages|bots|oneep|dials>:<file>. Read only: nothing is saved (a twist chosen, a stake moved, never saved).
-// The mock's merge-draft path waits on the stage draft with numbers (not built: show-games-build.md, slice 5's noticed list).
+// The merge's draft (merge-draft, as Conor) reads world-merge: glance-world.js --state=stages --episodes=4 --live
+// --out=.ui-atlas/glance/world-merge.json, then stage-draft.js --world=<it> (the second stage's draft open, three friends in).
 const fs = require("fs");
 const path = require("path");
 
@@ -21,13 +22,22 @@ module.exports = (ctx) => {
     }
   };
   const page = (w, id) => (w ? `/show/${w.live.seasonId}/game/${w.live.leagues[id]}` : "/");
-  const st = W("stages"), bo = W("bots"), oe = W("oneep"), di = W("dials");
+  const st = W("stages"), bo = W("bots"), oe = W("oneep"), di = W("dials"), mg = W("merge");
   return [
     {
       id: "stages", path: page(st, "stages"), title: "Which half is this, and how am I doing overall?", why: "Conor opens Two Halves after the merge.", optional: true,
       steps: [
         { you: "Look at the header", expect: "Merged, 4th overall, and a rail: before the merge done (you tied 2nd), merged part played", do: async () => {}, wait: 1500, check: async (p) => /Merged · 4th overall/.test(await p.locator("[data-stage-line]").innerText()) && (await p.locator("[data-stage]").count()) === 2 && /tied 2nd/.test(await p.locator("[data-stage-line]").innerText()) },
         { you: "Tap Standings", expect: "The overall: six rows, each bar in two parts, a key once", do: (p) => tab(p, "standings"), wait: 800, check: async (p) => (await p.locator("[data-staged-standings] [data-rung]").count()) === 6 && /Overall · Sam leads/.test(await says(p)) },
+      ],
+    },
+    {
+      id: "merge-draft", path: page(mg, "stages"), title: "A new team for after the merge", why: "Two Halves at the merge: the second stage drafts; Riley, Jordan and Sam are in.", optional: true,
+      steps: [
+        { you: "Look at the header", expect: "Merged · a new team · my place overall going in; the rail: Before the merge done, Merged drafting now", do: async () => {}, wait: 2000, check: async (p) => /a new team · (tied )?\d+(st|nd|rd|th) overall going in/.test(await p.locator("[data-stage-line]").innerText().then((t) => t.replace(/\s+/g, " "))) && /drafting now/.test(await p.locator("[data-stage-line]").innerText()) },
+        { you: "Look at the tabs and the draft", expect: "Draft, Scores, Standings, Castaways; Pick 4 · start 2; the table ranked by the first stage's episodes, Points first", do: async () => {}, check: async (p) => (await p.locator("[data-league-tab-button]").count()) === 4 && /pick 4 · start 2/i.test(await says(p)) && /Ranked by what each did in Ep 1–4 \(Before the merge\)/.test(await says(p)) && /Pts\/ep/.test(await says(p)) },
+        { you: "Tap the top castaway's ring", expect: "A slot fills: 1 of 4, Choose 3 more", do: (p) => p.locator("button[data-ring]").first().click(), wait: 400, check: async (p) => /team · 1 of 4/i.test(await says(p)) && /Choose 3 more/.test(await p.locator("[data-blind-lock]").innerText()) },
+        { you: "Tap Standings", expect: "The overall: six rows, the first stage's points and none yet after it", do: (p) => tab(p, "standings"), wait: 800, check: async (p) => (await p.locator("[data-staged-standings] [data-rung]").count()) === 6 },
       ],
     },
     {

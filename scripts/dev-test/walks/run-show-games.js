@@ -40,6 +40,7 @@ const RUNS = [
   ["dials", `${G}/world-oneep.json`, "conor", "one-episode,one-episode-done"],
   ["dials", `${G}/world-dials.json`, "conor", "dials,stakes"],
   ["dials", `${G}/world-dials.json`, "alex", "twist"],
+  ["dials", `${G}/world-merge.json`, "conor", "merge-draft"],
   ["more", `${G}/world-more.json`, "conor", "slot,role-hidden,parlay,legs,twist-sealed,beat-won"],
   ["more", `${G}/world-more.json`, "riley", "role"],
   ["more", `${G}/world-more.json`, "jordan", "twist-mine"],
