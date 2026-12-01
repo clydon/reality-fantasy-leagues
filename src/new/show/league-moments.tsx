@@ -2,13 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ChevronRight } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, Plus, Star } from "lucide-react";
+import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { useGameQuestions, waivers as waiverApi } from "../data";
+import { draftAct, useGameQuestions, waivers as waiverApi } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
@@ -193,7 +194,7 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
         {step === 1 ? (
           <b className="type-caption mt-2 rounded-[3px] bg-foreground px-2.5 py-0.5 text-[22px] uppercase text-background">{name}</b>
         ) : (
-          <b className="mt-2 block max-w-full truncate text-[16px]">{name}</b>
+          <b className="mt-2 block max-w-full text-[16px] leading-tight [overflow-wrap:anywhere]">{name}</b>
         )}
         <small className="mt-0.5 block text-[13px] text-muted-foreground">{words}</small>
         <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-[26px] ${step === 1 ? "h-[84px] bg-foreground text-background" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
@@ -605,5 +606,381 @@ export function RunSheet({ show, wk, open, onClose }: { show: ShowData; wk: Waiv
         )}
       </div>
     </Sheet>
+  );
+}
+
+// ---------- the draft as the first tab (Draft, Board), and the blind draft ----------
+
+/** Whether the page leads with the draft: a turn-based or blind draft that isn't done (a blind one until it's revealed). */
+export const draftOn = (d: DraftGame | null | undefined): d is DraftGame => !!d && (d.kind === "snake" || d.kind === "blind") && d.phase !== "done";
+
+function useDraftWrite(seasonId: string) {
+  const qc = useQueryClient();
+  return async (leagueId: string, body: Parameters<typeof draftAct>[2], said?: string) => {
+    try {
+      await draftAct(seasonId, leagueId, body);
+      await Promise.all([qc.invalidateQueries({ queryKey: ["new-design", "draft", seasonId] }), qc.invalidateQueries({ queryKey: ["new-design", "games", seasonId] })]);
+      if (said) toast(said);
+      return true;
+    } catch (e) {
+      toast.quiet((e as Error).message);
+      return false;
+    }
+  };
+}
+
+/** The header's line while drafting: "Drafting · round 2 of 3 · pick 8 of 18"; a blind draft's privacy; a draft waiting to start. */
+export function DraftLine({ d }: { d: DraftGame }) {
+  const total = d.seats.length * d.size;
+  const bold = d.phase === "waiting" ? "The draft hasn't started" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
+  const rest = d.phase === "waiting" ? (d.runBy ? `${firstName(d.runBy)} starts it` : d.waits ?? "") : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
+  return (
+    <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-[12px] bg-card px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
+      <span className="min-w-0">
+        <b className="text-[15.5px] text-foreground">{bold}</b>
+        {rest ? ` · ${rest}` : ""}
+      </span>
+    </div>
+  );
+}
+
+
+/** A castaway row of the pool (the stats table's no-numbers state: before the premiere there's nothing to count): the face, the name,
+ *  a line, and the row's one control (a star to queue, a ring to choose). */
+function PoolRow({ f, line, control, taken }: { f: DraftFace; line: ReactNode; control: ReactNode; taken?: boolean }) {
+  return (
+    <div data-pool-row={f.id} className={`grid grid-cols-[48px_minmax(0,1fr)_44px] items-center gap-3 border-t border-border py-2 ${taken ? "opacity-55" : ""}`}>
+      <Face src={f.photo} name={f.name} className="size-12 rounded-[10px]" />
+      <span className="min-w-0">
+        <b className="block truncate text-[17px]">{f.name}</b>
+        <small className="block truncate text-[13.5px] text-muted-foreground">{line}</small>
+      </span>
+      <span className="grid place-items-center">{control}</span>
+    </div>
+  );
+}
+
+const Ring = ({ on, label, onTap }: { on: boolean; label: string; onTap: () => void }) => (
+  <button type="button" data-ring={label} aria-pressed={on} aria-label={label} onClick={onTap} className="relative grid size-11 place-items-center">
+    <i aria-hidden className={`absolute inset-[7px] rounded-full ${on ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`} />
+    {on && <Check className="relative size-[18px] text-background" strokeWidth={3} aria-hidden />}
+  </button>
+);
+
+/** A snake draft's Draft tab (the lifecycle's section 1): the clock as faces in order (you ringed, the one picking outlined), how far
+ *  you are from yours; your team a slot a round; your queue; then who's left, a star to queue or (your turn) a ring to choose, the
+ *  commit naming the pick ("Draft Aaliyah"). The commissioner's controls stay in today's draft room. */
+export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d: DraftGame }) {
+  const seasonId = show.header?.seasonId ?? "";
+  const write = useDraftWrite(seasonId);
+  const [scope, setScope] = useState<"free" | "all">("free");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [queue, setQueue] = useState<string[] | null>(null);
+  const q = queue ?? d.queue;
+  const seat = (pid: string) => d.seats.find((x) => x.playerId === pid) ?? null;
+  const face = (id: string | null) => d.cast.find((c) => c.id === id) ?? null;
+  const taken = (id: string) => (d.owners[id] ?? []).length > 0;
+  const me = d.you;
+  const clock = d.clock;
+  const up = !!clock && clock.playerId === me;
+  const total = d.seats.length * d.size;
+  const mine = d.teams.find((t) => t.playerId === me)?.castawayIds ?? [];
+  const myPicks = d.turns.map((pid, i) => (pid === me ? i + 1 : 0)).filter(Boolean);
+  const nextMine = myPicks.find((n) => n > d.made) ?? null;
+  const until = clock && nextMine ? nextMine - clock.n : null;
+  const lastPick = [...d.picks].reverse().find((x) => x.castawayId);
+  const order = clock ? d.turns.slice(clock.n - 1, clock.n - 1 + 4) : [];
+  const free = d.cast.filter((c) => !taken(c.id));
+  const qFree = q.filter((id) => !taken(id));
+  const pick = chosen && !taken(chosen) ? chosen : (qFree[0] ?? null);
+  const list = (scope === "free" ? free : d.cast).slice().sort((a, b) => (q.indexOf(a.id) + 1 || 999) - (q.indexOf(b.id) + 1 || 999) || a.name.localeCompare(b.name));
+  const star = async (id: string) => {
+    const next = q.includes(id) ? q.filter((x) => x !== id) : [...q, id];
+    setQueue(next);
+    await write(d.leagueId, { action: "queue", castawayIds: next });
+    setQueue(null);
+  };
+  const draft = async () => {
+    if (!pick || !clock) return;
+    setBusy(true);
+    if (await write(d.leagueId, { action: "pick", castawayId: pick, n: clock.n }, `You drafted ${firstName(face(pick)?.name)}`)) setChosen(null);
+    setBusy(false);
+  };
+  if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
+  const ownerName = (id: string) => (d.owners[id] ?? []).map((pid) => (pid === me ? "You" : firstName(seat(pid)?.name))).join(", ");
+  return (
+    <div data-draft-tab="snake">
+      <section data-mine-panel="draft" data-due={up ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${up ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+        <div className="flex items-baseline justify-between gap-2.5">
+          <b className="min-w-0 text-[19px]">{up ? `You're up · pick ${clock!.n} of ${total}` : clock ? `${firstName(seat(clock.playerId)?.name)} is picking` : "Drafting"}</b>
+          <span className="flex-none text-[13px] font-bold text-muted-foreground">{d.timer ? `${Math.round(d.timer / 60)} min a pick` : "No timer"}</span>
+        </div>
+        {order.length > 0 && (
+          <div data-draft-order className="mt-3 flex items-start gap-1.5 overflow-hidden">
+            {order.map((pid, i) => {
+              const s = seat(pid);
+              return (
+                <span key={`${pid}:${i}`} className="flex items-start gap-1.5">
+                  {i > 0 && <ArrowRight className="mt-3 size-4 flex-none text-muted-foreground" aria-hidden />}
+                  <span className="flex w-[52px] flex-col items-center">
+                    <span className={i === 0 ? "rounded-[10px] p-0.5 shadow-[0_0_0_2px_var(--foreground)]" : ""}>
+                      <PersonTile id={s?.userId ?? pid} name={s?.name ?? ""} size={36} you={pid === me} bot={s?.bot} />
+                    </span>
+                    <small className={`mt-1 max-w-full truncate text-[13px] ${i === 0 ? "font-bold text-foreground" : "text-muted-foreground"}`}>{pid === me ? "You" : firstName(s?.name)}</small>
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+        )}
+        {!up && until != null && (
+          <p className="mt-2.5 text-[15px]">
+            <b>{until === 1 ? "Yours next" : `${until} picks until yours`}</b>
+            {lastPick ? <span className="text-muted-foreground"> · last, {lastPick.playerId === me ? "you" : firstName(seat(lastPick.playerId)?.name)} took {firstName(face(lastPick.castawayId)?.name)}</span> : null}
+          </p>
+        )}
+        <p className="mb-2 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Your team</p>
+        <div className="flex gap-3">
+          {myPicks.map((n, i) => {
+            const id = mine[i] ?? null;
+            const f = face(id);
+            return (
+              <span key={n} className="flex w-[72px] flex-col items-center text-center">
+                {f ? <Face src={f.photo} name={f.name} className="size-[72px] rounded-[10px]" /> : <span className={`type-num grid size-[72px] place-items-center rounded-[10px] text-[26px] ${up && n === clock?.n ? "bg-chyron/15 text-chyron-line shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "border-2 border-dashed border-edge text-muted-foreground"}`}>{n}</span>}
+                <b className="mt-1 max-w-full truncate text-[14.5px]">{f ? firstName(f.name) : `Pick ${n}`}</b>
+                {f && <small className="text-[12.5px] text-muted-foreground">Pick {n}</small>}
+              </span>
+            );
+          })}
+        </div>
+        {q.length > 0 && (
+          <p className="mt-3 flex items-center gap-1.5 border-t border-border pt-2.5 text-[14.5px]">
+            <Star className="size-4 flex-none fill-foreground" aria-hidden />
+            <b>Your queue</b>
+            <span className="min-w-0 truncate text-muted-foreground">{q.map((id) => firstName(face(id)?.name)).join(", ")}</span>
+          </p>
+        )}
+        {up && (
+          <button type="button" data-draft-pick disabled={!pick || busy} onClick={draft} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron text-[17px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+            {busy ? "Drafting…" : pick ? `Draft ${firstName(face(pick)?.name)}` : "Choose who to draft"}
+          </button>
+        )}
+      </section>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <span role="radiogroup" aria-label="Who's listed" className="flex rounded-[10px] bg-secondary p-[3px]">
+          {(["free", "all"] as const).map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={scope === k} onClick={() => setScope(k)} className={`h-9 rounded-[8px] px-3.5 text-[15px] font-bold ${scope === k ? "bg-card text-foreground" : "text-muted-foreground"}`}>
+              {k === "free" ? "Available" : "Everyone"}
+            </button>
+          ))}
+        </span>
+        <small className="text-[13.5px] text-muted-foreground">{q.length ? "Your queue first" : "A to Z"}</small>
+      </div>
+      <p className="mb-1 mt-2 text-[13.5px] text-muted-foreground">{wg.through ? "" : "No episodes yet: numbers start after Ep 1 · "}{up ? "a ring chooses who you draft" : "a star adds to your queue"}</p>
+      {list.map((f) => {
+        const t = taken(f.id);
+        const qi = q.indexOf(f.id);
+        const line = t ? `${ownerName(f.id)} took ${firstName(f.name)}` : qi >= 0 ? `In your queue · ${ordW(qi + 1)}` : (f.tribe?.name ?? "");
+        const control = t ? null : up ? <Ring on={pick === f.id} label={`Draft ${firstName(f.name)}`} onTap={() => setChosen(f.id)} /> : (
+          <button type="button" data-star={f.id} aria-pressed={qi >= 0} aria-label={qi >= 0 ? `Take ${firstName(f.name)} off your queue` : `Queue ${firstName(f.name)}`} onClick={() => void star(f.id)} className="grid size-11 place-items-center">
+            <Star className={`size-6 ${qi >= 0 ? "fill-foreground text-foreground" : "text-muted-foreground"}`} aria-hidden />
+          </button>
+        );
+        return <PoolRow key={f.id} f={f} line={line} control={control} taken={t} />;
+      })}
+    </div>
+  );
+}
+
+/** A draft that hasn't started: who starts it (today's "Waiting for Riley to start the draft"), and for whoever runs it the way to start
+ *  it (the draft room, as today); then the castaways, nothing to choose yet. */
+function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
+  const href = `${paths.showPage(show.header?.seasonId ?? "", d.kind === "blind" ? "blind" : "draft")}?game=${d.leagueId}`;
+  return (
+    <div data-draft-tab="waiting">
+      <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+        <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
+        <p className="mt-1 text-[14px] text-muted-foreground">{d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length} people, ${d.size} rounds, in turn.`)}</p>
+        <div className="mt-3 flex gap-2">
+          {d.seats.map((x) => (
+            <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
+          ))}
+        </div>
+        {d.runs && (
+          <NavLink href={href} data-draft-start className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold ${d.startDue ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+            {d.startDue ? "Start the draft" : "Set up the draft"}
+          </NavLink>
+        )}
+      </section>
+      <p className="mb-1 mt-4 text-[13.5px] text-muted-foreground">No episodes yet: numbers start after Ep 1</p>
+      {[...d.cast].sort((a, b) => a.name.localeCompare(b.name)).map((f) => (
+        <PoolRow key={f.id} f={f} line={f.tribe?.name ?? ""} control={null} />
+      ))}
+    </div>
+  );
+}
+
+/** For whoever runs it: the draft room (today's page) for its start, the order, picking for someone, undo and the timer. */
+export function DraftRoomLink({ show, d }: { show: ShowData; d: DraftGame }) {
+  if (!d.runs) return null;
+  return (
+    <NavLink href={`${paths.showPage(show.header?.seasonId ?? "", d.kind === "blind" ? "blind" : "draft")}?game=${d.leagueId}`} data-draft-room className="nd-press mt-3 flex min-h-12 items-center justify-between px-1 text-[14.5px] font-semibold text-muted-foreground">
+      <span>
+        The draft room
+        <small className="ml-2 font-normal">start, order, pick for someone, undo</small>
+      </span>
+      <ChevronRight className="size-5" aria-hidden />
+    </NavLink>
+  );
+}
+
+/** A snake draft's Board: every pick by round, a column a person in the first round's order, the snake's turn drawn, the pick on the
+ *  clock outlined, your column ringed; a castaway opens their sheet. */
+export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: string) => void }) {
+  const n = d.seats.length;
+  const order = d.turns.slice(0, n);
+  const at = (r: number, c: number) => (r % 2 === 0 ? r * n + c : r * n + (n - 1 - c)) + 1;
+  const pickAt = (k: number) => d.picks.find((x) => x.n === k) ?? null;
+  const face = (id: string | null) => d.cast.find((c) => c.id === id) ?? null;
+  const seat = (pid: string) => d.seats.find((x) => x.playerId === pid) ?? null;
+  return (
+    <section data-draft-board>
+      <div className="mb-2 flex items-baseline justify-between">
+        <b className="text-[19px]">Every pick so far</b>
+        <small className="text-[14px] text-muted-foreground">
+          {d.made} of {n * d.size}
+        </small>
+      </div>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `26px repeat(${n}, minmax(0,1fr))` }}>
+        <span />
+        {order.map((pid) => {
+          const s = seat(pid);
+          return (
+            <span key={pid} className="flex min-w-0 flex-col items-center">
+              <PersonTile id={s?.userId ?? pid} name={s?.name ?? ""} size={28} you={s?.you} bot={s?.bot} />
+              <small className={`mt-0.5 max-w-full truncate text-[12.5px] ${s?.you ? "font-bold text-foreground" : "text-muted-foreground"}`}>{s?.you ? "You" : firstName(s?.name)}</small>
+            </span>
+          );
+        })}
+        {Array.from({ length: d.size }, (_, r) => [
+          <span key={`r${r}`} className="flex flex-col items-center justify-center text-[12px] font-bold text-muted-foreground">
+            R{r + 1}
+            {r % 2 === 0 ? <ArrowRight className="size-3.5" aria-hidden /> : <ArrowLeft className="size-3.5" aria-hidden />}
+          </span>,
+          ...order.map((pid, c) => {
+            const k = at(r, c);
+            const p = pickAt(k);
+            const f = face(p?.castawayId ?? null);
+            const clock = d.clock?.n === k;
+            const you = seat(pid)?.you;
+            return f ? (
+              <button key={k} type="button" data-board-cell={k} aria-label={`Pick ${k}: ${f.name}`} onClick={() => onCast(f.name)} className={`nd-press flex min-w-0 flex-col items-center rounded-[8px] px-0.5 py-1.5 ${you ? "bg-secondary" : "bg-card"}`}>
+                <Face src={f.photo} name={f.name} className="size-9 rounded-[6px]" />
+                <small className="mt-0.5 max-w-full truncate text-[12px] font-bold">{firstName(f.name)}</small>
+              </button>
+            ) : (
+              <span key={k} data-board-cell={k} data-clock={clock ? "yes" : undefined} className={`type-num flex min-h-[64px] flex-col items-center justify-center rounded-[8px] text-[17px] ${clock ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : `text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)] ${you ? "bg-secondary" : ""}`}`}>
+                {k}
+                {clock && <small className="text-[11px] font-bold text-muted-foreground">Picking</small>}
+              </span>
+            );
+          }),
+        ])}
+      </div>
+      <p className="mt-3 text-[14px] text-muted-foreground">Each round runs back the other way. Tap a castaway for their sheet.</p>
+    </section>
+  );
+}
+
+/** A blind draft's Draft tab: the rule and the privacy, your team a slot each, who's in (faces, never their picks), the commit beside
+ *  your slots ("Choose 2 more", then "Lock in your team"); locked in, Change until everyone's in. Then the pool with rings. */
+export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d: DraftGame }) {
+  const seasonId = show.header?.seasonId ?? "";
+  const write = useDraftWrite(seasonId);
+  const me = d.you;
+  const locked = !!me && d.locked.includes(me);
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const now = picked ?? d.mine ?? [];
+  const face = (id: string) => d.cast.find((c) => c.id === id) ?? null;
+  const start = (wg.page.facts.start as number | null | undefined) ?? null;
+  const inn = d.seats.filter((x) => d.locked.includes(x.playerId) && !x.you);
+  const out = d.seats.filter((x) => !d.locked.includes(x.playerId));
+  const left = d.size - now.length;
+  const toggle = (id: string) => {
+    if (locked) return;
+    setPicked((x) => {
+      const c = x ?? d.mine ?? [];
+      return c.includes(id) ? c.filter((y) => y !== id) : c.length >= d.size ? c : [...c, id];
+    });
+  };
+  const lock = async () => {
+    if (!me || left) return;
+    setBusy(true);
+    if (await write(d.leagueId, { action: "lock", playerId: me, castawayIds: now }, "Locked in. You can change it until everyone is in.")) setPicked(null);
+    setBusy(false);
+  };
+  const unlock = async () => {
+    if (!me) return;
+    setBusy(true);
+    await write(d.leagueId, { action: "unlock", playerId: me }, "Unlocked: change your team, then lock in again");
+    setBusy(false);
+  };
+  const names = (xs: typeof d.seats) => andList(xs.map((x) => (x.you ? "you" : firstName(x.name))));
+  if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
+  return (
+    <div data-draft-tab="blind">
+      <section data-mine-panel="blind" data-due={locked ? "no" : "yes"} className={`rounded-[14px] bg-card p-3.5 ${locked ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
+        <b className="block text-[19px]">
+          Pick {d.size}
+          {start ? ` · start ${start} each episode` : ""}
+        </b>
+        <p className="mt-1 text-[14px] text-muted-foreground">{locked ? "Locked in. You can change it until everyone is in." : "Anyone can be on more than one team. Change it until everyone's in."}</p>
+        <p className="mb-2 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+          Your team · {now.length} of {d.size}
+        </p>
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(5, d.size)}, minmax(0,1fr))` }}>
+          {Array.from({ length: d.size }, (_, i) => {
+            const f = now[i] ? face(now[i]) : null;
+            return (
+              <span key={i} className="flex min-w-0 flex-col items-center text-center">
+                {f ? <Face src={f.photo} name={f.name} className="aspect-square w-full rounded-[10px]" /> : <span className="grid aspect-square w-full place-items-center rounded-[10px] border-2 border-dashed border-edge text-muted-foreground"><Plus className="size-5" aria-hidden /></span>}
+                <b className={`mt-1 max-w-full truncate text-[14px] ${f ? "" : "text-muted-foreground"}`}>{f ? firstName(f.name) : "Open"}</b>
+              </span>
+            );
+          })}
+        </div>
+        <p className="mt-3.5 border-t border-border pt-2.5 text-[15px]">
+          {inn.length ? <b>{names(inn)} {inn.length === 1 ? "is" : "are"} in</b> : <b>Nobody&apos;s in yet</b>}
+          {out.length ? <span className="text-muted-foreground"> · waiting on {names(out)}</span> : null}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {d.seats.map((x) => (
+            <span key={x.playerId} className="relative">
+              <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} out={!d.locked.includes(x.playerId) && !x.you} />
+              {d.locked.includes(x.playerId) && <Check className="absolute -bottom-1 -right-1 size-4 rounded-full bg-good p-0.5 text-good-foreground" strokeWidth={3} aria-hidden />}
+            </span>
+          ))}
+        </div>
+        {locked ? (
+          <button type="button" data-blind-change disabled={busy} onClick={unlock} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+            Change your team
+          </button>
+        ) : (
+          <button type="button" data-blind-lock disabled={left > 0 || busy} onClick={lock} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron px-3 text-[16px] font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
+            {busy ? "Locking in…" : left > 0 ? `Choose ${left} more` : "Lock in your team"}
+          </button>
+        )}
+      </section>
+      <div className="mt-4 flex items-baseline justify-between">
+        <b className="text-[16px]">Everyone</b>
+        <small className="text-[13.5px] text-muted-foreground">A to Z</small>
+      </div>
+      <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">{wg.through ? "a ring chooses" : "No episodes yet: numbers start after Ep 1"}</p>
+      {[...d.cast].sort((a, b) => a.name.localeCompare(b.name)).map((f) => (
+        <PoolRow key={f.id} f={f} line={now.includes(f.id) ? "On your team" : (f.tribe?.name ?? "")} control={locked ? (now.includes(f.id) ? <Check className="size-5 text-good" aria-hidden /> : null) : <Ring on={now.includes(f.id)} label={`Choose ${firstName(f.name)}`} onTap={() => toggle(f.id)} />} />
+      ))}
+    </div>
   );
 }

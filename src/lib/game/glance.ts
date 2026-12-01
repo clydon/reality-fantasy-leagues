@@ -185,7 +185,7 @@ export interface NowM {
   locks: string | null;
 }
 
-export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways";
+export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways" | "board";
 export interface TabM {
   key: TabKey;
   label: string;

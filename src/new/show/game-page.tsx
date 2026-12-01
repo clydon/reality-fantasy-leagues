@@ -330,6 +330,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             stageDone={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)}
             onAway={setAway}
             watcher={watching}
+            draft={drafts?.find((d) => d.leagueId === wg.leagueId) ?? null}
           />
         </>
       ) : (

@@ -30,8 +30,102 @@ module.exports = (ctx) => {
   const over = W("over", ".ui-atlas/glance/world-over.json");
   const wv = W("waivers", ".ui-atlas/glance/world-waivers.json");
   const run = W("run", ".ui-atlas/glance/world-waivers-run.json");
+  // The draft fixture (draft-fixture.js up --live=6): Alex on the clock at pick 7 of the snake; its blind draft started, Riley and
+  // Jordan locked in (scratch: started and locked by hand for this round; the fixture's `up` leaves it waiting).
+  const dr = W("draft", ".ui-atlas/glance/world-draft-fixture.json");
   const page = (w, id) => (w ? `/show/${w.live.seasonId}/game/${w.live.leagues[id]}` : "/");
   return [
+    {
+      id: "draft-snake",
+      path: page(dr, "outlast"),
+      title: "My turn in the snake draft",
+      why: "Alex gets the nudge mid-draft: who's left, and is his queue's first still there? (sign in as Alex)",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the Draft tab",
+          expect: "You're up · pick 7 of 16, a dot on Draft; my team a slot a round; my queue's first named on the button",
+          do: async () => {},
+          wait: 1500,
+          check: async (p) => /You.re up · pick 7 of 16/.test(await says(p)) && (await p.locator("[data-tab-due]").count()) === 1 && /^Draft \S+$/.test((await p.locator("[data-draft-pick]").innerText()).trim()),
+        },
+        {
+          you: "Tap a different castaway's ring",
+          expect: "The button follows the ring",
+          do: async (p) => {
+            await p.locator("[data-pool-row] [data-ring]").nth(3).click();
+          },
+          wait: 400,
+          check: async (p) => {
+            const lab = await p.locator("[data-pool-row] [data-ring]").nth(3).getAttribute("aria-label");
+            return (await p.locator("[data-draft-pick]").innerText()).trim() === lab;
+          },
+        },
+        {
+          you: "Tap Board",
+          expect: "Every pick by round; pick 7 outlined as the one picking, in my column",
+          do: (p) => p.locator('[data-league-tab-button="board"]').click(),
+          wait: 700,
+          check: async (p) => /Every pick so far/.test(await says(p)) && (await p.locator('[data-board-cell="7"][data-clock="yes"]').count()) === 1,
+        },
+        {
+          you: "Tap a castaway on the board",
+          expect: "Their sheet over the board",
+          do: (p) => p.locator("button[data-board-cell]").first().click(),
+          wait: 1200,
+          check: async (p) => (await sheets(p)) === 1,
+        },
+        { you: "Phone Back", expect: "The board again", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && /Every pick so far/.test(await says(p)) },
+      ],
+    },
+    {
+      id: "draft-wait",
+      path: page(dr, "outlast"),
+      title: "Not my turn yet",
+      why: "Riley picks right after Alex (sign in as Riley).",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the Draft tab",
+          expect: "alex is picking, me next, who took whom last; no dot; stars to queue, no rings",
+          do: async () => {},
+          wait: 1500,
+          check: async (p) => /alex is picking/i.test(await says(p)) && /Yours next/.test(await says(p)) && (await p.locator("[data-tab-due]").count()) === 0 && (await p.locator("[data-star]").count()) > 3 && (await p.locator("[data-pool-row] [data-ring]").count()) === 0,
+        },
+      ],
+    },
+    {
+      id: "draft-blind",
+      path: page(dr, "lineup"),
+      title: "Finish my blind draft",
+      why: "Riley and Jordan are in; Alex wants to be done (sign in as Alex). Read only: never locked in.",
+      optional: true,
+      steps: [
+        {
+          you: "Look at the Draft tab",
+          expect: "Pick 4, start 3; riley and jordan are in, waiting on me and sam; the button asks for 4 more and can't be pressed",
+          do: async () => {},
+          wait: 1500,
+          check: async (p) => /riley and jordan are in/i.test(await says(p)) && /Choose 4 more/.test(await p.locator("[data-blind-lock]").innerText()) && (await p.locator("[data-blind-lock]").isDisabled()),
+        },
+        {
+          you: "Ring four castaways",
+          expect: "My four slots fill; the button says Lock in your team",
+          do: async (p) => {
+            for (let i = 0; i < 4; i++) await p.locator("[data-pool-row] [data-ring]").nth(i).click();
+          },
+          wait: 400,
+          check: async (p) => /Lock in your team/.test(await p.locator("[data-blind-lock]").innerText()) && !(await p.locator("[data-blind-lock]").isDisabled()) && /4 of 4/i.test(await says(p)),
+        },
+        {
+          you: "Change my mind on one",
+          expect: "It's off; Choose 1 more",
+          do: (p) => p.locator("[data-pool-row] [data-ring]").nth(1).click(),
+          wait: 300,
+          check: async (p) => /Choose 1 more/.test(await p.locator("[data-blind-lock]").innerText()),
+        },
+      ],
+    },
     {
       id: "finale",
       path: page(fin, "finale"),
