@@ -28,7 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
-import { BountyPanel, PairSlotPanel, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -609,6 +609,8 @@ function LineupEntry(p: LeagueProps) {
           {bench.map((c) => row(c, "Start"))}
         </>
       )}
+      {/* Your group slots (slice 6): a row each under the lineup, filled or waiting on the slot block above. */}
+      <SlotRows wg={wg} />
       {gone.length > 0 && <GoneList n={gone.length}>{gone.map((c) => row(c, null))}</GoneList>}
       {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
       {cap && (

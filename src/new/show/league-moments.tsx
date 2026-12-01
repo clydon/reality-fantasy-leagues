@@ -1348,3 +1348,42 @@ export function TwistLater({ leagueId, t, words, times }: { leagueId: string; t:
     );
   return null;
 }
+
+/** Your group slots inside the lineup (the mock's state-more-tricks): under the starters, a row a slot: its pair's faces and names once
+ *  held, or "No pair yet" with where to choose one (the slot block above, while it's open). */
+export function SlotRows({ wg }: { wg: GameView }) {
+  const slots = wg.twists?.slots ?? null;
+  if (!slots?.length) return null;
+  const offered = wg.twists?.offered?.groups ?? [];
+  const word = offered.length && offered.every((x) => x.size === 2) ? "pair" : "group";
+  return (
+    <>
+      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{word === "pair" ? "Pair slot" : "Group slot"}{slots.length > 1 ? "s" : ""}</p>
+      {slots.map((x) => {
+        const held = x.status === "held" || x.status === "waiting";
+        const members = x.members.length ? x.members : (offered.find((o) => o.id === x.groupId)?.members ?? []);
+        const faces = members.map((id) => castOf(wg, id)).filter(Boolean);
+        return (
+          <div key={x.slot} data-slot-row={x.status} className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2.5 border-t border-border py-2">
+            {held && faces.length ? (
+              <span aria-hidden className="relative h-11 w-11">
+                {faces.slice(0, 2).map((c, i) => (
+                  <Face key={c!.id} src={c!.photo} name={c!.name} className={`absolute top-0 size-8 rounded-[6px] ${i ? "bottom-0 right-0 top-auto shadow-[0_0_0_2px_var(--card)]" : "left-0"}`} />
+                ))}
+              </span>
+            ) : (
+              <span aria-hidden className="relative h-11 w-11">
+                <i className="absolute left-0 top-0 size-8 rounded-[6px] outline-2 -outline-offset-2 outline-dashed outline-edge" />
+                <i className="absolute bottom-0 right-0 size-8 rounded-[6px] bg-card outline-2 -outline-offset-2 outline-dashed outline-edge" />
+              </span>
+            )}
+            <span className="min-w-0">
+              <b className={`block truncate text-[15.5px] ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : `No ${word} yet`}</b>
+              <small className="text-[12.5px] text-muted-foreground">{held ? `Scores the ${word === "pair" ? "two" : "group"}'s average` : x.status === "dropped" ? `Your ${word} broke up · choose one above` : `Choose one above · no ${word}, it scores nothing`}</small>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
