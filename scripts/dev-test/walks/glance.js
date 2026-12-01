@@ -4,9 +4,9 @@
 // that world's people and numbers (labels drawn in capitals read in capitals: innerText applies text-transform, so those checks ignore
 // case). Each expectation was written before its step was played. When the design is built, these become
 // walkthrough.js scenarios on the app, on the same world written to the local database (glance-world.js --live).
-// Which paths walk the chosen design (docs/design-round/show-games-build.md): board, moves, card-edit, behind, league, league-pool,
-// league-watch, mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames (landing, versus, watcher's
-// second step, cut) walk superseded page designs, kept as the record; their ideas (you and them, the cut line, Join) live on in
+// Which paths walk the chosen design (docs/design-round/show-games-build.md): board, moves, card-edit, behind, watcher, league,
+// league-pool, league-watch, mistap (Tonight's board, the Games cards, the game page as a league page). The paths on page-* frames
+// (landing, versus, cut) walk superseded page designs, kept as the record; their ideas (you and them, the cut line) live on in
 // league-* and are the build's to walk there.
 const says = (p) => p.locator("#app").innerText().then((t) => (t ?? "").replace(/\s+/g, " "));
 const sheetSays = (p) => p.locator('[role="dialog"]').last().innerText().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
@@ -50,7 +50,7 @@ module.exports = [
     ],
   },
   {
-    id: "watcher", frame: "games-watch", title: "On the couch, playing nothing", why: "Casey watches with the couch: who's winning, and could she join?",
+    id: "watcher", frame: "games-watch", title: "On the couch, playing nothing", why: "Casey watches with the couch: who's winning, and could they join?",
     steps: [
       { you: "Look at the couch's games", expect: "Who leads each, everyone on the line, nobody marked as me", do: async () => {}, check: async (p) => /Riley leads/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },
       { you: "Tap Weekly Start/Bench", expect: "Its page as the players see it, Join from Ep 9 where the move would be", do: (p) => p.locator('.gcard[data-open="lineup"] header').click(), check: async (p) => /Join from where you've watched/.test(await says(p)) && (await p.locator(".pt.you").count()) === 0 },

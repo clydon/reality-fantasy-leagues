@@ -184,7 +184,8 @@ leaves the screen as it was.
   - presets (Best lately, Same as the last episode, Clear).
 
   When someone went home and the bench can cover, the best still in already fills the spot ("filled for you"). When it can't (only 2
-  of 5 still in), it says so and where to replace them.
+  of 5 still in), it says so and where to replace them. It keeps what today's sheet does (a captain, group slots, Lineup · Stats), and
+  its button is Save, as today's.
 - **A pick:**
   - who you can still pick;
   - the used ones greyed with the episode you used them;
@@ -241,7 +242,7 @@ leaves the screen as it was.
 | A lineup that can't fill | "2 of 3 starting · only 2 of your 5 still in", and Waivers | Nothing |
 | Before the game counts | Everyone on 0, "Starts Ep N" | Nothing |
 | Over | The final field, the winner first | Nothing |
-| A sheet open | The edit over the screen | Back or ✕ closes it; nothing saved until Lock in |
+| A sheet open | The edit over the screen | Back or ✕ closes it; nothing saved until Save (saving never locks: airtime does, or the strip's Lock in) |
 | Watching | No ring; who leads; Join | Join asks first (it seats you) |
 
 ## Paths a person takes (walked on the mock: `scripts/dev-test/walks/glance.js`)

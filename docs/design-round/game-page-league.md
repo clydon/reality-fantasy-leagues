@@ -31,7 +31,9 @@ Familiar beats clever for navigation (the project's own rule: study how establis
    2 pts to catch Alex". Head to head shows "4–3–1 · 2nd · Jordan next", co-op the couch's lives. The header's buttons, as today:
    Rules (a league's settings), the gear (Manage this game, for whoever runs it) and ⋯ (things about the game, Leave last). The
    twists' chips stay under the kind line.
-2. **An alert only when you're behind:** "Ep 7 and 8 are out · Watch Ep 7" (own pace; the page holds at your mark). A due move
+2. **An alert only when you're behind:** "Ep 7 and 8 are out", with today's reveal as its button: "I've watched Ep 7 · Reveal" at
+   your own pace (revealed in place), or "Reveal Ep 7" and "Reveal Ep 7's early results" for the episode's reveal across your games.
+   The page holds at your mark. A due move
    isn't an alert: it's your own tab, first, with the yellow dot. A lineup that can't be filled says so inside My team. Someone just
    watching gets "Join from where you've watched" as their first tab, named Join. (An earlier draft had a due alert on every tab; it went when
    yours moved first.)
@@ -61,7 +63,7 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 |---|---|
 | Scores | ‹ Ep N ›, Final or Early, the night's three stories, everyone's plays with points, best first (round 3). Tap anyone for you and them. |
 | Matchup | Sleeper's matchup: Ep N's pair, starter against starter, then the next episode's opponent ("theirs shows when it locks"). |
-| My team | ESPN's My Team, for the upcoming episode and its lock: who's starting, the bench, the empty spot and why, who went home folded away. Each one shows season points, last episode and last five. Swap and Start open the lineup sheet (today's editor); there's no in-place swap drawn. Under it, everything else of yours today's page draws: side bets, the game's finale or in-place questions, a twist to choose, group slots, your lives and secret role, Week by week. At the foot: "Ep 8: −1 pts · 6th ›" (head to head: "tied Sam, −1 to −1 · 4–3–1"). |
+| My team | ESPN's My Team, for the upcoming episode and its lock: who's starting, the bench, the empty spot and why, who went home folded away. Each one shows season points, last episode and last five. Swap and Start open the lineup sheet: game-glance's design (the rule, sparks, presets, "filled for you"), keeping today's captain, group slots and Lineup · Stats, saved with Save as today (saving never locks). There's no in-place swap. Under it, everything else of yours today's page draws: side bets, the game's finale or in-place questions, a twist to choose, group slots, your lives and secret role, Week by week. At the foot: "Ep 8: −1 pts · 6th ›" (head to head: "tied Sam, −1 to −1 · 4–3–1"). |
 | My pick, My picks | The castaways you can still pick, right there; choosing one lights "Pick Linnea" (not "Lock in": that's the strip's word for closing all your moves). The rule in a line, how many you've used, your picks so far. At the foot: last episode's line. |
 | My answers, My answer | The upcoming question, answered in place ("Answer Devin"), and what rides on it (co-op: the couch's last life). |
 | My card | This episode's bingo card (today's card), ticked as it airs. |

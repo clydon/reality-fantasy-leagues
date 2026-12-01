@@ -2492,8 +2492,11 @@
 - What:
   - A pick or an answer chosen on the tab lights "Pick Linnea" or "Answer Devin"; "Lock in" stays the strip's word for closing all
     your moves.
-  - A lineup changes in its sheet: Swap and Start open today's lineup editor.
+  - A lineup changes in its sheet: Swap and Start open the lineup sheet (game-glance's design, keeping today's captain, group
+    slots and Lineup · Stats). Its button is Save, as today's: saving never locks.
+  - Being behind, the alert's button is today's reveal, with today's words ("I've watched Ep 7 · Reveal" at your own pace).
   - A watcher's first tab is named Join (a state renames a tab, never adds one); they see no gear.
   - Bingo's first tab is My card; Outlast's is My team, with nothing to set each episode.
   - Standings carries today's season grid under the ladder; the gear and ⋯ stay in the header, as today.
-- Why: nothing today's page has is lost (show-games-build.md's table), and the words stay the app's own.
+- Why: nothing today's page has is lost (show-games-build.md's table), and the words stay the app's own. States not designed yet
+  keep today's components until the user picks Lane B's designs.

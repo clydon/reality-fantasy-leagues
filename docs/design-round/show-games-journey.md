@@ -2,8 +2,9 @@
 
 > **Status (2026-12-01): Round 1, settled. Build from [show-games-build.md](show-games-build.md).** Its directions A, B and C are superseded: the chosen
 > game page is a fantasy league page ([game-page-league.md](game-page-league.md)), and A's cards and C's density live on as the
-> Games tab's cards and Tonight's board. Its walk, findings, shared parts (how it scores, waivers, you beside them, rules) and data
-> rows stand. Its three open questions are answered: the direction (the league page), watchers (everything players see, nothing
+> Games tab's cards and Tonight's board. Its walk, findings and data
+> rows stand; which of its shared parts stand (you beside them, one name, the season grid) and which the chosen page's Rules sheet
+> replaced (the scoring ticket, the waiver strip, the two doors, the episode-points screen) is listed in show-games-build.md. Its three open questions are answered: the direction (the league page), watchers (everything players see, nothing
 > past their mark, join from where they are) and the nudge (yes).
 
 **The ask (the user, 2026-12-01):** a human walkthrough design review and redesign of the show games, on Survivor (production's real

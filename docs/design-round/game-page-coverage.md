@@ -44,17 +44,19 @@ league page, rather than design capability by capability. A new dial then lands 
 - **Drafting:** group slots, a draft spread across tribes, keepers, two people sharing one team.
 - **Rankings and players:** teams of players, handicaps.
 - **Shape of the game:** one game across two shows.
-- **Sports:** the three sports-only blocks (categories, slate, squares).
+- **Sports** (out of scope: sports games keep today's page): the three sports-only blocks (categories, slate, squares).
 
 ## For Lane B: what the design sessions knew (read before starting)
 
 **Where to work.**
 - **Lane B stays in the main checkout** (`C:/Users/conor/reality-fantasy-leagues`, branch `show-games-design`). The mock is gitignored
   and lives only there.
-- **Lane A builds in its own worktree** (`scripts/lane.js`) from a copy of the mock. Don't run both lanes in one directory.
+- **Lane A builds in its own lane,** `../rfl-show-games` on `show-games-build` (show-games-build.md, "Where to build"), from a copy
+  of the mock. Don't run both lanes in one directory.
 - **Changing the mock:** add frames to `window.PROPOSED` in `.impeccable/mocks/glance/index.html`, and never change a frame in
-  `window.CHOSEN`, since Lane A builds to those. When the user picks a proposed frame, move it to `CHOSEN` and add a line to
-  [show-games-build.md](show-games-build.md).
+  `window.CHOSEN`, since Lane A builds to those. When the user picks a proposed frame, move it to `CHOSEN`, add a line to
+  [show-games-build.md](show-games-build.md), and copy the mock into Lane A's folder again (git doesn't carry it). Until then, the
+  build keeps today's component for each of these states.
 
 **The tools (all in the repo):**
 
@@ -72,7 +74,7 @@ league page, rather than design capability by capability. A new dial then lands 
 | State | How to make it |
 |---|---|
 | Stages | The runtime makes a game in stages live only (own pace is refused): give it `timing: 'live-only'`. |
-| The draft | The runtime seeds who owns whom and never plays a draft. Use `scripts/dev-test/draft-fixture.js` on the real app (a snake draft 6 picks in with alex up, a blind draft not started), shot with `glance-before.js`'s way. |
+| The draft | The runtime seeds who owns whom and never plays a draft. Use `node scripts/dev-test/draft-fixture.js up --live=6` on the real app (Couch Cup's snake draft 6 picks in with alex up, Lineup League's blind draft not started; `down` removes it), shot with `glance-before.js`'s way. |
 | Waivers | The runtime has the actions (`waiverWindow`, `claim`, `waiverRun`, `freeAgency`: see `tools/gameplay-bench/campaign/generator.cjs` `nextAction`). Open a window after an episode and leave a claim in. `night-fixture.js --owed` is the real-app version. |
 | Bots | The games read's rows carry `bot`. Check whether the runtime seats a bot. If not, `scripts/dev-test/playtest.js` seats computer players. |
 | Dials (a captain, ×2 episodes, a bank with stakes, the top scorer's twist) | The campaign generator's `definition()` already builds each: borrow its specs. |
@@ -81,7 +83,7 @@ league page, rather than design capability by capability. A new dial then lands 
 **The mock's placeholders** (not real data; Lane B should replace them where its states need it):
 - the air time `Wed 8:00 PM` (data.js `airs`);
 - "next after Ep 9" in the waiver texts (index.html: `howTab`, `mineTab`, the doors);
-- the `!live` state, which the mock simulates;
+- airing, which no chosen frame draws (the mock's `!live` was the superseded landing page's);
 - choosing in place, which lights "Pick Linnea" but saves nothing;
 - Rules' points table, which lists only the moments that happened in the world;
 - bingo's squares on My card (the show's moments: the world deals no card);
