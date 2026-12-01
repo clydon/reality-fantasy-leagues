@@ -1,0 +1,148 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { Check, ChevronRight } from "lucide-react";
+import { epName } from "@/lib/game/show-words";
+import { glanceOf, type GlanceM } from "@/lib/game/glance";
+import type { GameView } from "@/lib/game/game-view";
+import { airTime } from "../clock";
+import { useNav } from "../nav";
+import { paths } from "../routes";
+import type { ShowData } from "../screens/show-space";
+import { Sheet } from "../ui/sheet";
+import { openBingo } from "./bingo";
+import { openCall } from "./calls";
+import { isRequired, moveCard, openMoves } from "./moves";
+import { openSheet } from "./questions";
+import { showLabel } from "./react";
+
+// Every move as a sheet (docs/design-round/game-glance.md, "The edits"; show-games-build.md, slice 2; the mock's movesSheet, +moves):
+// the strip opens one sheet, everything due before the next episode and then what's set, a row a move; each row opens that move's own
+// editor over it (the lineup sheet, a pick, the questions, the card), and Back comes back to the list. The same editor opens from a
+// Games card's chip and from the game's page: one editor a move, from any screen. Rows come from each game's glance (glance.ts
+// glanceOf: its move, its words, its editor), and the moves no game draws (a replacement owed, a draft's turn, Call it) from the
+// show's own list.
+
+let listOpen = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+export function openMovesList() {
+  listOpen = true;
+  emit();
+}
+export function closeMovesList() {
+  listOpen = false;
+  emit();
+}
+function useMovesList() {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => listOpen,
+    () => false
+  );
+}
+
+/** Opens a game's move in its own editor, over wherever you are: the lineup sheet, the pick, the questions, the card; anything else,
+ *  the game's page. */
+export function openEditor(show: ShowData, g: GameView, gl: GlanceM, push: (href: string) => void) {
+  const seasonId = show.header?.seasonId ?? "";
+  const e = gl.now.editor;
+  if (e === "lineup") return openMoves("lineup", g.leagueId);
+  if (e === "pick") return openMoves(g.gameType === "pickem" ? "pool" : "lineup", g.leagueId);
+  if (e === "answers") return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName, finale: g.sheet?.finale });
+  if (e === "tick" && g.bingo) return openBingo({ seasonId, couchId: show.couch?.id ?? null, episode: g.bingo.episode, label: show.header?.show.name ?? "", solo: show.solo });
+  push(paths.gamePage(seasonId, g.leagueId));
+}
+
+type Row = { key: string; title: string; sub: string; due: boolean; go: () => void };
+
+/** Before the next episode: every move of yours on this show, what's to do first, then what's set. */
+export function MovesListSheet({ show }: { show: ShowData }) {
+  const open = useMovesList();
+  const nav = useNav();
+  const seasonId = show.header?.seasonId ?? "";
+  const next = show.upNext?.number ?? null;
+  const games = (show.play ?? []).filter((g) => !g.over && g.yourRole && !g.blocked);
+  const rows: Row[] = [];
+  const named = new Set<string>();
+  for (const g of games) {
+    const gl = glanceOf(g, { next });
+    if (!gl.now.editor || !["due", "set", "locked"].includes(gl.now.state)) continue;
+    named.add(g.leagueId);
+    rows.push({
+      key: g.leagueId,
+      title: gl.now.title,
+      sub: [g.name, gl.now.sub || (gl.now.locks ? `Locks ${airTime(Date.parse(gl.now.locks))}` : "")].filter(Boolean).join(" · "),
+      due: gl.now.state === "due",
+      go: () => openEditor(show, g, gl, nav.push),
+    });
+  }
+  // The moves no game's glance draws: a replacement owed, a draft's turn or start, Call it.
+  for (const m of show.moves.filter(isRequired)) {
+    if (named.has(m.leagueId) && ["lineup", "pick", "questions"].includes(m.kind)) continue;
+    const c = moveCard(m, seasonId, false, false, show.words.episode, show.words.names);
+    rows.push({
+      key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
+      title: c.title,
+      sub: [m.leagueName, m.deadline ? `Due ${airTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
+      due: true,
+      go: () => {
+        if (c.href) {
+          closeMovesList();
+          return nav.push(c.href);
+        }
+        if (c.call != null) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: c.call, label: showLabel(show), solo: show.solo });
+        if (c.tab) return openMoves(c.tab, c.leagueId ?? m.leagueId);
+      },
+    });
+  }
+  const due = rows.filter((r) => r.due);
+  const set = rows.filter((r) => !r.due);
+  const until = show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null;
+  const title = next ? `Before ${epName(show.words, next, "short")}` : "Your moves";
+  const subtitle = due.length ? `${due.length} to do${until ? ` · everything locks ${until}` : ""}` : until ? `All set · change anything until ${until}` : "All set";
+  const row = (r: Row) => (
+    <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={r.go} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
+      <span className="min-w-0">
+        <b className="block text-[16px]">{r.title}</b>
+        <small className="text-[13px] text-muted-foreground">{r.sub}</small>
+      </span>
+      {r.due ? (
+        <span className="inline-flex h-9 items-center gap-1 rounded-full bg-chyron px-3.5 text-[14px] font-extrabold text-chyron-foreground">
+          Do it
+          <ChevronRight className="size-4" aria-hidden />
+        </span>
+      ) : (
+        <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5 text-[14px] font-extrabold text-muted-foreground">
+          <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
+          Set
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <Sheet open={open} onOpenChange={(o) => !o && closeMovesList()} title={title} subtitle={subtitle}>
+      <div data-moves-list className="pb-1">
+        {due.length > 0 && (
+          <>
+            <p className="mb-1 mt-1 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">To do</p>
+            <div>{due.map(row)}</div>
+          </>
+        )}
+        {set.length > 0 && (
+          <>
+            <p className="mb-1 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Set</p>
+            <div>{set.map(row)}</div>
+          </>
+        )}
+        {!rows.length && <p className="py-3 text-[15px] text-muted-foreground">Nothing to set before {next ? epName(show.words, next, "short") : "the next episode"}.</p>}
+        <button type="button" data-moves-done onClick={closeMovesList} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+          Done for now
+        </button>
+      </div>
+    </Sheet>
+  );
+}

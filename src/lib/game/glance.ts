@@ -605,3 +605,82 @@ export function versusOf(gl: GlanceM, g: GameView, otherId: string) {
   const wins = { you: both.filter((x) => x.a > x.b).length, them: both.filter((x) => x.b > x.a).length, tie: both.filter((x) => x.a === x.b).length };
   return { you, them, series, wins };
 }
+
+// ---------- the board and the card (slice 2: game-glance.md, "Three distances") ----------
+
+export interface RailGroup {
+  value: number;
+  out: boolean;
+  members: GPerson[];
+  /** Its centre on the rail, and its width (a stack of `members` stepped by `step`). */
+  x: number;
+  w: number;
+}
+
+/**
+ * Where everyone sits on a rail `width` wide (the mock's layout): equal values stack (never spread as if they differed), yours on top;
+ * groups never overlap, pushed apart and back inside the ends; a race runs from 0 to its finish. `size` is a mark's width and `step`
+ * how far a stacked one sits from the last. Also the value-to-x scale, for the spec's lines.
+ */
+export function railLayout(gl: Pick<GlanceM, "field" | "lines">, width: number, size: number, step: number): { groups: RailGroup[]; x: (v: number) => number } {
+  const fin = gl.lines.find((l) => l.kind === "finish");
+  const groups: RailGroup[] = [];
+  for (const p of [...gl.field].sort((a, b) => a.value - b.value || Number(a.you) - Number(b.you))) {
+    const g = groups.find((x) => x.value === p.value && x.out === p.out);
+    if (g) g.members.push(p);
+    else groups.push({ value: p.value, out: p.out, members: [p], x: 0, w: 0 });
+  }
+  const vals = gl.field.map((p) => p.value);
+  let min = vals.length ? Math.min(...vals) : 0;
+  let max = vals.length ? Math.max(...vals) : 0;
+  if (fin?.at != null) {
+    min = Math.min(0, min);
+    max = Math.max(fin.at, max);
+  }
+  const pad = size / 2 + 3;
+  const x = (v: number) => (max === min ? width / 2 : pad + ((v - min) / (max - min)) * (width - 2 * pad));
+  for (const g of groups) {
+    g.members.sort((a, b) => Number(a.you) - Number(b.you));
+    g.w = size + (g.members.length - 1) * step;
+    g.x = x(g.value);
+  }
+  groups.sort((a, b) => a.x - b.x);
+  for (let i = 1; i < groups.length; i++) {
+    const minX = groups[i - 1].x + groups[i - 1].w / 2 + 3 + groups[i].w / 2;
+    if (groups[i].x < minX) groups[i].x = minX;
+  }
+  const lastG = groups[groups.length - 1];
+  const over = lastG ? lastG.x + lastG.w / 2 - width : 0;
+  if (over > 0) {
+    lastG.x -= over;
+    for (let i = groups.length - 2; i >= 0; i--) {
+      const maxX = groups[i + 1].x - groups[i + 1].w / 2 - 3 - groups[i].w / 2;
+      if (groups[i].x > maxX) groups[i].x = maxX;
+    }
+  }
+  return { groups, x };
+}
+
+/** A spec line's place on the rail: a finish at its target, a cut or the playoffs between the two values either side of it. */
+export function lineAt(l: GLine, x: (v: number) => number, gl: Pick<GlanceM, "byPlace">): number | null {
+  if (l.kind === "finish" && l.at != null) return x(l.at);
+  if (l.between) return x((l.between[0] + l.between[1]) / 2);
+  if (l.kind === "playoffs" && l.after) {
+    const ranked = gl.byPlace;
+    const a = ranked[l.after - 1];
+    const b = ranked[l.after];
+    return a && b ? x((a.value + b.value) / 2) : null;
+  }
+  return null;
+}
+
+/** The board row's second line: this episode's state in a word or a line (due ones yellow); a watcher, who leads. */
+export function boardState(gl: GlanceM, ep: (n: number) => string = (n) => `Ep ${n}`): { words: string; due: boolean } {
+  const n = gl.now;
+  if (gl.watcher) return { words: gl.standing, due: false };
+  if (n.state === "due") return { words: n.title, due: true };
+  if (n.state === "set" || n.state === "locked") return { words: `${ep(n.ep)}: ${n.title.charAt(0).toLowerCase()}${n.title.slice(1)}`, due: false };
+  if (n.state === "out") return { words: n.title, due: false };
+  if (n.opponent) return { words: `vs ${n.opponent} in ${ep(n.ep)}`, due: false };
+  return { words: n.title || gl.kind, due: false };
+}

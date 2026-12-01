@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { GameBoard } from "./board";
+import { LookProvider, usePeopleLook } from "./people-look";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
-import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
+import type { NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
@@ -17,7 +19,6 @@ import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { askOf, LaunchRow, People, startWords } from "./whats-on";
 import { openBingo } from "./bingo";
 import { NightBadge, type Door } from "./game-sheets";
-import { EpisodeGames } from "./game-week";
 import { signed } from "./lineup-sheet";
 import { castName, faceIn, first } from "./moves";
 import { Block, Face } from "./parts";
@@ -150,21 +151,6 @@ function changeOf(g: GameView, s: Square | null, top: number | null = null): { t
   return { text: signed(s.points), unit: Math.abs(s.points) === 1 ? "pt" : "pts", tone: top !== null && top > 0 && s.points === top ? "good" : "plain" };
 }
 
-/** The night's change as a game's design says it (night-rows.ts NightChange); `changeOf` is the plain reading. */
-function changeFor(kind: NightChange, g: GameView, s: Square | null, n: number): ReturnType<typeof changeOf> {
-  const plain = changeOf(g, s, topOf(g, n, waitingOn(g, n)));
-  if (kind === "lives" && g.plays.lives) {
-    const before = g.plays.lives.after[n - 1] ?? g.plays.lives.of;
-    const after = g.plays.lives.after[n] ?? before;
-    const lost = before - after;
-    return lost > 0 ? { text: lost === 1 ? "Lost a life" : `Lost ${lost} lives`, tone: "out" } : { text: "No lives lost", tone: "good" };
-  }
-  if (kind === "week" && s?.won) return { text: "Won the week", tone: "good" };
-  if (g.page?.main === "worth" && plain) return { ...plain, unit: undefined };
-  if (kind === "lines" && plain?.unit && s?.points != null && (g.linePoints ?? 1) === 1) return { ...plain, unit: Math.abs(s.points) === 1 ? "line" : "lines" };
-  return plain;
-}
-
 /** The second line's words as a game's design says them (night-rows.ts NightLine), when nobody else's night is the news. */
 export function lineFor(kind: NightLine, g: GameView, s: Square | null, n: number, total: string): string {
   const me = g.you;
@@ -245,56 +231,6 @@ function nightOf(g: GameView, n: number): Night {
 
 // ---------- the motion: what changed, once per episode ----------
 
-/** Whether a card's change still has to play for episode `n` (never under reduced motion), and the ref that plays it once it's at
- *  least half in view; remembered on this device (`gys-night:<game>` = the episode played). */
-function useOnce(key: string, n: number, wants: boolean): [(el: HTMLDivElement | null) => void, "still" | "waiting" | "play"] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [state, setState] = useState<"still" | "waiting" | "play">(() => {
-    if (!wants || typeof window === "undefined") return "still";
-    try {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "still";
-      return (Number(window.localStorage.getItem(`gys-night:${key}`)) || 0) >= n ? "still" : "waiting";
-    } catch {
-      return "still";
-    }
-  });
-  useEffect(() => {
-    if (state !== "waiting" || !el) return;
-    const io = new IntersectionObserver(
-      (es) => {
-        if (!es.some((e) => e.intersectionRatio >= 0.5)) return;
-        io.disconnect();
-        setState("play");
-        try {
-          window.localStorage.setItem(`gys-night:${key}`, String(n));
-        } catch {
-          // A private window: it plays again next time, nothing more.
-        }
-      },
-      { threshold: [0.5] }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [state, el, key, n]);
-  return [setEl, state];
-}
-
-/** A place as a broadcast number flip: the old one slides up and out as the new one rises in (only while `play`); `from` while it
- *  waits to come into view. */
-function PlaceFlip({ from, to, state }: { from: string | null; to: string; state: "still" | "waiting" | "play" }) {
-  if (state === "still" || !from || from === to) return <>{to}</>;
-  if (state === "waiting") return <>{from}</>;
-  return (
-    <span className="relative inline-grid overflow-hidden align-bottom" aria-label={to}>
-      <span aria-hidden className="nn-flip-out col-start-1 row-start-1">
-        {from}
-      </span>
-      <span aria-hidden className="nn-flip-in col-start-1 row-start-1">
-        {to}
-      </span>
-    </span>
-  );
-}
 
 /** How a place moved: a teal caret up, a bone one down, a muted dash held; nothing when it can't be said. */
 function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
@@ -510,81 +446,6 @@ export function lengthOf(g: GameView, show: ShowData, n: number): string {
   return left > 0 ? `${span} · ${left} left` : g.to === null ? span : `Ended ${epName(show.words, g.to, "tag")}`;
 }
 
-/** One longer game's night as a row; open, everyone's night (yours among them), See all and the game's page. */
-/** `parent`: a game in stages, whose night is the stage that played it (`night`'s game): the row says the parent's name, length and
- *  overall place, and the stage's faces, change and news, its name on the second line. */
-function NightCard({ night, name, show, parent = null, open: openDoor }: { night: Night; name: string; show: ShowData; parent?: GameView | null; open: (d: Door) => void }) {
-  const { g, n, played } = night;
-  const whole = parent ?? g;
-  const [open, setOpen] = useState(false);
-  const seasonId = show.header?.seasonId ?? "";
-  const me = g.you;
-  const s = me && played ? sqAt(g, me.playerId, n) : null;
-  const moved = me && night.moves ? night.moves.get(me.playerId) : undefined;
-  // How this kind of game says its night (night-rows.ts: a design for every main block the grammar can give a spec).
-  const d = nightRowOf(g.page?.main);
-  const picks = d.faces === "plays" && me && played ? picksOf(g, me, n, s) : [];
-  const change = played ? changeFor(d.change, g, s, n) : null;
-  const news = played ? couchNews(g, n) : null;
-  const opens = played && g.table.length > 1;
-  const [attach, motion] = useOnce(whole.leagueId, n, played && (!!moved || picks.some((p) => p.lost || p.night === "home")));
-  const playing = motion === "play";
-  const from = me && moved && !parent ? ordinal(me.place + moved) : null;
-  // A team game ranks by points (who's still in is its faces); head to head by its record; the rest in their own words.
-  const team = g.plays.blocks.includes("boots") || g.plays.blocks.includes("team");
-  // (A pick scored by what it does counts points, not a pool's streak.)
-  const pointsPick = g.gameType === "pickem" && g.plays.kind === "points";
-  const measure = g.plays.kind === "result" && me?.record ? `${me.record.wins}–${me.record.losses}${me.record.ties ? `–${me.record.ties}` : ""}` : (team || pointsPick) && me && countedYet(g) ? `${fmt(me.total)} pts` : yourLine(g, show.words.names);
-  const line = news ? news.words : parent ? (parent.you ? `${fmt(parent.you.total)} pts overall` : yourLine(parent, show.words.names)) : played ? lineFor(d.line, g, s, n, measure) : yourLine(g, show.words.names);
-  return (
-    <Row
-      attach={attach}
-      data={{ "data-night-card": whole.leagueId, "data-night-news": night.news ? "yes" : "no" }}
-      open={open}
-      opens={opens}
-      onToggle={() => opens && setOpen((o) => !o)}
-      name={name}
-      dot={gameInk(whole.gameName)}
-      // A game in stages names the stage that played (with what's left of the game) where another game says its span.
-      length={parent ? [g.name.startsWith(`${parent.name} · `) ? g.name.slice(parent.name.length + 3) : g.name, lengthOf(whole, show, n).split(" · ")[1]].filter(Boolean).join(" · ") : lengthOf(whole, show, n)}
-      second={
-        <>
-          {picks.length > 0 && <Picks g={g} picks={picks} size={22} max={4} motion={playing} points={false} />}
-          <small data-night-news-line className={`min-w-0 truncate text-[13px] ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-            {line}
-          </small>
-        </>
-      }
-      right={
-        <>
-          {change && (
-            <b data-night-change className={`type-num whitespace-nowrap text-[19px] leading-none ${ink(change.tone)}`}>
-              {change.text}
-              {change.unit && <small className="ml-0.5 font-sans text-[12px] font-semibold text-muted-foreground">{change.unit}</small>}
-            </b>
-          )}
-          {/* Your place, small, and how it moved (a co-op game has none: the couch wins or loses together). */}
-          {d.place && (
-            <span className="flex items-center gap-1 whitespace-nowrap text-[12px] leading-none text-muted-foreground">
-              <b className="type-num text-[14px] font-normal text-foreground" data-night-place>
-                <PlaceFlip from={from} to={placeOf(whole)} state={motion} />
-              </b>
-              {!parent && (motion !== "waiting" || !moved) && <Moved by={moved} small motion={playing} />}
-            </span>
-          )}
-        </>
-      }
-    >
-      {d.open === "matchups" && g.plays.kind === "result" ? (
-        <EpisodeGames g={g} episode={n} unit={show.words.episode.toLowerCase()} onOpen={(pid) => openDoor({ kind: "matchup", playerId: pid, episode: n, game: g.leagueId })} />
-      ) : (
-        <Everyone g={g} n={n} open={openDoor} ranked={d.place} names={show.words.names} />
-      )}
-      <GamePageLink seasonId={seasonId} leagueId={whole.leagueId} name={name} />
-    </Row>
-  );
-}
-
 // ---------- the night's one-episode games ----------
 
 /** Who won, as a face or two and words, teal when it's you: a one-episode game's (and an extra's) headline. */
@@ -774,8 +635,9 @@ const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type
 export function YourNight({ show, open, inChapter = false }: { show: ShowData; open: (d: Door) => void; inChapter?: boolean }) {
   const n = latestSeen(show);
   const playing = show.games.some((g) => g.yourRole);
-  const [all, setAll] = useState(false);
   const seasonId = show.header?.seasonId ?? "";
+  // The board's people, one colour each across the couch (people-look.tsx), as on a game's page.
+  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   const couchId = show.couch?.id ?? null;
   const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId && playing);
   const [quickAll, setQuickAll] = useState(false);
@@ -785,25 +647,31 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   if (!show.play) return <div aria-busy className="mx-4 mt-[26px] h-[150px] animate-pulse rounded-[4px] bg-card" />;
   // Round 3: one-episode games aren't in the running read once over; the archive has them.
   const games = show.play.filter((g) => !g.stageOf && !oneGame(g) && !(g.over && g.to !== null));
-  const twin = (g: GameView) => games.filter((x) => x.gameType === g.gameType).length > 1;
-  // A game in stages by its own name ("Stages" says nothing); twins by theirs.
-  const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin(g) && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
   const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
   // The longer games, soonest to end first (a game to the season's end, last); four rows, then the rest folded into one.
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
   // A game in stages: its night is the stage that played the episode (each stage is a game of its own in the read, `stageOf` its parent).
   const stageOn = (g: GameView) => (g.page?.main === "stages" ? (show.play ?? []).find((x) => x.stageOf === g.leagueId && x.from !== null && x.from <= n && (x.to === null || x.to >= n)) ?? null : null);
   const ordered = games.map((g) => ({ ...nightOf(stageOn(g) ?? g, n), parent: stageOn(g) ? g : null })).sort((x, y) => endOf(x.parent ?? x.g) - endOf(y.parent ?? y.g));
-  const shown = all || ordered.length <= 4 ? ordered : ordered.slice(0, 3);
-  const folded = all || ordered.length <= 4 ? [] : ordered.slice(3);
+  // Your pace: games held at your mark while later episodes are out.
+  const behind = n < show.latestAired;
   const quick = (archive.data?.pages[0]?.games ?? []).filter((a) => a.ended === n && a.from === a.to && !!a.you);
   const quickShown = quickAll || quick.length <= 3 ? quick : quick.slice(0, 2);
   const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
   const short = quick.length > 0;
   return (
     // Early results (the final ones land at noon the next day): every number here is so far, said once.
-    <Block title={inChapter ? undefined : `Your night · ${epName(show.words, n, "tag")}`} aside={early ? "So far" : undefined} className={inChapter ? "!mt-[22px]" : ""}>
-      {inChapter && <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">Your games{early ? " · so far" : ""}</p>}
+    <Block
+      title={inChapter ? undefined : `Your games after ${epName(show.words, n, "short")}`}
+      aside={inChapter ? undefined : <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />}
+      className={inChapter ? "!mt-[22px]" : ""}
+    >
+      {inChapter && (
+        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          Your games after {epName(show.words, n, "short")}
+          <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
+        </p>
+      )}
       <div data-your-night={n} className="flex flex-col">
         {short && (
           <div data-night-group="one-episode">
@@ -822,22 +690,24 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         {ordered.length > 0 && (
           <div data-night-group="longer" className={short ? "mt-5" : undefined}>
             {short && <GroupLabel>Longer games</GroupLabel>}
-            {shown.map((x) => (
-              <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={nameOf(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />
-            ))}
-            {folded.length > 0 && (
-              <button type="button" data-night-fold={folded.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border py-2 text-left">
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{folded.length} more {folded.length === 1 ? "game" : "games"}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{folded.map((x) => nameOf(x.parent ?? x.g)).join(" · ")}</small>
-                </span>
-                <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
+            {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. */}
+            <LookProvider look={look}>
+              {/* One name per game (show-games-journey.md, round 1): its own name; its kind is the small word on its card and page. */}
+              <GameBoard show={show} n={n} open={open} games={ordered.map((x) => ({ g: x.g, parent: x.parent, name: (x.parent ?? x.g).solo === "public" ? "Everyone" : (x.parent ?? x.g).name }))} />
+            </LookProvider>
           </div>
         )}
       </div>
     </Block>
+  );
+}
+
+/** The board's stamp: Final, or Early (results so far), or Your pace (held at your mark). */
+function Stamp({ words, quiet }: { words: string; quiet: boolean }) {
+  return (
+    <span data-board-stamp={words} className={`type-caption inline-flex h-[22px] items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${quiet ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>
+      {words}
+    </span>
   );
 }
 

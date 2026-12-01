@@ -15,7 +15,7 @@ import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoRow } from "./bingo";
 import { MovesInPlace } from "./dock";
 import { AgainstTheBot, Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, SlotPicker, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
-import type { DrillState } from "./game-sheets";
+import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { SideBetsRow, waiverLine, WeekGames } from "./game-week";
 import { openMoves } from "./moves";
@@ -622,8 +622,22 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   );
 }
 
+/** What the results bodies need: the show, the game, its glance, the episode, a way to open a door; `compact` on Tonight's board. */
+type PlaysProps = { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: { open: (d: Door) => void }; compact?: boolean };
+
+/**
+ * Everyone's plays in an episode by kind (game-compare.md): a box of plays and points, who picked whom, who said what, a pair's
+ * starter against starter; the results tab draws it whole, Tonight's opened board row compactly (no "vs you", no why, no foot).
+ */
+export function NightPlays(p: PlaysProps) {
+  const k = p.gl.design.compare;
+  if (k === "picked") return <PickedBody {...p} />;
+  if (k === "said" || k === "called") return <SaidBody {...p} />;
+  return <BoxBody {...p} />;
+}
+
 /** Everyone's plays an episode with their points, the night's best first; yours with why and your bench. Tap anyone for you and them. */
-function BoxBody({ wg, gl, drill, ep, show }: LeagueProps & { gl: GlanceM; ep: number }) {
+function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
   const rows = playsOf(gl, wg, ep);
   const order = [...rows].sort((a, b) => Number(b.played) - Number(a.played) || b.total - a.total);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
@@ -642,7 +656,7 @@ function BoxBody({ wg, gl, drill, ep, show }: LeagueProps & { gl: GlanceM; ep: n
               <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} />
               <span className="min-w-0">
                 <b className="block truncate text-[15px]">{you ? "You" : r.person.first}</b>
-                {!you && <small className="text-[12px] text-muted-foreground">vs you ›</small>}
+                {!you && !compact && <small className="text-[12px] text-muted-foreground">vs you ›</small>}
               </span>
               <span className="flex gap-1">
                 {r.played ? (
@@ -665,7 +679,7 @@ function BoxBody({ wg, gl, drill, ep, show }: LeagueProps & { gl: GlanceM; ep: n
           return you ? (
             <div key={r.person.playerId} data-box-row="you" className="grid grid-cols-[18px_30px_minmax(0,1fr)_auto_42px] items-center gap-x-2 border-b border-border bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_12%,transparent),transparent_75%)] py-2">
               {body}
-              {r.played && (
+              {r.played && !compact && (
                 <div className="col-[2/-1] mt-1.5 text-[13px] text-muted-foreground" data-box-why>
                   {r.plays.map((x) => (
                     <p key={x.id} className="my-0.5">
@@ -686,13 +700,13 @@ function BoxBody({ wg, gl, drill, ep, show }: LeagueProps & { gl: GlanceM; ep: n
           );
         })}
       </div>
-      <p className="mt-2.5 text-[13.5px] text-muted-foreground">Tap anyone for you and them, side by side · ‹ for {epName(show.words, Math.max(1, ep - 1), "short")}</p>
+      {!compact && <p className="mt-2.5 text-[13.5px] text-muted-foreground">Tap anyone for you and them, side by side · ‹ for {epName(show.words, Math.max(1, ep - 1), "short")}</p>}
     </>
   );
 }
 
 /** A pool's night: who picked whom, grouped by castaway, stayed or went home; who hasn't played it; the next episode's count. */
-function PickedBody({ show, wg, gl, drill, ep }: LeagueProps & { gl: GlanceM; ep: number }) {
+function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const { groups, none } = pickedOf(gl, ep);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const out = groups.filter((x) => x.ok === false);
@@ -727,7 +741,7 @@ function PickedBody({ show, wg, gl, drill, ep }: LeagueProps & { gl: GlanceM; ep
         );
       })}
       {none.length > 0 && <p className="mt-2.5 text-[13.5px] text-muted-foreground">No pick for it: {none.map((q) => (q.you ? "you" : q.first)).join(", ")}</p>}
-      {wg.plays.next && (
+      {wg.plays.next && !compact && (
         <p className="mt-2.5 text-[13.5px] text-muted-foreground">
           <b className="text-foreground">{epName(show.words, wg.plays.next.episode, "short")}:</b> {next} of {gl.field.length} have picked · everyone&apos;s picks show when it locks
         </p>
@@ -738,7 +752,7 @@ function PickedBody({ show, wg, gl, drill, ep }: LeagueProps & { gl: GlanceM; ep
 
 /** A game of questions' night: who said what, grouped by answer, the right one marked; who didn't answer. From the answers read, which
  *  holds everyone's answers once a question has locked, as far as you've seen. */
-function SaidBody({ show, wg, gl, drill, ep }: LeagueProps & { gl: GlanceM; ep: number }) {
+function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const seasonId = show.header?.seasonId ?? null;
   const q = useGameQuestions(seasonId, wg.leagueId, ep);
   const d = q.data;
@@ -788,7 +802,7 @@ function SaidBody({ show, wg, gl, drill, ep }: LeagueProps & { gl: GlanceM; ep: 
           </div>
         );
       })}
-      {gl.field.length > 0 && <p className="mt-2 text-[13.5px] text-muted-foreground">Answers show once their question locks.</p>}
+      {gl.field.length > 0 && !compact && <p className="mt-2 text-[13.5px] text-muted-foreground">Answers show once their question locks.</p>}
     </>
   );
 }

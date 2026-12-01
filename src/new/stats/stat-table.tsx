@@ -248,7 +248,7 @@ export function StatTable({
     const own = plates && x.id ? (owners.get(x.id) ?? []) : [];
     const sub = plates && own.length ? <Plates owners={own} room={plateRoom} /> : plates && exclusive && !x.out && x.id ? <FreePlate /> : why ? <span className="truncate text-[13px] text-muted-foreground">{why}</span> : null;
     return (
-      <div key={x.key} role="row" data-stat-row={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-12 w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: cols }}>
+      <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-12 w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: cols }}>
         <span role="cell" className="sticky left-0 z-[1] flex min-w-0 items-center gap-2 self-stretch pr-2" style={{ background: ground, paddingLeft: pad }}>
           <span className={`type-num w-[18px] flex-none text-right text-[15px] ${dim ? "text-muted-foreground" : "text-muted-foreground"}`}>{rk ?? ""}</span>
           <button type="button" data-cast-open={x.id ?? x.r.name} onClick={() => onOpen(x.id, x.r.name)} className="nd-press flex min-w-0 flex-1 items-center gap-2.5 self-stretch py-1.5 text-left">

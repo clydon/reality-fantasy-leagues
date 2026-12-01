@@ -1,5 +1,6 @@
 "use client";
 
+import { MovesListSheet } from "../show/moves-list";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -332,6 +333,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       {!ro && (
         <>
           <MovesSheet show={show} seasonId={seasonId} />
+          <MovesListSheet show={show} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />
