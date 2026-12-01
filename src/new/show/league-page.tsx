@@ -7,7 +7,7 @@ import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
+import { type LeagueRoles, couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
 import { joinLine, JoinGameSheet } from "../couch/join-game";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
@@ -16,7 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoRow } from "./bingo";
 import { MovesInPlace } from "./dock";
-import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, SlotPicker, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
+import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { SideBetsRow, waiverLine, WeekGames } from "./game-week";
@@ -28,7 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
-import { episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { BountyPanel, PairSlotPanel, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -69,6 +69,8 @@ export interface LeagueProps {
   watcher?: boolean;
   /** The game's draft (today's draft read), when it has one: while it's on, the page leads with it (slice 4). */
   draft?: DraftGame | null;
+  /** A secret role (the roles read), when the game has one (slice 6). */
+  roles?: LeagueRoles | null;
 }
 
 const when = (iso: string) => lockTime(Date.parse(iso));
@@ -359,6 +361,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
   const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
   const finale = finaleNext(show, wg);
+  // A parlay (slice 6): the game's first, and what its questions are worth on their own (from the answers read).
+  const parlay = wg.page.facts.parlays?.[0] ?? null;
+  const parlayQ = useGameQuestions(seasonId, wg.leagueId, null, !!parlay);
+  const parlayWorth = parlay ? (parlayQ.data?.questions ?? []).filter((q) => parlay.of.includes(q.id)).reduce((s, q) => s + (q.points ?? 0), 0) : 0;
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run)) ? p.waivers : null;
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
@@ -374,9 +380,21 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <PickEntry {...p} />
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
-        <MineHead title={`${epName(show.words, n.ep, "short")} · ${n.title && n.state === "due" ? n.title : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
+        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
+        {/* A parlay (slice 6): what being right on all of it does, then its questions inside one bracket. */}
+        {parlay && (
+          <p data-parlay className="mt-2.5 flex items-center gap-2.5">
+            <span className="type-num grid h-9 min-w-9 place-items-center rounded-[6px] bg-foreground px-1.5 text-[17px] text-background">×{parlay.times}</span>
+            <span className="min-w-0 text-[14px] leading-snug text-muted-foreground">
+              <b className="block text-[15.5px] text-foreground">{parlay.of.length === 2 ? "Both" : "All"} right and {parlay.of.length === 2 ? "both count" : "all count"} {parlay.times === 2 ? "double" : `×${parlay.times}`}</b>
+              {parlayWorth ? `Up to ${num(parlayWorth * parlay.times)} points instead of ${num(parlayWorth)}` : ""}
+            </span>
+          </p>
+        )}
         {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-[13.5px] text-muted-foreground">The couch has {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
-        <InPlaceQuestions inPanel seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <div className={parlay ? "relative mt-1 border-l-2 border-foreground/70 pl-3 before:absolute before:-left-0.5 before:top-0 before:w-3 before:border-t-2 before:border-foreground/70 before:content-[''] after:absolute after:-left-0.5 after:bottom-0 after:w-3 after:border-b-2 after:border-foreground/70 after:content-['']" : undefined} data-parlay-bracket={parlay ? "" : undefined}>
+          <InPlaceQuestions inPanel seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        </div>
       </Panel>
     ) : wg.bingo ? (
       <Panel data="card">
@@ -408,6 +426,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </NavLink>
       )}
+      {/* A pair slot while it's empty (slice 6): a due move, first. */}
+      {m.inPlace === "slots" && <PairSlotPanel show={show} wg={wg} />}
       {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
       {m.inPlace === "twist" && p.twist?.next?.youChoose && (
         <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[14px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
@@ -433,9 +453,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <div className="mt-3 grid gap-3 empty:hidden">
         <SideBetsRow g={wg} words={show.words} runs={p.runs} onOpen={() => drill.open({ kind: "bets" })} />
         {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
-        {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
-        {((m.hero.lives && gl.design.measure !== "hearts") || m.hero.notes.length > 0) && <Notes hero={gl.design.measure === "hearts" ? { ...m.hero, lives: null } : m.hero} />}
+        {/* (The secret role's note is the role line under the lineup's head now: slice 6.) */}
+        {((m.hero.lives && gl.design.measure !== "hearts") || m.hero.notes.some((x) => x.tag !== "Secret")) && <Notes hero={{ ...m.hero, lives: gl.design.measure === "hearts" ? null : m.hero.lives, notes: m.hero.notes.filter((x) => x.tag !== "Secret") }} />}
       </div>
       {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* (A one-episode game before its episode has no last episode of its own.) */}
@@ -545,6 +565,8 @@ function LineupEntry(p: LeagueProps) {
   return (
     <Panel due={n.state === "due"} data="lineup">
       <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} times={times} />
+      {/* A secret role (slice 6): one quiet line, for its holder and for everyone else (never who). */}
+      <RoleLine roles={p.roles} players={gl.field.length} />
       {/* The top scorer's twist (slice 5): what it could make the episode, said once on the head; the chooser has it as a move first. */}
       {tw && !tw.next!.youChoose && (
         <p data-twist-line className="mt-1.5 text-[14px] leading-snug text-muted-foreground">
@@ -1178,6 +1200,8 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
         </p>
       )}
       <Ladder {...p} gl={gl} />
+      {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
+      <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
       {wg.bot && <BotSeason wg={wg} />}
       {!(gl.design.measure === "hearts") && (

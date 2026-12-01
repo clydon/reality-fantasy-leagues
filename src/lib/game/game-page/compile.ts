@@ -85,6 +85,8 @@ export interface PageFacts {
   times: { times: number; episode: number | null; phase: string | null; finale: boolean } | null;
   /** What scores (score.by: moments, survive, place, answers...), for the kind's words ("how far yours go"); null when unsaid. */
   scoreBy?: string | null;
+  /** A game of questions' parlays (score.parlays, A9): each its questions and what being right on all of them multiplies (slice 6). */
+  parlays?: { of: string[]; times: number }[] | null;
 }
 
 export interface GamePage {
@@ -263,6 +265,7 @@ export function compileGame(spec: Obj): GamePage {
       playoffs: isObj(rk.playoffs) ? num(rk.playoffs.teams) : null,
       times: timesOf(sc.times),
       scoreBy: typeof sc.by === "string" ? sc.by : null,
+      parlays: Array.isArray(sc.parlays) ? (sc.parlays as { of?: unknown; times?: unknown }[]).filter((x) => Array.isArray(x?.of)).map((x) => ({ of: (x.of as unknown[]).filter((y): y is string => typeof y === "string"), times: typeof x.times === "number" ? x.times : 2 })) : null,
     },
   };
 }

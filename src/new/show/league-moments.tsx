@@ -2,14 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, Plus, Star } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, EyeOff, Plus, Star } from "lucide-react";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
-import { draftAct, useGameQuestions, waivers as waiverApi } from "../data";
+import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
@@ -1074,45 +1074,66 @@ export function StagedStandings({ show, g, drill }: { show: ShowData; g: GameVie
   const all = glanceOf(g, { next: show.upNext?.number ?? null });
   const stages = stagesOf(show, g);
   const of = (x: GameView, pid: string) => x.table.find((r) => r.playerId === pid)?.total ?? 0;
-  const top = Math.max(1, ...all.field.map((p) => p.total));
+  const pos = (pid: string) => stages.reduce((s2, x) => s2 + Math.max(0, of(x, pid)), 0);
+  const top = Math.max(1, ...all.field.map((p) => pos(p.playerId)));
   const leader = all.byPlace[0];
-  const tone = (i: number) => (i === stages.length - 1 ? "bg-foreground" : i === 0 ? "bg-muted-foreground" : "bg-edge");
+  const anyLost = all.field.some((p) => stages.some((x) => of(x, p.playerId) < 0));
+  // The earlier stages quieter, the current one bright (round 3: the rail's captions one form).
+  const tone = (i: number) => (i === stages.length - 1 ? "bg-foreground" : i === 0 ? "bg-edge" : "bg-muted-foreground");
+  const shortName = (x: GameView) => (stages.every((y) => / leg$/i.test(stageName(y))) ? stageName(x).replace(/ leg$/i, "") : stageName(x));
+  const word = stages.every((y) => / leg$/i.test(stageName(y))) ? "leg" : "stage";
+  // "6 − 1 + 7.5": a stage below zero said with a real minus, never "+ −1".
+  const words = (pid: string) => stages.map((x, i) => { const v = of(x, pid); return i === 0 ? num(v) : v < 0 ? ` − ${num(-v)}` : ` + ${num(v)}`; }).join("");
+  const count = ["", "one", "two", "three", "four", "five"][stages.length] ?? String(stages.length);
   return (
     <section data-staged-standings>
       <p className="mb-2 text-[16px]">
         Overall{leader ? ` · ${leader.you ? "you lead" : `${leader.first} leads`}` : ""}
       </p>
-      <p className="mb-1 flex flex-wrap gap-x-4 text-[13.5px] text-muted-foreground">
+      <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-muted-foreground">
         {stages.map((x, i) => (
           <span key={x.leagueId} className="inline-flex items-center gap-1.5">
             <i aria-hidden className={`inline-block h-2.5 w-4 rounded-[2px] ${tone(i)}`} />
-            {stageName(x)}
+            {shortName(x)}
           </span>
         ))}
+        {anyLost && (
+          <span className="inline-flex items-center gap-1.5">
+            <i aria-hidden className="inline-block h-2.5 w-4 rounded-[2px] bg-[repeating-linear-gradient(135deg,var(--live)_0_2px,transparent_2px_5px)] shadow-[inset_0_0_0_1.5px_var(--live)]" />
+            Lost
+          </span>
+        )}
+        <span className="ml-auto">Points: {stages.length > 2 ? `each ${word}` : stages.map((x) => stageName(x).toLowerCase()).join(" + ")}</span>
       </p>
-      <p className="mb-2 text-right text-[13px] text-muted-foreground">Points: {stages.map((x) => stageName(x).toLowerCase()).join(" + ")}</p>
       <div className="rounded-[14px] bg-card py-1">
-        {all.byPlace.map((p) => (
-          <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_minmax(0,40%)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
-            <span className={`type-num text-[22px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
-            <PersonTile id={p.userId ?? p.playerId} name={p.name} size={34} you={p.you} bot={p.bot} />
-            <span className="min-w-0">
-              <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
-              <small className="text-[13px] text-muted-foreground">{stages.map((x) => num(of(x, p.playerId))).join(" + ")}</small>
-            </span>
-            <span aria-hidden className="flex h-2 gap-[3px]">
-              {stages.map((x, i) => (
-                <i key={x.leagueId} className={`block h-full rounded-[2px] ${tone(i)}`} style={{ width: `${(Math.max(0, of(x, p.playerId)) / top) * 100}%` }} />
-              ))}
-            </span>
-            <b className="type-num text-right text-[23px]">{num(p.total)}</b>
-          </button>
-        ))}
+        {all.byPlace.map((p) => {
+          const posW = (pos(p.playerId) / top) * 100;
+          const neg = stages.reduce((s2, x) => s2 + Math.min(0, of(x, p.playerId)), 0);
+          return (
+            <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_minmax(0,34%)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
+              <span className={`type-num text-[22px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
+              <PersonTile id={p.userId ?? p.playerId} name={p.name} size={34} you={p.you} bot={p.bot} />
+              <span className="min-w-0">
+                <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
+                <small className="block whitespace-nowrap text-[13px] text-muted-foreground">{words(p.playerId)}</small>
+              </span>
+              <span aria-hidden className="relative flex h-2 gap-[3px]">
+                {stages.map((x, i) => (of(x, p.playerId) > 0 ? <i key={x.leagueId} className={`block h-full rounded-[2px] ${tone(i)}`} style={{ width: `${(of(x, p.playerId) / top) * 100}%` }} /> : null))}
+                {/* A stage below zero cuts back from the bar's end, so the bar's solid length is the total. */}
+                {neg < 0 && <i data-lost className="absolute -bottom-0.5 -top-0.5 rounded-[2px] bg-[repeating-linear-gradient(135deg,var(--live)_0_2px,var(--card)_2px_5px)] shadow-[inset_0_0_0_1.5px_var(--live)]" style={{ left: `${Math.max(0, posW - (-neg / top) * 100)}%`, width: `${(-neg / top) * 100}%` }} />}
+              </span>
+              <b className="type-num text-right text-[23px]">{num(p.total)}</b>
+            </button>
+          );
+        })}
       </div>
-      <p className="mt-3 text-[14px] text-muted-foreground">The overall adds every stage&apos;s points. Each stage is its own game, with its own draft.</p>
+      <p className="mt-3 text-[14px] text-muted-foreground">
+        The overall adds the {count} {word}s&apos; points. Each {word} is its own game, with its own draft.
+      </p>
     </section>
   );
 }
+
 
 // ---------- playing against the bot ----------
 
@@ -1154,4 +1175,128 @@ export function botTally(wg: GameView): string | null {
   const v = b.vs[me] ?? { beat: 0, beaten: 0, level: 0 };
   const neither = Math.max(0, b.called - v.beat - v.beaten - (v.level ?? 0));
   return `vs the bot: won ${v.beat}, lost ${v.beaten}${neither ? ` · ${plural(neither, "night")} neither had it` : ""}`;
+}
+
+// ---------- round 3: a secret role, a pair slot, bounties ----------
+
+/** A secret role's one quiet line under the lineup's head (Lane B round 3; the user: everyone told plainly whether they hold it, never
+ *  who): its holder's "You're the Traitor", everyone else's "You're not the Traitor". */
+export function RoleLine({ roles, players }: { roles: LeagueRoles | null | undefined; players: number }) {
+  if (!roles?.dealt || roles.revealed) return null;
+  const r = roles.roles;
+  return (
+    <p data-role-line className="mt-2 flex items-start gap-2 rounded-[10px] bg-secondary px-3 py-2 text-[14px] leading-snug">
+      <EyeOff className="mt-0.5 size-4 flex-none text-muted-foreground" aria-hidden />
+      <span className="min-w-0">
+        <b>
+          Secret role · <em className="not-italic">{roles.mine ? `You're the ${roles.mine.role}` : `You're not the ${r.name}`}</em>
+        </b>
+        <br />
+        <small className="text-[13px] text-muted-foreground">
+          {roles.mine
+            ? `${roles.mine.points != null ? `${signed(roles.mine.points)} so far, added at the end of the game · ` : ""}only you can see this`
+            : `${r.count} of the ${players} of you ${r.count > 1 ? "are" : "is"} · everyone finds out at the end of the game`}
+        </small>
+      </span>
+    </p>
+  );
+}
+
+/** A pair slot while it's empty (Lane B round 3, `get.groups`): "Ep N · your pair slot" first on My team, every pair the show formed as
+ *  a card (two faces, each one's season, "already yours: counts in both"), a radio each, the commit naming the pair. */
+export function PairSlotPanel({ show, wg }: { show: ShowData; wg: GameView }) {
+  const qc = useQueryClient();
+  const [picked, setPicked] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const offered = wg.twists?.offered ?? null;
+  const open = (wg.twists?.slots ?? []).filter((x) => x.status === "empty" || x.status === "dropped");
+  if (!offered || !open.length) return null;
+  const slot = open[0];
+  const taken = new Set((wg.twists?.slots ?? []).map((x) => x.groupId).filter(Boolean));
+  const mine = new Set(wg.lineup?.roster ?? wg.you?.team ?? []);
+  const ep = wg.lineup?.episode ?? wg.through + 1;
+  const locks = wg.lineup?.locksAt ?? wg.lineup?.airsAt ?? null;
+  const pair = (gid: string) => offered.groups.find((x) => x.id === gid) ?? null;
+  const label = (gid: string) => (pair(gid)?.members ?? []).map((id) => firstName(castOf(wg, id)?.name)).join(" & ") || pair(gid)?.name || "The pair";
+  const word = offered.groups.every((x) => x.size === 2) ? "pair" : "group";
+  const save = async () => {
+    if (!picked) return;
+    setBusy(true);
+    try {
+      await setGroupSlot(wg.leagueId, offered.epId, wg.playerId, slot.slot, picked);
+      await qc.invalidateQueries({ queryKey: ["new-design", "games", show.header?.seasonId ?? ""] });
+      toast(`${label(picked)} in your ${word} slot`);
+    } catch (e) {
+      toast.quiet(`Not saved: ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section data-mine-panel="pair-slot" data-due="yes" className="mb-3 rounded-[14px] bg-card p-3.5 shadow-[inset_0_0_0_2px_var(--chyron-line)]">
+      <div className="flex items-baseline justify-between gap-2.5">
+        <b className="min-w-0 text-[17px]">
+          {epName(show.words, ep, "short")} · your {word} slot
+        </b>
+        {locks && <span className="flex-none whitespace-nowrap text-[13px] font-bold text-chyron-line">Locks {lockTime(Date.parse(locks))}</span>}
+      </div>
+      <p className="mt-1 text-[14px] text-muted-foreground">Pick one of the show&apos;s {word}s. It scores the {word === "pair" ? "two" : "group"}&apos;s average; no {word}, it scores nothing.</p>
+      <div className="mt-3 flex flex-col gap-2" role="radiogroup" aria-label={`Your ${word} slot`}>
+        {offered.groups
+          .filter((x) => !taken.has(x.id))
+          .map((x) => {
+            const ms = (x.members ?? []).map((id) => castOf(wg, id)).filter((c): c is NonNullable<typeof c> => !!c);
+            const yours = ms.filter((c) => mine.has(c.id));
+            return (
+              <button key={x.id} type="button" role="radio" aria-checked={picked === x.id} data-pair={x.id} onClick={() => setPicked(x.id)} className={`nd-press grid w-full grid-cols-[auto_minmax(0,1fr)_32px] items-center gap-3 rounded-[12px] bg-secondary p-2.5 text-left ${picked === x.id ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""}`}>
+                <span className="flex -space-x-2">
+                  {ms.slice(0, 2).map((c) => (
+                    <Face key={c.id} src={c.photo} name={c.name} className="size-11 rounded-[8px] ring-2 ring-secondary" />
+                  ))}
+                </span>
+                <span className="min-w-0">
+                  <b className="type-caption block text-[19px] leading-tight">{label(x.id)}</b>
+                  <small className="block text-[13.5px] text-muted-foreground">{ms.map((c) => `${firstName(c.name)} ${num(c.points ?? 0)}`).join(" · ")} this season</small>
+                  {yours.length > 0 && <small className="block text-[13.5px] font-bold">{andList(yours.map((c) => firstName(c.name)))} {yours.length > 1 ? "are" : "is"} already yours: counts in both</small>}
+                </span>
+                <i aria-hidden className={`grid size-7 place-items-center rounded-full ${picked === x.id ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{picked === x.id && <i className="size-2.5 rounded-full bg-background" />}</i>
+              </button>
+            );
+          })}
+      </div>
+      <button type="button" data-pair-save disabled={!picked || busy} onClick={save} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold disabled:opacity-100 ${picked ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"}`}>
+        {busy ? "Saving…" : picked ? `Choose ${label(picked)}` : `Choose a ${word}`}
+      </button>
+    </section>
+  );
+}
+
+/** Bounties under the ladder (Lane B round 3): each person's net as a bar from a centre line (took right, gave left), already in the
+ *  totals above, not in the episodes below. */
+export function BountyPanel({ wg, gl }: { wg: GameView; gl: GlanceM }) {
+  const b = wg.twists?.bounty;
+  if (!b || !Object.keys(b).length) return null;
+  const top = Math.max(1, ...Object.values(b).map((v) => Math.abs(v)));
+  const rows = [...gl.field].sort((x, y) => (b[y.playerId] ?? 0) - (b[x.playerId] ?? 0));
+  return (
+    <section data-bounties className="rounded-[14px] bg-card p-3.5">
+      <b className="block text-[18px]">Bounties, net this season</b>
+      <p className="mt-1 text-[14px] leading-snug text-muted-foreground">Already in the totals above, not in the episodes below. When one of yours votes out someone else&apos;s starter, you take points from that starter&apos;s owner.</p>
+      {rows.map((p) => {
+        const v = b[p.playerId] ?? 0;
+        const w = (Math.abs(v) / top) * 50;
+        return (
+          <div key={p.playerId} data-bounty={p.first} className="mt-2 grid grid-cols-[28px_64px_minmax(0,1fr)_44px] items-center gap-2.5">
+            <PersonTile id={p.userId ?? p.playerId} name={p.name} size={26} you={p.you} bot={p.bot} />
+            <span className="truncate text-[14.5px] font-semibold">{p.you ? "You" : p.first}</span>
+            <span aria-hidden className="relative h-2.5 rounded-[2px] bg-border">
+              <i className="absolute -bottom-1 -top-1 left-1/2 w-0.5 -translate-x-1/2 bg-muted-foreground" />
+              {v !== 0 && <i className={`absolute inset-y-0 rounded-[2px] ${v > 0 ? "bg-good" : "bg-live"}`} style={v > 0 ? { left: "50%", width: `${w}%` } : { right: "50%", width: `${w}%` }} />}
+            </span>
+            <b className={`type-num text-right text-[16px] ${v > 0 ? "text-good" : "text-muted-foreground"}`}>{v ? signed(v) : "0"}</b>
+          </div>
+        );
+      })}
+    </section>
+  );
 }

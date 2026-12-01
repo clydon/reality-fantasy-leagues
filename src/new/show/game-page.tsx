@@ -332,6 +332,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             onAway={setAway}
             watcher={watching}
             draft={drafts?.find((d) => d.leagueId === wg.leagueId) ?? null}
+            roles={roles}
           />
         </>
       ) : (
