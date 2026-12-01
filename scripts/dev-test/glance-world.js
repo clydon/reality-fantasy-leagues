@@ -401,6 +401,8 @@ async function main() {
     await Live.sync(ids, snap, doc, shift);
     await Live.seedSocial(ids, snap, doc, shift);
     for (const w of WATCHERS) await Live.addWatcher(ids, w.name, w.through ?? EPISODES);
+    // The world's bots (--state=bots) are the engine's computer players in the app too.
+    if (BOTS.length) await Live.markBots(ids, BOTS);
     out.live = { key: ids.key, seasonId: ids.seasons.show.id, couchId: ids.couchId, leagues: ids.leagues, users: Object.fromEntries(Object.entries(ids.users).map(([k, v]) => [k, v.username])), watchers: WATCHERS.map((x) => x.name.toLowerCase()) };
     console.log(`live: zt-gb-${ids.key} · season ${ids.seasons.show.id} · sign in as ${Object.values(out.live.users).join(" / ")} (password ${Live.PASSWORD})`);
     await Live.close?.();

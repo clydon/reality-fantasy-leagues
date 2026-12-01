@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { BellRing, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
+import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import type { GameView } from "@/lib/game/game-view";
@@ -16,7 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoRow } from "./bingo";
 import { MovesInPlace } from "./dock";
-import { AgainstTheBot, Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, SlotPicker, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
+import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, SlotPicker, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { SideBetsRow, waiverLine, WeekGames } from "./game-week";
@@ -27,7 +27,7 @@ import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
-import { BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -137,7 +137,7 @@ export function LeaguePage(p: LeagueProps) {
         {(on === "scores" || on === "picks" || on === "answers") && <ResultsTab {...p} gl={gl} kind={on} />}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
-        {on === "standings" && <StandingsTab {...p} gl={gl} />}
+        {on === "standings" && (p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} />)}
         {on === "castaways" && <CastawaysTab {...p} gl={gl} />}
       </div>
       <div className="h-10" />
@@ -197,9 +197,16 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           </p>
         )}
       </div>
-      {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
-      {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-      {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} /> : <YourLine {...p} gl={gl} wg={wg} />}
+      {/* A game in stages (slice 5): the header's line names the stage and your place overall, the stages a rail under it. */}
+      {g.plays.kind === "staged" && !p.drafting && !p.final ? (
+        <StageLine show={show} g={g} />
+      ) : (
+        <>
+          {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
+          {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} /> : <YourLine {...p} gl={gl} wg={wg} />}
+        </>
+      )}
     </header>
   );
 }
@@ -221,7 +228,7 @@ function YourLine({ wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       v === "record"
         ? `${rec(you.record)} · ${place(you)}`
         : `${place(you)} of ${gl.field.length} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : `${num(you.value)} pts`}`;
-    rest = gl.goal;
+    rest = wg.bot ? (botTally(wg) ?? gl.goal) : gl.goal;
   } else {
     bold = gl.standing;
     rest = gl.goal;
@@ -721,7 +728,6 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: who said what` : undefined} />
         {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : <BoxBody {...p} ep={ep} />}
       </section>
-      {wg.bot && <AgainstTheBot g={wg} />}
     </div>
   );
 }
@@ -877,9 +883,26 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
         const list = [...groups.values()].sort((a, b) => Number(b.right === true) - Number(a.right === true) || b.people.length - a.people.length);
         const right = x.people.filter((pp) => pp.right);
         const nameOf = (key: string) => faces.get(key)?.name ?? key.replace(/^"|"$/g, "");
+        // The right answer, even when nobody said it ("nobody"), first.
+        const answerIds = (() => {
+          const r = (x.verdict as { right?: unknown } | null)?.right;
+          return Array.isArray(r) ? r.filter((y): y is string => typeof y === "string") : typeof r === "string" ? [r] : [];
+        })();
+        for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, right: true, people: [] });
+        // Beat the Bot (slice 5): you and the bot, first; the bot's call at the foot.
+        const bot = x.bot?.called && x.bot.answer != null ? x.bot : null;
+        const me = x.people.find((pp) => pp.you);
+        const vsBot = bot && me ? (me.right && !bot.right ? "You beat the bot" : !me.right && bot.right ? "The bot beat you" : me.right ? "You both had it" : "Neither of you had it") : null;
+        const botKey = bot ? (typeof bot.answer === "string" ? bot.answer : JSON.stringify(bot.answer)) : "";
         return (
           <div key={x.id} data-said={x.id} className="mb-2">
-            <Awards list={[{ tag: x.ask, tone: right.length ? "good" : "bad", text: right.length ? `${right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ")} called it` : "Nobody saw it coming" }]} />
+            {vsBot && (
+              <p data-vs-bot className="mb-2 flex items-center gap-2 text-[16px] font-bold">
+                {vsBot === "You beat the bot" && <span className="rounded-[4px] bg-good px-2 py-0.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-good-foreground">Won</span>}
+                {vsBot}
+              </p>
+            )}
+            <Awards list={[{ tag: x.ask, tone: right.length ? "good" : "bad", text: right.length ? `${right.map((pp) => (pp.you ? "You" : firstName(pp.name))).join(" and ")} called it` : answerIds.length ? `Nobody saw ${answerIds.map((id) => firstName(nameOf(id))).join(" and ")} coming` : "Nobody saw it coming" }]} />
             {list.map((grp) => {
               const face = faces.get(grp.key);
               return (
@@ -896,13 +919,28 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                     <small className={`text-[13px] font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? "The answer ✓" : grp.right === false ? "Not it" : "To settle"}</small>
                   </span>
                   <span className="flex flex-wrap justify-end gap-1">
-                    {grp.people.map((pp) => (
-                      <PersonTile key={pp.playerId} id={pp.userId ?? pp.playerId} name={pp.name} size={28} you={pp.you} />
-                    ))}
+                    {grp.people.length ? (
+                      grp.people.map((pp) => <PersonTile key={pp.playerId} id={pp.userId ?? pp.playerId} name={pp.name} size={28} you={pp.you} bot={isBotSeatId(wg, pp.playerId)} />)
+                    ) : (
+                      <small className="text-[13.5px] text-muted-foreground">nobody</small>
+                    )}
                   </span>
                 </div>
               );
             })}
+            {bot && (
+              <div data-bot-call className="mt-1 grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t-2 border-dashed border-border pt-2.5">
+                <span className="grid size-11 place-items-center rounded-[8px] bg-foreground text-background">
+                  <BotIcon className="size-6" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <b className="block text-[15.5px]">The bot</b>
+                  <small className="text-[13px] text-muted-foreground">said {firstName(nameOf(botKey))}</small>
+                </span>
+                {faces.get(botKey) ? <Face src={faces.get(botKey)!.photo} name={faces.get(botKey)!.name} className="size-9 rounded-[6px]" /> : <span />}
+                <b className={`type-caption text-[15px] ${bot.right ? "text-good" : "text-muted-foreground"}`}>{bot.right ? "right" : bot.right === false ? "wrong" : "to settle"}</b>
+              </div>
+            )}
           </div>
         );
       })}
@@ -1063,6 +1101,8 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
         </p>
       )}
       <Ladder {...p} gl={gl} />
+      {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
+      {wg.bot && <BotSeason wg={wg} />}
       {!(gl.design.measure === "hearts") && (
         <SeasonGrid g={wg} m={gridM} words={show.words} due={gl.now.state === "due"} drill={drill} tiles onPerson={(pid) => (pid === gl.you?.playerId ? drill.open({ kind: "person", playerId: pid, episode: null }) : drill.open({ kind: "you-them", playerId: pid }))} />
       )}
@@ -1279,3 +1319,6 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
     </div>
   );
 }
+
+/** Whether a seat in this game is a computer player (its table row says so). */
+const isBotSeatId = (g: GameView, playerId: string) => !!g.table.find((r) => r.playerId === playerId)?.bot;

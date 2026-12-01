@@ -7,7 +7,7 @@ import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import type { GameView } from "@/lib/game/game-view";
-import { firstName, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { firstName, glanceOf, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { draftAct, useGameQuestions, waivers as waiverApi } from "../data";
 import { NavLink } from "../nav";
@@ -983,4 +983,142 @@ export function BlindDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
       ))}
     </div>
   );
+}
+
+// ---------- a game in stages: the header's line and rail, Standings as the overall ----------
+
+/** A game in stages' stages (each a game of its own on the show, `stageOf` the game), first first. */
+export const stagesOf = (show: ShowData, g: GameView) => (show.play ?? []).filter((x) => x.stageOf === g.leagueId).sort((a, b) => (a.from ?? 999) - (b.from ?? 999));
+const stageName = (x: GameView) => x.name.split(" · ").slice(-1)[0];
+
+/** The header's line for a game in stages (Lane B round 2): the stage you're in and your place overall, the nearest goal overall, then
+ *  the stages as a rail (each filled by the episodes it's played; a stage done says how you did, the current one how far it's gone). */
+export function StageLine({ show, g }: { show: ShowData; g: GameView }) {
+  const all = glanceOf(g, { next: show.upNext?.number ?? null });
+  const stages = stagesOf(show, g);
+  const now = stages.find((x) => !x.over && x.from !== null && x.from <= g.through + 1) ?? stages.find((x) => !x.over) ?? stages[stages.length - 1] ?? null;
+  const you = all.you;
+  const end = episodesOf(show);
+  return (
+    <div data-your-line data-stage-line className="relative mx-4 mt-2 rounded-[12px] bg-card px-3 py-2.5">
+      <div className="flex items-center gap-2.5">
+        {you && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
+        <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
+          <b className="text-[15.5px] text-foreground">
+            {now ? stageName(now) : g.name}
+            {you ? ` · ${you.tied ? `T${you.place}` : ord(you.place)} overall` : ""}
+          </b>
+          {all.goal ? ` · ${all.goal}` : ""}
+        </span>
+      </div>
+      <div className="mt-2.5 grid gap-3 pl-10" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0,1fr))` }}>
+        {stages.map((x) => {
+          const from = x.from ?? 0;
+          const len = Math.max(1, (x.to ?? end) - from + 1);
+          const played = x.over ? len : Math.max(0, Math.min(len, x.through - from + 1));
+          const me = x.table.find((r) => r.you);
+          const cur = x === now;
+          return (
+            <span key={x.leagueId} data-stage={stageName(x)} className="min-w-0">
+              <span aria-hidden className="block h-[5px] overflow-hidden rounded-[3px] bg-border">
+                <i className={`block h-full ${x.over ? "bg-edge" : "bg-foreground"}`} style={{ width: `${(played / len) * 100}%` }} />
+              </span>
+              <b className={`mt-1.5 block truncate text-[14px] ${cur ? "text-foreground" : "text-muted-foreground"}`}>{stageName(x)}</b>
+              <small className="block text-[13px] text-muted-foreground">
+                {x.over ? (me ? `you ${String(me.rank).startsWith("T") ? "tied " : ""}${ord(me.place)} · ${num(me.total)}` : "done") : played > 0 ? `${played} of ${len} played${me ? ` · ${ord(me.place)} so far` : ""}` : `from ${epName(show.words, from, "short")}`}
+              </small>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Standings for a game in stages: the overall, each person's bar split by stage (the earlier quiet, the current bright), each stage's
+ *  points in words ("10.5 + 5"). */
+export function StagedStandings({ show, g, drill }: { show: ShowData; g: GameView; drill: DrillState }) {
+  const all = glanceOf(g, { next: show.upNext?.number ?? null });
+  const stages = stagesOf(show, g);
+  const of = (x: GameView, pid: string) => x.table.find((r) => r.playerId === pid)?.total ?? 0;
+  const top = Math.max(1, ...all.field.map((p) => p.total));
+  const leader = all.byPlace[0];
+  const tone = (i: number) => (i === stages.length - 1 ? "bg-foreground" : i === 0 ? "bg-muted-foreground" : "bg-edge");
+  return (
+    <section data-staged-standings>
+      <p className="mb-2 text-[16px]">
+        Overall{leader ? ` · ${leader.you ? "you lead" : `${leader.first} leads`}` : ""}
+      </p>
+      <p className="mb-1 flex flex-wrap gap-x-4 text-[13.5px] text-muted-foreground">
+        {stages.map((x, i) => (
+          <span key={x.leagueId} className="inline-flex items-center gap-1.5">
+            <i aria-hidden className={`inline-block h-2.5 w-4 rounded-[2px] ${tone(i)}`} />
+            {stageName(x)}
+          </span>
+        ))}
+      </p>
+      <p className="mb-2 text-right text-[13px] text-muted-foreground">Points: {stages.map((x) => stageName(x).toLowerCase()).join(" + ")}</p>
+      <div className="rounded-[14px] bg-card py-1">
+        {all.byPlace.map((p) => (
+          <button key={p.playerId} type="button" data-rung={p.you ? "you" : p.first} disabled={p.you} onClick={() => drill.open({ kind: "you-them", playerId: p.playerId })} className={`nd-press grid w-full grid-cols-[40px_34px_minmax(0,1fr)_minmax(0,40%)_auto] items-center gap-x-2.5 border-t border-border px-3 py-2 text-left first:border-t-0 ${p.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""}`}>
+            <span className={`type-num text-[22px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : ord(p.place)}</span>
+            <PersonTile id={p.userId ?? p.playerId} name={p.name} size={34} you={p.you} bot={p.bot} />
+            <span className="min-w-0">
+              <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
+              <small className="text-[13px] text-muted-foreground">{stages.map((x) => num(of(x, p.playerId))).join(" + ")}</small>
+            </span>
+            <span aria-hidden className="flex h-2 gap-[3px]">
+              {stages.map((x, i) => (
+                <i key={x.leagueId} className={`block h-full rounded-[2px] ${tone(i)}`} style={{ width: `${(Math.max(0, of(x, p.playerId)) / top) * 100}%` }} />
+              ))}
+            </span>
+            <b className="type-num text-right text-[23px]">{num(p.total)}</b>
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-[14px] text-muted-foreground">The overall adds every stage&apos;s points. Each stage is its own game, with its own draft.</p>
+    </section>
+  );
+}
+
+// ---------- playing against the bot ----------
+
+/** The bot's season under Standings (Lane B round 2's Beat the Bot): how often it was right, and each person's nights beating it as
+ *  dots, most first. */
+export function BotSeason({ wg }: { wg: GameView }) {
+  const bot = wg.bot;
+  if (!bot || !bot.called) return null;
+  const rows = wg.table.map((r) => ({ r, ...(bot.vs[r.playerId] ?? { beat: 0, beaten: 0 }) })).sort((a, b) => b.beat - a.beat);
+  return (
+    <section data-bot-season className="rounded-[14px] bg-card p-3.5">
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <b className="text-[18px]">Against the bot</b>
+        <small className="text-[13.5px] font-bold text-muted-foreground">
+          it was right {bot.right} of {bot.called}
+        </small>
+      </div>
+      {rows.map(({ r, beat, beaten }) => (
+        <div key={r.playerId} data-bot-person={r.name} className="grid min-h-11 grid-cols-[30px_minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-1.5">
+          <PersonTile id={r.userId ?? r.playerId} name={r.name} size={28} you={r.you} bot={r.bot} />
+          <span className="truncate text-[15.5px] font-semibold">{r.you ? "You" : firstName(r.name)}</span>
+          <span aria-hidden className="flex gap-1">
+            {Array.from({ length: beat }, (_, i) => (
+              <i key={i} className="size-2.5 rounded-full bg-good" />
+            ))}
+          </span>
+          <small className="whitespace-nowrap text-[13.5px] text-muted-foreground">{beat ? `${beat} beat it` : beaten ? `it won ${beaten}` : "even"}</small>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The header's tally against the bot: "vs the bot: won 0, lost 0 · 8 nights neither had it". */
+export function botTally(wg: GameView): string | null {
+  const b = wg.bot;
+  const me = wg.you?.playerId;
+  if (!b || !me) return null;
+  const v = b.vs[me] ?? { beat: 0, beaten: 0, level: 0 };
+  const neither = Math.max(0, b.called - v.beat - v.beaten - (v.level ?? 0));
+  return `vs the bot: won ${v.beat}, lost ${v.beaten}${neither ? ` · ${plural(neither, "night")} neither had it` : ""}`;
 }

@@ -442,6 +442,21 @@ async function addWatcher(ids, name, through, dbUrl) {
   ids.users[name.toLowerCase()] = { id, username };
   return { id, username };
 }
+/** Mark people of a case as computer players in every one of its games (state.players[].automated, as the engine's own bots are), so
+ *  the app draws them as bots (a world that names its bots: glance-world.js --state=bots). Returns how many games changed. */
+async function markBots(ids, personIds, dbUrl) {
+  const db = await checked(ids.db || dbUrl || undefined);
+  let n = 0;
+  for (const league of Object.values(ids.leagues)) {
+    const { rows } = await db.query(`SELECT state FROM leagues WHERE id = $1 AND slug LIKE 'zt-gb-%'`, [league]);
+    if (!rows[0]) continue;
+    const state = rows[0].state;
+    let changed = false;
+    for (const p of state.players || []) if (personIds.includes(p.id) && !p.automated) { p.automated = true; changed = true; }
+    if (changed) { await db.query(`UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1`, [league, JSON.stringify(state)]); n++; }
+  }
+  return n;
+}
 /** Remove every bench case's rows (after a crash or an Atlas restart). */
 async function downAll(dbUrl) {
   const db = await checked(dbUrl || undefined);
@@ -466,7 +481,7 @@ async function downStale(olderThanMs, keep = new Set(), dbUrl) {
   return gone;
 }
 const close = async () => { const all = [...pools.values()]; pools.clear(); await Promise.all(all.map(p => p.end())); };
-module.exports = { up, sync, seedSocial, addWatcher, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
+module.exports = { up, sync, seedSocial, addWatcher, markBots, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
 
 if (require.main === module) {
   // down-all: this checkout's database and every worktree's (cases may have rendered in a worktree's app).

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { Bot } from "lucide-react";
 import { colourOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
 import { useFaces } from "../data";
 import { isBotSeat } from "../ui/bot-seats";
@@ -70,7 +71,8 @@ const FALLBACK: Look = { colour: (id) => colourOf(id), picture: () => null };
  *  "you"); out, quiet. Always beside their name (a face never stands alone): the tile itself is hidden from screen readers. */
 export function PersonTile({ id, name, size = 30, you = false, out = false, bot = false }: { id: string; name: string; size?: number; you?: boolean; out?: boolean; bot?: boolean }) {
   const look = useLook();
-  const pic = bot || isBotSeat(id) ? null : look.picture(id);
+  const robot = bot || isBotSeat(id);
+  const pic = robot ? null : look.picture(id);
   return (
     <span
       aria-hidden
@@ -78,7 +80,8 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
       className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--chyron-line)]" : ""}`}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.55), background: out ? undefined : look.colour(id) }}
     >
-      {name.slice(0, 1).toUpperCase()}
+      {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial. */}
+      {robot ? <Bot data-bot-face style={{ width: Math.round(size * 0.62), height: Math.round(size * 0.62) }} strokeWidth={2.2} /> : name.slice(0, 1).toUpperCase()}
       {pic && !out && (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
         <img src={pic} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
