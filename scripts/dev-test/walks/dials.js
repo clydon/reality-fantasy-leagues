@@ -25,8 +25,8 @@ module.exports = [
   {
     id: "bots", frame: "state-bots~standings", title: "Who are Ada and Max?", why: "Two computer players fill the table.",
     steps: [
-      { you: "Look at Standings", expect: "Ada and Max tagged Bot, their tiles dashed; nobody else tagged", do: async () => {}, check: async (p) => (await p.locator(".ptab .bottag").count()) >= 2 && (await p.locator(".ptab .pt.bot").count()) >= 2 },
-      { you: "Tap Scores", expect: "The bots tagged in the night's rows too", do: (p) => p.locator('[data-tab="scores"]').click(), check: async (p) => (await p.locator(".ptab .bottag").count()) >= 2 },
+      { you: "Look at Standings", expect: "Ada and Max with robot faces, in their own colours; nobody else", do: async () => {}, check: async (p) => (await p.locator(".ptab .pt.bot svg.robot").count()) >= 2 && (await p.locator('.ptab .pt.bot[title^="Ada"]').count()) >= 1 && (await p.locator('.ptab .pt.bot[title^="Riley"]').count()) === 0 },
+      { you: "Tap Scores", expect: "The robot faces in the night's rows too", do: (p) => p.locator('.ltabs [data-tab="scores"]').click(), check: async (p) => (await p.locator(".ptab .pt.bot svg.robot").count()) >= 2 },
     ],
   },
   {

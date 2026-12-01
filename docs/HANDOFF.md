@@ -270,8 +270,8 @@ Newest first. The plan or archive section named holds the detail.
    **Lane B round 1 (the draft, waivers, the finale, Final): chosen 2026-12-01** as the build's slice 4,
    [game-page-lifecycle.md](design-round/game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt; Lane A needs
    the mock copied again. Co-op with someone behind: decided, BACKLOG 325. **Lane B round 2 (stages, bots, one-episode games, the
-   dials): proposed, waiting on the user**, [game-page-dials.md](design-round/game-page-dials.md), story
-   https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h.
+   dials): chosen 2026-12-01** as slice 5 (computer players with robot faces), [game-page-dials.md](design-round/game-page-dials.md),
+   story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Lane A needs the mock copied again (the whole folder).
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's

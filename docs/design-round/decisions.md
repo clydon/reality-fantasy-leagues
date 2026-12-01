@@ -2547,3 +2547,13 @@
 - **Co-op with someone behind:** their answer counts once they catch up, so a life the couch lost can come back, shown as "Ep 7 cost a
   life · Sam hasn't watched yet, and Sam's answer could still save it". Chosen over the engine's rule today (only answers from people
   caught up when the episode settles count), which makes a behind player's answer count for nothing. BACKLOG 325.
+
+## 2026-12-01 · Show games: stages, bots, one-episode games and the dials chosen (Lane B round 2)
+- Decided by: the user ("1, for Bots im fine with the names as long as we give them a robot nameplate profile picture. 2 not sure i
+  fully understand but ill take your rec. 3 yes"), on the story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h.
+- What: round 2 is chosen ([game-page-dials.md](game-page-dials.md)) and becomes slice 5 of [show-games-build.md](show-games-build.md).
+  A game's shape changes the header and the tabs; a dial is a mark where it acts, a block only while it asks for something.
+- **Computer players keep their names (Ada, Max, Ivy) with a robot as their face,** in their own colour, wherever a face or a nameplate
+  shows. "The bot" stays Beat the Bot's opponent, with its own tile.
+- **A game in stages keeps the stage's own place** ("6th so far") on the rail beside the overall (Claude's recommendation, taken).
+- Lane A needs the mock copied again.

@@ -1,7 +1,9 @@
 # The league page, round 2: stages, bots, one-episode games and the dials (show games)
 
-> **Status (2026-12-01): Proposed, waiting on the user.** Story: https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Mock frames:
-> `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.PROPOSED` (14 frames). Walk: `walks/dials.js` (17 of 17).
+> **Status (2026-12-01): Chosen; build it as slice 5 of [show-games-build.md](show-games-build.md).** The user: computer players keep
+> their names "as long as we give them a robot nameplate profile picture" (done: a robot face in their own colour, the text tag gone);
+> the stage's own place stays beside the overall; the frames picked. Story: https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Mock
+> frames: `state-stages*`, `state-bots*`, `state-oneep*`, `state-dials*` in `window.CHOSEN` (14 frames). Walk: `walks/dials.js` (17 of 17).
 > Lane B's second coverage round ([game-page-coverage.md](game-page-coverage.md), "Lane B's
 > rounds"), the sequel to [game-page-lifecycle.md](game-page-lifecycle.md) on the same chosen page and frame. Intent's page spec,
 > Perception-First Design's first-view requirements, Impeccable's brief, then the check and its one batch of fixes. Worlds:
@@ -261,3 +263,9 @@ node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/glance/index.html --
 ```
 
 The stats need the world `--live` (and the app running). Take every `--live` world down after (`glance-world.js down <key>`).
+
+## 5. After the user's look (2026-12-01)
+
+- **Computer players' faces are robots** (the user's call), in their own colour, in every tile and nameplate (`botMarks`: the initial
+  becomes a robot drawn in one stroke, with an accessible name "Ada, a computer player"). The face says it at every size, so the
+  Computer text tag went (say each thing once). Through Impeccable alone, as a small change on the user's decision; the walk is 17 of 17.
