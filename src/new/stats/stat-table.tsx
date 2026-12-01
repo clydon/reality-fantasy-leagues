@@ -35,6 +35,8 @@ export interface StatPick {
   /** The ring's word: Pick, Answer, Start. */
   verb: string;
   onToggle: (id: string) => void;
+  /** The rings say the order they were tapped in ("1st", "2nd": a waiver claim's first choice, then backups). */
+  order?: boolean;
 }
 
 /** What a table counts, read as one column: a sum of the row's stats, or (the Points chip) the game's own points over the span. */
@@ -276,7 +278,7 @@ export function StatTable({
           {can ? (
             <button type="button" data-ring={x.r.short} aria-pressed={on} aria-label={`${pick!.verb} ${x.r.short}`} onClick={() => pick!.onToggle(pickKey(x))} className="relative grid size-11 place-items-center">
               <i aria-hidden className={`absolute inset-[7px] rounded-full ${on ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`} />
-              {on && <Check className="relative size-[18px] text-background" strokeWidth={3} aria-hidden />}
+              {on && (pick!.order ? <b className="relative text-[12px] font-extrabold text-background">{["1st", "2nd", "3rd"][pick!.chosen.indexOf(pickKey(x))] ?? `${pick!.chosen.indexOf(pickKey(x)) + 1}th`}</b> : <Check className="relative size-[18px] text-background" strokeWidth={3} aria-hidden />)}
             </button>
           ) : null}
         </span>

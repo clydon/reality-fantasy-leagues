@@ -268,10 +268,11 @@ export function Stages({ stages, seasonId }: { stages: NonNullable<HeroM["stages
 
 /** A game of questions answered on the page. Once every open question has your answer it folds to one line, your answers and
  *  "Change your answers" (as the twist chooser folds), so the season grid comes back into the first screen. */
-export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void; inPanel?: boolean }) {
+export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start = false }: { seasonId: string; g: GameView; onPlayer?: (id: string, name: string) => void; inPanel?: boolean; start?: boolean }) {
   const r = useGameQuestions(seasonId, g.leagueId, null);
   const d = r.data;
-  const [editing, setEditing] = useState<boolean | null>(null);
+  // `start`: open to choose even when every question has an answer (the finale's: an answer that went home is due again).
+  const [editing, setEditing] = useState<boolean | null>(start ? true : null);
   const open = d?.questions.filter((q) => q.status === "open") ?? [];
   const done = open.length > 0 && open.every((q) => q.mine !== null && q.mine !== undefined && q.mine !== "");
   if (d && done && !(editing ?? !done)) {

@@ -26,6 +26,7 @@ import { PersonTile, Spark } from "./people-look";
 import type { WeekCard } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
+import { championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -71,7 +72,11 @@ const when = (iso: string) => lockTime(Date.parse(iso));
 export function LeaguePage(p: LeagueProps) {
   const { show, wg } = p;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
-  const tabs = tabsOf(gl, wg);
+  const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
+  // Over (slice 4, the lifecycle's Final): the first tab is Final, the header's line the result. Someone behind keeps the behind state
+  // (their copy isn't over until they've seen the finale).
+  const final = wg.over && !behind && !p.watcher;
+  const tabs = tabsOf(gl, wg).map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const t = new URL(window.location.href).searchParams.get("tab") as TabKey | null;
@@ -90,11 +95,10 @@ export function LeaguePage(p: LeagueProps) {
     }
   };
   const on = tabs.some((x) => x.key === tab) ? tab : "mine";
-  const due = gl.now.state === "due" || p.strip.due;
-  const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
+  const due = !final && (gl.now.state === "due" || p.strip.due);
   return (
     <div data-league-page={wg.leagueId} data-league-tab={on}>
-      <LeagueHeader {...p} gl={gl} />
+      <LeagueHeader {...p} gl={gl} final={final} />
       {behind && <BehindAlert {...p} gl={gl} />}
       <div className="mx-4 mt-4">
         <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 rounded-[22px] bg-card p-[3px]">
@@ -115,7 +119,7 @@ export function LeaguePage(p: LeagueProps) {
         </div>
       </div>
       <div className="mx-4 mt-3 min-w-0" role="tabpanel">
-        {on === "mine" && (p.watcher ? <JoinTab {...p} gl={gl} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
+        {on === "mine" && (p.watcher ? <JoinTab {...p} gl={gl} /> : final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null ? <AgainRow show={show} g={wg} /> : null} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {(on === "scores" || on === "picks" || on === "answers") && <ResultsTab {...p} gl={gl} kind={on} />}
         {on === "matchup" && <MatchupTab {...p} gl={gl} />}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
@@ -132,7 +136,7 @@ export function LeaguePage(p: LeagueProps) {
 /** A header button over the art: a dark plate the art shows through (the mock's .back), 44 px tall. */
 const BAR_BTN = "nd-press inline-flex h-10 items-center rounded-[10px] bg-[rgba(22,20,29,.72)] text-[16px] font-bold text-white";
 
-function LeagueHeader(p: LeagueProps & { gl: GlanceM }) {
+function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean }) {
   const { show, g, wg, m, gl } = p;
   const waiverNote = waiversNote(p);
   return (
@@ -181,7 +185,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM }) {
       </div>
       {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
       {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-      <YourLine {...p} gl={gl} wg={wg} />
+      {p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} /> : <YourLine {...p} gl={gl} wg={wg} />}
     </header>
   );
 }
@@ -325,6 +329,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions");
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
   const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
+  const finale = finaleNext(show, wg);
+  const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run)) ? p.waivers : null;
+  const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
+  const finalePicks = useFinalePicks(seasonId, wg, finale);
   const entry =
     n.state === "out" ? (
       <Panel>
@@ -360,18 +368,33 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   return (
     <div data-mine>
       {stripNode}
-      {/* The waiver line (Your claim is in…, You're owed a replacement, You got Kelly): above the lineup, opening today's Waivers page. */}
-      {waiver && (
+      {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
+      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
+      {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}
+      {wk && <RunSheet show={show} wk={wk} open={sheet === "run"} onClose={() => setSheet(null)} />}
+      {/* Anything else of a window's (today's line, opening today's Waivers page). */}
+      {waiver && !wk && (
         <NavLink href={paths.showPage(seasonId, "waivers")} data-waiver-line className="nd-press mb-3 flex min-h-12 items-center justify-between gap-2 rounded-[12px] bg-card px-3.5 py-2 text-[14.5px] font-semibold">
           <span>{waiver}</span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </NavLink>
       )}
+      {/* The finale (slice 4): its season picks lead while one is due (a winner who went home), else follow the lineup. */}
+      {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
+        <div className="mb-3">
+          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        </div>
+      )}
       {entry}
+      {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
+        <div className="mt-3">
+          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        </div>
+      )}
       {/* Everything else of yours today's page draws, under your entry, in today's order. */}
       <div className="mt-3 grid gap-3 empty:hidden">
         <SideBetsRow g={wg} words={show.words} runs={p.runs} onOpen={() => drill.open({ kind: "bets" })} />
-        {m.inPlace === "questions" && !(n.editor === "answers") && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
+        {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
         {m.inPlace === "twist" && p.twist?.next && <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} />}
         {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
@@ -400,10 +423,13 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
   );
 }
 
-function MineHead({ title, lock, due = false }: { title: string; lock: string; due?: boolean }) {
+function MineHead({ title, lock, due = false, x2 = false }: { title: string; lock: string; due?: boolean; x2?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-2.5">
-      <b className="min-w-0 text-[17px]">{title}</b>
+      <b className="min-w-0 text-[17px]">
+        {title}
+        {x2 && <X2 />}
+      </b>
       {lock && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-chyron-line" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
   );
@@ -470,7 +496,7 @@ function LineupEntry(p: LeagueProps) {
   const cap = wg.twists?.captain ?? null;
   return (
     <Panel due={n.state === "due"} data="lineup">
-      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} />
+      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} x2={finaleNext(show, wg)} />
       <p className="mb-1.5 mt-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
         Starting · {starters.length} of {L.slots}
         {L.carried && editable ? " · your last lineup carries over" : ""}
