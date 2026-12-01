@@ -1,6 +1,8 @@
 # Every game's glance, generated (show games, round 2)
 
-> **Status (2026-12-01): Designed and mocked; moves, watchers and the nudge decided, the direction open (below).** Round 2 of the show games redesign
+> **Status (2026-12-01): Settled. Build from [show-games-build.md](show-games-build.md).** Chosen from this round: the `GLANCE` registry and `glanceOf`,
+> Tonight's board, the Games tab's cards, and moves as sheets. Its game page ("Three distances", the page's first view) is superseded
+> by [game-page-league.md](game-page-league.md). Round 2 of the show games redesign
 > ([round 1: show-games-journey.md](show-games-journey.md)). The story: https://claude.ai/artifact/Xv2v3pxNdVQiE2wMZH4EDR. The mock:
 > `.impeccable/mocks/glance` (local only). Nothing built. BACKLOG 318.
 

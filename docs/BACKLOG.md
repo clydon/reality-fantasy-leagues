@@ -1186,32 +1186,23 @@ Kept here so their numbers still lead somewhere.
   filled, what happened ticked; a locked drive call's four on one line at 390. live-view.tsx YourGames, call-card.tsx;
   `scripts/dev-test/check-strip-calls.js` (14). Noticed: a call you're not in reads as open until a tap tries it
   (its question isn't yours to read until you're in), then says it's closed and moves behind your games.
-- **318.** The show games, redesigned (2026-12-01, a human walkthrough design session on production's Survivor 51, The Challenge 41
-  and The Traitors 4; the journey [show-games-journey.md](design-round/show-games-journey.md), the mock `.impeccable/mocks/show-games`,
-  local only, three directions): designed, waiting on the user's pick. The walk's findings it closes, worst first: point values for
-  moments nowhere a player can reach; the Games tab's rows say only "3rd of 3"; a game has two names (its own and its kind's); the
-  waiver schedule three taps down, its window labelled "EP 10" for Ep 11; How the show works at the bottom of the Games tab; the season
-  grid in seat order; a friend never beside you; "Change your lineup" in a pick game; "3 left" reads as players; a finished game is
-  "1 Finished game · No firsts yet". The build's small adds: the game's own points table in the games read, one name a game, the
-  season's waiver windows as a list. Round 2 (2026-12-01, [game-glance.md](design-round/game-glance.md), the mock
-  `.impeccable/mocks/glance`): every game's glance generated from its spec (one registry per main block, grown from `NIGHT_ROWS`;
-  the spec's places add marks), drawn as Tonight's board, the Games tab's card and the game page, with every move a sheet over any
-  screen; mocked on `glance-world.js`'s 14-game world. Waiting on the user: the merged direction, sheets for moves, watchers' view.
-  Round 3 ([game-compare.md](design-round/game-compare.md)): what everyone played and what it scored, per kind (everyone's plays,
-  who picked whom, who said what, who called it, starter against starter), the night's generated awards, and you beside anyone.
-  Decided (the user, 2026-12-01): tapping anyone, anywhere, opens you and them (their own season one tap inside); the awards in the
-  couch's chat went to the backlog (322); moves in a sheet over any screen; watchers see everything players do, nothing past the
-  episode they've watched, and join from where they are where the game allows it (own pace). The game page: [game-page-landing.md]
-  (design-round/game-page-landing.md), superseded the same night by [game-page-league.md](design-round/game-page-league.md): the
-  game page as a fantasy league page (the user: familiar navigation), a header with your line, an alert when something's due, pill
-  tabs named by job and generated per kind (Scores or Matchup, Team, Standings, Castaways; Picks; Questions), Rules in the header.
-  Decided: yours first (My team, My pick, My answers). Coverage audit: [game-page-coverage.md](design-round/game-page-coverage.md)
-  (the user asked: multipliers, banks, buying advantages, stages, waivers, the draft, the end game, behind, bots). The season's
-  lifecycle and most dials aren't drawn yet: the next round, with a home on the page for each of the grammar's seven kinds of place.
-  Buying advantages: paused, in Ideas (323).
+- **318.** The show games, redesigned (2026-12-01): **designed and chosen; build from
+  [show-games-build.md](design-round/show-games-build.md)** (every decision, the current and superseded pages, the mock's chosen
+  frames, the slices). The game page is a fantasy league page, yours first ([game-page-league.md](design-round/game-page-league.md)):
+  everyone's plays and you and them ([game-compare.md](design-round/game-compare.md)), and Tonight's board and the Games cards
+  ([game-glance.md](design-round/game-glance.md)). It closes round 1's walk findings ([show-games-journey.md](design-round/show-games-journey.md)):
+  - point values nowhere a player can reach;
+  - the glance's "3rd of 3";
+  - two names per game;
+  - the waiver schedule three taps down;
+  - How the show works at the bottom;
+  - the grid in seat order;
+  - a friend never beside you.
+  Small adds: the game's points table in the games read, one name per game, everyone's locked answers, the waiver windows as
+  a list. Still to design (Lane B): the coverage states in [game-page-coverage.md](design-round/game-page-coverage.md).
 - **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
-  though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's watcher frames (Look,
-  then the game as players see it, Join from the next episode).
+  though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's design: watchers see
+  everything players see, nothing past their mark, and join from where they are (own pace); built with 318.
 - **320.** A game on another of your couches is refused by its own link: the game page says "This game isn't one of yours here" while
   another couch is picked (found walking the Challenge replays, whose games sit on three couches). A reminder or push that links to it
   lands there. Fix: open it on its couch (switch, said once). A fix that leaves the page as it is (ready; a short session).

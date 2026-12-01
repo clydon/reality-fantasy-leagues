@@ -96,7 +96,7 @@ At 390 the first screen holds 1 to 3, with all six people, and the page ends aft
 `scripts/dev-test/walks/glance.js`, path "landing": the first screen (both moment rows, the three pills, all six people, the gap to
 Alex) → The night → Season → All 19 moments (+4, −3) → Back (still on Season). 29 of 29 as expected.
 
-## Open questions (for the user)
+## Open questions (moot: this page was superseded by the league page)
 
 1. Is this the game page (it answers 3a)? Recommended: yes.
 2. After a new episode, which pill does the page open on? Recommended: Standings every time. The moment slot carries the night's

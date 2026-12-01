@@ -1,5 +1,11 @@
 # Show games: where you stand, how it scores, and who's watching (a human walkthrough design session)
 
+> **Status (2026-12-01): Round 1, settled. Build from [show-games-build.md](show-games-build.md).** Its directions A, B and C are superseded: the chosen
+> game page is a fantasy league page ([game-page-league.md](game-page-league.md)), and A's cards and C's density live on as the
+> Games tab's cards and Tonight's board. Its walk, findings, shared parts (how it scores, waivers, you beside them, rules) and data
+> rows stand. Its three open questions are answered: the direction (the league page), watchers (everything players see, nothing
+> past their mark, join from where they are) and the nudge (yes).
+
 **The ask (the user, 2026-12-01):** a human walkthrough design review and redesign of the show games, on Survivor (production's real
 league progress), The Challenge and The Traitors. "I don't know how some games are scored (point values for moments), waiver
 schedule, the rulebook. Then each game's glance and entry into game page. Most of the dopamine that comes from sports fantasy
@@ -289,7 +295,7 @@ the scoring ticket ranked moments by the whole season, so after the merge it led
 an immunity win is worth would read +3 (an individual win is +6). Fixed (the last three episodes lead); the confirming walk: 23 of 23 as
 expected.
 
-## Open questions (for the user)
+## Open questions (answered 2026-12-01: see the status at the top)
 
 1. Which direction: A (the race), B (the league), C (the ticker), or A with B's arrows and high score (recommended)?
 2. Watchers on the couch: may they see every couch game's standings and each player's team (as players do), or the standings only?

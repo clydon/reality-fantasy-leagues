@@ -1,6 +1,8 @@
 # Comparing everyone's plays (show games, round 3)
 
-> **Status (2026-12-01): Designed and mocked; two decisions made (below).** Round 3 of the show games redesign, on round 2's glance
+> **Status (2026-12-01): Settled. Build from [show-games-build.md](show-games-build.md).** Everything here is chosen. On the chosen game page
+> ([game-page-league.md](game-page-league.md)), everyone's plays are the results tab (Scores, Matchup, Picks or Answers), not a block
+> under the move as "Where it lives" below first drew them. Round 3 of the show games redesign, on round 2's glance
 > ([game-glance.md](game-glance.md)) and world (`scripts/dev-test/glance-world.js`). The mock: `.impeccable/mocks/glance`
 > (`compare.js`). Nothing built. BACKLOG 318.
 
@@ -130,4 +132,4 @@ The walk: 24 of 24 as expected, with round 2's paths updated now that rows open 
 1. **Yes:** tapping anyone, anywhere, opens **You and them**, with their own season one tap inside, never their sheet alone.
 2. **Backlog:** the night's awards posted to the couch's chat once results are final (BACKLOG 322, its own design later).
 
-Still open: round 2's three (the merged direction, moves as sheets, watchers' view of teams) and round 1's nudge (BACKLOG 321).
+Round 2's three and round 1's nudge were answered the same night: see [show-games-build.md](show-games-build.md).

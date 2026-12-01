@@ -30,11 +30,10 @@ Familiar beats clever for navigation (the project's own rule: study how establis
 1. **The header.** The game's name and its kind in two words. Under it, your line, as ESPN's team header: "6th of 6 · 3.5 pts ·
    2 pts to catch Alex". Head to head shows "4–3–1 · 2nd · Jordan next", co-op the couch's lives. Rules is a button in the header,
    as a league's settings are.
-2. **The alert,** only when something needs you, in the one yellow: "Ep 9 · Pick who stays · Make your pick", or a lineup short.
-   - A quiet alert covers a problem that isn't due: "2 of 3 starting · only 2 of your 5 still in · Edit lineup".
-   - Behind: "Ep 7 and 8 are out · Watch Ep 7".
-   - Watching: "Join from where you've watched".
-   - No alert when the tab you're on already holds the move, so nothing is said twice.
+2. **An alert only when you're behind:** "Ep 7 and 8 are out · Watch Ep 7" (own pace; the page holds at your mark). A due move
+   isn't an alert: it's your own tab, first, with the yellow dot. A lineup that can't be filled says so inside My team. Someone just
+   watching gets "Join from where you've watched" as their first tab. (An earlier draft had a due alert on every tab; it went when
+   yours moved first.)
 3. **Pill tabs, named by job and generated from the game, yours first.** The user (2026-12-01): "Shouldn't edits to their upcoming
    week (or view of their current picks/lineup) be upfront?" Yes: ESPN opens on My Team and FPL on Pick Team. The first tab is your
    entry for the upcoming episode, seen and edited in place, with the last episode as one line at its foot that opens the second tab.
@@ -86,6 +85,6 @@ the pick sits in place, and tapping Linnea lights "Lock in Linnea".
 
 - **The first tab is yours,** your entry for the upcoming episode, edited in place.
 
-## Open question (for the user)
+## Chosen
 
-1. Is this the game page? Recommended: yes. Then every question is answered and the build can start.
+The user moved on to building it (2026-12-01). Every question is answered: build from [show-games-build.md](show-games-build.md).
