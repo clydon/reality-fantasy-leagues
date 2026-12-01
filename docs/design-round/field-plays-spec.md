@@ -151,3 +151,20 @@ at the same link as round 1 (its version 2).
 - **Size:** a 116 px field under the 28 px line, about 150 px, under twice today's 80.
 - **Open for the build:** a fallback where WebGL isn't there (today's flat strip), the performance budget on older phones,
   and the two questions from round 1 (the score bar waits for the landing; catching up settles on the newest play).
+
+## Round 3: possession at a glance, a still camera, an obvious walk-off (2026-11-30)
+
+The user, on round 2: "some of these animations don't read well. Especially at a quick glance who has possession. The
+dramatic horizontal movement is weird. The penalty yards back indicator is ugly and truthfully not obvious." PFD's round-3
+requirements: the frame holds still during a play; possession in two fixed, unoccluded places in the side's colour with
+an arrow, flipping the instant it changes; the broadcast's own marks; a walk-off drawn from the old spot to the new.
+
+- **The camera holds still.** Each play's extent (where it starts, where the ball goes, the line to gain) is framed before the
+  snap and held: no following, no shake, no zoom. A long kick pulls the camera back instead of chasing the ball.
+- **Possession, twice:** a tag in the side's colour at the foot of the line of scrimmage ("◀ HOU"), its arrow the way they're
+  going, moving with the line; and a football under the side's mark in the score bar. Both flip, with a pop, the moment the
+  ball changes hands (the pick, the recovery, the punt's catch).
+- **The walk-off:** the old line of scrimmage stays as a dashed blue ghost; a yellow arrow grows on the turf from the old spot
+  to the new, in the direction it was walked, labelled with the flagged side's tag and the yards ("HOU 4 YDS"); the flag lies
+  beside the pile, where the linemen don't hide it.
+- **The yards join the name** ("MONTGOMERY | +10", "CLOWNEY | −8"); the ball keeps a soft glow so the eye can find it.
