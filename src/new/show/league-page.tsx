@@ -14,7 +14,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
-import { BingoRow } from "./bingo";
+import { BingoNight, BingoRow } from "./bingo";
 import { MovesInPlace } from "./dock";
 import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
@@ -826,7 +826,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[14px] bg-card p-3.5">
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
-        {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : <BoxBody {...p} ep={ep} />}
+        {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
   );

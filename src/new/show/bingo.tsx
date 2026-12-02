@@ -754,3 +754,67 @@ export function BingoResults({ target }: { target: BingoTarget }) {
     </section>
   );
 }
+
+/**
+ * An episode's bingo as the league page's Scores (docs/design-round/bingo-page.md): who got a line first, your card read-only (what
+ * you ticked, what happened) with your lines, then everyone else's night, a row each opening their card. Before you've seen the
+ * episode: only what to catch up on (the route sends no truth).
+ */
+export function BingoNight({ target, nameOf = (_, n) => n }: { target: BingoTarget; nameOf?: (userId: string, name: string) => string }) {
+  const me = useMe().id;
+  const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
+  const b = q.data;
+  if (q.isPending) return <div aria-busy className="h-48 animate-pulse rounded-[6px] bg-secondary/60" />;
+  if (!b || !b.truth)
+    return <p data-bingo-night="behind" className="text-[14.5px] text-muted-foreground">How Episode {target.episode}&apos;s cards went shows once you&apos;ve watched it.</p>;
+  const first = firstWords(b, me);
+  const others = b.people.filter((p) => p.userId !== me);
+  const top = Math.max(b.lines.standing, ...others.map((p) => p.lines));
+  const inCalled = new Set(b.called.flatMap((c) => LINES[c.line]));
+  return (
+    <div data-bingo-night="seen">
+      <p data-bingo-first className="flex items-center gap-2 text-[16px] font-bold">
+        {b.first && <Avatar id={b.first.userId} name={b.first.name} size={26} />}
+        {(b.first && b.first.userId !== me ? `${nameOf(b.first.userId, b.first.name)} got a line first` : first) ?? (top ? "Lines, but nobody's first stands" : "Nobody got a line")}
+      </p>
+      {b.squares.length > 0 && (
+        <>
+          {/* Your card, the sheet's own squares at the sheet's width (they're made for it), your lines said once above it. */}
+          <p className="mt-3 text-[14.5px] text-muted-foreground">
+            <b className="text-foreground">Your card: {b.lines.standing} {b.lines.standing === 1 ? "line" : "lines"}</b> · {b.ticked.length} ticked
+            {b.lines.waiting ? ` · ${b.lines.waiting} waiting` : ""}
+            {b.lines.off ? ` · ${b.lines.off} came off` : ""}
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={`Your Episode ${b.episode} bingo card`} data-bingo-card>
+            {b.squares.map((sq, i) => (
+              <Square key={i} i={i} label={sq.label} free={sq.key === "free"} on={b.ticked.includes(i)} called={b.calls && inCalled.has(i)} truth={b.truth?.[i] ?? null} seen pop={false} live={false} mates={[]} onTap={() => {}} />
+            ))}
+          </div>
+        </>
+      )}
+      {!b.squares.length && <p className="mt-2 text-[14px] text-muted-foreground">You didn&apos;t play a card this episode.</p>}
+      {others.length > 0 && (
+        <div className="mt-3" data-bingo-people>
+          {[...others].sort((x, y) => y.lines - x.lines || y.ticked - x.ticked).map((p) => (
+            <button
+              type="button"
+              key={p.userId}
+              data-bingo-person={p.name}
+              onClick={() => target.couchId && openBingo({ ...target, of: { userId: p.userId, name: nameOf(p.userId, p.name) } })}
+              className="nd-press grid min-h-[48px] w-full grid-cols-[28px_minmax(0,1fr)_auto_16px] items-center gap-2.5 border-t border-border py-1.5 text-left"
+            >
+              <Avatar id={p.userId} name={p.name} size={28} />
+              <span className="min-w-0 truncate text-[15px] font-semibold">{nameOf(p.userId, p.name)}</span>
+              <span className="text-right text-[13px] text-muted-foreground">
+                <b className="type-num text-[18px] text-foreground">{p.lines}</b> {p.lines === 1 ? "line" : "lines"} · {p.ticked} ticked{p.waiting ? ` · ${p.waiting} waiting` : ""}
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
+      <small className="mt-2 block text-[13px] text-muted-foreground">Tap someone for their card. A line counts once every square in it happened.</small>
+    </div>
+  );
+}
+
