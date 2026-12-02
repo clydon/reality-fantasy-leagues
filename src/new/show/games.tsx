@@ -186,7 +186,8 @@ function YourGamesHere({ show }: { show: ShowData }) {
             start={!show.solo && show.ready ? <StartRow show={show} /> : null}
             row={(g) => {
               const name = g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twins(g) && g.name !== g.gameName) ? g.name : g.gameName;
-              const draft = drafts.find((d) => d.leagueId === g.leagueId && d.phase !== "done") ?? null;
+              // A game in stages drafts in its stages (the merge's draft): its row is the stage's draft while one's open.
+              const draft = drafts.find((d) => (d.leagueId === g.leagueId || (show.play ?? []).some((x) => x.stageOf === g.leagueId && x.leagueId === d.leagueId)) && d.phase !== "done") ?? null;
               // A counting game is its card (board.tsx; game-glance.md); a draft, a game not started yet, an archived one and a public
               // pool keep today's row until Lane B designs them (show-games-build.md, "Nothing today's page has is lost").
               const counting = show.header?.show.kind !== "sport" && !draft && !g.archived && g.solo !== "public" && g.from !== null && g.from <= show.latestAired + 1 && countedYet(g) && !!g.you;

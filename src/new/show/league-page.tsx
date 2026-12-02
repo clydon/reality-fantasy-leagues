@@ -242,19 +242,22 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     bold =
       v === "record"
         ? `${rec(you.record)} · ${place(you)}`
-        : `${place(you)} of ${gl.field.length} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : `${num(you.value)} pts`}`;
+        : `${place(you)} of ${gl.field.length} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : `${num(you.value)} ${Math.abs(you.value) === 1 ? "pt" : "pts"}`}`;
     rest = wg.bot ? (botTally(wg) ?? gl.goal) : bankLeft != null ? `${bankLeft} left in your bank` : gl.goal;
   } else {
     bold = gl.standing;
     rest = gl.goal;
   }
+  // The state's line never repeats what the bold already says ("7–2–1 · 3rd · You missed the playoffs", not "· 3rd · 7–2–1" again).
+  const said = new Set(String(bold ?? "").split(" · "));
+  const stateLine = state ? state.split(" · ").filter((x) => !said.has(x)).join(" · ") : state;
   return (
     <div data-your-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{bold}</b>
-        {state ? <span data-your-line-state> · {state}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
+        {stateLine ? <span data-your-line-state> · {stateLine}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
       </span>
     </div>
   );

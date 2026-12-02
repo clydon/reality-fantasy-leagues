@@ -77,7 +77,8 @@ async function tonightAndGames(world, who, dir) {
       }
     }
     for (const [id, leagueId] of leagues) {
-      const card = p.locator(`[data-game-card="${leagueId}"]`).first();
+      // Its card, or the row a game has while it drafts or hasn't started (games.tsx LongRow).
+      const card = p.locator(`[data-game-card="${leagueId}"], [data-game-open="${leagueId}"]`).first();
       if (!(await card.count())) continue;
       await card.scrollIntoViewIfNeeded();
       await p.waitForTimeout(300);

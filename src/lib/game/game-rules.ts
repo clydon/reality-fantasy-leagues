@@ -60,7 +60,7 @@ export function gameWords(state: LeagueState, castaway = StateLogic.formatOf(sta
   let first = (s.split(/(?<=\.)\s+/)[0] ?? "").replace(KIND, "").replace(KIND, "");
   // No numbers: which episode or game is the week block's to say, in its own count (a sport's "G 3" isn't the season's Game 5).
   first = first
-    .replace(/,? (?:from |before |for |in |over )?(?:the )?(?:Episode|Game|Week|Race|Round|Episodes|Games|Weeks) \d+(?:(?: to |–)(?:the finale|(?:Episode|Game|Week|Race|Round) )?\d*)?(?: to the finale)?/g, "")
+    .replace(/,? (?:from |before |for |in |over |just )?(?:the )?(?:Episode|Game|Week|Race|Round|Episodes|Games|Weeks) \d+(?:(?: to |–)(?:the finale|(?:Episode|Game|Week|Race|Round) )?\d*)?(?: to the finale)?/g, "")
     .replace(/\s+([:,.])/g, "$1")
     .replace(/:\s*\./, ".");
   // Two lines at a phone's width, cut where a clause ends, never mid-word.

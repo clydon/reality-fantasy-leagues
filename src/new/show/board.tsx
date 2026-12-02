@@ -243,7 +243,11 @@ function BoardRow({ show, x, n, railW, open, onToggle, openDoor, watcher }: { sh
  *  in: Join from Ep N, Ask, Asked) where your move would be. */
 export function GameCard({ show, g, name, watcher = false, action = null }: { show: ShowData; g: GameView; name: string; watcher?: boolean; action?: ReactNode }) {
   const nav = useNav();
-  const gl = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
+  const all = glanceOf(g, { next: show.upNext?.number ?? null, watcher });
+  // A game in stages: its standing and goal are the overall's, its kind, last night and move the stage being played's (as its page:
+  // the census, 2026-12-02, found the card saying "questions · points" and "Ep 8: 0 pts" off the parent, which plays nothing itself).
+  const stage = g.plays.kind === "staged" ? ((show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0] ?? null) : null;
+  const gl = stage ? glanceOf(stage, { next: show.upNext?.number ?? null, watcher }) : all;
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(326);
   useLayoutEffect(() => {
@@ -294,12 +298,12 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
   const chip = watcher ? (
     action
   ) : n.state === "due" ? (
-      <button type="button" data-card-move="due" onClick={() => openEditor(show, g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
+      <button type="button" data-card-move="due" onClick={() => openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-chyron px-3 text-[14px] font-extrabold text-chyron-foreground">
         {n.title}
         <ChevronRight className="size-4" aria-hidden />
       </button>
     ) : n.state === "set" || n.state === "locked" ? (
-      <button type="button" data-card-move="set" onClick={() => openEditor(show, g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold text-muted-foreground">
+      <button type="button" data-card-move="set" onClick={() => openEditor(show, stage ?? g, gl, nav.push)} className="nd-press inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-extrabold text-muted-foreground">
         <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
         {n.title}
       </button>
@@ -309,7 +313,15 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
       </span>
     ) : null;
   const goal =
-    gl.design.measure === "hearts" ? (
+    stage ? (
+      all.goal ? (
+        <>
+          {all.standing} overall · <b className="text-chyron-line">{all.goal}</b>
+        </>
+      ) : (
+        `${all.standing} overall`
+      )
+    ) : gl.design.measure === "hearts" ? (
       <>
         <b className="text-chyron-line">{gl.goal}</b> · the couch plays together
       </>
@@ -329,7 +341,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
           <ChevronRight className="ml-auto size-5 flex-none self-center text-muted-foreground" aria-hidden />
         </span>
         <div ref={box} className="mx-0.5 mt-2.5">
-          {gl.design.measure === "hearts" && g.coop ? <div className="pt-1"><Hearts left={g.coop.lives} of={g.coop.of} size={32} /></div> : gl.design.measure === "pair" && gl.you && n.opponent ? <Versus gl={gl} show={show} /> : <Track gl={gl} width={w} />}
+          {gl.design.measure === "hearts" && g.coop ? <div className="pt-1"><Hearts left={g.coop.lives} of={g.coop.of} size={32} /></div> : gl.design.measure === "pair" && gl.you && n.opponent ? <Versus gl={gl} show={show} /> : <Track gl={stage ? all : gl} width={w} />}
         </div>
         <p className="mt-2 text-[15px]" data-card-goal>
           {goal}
