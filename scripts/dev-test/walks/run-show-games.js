@@ -24,7 +24,7 @@ const users = (file) => {
 
 // [walk, world file, person, scenarios]
 const RUNS = [
-  ["glance", `${G}/world.json`, "conor", "league,league-pool,league-stats,league-cut,board,moves,card-edit,mistap"],
+  ["glance", `${G}/world.json`, "conor", "league,league-outlast,league-pool,league-stats,league-cut,board,moves,card-edit,mistap"],
   ["glance", `${G}/world.json`, "sam", "behind-board,behind"],
   ["glance", `${G}/world.json`, "casey", "watch-board,watch-games"],
   ...(NUDGE ? [["glance", `${G}/world.json`, "conor", "nudge"]] : []),

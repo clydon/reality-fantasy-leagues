@@ -207,6 +207,9 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
   const latest = StateLogic.SpoilerLogic.latestWithResults(view);
   const eps = view.episodes.filter((ep) => ep.number <= latest && StateLogic.inPlay(view, ep.number) && StateLogic.episodeHasResults(ep) && !ep.resultsHidden).sort((a, b) => a.number - b.number);
   if (!eps.length) return null;
+  // An Outlast (score.by place) scores how long each lasts, never the moments: each week what that episode's boot added to their
+  // place points, by the engine's own rule (EliminationOrderScoringStrategy.castawayPoints) on the season as it stood after it.
+  if ((StateLogic.gameOf(view) as { score?: { by?: string } }).score?.by === "place") return placeWeeks(view, eps);
   const points: Record<string, number[]> = {};
   for (const c of view.castaways) points[c.id] = eps.map(() => 0);
   const add = (id: string, i: number, p: number) => {
@@ -253,6 +256,29 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
     ...(times.some((t) => t !== 1) ? { times } : {}),
     ...(best ? { best } : {}),
   };
+}
+
+/** An Outlast's weeks: a castaway's place points after each episode, less after the one before (still in after k boots = k + 1; in
+ *  reverse what they'd score going home next), so the weeks add up to their points now. Boots after an episode are taken back for
+ *  it. */
+function placeWeeks(view: LeagueState, eps: LeagueState["episodes"]): CastWeeks {
+  const E = StateLogic.EliminationOrderScoringStrategy;
+  const numberOf = new Map(view.episodes.map((e) => [e.id, e.number]));
+  const after = (n: number) => ({
+    ...view,
+    castaways: view.castaways.map((c) => (c.status === "eliminated" && (numberOf.get(c.exitEpisodeId as string) ?? 0) > n ? { ...c, status: "active", placementOrder: null } : c)),
+  });
+  const points: Record<string, number[]> = {};
+  const was: Record<string, number> = {};
+  eps.forEach((ep, i) => {
+    const s = after(ep.number) as LeagueState;
+    for (const c of s.castaways) {
+      const now = Number(E.castawayPoints(s, c)) || 0;
+      (points[c.id] ??= eps.map(() => 0))[i] = StateLogic.roundPoints(now - (was[c.id] ?? 0));
+      was[c.id] = now;
+    }
+  });
+  return { episodes: eps.map((e) => e.number), points };
 }
 
 /**

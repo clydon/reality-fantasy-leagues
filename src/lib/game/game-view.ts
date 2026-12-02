@@ -594,6 +594,13 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   const pieces = StateLogic.piecesOf(view);
   // C5: a pick scored by what they do has a week as a lineup does (its picks' points that episode), not a pool's.
   const byMoments = !!pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(view);
+  // An Outlast (score.by place): a seat's week is what the last boot added for its castaways (a point for each still in after it).
+  const placeCW = (StateLogic.gameOf(view) as { score?: { by?: string } }).score?.by === "place" ? castWeeks(view) : null;
+  const placeWeek = (playerId: string) => {
+    const i = placeCW ? placeCW.episodes.length - 1 : -1;
+    if (i < 0) return null;
+    return StateLogic.roundPoints(view.castaways.filter((c) => (c.ownerIds ?? []).includes(playerId)).reduce((t, c) => t + (placeCW!.points[c.id]?.[i] ?? 0), 0));
+  };
   const pool = pieces.hasWeeklyPicks && !byMoments;
   // Weekly Calls, Weekly Bingo and a game of questions (A4) rank by what `right` counts: calls, lines, points.
   const callsGame = !!pieces.hasCalls || !!pieces.hasBingo || !!pieces.hasQuestions;
@@ -641,7 +648,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
       rank: `${tied ? "T" : ""}${first + 1}`,
       place: first + 1,
       total: callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total,
-      week: streak ? (r.currentStreak ?? 0) : pool ? poolWeek(r.playerId) : lastEp ? (byMoments ? StateLogic.ActiveRosterLogic.episodeScore(view, lastEp, r.playerId).total : teamEpisodeBreakdown(view, lastEp.id, r.playerId).total) : null,
+      week: streak ? (r.currentStreak ?? 0) : pool ? poolWeek(r.playerId) : placeCW ? placeWeek(r.playerId) : lastEp ? (byMoments ? StateLogic.ActiveRosterLogic.episodeScore(view, lastEp, r.playerId).total : teamEpisodeBreakdown(view, lastEp.id, r.playerId).total) : null,
       points: r.total,
       team: pieces.hasRoster ? teamOrder(r.roster).map((c) => c.id) : [],
       last: lastOf(r.playerId),

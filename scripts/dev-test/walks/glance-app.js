@@ -35,7 +35,7 @@ module.exports = (ctx) => {
           you: "Look at the first screen",
           expect: "My place and the gap up top, My team first: Ep 9's lineup (who starts, the empty spot), Ep 8 in a line",
           do: async () => {},
-          check: async (p) => /6th of 6/.test(await says(p)) && /2 pts to catch Alex/.test(await says(p)) && /Ep 9 · your lineup/.test(await says(p)) && /No one left to start/.test(await says(p)) && /Ep 8: −1 pts · 6th/.test(await says(p)) && (await tabOn(p, "mine")),
+          check: async (p) => /6th of 6/.test(await says(p)) && /2 pts to catch Alex/.test(await says(p)) && /Ep 9 · your lineup/.test(await says(p)) && /No one left to start/.test(await says(p)) && /Ep 8: −1 pt · 6th/.test(await says(p)) && (await tabOn(p, "mine")),
         },
         {
           you: "Tap Ep 8's line",
@@ -75,6 +75,17 @@ module.exports = (ctx) => {
           check: async (p) => /Your lineup for Ep 9/i.test(await sheetSays(p)) && /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)) && /Best lately/.test(await sheetSays(p)) && (await p.locator('[role="dialog"] [data-spark]').count()) >= 2,
         },
         { you: "Phone Back", expect: "My team again, nothing changed", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await tabOn(p, "mine")) },
+      ],
+    },
+    {
+      id: "league-outlast",
+      path: `${page("outlast")}?tab=standings`,
+      title: "Whose castaways are still standing?",
+      why: "Couch Cup, an Outlast (docs/design-round/outlast-page.md): Conor wants everyone's teams, in or out, and what the last boot did.",
+      steps: [
+        { you: "Look at Standings", expect: "Ep 8's boot first and whose team it hit; then six rows, each a team of faces with names, the gone ones marked with their episode, and how many are still in", do: async () => {}, wait: 1500, check: async (p) => /Ep 8: \w+ went home, off your team/.test(await p.locator("[data-outlast-night]").innerText()) && (await p.locator("[data-outlast-row]").count()) === 6 && (await p.locator('[data-outlast-row="you"] [data-outlast-face="out"]').count()) === 2 && /1 still in · \+1 a boot/.test(await p.locator('[data-outlast-row="you"]').innerText()) && (await p.locator('[data-outlast-face]').count()) === 18 },
+        { you: "Tap Scores", expect: "Ep 8: who went home and whose team; everyone's night as +N with who's still in, never No lineup", do: (p) => tab(p, "scores"), wait: 1200, check: async (p) => (await p.locator("[data-outlast-boot]").count()) === 1 && (await p.locator("[data-outlast-night-row]").count()) === 6 && !/No lineup/.test(await says(p)) },
+        { you: "Tap My team", expect: "My castaways, and the race in a line: 1 still in, +1 a boot, against Alex's 3; Ep 8 in a line with +1 pt", do: (p) => tab(p, "mine"), wait: 800, check: async (p) => /1 still in: \+1 a boot · Alex: 3 still in/.test(await p.locator("[data-outlast-rate]").innerText()) && /Ep 8: \+1 pt/.test(await says(p)) },
       ],
     },
     {

@@ -7,7 +7,7 @@ import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
 import type { GameView } from "@/lib/game/game-view";
-import { firstName, glanceOf, num, ord, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { firstName, glanceOf, num, ord, playsOf, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
@@ -1432,3 +1432,156 @@ export function SlotRows({ wg }: { wg: GameView }) {
     </>
   );
 }
+
+// ---------- an Outlast (score.by place): a race to the end, each team its castaways in or out ----------
+
+/** An Outlast game: castaways score by how long they last (1 + every boot they outlast), so a team earns a point a boot for each
+ *  of its castaways still in. */
+export const outlastOf = (wg: GameView) => wg.page.facts.scoreBy === "place";
+
+type OFace = GameView["cast"][number];
+/** A person's team, still in first (most points first), then who went home, the latest out first. */
+export function outlastTeam(wg: GameView, playerId: string): OFace[] {
+  const ids = wg.table.find((r) => r.playerId === playerId)?.team ?? [];
+  const faces = ids.map((id) => castOf(wg, id)).filter((c): c is OFace => !!c);
+  return [...faces].sort((a, b) => Number(a.left) - Number(b.left) || (a.left ? (b.out ?? 0) - (a.out ?? 0) : (b.points ?? 0) - (a.points ?? 0)));
+}
+/** The most a team can still reach: its castaways still in as the last ones standing, the best of them outlasting every boot left. */
+export function outlastReach(wg: GameView, total: number, stillIn: number): number {
+  const onShow = wg.cast.filter((c) => !c.left).length;
+  let more = 0;
+  for (let j = 0; j < stillIn; j++) more += Math.max(0, onShow - 1 - j);
+  return total + more;
+}
+
+/** One castaway in a team's strip: face over first name, gone home greyed with its episode (the name always goes with the face). */
+function OutlastChip({ c, size = 40, onTap }: { c: OFace; size?: number; onTap: () => void }) {
+  return (
+    <button type="button" data-outlast-face={c.left ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.left ? `, went home Ep ${c.out ?? ""}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
+      <Face src={c.photo} name={c.name} className={`rounded-[8px] ${c.left ? "opacity-40 grayscale" : ""}`} style={{ width: size, height: size }} />
+      <b className={`mt-0.5 max-w-full truncate text-[11.5px] leading-tight ${c.left ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
+      {c.left && <small className="text-[10.5px] leading-tight text-muted-foreground">Ep {c.out ?? "?"}</small>}
+    </button>
+  );
+}
+
+/** Standings for an Outlast (docs/design-round/outlast-page.md): the last boot and whose team it hit, first; then the race, a row a
+ *  person, their team as faces (still in bright and first, gone home greyed with the episode), their total, and the race in its rate:
+ *  how many still in (a point a boot each) and the most they could still reach. */
+export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: GlanceM; drill: DrillState }) {
+  const rev = !!wg.page.facts.reverse;
+  const last = gl.through;
+  const boot = wg.cast.filter((c) => c.left && c.out === last);
+  const hit = (id: string) => gl.field.filter((p) => (wg.table.find((r) => r.playerId === p.playerId)?.team ?? []).includes(id));
+  const whose = (id: string) => {
+    const xs = hit(id);
+    return xs.length ? `off ${andList(xs.map((x) => (x.you ? "your" : `${x.first}'s`)))} team${xs.length > 1 ? "s" : ""}` : "on nobody's team";
+  };
+  const cast = (id: string) => drill.open({ kind: "cast", id, episode: last });
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-outlast-standings>
+      {last > 0 && (
+        <p className="text-[15px] leading-snug" data-outlast-night>
+          <b>{epName(show.words, last, "short")}:</b>{" "}
+          {/* (A double boot off the same teams is one line: "Maggie and Carter went home, both off your team".) */}
+          {boot.length
+            ? [...new Set(boot.map((c) => whose(c.id)))].map((w) => { const xs = boot.filter((c) => whose(c.id) === w); return `${andList(xs.map((c) => firstName(c.name)))} went home, ${xs.length === 2 ? "both " : xs.length > 2 ? "all " : ""}${w}`; }).join(" · ")
+            : "nobody went home"}
+        </p>
+      )}
+      <section className="rounded-[14px] bg-card px-3 py-1">
+        {gl.byPlace.map((p) => {
+          const team = outlastTeam(wg, p.playerId);
+          const inn = team.filter((c) => !c.left).length;
+          return (
+            <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "bg-gradient-to-r from-chyron/15 to-transparent" : ""}`}>
+              <div className="grid grid-cols-[22px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
+                <span className={`type-num text-center text-[19px] ${p.you ? "text-chyron-line" : "text-muted-foreground"}`}>{p.tied ? `T${p.place}` : p.place}</span>
+                <PersonTile id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
+                <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
+                  <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
+                  <small className="block text-[13px] leading-snug text-muted-foreground">
+                    {inn ? `${inn} still in · ${rev ? `${inn} a boot less` : `+${inn} a boot`}` : "none still in"}
+                    {!rev && inn > 0 ? ` · could reach ${num(outlastReach(wg, p.value, inn))}` : ""}
+                  </small>
+                </button>
+                <b className="type-num text-right text-[26px]">{num(p.value)}</b>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-1 gap-y-1.5 pl-[54px]" data-outlast-team>
+                {team.map((c) => (
+                  <OutlastChip key={c.id} c={c} onTap={() => cast(c.id)} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+      <p className="text-[13.5px] leading-snug text-muted-foreground">
+        {rev ? "Each castaway scores more the earlier they go home: a boot lowers what everyone still in is worth." : "Each castaway earns a point for every boot they outlast: the more of yours still in, the faster you climb."} Tap a face for their season.
+      </p>
+    </div>
+  );
+}
+
+/** Scores for an Outlast (an episode): the boot, and whose team it hit; then everyone's night, a row a person: their points for it
+ *  (a point for each of theirs still in after it) and who's still in, the one they lost greyed. */
+export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: DrillState }) {
+  const rows = playsOf(gl, wg, ep).sort((a, b) => b.total - a.total);
+  const boot = wg.cast.filter((c) => c.left && c.out === ep);
+  const teamAt = (pid: string) => outlastTeam(wg, pid).filter((c) => !c.left || (c.out ?? 0) >= ep);
+  const holders = (id: string) => gl.field.filter((p) => (wg.table.find((r) => r.playerId === p.playerId)?.team ?? []).includes(id));
+  const cast = (id: string) => drill.open({ kind: "cast", id, episode: ep });
+  const places: number[] = [];
+  rows.forEach((r, i) => places.push(i > 0 && r.total === rows[i - 1].total ? places[i - 1] : i + 1));
+  return (
+    <>
+      {boot.length ? (
+        boot.map((c) => {
+          const hs = holders(c.id);
+          return (
+            <div key={c.id} data-outlast-boot className="mb-2 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 rounded-[12px] bg-secondary p-2.5">
+              <button type="button" aria-label={c.name} onClick={() => cast(c.id)}>
+                <Face src={c.photo} name={c.name} className="size-14 rounded-[10px] grayscale" />
+              </button>
+              <span className="min-w-0">
+                <b className="block text-[16.5px]">
+                  {firstName(c.name)} went home{c.place ? ` · ${ord(c.place)}` : ""}
+                </b>
+                <small className="text-[14px] text-muted-foreground">
+                  {hs.length ? `Off ${andList(hs.map((h) => (h.you ? "your" : `${h.first}'s`)))} team${hs.length > 1 ? "s" : ""}.` : "On nobody's team."} Everyone still in earned a point.
+                </small>
+              </span>
+            </div>
+          );
+        })
+      ) : (
+        <p className="mb-2 text-[14.5px] text-muted-foreground">Nobody went home in {epName(show.words, ep, "short")}.</p>
+      )}
+      <div className="border-t border-border">
+        {rows.map((r, i) => {
+          const team = teamAt(r.person.playerId);
+          return (
+            <div key={r.person.playerId} data-outlast-night-row className={`grid grid-cols-[22px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-border py-2 ${r.person.you ? "-mx-3.5 bg-gradient-to-r from-chyron/15 to-transparent px-3.5" : ""}`}>
+              <span className="type-num text-center text-[17px] text-muted-foreground">{places[i]}</span>
+              <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={r.person.you} bot={r.person.bot} />
+              <span className="min-w-0">
+                <b className="block truncate text-[15px]">{r.person.you ? "You" : r.person.first}</b>
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {team.map((c) => (
+                    <button key={c.id} type="button" aria-label={c.name} onClick={() => cast(c.id)} className="relative">
+                      <Face src={c.photo} name={c.name} className={`size-8 rounded-[6px] ${c.out === ep ? "opacity-40 grayscale" : ""}`} />
+                    </button>
+                  ))}
+                  {!team.length && <small className="text-[13px] text-muted-foreground">none still in</small>}
+                </span>
+              </span>
+              <b className={`type-num text-right text-[22px] ${r.total > 0 ? "" : "text-muted-foreground"}`}>{r.total ? signed(r.total) : "0"}</b>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[13.5px] text-muted-foreground">A point for each of theirs still in after {epName(show.words, ep, "short")}. Tap a face for their season.</p>
+    </>
+  );
+}
+

@@ -28,7 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
-import { BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -657,6 +657,11 @@ function GoneList({ n, children }: { n: number; children: ReactNode }) {
 /** My team for a game with nothing to set each episode (a draft that counts everyone, Outlast): your team, still in or out. */
 function TeamEntry({ show, wg, drill }: LeagueProps) {
   const cw = wg.castWeeks;
+  // An Outlast: the race in its rate (a point a boot for each still in), beside whoever you're chasing (docs/design-round/outlast-page.md).
+  const outlast = outlastOf(wg);
+  const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
+  const rival = outlast ? (gl.you && gl.you.place > 1 ? gl.byPlace.filter((x) => x.value > gl.you!.value).sort((a, b) => a.value - b.value)[0] : gl.byPlace.find((x) => !x.you)) : null;
+  const rivalIn = rival ? (wg.table.find((r) => r.playerId === rival.playerId)?.team ?? []).filter((id) => !wg.cast.find((c) => c.id === id)?.left).length : 0;
   const team = (wg.you?.team ?? []).map((id) => wg.cast.find((c) => c.id === id)).filter((c) => !!c);
   const inn = team.filter((c) => !c.left);
   const gone = team.filter((c) => c.left);
@@ -670,15 +675,25 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
           {c.name}
         </button>
-        <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : `${plural(c.points ?? 0, "pt")} this season`}</small>
+        <small className="text-[12.5px] text-muted-foreground">
+          {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "pt")}` : ""}` : outlast ? `${plural(c.points ?? 0, "pt")} · still in` : `${plural(c.points ?? 0, "pt")} this season`}
+        </small>
       </span>
-      {c.left ? <span /> : <Spark points={series(c.id).slice(-5)} />}
+      {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
+      {c.left || outlast ? <span /> : <Spark points={series(c.id).slice(-5)} />}
     </div>
   );
   return (
     <Panel data="team">
       <MineHead title="Your team" lock={`${inn.length} of ${team.length} still in`} />
-      <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
+      {outlast ? (
+        <p data-outlast-rate className="mb-1 mt-1 text-[14px] leading-snug text-muted-foreground">
+          <b className="text-[15px] text-foreground">{inn.length ? `${inn.length} still in: ${wg.page.facts.reverse ? `${inn.length} a boot less` : `+${inn.length} a boot`}` : "None of yours still in"}</b>
+          {rival ? ` · ${rival.first}: ${rivalIn} still in` : ""}
+        </p>
+      ) : (
+        <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
+      )}
       {inn.map(row)}
       {gone.length > 0 && <GoneList n={gone.length}>{gone.map(row)}</GoneList>}
     </Panel>
@@ -733,7 +748,7 @@ function RecapLine({ show, gl, news, second, onTab }: LeagueProps & { gl: Glance
         ? `your pick ${L.words.toLowerCase()}`
         : gl.design.last === "lives"
           ? L.words
-          : `${L.words}${L.unit ? ` ${L.unit}` : ""}`;
+          : `${L.words}${L.unit ? ` ${L.unit === "pts" && /^[+−-]?1$/.test(L.words) ? "pt" : L.unit}` : ""}`;
   const where = gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
   const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? "answers" : second === "matchup" ? "matchups" : "scores";
   return (
@@ -805,7 +820,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[14px] bg-card p-3.5">
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
-        {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : <BoxBody {...p} ep={ep} />}
+        {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
   );
@@ -1284,7 +1299,9 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
           </button>
         </div>
       )}
-      {gl.design.measure !== "hearts" && (
+      {/* An Outlast (docs/design-round/outlast-page.md): the race, everyone's castaways in or out, in place of the points ladder. */}
+      {outlastOf(wg) && <OutlastStandings show={show} wg={wg} gl={gl} drill={drill} />}
+      {gl.design.measure !== "hearts" && !outlastOf(wg) && (
         <p className="text-[15px]" data-standing-goal>
           {gl.standing}
           {gl.goal && (
@@ -1295,7 +1312,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
           )}
         </p>
       )}
-      <Ladder {...p} gl={gl} />
+      {!outlastOf(wg) && <Ladder {...p} gl={gl} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}

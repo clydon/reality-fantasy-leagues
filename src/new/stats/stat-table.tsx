@@ -175,10 +175,15 @@ export function StatTable({
         const xs = cw!.episodes.map((e, k) => (e >= a && e <= b ? i[k] : undefined)).filter((x): x is number => x != null);
         return { t: xs.reduce((s, x) => s + x, 0), n: xs.length, last: (() => { const k = cw!.episodes.indexOf(b); return k >= 0 ? (i[k] ?? null) : null; })() };
       };
+      // An Outlast scores how long each lasts: its points are 1 + every boot outlasted, so everyone still in ties. Its one column
+      // goes after the show's own numbers (who wins challenges, who gets votes), which are what tell who'll last.
+      const place = game!.page.facts.scoreBy === "place";
       out.push({
         key: "points",
         label: "Points",
-        cols: [
+        cols: place
+          ? [{ id: "pts", short: "Pts", label: "Points in this game: 1 + every boot outlasted", digits: 0, better: "higher", get: (r) => (r.id ? pts(r).t : null) }]
+          : [
           { id: "ppe", short: "Pts/ep", label: "Points an episode in this game", digits: 1, better: "higher", get: (r) => { const p = pts(r); return p.n ? p.t / p.n : null; } },
           { id: "pts", short: "Pts", label: "Points in this game", digits: 1, better: "higher", get: (r) => (r.id ? pts(r).t : null) },
           { id: "last", short: `Ep ${b}`, label: `Points in Ep ${b}`, digits: 1, better: "higher", get: (r) => (r.id ? pts(r).last : null) },
@@ -186,7 +191,8 @@ export function StatTable({
       });
     }
     const placed = chipsFor(d.table.chips, lead);
-    for (const ch of placed.chips) out.push({ key: ch.key, label: ch.label, cols: ch.cols.map((c: TableCol) => ({ id: c.id, short: c.short, label: c.label, digits: c.digits, better: c.better, per: c.per, get: (r: Row) => exactOf(c, r.r) })) });
+    let at = scores && game!.page.facts.scoreBy === "place" ? 0 : out.length;
+    for (const ch of placed.chips) out.splice(at++, 0, { key: ch.key, label: ch.label, cols: ch.cols.map((c: TableCol) => ({ id: c.id, short: c.short, label: c.label, digits: c.digits, better: c.better, per: c.per, get: (r: Row) => exactOf(c, r.r) })) });
     return out;
   }, [d, game, lead, a, b]);
 
