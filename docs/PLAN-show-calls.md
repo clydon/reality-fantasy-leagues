@@ -104,6 +104,46 @@ the recap and reveal's "Calls tonight"; the push when a call is made and the qui
 the episode page's calls after it's seen. Not a league, so Tonight's night rows (night-rows.ts) and the Games tab's game lists don't
 list calls, by design: a call lives on the episode.
 
-## Noticed, not done
+**Step 6, so far (2026-12-02).** The couch's push once a call's Undo has passed (`liveCall`, now "Calls on what you're watching";
+to people following the show who aren't in the episode's watch along, no further behind than the episode before); research's
+correction as one bell-only notice (push-core's new `push: false`), told once from the bot research clock (`tellCallCorrections`);
+Calls on the episode in Tonight's You last watched chapter and on a seen episode's page (the tally, how each went, the couch's say,
+carry-over the morning after); optional computer players (0 to 5, a seeded pick each, in the tally); an over/under on a vote (its
+line a half, set in the setup; the couch says, research is asked for the count against whoever left). check-show-calls.js covers
+each over the real routes; walkthrough.js `calls-after`.
+**Not built, on purpose for now:**
+- **The castaway pool** (each picks castaways, a point each time one does a moment from the next segment on): it isn't a call but a
+  small league (several picks a person, points not right-or-wrong, its own tally). Its own step when wanted; until then, a season's
+  one-episode games cover it (Start a game, from the sheet's Every kind of game).
+- **A call's line in the couch chat:** the design put the card in the room too, but a show's Chat tab holds a season's talk across
+  episodes, where a call's card would reach someone behind; the live view's feed is the room's copy at each person's moment, and the
+  push opens it. If the couch wants calls in the Chat tab, it needs the chat's own spoiler line first.
+
+## Step 7: the episode thread's word (the user's idea, 2026-12-02; not started)
+
+"Many shows have live discussion threads. We could read the comments in order and use an LLM to determine with confidence what
+happens and at what time (people in the thread are most likely commenting while watching live), then determine answers to mid-show
+games, and even early results at the show's end time."
+
+**What's already there:** a show's live episode thread is found (`reddit.ts findEpisodeThread`) and every read of it is kept in time
+order for 3 days (`reddit_comments`: time, score, the text to 600 characters, no usernames; migration 0461). Comment times are close to
+the broadcast for live watchers, which is the point of the idea.
+
+**The shape:**
+1. **Measure first** (nothing reaches a player until this passes): a replay check over kept threads of aired episodes whose research
+   results are accepted. The bot reads the comments in 3-minute windows with the season's moments and the episode's calls as the menu,
+   and answers each happening (`{ moment, who, at, sure, comments: [ids] }`). Scored against research: precision per moment kind, how
+   far its times are from the comments' bursts, what it misses. Guarded against the thread's own noise: predictions ("Dina's winning
+   this"), jokes, West Coast and late viewers, edits. A happening counts only when several comments in one window agree after it.
+2. **Suggest, then settle:** a sure reading reaches a call as a suggestion on its card and in Score it's Calls waiting ("The thread
+   says Dina won Reward · Agree"), one tap to score it, at the reading's time on each person's own clock (the spoiler rules as
+   community results). Settling a call by itself only once step 1's numbers say it's as right as a person's tap.
+3. **Early results:** at the episode's end, the thread's timeline goes to research's run as extra context (what happened, in order,
+   with times), not as a source of its own: research still decides, sooner and with more to go on.
+4. **Which AI:** the ask-AI bot (ChatGPT in a browser, the local bot or the VM), never the site's paid keys (paid services stay
+   contained). Live it asks every few minutes only for an episode with open calls, between research's own runs.
+
+**To settle before building (the user's):** Reddit's Data API terms on feeding comments to an LLM for an app feature (we keep text for
+3 days already; a model reading it is a new use: read the terms before step 1); and the three questions in the reply of 2026-12-02.
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
   explicit link (step 3) and research's anchored question (step 4) are the defences, and "Which is right?" the couch's.

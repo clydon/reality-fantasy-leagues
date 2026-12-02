@@ -99,6 +99,10 @@ feed, the room and the call page, Tonight's "N calls from the couch's night" for
 the journey's paths as walkthrough.js scenarios on the app (Back after Start included: it should leave the live view for Tonight).
 docs/UI-REVIEW-MAP.md's screens. [L · UI · shows]
 
+**331. The episode thread's word** (the user's idea, 2026-12-02): read a show's live Reddit episode thread with the ask-AI bot to
+tell what happened and when, to suggest (then settle) calls and give research an episode's timeline at its end. docs/PLAN-show-calls.md
+step 7: measure on kept threads first; Reddit's terms first. Waits on the user's three answers. [M · engine · shows]
+
 **330. Today's before-the-episode pieces** (Call it, couch polls, the Prediction sheet): whether Make a game replaces them is the
 journey's open question 3; until then they stay. [S · decision]
 
