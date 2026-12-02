@@ -29,6 +29,7 @@ import { useOpenMorning } from "./reveal";
 import { StatOfTheWeek, StatsCard } from "./stats";
 import { EpisodeGifStrip, showLabel } from "./react";
 import { CallResultRow, CallRow } from "./calls";
+import { CallsAfter } from "./show-calls";
 import { SheetResultRow, SheetRow } from "./questions";
 import { PollRow } from "./polls";
 import { bingoEpisode as toBingo, BingoRow, openBingo, type BingoTarget } from "./bingo";
@@ -85,6 +86,7 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
           <LastTime seasonId={seasonId} show={show} open={drill.open} />
           <YourNight show={show} open={drill.open} inChapter />
           <CouchGames show={show} open={drill.open} />
+          {show.header.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />}
         </PastChapter>
       ) : (
         playing && <FillItIn seasonId={seasonId} show={show} />

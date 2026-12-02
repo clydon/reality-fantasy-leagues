@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
 import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, type ScoreIt } from "../data";
 import { toast } from "../ui/toast";
+import { CallTally } from "../sports/call-card";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
@@ -534,5 +535,50 @@ export function CallsBeforeSheet({ open, onClose, seasonId, couchId, n, title, b
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/**
+ * The calls on the episode you last watched (Tonight's You last watched chapter): the night's tally and each call as it went, the
+ * couch's say on its own question still to give, and, the morning after, research's corrections and Carry it to the next episode
+ * where research says it wasn't shown. Nothing when the episode had no calls. Watchers too: a call is anyone's on the couch.
+ */
+export function CallsAfter({ seasonId, couchId, n, title }: { seasonId: string; couchId: string | null; n: number; title: string }) {
+  const calls = useCallsBefore(seasonId, couchId, n);
+  const [busy, setBusy] = useState(false);
+  const list = calls.read?.calls ?? [];
+  if (!list.length) return null;
+  const write = async (f: () => Promise<unknown>, after?: string) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await f();
+      await calls.load();
+      if (after) toast(after);
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const nothing = () => {};
+  const acts: CardActs = {
+    answer: nothing,
+    score: nothing,
+    end: nothing,
+    say: (v, a) => void write(() => showCallsApi.act(seasonId, couchId, n, v.id, { said: a, at: v.closesAtMs })),
+    carry: (v) => void write(() => showCallsApi.act(seasonId, couchId, n, v.id, { carry: true }), "Carried to the next episode · the couch is told"),
+    letGo: (v) => void write(() => showCallsApi.act(seasonId, couchId, n, v.id, { letGo: true })),
+  };
+  return (
+    <section data-calls-after={n} className="mx-4 mt-[26px]">
+      <p className="type-caption pb-1.5 text-[13px] tracking-[0.06em] text-muted-foreground">Calls on {title}</p>
+      {list.some((v) => v.decision?.answer) && <CallTally rows={calls.read!.tally} />}
+      <div className="flex flex-col gap-2">
+        {list.map((v) => (
+          <ShowCallCard key={v.id} v={v} sc={calls.sc} at={null} acts={acts} busy={busy} />
+        ))}
+      </div>
+    </section>
   );
 }

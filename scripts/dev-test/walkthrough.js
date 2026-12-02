@@ -412,6 +412,19 @@ async function showWorld(pool, fx) {
       { you: "Tap it", expect: "The live view with Make a game, Every kind of game at its foot", do: async (p) => { await p.locator('[data-start-row="make"]').click({ timeout: 8000 }); await p.waitForTimeout(2500); if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click(); }, wait: 5000, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-every]").count()) === 1 },
       { you: "Tap Every kind of game", expect: "Start a game (the gallery)", do: (p) => p.locator("[data-call-every]").click({ timeout: 6000 }), wait: 2500, check: (a) => a.dialogs.some((d) => /choose a game|start a game/i.test(d)) },
     ]);
+    {
+      // calls-after: alex has seen Episode 6 (marked for the scenario, put back after); Tonight's chapter lists its calls.
+      const { rows: f } = await pool.query("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [alexId, sid]);
+      await pool.query("UPDATE show_follows SET seen_through = 6 WHERE user_id = $1 AND season_id = $2", [alexId, sid]);
+      try {
+        await scenario("calls-after", "The next day: how the night's calls went", "Conor opens Tonight after watching Episode 6.", b, [
+          { you: "Open Tonight", expect: "You last watched Ep 6, and under it Calls on Ep 6: the tally, each call as it went", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => (await p.locator("[data-calls-after]").count()) === 1 },
+          { you: "Scroll to it", expect: "The decided call in the compact row, You called it or You had", do: (p) => p.locator("[data-calls-after]").scrollIntoViewIfNeeded(), wait: 900, check: async (a, bf, p) => /Calls on Ep 6/.test(await p.locator("[data-calls-after]").textContent()) },
+        ]);
+      } finally {
+        await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [alexId, sid, f[0]?.seen_through ?? null]);
+      }
+    }
   } finally {
     await b.close().catch(() => {});
     if (!args.includes("--keep")) {
