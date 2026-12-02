@@ -66,9 +66,9 @@ const plain = (text) => text.replace(/ episode \d+/i, "");
  *
  * `moves` are their open items (each with leagueId, leagueName, text, href, kind, episode, and ownPace when it locks only as they
  * watch); `season` { id, label, ep? } (ep: the season's short word, shortEp; "Ep" when not given); `next` { number, airAt } the episode they're for, or null; `byName` whoever sent it, or null for
- * the hourly job's own.
+ * the hourly job's own; `verb` what they did, "sent a reminder" unless said (a friend's Nudge: "nudged you", BACKLOG 321).
  */
-function remindMessage(moves, season, next, byName, now = new Date()) {
+function remindMessage(moves, season, next, byName, now = new Date(), verb = "sent a reminder") {
   if (!moves.length) return null;
   const leagues = new Set(moves.map((m) => m.leagueId));
   const airAt = next && next.airAt ? new Date(next.airAt) : null;
@@ -91,7 +91,7 @@ function remindMessage(moves, season, next, byName, now = new Date()) {
   const tab = TAB[first.kind];
   return {
     title,
-    body: [season.label, byName ? `${byName} sent a reminder` : null, ...lines, paced && (ahead || aired) ? "It locks when you watch" : null].filter(Boolean).join(" · "),
+    body: [season.label, byName ? `${byName} ${verb}` : null, ...lines, paced && (ahead || aired) ? "It locks when you watch" : null].filter(Boolean).join(" · "),
     url: `${(first.href || "/").split("#")[0] || "/"}?league=${encodeURIComponent(first.leagueId)}`,
     next: tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag: `reminder-${season.id}`,

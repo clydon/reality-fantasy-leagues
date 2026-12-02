@@ -17,9 +17,16 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master, sports-polish, deployed 2026-11-29)
+## Live (production = origin/master at 792320dd, pushed 2026-11-30)
 
 Newest first. The plan or archive section named holds the detail.
+- **Make a game steps 1-5, Watch along late or after, a sports game's place, picking by the numbers** (2026-11-30, pushed in
+  steps through 792320dd; migrations 0464 `sports_plays`, 0465 watch-along places and 0466 `sports_call`). [PLAN-make-a-game.md](PLAN-make-a-game.md)
+  steps 1-5 (part of a game in the engine, what a part game counts, kinds of play, the sheet, calls in the chat) and BACKLOG 308 (a
+  call outside the chat); BACKLOG 306, slices 1 and 2 ([the journey](design-round/watch-along-late-journey.md)); a sports game's
+  place (54ec3f11) and its name in lists (305); [PLAN-player-stats.md](PLAN-player-stats.md)'s build (the Players tab with any span,
+  the one stats table, Pick · Stats); Start a game's redesign, designed (1d93ef82, BACKLOG 316); the live view's top strip with your
+  calls (4f4c6933) and a closed call's answers as a line of words (792320dd).
 - **Sports polish, NFL first, and walkthrough rounds 1-3** (2026-11-29, branch sports-polish, pushed on the user's word; no
   migration). [PLAN-sports-polish.md](PLAN-sports-polish.md) steps 0-6: the game card's row is the call (no split row), This week
   in the order you'd ask (your team's game first, More to play after), a game's sheet leads with its card, the phone's back steps
@@ -250,10 +257,35 @@ Newest first. The plan or archive section named holds the detail.
 
 ## Next
 
-0. **Picking by the numbers (being built, branch `player-stats`, not pushed):** [PLAN-player-stats.md](PLAN-player-stats.md).
+0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";
-   story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next on
-   the same branch: BACKLOG 312 (only a show's mid-season draft's numbers). Then the user's look at the story, a merge and a push (ask). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done.
+   story https://claude.ai/artifact/WwoRwwNHZsdfQZmT3vYyJc). The user's three calls are in decisions.md (2026-11-30). Next, on
+   a fresh branch from master: BACKLOG 312 (only a show's mid-season draft's numbers). Lineup · Stats, a moment question's track record, Phase 5's matrix and the walks on numbers are done and live.
+0b. **The show games redesign (approved for building 2026-12-01; branch `show-games-design`, docs and dev scripts, not pushed):** start at [show-games-build.md](design-round/show-games-build.md) (what was chosen, where to build, the mock's chosen frames, nothing today's page has lost, the slices). Two lanes: A builds it in a worktree made from `show-games-design`; B designs what isn't covered yet in the main checkout ([game-page-coverage.md](design-round/game-page-coverage.md), "For Lane B"). BACKLOG 318-322.
+   The designs: [game-page-league.md](design-round/game-page-league.md) (the game page as a fantasy league page, yours first),
+   [stats-table.md](design-round/stats-table.md) (the stats table: nameplates, a span, chosen 2026-12-01),
+   [game-compare.md](design-round/game-compare.md), [game-glance.md](design-round/game-glance.md), and the audit of what's left to
+   design, [game-page-coverage.md](design-round/game-page-coverage.md). Mock `.impeccable/mocks/glance`; world
+   `scripts/dev-test/glance-world.js`. The user (2026-12-01): the live season's timing isn't a deadline; never ruin the leagues' data.
+   **Lane A, slice 1 built** (2026-12-01, branch `show-games-build` in `../rfl-show-games`, not pushed or merged): the league page for
+   every designed kind, the stats table in every show home, the lineup sheet, two small reads; story
+   https://claude.ai/artifact/4GJKumR5jUzJaYmSmstqkC. **Slice 2 built** after it (with the season grid's tile repaint the user asked
+   for): Tonight's board, the Games tab's cards, every move as a sheet from the strip, story
+   https://claude.ai/artifact/Au8tHg9dxm3yDcBUuXNaBj. **Slice 3 built** (with slice 2's two picks: a move's own sheet, "Your season
+   games"): watchers on Tonight, the Games tab and the page, and a friend's Nudge, story https://claude.ai/artifact/CZx8o8VmS29cgRS9YsS9pd;
+   then Lane B merged in, round 3's pass on slices 1-3, and **slice 4 built** (the draft, waivers, the finale, Final), story
+   https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf; **slice 5 built** (stages, bots, one-episode games, the dials), story
+   https://claude.ai/artifact/JTK4bm9x3oMBAa4Uaudonh; **slice 6 built** (pair slots, bounties, a secret role, a parlay, three
+   legs, the twist later), story https://claude.ai/artifact/SrYAYPvMLyJK9UDGDWZ7k4. All six built; every app walk runs with
+   `walks/run-show-games.js`. Pushed to master 2026-12-01 after the pre-push checks (show-games-build.md, "Slice 6, built"); then what slices 5-6 left, pushed 2026-12-02 (37d1a04c); then Outlast redesigned as a race (docs/design-round/outlast-page.md, story https://claude.ai/artifact/GRypL9es5P6RJskCC92oJA), pushed 2026-12-02 (553de7a1). Next: the user's question, a full pass of every game type's tabs and Tonight's expanded row (proposed, waiting on scope).
+   **Lane B round 1 (the draft, waivers, the finale, Final): chosen 2026-12-01** as the build's slice 4,
+   [game-page-lifecycle.md](design-round/game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt; Lane A needs
+   the mock copied again. Co-op with someone behind: decided, BACKLOG 325. **Lane B round 2 (stages, bots, one-episode games, the
+   dials): chosen 2026-12-01** as slice 5 (computer players with robot faces), [game-page-dials.md](design-round/game-page-dials.md),
+   story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h. Lane A needs the mock copied again (the whole folder). **Lane B round 3 (pair
+   slots, bounties, a secret role, a parlay, three legs, round 2's later moments): chosen 2026-12-01** as slice 6 (everyone told
+   plainly whether they hold the secret role; the check's fixes to chosen frames taken), [game-page-dials.md](design-round/game-page-dials.md)
+   sections 6 and 7, story https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm. Lane A needs the mock copied again (the whole folder).
 1. **Before Ep 10 (Wed 2026-11-25):** nothing left (247 checked: production's VM bot answers with ChatGPT). Nothing merges on
    the Wednesday.
 2. **Thu 2026-11-26, after Ep 10:** BACKLOG 110 (watch the night). **Before the finale (Wed 2026-12-16):** walk Survivor 51's

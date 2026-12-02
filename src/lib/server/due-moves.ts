@@ -17,13 +17,14 @@ export type LeagueJob = CommissionerItem & { leagueId: string; leagueName: strin
  * polled every 30s) and the new design's home (/api/me/home), so both list exactly the same moves. Leagues
  * in My Leagues order (alphabetical); items within a league keep actionItems' urgency order.
  */
-export async function dueMoves(userId: string): Promise<{ items: LeagueMove[]; commish: LeagueJob[] }> {
-  // When results show, per league: its season's own choice (settings Round 2, A7), else the account's.
+export async function dueMoves(userId: string, opts: { leagueId?: string } = {}): Promise<{ items: LeagueMove[]; commish: LeagueJob[] }> {
+  // When results show, per league: its season's own choice (settings Round 2, A7), else the account's. `leagueId`: that one game's
+  // only (a friend's Nudge asks whether someone's move there is in: move-nudge.ts).
   const { rows: memberships } = await pool.query(
     `SELECT l.id, l.name, m.player_id, m.role, m.results_seen_through, ${MEMBER_IMMEDIATE_SQL} AS immediate FROM league_memberships m
-     JOIN leagues l ON l.id = m.league_id LEFT JOIN user_settings us ON us.user_id = m.user_id WHERE m.user_id=$1
+     JOIN leagues l ON l.id = m.league_id LEFT JOIN user_settings us ON us.user_id = m.user_id WHERE m.user_id=$1${opts.leagueId ? " AND l.id = $2" : ""}
      ORDER BY l.name`,
-    [userId]
+    opts.leagueId ? [userId, opts.leagueId] : [userId]
   );
   // Polled every 30s: states through league-states.ts, fetched again only when one has changed.
   const states = await leagueStates(memberships.map((r) => r.id));

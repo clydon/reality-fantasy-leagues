@@ -15,6 +15,7 @@ import { Face } from "./parts";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
+import { openMovesList } from "./moves-list";
 import { catchingUpIn, hasPacePlate, movedIn } from "./pace-plate";
 import { showLabel } from "./react";
 import { pickWords } from "./pick-words";
@@ -43,6 +44,8 @@ export interface StripState {
   open?: { tab: MovesTab; leagueId: string };
   /** Or a page: the draft room of a draft that hasn't started. */
   href?: string;
+  /** Your own-pace catch-up, all set: a tap opens Your moves at that episode (the moves list is the next episode's). */
+  paced?: boolean;
   /** Episode night (strip-night.ts): while your moves for an episode on now or aired stay open, you've locked in, or one locked at
    *  airtime is on: who you've got, game by game. */
   night?: { groups: NightGroup[]; episode: number; onAir: boolean; /** The episode by name ("Chiefs at Bills, Week 12"): epName. */ name?: string };
@@ -182,7 +185,7 @@ export function stripState(show: ShowData): StripState | null {
   // Every own-pace move in for the episode you're on: all set until you reveal it.
   if (behind.length) {
     const w = Math.min(...behind.map((g) => g.catchUp!.week));
-    if (behind.some((g) => g.pick || g.lineup)) return { tone: "set", tag: epName(show.words, w, "tag"), title: `All set for ${epName(show.words, w, "short")}`, line: "Change it until you reveal" };
+    if (behind.some((g) => g.pick || g.lineup)) return { tone: "set", tag: epName(show.words, w, "tag"), title: `All set for ${epName(show.words, w, "short")}`, line: "Change it until you reveal", paced: true };
   }
   const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId));
   if (!up || !others.length || others.every((g) => g.over)) return null;
@@ -226,6 +229,10 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
     const open = show.moves.filter(isRequired);
     const lead = open[0];
     const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
+    // Every move as a sheet (game-glance.md, "The edits"; show-games-build.md, slice 2): the strip opens one sheet, everything due
+    // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
+    // own episode's move), a draft and a page of its own keep their direct way in.
+    if (show.header?.show.kind !== "sport" && !s.night && !s.open && !s.href && !s.paced && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
     if (s.open) return openMoves(s.open.tab, s.open.leagueId);
     if (s.href) return nav.push(s.href);
     if (s.tone === "due" && href) return nav.push(href);

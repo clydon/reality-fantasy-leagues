@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 312.**
+  item takes the next free number: **the next is 325.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -431,6 +431,19 @@ everyone starts with the points of those already out. Done when each DN entry is
   engine session (Noticed, not fixed: branch tonight-night).
 
 ### Engine and rules
+
+**325. Co-op counts a behind player's answer once they catch up** (the user, 2026-12-01, Lane B round 1's call 3). Today a co-op
+night (A11 part 3, `AnswerLogic.walk`: "whoever's answers count: everyone in it from their start and caught up") counts only the
+answers of people caught up when the episode settles, so Sam (two behind) had Ep 7 right and the couch still lost the life.
+- **The rule:** an answer made before its lock counts once its player has watched that episode, so a lost life can come back; the
+  couch's result settles only once everyone in it is past the episode (or out), and "lost by all" can undo itself until then.
+- **Display:** show the life as pending while someone with an answer hasn't watched: "Ep 7 cost a life · Sam hasn't watched yet, and
+  Sam's answer could still save it", on the couch's tab and Tonight's row. It needs a small design pass; nothing is drawn yet.
+- **Settled:** spoilers hold, since the answer is Sam's own, made before the lock, and the couch sees it only once Sam reveals.
+- **Checks:** the walk on own-pace co-op worlds (`glance-world.js`'s together game with `--behind`); a campaign case where a behind
+  answer saves the last life.
+
+[M · engine + a small design]
 
 **48. A team game with a cut ends at Episode 1 when nobody's on a team yet.** `Seq.lastLeft` counts "none left" as "one left",
 so a teams game with a cut, started at own pace on an aired season, ends at once. Skip nights no team plays. The assumed rule is
@@ -897,6 +910,13 @@ designs' approval]
 
 ### Research and the desk
 
+**324. The Traitors' mission powers as something held** (the user, 2026-12-01, naming the Dagger). Holdings
+(src/lib/game/holdings.ts, PLAN-cast-properties.md chunk 6b) follow a rulebook's advantage twists, and The Traitors' declares only
+Shields (traitors.blocks.js); the Dagger and the Seer are a moment ("Won a mission power"), so the castaway sheet never says
+"Has the Dagger". Add each power as an advantage twist in the rulebook (what it does, how long it lasts, `momentsOff` where a moment
+already counts it), so research asks about it each episode and the ledger tracks it; check The Traitors' library rulebook and any
+season already researched. The universal rule holds: the rulebook declares it, no code for one show. [S · research]
+
 **92. Backstage says "All clear" above "Results · Episode 8 · 5 waiting".** Needs you lists waiting results only for episodes
 not yet final, but the Results row counts them on a final one too (backstage.ts L384-412, show-pages.tsx `resultsLine`). Look at
 what those rows are on a backup. List them as a job if they still need someone, or stop counting leftovers that can't change a
@@ -1167,8 +1187,9 @@ Kept here so their numbers still lead somewhere.
   Noticed: check-questions-who.js is stale on master too (its browser door, the Games tab's sheet row, moved with the launcher;
   five after-the-lock steps fail), for 307's session.
 - **313.** Closed 2026-11-30: the Players tab counts a stretch too (Last week, Last 4 weeks; Last 7, 15, 30 days) and filters by team,
-  the user's ask the same evening (it replaced "season only"; decisions.md). Not done: a stretch on a pick's Stats side (the season
-  stays there), and a daily sport's stretch seen in a browser (the check runs the football; the days' window is unit-tested).
+  the user's ask the same evening (it replaced "season only"; decisions.md). A pick's Stats side has the same span control since
+  (the user's ask; Pick keeps the season, the number the game's line is said in). Not done: a daily sport's stretch seen in a
+  browser (the check runs the football; the days' window is unit-tested).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
 - **316.** Start a game in Make a game's style (2026-11-30, a human walkthrough design session; the journey
   [start-a-game-journey.md](design-round/start-a-game-journey.md), the mock `.impeccable/mocks/start-a-game`, local only): designed,
@@ -1176,6 +1197,47 @@ Kept here so their numbers still lead somewhere.
   a season game opened from the one-episode door comes set to one episode; a game's own numbers (team size, who plays) sit a screen
   deep; a pool is under the fold; two doors by length on the Games tab. Then the build (one component set with Make a game, shows
   and sports).
+- **317.** Closed 2026-11-30: the live view's top strip has your calls (the user: "I did three calls but I don't see how to view
+  them all... the top section is swipable of calls I made (or need to make)"). Each call you're in, and one just made you can still
+  get in on, is its chat card in the strip (still in the chat too): open calls first, newest first (one waiting on you outlined in
+  the chyron's line), your games, then the closed and settled; a new call comes to the front, a closing one keeps you on your card;
+  dots under it. A call's side answers, three across, are their marks alone (names had cut to "Ca…"). Closed (locked or settled),
+  a call's answers are a line of words (the user: "once locked I think we can get it a bit smaller"): every one still there, yours
+  filled, what happened ticked; a locked drive call's four on one line at 390. live-view.tsx YourGames, call-card.tsx;
+  `scripts/dev-test/check-strip-calls.js` (14). Noticed: a call you're not in reads as open until a tap tries it
+  (its question isn't yours to read until you're in), then says it's closed and moves behind your games.
+- **318.** The show games, redesigned (2026-12-01): **designed and chosen; build from
+  [show-games-build.md](design-round/show-games-build.md)** (every decision, the current and superseded pages, the mock's chosen
+  frames, the slices). The game page is a fantasy league page, yours first ([game-page-league.md](design-round/game-page-league.md)):
+  everyone's plays and you and them ([game-compare.md](design-round/game-compare.md)), and Tonight's board and the Games cards
+  ([game-glance.md](design-round/game-glance.md)). It closes round 1's walk findings ([show-games-journey.md](design-round/show-games-journey.md)):
+  - point values nowhere a player can reach;
+  - the glance's "3rd of 3";
+  - two names per game;
+  - the waiver schedule three taps down;
+  - How the show works at the bottom;
+  - the grid in seat order;
+  - a friend never beside you.
+  Small adds: the game's points table in the games read, one name per game, everyone's locked answers, the waiver windows as
+  a list. The season's lifecycle (the draft, waivers, the finale, Final) is designed and chosen as slice 4
+  ([game-page-lifecycle.md](design-round/game-page-lifecycle.md)); still to design (Lane B's round 2): stages, bots, one-episode show
+  games and the dials ([game-page-coverage.md](design-round/game-page-coverage.md)).
+- **319.** A couch member who plays none of the couch's games can't open them from the Games tab (Join or Ask rows that don't open),
+  though Tonight tells them who leads and `/games?others=1` already sends each game's table. Closed by 318's design: watchers see
+  everything players see, nothing past their mark, and join from where they are (own pace); built with 318. Built in Lane A's slice 3
+  (`show-games-build`, "Slice 3, built"): the watcher's read, cards, board and page, Join first.
+- **320.** A game on another of your couches is refused by its own link: the game page says "This game isn't one of yours here" while
+  another couch is picked (found walking the Challenge replays, whose games sit on three couches). A reminder or push that links to it
+  lands there. Fix: open it on its couch (switch, said once). A fix that leaves the page as it is (ready; a short session).
+  Built in Lane A's slice 1 (`show-games-build`, `GamePageScreen`), not yet walked: no world puts one person on two couches.
+- **321.** Nobody's told when a friend keeps missing: one player of the couch's survival pool has made no pick since Episode 4. Her own
+  page shows it; the couch's doesn't. Decided (the user, 2026-12-01): a one-tap Nudge on their row when they have something due,
+  sending the app's own reminder with your name, at most once an episode, seen only by them; built with 318. Built in Lane A's slice 3
+  (`move-nudge.ts`, the Standings' chip); when it shows is asked in its story.
+- **322.** The night's awards in the couch's chat (318's round 3, [game-compare.md](design-round/game-compare.md); the user, 2026-12-01:
+  backlog): once an episode's results are final, a card a game posts to the couch's chat with the awards its page shows (the night's
+  best, the call only one made, a miss; a pool's ended streaks; who called it), as Sleeper's weekly awards and Yahoo's recap do.
+  Hidden from anyone behind until they reveal that episode. Needs its own design (where in the chat, how often, its push words).
 - **315.** Leaders for the sports not mapped yet: the NHL (its by-athlete categories), college football and basketball (hundreds of
   teams: page sizes), soccer; a field's or a card's places come from its results (plan's "a sport as a rulebook").
 
@@ -1184,6 +1246,11 @@ Kept here so their numbers still lead somewhere.
 ## Ideas (not planned)
 
 Kept so they aren't lost. Each waits for a reason to pick it up.
+- **323.** Buying advantages, paused by the user (2026-12-01) right after saying yes. Points would buy an advantage for an episode,
+  like FPL's chips in the show's words: a double, a bench boost, a shield or idol, an extra life, a free swap. You'd buy and play
+  before the lock, revealed at it, from a purse (recommended: separate from the score). It's a new engine capability: a dial
+  (`extras.advantages`), a buy-and-play move, each effect on existing mechanics, its grammar places and an explorer adapter. The
+  proposed shape: [game-page-coverage.md](design-round/game-page-coverage.md), "Buying advantages".
 - **5.** Email reminders for players without push (Resend, once per episode). First count how many have no push.
 - **6.** Survivor's default points for "learned of an idol/advantage" (0 today). After the finale, compare the bot's answers with
   the recaps.

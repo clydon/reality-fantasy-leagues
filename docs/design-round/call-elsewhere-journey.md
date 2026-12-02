@@ -80,6 +80,7 @@ settled with everyone's picks), its game and time above ("Cardinals at 49ers · 
 Held for you: the question and "Open the watch along"; nothing of how it went.
 
 **Lists** (the hub's count and All games, the league's Games tab, the season's Tonight, Games tab and strip): calls are left out.
+The live view's own top strip, the cards of what you're in on this game, has them since (the user, 2026-11-30; BACKLOG 317).
 The live view's own games list already leaves them out (step 5).
 
 **The push:** none for a call. "Made · in the chat in 10 s · Undo".

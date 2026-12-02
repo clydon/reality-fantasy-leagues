@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { GameBoard } from "./board";
+import { useOnce } from "./night-once";
+import { EpisodeGames } from "./game-week";
+import { LookProvider, usePeopleLook } from "./people-look";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -17,7 +21,6 @@ import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { askOf, LaunchRow, People, startWords } from "./whats-on";
 import { openBingo } from "./bingo";
 import { NightBadge, type Door } from "./game-sheets";
-import { EpisodeGames } from "./game-week";
 import { signed } from "./lineup-sheet";
 import { castName, faceIn, first } from "./moves";
 import { Block, Face } from "./parts";
@@ -150,21 +153,6 @@ function changeOf(g: GameView, s: Square | null, top: number | null = null): { t
   return { text: signed(s.points), unit: Math.abs(s.points) === 1 ? "pt" : "pts", tone: top !== null && top > 0 && s.points === top ? "good" : "plain" };
 }
 
-/** The night's change as a game's design says it (night-rows.ts NightChange); `changeOf` is the plain reading. */
-function changeFor(kind: NightChange, g: GameView, s: Square | null, n: number): ReturnType<typeof changeOf> {
-  const plain = changeOf(g, s, topOf(g, n, waitingOn(g, n)));
-  if (kind === "lives" && g.plays.lives) {
-    const before = g.plays.lives.after[n - 1] ?? g.plays.lives.of;
-    const after = g.plays.lives.after[n] ?? before;
-    const lost = before - after;
-    return lost > 0 ? { text: lost === 1 ? "Lost a life" : `Lost ${lost} lives`, tone: "out" } : { text: "No lives lost", tone: "good" };
-  }
-  if (kind === "week" && s?.won) return { text: "Won the week", tone: "good" };
-  if (g.page?.main === "worth" && plain) return { ...plain, unit: undefined };
-  if (kind === "lines" && plain?.unit && s?.points != null && (g.linePoints ?? 1) === 1) return { ...plain, unit: Math.abs(s.points) === 1 ? "line" : "lines" };
-  return plain;
-}
-
 /** The second line's words as a game's design says them (night-rows.ts NightLine), when nobody else's night is the news. */
 export function lineFor(kind: NightLine, g: GameView, s: Square | null, n: number, total: string): string {
   const me = g.you;
@@ -245,56 +233,6 @@ function nightOf(g: GameView, n: number): Night {
 
 // ---------- the motion: what changed, once per episode ----------
 
-/** Whether a card's change still has to play for episode `n` (never under reduced motion), and the ref that plays it once it's at
- *  least half in view; remembered on this device (`gys-night:<game>` = the episode played). */
-function useOnce(key: string, n: number, wants: boolean): [(el: HTMLDivElement | null) => void, "still" | "waiting" | "play"] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [state, setState] = useState<"still" | "waiting" | "play">(() => {
-    if (!wants || typeof window === "undefined") return "still";
-    try {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "still";
-      return (Number(window.localStorage.getItem(`gys-night:${key}`)) || 0) >= n ? "still" : "waiting";
-    } catch {
-      return "still";
-    }
-  });
-  useEffect(() => {
-    if (state !== "waiting" || !el) return;
-    const io = new IntersectionObserver(
-      (es) => {
-        if (!es.some((e) => e.intersectionRatio >= 0.5)) return;
-        io.disconnect();
-        setState("play");
-        try {
-          window.localStorage.setItem(`gys-night:${key}`, String(n));
-        } catch {
-          // A private window: it plays again next time, nothing more.
-        }
-      },
-      { threshold: [0.5] }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [state, el, key, n]);
-  return [setEl, state];
-}
-
-/** A place as a broadcast number flip: the old one slides up and out as the new one rises in (only while `play`); `from` while it
- *  waits to come into view. */
-function PlaceFlip({ from, to, state }: { from: string | null; to: string; state: "still" | "waiting" | "play" }) {
-  if (state === "still" || !from || from === to) return <>{to}</>;
-  if (state === "waiting") return <>{from}</>;
-  return (
-    <span className="relative inline-grid overflow-hidden align-bottom" aria-label={to}>
-      <span aria-hidden className="nn-flip-out col-start-1 row-start-1">
-        {from}
-      </span>
-      <span aria-hidden className="nn-flip-in col-start-1 row-start-1">
-        {to}
-      </span>
-    </span>
-  );
-}
 
 /** How a place moved: a teal caret up, a bone one down, a muted dash held; nothing when it can't be said. */
 function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
@@ -508,6 +446,40 @@ export function lengthOf(g: GameView, show: ShowData, n: number): string {
   const left = last - n;
   const span = g.to === null ? (g.from !== null && g.from > 1 ? `From ${epName(show.words, g.from, "tag")}` : "Season") : `${ep}s ${g.from ?? 1}–${g.to}`;
   return left > 0 ? `${span} · ${left} left` : g.to === null ? span : `Ended ${epName(show.words, g.to, "tag")}`;
+}
+
+// ---------- a sport's longer games: today's card (sports keep today's Tonight; show-games-build.md) ----------
+
+/** The night's change as a game's design says it (night-rows.ts NightChange); `changeOf` is the plain reading. */
+function changeFor(kind: NightChange, g: GameView, s: Square | null, n: number): ReturnType<typeof changeOf> {
+  const plain = changeOf(g, s, topOf(g, n, waitingOn(g, n)));
+  if (kind === "lives" && g.plays.lives) {
+    const before = g.plays.lives.after[n - 1] ?? g.plays.lives.of;
+    const after = g.plays.lives.after[n] ?? before;
+    const lost = before - after;
+    return lost > 0 ? { text: lost === 1 ? "Lost a life" : `Lost ${lost} lives`, tone: "out" } : { text: "No lives lost", tone: "good" };
+  }
+  if (kind === "week" && s?.won) return { text: "Won the week", tone: "good" };
+  if (g.page?.main === "worth" && plain) return { ...plain, unit: undefined };
+  if (kind === "lines" && plain?.unit && s?.points != null && (g.linePoints ?? 1) === 1) return { ...plain, unit: Math.abs(s.points) === 1 ? "line" : "lines" };
+  return plain;
+}
+
+/** A place as a broadcast number flip: the old one slides up and out as the new one rises in (only while `play`); `from` while it
+ *  waits to come into view. */
+function PlaceFlip({ from, to, state }: { from: string | null; to: string; state: "still" | "waiting" | "play" }) {
+  if (state === "still" || !from || from === to) return <>{to}</>;
+  if (state === "waiting") return <>{from}</>;
+  return (
+    <span className="relative inline-grid overflow-hidden align-bottom" aria-label={to}>
+      <span aria-hidden className="nn-flip-out col-start-1 row-start-1">
+        {from}
+      </span>
+      <span aria-hidden className="nn-flip-in col-start-1 row-start-1">
+        {to}
+      </span>
+    </span>
+  );
 }
 
 /** One longer game's night as a row; open, everyone's night (yours among them), See all and the game's page. */
@@ -774,8 +746,9 @@ const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type
 export function YourNight({ show, open, inChapter = false }: { show: ShowData; open: (d: Door) => void; inChapter?: boolean }) {
   const n = latestSeen(show);
   const playing = show.games.some((g) => g.yourRole);
-  const [all, setAll] = useState(false);
   const seasonId = show.header?.seasonId ?? "";
+  // The board's people, one colour each across the couch (people-look.tsx), as on a game's page.
+  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   const couchId = show.couch?.id ?? null;
   const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId && playing);
   const [quickAll, setQuickAll] = useState(false);
@@ -785,25 +758,34 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   if (!show.play) return <div aria-busy className="mx-4 mt-[26px] h-[150px] animate-pulse rounded-[4px] bg-card" />;
   // Round 3: one-episode games aren't in the running read once over; the archive has them.
   const games = show.play.filter((g) => !g.stageOf && !oneGame(g) && !(g.over && g.to !== null));
+  // A sport's games keep today's names (a game in stages by its own name, twins by theirs, else the game's kind).
   const twin = (g: GameView) => games.filter((x) => x.gameType === g.gameType).length > 1;
-  // A game in stages by its own name ("Stages" says nothing); twins by theirs.
-  const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin(g) && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
+  const sportName = (g: GameView) => (g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin(g) && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
   const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
   // The longer games, soonest to end first (a game to the season's end, last); four rows, then the rest folded into one.
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
   // A game in stages: its night is the stage that played the episode (each stage is a game of its own in the read, `stageOf` its parent).
   const stageOn = (g: GameView) => (g.page?.main === "stages" ? (show.play ?? []).find((x) => x.stageOf === g.leagueId && x.from !== null && x.from <= n && (x.to === null || x.to >= n)) ?? null : null);
   const ordered = games.map((g) => ({ ...nightOf(stageOn(g) ?? g, n), parent: stageOn(g) ? g : null })).sort((x, y) => endOf(x.parent ?? x.g) - endOf(y.parent ?? y.g));
-  const shown = all || ordered.length <= 4 ? ordered : ordered.slice(0, 3);
-  const folded = all || ordered.length <= 4 ? [] : ordered.slice(3);
+  // Your pace: games held at your mark while later episodes are out.
+  const behind = n < show.latestAired;
   const quick = (archive.data?.pages[0]?.games ?? []).filter((a) => a.ended === n && a.from === a.to && !!a.you);
   const quickShown = quickAll || quick.length <= 3 ? quick : quick.slice(0, 2);
   const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
   const short = quick.length > 0;
   return (
     // Early results (the final ones land at noon the next day): every number here is so far, said once.
-    <Block title={inChapter ? undefined : `Your night · ${epName(show.words, n, "tag")}`} aside={early ? "So far" : undefined} className={inChapter ? "!mt-[22px]" : ""}>
-      {inChapter && <p className="mb-1 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">Your games{early ? " · so far" : ""}</p>}
+    <Block
+      title={inChapter ? undefined : `Your games after ${epName(show.words, n, "short")}`}
+      aside={inChapter ? undefined : <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />}
+      className={inChapter ? "!mt-[22px]" : ""}
+    >
+      {inChapter && (
+        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          Your games after {epName(show.words, n, "short")}
+          <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
+        </p>
+      )}
       <div data-your-night={n} className="flex flex-col">
         {short && (
           <div data-night-group="one-episode">
@@ -821,23 +803,30 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
         )}
         {ordered.length > 0 && (
           <div data-night-group="longer" className={short ? "mt-5" : undefined}>
-            {short && <GroupLabel>Longer games</GroupLabel>}
-            {shown.map((x) => (
-              <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={nameOf(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />
-            ))}
-            {folded.length > 0 && (
-              <button type="button" data-night-fold={folded.length} onClick={() => setAll(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border py-2 text-left">
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{folded.length} more {folded.length === 1 ? "game" : "games"}</b>
-                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{folded.map((x) => nameOf(x.parent ?? x.g)).join(" · ")}</small>
-                </span>
-                <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
+            {short && <GroupLabel>{show.header.show.kind === "sport" ? "Longer games" : "Season games"}</GroupLabel>}
+            {/* Tonight's board (board.tsx; game-glance.md): a row a game, everyone on its rail, opening in place to the night. A sport's
+                games keep today's cards (sports keep today's: show-games-build.md). */}
+            {show.header.show.kind === "sport" ? (
+              ordered.map((x) => <NightCard key={(x.parent ?? x.g).leagueId} night={x} name={sportName(x.parent ?? x.g)} show={show} parent={x.parent} open={open} />)
+            ) : (
+            <LookProvider look={look}>
+              {/* One name per game (show-games-journey.md, round 1): its own name; its kind is the small word on its card and page. */}
+              <GameBoard show={show} n={n} open={open} games={ordered.map((x) => ({ g: x.g, parent: x.parent, name: (x.parent ?? x.g).solo === "public" ? "Everyone" : (x.parent ?? x.g).name }))} />
+            </LookProvider>
             )}
           </div>
         )}
       </div>
     </Block>
+  );
+}
+
+/** The board's stamp: Final, or Early (results so far), or Your pace (held at your mark). */
+function Stamp({ words, quiet }: { words: string; quiet: boolean }) {
+  return (
+    <span data-board-stamp={words} className={`type-caption inline-flex h-[22px] items-center rounded-[4px] px-2 text-[12px] tracking-[0.04em] ${quiet ? "text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)]" : "bg-secondary text-foreground"}`}>
+      {words}
+    </span>
   );
 }
 
@@ -859,9 +848,27 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
   const others = useCouchOthers(seasonId, on ? couchId : null);
   const joins = useCouchGames(couchId, on);
   const [opened, setOpened] = useState<string | null>(null);
+  const look = usePeopleLook((others.data?.games ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   if (!on || !n) return null;
   const games = (others.data?.games ?? []).filter((g) => !g.stageOf && !oneGame(g));
   if (!games.length) return null;
+  // A show's: Tonight's board as the couch's (show games slice 3; the mock's tonight-watch): who leads in place of you, the night's
+  // best, each row opening in place to the night and the way into the game. A sport's keeps today's rows.
+  if (show.header?.show.kind !== "sport") {
+    const early = show.episodes?.episodes.find((e) => e.number === n)?.stage === "early";
+    const behind = n < show.latestAired;
+    return (
+      <section data-couch-games={n} className="mt-[22px] px-4">
+        <p className="mb-2 flex items-center justify-between gap-2 text-[12px] font-bold uppercase tracking-[.08em] text-muted-foreground">
+          The couch&rsquo;s games after {epName(show.words, n, "short")}
+          <Stamp words={early ? "Early" : behind ? "Your pace" : "Final"} quiet={early || behind} />
+        </p>
+        <LookProvider look={look}>
+          <GameBoard show={show} games={games.map((g) => ({ g, parent: null, name: g.name }))} n={n} open={open} watcher />
+        </LookProvider>
+      </section>
+    );
+  }
   const joinable = new Set((joins.data?.games ?? []).filter((j) => j.seasonId === seasonId && !j.ended && !j.you?.playing && (j.mode === "open" || (j.mode === "ask" && !!j.you?.letIn))).map((j) => j.leagueId));
   return (
     <section data-couch-games={n} className="mt-[22px] px-4">

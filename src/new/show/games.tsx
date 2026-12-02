@@ -1,11 +1,13 @@
 "use client";
 
+import { GameCard } from "./board";
+import { LookProvider, usePeopleLook } from "./people-look";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { airTime } from "../clock";
-import { backstage, gamesApi, useAfterReveal, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
+import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
@@ -169,8 +171,12 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // games (docs/design-round/games-launcher-spec.md). Solo, or a show nobody's set up, keeps Play it.
   const launcher = playing || (!!show.couch && !show.solo && show.ready);
   const twins = (g: GameView) => (show.play ?? []).filter((x) => x.gameType === g.gameType && !oneGame(x)).length > 1;
+  // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
+  const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
+  const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
+  const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
   return (
-    <>
+    <LookProvider look={look}>
       {launcher ? (
         show.play || !playing ? (
           <WhatsOn
@@ -178,16 +184,18 @@ function YourGamesHere({ show }: { show: ShowData }) {
             moves={moves}
             oneNight={<ThisWeek show={show} bare />}
             start={!show.solo && show.ready ? <StartRow show={show} /> : null}
-            row={(g) => (
-              <LongRow
-                key={g.leagueId}
-                show={show}
-                g={g}
-                name={g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twins(g) && g.name !== g.gameName) ? g.name : g.gameName}
-                move={moves.get(g.leagueId) ?? null}
-                draft={drafts.find((d) => d.leagueId === g.leagueId && d.phase !== "done") ?? null}
-              />
-            )}
+            row={(g) => {
+              const name = g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twins(g) && g.name !== g.gameName) ? g.name : g.gameName;
+              const draft = drafts.find((d) => d.leagueId === g.leagueId && d.phase !== "done") ?? null;
+              // A counting game is its card (board.tsx; game-glance.md); a draft, a game not started yet, an archived one and a public
+              // pool keep today's row until Lane B designs them (show-games-build.md, "Nothing today's page has is lost").
+              const counting = show.header?.show.kind !== "sport" && !draft && !g.archived && g.solo !== "public" && g.from !== null && g.from <= show.latestAired + 1 && countedYet(g) && !!g.you;
+              return counting ? (
+                <GameCard key={g.leagueId} show={show} g={g} name={g.name} />
+              ) : (
+                <LongRow key={g.leagueId} show={show} g={g} name={name} move={moves.get(g.leagueId) ?? null} draft={draft} />
+              );
+            }}
           />
         ) : (
           <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
@@ -200,7 +208,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       {show.ready && <HowRow show={show} name={name} />}
       {people.sheets}
       <RulesSheet game={rules} play={show.play ?? []} onGame={setRules} waivers={wv.data?.games ?? []} />
-    </>
+    </LookProvider>
   );
 }
 

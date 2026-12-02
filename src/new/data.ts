@@ -815,6 +815,21 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
   return out as T;
 }
 
+/** A friend's Nudge (BACKLOG 321, move-nudge.ts): the app's reminder of their open move in a game, with your name, once an episode. */
+export const nudges = {
+  send: (leagueId: string, playerId: string) => post<{ episode: number; name: string }>(`/api/leagues/${leagueId}/nudge`, { playerId }),
+};
+
+/** Who on a game you could nudge now, and whom you have this episode (GET .../nudge): the Standings' chips. */
+export function useNudgeable(leagueId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "nudgeable", leagueId],
+    queryFn: () => get<{ players: { playerId: string; episode: number; nudged: boolean }[] }>(`/api/leagues/${leagueId}/nudge`),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
 /** Backstage for this couch's season (GET .../backstage): the open episodes, what needs you, where results stand. `show`: Show me. */
 export function useBackstage(seasonId: string, couchId: string | null, episode: number | null, opts: { show?: boolean; enabled?: boolean } = {}) {
   const query: Record<string, string> = { couch: couchId ?? "" };
@@ -1329,6 +1344,20 @@ export function useLeagueArtActions(couchId: string | null) {
 export function usePerson(userId: string): PersonFace | null {
   const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: (h: Home) => faceIn(h, userId) });
   return data ?? null;
+}
+
+/** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
+ *  league page (show/people-look.tsx). */
+export function useFaces(): Map<string, { colour: string | null; picture: number | null }> {
+  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: facesOf });
+  return data ?? NO_FACES;
+}
+const NO_FACES = new Map<string, { colour: string | null; picture: number | null }>();
+function facesOf(h: Home): Map<string, { colour: string | null; picture: number | null }> {
+  const m = new Map<string, { colour: string | null; picture: number | null }>();
+  m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null });
+  for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null });
+  return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
@@ -1944,7 +1973,7 @@ export interface LeagueRoles {
 /** The top scorer's twist (GET /api/leagues/[id]/twist): its options, the episode being chosen for now and whether it's yours. */
 export interface LeagueTwist {
   twist: { of: { id: string; name: string; times: number }[] };
-  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null } | null;
+  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; by?: { name: string } | null } | null;
   played: { episode: number; twist: string | null; name: string | null; by: { playerId: string; name: string } | null }[];
 }
 
@@ -1954,6 +1983,18 @@ export function useLeagueRoles(leagueId: string, enabled: boolean) {
 
 export function useLeagueTwist(leagueId: string, enabled: boolean) {
   return useQuery({ queryKey: ["new-design", "twist", leagueId], queryFn: () => get<LeagueTwist>(`/api/leagues/${leagueId}/twist`), enabled, staleTime: 30_000, retry: false });
+}
+
+/** A game's points table for its Rules sheet (GET /api/leagues/[id]/points): every moment and what it's worth here, grouped as How it
+ *  works groups them, at your mark; null groups for a game not scored by moments. Read when Rules opens. */
+export function useGamePoints(leagueId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "points", leagueId],
+    queryFn: () => get<{ groups: import("@/lib/game/formats/rulebook-describe").PointGroup[] | null }>(`/api/leagues/${leagueId}/points`),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 }
 
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */

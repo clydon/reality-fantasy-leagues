@@ -18,6 +18,8 @@ import { leagueStates } from "./league-states";
 import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { showTable } from "@/lib/stats/show";
+import { pluralWord } from "@/lib/game/show-words";
+import { phasesFrom, seasonBlocks } from "./phase-starts";
 import type { StatsTable } from "@/lib/stats/table";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
@@ -47,6 +49,10 @@ export interface SeasonStats extends CastStats {
   /** The cast as the stats table (docs/PLAN-player-stats.md: the Cast tab's Stats, a pick's Stats side): the show's own chips, at
    *  your mark. Never a game's points (they're in `cast` for a game's own screens). */
   table: StatsTable;
+  /** The season's turning points, as the stats table's span presets (docs/design-round/stats-table.md, chosen 2026-12-01): a phase's
+   *  first episode ("Merged", the rulebook's name for it) and the episode a group change took effect ("Tribes changed"), up to your
+   *  mark, latest first. A season without them has none. */
+  turns: { label: string; from: number }[];
 }
 
 /** What a facts state takes from a game's settings: what scores, and how. */
@@ -211,5 +217,22 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),
     // "as far as you've watched" only when there's more you haven't (results past your mark).
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
+    turns: await turningPoints(seasonId, f.facts, f.mark, f.book.blocks).catch(() => []),
   };
+}
+
+/**
+ * The season's turning points up to your mark (SeasonStats.turns): each phase that has begun (its first episode, confirmed on the desk
+ * or fixed by the rulebook; never the season's first phase), named as the rulebook names it, and each episode whose group changes took
+ * effect (state.episodes[].groups: GroupLogic's moves), named by the show's word for a group. One a start episode (a phase wins: a merge
+ * moves everyone at once), latest first.
+ */
+async function turningPoints(seasonId: string, facts: LeagueState, mark: number, blocks: RulebookBlocks | undefined): Promise<{ label: string; from: number }[]> {
+  const at = Number.isFinite(mark) ? mark : Infinity;
+  const out = new Map<number, string>();
+  for (const p of phasesFrom(await seasonBlocks(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
+  const group = (blocks as { cast?: { groups?: { singular?: string } } } | undefined)?.cast?.groups?.singular;
+  const word = group ? pluralWord(group) : "groups";
+  for (const e of facts.episodes) if (e.number > 1 && e.number <= at && (e.groups ?? []).length && !out.has(e.number)) out.set(e.number, `${word.charAt(0).toUpperCase()}${word.slice(1)} changed`);
+  return [...out].sort((a, b) => b[0] - a[0]).map(([from, label]) => ({ label, from }));
 }

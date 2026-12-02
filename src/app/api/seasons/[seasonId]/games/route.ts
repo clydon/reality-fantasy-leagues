@@ -12,7 +12,8 @@ import { couchOthers, seasonGames } from "@/lib/server/season-games";
 // desk (read-only.ts): that couch game alone, as the couch sees it. With `&others=1`, instead the couch's games here that you
 // don't play and that are still on, each at your own mark (couchOthers: the castaway sheet's In the couch's games). With
 // `&running=1` (E2), only those not over as far as you've seen (the rest are the archive's: /archive; B3: a season-long game or a
-// stage stays in it once over). `&only=<league id>` (B3), that one game: a finished game's page, opened from the archive.
+// stage stays in it once over). `&only=<league id>` (B3), that one game: a finished game's page, opened from the archive; with
+// `?couch=`, a couch game you don't play is read as its watcher's (show games slice 3, BACKLOG 319: couchOthers' only, at your mark).
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
   const { seasonId } = await params;
   const user = await requireAuth(req);
@@ -25,5 +26,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const running = new URL(req.url).searchParams.get("running") === "1";
   const one = new URL(req.url).searchParams.get("only");
   const only = one && isUuid(one) ? new Set([one]) : undefined;
-  return NextResponse.json(await seasonGames(user, seasonId, couchId, await readOnlyFor(req, user, seasonId, couchId), { running, only }));
+  const readOnly = await readOnlyFor(req, user, seasonId, couchId);
+  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only });
+  if (one && only && couchId && !readOnly && !mine.games.length) return NextResponse.json(await couchOthers(user, seasonId, couchId, { only: one }));
+  return NextResponse.json(mine);
 });

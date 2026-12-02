@@ -2457,3 +2457,117 @@
 - Research writes each hand-added moment's short name (`customMoments[].short`, the rulebook research prompt); the desk can
   still set `momentNotes[id].short`. Survivor's own vote question already asks every attendee's count, so plan 1.7 needed no change.
 - "Who goes home?" leads most-in-danger first; a survival pick (who stays), fewest first.
+
+## 2026-12-01 · Show games: the game page is a fantasy league page, yours first (BACKLOG 318)
+- Decided by: the user. On the landing page: "I feel like we are starting to stray from a comfortable typical fantasy style app
+  navigation. We want the navigation to be natural and familiar and informative." On its first draft: "Shouldn't edits to their
+  upcoming week (or view of their current picks/lineup) be upfront?" Then "Looking better!", and the build is next.
+- What: a header with your line, Rules, the gear and ⋯; pill tabs named by job and generated per kind, your own first (My team, My
+  pick, My answers, My card), then everyone's results, Standings (with the season grid), Castaways; a yellow dot on your tab when
+  something's due; an alert only when you're behind. [game-page-league.md](game-page-league.md); build from
+  [show-games-build.md](show-games-build.md).
+- Rejected: the landing page's moment slot and view pills, the four-tab combo, the league page with Scores first (all kept in the
+  mock, stamped superseded).
+- Rests on: Sleeper, ESPN, Yahoo, FPL and Splash's league pages (familiar beats clever for navigation).
+
+## 2026-12-01 · Show games: you and them from any tap, moves as sheets, watchers, the nudge (BACKLOG 319, 321, 322)
+- Decided by: the user ("1 Yes. 2 backlog." and "3b, the sheet, like your rec. 3c, everything, nothing past their watched episode,
+  and the ability to join from where they are at if possible. 3d, your rec.").
+- What: tapping anyone opens you and them side by side; every move is a sheet over wherever you are; a watcher sees everything players
+  see, nothing past their mark, and joins from where they are where the game allows it; a one-tap Nudge for a friend who keeps
+  missing, once an episode, seen only by them. The night's awards in the couch's chat went to the backlog (322).
+
+## 2026-12-01 · Show games: the live season's timing isn't a deadline
+- Decided by: the user ("I don't care about the current survivor season, that's not a road block as long as we don't ruin the data").
+- What: the redesign is built when it's ready, not before the finale; the three real leagues' data must never be damaged, so every
+  slice is rehearsed on a production copy with a totals comparison before a push.
+
+## 2026-12-01 · Buying advantages: yes, then paused as an idea (BACKLOG 323)
+- Decided by: the user ("yes buying advantages", then "lets actually pause this feature and add it to the backlog of ideas").
+- What: out of the coverage round; its proposed shape (FPL's chips in the show's words, bought from a purse, played before the lock,
+  revealed at it) is kept in [game-page-coverage.md](game-page-coverage.md) for whenever it's picked up.
+
+## 2026-12-01 · Show games: the details the build draws (Claude's defaults, after the user's picks)
+- Decided by: Claude (default), filling in what the chosen page left open; each is drawn in the mock's chosen frames.
+- What:
+  - A pick or an answer chosen on the tab lights "Pick Linnea" or "Answer Devin"; "Lock in" stays the strip's word for closing all
+    your moves.
+  - A lineup changes in its sheet: Swap and Start open the lineup sheet (game-glance's design, keeping today's captain, group
+    slots and Lineup · Stats). Its button is Save, as today's: saving never locks.
+  - Being behind, the alert's button is today's reveal, with today's words ("I've watched Ep 7 · Reveal" at your own pace).
+  - A watcher's first tab is named Join (a state renames a tab, never adds one); they see no gear.
+  - Bingo's first tab is My card; Outlast's is My team, with nothing to set each episode.
+  - Standings carries today's season grid under the ladder; the gear and ⋯ stay in the header, as today.
+- Why: nothing today's page has is lost (show-games-build.md's table), and the words stay the app's own. States not designed yet
+  keep today's components until the user picks Lane B's designs.
+
+## 2026-12-01 · Show games: informative picks and the castaway sheet on the new page (BACKLOG 318)
+- Decided by: the user ("i think theres one thing we are missing. 'Informative Picks', in other words the ability to see/sort/filter
+  the cast stats (to whatever I want) while making a pick, lineup selections, etc." and "tapping on a cast members icon ... should
+  bring up their bio and a stats page, which would not only show their stats but if they are 'holding' any advantages").
+- What: both are today's, live (picking by the numbers, PLAN-player-stats.md, 2026-11-30; holdings, PLAN-cast-properties.md 6b), and
+  the redesign had dropped them from its new move paths. Drawn on the chosen page: Pick · Stats on My pick and My answers, Lineup ·
+  Stats in the lineup sheet, the Castaways tab as the stats table (any of the show's stats as chips, Still in · Everyone, who has each
+  one by name), and every castaway's face opening today's castaway sheet (the bio as billed, what they hold in plain words, each
+  episode, their numbers; from a move, Pick or Start at its foot). Every move path keeps all of today's Your moves sheet.
+- Faces carry no mark for holding something (2026-11-16's rule: only a mark that reads neutral, none designed yet).
+- The Traitors' Dagger and Seer aren't tracked as holdings (its rulebook declares only Shields): BACKLOG 324.
+- Story: https://claude.ai/artifact/LZD7bya2n3yhPoNaLYX6YY. Open with the user: whether it's drawn right, and a time span for a
+  show's stats like sports' any span (recommended: yes, in slice 1; the server already counts any episode range).
+
+## 2026-12-01 · The stats table: player nameplates, a time span, and its own design round
+- Decided by: the user ("I like the direction; the ability to switch between pick and stats. I want player nameplates next to
+  cast rather than player names typed out (scales better). Also we can consider a redesign for the stats tables; I certainly want
+  a timespan filter available too. Go thru the methodology for that particular subsection").
+- What: Pick · Stats stays. Who has each castaway shows as player nameplates, and a show's stats get a span. The table went through
+  the method ([stats-table.md](stats-table.md)), and its design is proposed, waiting on the user's look (story
+  https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v).
+- Claude's defaults inside it, open to the user's no:
+  - **The nameplate:** a lower third in miniature; yours is YOU in the You badge's bone (the One Chyron Rule).
+  - **The bar measures the number beside it,** never inverted for "fewest first".
+  - **At a pick,** the pickable come first at a tie and the rest say why.
+  - **The span button reads its value** and resets in a tap.
+- Sports: improving theirs with this is the user's "tbd", not this round.
+
+## 2026-12-01 · The stats table chosen, the nameplate as drawn, the season's turning points as span presets
+- Decided by: the user ("ill take all your reccommendations"), on the story https://claude.ai/artifact/FCVYBN59TgmG8r7jo7dD6v.
+- What: the table is chosen ([stats-table.md](stats-table.md)). The nameplate stays as drawn: a lower third in miniature, yours YOU
+  in bone. A season's turning points ("Since the merge", "Since the swap") join the span's presets when it has them. It's built in
+  the show games build's slice 1. Sports stay the user's later call.
+
+## 2026-12-01 · Show games, the season's lifecycle chosen (Lane B round 1), and co-op with someone behind
+- Decided by: the user ("Go with your recommendations on all four, and pick the frames"), on the story
+  https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt.
+- What: the league page across a season is chosen ([game-page-lifecycle.md](game-page-lifecycle.md)): the draft as the first tab (Draft
+  and Board for a snake; Draft for a blind draft), a waiver window's block, claim sheet and run, the finale, and Final with the
+  header's result line. The `state-*` frames moved to the mock's `window.CHOSEN`; the build makes them slice 4 of
+  [show-games-build.md](show-games-build.md). Lane A needs the mock copied again.
+- **Standings sits out a draft** until Ep 1 counts: three tabs, or two for a blind draft, then four.
+- **The finale picks lead My team while they're due,** above the lineup.
+- **Co-op with someone behind:** their answer counts once they catch up, so a life the couch lost can come back, shown as "Ep 7 cost a
+  life · Sam hasn't watched yet, and Sam's answer could still save it". Chosen over the engine's rule today (only answers from people
+  caught up when the episode settles count), which makes a behind player's answer count for nothing. BACKLOG 325.
+
+## 2026-12-01 · Show games: stages, bots, one-episode games and the dials chosen (Lane B round 2)
+- Decided by: the user ("1, for Bots im fine with the names as long as we give them a robot nameplate profile picture. 2 not sure i
+  fully understand but ill take your rec. 3 yes"), on the story https://claude.ai/artifact/Cr8tS34kn4E7TM7syUXz5h.
+- What: round 2 is chosen ([game-page-dials.md](game-page-dials.md)) and becomes slice 5 of [show-games-build.md](show-games-build.md).
+  A game's shape changes the header and the tabs; a dial is a mark where it acts, a block only while it asks for something.
+- **Computer players keep their names (Ada, Max, Ivy) with a robot as their face,** in their own colour, wherever a face or a nameplate
+  shows. "The bot" stays Beat the Bot's opponent, with its own tile.
+- **A game in stages keeps the stage's own place** ("6th so far") on the rail beside the overall (Claude's recommendation, taken).
+- Lane A needs the mock copied again.
+
+## 2026-12-01 · Show games: the last dials and round 2's later moments chosen (Lane B round 3)
+- Decided by: the user ("1 yes. 2 id go with the latter so a player always definitively knows. 3 yes fix all"), on the story
+  https://claude.ai/artifact/24NwGDh4oDsKL8fs2j1qSm.
+- What: round 3 is chosen ([game-page-dials.md](game-page-dials.md) sections 6 and 7) and becomes slice 6 of
+  [show-games-build.md](show-games-build.md): a pair slot, bounties, a secret role, a parlay, three legs; a twist sealed until its
+  episode starts, the chooser's Change, a twist looking back, beating the bot, a lost stake.
+- **A secret role is said plainly to everyone, never who:** its holder sees "You're the Traitor", everyone else "You're not the
+  Traitor" (1 of the 6 of you is). Chosen over showing non-holders nothing (Claude's recommendation), "so a player always definitively
+  knows".
+- **The check's fixes to chosen frames, all taken:** a real minus and quarter points exact everywhere; a ladder with a total below zero
+  diverges from a zero mark; Beat the Bot's Won tag solid; the stakes head on one line and "staked" only where someone staked; a pick's
+  caption a count in words; a lineup row's last episode "+2 Ep 8".
+- Lane A needs the mock copied again (the whole folder).

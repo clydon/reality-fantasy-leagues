@@ -4,11 +4,12 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { openStartGame } from "../couch/start-game";
 import { airTime, lockTime } from "../clock";
-import { useCouchGames, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
+import { useCouchGames, useCouchOthers, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
+import { GameCard, JoinChip } from "./board";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Block } from "./parts";
-import { quickName } from "./night";
+import { countedYet, latestSeen, quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { gameInk, ordinal } from "../games";
@@ -284,7 +285,8 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const home = show.upNext?.number === airing ? airing : next <= show.latestAired ? next : null;
   const reach = Math.max(next, airing);
   const blocks = [...new Set([...eps, ...(home !== null ? [home] : []), ...open.filter((g) => g.span && g.span.from === g.span.to && g.span.from >= next && g.span.from <= reach).map((g) => g.span!.from)])].sort((a, b) => a - b);
-  // Your longer games, soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
+  // Your season games (a sport's: longer games), soonest to end first (Tonight's order: a game sits in the same place on both tabs), starting later last.
+  const sport = show.header?.show.kind === "sport";
   const endOf = (g: GameView) => g.to ?? episodesOf(show) + 1;
   const longer = [...[...season].sort((a, b) => endOf(a) - endOf(b)), ...[...later].filter((g) => !oneGame(g)).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))];
   // Five, or four and a fold; a game whose move is due never folds (the check: a due move hidden under "4 more").
@@ -296,6 +298,21 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
     const twin = longer.filter((x) => x.gameType === g.gameType).length > 1;
     return g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName);
   };
+  // The couch's games you don't play, as their cards (show games slice 3; the mock's games-watch): who leads, the night's best, and
+  // the way in where your move would be. Someone playing none sees them all as The couch's games; someone playing some, the ones
+  // they could join (a game not counting yet keeps its row). A sport keeps today's rows.
+  const watchOn = !sport && !!couchId && !show.solo && !show.readOnly;
+  const others = useCouchOthers(seasonId, watchOn ? couchId : null);
+  const viewOf = new Map((others.data?.games ?? []).map((v) => [v.leagueId, v]));
+  const joinOf = new Map((couchGames.data?.games ?? []).map((j) => [j.leagueId, j]));
+  const carded = (v: GameView | undefined): v is GameView => !!v && !v.stageOf && !oneGame(v) && countedYet(v) && v.table.length > 0;
+  const fromOf = (j: JoinGame) => (j.ownPace ? epName(show.words, (latestSeen(show) ?? 0) + 1, "short") : j.underway ? epName(show.words, j.latest + 1, "short") : null);
+  const watchCard = (v: GameView) => {
+    const j = joinOf.get(v.leagueId);
+    return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher action={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoining} /> : null} />;
+  };
+  const couchCards = !playing && watchOn ? (others.data?.games ?? []).filter(carded) : [];
+  const couchShown = allJoin || couchCards.length <= 5 ? couchCards : couchCards.slice(0, 4);
   const joinName = (g: JoinGame) => (longTo.filter((x) => x.gameType === g.gameType).length > 1 || (show.play ?? []).some((x) => x.gameType === g.gameType && !oneGame(x)) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
@@ -367,7 +384,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
         );
       })}
       {longer.length > 0 && (
-        <Block title="Your longer games" aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
+        <Block title={sport ? "Your longer games" : "Your season games"} aside={`${longer.length} ${longer.length === 1 ? "game" : "games"}`}>
           <div data-games-season className="flex flex-col">
             {longShown.map((g) => row(g))}
             {longFolded.length > 0 && (
@@ -382,15 +399,34 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
           </div>
         </Block>
       )}
-      {couchId && longTo.length > 0 && (
-        <Block title="Longer games to join" aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
+      {couchCards.length > 0 && (
+        <Block title="The couch's games" aside={`${couchCards.length} ${couchCards.length === 1 ? "game" : "games"}`}>
+          <p className="-mt-1 mb-3 text-[15px] leading-snug text-muted-foreground">You&apos;re watching: the same standings everyone plays to, and a way in from the next episode.</p>
+          <div data-games-couch className="flex flex-col">
+            {couchShown.map(watchCard)}
+            {couchShown.length < couchCards.length && (
+              <button type="button" data-games-couch-fold={couchCards.length - couchShown.length} onClick={() => setAllJoin(true)} className="nd-press flex min-h-14 w-full items-center gap-2.5 py-2 text-left">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[15px] font-semibold">{`${couchCards.length - couchShown.length} more`}</b>
+                  <small className="mt-0.5 block truncate text-[13px] text-muted-foreground">{couchCards.slice(couchShown.length).map((v) => v.name).join(" · ")}</small>
+                </span>
+                <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </button>
+            )}
+          </div>
+        </Block>
+      )}
+      {couchId && longTo.length > 0 && !couchCards.length && (
+        <Block title={sport ? "Longer games to join" : "Season games to join"} aside={`${longTo.length} ${longTo.length === 1 ? "game" : "games"}`}>
           <div data-games-join-season className="flex flex-col">
-            {joinShown.map((g) => (
+            {joinShown.map((g) => carded(viewOf.get(g.leagueId)) ? watchCard(viewOf.get(g.leagueId)!) : (
               <LaunchRow
                 key={g.leagueId}
                 data={{ "data-join-row": g.leagueId, "data-join-game": g.gameName }}
                 dot={gameInk(g.gameName)}
                 name={joinName(g)}
+                // Its page opens for someone not in it (slice 3, BACKLOG 319): look before joining.
+                href={paths.gamePage(seasonId, g.leagueId)}
                 length={g.span ? spanName(g.span.from, g.span.to, { singular: E, plural: `${E}s` }) : "Season"}
                 second={
                   <>

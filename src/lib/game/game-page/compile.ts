@@ -83,6 +83,14 @@ export interface PageFacts {
   playoffs: number | null;
   /** The first window whose points multiply (score.times): by how much, and when (an episode, from a phase, the finale). */
   times: { times: number; episode: number | null; phase: string | null; finale: boolean } | null;
+  /** What scores (score.by: moments, survive, place, answers...), for the kind's words ("how far yours go"); null when unsaid. */
+  scoreBy?: string | null;
+  /** An Outlast in reverse (score.reverse): the earlier yours go home, the more they score. */
+  reverse?: boolean;
+  /** A game of questions' parlays (score.parlays, A9): each its questions and what being right on all of them multiplies (slice 6). */
+  parlays?: { of: string[]; times: number }[] | null;
+  /** Bounties (score.bounty): the points one vote-out moves, for the bounty block's head; null without bounties. */
+  bounty?: { points: number } | null;
 }
 
 export interface GamePage {
@@ -260,6 +268,10 @@ export function compileGame(spec: Obj): GamePage {
       teams: isObj(rk.teams) ? num(rk.teams.of) : null,
       playoffs: isObj(rk.playoffs) ? num(rk.playoffs.teams) : null,
       times: timesOf(sc.times),
+      scoreBy: typeof sc.by === "string" ? sc.by : null,
+      reverse: sc.reverse === true,
+      parlays: Array.isArray(sc.parlays) ? (sc.parlays as { of?: unknown; times?: unknown }[]).filter((x) => Array.isArray(x?.of)).map((x) => ({ of: (x.of as unknown[]).filter((y): y is string => typeof y === "string"), times: typeof x.times === "number" ? x.times : 2 })) : null,
+      bounty: isObj(sc.bounty) && typeof sc.bounty.points === "number" ? { points: sc.bounty.points } : null,
     },
   };
 }

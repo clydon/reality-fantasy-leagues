@@ -10,6 +10,7 @@ import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "./pick-list";
 import { PlayerSheet } from "./player-sheet";
+import { SpanButton, SpanFilling, SpanPanel } from "./span-range";
 import { ScopeSwitch, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
 
 // A sports pick with its numbers (docs/PLAN-player-stats.md Phase 4; the journey's paths 1-9 on a sport): Pick · Stats under the
@@ -17,6 +18,8 @@ import { ScopeSwitch, StatsTableView, TableChips, firstSort, type TableSort } fr
 // game, from its spec's points), best first; Stats is the league's table opened on that number (This game · Whole league), the
 // pick's rings on whoever can be picked. A name opens the player's page, its foot picks them, and Back returns to the pick as it
 // was. Every number is the league's leaders' (src/lib/server/sports/leaders.ts), held through the first game you're hiding.
+// Stats counts which games you choose, as the Players tab does (span-range.tsx: the season, a preset, or any run of weeks or days);
+// Pick keeps the season, the number the game's own line is said in.
 
 export interface PickCandidate {
   /** The game's own id for them (a castaway id). */
@@ -58,26 +61,24 @@ export function SportPick({
   const hide = reveal ? null : held.from;
   const q = useLeaguePlayers(league, hide, held.known);
   const table = q.data ?? null;
+  // Stats' games: the season's table itself until a span is chosen (the same read), then that span's.
+  const [span, setSpan] = useState<string | null>(null);
+  const [spanOpen, setSpanOpen] = useState(false);
+  const sq = useLeaguePlayers(league, hide, held.known, span);
+  const shown = span ? (sq.data ?? table) : table;
   const sport = sportOf(league);
   const lead = useMemo(() => {
     if (!sport?.leaders) return null;
     const l = leadOfMove({ get: { by: "draft", each: 1, order: "blind", own: "shared" }, score: { by: "stats", points }, count: { all: true } }, { moments: null, part: { singular: "game", plural: "games" }, sport: { stats: sport.stats, chips: sport.leaders.chips } });
     return l.kind === "table" ? l.col : null;
   }, [sport, points]);
-  // Each candidate's row: the league's line for them (by name, their team's if two share it), else an empty one.
-  const rows = useMemo<TableRow[]>(() => {
-    const byName = new Map<string, TableRow[]>();
-    for (const r of table?.rows ?? []) byName.set(plain(r.name), [...(byName.get(plain(r.name)) ?? []), r]);
-    return cast.map((c) => {
-      const all = byName.get(plain(c.name)) ?? [];
-      const r = all.find((x) => c.team && x.tag?.name && c.team.endsWith(x.tag.name)) ?? all[0];
-      return r ? { ...r, id: c.id, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: c.name, photo: null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
-    }) as TableRow[];
-  }, [table, cast]);
+  const rows = useMemo(() => rowsOf(table?.rows ?? [], cast), [table, cast]);
+  const spanRows = useMemo(() => (shown === table ? rows : rowsOf(shown?.rows ?? [], cast)), [shown, table, rows, cast]);
   const athleteOf = (r: TableRow) => (r as TableRow & { athlete?: string }).athlete ?? null;
   const [view, setView] = useState<"pick" | "stats">("pick");
   const [scope, setScope] = useState<"game" | "all">("game");
-  const placed = useMemo(() => (table ? chipsFor(table.chips, lead) : null), [table, lead]);
+  // Stats' chips are its table's: a span's say who's ranked over its games (a touchdown and 2+ games, not the season's 4).
+  const placed = useMemo(() => (shown ? chipsFor(shown.chips, lead) : null), [shown, lead]);
   const [chipKey, setChipKey] = useState<string | null>(null);
   const [sort, setSort] = useState<TableSort | null>(null);
   const [opened, setOpened] = useState<TableRow | null>(null);
@@ -103,8 +104,9 @@ export function SportPick({
   const chip = placed.chips.find((c) => c.key === (chipKey ?? placed.chip)) ?? placed.chips[0];
   const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : chip.key === placed.chip && placed.col ? { col: placed.col, flip: false } : firstSort(chip.cols[0], false);
   // On Stats, the whole league's rows, each candidate's as theirs (their ring); the rest can't be picked here.
-  const inGame = new Map(rows.map((r) => [athleteOf(r) ?? r.id, r]));
-  const statsRows = scope === "game" ? rows : (table!.rows.map((r) => inGame.get(r.id) ?? { ...r, out: null, id: `league:${r.id}` }) as TableRow[]);
+  const inGame = new Map(spanRows.map((r) => [athleteOf(r) ?? r.id, r]));
+  const statsRows = scope === "game" ? spanRows : (shown!.rows.map((r) => inGame.get(r.id) ?? { ...r, out: null, id: `league:${r.id}` }) as TableRow[]);
+  const heldOf = view === "stats" ? shown!.held : table!.held;
   const leagueWord = league.split("/").pop()!.toUpperCase();
   const open = (r: TableRow) => {
     setOpened(r);
@@ -113,10 +115,10 @@ export function SportPick({
   return (
     <div data-sport-pick className="mt-3">
       <PickStatsSwitch view={view} onView={setView} picked={pickedName} />
-      {table!.held && (
+      {heldOf && (
         <p data-held className="mt-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
-          <span>{table!.held.line}</span>
-          {table!.held.show && (
+          <span>{heldOf.line}</span>
+          {heldOf.show && (
             <button type="button" data-show-numbers onClick={() => setReveal(true)} className="font-bold underline underline-offset-[3px]">
               Show the numbers
             </button>
@@ -145,7 +147,7 @@ export function SportPick({
               setSort(null);
             }}
           />
-          <div className="flex items-center justify-between gap-2 pb-1 pt-2.5">
+          <div className="flex items-center justify-between gap-2 pt-2.5">
             <ScopeSwitch
               value={scope}
               onPick={setScope}
@@ -155,10 +157,25 @@ export function SportPick({
                 { id: "all", label: `Whole ${leagueWord}` },
               ]}
             />
-            <span className="text-right text-[13px] text-muted-foreground">{[table!.through, chip.qualify?.words].filter(Boolean).join(" · ")}</span>
+            {shown!.range && <SpanButton compact span={span} spans={shown!.spans ?? []} open={spanOpen} onToggle={() => setSpanOpen((o) => !o)} />}
           </div>
+          {shown!.range && spanOpen && (
+            <SpanPanel
+              value={span}
+              spans={shown!.spans ?? []}
+              range={shown!.range}
+              onPick={(v) => {
+                setSpan(v);
+                setSort(null);
+              }}
+            />
+          )}
+          <p className="pb-1.5 pt-2.5 text-right text-[13px] text-muted-foreground" data-through>
+            {[shown!.through, chip.qualify?.words].filter(Boolean).join(" · ")}
+          </p>
+          <SpanFilling filling={shown!.filling} />
           <StatsTableView
-            table={table!}
+            table={shown!}
             chip={chip}
             rows={statsRows}
             sort={s}
@@ -205,4 +222,15 @@ export function SportPick({
       />
     </div>
   );
+}
+
+/** Each candidate's row from a table's: the league's line for them (by name, their team's if two share it), else an empty one. */
+function rowsOf(lines: TableRow[], cast: PickCandidate[]): TableRow[] {
+  const byName = new Map<string, TableRow[]>();
+  for (const r of lines) byName.set(plain(r.name), [...(byName.get(plain(r.name)) ?? []), r]);
+  return cast.map((c) => {
+    const all = byName.get(plain(c.name)) ?? [];
+    const r = all.find((x) => c.team && x.tag?.name && c.team.endsWith(x.tag.name)) ?? all[0];
+    return r ? { ...r, id: c.id, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: c.name, photo: null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
+  }) as TableRow[];
 }

@@ -180,7 +180,8 @@ function valueOf(g: GameView, page: GamePage, r: TableRow): string {
   // (Head to head by points, or by each of a sport's categories: the record. BACKLOG 77: categories read "0".)
   if ((page.rank === "matchups" || page.rank === "categories") && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""}`;
   if (page.rank === "weeks" && g.weeksWon) return String(g.weeksWon[r.playerId] ?? 0);
-  return String(r.total);
+  // A real minus below zero (round 3: never a hyphen).
+  return r.total < 0 ? `−${String(-r.total)}` : String(r.total);
 }
 
 /** A pick each episode that keeps you in (a Survival Pool), not one scored by what they do: its table is its streak. */

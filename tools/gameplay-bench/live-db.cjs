@@ -428,6 +428,35 @@ async function down(key, dbUrl) {
   if (await hasSports(db)) await db.query(`DELETE FROM sports_events WHERE provider = $1 AND event_id LIKE $2`, [PROVIDER, like]);
   if (users.length) await db.query(`DELETE FROM "user" WHERE id = ANY($1::text[])`, [users]);
 }
+/** A couch member who plays none of the case's games (a watcher: show games slice 3, BACKLOG 319): their sign-in (the bench's
+ *  password), their place on the case's couch, and their mark on each of its seasons (show_follows.seen_through), so the couch's games
+ *  read at it. Named as the case's people are, so down(key) removes them with the rest. Returns { id, username }. */
+async function addWatcher(ids, name, through, dbUrl) {
+  const db = await checked(ids.db || dbUrl || undefined);
+  const { hashPassword } = await import('better-auth/crypto');
+  const id = crypto.randomUUID().replace(/-/g, ''), username = usernameOf(ids.key, Object.keys(ids.users).length + 1, name);
+  await db.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $2, now(), now())`, [id, name, username + '@example.invalid', username]);
+  await db.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), id, await hashPassword(PASSWORD)]);
+  await db.query(`INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')`, [ids.couchId, id]);
+  for (const s of Object.values(ids.seasons)) await db.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = EXCLUDED.seen_through`, [id, s.id, through]);
+  ids.users[name.toLowerCase()] = { id, username };
+  return { id, username };
+}
+/** Mark people of a case as computer players in every one of its games (state.players[].automated, as the engine's own bots are), so
+ *  the app draws them as bots (a world that names its bots: glance-world.js --state=bots). Returns how many games changed. */
+async function markBots(ids, personIds, dbUrl) {
+  const db = await checked(ids.db || dbUrl || undefined);
+  let n = 0;
+  for (const league of Object.values(ids.leagues)) {
+    const { rows } = await db.query(`SELECT state FROM leagues WHERE id = $1 AND slug LIKE 'zt-gb-%'`, [league]);
+    if (!rows[0]) continue;
+    const state = rows[0].state;
+    let changed = false;
+    for (const p of state.players || []) if (personIds.includes(p.id) && !p.automated) { p.automated = true; changed = true; }
+    if (changed) { await db.query(`UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1`, [league, JSON.stringify(state)]); n++; }
+  }
+  return n;
+}
 /** Remove every bench case's rows (after a crash or an Atlas restart). */
 async function downAll(dbUrl) {
   const db = await checked(dbUrl || undefined);
@@ -452,7 +481,7 @@ async function downStale(olderThanMs, keep = new Set(), dbUrl) {
   return gone;
 }
 const close = async () => { const all = [...pools.values()]; pools.clear(); await Promise.all(all.map(p => p.end())); };
-module.exports = { up, sync, seedSocial, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
+module.exports = { up, sync, seedSocial, addWatcher, markBots, read, castNames, down, downAll, downStale, close, PASSWORD, PROVIDER, released, _guard: { allowed, marked } };
 
 if (require.main === module) {
   // down-all: this checkout's database and every worktree's (cases may have rendered in a worktree's app).

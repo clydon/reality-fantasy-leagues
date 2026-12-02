@@ -14,7 +14,8 @@ import type { LeagueState } from "@/lib/game/types";
 //
 // GET (a member): { twist: { of, who, by, tie, closes, fallback } (the game's rules, as its spec says them: public), seat (yours, or
 // null), next: null, or { episode, closesAt (ISO, or null when its air time isn't known: it closes when the episode locks), youChoose,
-// choice (yours so far, or null) } for the episode being chosen for now, once you've seen the episode before it (who chooses is who
+// choice (yours so far, or null), chosen (whether its chooser has chosen yet: sealed, never which, until it's played), by ({ name }: who
+// chooses it, last episode's top scorer) } for the episode being chosen for now, once you've seen the episode before it (who chooses is who
 // scored most in it), played: [{ episode, twist (its id, or null: none), name, by: { playerId, name } | null, how }] for each filed
 // episode you've seen the one before }. Spoiler-trimmed as the roles route is (the season's mark, or a late joiner's own week).
 // POST { twist } (a member): your choice of the open episode's twist, while you're its chooser (by the data now) and it's open;
@@ -46,7 +47,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     const youChoose = !!seat && who.playerId === seat;
     const mine = rows.get(n);
     const at = T.closesAt(state, n);
-    next = { episode: n, closesAt: at === null ? null : new Date(at).toISOString(), youChoose, choice: youChoose && mine && mine.playerId === seat ? mine.twist : null };
+    next = { episode: n, closesAt: at === null ? null : new Date(at).toISOString(), youChoose, choice: youChoose && mine && mine.playerId === seat ? mine.twist : null, chosen: !!mine && mine.playerId === who.playerId, by: who.playerId ? { name: named(state, who.playerId)?.name ?? "" } : null };
   }
   const played = state.episodes
     .filter((ep) => ep.twist && seen(ep.number - 1))

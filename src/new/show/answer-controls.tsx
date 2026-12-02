@@ -667,17 +667,31 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
 /** A stake on an answer: 0 to its most (the wager, what you have, or the bank's), what a right one pays. */
 function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null }) {
   const most = q.stakeMost ?? (typeof q.wager === "number" ? q.wager : 0);
+  // The chosen stake (Lane B round 2's dials): from None, presets, and the payoff in words that change as it moves.
+  const pts = q.points ?? 0;
+  const win = stake * (pays ?? 1);
+  const payoff = q.odds === "pool" ? (stake ? `Right: +${pts} and a share of the wrong stakes · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`) : stake ? `Right: +${pts + win} · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`;
+  // None and All (the chosen frame's two: a middle preset wrapped the row at 390).
+  const presets = [...new Set([0, most])];
   return (
-    <div className={`mt-3 rounded-[3px] bg-secondary px-3 py-2 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 text-[14px] font-semibold">Stake</span>
-        <Step label="Stake less" disabled={disabled || stake <= 0} onClick={() => onStake(stake - 1)} icon="minus" />
-        <b className="type-num w-10 text-center text-[24px]" aria-live="polite">{stake}</b>
-        <Step label="Stake more" disabled={disabled || stake >= most} onClick={() => onStake(stake + 1)} icon="plus" />
-      </div>
-      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">
-        {disabled ? "Answer first, then stake" : `Up to ${most}${pays != null ? ` · pays ×${pays}` : ""} · ${q.odds === "pool" ? "the wrong stakes are shared by the right ones" : "right wins your stake, wrong loses it"}`}
+    <div className={`mt-3 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
+      <p className="mb-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+        Stake from your bank · up to {most}
+        {pays != null ? ` · pays ×${pays}` : ""}
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex h-12 items-stretch overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1.5px_var(--edge)]">
+          <Step label="Stake less" disabled={disabled || stake <= 0} onClick={() => onStake(stake - 1)} icon="minus" />
+          <b className="type-num grid min-w-[72px] place-items-center border-x border-edge px-2 text-[22px]" aria-live="polite">{stake ? stake : "None"}</b>
+          <Step label="Stake more" disabled={disabled || stake >= most} onClick={() => onStake(stake + 1)} icon="plus" />
+        </span>
+        {presets.map((n) => (
+          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={stake === n} onClick={() => onStake(n)} className={`nd-press h-12 rounded-[8px] px-3.5 text-[15px] font-bold ${stake === n ? "bg-foreground text-background" : "bg-secondary"}`}>
+            {n === 0 ? "None" : `All ${n}`}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{disabled ? "Answer first, then stake" : payoff}</p>
     </div>
   );
 }

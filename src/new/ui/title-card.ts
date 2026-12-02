@@ -9,22 +9,24 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 
 /** The name's sizes, stepped by the lines it takes at its width: one line at 48 px, else two at 40, else 34. Never an ellipsis. */
 export const TITLE_STEPS = [48, 40, 34];
+/** The league page's header (show-games-build.md, the mock's .title.tight): the same object a step down, so the tabs stay in the first view. */
+export const LEAGUE_STEPS = [36, 32, 28];
 const LEADING = 0.86;
 
 /** The name's size for its width, measured (never by its letter count), again once the face has loaded and when the width changes. */
-export function useTitleStep(ref: RefObject<HTMLElement | null>, name: string): number {
+export function useTitleStep(ref: RefObject<HTMLElement | null>, name: string, steps: number[] = TITLE_STEPS): number {
   const [step, setStep] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const fit = () => {
       let s = 0;
-      for (; s < TITLE_STEPS.length - 1; s++) {
-        el.style.fontSize = `${TITLE_STEPS[s]}px`;
-        if (Math.round(el.offsetHeight / (TITLE_STEPS[s] * LEADING)) <= s + 1) break;
+      for (; s < steps.length - 1; s++) {
+        el.style.fontSize = `${steps[s]}px`;
+        if (Math.round(el.offsetHeight / (steps[s] * LEADING)) <= s + 1) break;
       }
       // Left at the size it fits: React's own style matches it once the step is set, and keeps it when the step doesn't change.
-      el.style.fontSize = `${TITLE_STEPS[s]}px`;
+      el.style.fontSize = `${steps[s]}px`;
       setStep(s);
     };
     fit();
@@ -36,8 +38,8 @@ export function useTitleStep(ref: RefObject<HTMLElement | null>, name: string): 
       live = false;
       ro.disconnect();
     };
-  }, [ref, name]);
-  return TITLE_STEPS[step];
+  }, [ref, name, steps]);
+  return steps[step];
 }
 
 /** The kicker over the name: "Survivor · Season 51" (a sport's league season says its own). */
