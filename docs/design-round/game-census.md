@@ -66,3 +66,16 @@ left for its design round. It now finds nothing across 35 game views.
   never says who saved the couch; three lives says "3 lives left" twice; the pool's "streaks ended" sentence (fixed); "1 pts" (fixed).
 - **Next:** the same pass as someone behind and as a watcher, and the lifecycle and dial worlds tab by tab (read once: they hold up);
   then the design rounds above, objectives first.
+
+## Round 2, judged (2026-12-02): someone behind, a watcher, and the lifecycle and dial worlds
+
+- **Someone behind (Sam, Ep 6 of 8; Morgan, Ep 10 of 12):** every game holds at their mark ("Ep 7 and 8 are out · Reveal", "This game
+  holds at Ep 10 until you've watched"), their next move is their own next episode, and no screen says who went home after it (checked
+  by name). Head to head doesn't hold Morgan back as the own-pace games do: it plays live, so that's its rule, not a gap.
+- **A watcher (Casey):** Join first, then the same Scores and Standings as a player. Fixed: head to head's Matchup tab said "No matchup
+  played yet, as far as you've watched" (it showed only your own pair; a watcher now gets the episode's matchups, all of them), and
+  every Scores row said "vs you" to someone with no team.
+- **The lifecycle and dial worlds:** they hold up (slices 4 to 6 drew them). Fixed: a game in stages' Games card read the parent
+  ("questions · points", "Ep 8: 0 pts"; now the stage being played, its standing overall) and showed a lineup chip at a stage's draft
+  (now its draft row); head to head's header repeated "3rd · 7–2–1"; "−1 pts"; a one-episode game's sentence ended "each episode, just.".
+- **Open repaint:** at a stage's draft, Tonight's row still shows the finished stage ("3 of 4 still in") rather than the draft.

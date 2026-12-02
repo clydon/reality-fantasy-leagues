@@ -19,7 +19,7 @@ import { MovesInPlace } from "./dock";
 import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
-import { SideBetsRow, waiverLine, WeekGames } from "./game-week";
+import { EpisodeGames, SideBetsRow, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
 import { Face } from "./parts";
 import { PersonTile, Spark } from "./people-look";
@@ -865,7 +865,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} bot={r.person.bot} />
               <span className="min-w-0">
                 <b className="block truncate text-[15px]">{you ? "You" : r.person.first}</b>
-                {!you && !compact && <small className="text-[12px] text-muted-foreground">vs you ›</small>}
+                {!you && !compact && gl.you && <small className="text-[12px] text-muted-foreground">vs you ›</small>}
               </span>
               <span className="flex gap-1">
                 {r.played ? (
@@ -1222,9 +1222,17 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
           </button>
         </section>
       ) : (
-        <Panel>
-          <p className="text-[15px] text-muted-foreground">No matchup played yet, as far as you&apos;ve watched.</p>
-        </Panel>
+        !gl.you && gl.through > 0 ? (
+          // Someone who only watches has no pair of their own: the episode's matchups, all of them (the census, 2026-12-02).
+          <section data-results="matchups" className="rounded-[14px] bg-card p-3.5">
+            <EpHead show={show} ep={gl.through} eps={[gl.through]} onStep={() => {}} title={`${epName(show.words, gl.through, "short")}: the matchups`} />
+            <EpisodeGames g={wg} episode={gl.through} unit={show.words.episode.toLowerCase()} onOpen={(pid) => drill.open({ kind: "matchup", playerId: pid, episode: gl.through })} />
+          </section>
+        ) : (
+          <Panel>
+            <p className="text-[15px] text-muted-foreground">No matchup played yet, as far as you&apos;ve watched.</p>
+          </Panel>
+        )
       )}
       {/* The other matchups (today's WeekGames), under your pair. */}
       <WeekGames g={wg} words={show.words} onOpen={(pid, ep) => drill.open({ kind: "matchup", playerId: pid, episode: ep })} />
