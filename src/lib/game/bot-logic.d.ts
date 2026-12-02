@@ -29,6 +29,9 @@ export function hasWork(state: LeagueState): boolean;
 /** A game at your own pace: every catching-up bot plays each week up to episode `n` on its own copy, then its mark is `n`.
  *  Returns how many moves were made. */
 export function catchUpTo(state: LeagueState, n: number): number;
+/** A game at your own pace, someone starting to watch episode `n`: every catching-up bot one behind it makes its moves for `n` on
+ *  its own copy now, its mark left where it is. Returns how many moves were made. */
+export function readyFor(state: LeagueState, n: number): number;
 /** A game at your own pace with teams: each computer player with none picks its own from who was in before its start. */
 export function paceTeams(state: LeagueState): number;
 /** What each bot would lock in for an open blind draft that's waiting on it. */

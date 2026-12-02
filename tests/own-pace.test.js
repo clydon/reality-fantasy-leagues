@@ -173,6 +173,31 @@ test("3a: a catching-up bot sets its lineup for each week it plays, on its own c
   }
 });
 
+test("starting to watch your week locks it, and the bots set theirs then, marks unmoved; the reveal changes nothing (2026-12-02)", () => {
+  const s = finishedLineup();
+  Bots.paceTeams(s);
+  assert.equal(GhostLogic.pickTeam(s, "ann", s.castaways.slice(2, 7).map((c) => c.id)), null);
+  const ep3 = ep(s, 3);
+  const set = (ids) => GhostLogic.applyAs(s, "ann", 2, ep3.id, (v) => S.ActiveRosterLogic.validateLineup(v, ep3.id, "ann", ids) ?? (S.setActiveRosterLineup(v, ep3.id, "ann", ids), null));
+  const mine = s.castaways.slice(2, 5).map((c) => c.id);
+  assert.equal(set(mine), null, "open before you start");
+  assert.equal(S.activeRosterLineupFor(s, ep3.id, "bot").length, 0, "the bot hasn't set one yet");
+  assert.deepEqual(GhostLogic.catchUpWeek(s, "ann", 2), { episode: 3, epId: ep3.id });
+  assert.equal(GhostLogic.catchUpWeek(s, "ann", 1), null, "only the week you're on");
+  assert.equal(GhostLogic.lockIn(s, "ann", 3, new Date().toISOString()), true);
+  assert.equal(GhostLogic.catchUpWeek(s, "ann", 2), null, "locked in already");
+  assert.match(set(s.castaways.slice(3, 6).map((c) => c.id)), /started watching/, "locked once you start");
+  assert.equal(Bots.readyFor(s, 3), 1);
+  assert.equal(S.activeRosterLineupFor(s, ep3.id, "bot").length, 3, "the bot's lineup is in");
+  assert.equal(GhostLogic.lateJoinOf(s, "bot").seenThrough, 2, "its mark stays");
+  assert.equal(Bots.readyFor(s, 3), 0, "once");
+  assert.equal(Bots.readyFor(s, 4), 0, "never a week ahead of its mark");
+  assert.equal(GhostLogic.viewFor(s, "ann", 2).episodes.find((e) => e.number === 3).lineups.bot.length, 3, "your copy shows it");
+  const before = JSON.stringify(ep3.lineups);
+  assert.equal(Bots.catchUpTo(s, 3), 0, "the reveal finds nothing to change");
+  assert.equal(JSON.stringify(ep3.lineups), before);
+});
+
 test("3a: someone who started after your week holds nobody in your copy", () => {
   const s = finishedLineup({ preset: "outlast" });
   Bots.paceTeams(s);

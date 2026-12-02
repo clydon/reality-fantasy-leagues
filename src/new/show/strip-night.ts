@@ -56,6 +56,12 @@ export function windowEpisode(show: ShowData): number | null {
   return eps.length ? Math.min(...eps) : null;
 }
 
+/** Whether a game you're catching up in (at your own pace, or joined late) is on episode `n` and not locked in yet: starting to
+ *  watch it closes your moves for it there too, and its computer players make theirs (the lock-in route, 2026-12-02). */
+export function catchingUpOn(show: ShowData, n: number): boolean {
+  return (show.play ?? []).some((g) => g.catchingUp && g.catchUp?.week === n && g.watching == null && !g.archived && !g.stageOf);
+}
+
 export interface NightFace {
   id: string;
   name: string;

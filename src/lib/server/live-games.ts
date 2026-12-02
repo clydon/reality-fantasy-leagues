@@ -74,17 +74,18 @@ const measureOf = (state: LeagueState): string => {
   return pool && (by === "streak" || by === "standing") ? "in a row" : by === "worth" ? "worth" : "pts";
 };
 
-// A league's state, kept 30 s (a league is 20-45 KB and barely changes during an episode; the read asks when results change).
-const STATE_KEPT_MS = 30_000;
-const stateKept = new Map<string, { at: number; state: unknown }>();
+// A league's state, kept until the league is written again (a league is 20-45 KB and barely changes during an episode; the read asks
+// when results change). Checked against updated_at on every read, so a write lands at once: starting to watch locks you in and sets
+// the computer players' lineups (lock-in/route.ts), and the card's next read must show them (it was kept 30 s, and showed them empty).
+const stateKept = new Map<string, { updated: string; state: unknown }>();
 async function statesOf(ids: string[]): Promise<Map<string, unknown>> {
-  const now = Date.now();
-  const stale = ids.filter((id) => !(stateKept.get(id) && now - stateKept.get(id)!.at < STATE_KEPT_MS));
+  const { rows: when } = await pool.query<{ id: string; updated: string }>("SELECT id, updated_at::text AS updated FROM leagues WHERE id = ANY($1::uuid[])", [ids]);
+  const stale = when.filter((w) => stateKept.get(w.id)?.updated !== w.updated).map((w) => w.id);
   if (stale.length) {
-    const { rows } = await pool.query<{ id: string; state: unknown }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [stale]);
+    const { rows } = await pool.query<{ id: string; state: unknown; updated: string }>("SELECT id, state, updated_at::text AS updated FROM leagues WHERE id = ANY($1::uuid[])", [stale]);
     for (const r of rows) {
       stateKept.delete(r.id);
-      stateKept.set(r.id, { at: now, state: r.state });
+      stateKept.set(r.id, { updated: r.updated, state: r.state });
     }
     while (stateKept.size > 300) stateKept.delete(stateKept.keys().next().value as string);
   }

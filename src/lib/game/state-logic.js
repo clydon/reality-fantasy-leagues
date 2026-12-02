@@ -10615,6 +10615,15 @@ class GhostLogic {
     if(!Object.keys(ep.lockedIn).length) delete ep.lockedIn;
     return true;
   }
+  // A seat catching up: the week it's on (its mark + 1) while that's open to it, to lock in for (the lock-in route): an episode of
+  // the game's, from its start, not locked in already. { episode, epId } or null.
+  static catchUpWeek(state, playerId, mark){
+    if(!GhostLogic.isCatchingUp(state, playerId) || typeof mark !== 'number' || !Number.isFinite(mark)) return null;
+    const ep = (state.episodes || []).find(e => e.number === mark + 1);
+    if(!ep || !inPlay(state, ep.number) || (GhostLogic.startFor(state, playerId) || 1) > ep.number) return null;
+    if(ep.lockedIn && ep.lockedIn[playerId]) return null;
+    return { episode: ep.number, epId: ep.id };
+  }
   // The episode this seat locked in for while it's one behind it (its mark + 1), else null: the strip's "Locked in".
   static lockedInFor(state, playerId, mark){
     if(typeof mark !== 'number' || !Number.isFinite(mark)) return null;
@@ -10772,6 +10781,10 @@ class GhostLogic {
     const ep = state.episodes.find(e => e.id === epId);
     if(!vEp || !ep) return 'That episode is ahead of you';
     if(vEp.number !== seenThrough + 1) return 'Only this week’s episode is open';
+    // Catching up, starting to watch the week (lockIn, from Watch along or Lock in) closes its moves, as revealing it would (the user,
+    // 2026-12-02: "if I'm watching along it essentially means I'm locking in my lineups"). A late move (opts.late) never gets here
+    // locked in: lateWindow closes on it first.
+    if(!late && ep.lockedIn && ep.lockedIn[playerId]) return 'You’ve started watching it, so it’s locked';
     const theirs = e => JSON.stringify([
       e.lineups && e.lineups[playerId], e.captains && e.captains[playerId], e.groupSlots && e.groupSlots[playerId], (e.picks || []).filter(pk => pk.playerId === playerId),
     ]);

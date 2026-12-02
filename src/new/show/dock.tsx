@@ -459,7 +459,8 @@ function MovesBody({
           const behind = eps.filter((n) => n < up).length;
           // A live game's episode that aired and you haven't started watching: starting to is what locks it.
           if (lateMoves.length) return "Starting to watch does.";
-          return !behind ? "Airtime does." : behind === eps.length ? "Revealing the episode does." : "Airtime does, or revealing an episode you’re catching up on.";
+          // Catching up, starting to watch it locks it too (the lock-in route, 2026-12-02).
+          return !behind ? "Airtime does." : behind === eps.length ? "Starting to watch it does." : "Airtime does, or starting an episode you’re catching up on.";
         })()}
       </p>
       </div>
