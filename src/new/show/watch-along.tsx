@@ -1364,6 +1364,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         episode={n}
         at={clockAt(clock, now)}
         onStart={makeCall}
+        solo={!couchId}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });

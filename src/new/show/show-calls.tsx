@@ -68,6 +68,7 @@ const subOf = (o: Offer) => (o.form === "own" ? "You and the couch say what happ
 export interface MakeCallBody {
   offer: string;
   span: number;
+  bots?: number;
   question?: string;
   choices?: string[];
   answer?: string | null;
@@ -78,10 +79,10 @@ export interface MakeCallBody {
  * every call left tonight; Your own), then a setup (the answers, yours tapped in it or later on the card, how long answers stay open,
  * the one line of what happens), Start it. Back goes from the setup to the menu, keeping what was set on that square.
  */
-export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void }) {
+export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean }) {
   const [chip, setChip] = useState<Chip>("now");
   const [picked, setPicked] = useState<string | null>(null);
-  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; choices: string[] }>>({});
+  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; choices: string[]; bots: number }>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const offers = read?.offers ?? [];
@@ -93,7 +94,8 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   // The square chosen was scored at your point while the sheet was open: the next one instead, said once.
   const moved = picked && !offer && picked !== "own" ? calls[0] ?? null : null;
   const o = offer ?? moved;
-  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", choices: ["Yes", "No"] }) : null;
+  // Computer players are optional (the user, 2026-12-02): off unless added; alone, offered at 2 from the start.
+  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", choices: ["Yes", "No"], bots: solo ? 2 : 0 }) : null;
   const set = (patch: Partial<NonNullable<typeof k>>) => o && k && setKept((x) => ({ ...x, [o.id]: { ...k, ...patch } }));
   const options = o ? (o.answers === "people" ? people : o.form === "own" ? (k?.choices ?? ["Yes", "No"]) : o.options) : [];
   const closes = at + (k?.span ?? 2) * 60_000;
@@ -106,7 +108,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
     if (!o || !k || busy) return;
     setBusy(true);
     setFailed(false);
-    const ok = await onStart({ offer: o.id, span: k.span, answer: k.answer, ...(o.form === "own" ? { question: k.question, choices: k.choices } : {}) });
+    const ok = await onStart({ offer: o.id, span: k.span, answer: k.answer, bots: k.bots, ...(o.form === "own" ? { question: k.question, choices: k.choices } : {}) });
     setBusy(false);
     if (ok) close();
     else setFailed(true);
@@ -126,7 +128,9 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
             {moved && <p data-call-moved className="mb-1 text-[14px] font-bold text-chyron-line">That&rsquo;s been scored at your point: {moved.question} instead</p>}
             {failed && <p data-call-failed className="mb-1 text-[14px] font-bold text-destructive">Didn&rsquo;t start. Try again.</p>}
             <p data-call-summary className="text-[14px] leading-snug text-muted-foreground">
-              <b className="font-bold text-foreground">{o.form === "own" ? "Everyone answers your question." : `Everyone calls: ${o.question}`}</b> Answers close at {clockWords(closes)} in the
+              <b className="font-bold text-foreground">
+                {o.form === "own" ? "Everyone answers your question." : `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : ""} call: ${o.question}`}
+              </b> Answers close at {clockWords(closes)} in the
               episode, for everyone at their own point.{" "}
               {o.form === "own" ? "You and the couch say what happened." : o.entry ? "Decided the moment someone scores it. Research corrects it if it's wrong." : "Research fills it in with tomorrow's results."}
             </p>
@@ -204,6 +208,28 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
               </button>
             ))}
           </div>
+          {k && (k.bots > 0 || solo) ? (
+            <>
+              <Label>
+                Computer players <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal text-muted-foreground">someone to beat</small>
+              </Label>
+              <div data-call-bots className="flex items-center gap-4">
+                <button type="button" aria-label="One fewer computer player" disabled={k.bots === 0} onClick={() => set({ bots: Math.max(0, k.bots - 1) })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
+                  −
+                </button>
+                <span className="type-num w-6 text-center text-[36px]" aria-live="polite">
+                  {k.bots}
+                </span>
+                <button type="button" aria-label="One more computer player" disabled={k.bots === 5} onClick={() => set({ bots: Math.min(5, k.bots + 1) })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
+                  +
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" data-call-add-bots onClick={() => set({ bots: 2 })} className="nd-press mt-4 flex h-11 items-center gap-1.5 text-[15px] font-bold text-muted-foreground">
+              + Add computer players <small className="font-semibold">· optional</small>
+            </button>
+          )}
         </div>
       )}
     </Sheet>

@@ -18,6 +18,7 @@ import {
   type ShowCall,
 } from "@/lib/game/show-calls";
 import { momentOf } from "@/lib/game/live-results";
+import { fnvUnit } from "@/lib/game/fnv.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
@@ -46,6 +47,7 @@ const UNDO_MS = 10_000;
 const AHEAD_SLACK_MS = 5000;
 const MAX_CALLS_A_NIGHT = 40;
 const MAX_CHOICES = 4;
+const MAX_BOTS = 5;
 
 function msParam(v: unknown, name: string): number {
   const ms = Number(v);
@@ -272,6 +274,8 @@ export interface MakeBody {
   question?: unknown;
   choices?: unknown;
   answer?: unknown;
+  /** Computer players (optional): 0 to 5, each calling one of its answers when it's made. */
+  bots?: unknown;
 }
 
 /**
@@ -302,17 +306,24 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   const answer = body.answer == null ? null : words(body.answer, 80);
   if (answer && !options.includes(answer)) throw new HttpError(400, "That isn't one of its answers");
   const anchor = anchorOf(ask, scoredAt(results, at), at);
+  const bots = body.bots === undefined ? 0 : Number(body.bots);
+  if (!Number.isInteger(bots) || bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `bots: 0 to ${MAX_BOTS}`);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const { rows: c } = await client.query("SELECT count(*)::int AS n FROM show_calls WHERE season_id = $1 AND episode = $2 AND made_by = $3", [seasonId, n, user.id]);
     if (c[0].n >= MAX_CALLS_A_NIGHT) throw new HttpError(429, "That's a lot of calls for one episode");
     const { rows } = await client.query<{ id: string; created_at: string }>(
-      `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, created_at`,
-      [seasonId, n, couch, user.id, JSON.stringify(ask), JSON.stringify(anchor), Math.min(at, aired), spanMin * 60_000, body.mode === "live" ? "live" : "stream"]
+      `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, created_at`,
+      [seasonId, n, couch, user.id, JSON.stringify(ask), JSON.stringify(anchor), Math.min(at, aired), spanMin * 60_000, body.mode === "live" ? "live" : "stream", bots]
     );
     if (answer) await client.query("INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, $3, $4)", [rows[0].id, user.id, answer, Math.min(at, aired)]);
+    // Computer players call it at once, each its own seeded pick among the answers (the same call always gets the same picks).
+    for (let i = 1; i <= bots && options.length; i++) {
+      const pick = options[Math.floor(fnvUnit(`${rows[0].id}:bot:${i}`) * options.length) % options.length];
+      await client.query("INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, NULL, $3, $4)", [rows[0].id, `bot:${i}`, pick, Math.min(at, aired)]);
+    }
     await client.query("COMMIT");
     // The couch hears once its Undo has passed (a call undone never reaches anyone); alone, nobody to tell.
     if (couch) {

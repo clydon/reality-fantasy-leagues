@@ -246,6 +246,22 @@ const MIN = 60_000;
       await pool.query(`UPDATE show_follows f SET seen_through = $3 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid, follow[0]?.seen_through ?? null]);
     }
 
+    // ---------- computer players (optional) ----------
+    r = await make("alex", { offer: "own", at: 41 * MIN, question: "Too many bots", bots: 9 });
+    check(r.status === 400, "more than 5 computer players: 400", JSON.stringify(r.body));
+    r = await make("alex", { offer: "own", at: 41 * MIN, question: "Does anyone cry", bots: 2, answer: "Yes" });
+    const withBots = r.body.id;
+    r = await read("alex", 41 * MIN + 10_000);
+    let wb = r.body.calls.find((c) => c.id === withBots);
+    check(wb?.count === 3, "two computer players call it at once (3 in with alex)", JSON.stringify(wb));
+    r = await read("alex", 43 * MIN + 30_000);
+    wb = r.body.calls.find((c) => c.id === withBots);
+    check(wb?.called?.filter((c) => /^Computer \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Computer 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
+    await act("alex", withBots, { said: "Yes", at: 43 * MIN + 30_000 });
+    r = await read("alex", 44 * MIN);
+    const botRows = r.body.tally.filter((t) => /^Computer/.test(t.name));
+    check(botRows.length === 2, "they're in the tally", JSON.stringify(r.body.tally));
+
     // ---------- ending ----------
     r = await act("riley", call, { end: true });
     check(r.status === 403, "only the maker ends it", JSON.stringify(r.body));
