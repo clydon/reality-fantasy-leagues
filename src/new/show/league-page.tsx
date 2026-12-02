@@ -916,7 +916,10 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
   const { groups, none } = pickedOf(gl, ep);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const out = groups.filter((x) => x.ok === false);
-  const story = out.length ? `${out.map((x) => x.people.map((q) => (q.you ? "Your" : `${q.first}'s`)).join(" and ")).join(", ")} streak ended: ${out.map((x) => firstName(castOf(x.id)?.name)).join(", ")} went home` : "Everyone who picked stayed in";
+  // "Your, Jordan's and Alex's streaks ended: Carter, Maggie and Danny went home" (one list of whose, one of who).
+  const and = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const whose = out.flatMap((x) => x.people.map((q) => (q.you ? "Your" : `${q.first}'s`)));
+  const story = out.length ? `${and(whose.map((w, i) => (i && w === "Your" ? "your" : w)))} streak${whose.length > 1 ? "s" : ""} ended: ${and(out.map((x) => firstName(castOf(x.id)?.name)))} went home` : "Everyone who picked stayed in";
   const next = wg.plays.next?.set ? Object.values(wg.plays.next.set).filter(Boolean).length : 0;
   return (
     <>

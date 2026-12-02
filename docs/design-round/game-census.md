@@ -50,3 +50,19 @@ fantasy apps' familiar set.
 
 The lifecycle states (a draft, waivers, the finale, Final), the dials (stages, bots, a captain, ×N, a twist, a bank, pair slots,
 bounties, roles, a parlay, legs) and one-episode games are judged on their worlds the same way.
+
+## Round 1, judged (2026-12-02): the 14 main kinds, as the viewer
+
+Story https://claude.ai/artifact/VSePD7H3wwHWk1TJBCyM6s; verdicts per surface in [game-census-judged.json](game-census-judged.json)
+(`census-sheet.js --judged=` puts them beside each frame). The standing check found "No lineup" on five game types (Outlast's Tonight row;
+picks for points, objectives and weeks won, on Scores and Tonight; the bingo card's Scores): fixed and live (f6a4df29), the bingo card's
+left for its design round. It now finds nothing across 35 game views.
+
+- **Right as they are:** lineup, pool, three lives, picks, race to 40, the cut, head to head, questions' answers, co-op's lives, Outlast.
+- **New component (a design round each):** objectives and weeks won (the episode's card of five objectives, never shown; My picks
+  says "they score what they do"); the bingo card's Scores (each card's ticks and lines for the episode).
+- **Restructure:** the stock market (ranks by worth, shows points: no prices, worth or trades).
+- **Repaints:** weeks won's Scores never names the week's winner; questions games' Standings rows carry only a movement arrow; co-op
+  never says who saved the couch; three lives says "3 lives left" twice; the pool's "streaks ended" sentence (fixed); "1 pts" (fixed).
+- **Next:** the same pass as someone behind and as a watcher, and the lifecycle and dial worlds tab by tab (read once: they hold up);
+  then the design rounds above, objectives first.

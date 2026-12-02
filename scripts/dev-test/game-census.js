@@ -68,6 +68,14 @@ async function tonightAndGames(world, who, dir) {
     await p.goto(`${BASE}/show/${S}/games`, { waitUntil: "load" });
     await p.waitForTimeout(5000);
     await hide();
+    // The Games tab holds its height (the rest folded): open every fold, so each game's card is there to shoot.
+    for (const sel of ["[data-games-fold]", "[data-games-couch-fold]", "[data-games-join-fold]"]) {
+      const f = p.locator(sel).first();
+      if (await f.count()) {
+        await f.click().catch(() => null);
+        await p.waitForTimeout(600);
+      }
+    }
     for (const [id, leagueId] of leagues) {
       const card = p.locator(`[data-game-card="${leagueId}"]`).first();
       if (!(await card.count())) continue;

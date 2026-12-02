@@ -2,7 +2,8 @@
 // A section per game (each world's games, every viewer the census shot), its kind line and spec, census-check.js's findings, and a row
 // of frames: each league tab's first view (linked to the whole page), its Tonight row opened, its Games card. Frames are copied small
 // into <census>/sheet/img with the full ones beside them, so the folder can be published as it is (test worlds only: zt-gb- people).
-//   node scripts/dev-test/census-sheet.js [--census=.ui-atlas/census/games] [--who=conor] [--judged=<judgements.json>]
+//   node scripts/dev-test/census-sheet.js [--census=.ui-atlas/census/games] [--who=conor] [--worlds=world] [--thumbs] [--out=<dir>]
+//        [--judged=<judgements.json>]
 // --judged adds a verdict and note per game and surface ({ "<world>/<game>": { "<surface>": { "verdict": "...", "note": "..." } } }).
 const fs = require("fs");
 const path = require("path");
@@ -12,7 +13,9 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const DIR = path.resolve(opt("census", ".ui-atlas/census/games"));
 const WHO = opt("who", "");
-const OUT = path.join(DIR, "sheet");
+const WORLDS = opt("worlds", "") ? opt("worlds", "").split(",") : null; // only these worlds
+const THUMBS = args.includes("--thumbs"); // small frames only, each linking to itself (a sheet small enough to publish)
+const OUT = path.resolve(opt("out", path.join(DIR, "sheet")));
 const index = JSON.parse(fs.readFileSync(path.join(DIR, "index.json"), "utf8"));
 let findings = [];
 try {
@@ -42,20 +45,20 @@ const kindOf = (f) => {
     return "";
   }
 };
-const views = index.filter((g) => !WHO || g.who === WHO);
+const views = index.filter((g) => (!WHO || g.who === WHO) && (!WORLDS || WORLDS.includes(g.world)));
 const sections = [];
 for (const g of views) {
   const base = path.join(DIR, g.world, g.who);
   const k = `${g.world}-${g.who}-${g.game}`;
   const cells = [];
-  for (const t of g.tabs) cells.push({ surface: t, key: frame(path.join(base, "league", `${g.game}~${t}.jpg`), `${k}-${t}`), full: frame(path.join(base, "league", `${g.game}~${t}.full.jpg`), `${k}-${t}-full`) });
+  for (const t of g.tabs.filter((t) => !t.includes("~"))) cells.push({ surface: t, key: frame(path.join(base, "league", `${g.game}~${t}.jpg`), `${k}-${t}`), full: THUMBS ? null : frame(path.join(base, "league", `${g.game}~${t}.full.jpg`), `${k}-${t}-full`) });
   cells.push({ surface: "tonight", key: frame(path.join(base, "tonight", `${g.game}.jpg`), `${k}-tonight`) });
   cells.push({ surface: "games", key: frame(path.join(base, "games", `${g.game}.jpg`), `${k}-games`) });
   const fs2 = findings.filter((x) => x.world === g.world && x.who === g.who && x.game === g.game);
   const j = judged[`${g.world}/${g.game}`] ?? {};
   sections.push(`<section class="game" id="${E(k)}"><header><h2>${E(g.name)} <small>${E(g.world)} · as ${E(g.who)}</small></h2><p class="kind">${E(kindOf(path.join(base, "league", `${g.game}~mine.txt`)))}</p><p class="spec">${E(g.spec)}</p>${fs2.length ? `<ul class="find">${fs2.map((x) => `<li><b>${E(x.surface)}</b> ${E(x.what)}: “${E(x.words)}”</li>`).join("")}</ul>` : ""}</header><div class="row">${cells
     .filter((c) => c.key)
-    .map((c) => `<figure><a href="img/${E(c.full ?? c.key)}.jpg"><img src="img/${E(c.key)}.t.jpg" alt="${E(g.name)}, ${E(c.surface)}" loading="lazy"></a><figcaption><b>${E(c.surface)}</b>${j[c.surface] ? ` <span class="v v-${E(j[c.surface].verdict)}">${E(j[c.surface].verdict)}</span><br>${E(j[c.surface].note)}` : ""}</figcaption></figure>`)
+    .map((c) => `<figure><a href="img/${E(c.full ?? c.key)}${THUMBS ? ".t" : ""}.jpg"><img src="img/${E(c.key)}.t.jpg" alt="${E(g.name)}, ${E(c.surface)}" loading="lazy"></a><figcaption><b>${E(c.surface)}</b>${j[c.surface] ? ` <span class="v v-${E(j[c.surface].verdict)}">${E(j[c.surface].verdict)}</span><br>${E(j[c.surface].note)}` : ""}</figcaption></figure>`)
     .join("")}</div></section>`);
 }
 // The copies, in one Python run.
@@ -63,11 +66,12 @@ fs.writeFileSync(path.join(OUT, "jobs.json"), JSON.stringify(jobs));
 execFileSync("python", ["-c", `
 import json, sys
 from PIL import Image
+THUMBS = sys.argv[2] == "1"
 for src, full, thumb in json.load(open(sys.argv[1])):
     im = Image.open(src).convert("RGB")
-    im.save(full, quality=70)
+    if not THUMBS: im.save(full, quality=70)
     t = im.copy(); t.thumbnail((240, 2000)); t = t.crop((0, 0, t.width, min(t.height, 520))); t.save(thumb, quality=72)
-`, path.join(OUT, "jobs.json")]);
+`, path.join(OUT, "jobs.json"), THUMBS ? "1" : "0"]);
 fs.unlinkSync(path.join(OUT, "jobs.json"));
 fs.writeFileSync(path.join(OUT, "index.html"), `<title>Game census</title>
 <meta name="claude:viewport-fit-sides" content="cover">

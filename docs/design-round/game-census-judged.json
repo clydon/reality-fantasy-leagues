@@ -1,0 +1,68 @@
+{
+  "world/lineup": {
+    "mine": { "verdict": "keep", "note": "The lineup for Ep 9, who starts, the empty spot, last episode in a line: the game's question." },
+    "scores": { "verdict": "keep", "note": "Box score: everyone's starters with their points, the night's stories, your miss on whose bench." },
+    "standings": { "verdict": "keep", "note": "Ladder with the gaps, the season grid by episode." },
+    "tonight": { "verdict": "keep", "note": "The night's box score in place." }
+  },
+  "world/outlast": {
+    "standings": { "verdict": "keep", "note": "Rebuilt today: the race, everyone's castaways in or out." },
+    "scores": { "verdict": "keep", "note": "Rebuilt today: the boot and whose team it hit." },
+    "tonight": { "verdict": "keep", "note": "Fixed today: the boot and who's still in (it read No lineup)." }
+  },
+  "world/pool": {
+    "mine": { "verdict": "keep", "note": "The pick, who's left to pick, picks so far." },
+    "picks": { "verdict": "keep", "note": "Who picked whom, who went home, whose streak ended." },
+    "standings": { "verdict": "keep", "note": "Streaks with the last five; the grid of each week's pick." }
+  },
+  "world/lives": {
+    "standings": { "verdict": "keep", "note": "Hearts per person, out of lives below the line." },
+    "mine": { "verdict": "repaint", "note": "\"3 lives left\" said twice (under the rule and under the picks)." }
+  },
+  "world/picks": {
+    "scores": { "verdict": "keep", "note": "Fixed today: everyone's two picks and what each scored (it read No lineup)." },
+    "standings": { "verdict": "keep", "note": "Points ladder and grid." }
+  },
+  "world/objectives": {
+    "mine": { "verdict": "new component", "note": "Picks score only on the episode's card of five objectives, but the card is never shown, and the pick ranks by moment points: \"They score what they do\" is wrong. Needs the card on My picks." },
+    "scores": { "verdict": "restructure", "note": "Shows each pick's points, not which objective it hit." },
+    "standings": { "verdict": "keep", "note": "Points ladder and grid." }
+  },
+  "world/week": {
+    "mine": { "verdict": "new component", "note": "The same objectives card as Objectives, never shown." },
+    "scores": { "verdict": "repaint", "note": "Never says who won the week (\"The night: Morgan +2\" where it means \"Morgan won Ep 8\")." },
+    "standings": { "verdict": "keep", "note": "Weeks won, the gap in weeks." }
+  },
+  "world/race": {
+    "standings": { "verdict": "keep", "note": "Distance to 40 and who needs what; the grid climbs." },
+    "scores": { "verdict": "keep", "note": "Box score." }
+  },
+  "world/cut": {
+    "standings": { "verdict": "keep", "note": "The line, who's under it, who was cut." }
+  },
+  "world/matchup": {
+    "matchup": { "verdict": "keep", "note": "Starter against starter, the other games." },
+    "standings": { "verdict": "keep", "note": "Record table, playoffs line, next opponent." }
+  },
+  "world/worth": {
+    "mine": { "verdict": "restructure", "note": "Ranks by worth but My team shows points: no price, no worth per castaway, no trade." },
+    "standings": { "verdict": "repaint", "note": "Totals are worth (76, 70) but each row's line is points (+2 Ep 8)." }
+  },
+  "world/together": {
+    "couch": { "verdict": "repaint", "note": "Lives and each night kept or lost; never who saved the couch on a kept night." }
+  },
+  "world/card": {
+    "scores": { "verdict": "new component", "note": "\"Nothing this episode\" for everyone, though Standings shows lines scored: needs each card's ticks and lines for the episode." },
+    "standings": { "verdict": "keep", "note": "Lines, the grid by episode." }
+  },
+  "world/ballot": {
+    "answers": { "verdict": "keep", "note": "Who said what, the answer, who didn't answer." },
+    "standings": { "verdict": "repaint", "note": "Each row's line is only a movement arrow: how many each got right says more (also stakes, parlay, Beat the Bot)." }
+  },
+  "over/pool": {
+    "picks": { "verdict": "repaint", "note": "\"Your and Jordan's, Alex's, Riley's streak ended\": fixed in words today." }
+  },
+  "merge/stages": {
+    "mine": { "verdict": "keep", "note": "The merge's draft with the first half's numbers." }
+  }
+}
