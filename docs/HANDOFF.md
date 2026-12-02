@@ -277,7 +277,7 @@ Newest first. The plan or archive section named holds the detail.
    https://claude.ai/artifact/GvnXCoSEaqHxwVbmmc7rbf; **slice 5 built** (stages, bots, one-episode games, the dials), story
    https://claude.ai/artifact/JTK4bm9x3oMBAa4Uaudonh; **slice 6 built** (pair slots, bounties, a secret role, a parlay, three
    legs, the twist later), story https://claude.ai/artifact/SrYAYPvMLyJK9UDGDWZ7k4. All six built; every app walk runs with
-   `walks/run-show-games.js`. Pushed to master 2026-12-01 after the pre-push checks (show-games-build.md, "Slice 6, built"); then what slices 5-6 left, built (not pushed: show-games-build.md, "What slices 5-6 left"), waiting on the user's OK to push.
+   `walks/run-show-games.js`. Pushed to master 2026-12-01 after the pre-push checks (show-games-build.md, "Slice 6, built"); then what slices 5-6 left, pushed 2026-12-02 (37d1a04c); then Outlast redesigned as a race (docs/design-round/outlast-page.md, story https://claude.ai/artifact/GRypL9es5P6RJskCC92oJA), pushed 2026-12-02 (553de7a1). Next: the user's question, a full pass of every game type's tabs and Tonight's expanded row (proposed, waiting on scope).
    **Lane B round 1 (the draft, waivers, the finale, Final): chosen 2026-12-01** as the build's slice 4,
    [game-page-lifecycle.md](design-round/game-page-lifecycle.md), story https://claude.ai/artifact/R5YYkBHS8FjGKqkkNmrNDt; Lane A needs
    the mock copied again. Co-op with someone behind: decided, BACKLOG 325. **Lane B round 2 (stages, bots, one-episode games, the
