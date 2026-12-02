@@ -384,6 +384,18 @@ async function showWorld(pool, fx) {
       { you: "Tap Score it", expect: "What happened?, with Calls waiting first", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-calls-waiting]").count()) === 1 },
       { you: "Tap the first answer in Calls waiting", expect: "It closes; the result lands with Undo; my call is decided", do: (p) => p.locator("[data-calls-waiting] [data-call-answer]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => !scoreOpenNow(a) && /Decided|called it|You had/i.test(await callCards(p).first().textContent().catch(() => "")) },
     ]);
+    await scenario("calls-doors", "Andrew looks at Tonight first; Conor at the Games tab", "The doors outside the live view open it with Make a game up.", b, [
+      { you: "Open Tonight", expect: "Under Start watching: Make a game on Ep 6", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => (await p.locator("[data-start-make]").count()) === 1 },
+      { you: "Tap Make a game on Ep 6", expect: "The live view (the Start sheet first if I hadn't started), then Make a game", do: async (p) => {
+        await p.locator("[data-start-make]").click({ timeout: 8000 });
+        await p.waitForTimeout(2500);
+        if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click();
+      }, wait: 5000, check: (a) => makeOpen(a) },
+      { you: "Phone Back", expect: "Make a game closes; still watching", do: phoneBack, wait: 1500, check: (a) => !makeOpen(a) && /page=watch/.test(a.path) },
+      { you: "The Games tab's For Ep 6 row", expect: "Make a game on Ep 6 (it's on), not Start a one-episode game", do: async (p) => { await p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" }); await p.locator("[data-start-row]").first().waitFor({ timeout: 20000 }).catch(() => {}); }, wait: 1500, check: async (a, bf, p) => (await p.locator('[data-start-row="make"]').count()) === 1 },
+      { you: "Tap it", expect: "The live view with Make a game, Every kind of game at its foot", do: async (p) => { await p.locator('[data-start-row="make"]').click({ timeout: 8000 }); await p.waitForTimeout(2500); if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click(); }, wait: 5000, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-every]").count()) === 1 },
+      { you: "Tap Every kind of game", expect: "Start a game (the gallery)", do: (p) => p.locator("[data-call-every]").click({ timeout: 6000 }), wait: 2500, check: (a) => a.dialogs.some((d) => /choose a game|start a game/i.test(d)) },
+    ]);
   } finally {
     await b.close().catch(() => {});
     if (!args.includes("--keep")) {

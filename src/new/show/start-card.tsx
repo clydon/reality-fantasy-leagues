@@ -160,6 +160,18 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
           <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
           {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-[13px] font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
         </button>
+        {/* Show calls: a game on the episode once it's aired (a call needs your point in it: the live view opens with the sheet). */}
+        {sit.kind !== "early" && (
+          <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge">
+            <span className="grid size-9 flex-none place-items-center rounded-[8px] bg-secondary text-[20px] font-bold" aria-hidden>
+              +
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-[15.5px] font-bold">Make a game on {epName(show.words, sit.n, "short")}</b>
+              <small className="block truncate text-[13px] text-muted-foreground">Call what happens next, with the couch</small>
+            </span>
+          </button>
+        )}
         {alt && (
           <button
             type="button"

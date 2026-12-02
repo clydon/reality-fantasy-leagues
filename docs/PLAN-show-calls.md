@@ -89,8 +89,11 @@ ring. watch-along.tsx reads calls every 8 s while it's on (and after every write
 the tally once one's decided; Thumb gains the game slot and Score it's count; ScoreItSheet a top slot. The server closes a call for
 answers once it's decided at your point (nobody calls what they've seen). Walked on the app: walkthrough.js `calls-main`,
 `calls-mistap`, `calls-score` (12 of 12 as expected, the rest looks); check-show-calls.js 48.
-Left in step 5: the doors outside the live view (Tonight's episode card, the Games tab's For Ep N, Tonight's "N calls from the
-couch's night" for someone behind), a call's line in the couch chat, and the landed plate's words for a result scored from a call
+**Slice B (2026-12-02): the doors.** Tonight's episode card (an aired episode: "Make a game on Ep 6 · Call what happens next, with
+the couch") and the Games tab's For Ep N row (once it's aired, in place of Start a one-episode game) open the live view with Make a
+game up (`?make=1`: a call needs your point in the episode; the Start sheet first if you hadn't started); the sheet's foot keeps Every
+kind of game (Start a game's gallery). Walked: walkthrough.js `calls-doors`, 6 of 6.
+Left in step 5: Tonight's "N calls from the couch's night" for someone behind, a call's line in the couch chat, and the landed plate's words for a result scored from a call
 (it says Score it's "Couch draft · research confirms by noon").
 
 ## Noticed, not done

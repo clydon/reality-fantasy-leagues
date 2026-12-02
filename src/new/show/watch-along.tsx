@@ -80,6 +80,7 @@ import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
+import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
 
@@ -100,15 +101,16 @@ import { useOpenReveal } from "./reveal";
 // whether the session moved every few seconds while it's open (with the reactions while it runs), slower once it's sat still a
 // while (docs/HOSTING.md).
 
-/** Opening the watch along from inside the show space: your next episode, or `ep`. */
+/** Opening the watch along from inside the show space: your next episode, or `ep`; `make`, with Make a game open once you're
+ *  watching (show calls: Tonight's and the Games tab's door; a call needs your point in the episode, which only the live view has). */
 export function useOpenWatch() {
-  const page = usePushedPage("watch", ["ep", "plan"]);
-  return (ep?: number | null) => page.showWith(ep ? { ep: String(ep) } : {});
+  const page = usePushedPage("watch", ["ep", "plan", "make"]);
+  return (ep?: number | null, opts: { make?: boolean } = {}) => page.showWith({ ...(ep ? { ep: String(ep) } : {}), ...(opts.make ? { make: "1" } : {}) });
 }
 
 /** Opening a planned night's watch along, together (step 13 part 3): over its show when you're in it, else the show with it open. */
 export function useOpenTogether() {
-  const page = usePushedPage("watch", ["ep", "plan"]);
+  const page = usePushedPage("watch", ["ep", "plan", "make"]);
   const pathname = usePathname();
   const nav = useNav();
   return (p: { seasonId: string; episode: number; id: string }) => {
@@ -209,7 +211,7 @@ const noop = () => () => {};
 
 /** The watch along, over the show space while `?page=watch` (mounted in its frame). */
 export function WatchAlongPage({ show }: { show: ShowData }) {
-  const page = usePushedPage("watch", ["ep", "plan"]);
+  const page = usePushedPage("watch", ["ep", "plan", "make"]);
   const params = useSearchParams();
   const asked = Number(params.get("ep")) || null;
   const plan = (asked && params.get("plan")) || null;
@@ -224,7 +226,7 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
       // A sport's season: the game itself, live (docs/PLAN-live-view.md slice 1), not a clock beside the TV.
       <SportLiveForEpisode seasonId={show.header.seasonId} episode={episode} onClose={page.close} />
     ) : episode ? (
-      <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} onClose={page.close} />
+      <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} onClose={page.close} />
     ) : (
       <Layer>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
@@ -305,7 +307,7 @@ type Float = { key: string; kind: ReactKind; userId: string; name: string; me: b
 /** A planned night is due: the live airing has started, or a shared start is 15 minutes off (or past). */
 const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
 
-function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: ShowData; episode: number; planId: string | null; onClose: () => void }) {
+function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
   const header = show.header!;
   const seasonId = header.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -340,6 +342,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const [calls, setCalls] = useState<CallsRead | null>(null);
   const [makeOpen, setMakeOpen] = useState(false);
   const [callBusy, setCallBusy] = useState(false);
+  // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
+  // hadn't started), once.
+  const makeDone = useRef(false);
   const [readLines, setReadLines] = useState(0);
   // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
   const [landed, setLanded] = useState<string | null>(null);
@@ -890,6 +895,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
     }
   }, [seasonId, couchId, n]);
   useEffect(() => {
+    if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
+    makeDone.current = true;
+    setMakeOpen(true);
+  }, [makeAsked, phase, sc]);
+  useEffect(() => {
     if (phase !== "on") return;
     void loadCalls();
     const t = setInterval(() => document.visibilityState === "visible" && void loadCalls(), 8000);
@@ -1337,7 +1347,19 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
           }
         />
       )}
-      <MakeCallSheet open={makeOpen} onClose={() => setMakeOpen(false)} read={calls} sc={sc} episode={n} at={clockAt(clock, now)} onStart={makeCall} />
+      <MakeCallSheet
+        open={makeOpen}
+        onClose={() => setMakeOpen(false)}
+        read={calls}
+        sc={sc}
+        episode={n}
+        at={clockAt(clock, now)}
+        onStart={makeCall}
+        onEvery={() => {
+          setMakeOpen(false);
+          openStartGame({ seasonId, couchId, length: "next" });
+        }}
+      />
 
       {phase === "start" &&
         (together ? (

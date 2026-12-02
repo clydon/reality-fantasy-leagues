@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
+import { Check, ChevronRight, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
 import type { CallsRead, CallView, ScoreAdd, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
@@ -76,7 +76,7 @@ export interface MakeCallBody {
  * every call left tonight; Your own), then a setup (the answers, yours tapped in it or later on the card, how long answers stay open,
  * the one line of what happens), Start it. Back goes from the setup to the menu, keeping what was set on that square.
  */
-export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean> }) {
+export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void }) {
   const [chip, setChip] = useState<Chip>("now");
   const [picked, setPicked] = useState<string | null>(null);
   const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; choices: string[] }>>({});
@@ -167,6 +167,11 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart }:
                 </li>
               ))}
             </ul>
+          )}
+          {onEvery && (
+            <button type="button" data-call-every onClick={onEvery} className="nd-press mt-3 flex h-12 w-full items-center justify-center gap-1 text-[15px] font-bold text-muted-foreground">
+              Every kind of game <ChevronRight className="size-4" aria-hidden />
+            </button>
           )}
         </>
       ) : (
