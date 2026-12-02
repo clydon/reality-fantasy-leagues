@@ -122,6 +122,20 @@ const MIN = 60_000;
     check(r.body.tally.length === 3 && Object.values(pts).sort().join() === "0,1,1", "the tally: alex and jordan 1, riley 0", JSON.stringify(r.body.tally));
     check(!r.body.offers.some((o) => o.id === "wins:rewardChallenge") && r.body.offers[0].id === "wins:immunityChallenge", "a winner scored at her point isn't offered again: Immunity leads", JSON.stringify(r.body.offers.map((o) => o.id)));
 
+    // ---------- decided at your point: closed for answers ----------
+    r = await make("riley", { offer: "leaves:tribalCouncil", at: 29 * MIN, span: 5 });
+    const late = r.body.id;
+    await age(late);
+    const tribal = entryShapes(book.blocks).segments.find((s) => s.id === "tribalCouncil").entries.find((e) => e.wayOut?.length);
+    r = await as.riley.call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { entry: tribal.key, out: true, people: [(await read("riley", 30 * MIN)).body.people[0]], at: 30 * MIN, call: late });
+    check(r.status === 200, "riley scores who went home from her call at 30:00", JSON.stringify(r.body));
+    r = await act("jordan", late, { answer: (await read("jordan", 31 * MIN)).body.people[1], at: 31 * MIN });
+    check(r.status === 409, "jordan at 31:00, still inside its 5 minutes: decided at his point, so closed (409)", JSON.stringify(r.body));
+    r = await act("jordan", late, { answer: (await read("jordan", 29 * MIN + 30_000)).body.people[1], at: 29 * MIN + 30_000 });
+    check(r.status === 200, "at 29:30, before it was scored, he can still call it", JSON.stringify(r.body));
+    d = (await read("jordan", 31 * MIN)).body.calls.find((c) => c.id === late);
+    check(d?.openness === "closed" && d.decision?.answer, "his card at 31:00: closed, decided", JSON.stringify(d));
+
     // ---------- research corrects it ----------
     await pool.query("UPDATE show_calls SET research = $2 WHERE id = $1", [call, JSON.stringify({ answer: toka })]);
     r = await read("riley", 31 * MIN);

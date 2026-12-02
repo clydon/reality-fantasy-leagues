@@ -52,6 +52,8 @@ import {
   type TogetherAnswer,
   type WatchRead,
   scoreApi,
+  showCallsApi,
+  type CallsRead,
   type LiveGames,
   type LiveLock,
   type LiveSeen,
@@ -76,6 +78,8 @@ import { GameCards } from "./live-cards";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
+import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
+import { CallTally } from "../sports/call-card";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
 
@@ -332,6 +336,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
+  // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
+  const [calls, setCalls] = useState<CallsRead | null>(null);
+  const [makeOpen, setMakeOpen] = useState(false);
+  const [callBusy, setCallBusy] = useState(false);
   const [readLines, setReadLines] = useState(0);
   // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
   const [landed, setLanded] = useState<string | null>(null);
@@ -873,6 +881,62 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
     };
   }, [phase, sc, scTried, seasonId, couchId, n, clock.since]);
 
+  // Show calls: read at your point every 8 s while it's on (and the page is seen), and after every write.
+  const loadCalls = useCallback(async () => {
+    try {
+      setCalls(await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock())));
+    } catch {
+      // A show with no rulebook yet, or a moment out of reach: no calls this time.
+    }
+  }, [seasonId, couchId, n]);
+  useEffect(() => {
+    if (phase !== "on") return;
+    void loadCalls();
+    const t = setInterval(() => document.visibilityState === "visible" && void loadCalls(), 8000);
+    return () => clearInterval(t);
+  }, [phase, loadCalls]);
+  /** A call write, then a fresh read; a refusal said quietly. */
+  const callWrite = async (f: () => Promise<unknown>) => {
+    if (callBusy) return false;
+    setCallBusy(true);
+    try {
+      await f();
+      await loadCalls();
+      return true;
+    } catch (e) {
+      toast.quiet((e as Error).message);
+      return false;
+    } finally {
+      setCallBusy(false);
+    }
+  };
+  const makeCall = async (b: MakeCallBody) => {
+    let made: { id: string } | null = null;
+    const ok = await callWrite(async () => {
+      made = await showCallsApi.make(seasonId, couchId, n, { ...b, at: clockAt(clockRef.current, wallClock()), mode });
+    });
+    if (ok && made) {
+      const id = (made as { id: string }).id;
+      toast(couchId ? "Made · the couch hears in 10 s" : "Made", { undo: () => void callWrite(() => showCallsApi.undo(seasonId, couchId, n, id)) });
+    }
+    return ok;
+  };
+  const cardActs: CardActs = {
+    answer: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) })),
+    say: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) })),
+    score: (v, a) => {
+      const body = scoreFor(v, a);
+      if (body) void scoreAct.add(body).then(() => loadCalls());
+    },
+    end: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
+    carry: (v) =>
+      void callWrite(async () => {
+        await showCallsApi.act(seasonId, couchId, n, v.id, { carry: true });
+        toast("Carried to the next episode · the couch is told", { undo: () => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { uncarry: true })) });
+      }),
+    letGo: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { letGo: true })),
+  };
+
   /** After a write: what reaches you now, at once (the version moved). */
   const refresh = async () => {
     rvRef.current = "";
@@ -1088,7 +1152,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
             )}
           </div>
         )}
-        {games && !preAir && <GameCards games={games.games} sc={sc} />}
+        {/* The calls: above the game cards while one's open or waiting on what happened (it's the moment's), below them after. */}
+        {(() => {
+          if (!calls || !calls.calls.length || preAir) return games && !preAir ? <GameCards games={games.games} sc={sc} /> : null;
+          const active = calls.calls.some((v) => v.openness === "open" || (v.openness === "closed" && !v.decision));
+          const block = (
+            <div data-show-calls className="mx-4 mt-3 flex flex-col gap-2">
+              {calls.calls.some((v) => v.decision?.answer) && <CallTally rows={calls.tally} />}
+              {[...calls.calls].reverse().map((v) => (
+                <ShowCallCard key={v.id} v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} />
+              ))}
+            </div>
+          );
+          const cards = games && !preAir ? <GameCards games={games.games} sc={sc} /> : null;
+          return active ? <>{block}{cards}</> : <>{cards}{block}</>;
+        })()}
         {sc && shown.length ? (
           <ResultFeed
             results={shown}
@@ -1208,9 +1286,58 @@ function WatchAlong({ show, episode: n, planId: planAsked, onClose }: { show: Sh
           {unread > 0 && <i className="grid h-6 min-w-6 flex-none place-items-center rounded-full bg-chyron px-1.5 text-[12.5px] font-extrabold not-italic text-chyron-foreground">{unread}</i>}
         </button>
       )}
-      <Thumb sc={sc} results={shown} unread={sheet === "room" ? 0 : unread} opensAt={preAir ? hourOf(clock.since!) : null} onRoom={openRoom} onScore={() => setScoreOpen({ k: "what" })} />
+      <Thumb
+        sc={sc}
+        results={shown}
+        unread={sheet === "room" ? 0 : unread}
+        opensAt={preAir ? hourOf(clock.since!) : null}
+        onRoom={openRoom}
+        onScore={() => setScoreOpen({ k: "what" })}
+        waiting={calls ? waitingOf(calls.calls).length : 0}
+        game={
+          sc && !preAir ? (
+            <GameButton
+              onClick={() => {
+                setMakeOpen(true);
+                void loadCalls();
+              }}
+              left={(() => {
+                const o = calls?.calls.find((v) => v.openness === "open");
+                return o ? Math.max(0, o.closesAtMs - clockAt(clock, now)) : null;
+              })()}
+              of={(() => {
+                const o = calls?.calls.find((v) => v.openness === "open");
+                return o ? o.closesAtMs - o.madeAtMs : 1;
+              })()}
+            />
+          ) : undefined
+        }
+      />
 
-      {sc && <ScoreItSheet sc={sc} open={scoreOpen} results={shown} onClose={() => setScoreOpen(null)} act={scoreAct} />}
+      {sc && (
+        <ScoreItSheet
+          sc={sc}
+          open={scoreOpen}
+          results={shown}
+          onClose={() => setScoreOpen(null)}
+          act={scoreAct}
+          top={
+            calls ? (
+              <CallsWaiting
+                calls={waitingOf(calls.calls)}
+                sc={sc}
+                onScore={(v, a) => {
+                  const body = scoreFor(v, a);
+                  if (!body) return;
+                  setScoreOpen(null);
+                  void scoreAct.add(body).then(() => loadCalls());
+                }}
+              />
+            ) : null
+          }
+        />
+      )}
+      <MakeCallSheet open={makeOpen} onClose={() => setMakeOpen(false)} read={calls} sc={sc} episode={n} at={clockAt(clock, now)} onStart={makeCall} />
 
       {phase === "start" &&
         (together ? (

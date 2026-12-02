@@ -81,6 +81,18 @@ start), everyone's answers carried, readable and answerable before that episode 
 else on it is). tests/show-call-research.test.js (3); check-show-calls.js now 44 checks. **The prompt's words wait on the user's look
 when this merges** (as the facts run's did). Not yet: the quiet morning notice when research changes a call (step 6, with the push).
 
+**Step 5, slice A: the live view (2026-12-02).** `src/new/show/show-calls.tsx`: Make a game (the sports sheet's chips, squares
+drawn as the answers, a setup with the answers, how long answers stay open and the one line, Start it, Back to the squares), the call
+card (the sports call card's anatomy; covered until your clock passes its decision; What happened? on the card when nobody's scored
+it, the couch's say on its own question; End it?; Carry it / Let it go), Score it's Calls waiting, and the game button with its
+ring. watch-along.tsx reads calls every 8 s while it's on (and after every write), puts open or waiting calls above the game cards,
+the tally once one's decided; Thumb gains the game slot and Score it's count; ScoreItSheet a top slot. The server closes a call for
+answers once it's decided at your point (nobody calls what they've seen). Walked on the app: walkthrough.js `calls-main`,
+`calls-mistap`, `calls-score` (12 of 12 as expected, the rest looks); check-show-calls.js 48.
+Left in step 5: the doors outside the live view (Tonight's episode card, the Games tab's For Ep N, Tonight's "N calls from the
+couch's night" for someone behind), a call's line in the couch chat, and the landed plate's words for a result scored from a call
+(it says Score it's "Couch draft · research confirms by noon").
+
 ## Noticed, not done
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
   explicit link (step 3) and research's anchored question (step 4) are the defences, and "Which is right?" the couch's.

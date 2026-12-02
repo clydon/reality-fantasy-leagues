@@ -33,8 +33,9 @@ export interface CallAsk {
   options: string[];
   segment: string | null;
   segmentName: string | null;
-  /** Score it's entry a result for it is made with. */
+  /** Score it's entry a result for it is made with, and the rulebook's moment id Score it's write takes for it (a shortcut's). */
   entry: string | null;
+  scoreMoment: string | null;
   /** The season's event ids that answer it (a win, a moment); empty for leaves (its ways out answer it). */
   moments: string[];
   /** The ways out that answer it (leaves). */
@@ -123,7 +124,7 @@ function timesScored(scored: Scored[], segment: string, ways: string[]): number 
  */
 export function callOffers(ctx: OffersCtx): CallAsk[] {
   const blocks = (isObj(ctx.blocks) ? ctx.blocks : {}) as Partial<RulebookBlocks>;
-  const own: CallAsk = { id: "own", form: "own", question: "", answers: "yesNo", options: ["Yes", "No"], segment: null, segmentName: null, entry: null, moments: [], ways: [], next: false, settler: "couch" };
+  const own: CallAsk = { id: "own", form: "own", question: "", answers: "yesNo", options: ["Yes", "No"], segment: null, segmentName: null, entry: null, scoreMoment: null, moments: [], ways: [], next: false, settler: "couch" };
   const shapes: EntryShapes = entryShapes(blocks);
   const ranges = blocks.season ? phaseRanges(blocks as RulebookBlocks, ctx.phaseStarts ?? {}) : {};
   const segs = new Map(list(blocks.segments as Seg[] | undefined).filter(isObj).map((s) => [s.id, s]));
@@ -147,10 +148,11 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
       const e = grouped && groupEntry ? groupEntry : !grouped ? personEntry : groupEntry ?? personEntry;
       if (e) {
         const asGroups = grouped && e.type === "group";
-        const moments = e.moments.filter((m) => [`${seg.id}Won`, `${seg.id}GroupWon`, `${seg.id}First`].includes(m)).map(ev);
+        const own = e.moments.filter((m) => [`${seg.id}Won`, `${seg.id}GroupWon`, `${seg.id}First`].includes(m));
+        const moments = own.map(ev);
         wins.push({
           id: `wins:${seg.id}`, form: "wins", question: `Who wins ${seg.name.replace(/^The /, "the ")}?`, answers: asGroups ? "groups" : "people", options: asGroups ? [...ctx.groups] : [],
-          segment: seg.id, segmentName: seg.name, entry: e.key, moments, ways: [], next: false, settler: settlerOf(blocks, e.moments),
+          segment: seg.id, segmentName: seg.name, entry: e.key, scoreMoment: own[0] ?? null, moments, ways: [], next: false, settler: settlerOf(blocks, e.moments),
         });
       }
     }
@@ -158,10 +160,11 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
     // next one once it's happened at your point.
     const words = seg.decidedBy === "headToHead" ? null : leaveWords(waysBy(blocks, seg.id));
     if (words) {
-      const e = shape.entries.find((x: Entry) => x.type === "votes") ?? shape.entries[0] ?? null;
+      // Scored live only from an entry Score it records the way out with (a vote's `out`); else research settles it.
+      const e = shape.entries.find((x: Entry) => !!x.wayOut?.length) ?? null;
       leaves.push({
         id: `leaves:${seg.id}`, form: "leaves", question: `Who's ${words}${scoredHere ? " next" : ""}?`, answers: "people", options: [],
-        segment: seg.id, segmentName: seg.name, entry: e?.key ?? null, moments: [], ways, next: scoredHere > 0, settler: "research",
+        segment: seg.id, segmentName: seg.name, entry: e?.key ?? null, scoreMoment: null, moments: [], ways, next: scoredHere > 0, settler: "research",
       });
     }
   }
@@ -172,7 +175,7 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
     .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twistMoments.has(m)))
     .map((e: Entry) => ({
       id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
-      segment: null, segmentName: null, entry: e.key, moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)),
+      segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)),
     }));
   return [...wins, ...leaves, ...anyone, own];
 }

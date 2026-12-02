@@ -154,6 +154,10 @@ export interface CallView {
   segmentName: string | null;
   next: boolean;
   settler: CallAsk["settler"];
+  /** What Score it's write takes to score it from the call (its shortcut, the card's What happened?): the entry, the rulebook's
+   *  moment (null for someone leaving: `out`). */
+  entry: string | null;
+  scoreMoment: string | null;
   maker: { userId: string; name: string; you: boolean };
   madeAtMs: number;
   closesAtMs: number;
@@ -219,12 +223,14 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   for (const r of rows) {
     const call = asCall(r);
     const mine = r.made_by === user.id;
-    const openness = openFor(call, point);
-    if (!mine && openness === "notYet") continue;
     const all = answers.rows.filter((a) => a.call_id === r.id && !a.taken_back_at);
     const d = decisionOf(call, results, r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })));
-    // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored.
+    // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored;
+    // decided at your point, it's closed for answers (nobody calls what they've seen).
     const reached = d.answer != null && (where.seen || (d.atMs != null && at != null && at >= d.atMs));
+    const raw = openFor(call, point);
+    if (!mine && raw === "notYet") continue;
+    const openness: Openness = raw === "open" && reached ? "closed" : raw;
     if (reached) decided.push({ id: r.id, decision: d });
     views.push({
       id: r.id,
@@ -235,6 +241,8 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
       segmentName: r.ask.segmentName,
       next: r.ask.next,
       settler: r.ask.settler,
+      entry: r.ask.entry,
+      scoreMoment: r.ask.scoreMoment ?? null,
       maker: { userId: r.made_by, name: r.maker, you: mine },
       madeAtMs: r.made_at_ms,
       closesAtMs: closesAtMs(call),
@@ -375,6 +383,11 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   const at = before ? null : Math.min(msParam(body.at, "at"), aired);
   const begun = before ? (await progress(user.id, seasonId, n)).started : true;
   if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
+  // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
+  if (at != null && row.ask.form !== "own") {
+    const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research);
+    if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
+  }
   if (body.answer === null) {
     await pool.query("UPDATE show_call_answers SET taken_back_at = now() WHERE call_id = $1 AND who = $2", [callId, user.id]);
     return { ok: true };
