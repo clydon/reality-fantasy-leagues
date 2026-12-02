@@ -19,6 +19,8 @@
 //                    "Goal"), your clock held just after it (as tapping that play in the sync sheet would), a shot of the
 //                    view (<game>-at-NN.png) and of its strip (<game>-at-NN-strip.png), and what the strip says; at most
 //                    --shots=12 a game. Works on a game that's over too. Checks errors and width only; read the shots.
+//   --replay=300,900 with --match: football's field tapped to draw the play again, its strip shot at each of those ms
+//                    (<game>-at-NN-replay-0300.png): the animation, frame by frame
 //   --theme=studio   the light look, set as Settings' Appearance does (the account's, PUT /api/me/profile, put back after)
 //
 // Needs the dev server (BASE, http://localhost:3000 by default) and a local database; real ESPN and, with .env.local's keys,
@@ -40,6 +42,7 @@ const W = Number(arg("width", "390"));
 const MAX = Number(arg("max", "4"));
 const MATCH = arg("match", "") ? new RegExp(arg("match", "")) : null;
 const SHOTS = Number(arg("shots", "12"));
+const REPLAY = arg("replay", "").split(",").filter(Boolean).map(Number);
 const THEME = arg("theme", "");
 const OUT = arg("out", path.join(os.tmpdir(), "watch-live"));
 fs.mkdirSync(OUT, { recursive: true });
@@ -99,6 +102,15 @@ async function atPlays(g) {
     await p.screenshot({ path: path.join(OUT, `${shot}.png`) });
     const strip = p.locator("[data-sport-strip]");
     if (await strip.count()) await strip.screenshot({ path: path.join(OUT, `${shot}-strip.png`) });
+    // --replay=ms,ms: tap football's field to draw the play again, and shoot its strip at each of those moments.
+    if (REPLAY.length && (await p.locator("[data-fp-field]").count())) {
+      await p.locator("[data-fp-field]").click();
+      const t0 = Date.now();
+      for (const ms of REPLAY) {
+        await p.waitForTimeout(Math.max(0, ms - (Date.now() - t0)));
+        await strip.screenshot({ path: path.join(OUT, `${shot}-replay-${String(ms).padStart(4, "0")}.png`) });
+      }
+    }
     const look = await p.evaluate(() => ({
       label: document.querySelector("[data-sport-strip]")?.getAttribute("aria-label") ?? null,
       where: document.querySelector("[data-sport-where]")?.textContent.trim() ?? "",

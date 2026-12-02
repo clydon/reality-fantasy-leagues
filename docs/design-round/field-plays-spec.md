@@ -186,3 +186,17 @@ going'." The mock: `.impeccable/mocks/field-top` (local), version 4 of the same 
 - **Penalties:** the field between the old spot and the new turns yellow, labelled with the flagged side and the yards
   ("HOU 4 YDS"); the old line stays dashed.
 - **Kept:** nothing told before the ball gets there; the result line; the lower thirds and the end-zone flood; 130 px.
+
+## Round 5 and built (2026-12-02)
+
+The user's last notes on round 4: a slightly larger ball and type, then the ball half as big again (1.5×, "woops maybe too
+big" at 2×); a penalty's side marked in the score (a yellow flag on its mark, a yellow edge), the yards on the field one
+yellow plate signed for the offence ("−4 YDS" when it was flagged, "+5 YDS" when the defence was), the side's tag gone from
+the field (it read "HOU HOU" beside the possession tag); a kick turning end over end with backspin, seen from the side.
+The yards sit beside the ball on the side it was going, the 1st down plate beside its line away from the ball.
+
+Built as the mock: `src/new/sports/field-motion.js` is its engine (a play's words and spots into a timeline, read at any
+moment, drawn in SVG and a few laid-over plates); live-strip.tsx's Field lays out the strip and hands it the plays you've
+reached (the one you've just reached drawn as it happens, a jump or opening the view settled; tap the field to replay);
+live-view.tsx's score bar takes the football, the flag and the held score from it. Checked at 390 on real plays:
+`node scripts/dev-test/watch-live.js --games=football/nfl:<event> --match="PENALTY on|TOUCHDOWN" --replay=400,900,1400`.
