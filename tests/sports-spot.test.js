@@ -113,3 +113,54 @@ test("hockey: a minor gives the other side a power play from its moment, ending 
   const later = list.find((p) => p.period === pen.period && p.clock && secs(p.clock) >= secs(pen.clock) + 125);
   if (later) assert.notEqual(later.spot.powerPlay, other, "over after its two minutes");
 });
+
+test("football: a flag on a play says the side it's on, who, the foul, its yards and the spot they're walked off from", () => {
+  const list = plays("football/nfl", NFL);
+  const flagged = list.filter((p) => p.spot.flag);
+  assert.ok(flagged.length >= 15, "the recording's flags are read");
+  // A false start, no play: the yards walked off from the line, 5 back (SF is the home side, 25; the SF 20 is 20).
+  const fs = list.find((p) => /^PENALTY on SF-C\.McKivitz, False Start/.test(p.text));
+  assert.deepEqual(fs.spot.flag, { team: "25", person: null, name: "C.McKivitz", foul: "False Start", yards: 5, from: 20, call: "accepted" });
+  assert.equal(fs.spot.yardLine, 15);
+  // On a side, nobody named.
+  const men = list.find((p) => /Defensive Too Many Men on Field/.test(p.text)).spot.flag;
+  assert.equal(men.team, "25");
+  assert.equal(men.name, null);
+  assert.equal(men.yards, 5);
+  // Declined: no yards and no spot; who's named, and the box score knows them.
+  const declined = list.find((p) => /Penalty on ARZ-D\.Burke, Defensive Holding, declined/.test(p.text)).spot.flag;
+  assert.equal(declined.call, "declined");
+  assert.equal(declined.yards, null);
+  assert.equal(declined.from, null);
+  assert.ok(declined.person, "D.Burke is in the box score");
+  // A spot foul: the yards from where the foul was (19, to the SF 1).
+  const dpi = list.find((p) => /PENALTY on SF-D\.Lenoir, Defensive Pass Interference, 19 yards/.test(p.text));
+  assert.equal(dpi.spot.flag.yards, 19);
+  assert.equal(dpi.spot.flag.from, 20);
+  assert.equal(dpi.spot.yardLine, 1);
+  // Between downs: the yards, but no spot to walk them from.
+  const between = list.find((p) => /enforced between downs/.test(p.text)).spot.flag;
+  assert.equal(between.yards, 15);
+  assert.equal(between.from, null);
+  // A play with an accepted flag and a declined one shows the accepted one.
+  const two = list.find((p) => /P\.Johnson, Offensive Holding.*T\.McBride, Offensive Offside, declined/.test(p.text)).spot.flag;
+  assert.equal(two.name, "P.Johnson");
+  assert.equal(two.call, "accepted");
+  // A play with no flag has none.
+  assert.ok(list.some((p) => !p.spot.flag && /pass short/.test(p.text)));
+});
+
+test("football: offsetting fouls, and ESPN's own penalty when the words can't be read", () => {
+  const { flagOf } = jiti("../src/lib/sports/football.ts");
+  const c = { codeOf: (k) => ({ NYG: "19", DAL: "6" })[k] ?? null, xOf: () => 35 };
+  const off = flagOf({}, "PENALTY on NYG-K.Thibodeaux, Unnecessary Roughness, offsetting, enforced at NYG 35 - No Play. PENALTY on DAL-T.Smith, Unnecessary Roughness, offsetting.", c);
+  assert.equal(off.call, "offsetting");
+  assert.equal(off.yards, null);
+  const espn = flagOf({ penalty: { yards: 10, type: { text: "Offensive Holding" }, status: { slug: "accepted" } } }, "A play whose words say nothing of it.", c);
+  assert.deepEqual(espn, { team: null, person: null, name: null, foul: "Offensive Holding", yards: 10, from: null, call: "accepted" });
+  assert.equal(flagOf({}, "C.McCaffrey up the middle to SF 20 for 5 yards (N.Muse).", c), null);
+  // "TOUCHDOWN NULLIFIED by Penalty" names no flag of its own; the PENALTY after it does.
+  const nullified = flagOf({}, "B.Purdy scrambles left end for 45 yards, TOUCHDOWN NULLIFIED by Penalty.PENALTY on DAL-G.Kittle, Offensive Holding, 10 yards, enforced at NYG 10.", c);
+  assert.equal(nullified.name, "G.Kittle");
+  assert.equal(nullified.yards, 10);
+});

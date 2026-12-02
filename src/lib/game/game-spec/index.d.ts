@@ -307,6 +307,9 @@ export interface SpecQuestion {
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
+  /** Asked once, closing at the finale: open only for the season's last `last` episodes, the finale among them (1: once you've
+   *  seen the episode before the finale); left out, open from the start. */
+  opens?: { last: number };
   /** A right answer's (a right pick's). */
   points: number;
   settle: SpecSettle;

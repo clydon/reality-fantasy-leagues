@@ -446,6 +446,10 @@ const VOCAB = {
 //           for each change made once the game started, a first answer made then counting as one ("seal a winner pick
 //           before the premiere; every change costs a point"); never below 0. The answers carry when (game_answers.late,
 //           changes: migration 0201)
+//   opens   { last } (asked once, closing at the finale): open only for the season's last `last` episodes, the finale among them,
+//           once you've seen the one before them (last 1: "who wins?" once you've seen the episode before the finale; no spoiler mark,
+//           once it's aired). Before then it isn't yours to answer and asks nothing of you (AnswerLogic.opensAfter, notOpenYet).
+//           A finale nobody's listed yet leaves it open, as it leaves it unlocked. Never with shrink
 //   points  a right answer's (a right pick's; asked of each person, each right answer's), 0 to MAX_QUESTION_POINTS
 //   asked   once (for the game) | each (every episode it plays, each its own answer) | every (A7: once for each run of
 //           `every` episodes from the game's first, about that run) | phase (A7: once for each phase of the season the game
@@ -3045,6 +3049,12 @@ function questionProblems(q, at, s, ids, league) {
     // C2 part 4: a shrinking call that's shared is each right call at what it's worth when it was made, then shared (the scoring
     // sequence's order: a line's worth, then the share).
   }
+  // A call open only for the last episodes before the finale ("who wins?" once the episode before it has been seen).
+  if (q.opens !== undefined) {
+    if (!(isObj(q.opens) && isInt(q.opens.last, 1) && q.opens.last <= MAX_WINDOW)) add('opens', `Open for the season's last 1 to ${MAX_WINDOW} episodes, the finale among them: { last }`);
+    else if (!(q.asked === 'once' && q.closes === 'finale')) add('opens', 'Only a call that closes at the finale opens late: asked once, closing at the finale');
+    else if (q.shrink !== undefined) add('opens', 'A call that opens late can\'t shrink: nobody can make it early');
+  }
   // F3 part 2: a group question asked each episode about one episode reads its groups from the format's state over time on a
   // season played in groups the league doesn't hold (pairs); `fallback` says what it does when they aren't sure.
   if (q.fallback !== undefined) {
@@ -3151,6 +3161,7 @@ const KEYS = {
   twist: ['of', 'who', 'by', 'tie', 'closes', 'fallback'],
   twistOf: ['id', 'name', 'times', 'moment'],
   shrink: ['points', 'per'],
+  opens: ['last'],
   rank: ['by', 'race', 'cut', 'oneLeft', 'allOut', ...MATCHUP_KEYS, 'ties', 'teams', 'handicap'],
   race: ['to'],
   teams: ['of', 'made', 'score', 'unplaced', 'names'],
@@ -3166,7 +3177,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after'],
   beat: ['by', 'none'],
 };
@@ -3231,6 +3242,7 @@ function unknownKeys(s) {
     if (isObj(q)) {
       check(q.settle, KEYS.settle, `ask[${i}].settle`);
       check(q.shrink, KEYS.shrink, `ask[${i}].shrink`);
+      check(q.opens, KEYS.opens, `ask[${i}].opens`);
       check(q.beat, KEYS.beat, `ask[${i}].beat`);
       check(q.legs, KEYS.ticketLegs, `ask[${i}].legs`);
     }

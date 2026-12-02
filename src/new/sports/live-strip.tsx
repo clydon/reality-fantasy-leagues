@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
+import { createFieldPlayer } from "./field-motion.js";
 import { TeamMark } from "./parts";
 
 // The live view's strip under the score (the user, 2026-11-29: "Love the field view. Let's add something like that for all major
@@ -29,94 +32,156 @@ const lastName = (n: string | undefined) => (n ? (n.trim().split(/\s+/).slice(-1
 const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n] ?? "th"}`;
 
 /** The strip for the plays you've reached; null when their sport has none (or nothing's happened yet). */
-export function SpotStrip({ sides, plays, lines, people }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person> }) {
+export function SpotStrip({ sides, plays, lines, people, onField }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void }) {
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
   if (!spot || sides.length !== 2) return null;
-  if (spot.sport === "football") return <Field spot={spot} sides={sides} />;
+  if (spot.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
   if (spot.sport === "basketball") return <Court sides={sides} plays={plays} ball={spot.ball} />;
   return <Rink sides={sides} plays={plays} lines={lines} people={people} />;
 }
 
-/** A line or mark at a place across the strip (0-100 %), moved by transform so it slides. */
-function At({ pct, children }: { pct: number; children: React.ReactNode }) {
-  return (
-    <span aria-hidden className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `translateX(${pct}%)` }}>
-      {children}
-    </span>
-  );
+/* ---- Football: the field from above, each play drawn as it happens (field-motion.js) ---- */
+
+/** What the field tells the score bar above it (live-view.tsx): who has the ball (the football under their mark), the side a
+ *  flag is on (a yellow flag on theirs), and the score to show until the ball lands (a touchdown's points come with it). */
+export type FieldState = { poss: string | null; flagged: string | null; hold: Record<string, number> | null };
+
+type FootballSpot = Extract<Spot, { sport: "football" }>;
+
+/** A spot as ESPN's words say it: "HOU 38", "50". */
+function spotWords(y: number, sides: Side[]) {
+  const home = sides.find((s) => s.home), away = sides.find((s) => !s.home);
+  return y === 50 ? "50" : `${(y < 50 ? home : away)?.abbr ?? ""} ${y < 50 ? y : 100 - y}`;
 }
+/** A spot's down and distance as ESPN says it ("2nd & 7 at HOU 36", "1st & Goal at BUF 5"); null without a down. */
+function snapWords(s: FootballSpot, sides: Side[]) {
+  if (!s.down || s.yardLine == null || s.distance == null) return null;
+  const homeBall = sides.find((x) => x.id === s.ball)?.home;
+  const toGo = homeBall ? 100 - s.yardLine : s.yardLine;
+  return `${ordinal(s.down)} & ${s.distance >= toGo ? "Goal" : s.distance} at ${spotWords(s.yardLine, sides)}`;
+}
+/** A marker's kind as ESPN types it ("timeout" Timeout, "end-period" End period, "two-minute-warning" Two-minute warning). */
+const typeWords = (kind: string) => {
+  const w = kind.replace(/-/g, " ").replace(/^two minute/, "two-minute");
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 
-/* ---- Football: who has the ball, the down and distance, the line of scrimmage, the line to gain and the drive ---- */
-
-function Field({ spot, sides }: { spot: Extract<Spot, { sport: "football" }>; sides: Side[] }) {
-  const [away, home] = sides;
+function Field({ sides, plays, people, onField }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void }) {
+  const snaps = plays.filter((p) => !p.final && p.spot?.sport === "football" && p.kind !== "replaced");
+  const i = snaps.length - 1;
+  const play = snaps[i];
+  const before = snaps[i - 1];
+  const spot = play?.spot as FootballSpot | undefined;
+  const rootRef = useRef<HTMLElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const player = useRef<ReturnType<typeof createFieldPlayer> | null>(null);
+  const shown = useRef<{ id: string; i: number } | null>(null);
+  const onFieldRef = useRef(onField);
+  const [k, setK] = useState(1);
+  useEffect(() => {
+    onFieldRef.current = onField;
+  });
+  useEffect(() => {
+    player.current = createFieldPlayer(rootRef.current, { onState: (s: FieldState) => onFieldRef.current?.(s) });
+    return () => {
+      player.current?.destroy();
+      player.current = null;
+      onFieldRef.current?.(null);
+    };
+  }, []);
+  // The field is drawn at 358 by 96 (390 less its margins) and scaled to the width it has.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const ro = new ResizeObserver(() => setK(box.clientWidth / 358 || 1));
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
+  const sideKey = sides.map((s) => `${s.id}:${s.color}:${s.abbr}:${s.home}`).join("|");
+  // The play as the field reads it: its words, the spot before it and its own, and the score after it.
+  const input = useMemo(() => {
+    if (!play || !spot) return null;
+    const away = sides.find((s) => !s.home), home = sides.find((s) => s.home);
+    const prev = before?.spot as FootballSpot | undefined;
+    const said = /\bfor (-?\d+) yards?\b/.exec(play.text) ?? (/for no gain/.test(play.text) ? ["", "0"] : null);
+    const state = (s: FootballSpot | undefined, team: string | null) =>
+      s && s.yardLine != null ? { down: s.down ?? 0, distance: s.distance, yardLine: s.yardLine, team, text: snapWords(s, sides) } : null;
+    const end = state(spot, spot.ball);
+    return {
+      p: {
+        id: play.id,
+        text: play.text,
+        type: /timeout|two-minute|^end/.test(play.kind) ? typeWords(play.kind) : play.kind,
+        period: play.period,
+        clock: play.clock,
+        start: state(prev, play.team ?? prev?.ball ?? null) ?? (play.team ? { down: 0, distance: null, yardLine: null, team: play.team, text: null } : null),
+        end,
+        next: { start: end },
+        awayScore: away ? (play.score[away.id] ?? 0) : 0,
+        homeScore: home ? (play.score[home.id] ?? 0) : 0,
+        statYardage: said ? Number(said[1]) : null,
+        yardsAfterCatch: null,
+      },
+      game: { sides: sides.map((s) => ({ ...s, abbr: s.abbr ?? s.short, color: s.color && /^[0-9a-f]{6}$/i.test(s.color) ? s.color : "4a4558" })) },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plays and the sides' looks, not the arrays' identity
+  }, [play?.id, before?.id, sideKey, play?.score]);
+  // A play you've just reached is drawn as it happens; arriving further on (a jump, catching up, opening the view) shows where
+  // things stand, settled.
+  useEffect(() => {
+    if (!input || !player.current) return;
+    const was = shown.current;
+    const animate = !!was && was.id !== input.p.id && i > was.i && i - was.i <= 2;
+    shown.current = { id: input.p.id, i };
+    player.current.show(input.p, input.game, { animate });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per play
+  }, [input]);
+  const replay = () => input && player.current?.show(input.p, input.game, { animate: true });
+  if (!spot || sides.length !== 2) return null;
   const off = sides.find((s) => s.id === spot.ball) ?? null;
-  const yl = spot.yardLine;
-  if (!off || yl == null) return null;
-  const homeBall = off.id === home.id;
-  // The home side defends the right end zone (it's on the right of the score bar), so it attacks to the left.
-  const toGo = homeBall ? 100 - yl : yl;
-  const pct = (y: number) => ((10 + (100 - y)) / 120) * 100;
-  const where = yl === 50 ? "the 50" : `${(yl < 50 ? home : away).abbr ?? ""} ${yl < 50 ? yl : 100 - yl}`;
-  const goal = spot.down != null && spot.distance != null && spot.distance >= toGo;
-  const gain = spot.down && spot.distance && !goal ? (homeBall ? yl + spot.distance : yl - spot.distance) : null;
-  const drive = spot.driveFrom != null && spot.drivePlays > 0 ? (homeBall ? yl - spot.driveFrom : spot.driveFrom - yl) : null;
-  const red = toGo <= 20;
+  const flag = spot.flag ?? null;
+  const by = flag ? (sides.find((s) => s.id === flag.team) ?? null) : null;
+  const where = spot.yardLine != null ? spotWords(spot.yardLine, sides) : null;
+  const snap = snapWords(spot, sides);
+  const flagSays = flag
+    ? `. Flag: ${flag.call === "offsetting" ? "offsetting fouls" : `${flag.foul} on ${flag.name ? `${(flag.person && people[flag.person]?.name) || flag.name}${by ? `, ${by.name}` : ""}` : `the ${by?.name ?? "team"}`}, ${flag.call === "declined" ? "declined" : flag.yards != null ? `${flag.yards} yards` : "accepted"}`}`
+    : "";
   return (
-    <section data-sport-strip="football" aria-label={`${off.short} ball, ${spot.down ? `${ordinal(spot.down)} and ${goal ? "goal" : spot.distance}` : ""} at ${where}`} className="mx-4 mt-2">
-      <div className="flex min-h-7 items-center justify-between gap-2 text-[13.5px]">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <TeamMark abbr={off.abbr} color={off.color} size="xs" />
-          {spot.down ? (
-            <b data-sport-down className="type-caption text-[17px] leading-none">
-              {ordinal(spot.down)} &amp; {goal ? "Goal" : spot.distance}
-            </b>
-          ) : (
-            <b className="type-caption text-[17px] leading-none">{off.abbr ?? off.short} ball</b>
-          )}
-          <span className="truncate text-muted-foreground">at {where}</span>
+    <section ref={rootRef} data-sport-strip="football" aria-label={`${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2">
+      <div className="fp-head">
+        <span className="fp-snap" data-fp-snap />
+        <span className="fp-result off" data-fp-result aria-hidden>
+          <span className="fp-l1 type-caption" data-fp-l1 />
+          <span className="fp-l2" data-fp-l2 />
         </span>
-        {drive != null && (
-          <span data-sport-drive className="flex-none text-muted-foreground">
-            Drive · {spot.drivePlays} {spot.drivePlays === 1 ? "play" : "plays"}, {drive} yds
-          </span>
-        )}
       </div>
-      <div className={`relative mt-1.5 h-[46px] overflow-hidden rounded-[6px] transition-colors duration-500 ${red ? "bg-[#3a1f22]" : "bg-[#1d2a22]"}`}>
-        {/* The end zones, each under its side in the score bar. */}
-        <span className="absolute inset-y-0 left-0 grid w-[8.33%] place-items-center" style={{ background: hex(away) }}>
-          <b className="type-caption rotate-180 text-[9px] tracking-[.1em] text-white [writing-mode:vertical-rl]">{away.abbr}</b>
+      <div
+        ref={boxRef}
+        data-fp-field
+        role="button"
+        tabIndex={0}
+        aria-label="Replay the last play"
+        onClick={replay}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            replay();
+          }
+        }}
+        className="fp-field"
+        style={{ height: 96 * k }}
+      >
+        <div className="fp-inner" style={{ transform: `scale(${k})` }}>
+          <svg viewBox="0 0 358 96" width={358} height={96} data-fp-svg aria-hidden />
+          <div className="fp-ov" data-fp-ov aria-hidden />
+        </div>
+        <span className="fp-replay" data-fp-replay aria-hidden>
+          <RotateCcw className="size-[13px]" strokeWidth={2.4} />
         </span>
-        <span className="absolute inset-y-0 right-0 grid w-[8.33%] place-items-center" style={{ background: hex(home) }}>
-          <b className="type-caption text-[9px] tracking-[.1em] text-white [writing-mode:vertical-rl]">{home.abbr}</b>
-        </span>
-        {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((y) => (
-          <span key={y} aria-hidden className={`absolute inset-y-0 w-px ${y === 50 ? "bg-white/30" : "bg-white/[.13]"}`} style={{ left: `${pct(y)}%` }} />
-        ))}
-        {[20, 40, 60, 80].filter((y) => Math.abs(y - yl) > 4 && (gain == null || Math.abs(y - gain) > 4)).map((y) => (
-          <span key={y} aria-hidden className="absolute bottom-0.5 -translate-x-1/2 text-[9px] font-bold text-white/40" style={{ left: `${pct(y)}%` }}>
-            {Math.min(y, 100 - y)}
-          </span>
-        ))}
-        {drive != null && drive > 0 && (
-          <span
-            aria-hidden
-            className="absolute top-[19px] h-2 rounded-[3px] opacity-60 transition-all duration-500 motion-reduce:transition-none"
-            style={{ left: `${Math.min(pct(yl), pct(spot.driveFrom!))}%`, width: `${Math.abs(pct(yl) - pct(spot.driveFrom!))}%`, background: hex(off) }}
-          />
-        )}
-        {gain != null && gain > 0 && gain < 100 && (
-          <At pct={pct(gain)}>
-            <i data-sport-gain className="absolute inset-y-0 left-0 -ml-[1.5px] w-[3px] bg-chyron" />
-          </At>
-        )}
-        <At pct={pct(yl)}>
-          <i data-sport-los className="absolute inset-y-0 left-0 -ml-px w-[2px] bg-white" />
-          <i className={`absolute top-[15px] text-[12px] not-italic leading-none text-white ${homeBall ? "-left-[13px]" : "left-[4px]"}`}>{homeBall ? "◀" : "▶"}</i>
-        </At>
       </div>
+      <p className="sr-only" aria-live="polite" data-fp-live />
     </section>
   );
 }

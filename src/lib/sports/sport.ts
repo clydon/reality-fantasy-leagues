@@ -143,11 +143,27 @@ export interface ShotAt {
   made: boolean;
 }
 
+/**
+ * Football: a flag on a play, from its words ("PENALTY on TB-Y.Diaby, Defensive Offside, 5 yards, enforced at CAR 26 - No Play.";
+ * ESPN's `penalty` fills what they leave out): the side it's on (ESPN's team id), who (the words' name, "Y.Diaby", and ESPN's
+ * athlete id when the box score knows them; neither for a side's own, a delay of game), the foul, its yards and the spot
+ * they're walked off from (yards from the home side's goal line; null between downs). Declined or offsetting: no yards.
+ */
+export interface Flag {
+  team: string | null;
+  person: string | null;
+  name: string | null;
+  foul: string;
+  yards: number | null;
+  from: number | null;
+  call: "accepted" | "declined" | "offsetting";
+}
+
 /** Where a game stands after a play (Play.spot), each sport's own. */
 export type Spot =
   /** Football: who has the ball for the next snap, where (yards from the home side's goal line), its down and distance (none
-   *  for a kickoff or a try), and the drive's start. */
-  | { sport: "football"; ball: string | null; yardLine: number | null; down: number | null; distance: number | null; driveFrom: number | null; drivePlays: number }
+   *  for a kickoff or a try), and the drive's start; and the flag on the play, if one was thrown (the one that counted). */
+  | { sport: "football"; ball: string | null; yardLine: number | null; down: number | null; distance: number | null; driveFrom: number | null; drivePlays: number; flag?: Flag }
   /** Baseball: who's on (first, second, third), the outs, the count after the pitch, and who's pitching to whom. */
   | { sport: "baseball"; bases: [boolean, boolean, boolean]; outs: number; balls: number; strikes: number; pitcher: string | null; batter: string | null }
   /** Basketball: who has the ball after it (null while it's loose), and the shot's place if it was one. */
@@ -300,6 +316,8 @@ export interface EspnPlay {
   statYardage?: number;
   /** Where it ended (college: its yard line after "to the ALA43"). */
   end?: { team?: { id?: string | number }; yardLine?: number; down?: number; distance?: number };
+  /** The NFL's flag on it, as ESPN's live summary gives it (a recording trimmed before 2026-11-30 has none; the words say it too). */
+  penalty?: { yards?: number; type?: { text?: string }; status?: { slug?: string } };
 }
 
 export const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : null);

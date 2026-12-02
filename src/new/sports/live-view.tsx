@@ -17,7 +17,7 @@ import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { TeamMark } from "./parts";
-import { SpotStrip, type Side } from "./live-strip";
+import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
@@ -276,6 +276,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Every play by default (the user, 2026-11-29); Just the scores narrows it.
   const [all, setAll] = useState(true);
   const [sync, setSync] = useState(false);
+  // What the football field tells the score bar: who has the ball, a side flagged, the score until the ball lands (live-strip.tsx).
+  const [field, setField] = useState<FieldState | null>(null);
   // Watching it later (decisions.md 2026-11-28): a game whose score is hidden from you (watching it as if live, or Sports scores
   // hidden) runs on your own clock, chosen first; anyone else is live, and can set their clock if their stream is behind.
   const recordings = useSportsRecordings().data?.recordings;
@@ -517,11 +519,27 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
         </button>
         <div className="flex min-w-0 items-center gap-1.5" aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
           {sides.map((s, i) => {
-            const mine = score[s.id] ?? 0;
-            const theirs = score[sides[1 - i]?.id ?? ""] ?? 0;
+            // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
+            const mine = field?.hold?.[s.id] ?? score[s.id] ?? 0;
+            const theirs = field?.hold?.[sides[1 - i]?.id ?? ""] ?? score[sides[1 - i]?.id ?? ""] ?? 0;
             // Three digits (basketball's) set a size smaller, so they never run into the marks.
             const wide = Math.max(mine, theirs) >= 100;
-            const mark = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
+            const plain = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
+            // Football: the ball under the side that has it, a yellow flag on a side flagged on the play you're at.
+            const mark = !field ? (
+              plain
+            ) : (
+              <span className="fp-mwrap" data-sport-has={field.poss === s.id || undefined} data-has={field.poss === s.id || undefined} data-flagged={field.flagged === s.id || undefined}>
+                {plain}
+                <i className="fp-pball" aria-hidden />
+                <i className="fp-pflag" aria-hidden>
+                  <svg width="12" height="13" viewBox="0 0 12 12">
+                    <path d="M2 1v10" stroke="var(--chyron)" strokeWidth="1.6" />
+                    <path d="M2 1.4c2-.8 3.6.6 5.6 0 .9-.3 1.7-.4 2.4-.3v5.2c-.7-.1-1.5 0-2.4.3-2 .6-3.6-.8-5.6 0z" fill="var(--chyron)" />
+                  </svg>
+                </i>
+              </span>
+            );
             const num = (
               <b data-sport-score={s.abbr ?? s.id} className={`type-num text-center leading-none tabular-nums ${wide ? "min-w-10 text-[25px]" : "w-8 text-[30px]"} ${mine >= theirs && scoresOpen ? "" : "text-muted-foreground"}`}>
                 {scoresOpen ? mine : "–"}
@@ -577,7 +595,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       </div>
 
       {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx). */}
-      {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} />}
+      {scoresOpen && !atEnd && <SpotStrip sides={sides} plays={seenPlays} lines={st.lines} people={game.people} onField={setField} />}
 
 
       {/* The split (60/40 until you drag the seam): the game on top, the chat below. Before you've chosen how you're watching, the
