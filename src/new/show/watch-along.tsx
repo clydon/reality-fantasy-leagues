@@ -345,6 +345,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
   // hadn't started), once.
   const makeDone = useRef(false);
+  // A result scored from a call (its shortcut, its card): its landed plate says the call's decided, not Score it's draft.
+  const [fromCall, setFromCall] = useState<string | null>(null);
   const [readLines, setReadLines] = useState(0);
   // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
   const [landed, setLanded] = useState<string | null>(null);
@@ -936,7 +938,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     say: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) })),
     score: (v, a) => {
       const body = scoreFor(v, a);
-      if (body) void scoreAct.add(body).then(() => loadCalls());
+      if (body)
+        void scoreAct.add(body).then((id) => {
+          setFromCall(id);
+          return loadCalls();
+        });
     },
     end: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
     carry: (v) =>
@@ -1228,7 +1234,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 return x.group ? `${w.who} ${w.what}` : w.who;
               })()}
             </b>
-            <small className="block truncate text-[12.5px] text-plate-muted">Couch draft · research confirms by noon</small>
+            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research corrects it if it's wrong" : "Couch draft · research confirms by noon"}</small>
           </span>
           <button
             type="button"
@@ -1340,7 +1346,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                   const body = scoreFor(v, a);
                   if (!body) return;
                   setScoreOpen(null);
-                  void scoreAct.add(body).then(() => loadCalls());
+                  void scoreAct.add(body).then((id) => {
+                    setFromCall(id);
+                    return loadCalls();
+                  });
                 }}
               />
             ) : null

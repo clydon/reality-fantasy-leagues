@@ -91,7 +91,8 @@ occurrence wasn't shown and only where the rulebook lets the moment carry; the o
 to research's asks; the night's tally; the push to those live or not yet started. The journey's "The engine step it needs".
 [L · engine · shows]
 
-**329. Make a game for shows: the screens** (after 328 and the user's look). Score it's Calls waiting shortcut and its count badge (Round 3); the card's "Score it when it happens, or it's filled in with
+**329. Make a game for shows: the screens** (live view, doors and before-you-start built 2026-12-02 on branch `show-calls`:
+docs/PLAN-show-calls.md step 5; left: the chat line, the recap and reveal's Calls tonight, the push and morning notice, the episode page). Score it's Calls waiting shortcut and its count badge (Round 3); the card's "Score it when it happens, or it's filled in with
 tomorrow's results" line; the three doors (the thumb row's game button, Tonight's
 episode card row, the Games tab's For Ep 6 row in place of Start a one-episode game), the menu, the setups, the call card in the
 feed, the room and the call page, Tonight's "N calls from the couch's night" for someone behind, the recap's Calls tonight; then

@@ -96,8 +96,13 @@ kind of game (Start a game's gallery). Walked: walkthrough.js `calls-doors`, 6 o
 **Slice C (2026-12-02): before you start.** Tonight's episode card, for an episode out that you haven't started (on now or behind):
 "N calls from the couch on Ep 6" with their questions, opening The couch's calls (each card answered with `before`, closing once you
 start watching). show-calls.tsx useCallsBefore and CallsBeforeSheet. Walked: walkthrough.js `calls-before`, 4 of 4.
-Left in step 5: a call's line in the couch chat, and the landed plate's words for a result scored from a call
-(it says Score it's "Couch draft · research confirms by noon").
+The landed plate for a result scored from a call says "The call's decided · research corrects it if it's wrong" (not Score it's
+draft words). The confirming walk: calls-before, calls-main, calls-mistap, calls-score, calls-doors together, 22 of 22 as expected;
+`npm test` 2793 pass.
+**Left (docs/UI-REVIEW-MAP.md's screens a new kind of play reaches):** a call's line in the couch chat (the room and the Chat tab);
+the recap and reveal's "Calls tonight"; the push when a call is made and the quiet morning notice when research changes one (step 6);
+the episode page's calls after it's seen. Not a league, so Tonight's night rows (night-rows.ts) and the Games tab's game lists don't
+list calls, by design: a call lives on the episode.
 
 ## Noticed, not done
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
