@@ -384,6 +384,20 @@ async function showWorld(pool, fx) {
       { you: "Tap Score it", expect: "What happened?, with Calls waiting first", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-calls-waiting]").count()) === 1 },
       { you: "Tap the first answer in Calls waiting", expect: "It closes; the result lands with Undo; my call is decided", do: (p) => p.locator("[data-calls-waiting] [data-call-answer]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => !scoreOpenNow(a) && /Decided|called it|You had/i.test(await callCards(p).first().textContent().catch(() => "")) },
     ]);
+    {
+      // A friend's call on Episode 6, made through the real route (riley at her 21:30), past its Undo.
+      const { api } = require("./browser");
+      const riley = await api({ user: fixture.username("riley"), pass: fixture.PASSWORD });
+      await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
+      const made = await riley.call("POST", `/api/seasons/${sid}/watch/6/calls?couch=${couch}`, { offer: "leaves:tribalCouncil", at: 21 * 60_000 + 30_000 });
+      await pool.query("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [made.body?.id]);
+    }
+    await scenario("calls-before", "Andrew, the episode on, the app not open yet: the couch's calls", "Answered before he starts (the journey's behind-without-the-live-view).", b, [
+      { you: "Open Tonight (not started)", expect: "1 call from the couch on Ep 6, its question named", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => (await p.locator("[data-start-calls]").count()) === 1 && /voted out/i.test(await p.locator("[data-start-calls]").textContent()) },
+      { you: "Tap it", expect: "The couch's calls: Riley's card, open, one tap", do: (p) => p.locator("[data-start-calls]").click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => (await p.locator("[data-calls-before] [data-show-call]").count()) === 1 },
+      { you: "Tap the first castaway", expect: "It's my call; the row's count drops away", do: (p) => p.locator("[data-calls-before] [data-call-answer]").first().click({ timeout: 6000 }), wait: 2000, check: async (a, bf, p) => (await p.locator('[data-calls-before] [data-call-answer][aria-checked="true"]').count()) === 1 },
+      { you: "Phone Back", expect: "Tonight, no calls row (none waiting on me)", do: phoneBack, wait: 2000, check: async (a, bf, p) => /\/tonight$/.test(a.path) && (await p.locator("[data-start-calls]").count()) === 0 },
+    ]);
     await scenario("calls-doors", "Andrew looks at Tonight first; Conor at the Games tab", "The doors outside the live view open it with Make a game up.", b, [
       { you: "Open Tonight", expect: "Under Start watching: Make a game on Ep 6", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => (await p.locator("[data-start-make]").count()) === 1 },
       { you: "Tap Make a game on Ep 6", expect: "The live view (the Start sheet first if I hadn't started), then Make a game", do: async (p) => {

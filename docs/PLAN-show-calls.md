@@ -93,7 +93,10 @@ answers once it's decided at your point (nobody calls what they've seen). Walked
 the couch") and the Games tab's For Ep N row (once it's aired, in place of Start a one-episode game) open the live view with Make a
 game up (`?make=1`: a call needs your point in the episode; the Start sheet first if you hadn't started); the sheet's foot keeps Every
 kind of game (Start a game's gallery). Walked: walkthrough.js `calls-doors`, 6 of 6.
-Left in step 5: Tonight's "N calls from the couch's night" for someone behind, a call's line in the couch chat, and the landed plate's words for a result scored from a call
+**Slice C (2026-12-02): before you start.** Tonight's episode card, for an episode out that you haven't started (on now or behind):
+"N calls from the couch on Ep 6" with their questions, opening The couch's calls (each card answered with `before`, closing once you
+start watching). show-calls.tsx useCallsBefore and CallsBeforeSheet. Walked: walkthrough.js `calls-before`, 4 of 4.
+Left in step 5: a call's line in the couch chat, and the landed plate's words for a result scored from a call
 (it says Score it's "Couch draft · research confirms by noon").
 
 ## Noticed, not done

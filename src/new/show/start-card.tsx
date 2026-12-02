@@ -21,6 +21,7 @@ import { NightPlate, type StripState } from "./strip";
 import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { useOpenWatch } from "./watch-along";
+import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";
 import { Mark, useArrival } from "./chapters";
@@ -93,6 +94,10 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
   const card = useWatchCard(header.seasonId, couchId, true);
   const openWatch = useOpenWatch();
   const openReveal = useOpenReveal();
+  // An episode out that you haven't started (on now, or behind): the couch's calls on it, answered before you start.
+  const behindCalls = sit.kind === "one" || sit.kind === "several" || sit.kind === "live";
+  const calls = useCallsBefore(behindCalls ? header.seasonId : null, couchId, behindCalls ? sit.n : null);
+  const [callsOpen, setCallsOpen] = useState(false);
   const up = show.upNext;
   const t = (card.data?.episode === sit.n ? card.data.airAt : null) ?? (up?.number === sit.n ? up.airAt : null);
   const air = t ? Date.parse(t) : null;
@@ -160,6 +165,27 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
           <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
           {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-[13px] font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
         </button>
+        {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
+        {behindCalls && calls.waiting.length > 0 && (
+          <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line">
+            <span className="min-w-0 flex-1">
+              <b className="block text-[15.5px] font-bold">
+                {calls.waiting.length} {calls.waiting.length === 1 ? "call" : "calls"} from the couch on {epName(show.words, sit.n, "short")}
+              </b>
+              <small className="block text-[13px] leading-snug text-muted-foreground">Answer before you start, or at their moment in the live view</small>
+              <span className="mt-1.5 flex flex-wrap gap-1.5">
+                {calls.waiting.slice(0, 3).map((v) => (
+                  <span key={v.id} className="rounded-[5px] bg-secondary px-2 py-0.5 text-[12.5px] font-bold">
+                    {v.question}
+                  </span>
+                ))}
+              </span>
+            </span>
+          </button>
+        )}
+        {behindCalls && callsOpen && (
+          <CallsBeforeSheet open onClose={() => setCallsOpen(false)} seasonId={header.seasonId} couchId={couchId} n={sit.n} title={epName(show.words, sit.n)} before={calls} />
+        )}
         {/* Show calls: a game on the episode once it's aired (a call needs your point in it: the live view opens with the sheet). */}
         {sit.kind !== "early" && (
           <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge">

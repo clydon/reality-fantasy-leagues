@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
-import type { CallsRead, CallView, ScoreAdd, ScoreIt } from "../data";
+import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, type ScoreIt } from "../data";
+import { toast } from "../ui/toast";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
@@ -251,7 +252,8 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
             }`}
           >
             {faces ? <CastFace name={a} sc={sc!} size={50} /> : kind === "groups" ? <i aria-hidden className="block h-[22px] w-3 flex-none rounded-[3px]" style={{ background: colourOf(sc, a) }} /> : null}
-            <span className={faces ? "w-full truncate text-[13px]" : "min-w-0 flex-1 truncate"}>{a}</span>
+            {/* Faces carry first names, as Score it's do (the full name is the button's label). */}
+            <span className={faces ? "w-full truncate text-[13px]" : "min-w-0 flex-1 truncate"}>{faces ? a.split(" ")[0] : a}</span>
             {won && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="What happened" />}
             {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
             {by.length > 0 && !won && !lost && (
@@ -460,3 +462,77 @@ export function GameButton({ onClick, left, of }: { onClick: () => void; left: n
 
 /** Undo's toast for a call just made, read by the caller. */
 export const UNDO_WORDS = { made: "Made · the couch hears in 10 s", alone: "Made", carried: "Carried to the next episode · the couch is told" };
+
+/**
+ * The couch's calls on an episode you haven't started (Tonight, behind; the journey's "Behind without the live view"): read with no
+ * clock (open until you start watching), the ones still waiting on you counted for Tonight's row.
+ */
+export function useCallsBefore(seasonId: string | null, couchId: string | null, n: number | null) {
+  const [read, setRead] = useState<CallsRead | null>(null);
+  const [sc, setSc] = useState<ScoreIt | null>(null);
+  const load = useCallback(async () => {
+    if (!seasonId || !n) return;
+    try {
+      setRead(await showCallsApi.read(seasonId, couchId, n, null));
+    } catch {
+      setRead(null);
+    }
+  }, [seasonId, couchId, n]);
+  useEffect(() => {
+    if (!seasonId || !n) return;
+    let on = true;
+    showCallsApi.read(seasonId, couchId, n, null).then(
+      (r) => on && setRead(r),
+      () => on && setRead(null)
+    );
+    return () => {
+      on = false;
+    };
+  }, [seasonId, couchId, n]);
+  useEffect(() => {
+    if (!seasonId || !n || !read?.calls.length || sc) return;
+    scoreApi.shapes(seasonId, couchId, n).then(setSc, () => {});
+  }, [seasonId, couchId, n, read, sc]);
+  const waiting = (read?.calls ?? []).filter((v) => v.openness === "open" && !v.yours && !v.maker.you);
+  return { read, sc, waiting, load };
+}
+
+/** The calls on an episode, answered before you start: each card, your call a tap (it closes for you once you start watching). */
+export function CallsBeforeSheet({ open, onClose, seasonId, couchId, n, title, before }: { open: boolean; onClose: () => void; seasonId: string; couchId: string | null; n: number; title: string; before: ReturnType<typeof useCallsBefore> }) {
+  const [busy, setBusy] = useState(false);
+  const write = async (f: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await f();
+      await before.load();
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const nothing = () => {};
+  const acts: CardActs = {
+    answer: (v, a) => void write(() => showCallsApi.act(seasonId, couchId, n, v.id, { answer: a, before: true })),
+    score: nothing,
+    say: nothing,
+    end: (v) => void write(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
+    carry: nothing,
+    letGo: nothing,
+  };
+  const calls = (before.read?.calls ?? []).filter((v) => v.openness === "open");
+  return (
+    <Sheet open={open} onOpenChange={(x) => !x && onClose()} title="The couch's calls" subtitle={title}>
+      <div data-calls-before className="flex flex-col gap-2">
+        {calls.map((v) => (
+          <ShowCallCard key={v.id} v={v} sc={before.sc} at={null} acts={acts} busy={busy} />
+        ))}
+        <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+          Answer them now, before you start. Or start watching in the live view and each one meets you at its moment, with the same time
+          everyone had. How each went stays covered until you reach it.
+        </p>
+      </div>
+    </Sheet>
+  );
+}
