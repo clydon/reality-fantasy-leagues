@@ -9408,6 +9408,27 @@ class AnswerLogic {
     if(q.closes === 'finale') return Number.isInteger(finale) ? finale : null;
     return startEpisode(state);
   }
+  // A question open only for the season's last episodes (`opens: { last: n }`, the finale among them: asked once, closing at the
+  // finale; "who wins?" once the episode before the finale has been seen): the episode to have seen before it opens (the finale less n),
+  // or null when it's open from the start (no `opens`, or a finale nobody's listed yet: then it stays open, as it never closes).
+  static opensAfter(state, q, finale){
+    if(!q || !q.opens || q.asked !== 'once' || q.closes !== 'finale' || !Number.isInteger(finale)) return null;
+    const n = finale - q.opens.last;
+    return n >= 1 ? n : null;
+  }
+  // Whether a question isn't open yet (opensAfter) for whoever's answering: until they've seen that episode (`mark`, their spoiler
+  // mark), or, for someone who sees everything (no mark) and a computer player, until it's aired (its air time passed, or its
+  // results are in; `airAt` the schedule's, for one the league hasn't made yet). Separate from closed, which grading reads.
+  //   o: { now, finale, mark, airAt (the opening episode's) }
+  static notOpenYet(state, q, o){
+    const opt = o || {};
+    const n = AnswerLogic.opensAfter(state, q, opt.finale);
+    if(n === null) return false;
+    if(Number.isInteger(opt.mark)) return opt.mark < n;
+    const ep = (state.episodes || []).find(e => e.number === n);
+    if(ep && EpisodeLogic.hasResults(ep)) return false;
+    return !hasAired({ airsAt: (ep && ep.airsAt) || opt.airAt || null }, opt.now);
+  }
   // Whether a question's answers are closed (for an episode, asked each): at the start of the episode that closes it
   // (closedForPlay, so whoever runs the game can keep it open past its start or lock it early; `airAt` that episode's air
   // time from the schedule, for one the league hasn't made yet, never for a league catching up at its own pace, which

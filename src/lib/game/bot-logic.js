@@ -992,6 +992,8 @@ function answers(state, stored, o) {
       const ep = q.asked === "once" ? 0 : AL.windowAt(state, q, now);
       if (ep === null || ep === undefined || have.has(`${pid}|${q.id}|${ep}`)) continue;
       if (AL.closed(state, q, ep, { now: opt.now, finale: opt.finale })) continue;
+      // A call open only for the finale's last episodes (`opens`): once the episode it opens after has aired, as a person's.
+      if (AL.notOpenYet(state, q, { now: opt.now, finale: opt.finale })) continue;
       const value = oneAnswer(state, pid, q, ep, opt.rooms ? opt.rooms.get(`${pid}|live`) : null, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, opt.ctx);
       if (value === null) continue;
       out.push({ playerId: pid, question: q.id, episode: ep, answer: value });
@@ -1006,7 +1008,7 @@ function answers(state, stored, o) {
  * before that week (GhostLogic.viewFor at the week before: that week's results unseen), so nothing it answers knows the outcome.
  * Call before catchUpTo moves them on (bots.ts catchUpBots), and after every write for their next week (answerForBots).
  */
-function catchUpAnswers(state, stored, n, rooms, only, ctx) {
+function catchUpAnswers(state, stored, n, rooms, only, ctx, finale) {
   const G = StateLogic.GhostLogic;
   const AL = StateLogic.AnswerLogic;
   const qs = ticketsLast(answeredQuestions(state));
@@ -1027,6 +1029,8 @@ function catchUpAnswers(state, stored, n, rooms, only, ctx) {
       if (ep === null || ep === undefined || (q.asked !== "once" && ep !== week)) continue;
       const key = `${pid}|${q.id}|${ep}`;
       if (have.has(key) || AL.closed(view, q, ep, { mark: week - 1, player: pid })) continue;
+      // A call open only for the finale's last episodes (`opens`, with `finale` the season's last): once it's seen the one before them.
+      if (AL.notOpenYet(view, q, { mark: week - 1, finale })) continue;
       const value = oneAnswer(view, pid, q, ep, rooms ? rooms.get(`${pid}|${week - 1}`) : null, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, ctx);
       if (value === null) continue;
       have.add(key);

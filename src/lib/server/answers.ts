@@ -141,8 +141,11 @@ export interface QuestionView {
   episode: number | null;
   /** open: yours to answer; behind: see Episode `catchUp` first (it says who's still in), or catch up on the game first (null);
    *  waiting (L3 part 3b): an over/under on the game's own line before there's one ("Line coming"), opening once it's read;
-   *  closed: locked. */
-  status: "open" | "behind" | "waiting" | "closed";
+   *  later: a call open only for the finale's last episodes (`opens`), before you've seen the episode it opens after
+   *  (`opensAfter`); closed: locked. */
+  status: "open" | "behind" | "waiting" | "later" | "closed";
+  /** A call open only for the last episodes before the finale (`opens`): the episode it opens once you've seen; null otherwise. */
+  opensAfter: number | null;
   catchUp: number | null;
   /** When it locks (the closing episode's air time), when that's known. */
   closesAt: string | null;
@@ -466,6 +469,16 @@ function isClosed(r: Read, q: Question, episode: number): boolean {
   return StateLogic.AnswerLogic.closed(r.h.state, q, episode, { now: r.now.getTime(), finale: r.finale?.number ?? null, airAt, mark: r.h.mark, lastStart, player: r.h.playerId || null });
 }
 
+/** The episode a call open only for the finale's last episodes (`opens`) opens after, while it isn't open for you yet (you haven't
+ *  seen it: your mark; no mark, it hasn't aired), else null. */
+function opensLater(r: Read, q: Question): number | null {
+  const finale = r.finale?.number ?? null;
+  const n = StateLogic.AnswerLogic.opensAfter(r.h.state, q, finale);
+  if (n === null) return null;
+  const airAt = r.schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
+  return StateLogic.AnswerLogic.notOpenYet(r.h.state, q, { now: r.now.getTime(), finale, mark: r.h.mark, airAt }) ? n : null;
+}
+
 /** How many of the game's episodes have started now (A9: when an answer is made), the schedule's air time for one the league
  *  hasn't made yet. */
 const startedNow = (r: Read) =>
@@ -603,7 +616,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     const closed = isClosed(r, q, ep);
     const { airAt } = closing(r, q, ep);
     const seen = needsSeen(r, q, ep);
-    const behind = !closed && (catching || (seen !== null && mark < seen));
+    // A call open only for the finale's last episodes (`opens`): not yours to answer before you've seen the one it opens after.
+    const later = closed ? null : opensLater(r, q);
+    const behind = !closed && later === null && (catching || (seen !== null && mark < seen));
     // L3 part 3b: an over/under on the game's own line keeps the latest one read as it opens; before there's one it waits.
     if (!closed) await openLines(r, q, ep);
     const ownLine = q.line === Spec.LINE_GAME && q.each !== "game" ? keptLine(r.facts, q, ep, "") : null;
@@ -658,13 +673,16 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       shown: q.shown === "picked",
       games: q.each === "game" ? gamesView(r.facts, q, ep, r.now.getTime()) : null,
       episode: each ? ep : null,
-      status: closed ? "closed" : behind ? "behind" : lineComing ? "waiting" : "open",
+      status: closed ? "closed" : later !== null ? "later" : behind ? "behind" : lineComing ? "waiting" : "open",
+      opensAfter: later,
       catchUp: behind && !catching ? seen : null,
       // At your own pace no clock closes it: you do, by revealing the episode (the page says so: game-page/model.ts).
       closesAt: ownWeek ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
       // A pairs question's faces are its pairs'; a side's (one game's: Pick'em on a matchup's game) its game's two teams.
       faces:
-        q.answer === "side" && q.each !== "game" && !behind
+        later !== null
+          ? null
+          : q.answer === "side" && q.each !== "game" && !behind
           ? sideFaces(facts.games?.get(ep || (StateLogic.startEpisode(h.state) ?? 1)))
           : namesSomeone(q) && q.answer !== "pairs" && !behind
             ? facesFor(view, q, me, facts.formatGroups?.get(ep), ep)
@@ -824,6 +842,8 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
     }
     if (limit !== null && ((q.asked === "once" && ended !== null) || ep > limit)) throw new HttpError(409, endWords);
     if (outAt !== null && (q.asked === "once" || ep > outAt)) throw new HttpError(409, "You’re out of this game");
+    const later = isClosed(r, q, ep) ? null : opensLater(r, q);
+    if (later !== null) throw new HttpError(409, `"${q.ask}" opens once you've seen Episode ${later}`);
     if (isClosed(r, q, ep)) {
       const { at } = closing(r, q, ep);
       // A part of a game (a call on the next drive, the 2nd half's pool) closes as its part begins, not at an episode's start.

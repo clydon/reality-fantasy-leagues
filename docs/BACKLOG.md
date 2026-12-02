@@ -603,6 +603,13 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**326. A call that opens late, in Start a game and the sheet.** The engine has `opens: { last }` (2026-12-02: a one-time call that
+locks at the finale opens only for the season's last episodes; the couch's Outlast asks "Who wins?" once you've seen the episode
+before the finale). Start a game and Game settings don't offer it yet: a finale call there should default to it (the user's
+reason: earlier, the answer is a guess; by the finale it's nearly known). The answers sheet heads a season call with the week
+("Episode 13 · private until it locks") rather than "Finale pick". The row's "opens once you've seen Episode N" line shows only
+where a sheet lists a call that isn't open yet. One Impeccable pass at 390. [S · wizard]
+
 **142. Gallery bases in each show's own words.** Build each base's plain line from the show's rulebook (its moments, its groups,
 its way out), not a noun swap of Survivor's. Check on Below Deck 13, The Traitors and a sport. Done when no base on a
 non-Survivor show mentions tribes, Tribal or castaways. [M · wizard]

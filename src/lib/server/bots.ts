@@ -66,13 +66,14 @@ export async function botsDue(db: Pool | PoolClient, leagueId: string, state: Le
   const stored = rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number }));
   // A staked one counted as if its room were wide open: whether it's due, not what it stakes (the write reads the real room).
   const wide = new Map(bots.map((pid) => [`${pid}|live`, { points: Number.MAX_SAFE_INTEGER, held: new Map<string, number>() }]));
-  if (Bots.answers(state, stored, { now, rooms: wide }).length > 0) return true;
+  const finale = await finaleFor(db, leagueId, state, now);
+  if (Bots.answers(state, stored, { now, rooms: wide, finale }).length > 0) return true;
   // The server's facts read only while a question from them is still to answer, open (the review: never on every read), and on a
   // read at most every ten minutes per league while nothing comes of it (a line not out yet, a final's number with nothing to go on).
   if (!Bots.factsDue(state, stored, null, null, now)) return false;
   const last = factsLooked.get(leagueId);
   if (last !== undefined && now - last < FACTS_EVERY) return false;
-  const due = Bots.answers(state, stored, { now, rooms: wide, ctx: await contextFor(leagueId, state, undefined, null, null, null, now) }).length > 0;
+  const due = Bots.answers(state, stored, { now, rooms: wide, finale, ctx: await contextFor(leagueId, state, undefined, null, null, null, now) }).length > 0;
   if (due) factsLooked.delete(leagueId);
   else factsLooked.set(leagueId, now);
   return due;
@@ -80,6 +81,22 @@ export async function botsDue(db: Pool | PoolClient, leagueId: string, state: Le
 /** When a read last found the facts had nothing for computer players to answer, by league (this server's; a write always looks). */
 const factsLooked = new Map<string, number>();
 const FACTS_EVERY = 10 * 60 * 1000;
+
+/** The season's finale (its listed last episode), read only for a game with a call open for the finale's last episodes (`opens`):
+ *  computer players make it once it's open, as a person does (answers.ts opensLater). Null otherwise, or while none is listed. */
+async function finaleFor(db: Client | Pool, leagueId: string, state: LeagueState, now = Date.now()): Promise<number | null> {
+  if (!Bots.answeredQuestions(state).some((q) => q.opens)) return null;
+  const { rows } = await db.query(
+    `SELECT ss.id AS season_id FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
+       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
+      WHERE l.id = $1`,
+    [leagueId]
+  );
+  const seasonId = rows[0]?.season_id as string | undefined;
+  if (!seasonId) return null;
+  const { seasonSchedules } = await import("./schedule");
+  return (await points()).finaleEpisode((await seasonSchedules([seasonId], new Date(now))).get(seasonId))?.number ?? null;
+}
 
 type Answered = { playerId: string; question: string; episode: number };
 // The answers' reads (answer-points.ts), loaded only for a game where computer players answer questions: every league write runs
@@ -129,11 +146,12 @@ async function liveRooms(leagueId: string, state: LeagueState, rows: AnswerRow[]
  *  weeks stakes as their bets settled. Written on the caller's transaction; `rows` (the game's answers) grows with them. */
 async function catchUpWrite(client: Client, leagueId: string, state: LeagueState, rows: AnswerRow[], n: number | null): Promise<number> {
   const stakes = Bots.stakesPoints(state);
+  const finale = await finaleFor(client, leagueId, state);
   let made = 0;
   for (const only of Bots.catchUpWeeks(state, n)) {
     const room = stakes && Bots.needsRoom(state, rows, only.playerId, only.week) ? await (await points()).seatStakeRoom(leagueId, state, only.playerId, only.week - 1, rows) : null;
     const ctx = Bots.factsDue(state, rows, only.playerId, only.week) ? await contextFor(leagueId, state, rows, only.playerId, only.week - 1, only.week, Date.now(), client) : undefined;
-    const due = Bots.catchUpAnswers(state, rows, n, room ? new Map([[`${only.playerId}|${only.week - 1}`, room]]) : undefined, only, ctx);
+    const due = Bots.catchUpAnswers(state, rows, n, room ? new Map([[`${only.playerId}|${only.week - 1}`, room]]) : undefined, only, ctx, finale);
     await writeAnswers(client, leagueId, due);
     rows.push(...due.map((d) => ({ ...d, late: 0, changes: 0 })));
     made += due.length;
@@ -167,7 +185,7 @@ export async function answerForBots(client: Client, leagueId: string, state: Lea
   if (!live && !behind) return 0;
   const stored = await storedAnswers(leagueId, client);
   const ctx = live && Bots.factsDue(state, stored, null, null, now) ? await contextFor(leagueId, state, stored, null, null, null, now, client) : undefined;
-  const due = live ? Bots.answers(state, stored, { now, rooms: await liveRooms(leagueId, state, stored), ctx }) : [];
+  const due = live ? Bots.answers(state, stored, { now, rooms: await liveRooms(leagueId, state, stored), ctx, finale: await finaleFor(client, leagueId, state, now) }) : [];
   await writeAnswers(client, leagueId, due);
   stored.push(...due.map((d) => ({ ...d, late: 0, changes: 0 })));
   return due.length + (behind ? await catchUpWrite(client, leagueId, state, stored, null) : 0);

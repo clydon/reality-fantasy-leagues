@@ -1434,6 +1434,10 @@ declare const StateLogic: {
     /** A7: the window an episode is in (where it opens), or null. */
     windowAt(state: LeagueState, q: Question, episode: number | null, seen?: number | null): number | null;
     closesAt(state: LeagueState, q: Question, episode: number, finale?: number | null): number | null;
+    /** A question open only for the last episodes before the finale (`opens: { last }`): the episode to have seen first, or null. */
+    opensAfter(state: LeagueState, q: Question, finale?: number | null): number | null;
+    /** Whether it isn't open yet for whoever's answering (their mark; no mark: until that episode has aired). */
+    notOpenYet(state: LeagueState, q: Question, o?: { now?: number; finale?: number | null; mark?: number | null; airAt?: string | null }): boolean;
     closed(state: LeagueState, q: Question, episode: number, o?: { now?: number; finale?: number | null; airAt?: string | null; mark?: number | null; lastStart?: string | null; player?: string | null }): boolean;
     episodeNow(state: LeagueState): number | null;
     /** A7: the episode someone answers for now with a late lock (the one after their mark while it's open for them). */

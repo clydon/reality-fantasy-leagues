@@ -314,7 +314,8 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   );
 }
 
-/** One question: its answer to give (open), why it waits (behind, or its game's line not out yet), or how it went (closed). */
+/** One question: its answer to give (open), why it waits (behind, its game's line not out yet, or a call that opens late), or how it
+ *  went (closed). */
 function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false }: { q: QuestionView; d: GameQuestions; cast: Map<string, QuestionFace>; value: unknown; onValue: (v: unknown) => void; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
   // `titled`: the panel's head already asks it (a game of one question on the league page), so its own heading is for screen readers.
   return (
@@ -355,6 +356,11 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
           {q.catchUp === null
             ? "Catch up on the game first: its questions open once you're on the live episode."
             : `Who's still in decides this one, so it waits until you've seen Episode ${q.catchUp}.`}
+        </p>
+      ) : q.status === "later" ? (
+        // A call open only for the finale's last episodes (`opens`): it waits until you know who's left.
+        <p data-question-later-opens={q.opensAfter ?? ""} className="mt-2.5 rounded-[4px] bg-background p-3 text-sm leading-snug text-muted-foreground outline-1 -outline-offset-1 outline-border">
+          This one opens once you&apos;ve seen Episode {q.opensAfter}, when you know who&apos;s left.
         </p>
       ) : q.status === "waiting" ? (
         // L3 part 3b: an over/under on the game's own line, before the line's out (impeccable clarify's words).

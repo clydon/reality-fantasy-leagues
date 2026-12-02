@@ -55,7 +55,7 @@ export type FactContext = { facts: unknown; faces: Map<string, unknown>; now?: n
 export function answers(state: LeagueState, stored: { playerId: string; question: string; episode: number }[], o?: { now?: number; finale?: number | null; rooms?: Map<string, StakeRoom>; ctx?: FactContext }): { playerId: string; question: string; episode: number; answer: unknown }[];
 /** At your own pace: the answers each catching-up computer player gives as it reaches each week, through the week after `n` (null:
  *  its own mark), each on its own copy before that week (call before catchUpTo). */
-export function catchUpAnswers(state: LeagueState, stored: { playerId: string; question: string; episode: number }[], n: number | null, rooms?: Map<string, StakeRoom>, only?: { playerId: string; week: number }, ctx?: FactContext): { playerId: string; question: string; episode: number; answer: unknown }[];
+export function catchUpAnswers(state: LeagueState, stored: { playerId: string; question: string; episode: number }[], n: number | null, rooms?: Map<string, StakeRoom>, only?: { playerId: string; week: number }, ctx?: FactContext, finale?: number | null): { playerId: string; question: string; episode: number; answer: unknown }[];
 /** Whether any question computer players answer needs the server's facts (about each game, trivia, a side, a bracket). */
 export function needsFacts(state: LeagueState): boolean;
 /** Whether a seat (null: any computer player playing live) has a question from the server's facts still to answer in an open window. */

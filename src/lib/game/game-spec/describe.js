@@ -740,6 +740,8 @@ function whenWords(q, w, each) {
   if (q.asked === 'each') return Number.isInteger(q.over) && q.over > 1 ? `Before each ${w.part}, about it and the next ${say(q.over - 1)}: ` : `Before each ${w.part}: `;
   if (q.asked === 'every') return `Every ${say(q.every)} ${w.parts}, before the first: `;
   if (q.asked === 'phase') return 'Once a phase, as it begins: ';
+  // A call that opens late (`opens`): when it opens, the finale one of the episodes left.
+  if (q.closes === 'finale' && q.opens) return q.opens.last === 1 ? `Once you've seen the ${w.part} before the finale: ` : `Once ${say(q.opens.last)} ${w.parts} are left, the finale among them: `;
   return q.closes === 'finale' ? 'Before the finale: ' : each ? 'Before it starts: ' : '';
 }
 /** One question as How it works says it: when it's asked, what it is, and what a right answer earns. */
