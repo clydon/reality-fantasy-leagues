@@ -1234,7 +1234,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 return x.group ? `${w.who} ${w.what}` : w.who;
               })()}
             </b>
-            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research corrects it if it's wrong" : "Couch draft · research confirms by noon"}</small>
+            <small className="block truncate text-[12.5px] text-plate-muted">{fromCall === landed ? "The call's decided · research checks it" : "Couch draft · research confirms by noon"}</small>
           </span>
           <button
             type="button"
