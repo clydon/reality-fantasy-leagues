@@ -33,6 +33,7 @@ import { EpisodeCorrections, SomethingWrong } from "./something-wrong";
 import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
+import { CallsAfter } from "./show-calls";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -467,7 +468,11 @@ function EpisodePage({ seasonId, show }: { seasonId: string; show: ShowData }) {
   return (
     <PushedPage open={ep != null} onClose={back.close} title={shown != null ? epName(show.words, shown, "long") : `${show.words.episode} `} back={back.label}>
       {e ? (
-        <EpisodeNight seasonId={seasonId} show={show} e={e} open={drill.open} />
+        <>
+          <EpisodeNight seasonId={seasonId} show={show} e={e} open={drill.open} />
+          {/* Show calls: how the couch's calls on it went (only a seen episode's page shows it). */}
+          {show.header?.show.kind !== "sport" && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={e.number} title={epName(show.words, e.number, "short")} />}
+        </>
       ) : (
         <p className="px-4 pt-6 text-sm text-muted-foreground">Reveal this episode to see it.</p>
       )}
