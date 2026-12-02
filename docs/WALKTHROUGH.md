@@ -87,6 +87,27 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 18 (2026-12-02, a human walkthrough design session: a game made during a show's episode)
+
+`walkthrough.js --world=show --only=night-live,night-tonight,night-games-tab,night-chat` (new scenarios: the nearest ways a person
+tries today, since nothing exists), 21 steps. **Nothing to play on an episode once it's on:** the live view has no game button (the
+room has Bingo, reactions and GIFs; Score it is only for what happened, though it knows "next: Reward"); Tonight while it's on has
+nothing; the Games tab's "Start a one-episode game · For Ep 6" opens Choose a game on season-long Fantasy, no episode named; the
+Prediction sheet is "3 guesses before each episode"; the Chat tab has GIF and Send only. The design answers it:
+[night-game-journey.md](design-round/night-game-journey.md). Its paths walked on the mock (`walk-mock.js
+--walk=scripts/dev-test/walks/night-game.js`): 40 of 40 as expected on the first walk; the one surprise was in the walk itself
+(Back after Start should leave the live view for Tonight, which only the app can show: kept for 329's walk). Round 2 (the user's
+answers: the sports call card's anatomy, decided at once, optional computer players, the stage, carry-over) added five scenarios:
+52 of 52 as expected after one batch of fixes (the "You" ring crowding "Your call", Score it overflowing on "next: Round Table",
+a correction drawn in the live view the next morning, a Traitors game on Survivor's Games tab). Round 3 (Score it's Calls waiting
+shortcut, the card's how-it's-decided line, a call anchored to the occurrence it means, carry-over only after research): 59 of 59. Findings: BACKLOG
+328-330.
+
+Noticed, not filed (for the sports owner): in the sports world, Make a game's first view said "This game · Before the start" while
+Eagles at Jets was in the 3rd quarter (the next screen said Q3 6:41); and `make-main` couldn't press Start it (it may be the stand-in
+world's data). Walkthrough's own artifact: each scenario opens its page with `goto`, so a phone Back at a scenario's end can land on
+an earlier scenario's page.
+
 ## Round 17 (2026-12-01, a human walkthrough design session: the show games, before their redesign)
 
 `walk-app.js` (new: walks the real app on any local database, a restored copy of production with a seat lent to a throwaway account,
@@ -107,7 +128,7 @@ docs/design-round/show-games-journey.md.
 
 Noticed, not filed: the hub's couch feed names the lent seat's throwaway account (the walk's lending, not the app); the replays' clock
 airs episodes at odd hours (Mon 12:19 PM).
-
+
 Round 2 of the same design (the glance, generated: docs/design-round/game-glance.md) walked its mock with
 `scripts/dev-test/walks/glance.js` on `glance-world.js`'s 14-game world: 17 of 20 as expected on the first walk, every surprise in the
 walk's own checks (labels drawn in capitals read as capitals; a stray control character); 20 of 20 on the confirming walk.

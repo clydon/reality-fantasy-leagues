@@ -70,6 +70,36 @@ watch it does."), the strip and game page once locked in while catching up (they
 editor's refusal words ("You've started watching it, so it's locked"). Revealing without opening Watch along locks nothing
 earlier, as before. [S · tonight]
 
+### Make a game on the episode you're watching: shows (2026-12-02; a human walkthrough design session)
+
+The design is [docs/design-round/night-game-journey.md](design-round/night-game-journey.md) (story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG; mock `.impeccable/mocks/night-game/`,
+local; its walk `scripts/dev-test/walks/night-game.js`, 52 of 52 as expected after Round 2), the show sibling of 298/299: the live
+view's game button, one Make a game sheet fitted to your point in the episode, a call answered in one tap at each person's own
+moment. Round 2 (the user's answers, 2026-12-02): what's offered comes from the rulebook, the stage and the episode; the UI is the
+sports sheet and call card; a call is decided the moment it's scored (corrected mid-watch or by research after); computer players
+optional; episode only, an undecided one carried to the next episode. Settled 2026-12-02 (every question answered: corrections are one quiet morning notice; carry-over only where the rulebook says a moment can carry). Next: 328, then 329. The walk is WALKTHROUGH.md round 18.
+
+**328. The engine step: a show call** (steps 1-3 built 2026-12-02 on branch `show-calls`: docs/PLAN-show-calls.md; left: research, step 4). A one-question game on a couch's episode made at the maker's episode moment, closing after
+its span on each person's own clock; what it asks from the season's `entryShapes` (a segment's winner, who goes home, an amount's
+over/under, a person's moment in a pool on the segments still to come) or the couch's own question; what's offered worked out in one place from the rulebook, the season's phase, the episode,
+who's in, your point, moment reliability, twists and pace (the journey's "What decides what's offered"); decided the moment a
+community result scores it, corrected by a later one or by accepted results with a notice; each call anchored to the occurrence it means (`{ moment, after, nth }`: "the next murder after
+31:10", never the one that opened the episode), research asked about that occurrence in plain words and applied only when it names
+it; an undecided call carried to the next episode as a one-episode game on a player's choice, offered only after research says that
+occurrence wasn't shown and only where the rulebook lets the moment carry; the own question settled by its players (couch-answers' rule) and added
+to research's asks; the night's tally; the push to those live or not yet started. The journey's "The engine step it needs".
+[L · engine · shows]
+
+**329. Make a game for shows: the screens** (after 328 and the user's look). Score it's Calls waiting shortcut and its count badge (Round 3); the card's "Score it when it happens, or it's filled in with
+tomorrow's results" line; the three doors (the thumb row's game button, Tonight's
+episode card row, the Games tab's For Ep 6 row in place of Start a one-episode game), the menu, the setups, the call card in the
+feed, the room and the call page, Tonight's "N calls from the couch's night" for someone behind, the recap's Calls tonight; then
+the journey's paths as walkthrough.js scenarios on the app (Back after Start included: it should leave the live view for Tonight).
+docs/UI-REVIEW-MAP.md's screens. [L · UI · shows]
+
+**330. Today's before-the-episode pieces** (Call it, couch polls, the Prediction sheet): whether Make a game replaces them is the
+journey's open question 3; until then they stay. [S · decision]
+
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 
 The design is docs/design-round/make-a-game-journey.md and its story (https://claude.ai/artifact/ERnGMvZqGbUAQ3B3vF3wVi): one

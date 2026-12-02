@@ -1,0 +1,75 @@
+# Show calls: the build
+
+**Status (2026-12-02):** steps 1 to 3 built on branch `show-calls` (uncommitted; migration 0467 applied to the local database only).
+Next: step 4 (research), then the screens. The design is
+[design-round/night-game-journey.md](design-round/night-game-journey.md) (settled; story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG),
+BACKLOG 328 (engine) and 329 (screens). Never pushed on a Wednesday.
+
+## How it's stored (the call this plan makes)
+
+A sports call is a one-question game (a league row; PLAN-make-a-game.md step 5). A show call is **not**: it is for one episode only,
+a couch can make a dozen in a night, and a league per call would fill the Games tab (sports' BACKLOG 305 met that clutter). So a
+show call is two light tables beside Call it's (`episode_calls`):
+- `show_calls`: one per call: season, episode, couch (null alone), maker, what it asks (`ask` jsonb: the entry, its answers' kind,
+  the question's words, the anchor), when it was made on the maker's clock (`made_at_ms`, `mode`), its span, computer players,
+  how it's decided (`decided` jsonb: answer, source, at), research's word (`research` jsonb), ended, carried from/to, let go.
+- `show_call_answers`: one per person (or computer player) per call: the answer, their clock then, taken back.
+Carry-over makes a new `show_calls` row on the next episode (`carried_from`), everyone's answers copied, open until it starts.
+
+## The order (each step tested before the next)
+
+**1. The rules, pure (`src/lib/game/show-calls.ts`).** No database: what the server, the sheet and the tests all read.
+- `callOffers(ctx)`: what's offered at a point, from the season's `entryShapes`, the episode's phase, the groups as it began, who's
+  in, what's been scored at your point and the rulebook's moment notes. First slice: **who wins** a segment (groups while there are
+  groups, people after; `group`/`orOne`/`one`/`order`/`faceOff` entries), **who leaves** at a segment that sends someone home (its
+  ways out's words: "Who's voted out?", "Who's banished?", "Who's murdered?"), **anyone** yes/no on a moment ("Anyone played an idol
+  or advantage?"), and **your own** question. Over/unders and the castaway pool come after (step 6): research doesn't give vote
+  counts, so those are the couch's to settle.
+- The stage: a segment `often: onePhase` only in its phase (`phaseRanges` with the season's `phase_starts`; `finale` on the last
+  episode); who-wins answers are groups only while the cast has two or more groups at the episode's start.
+- Your point: a segment already scored at your point isn't offered again, **except** one that sends someone home, which is offered
+  as "next" (the Traitors' murder after the opening one).
+- `anchorOf`: `{ segment, moments, ways, nth, afterMs }`: nth is 1 + the times it was scored at the maker's point; settling live
+  takes the first matching result after `afterMs`.
+- `openFor(call, viewer)`: open from the maker's moment for `span` of each person's own clock; someone not in the live view, until
+  they start watching.
+- `decisionOf(call, results, research)`: the answer from a community result tied to the call (its shortcut or card) or matching it
+  after `afterMs`, the most recent confirmed when two differ; research's answer for the anchored occurrence replaces it (`corrected`
+  when they differ); `notShown` when research says it wasn't in the episode.
+- `carries(call, blocks)`: only a call on a segment that sends someone home (the rulebook's ways out with that segment as cause).
+- `tally(calls, answers)`: Calls tonight, per person.
+- Tests: tests/show-calls.test.js over the built-in Survivor and Traitors rulebooks and the samples (a talk show: your own only).
+
+**2. The tables and the server (`db/migrations/0467_show_calls.sql`, `src/lib/server/show-calls.ts`).** Make (with the 10 s Undo:
+a call isn't told to anyone until its Undo has passed), answer and take back (at your clock, refused outside your window), end,
+read for a viewer (the spoiler rules: a call reaches you when your clock passes its moment; its decision covered until you open it),
+decide from community results on read, let go, carry. Routes under `/api/seasons/[id]/watch/[n]/calls`. Checks: a zt fixture
+script (`scripts/dev-test/check-show-calls.js`, up/down) over the real routes.
+
+**3. Score it's link.** A result made from the Calls waiting shortcut or the card carries `call_id` (live_results gains it), so it
+settles that call and only that one; the shortcut list on Score it's read.
+
+**4. Research.** After an episode's research run, one short ask of the undecided calls on it, each in plain words with its anchor
+("Episode 4 opened with a murder; was a second shown? If so, who?"), answers: a name, "not shown in this episode", or "unsure".
+Applied only when it names that occurrence; "not shown" opens carry-over where `carries`; a correction is one quiet morning notice.
+
+**5. The screens (BACKLOG 329)**, on the sports sheet and call card; then the journey's paths as walkthrough scenarios on the app.
+
+**6. Over/unders, the castaway pool, computer players** (the setup's optional row; computer-players.ts answers), and the push.
+
+## As built
+
+**Steps 1-3 (2026-12-02).** `src/lib/game/show-calls.ts` (callOffers, anchorOf, openFor, decisionOf, carries, tally; the offers
+translate the rulebook's moment and way-out ids into the season's own through `aliases`, as Score it's results are saved),
+`tests/show-calls.test.js` (9: every sample show, the stage, your point, the anchor, the decision and its correction, own questions,
+the tally, aliases). Migration 0467 (`show_calls`, `show_call_answers`, `show_call_said`, `live_results.call_id`).
+`src/lib/server/show-calls.ts` and the routes `/api/seasons/[seasonId]/watch/[n]/calls` (GET offers and calls as you may see them,
+POST make) and `.../calls/[callId]` (POST answer, take back, said, end; DELETE Undo). Score it's write takes `call` (step 3:
+live-results-write.ts), refused for another entry. `scripts/dev-test/check-show-calls.js`: 30 checks over the real routes on
+new-fixture's couch (offers, Undo, each person's own clock, before you start, behind refused, decided by the score and covered until
+you reach it, research's correction and the tally, a result tied to its call, own questions' most recent say, only the maker ends).
+Not yet: research's word is written by hand in the check (step 4 writes it); computer players (step 6).
+
+## Noticed, not done
+- A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
+  explicit link (step 3) and research's anchored question (step 4) are the defences, and "Which is right?" the couch's.

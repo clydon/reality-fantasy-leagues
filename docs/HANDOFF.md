@@ -164,6 +164,16 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Make a game on a show's episode** (2026-12-02, a human walkthrough design session; designed, nothing built):
+  [design-round/night-game-journey.md](design-round/night-game-journey.md), the show sibling of sports' Make a game: a game button
+  in the live view's thumb row, one sheet fitted to your point in the episode, calls answered at each person's own moment, decided
+  live from Score it, final by research, the couch for its own question. Story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG. Mock `.impeccable/mocks/night-game/` (local), walk
+  `scripts/dev-test/walks/night-game.js`; WALKTHROUGH.md round 18; BACKLOG 328-330. Round 2 has the user's answers (decided when
+  scored, sports' card, optional bots, episode only with carry-over, what's offered by rulebook and stage). Settled 2026-12-02 (every question answered). **Building** on branch `show-calls`
+  ([PLAN-show-calls.md](PLAN-show-calls.md)): steps 1-3 done (rules, tables, routes, Score it's link; uncommitted, migration 0467 local
+  only). **Next:** step 4 (research), then the screens (329).
+
+
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
   pushed bf544832 2026-11-29, see Live): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
   live proxy. Reddit's app ID is in .env.local and Vercel's Production (2026-11-29). Before it on the branch, Tonight E is built (PLAN-tonight-e.md)

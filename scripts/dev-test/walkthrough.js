@@ -315,6 +315,48 @@ async function showWorld(pool, fx) {
       { you: "Scroll their sheet", expect: "Their numbers, week by week", do: (p) => p.mouse.wheel(0, 900), wait: 1200 },
       { you: "Phone Back", expect: "The wall where I was", do: phoneBack, wait: 1500, check: (a) => !dialogOpen(a) },
     ]);
+
+    // Round 18 (2026-12-02, a human walkthrough design session: a game made during an episode, the show's version of the sports
+    // Make a game; docs/design-round/night-game-journey.md). Walked before anything exists, the nearest ways a person tries today.
+    const pageSays = (p) => p.locator("body").textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    const gameDoor = /make a game|call it|start a game|play along|call what/i;
+    await scenario("night-live", "22 minutes in: everyone call who wins immunity", "Conor, live with the couch, the challenge about to start: a quick call on the rest of the episode, from where he's watching.", b, [
+      { you: "Start watching", expect: "The live view, the episode running", do: watching, wait: 1500 },
+      { you: "Look over the live view", expect: "A game button, like the sports live view's, to make a game at my moment", do: async () => {}, wait: 300, check: async (a, bf, p) => (await p.locator("button, a", { hasText: gameDoor }).count()) > 0 || (await p.locator('button[aria-label*="game" i], button[aria-label*="call" i]').count()) > 0 },
+      { you: "Open the room (the chat line)", expect: "The couch's chat, a game button by Send", do: (p) => p.locator("[data-room], [data-room-line]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator('[role=dialog] button[aria-label*="game" i], [role=dialog] button[aria-label*="call" i]').count()) > 0 },
+      { you: "Escape", expect: "The room closes, still watching", do: (p) => p.keyboard.press("Escape"), check: (a) => /page=watch/.test(a.path) },
+      { you: "Try Score it", expect: "It's for what happened, not for calling what's next: I'd look elsewhere", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, optional: true },
+      { you: "Phone Back", expect: "Score it closes, nothing scored, still watching", do: phoneBack, wait: 1500, check: async (a) => /page=watch/.test(a.path) && (await myResults()) === 0 },
+      { you: "Swipe through the game cards at the foot", expect: "A card or a plate to start one on this episode", do: (p) => p.mouse.wheel(0, 900), wait: 900, check: async (a, bf, p) => /make a game|start a game|play this episode/i.test(await pageSays(p)) },
+    ]);
+    await scenario("night-tonight", "The episode's on: is there anything to play on it from Tonight?", "Andrew drove by mid-episode: he'd look at Tonight first.", b, [
+      { you: "Open Tonight", expect: "Episode 6 on now, and a way to play along on it (a call, a quick game)", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => gameDoor.test(await pageSays(p)) },
+      { you: "Scroll the page", expect: "Extras: Call it, polls; open or saying when they closed", do: (p) => p.mouse.wheel(0, 1400), wait: 1200 },
+      { you: "Tap Call it (or a poll), if it's there", expect: "Closed at airtime, and what I can do instead", do: (p) => p.locator("button, a", { hasText: /call it|who goes home|poll/i }).first().click({ timeout: 5000 }), wait: 1800, optional: true },
+      { you: "Phone Back", expect: "Tonight where I'd scrolled", do: phoneBack, wait: 1500, check: (a) => /\/tonight/.test(a.path) && !dialogOpen(a) },
+    ]);
+    await scenario("night-games-tab", "From the Games tab: a quick game on the episode that's on", "Conor tinkers: the Games tab is where games are made.", b, [
+      { you: "Open the Games tab", expect: "Episode 6 on now, a way to make a game on the rest of it (sports' On now)", do: async (p) => {
+        await p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
+        await p.getByText(/one-episode game|start a game/i).first().waitFor({ timeout: 20000 }).catch(() => {});
+      }, wait: 1500, check: async (a, bf, p) => /on now|on air|airing now|make a game/i.test(await pageSays(p)) },
+      { you: "Scroll the Games tab", expect: "Tonight's one-episode games, made or to make", do: (p) => p.mouse.wheel(0, 900), wait: 900 },
+      { you: "Tap Start a one-episode game", expect: "Start a game, on Episode 6 (on now) or saying it's started", do: (p) => p.getByText(/one-episode game|start a game/i).first().click({ timeout: 8000 }), wait: 2500, check: dialogOpen },
+      { you: "Read which episode it's for", expect: "Episode 6, or a plain word that it's on and only what's left counts", do: async () => {}, wait: 300, check: async (a, bf, p) => /(episode|ep) ?6/i.test(await sheetSays(p)) },
+      { you: "Look for a quick call (who wins immunity)", expect: "A short question game I can answer now", do: async () => {}, wait: 300, check: async (a, bf, p) => /immunity|who wins|call/i.test(await sheetSays(p)) },
+      { you: "Tap Predictions (where a call would be)", expect: "Who wins immunity, who goes home: quick calls on tonight", do: (p) => p.locator("[role=dialog] button", { hasText: /^\s*Predictions/ }).first().click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => /immunity|goes home|tonight/i.test(await sheetSays(p)) },
+      { you: "Tap the first prediction game", expect: "Its setup: for Episode 6, when picks close said plainly for an episode on now", do: (p) => p.locator("[role=dialog] h3, [role=dialog] [data-game-card], [role=dialog] button:has(h3)").first().click({ timeout: 6000 }), wait: 1800, optional: true, check: async (a, bf, p) => /(episode|ep) ?6/i.test(await sheetSays(p)) },
+      { you: "Phone Back", expect: "The step before", do: phoneBack, wait: 1500 },
+      { you: "Phone Back again", expect: "Out, on Games, nothing made", do: phoneBack, wait: 1500, check: (a) => /\/games/.test(a.path) && !dialogOpen(a) },
+    ]);
+    await scenario("night-chat", "Just ask it in the chat", "What the couch does today: \"who wins immunity? I say Dina\" in the chat.", b, [
+      { you: "Open the show's Chat tab", expect: "The couch's chat, a way to turn a question into a call or a poll", do: async (p) => {
+        await p.goto(`${BASE}/show/${sid}/chat`, { waitUntil: "load" });
+        await p.locator("textarea, input[type=text]").first().waitFor({ timeout: 20000 }).catch(() => {});
+      }, wait: 1500, check: async (a, bf, p) => (await p.locator('button[aria-label*="poll" i], button[aria-label*="call" i], button[aria-label*="game" i]').count()) > 0 },
+      { you: "Look for a poll (polls exist for the next episode)", expect: "A poll I can start on the one that's on", do: (p) => p.locator("button, a", { hasText: /poll/i }).first().click({ timeout: 5000 }), wait: 1800, optional: true },
+      { you: "Phone Back", expect: "The chat", do: phoneBack, wait: 1500 },
+    ]);
   } finally {
     await b.close().catch(() => {});
     if (!args.includes("--keep")) {
