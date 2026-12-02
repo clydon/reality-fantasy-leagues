@@ -837,6 +837,8 @@ export function NightPlays(p: PlaysProps) {
   const k = p.gl.design.compare;
   if (k === "picked") return <PickedBody {...p} />;
   if (k === "said" || k === "called") return <SaidBody {...p} />;
+  // An Outlast's night is its boot and who's still in (Tonight's row opened in place, as its Scores).
+  if (outlastOf(p.wg)) return <OutlastNight show={p.show} wg={p.wg} gl={p.gl} ep={p.ep} drill={p.drill} />;
   return <BoxBody {...p} />;
 }
 
@@ -874,7 +876,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                     );
                   })
                 ) : (
-                  <span className="text-[13px] text-muted-foreground">{gl.design.value === "streak" ? "No pick" : "No lineup"}</span>
+                  <span className="text-[13px] text-muted-foreground">{wg.lineup || r.bench.length ? "No lineup" : wg.page.places.some((x) => x.startsWith("move:pick")) || gl.design.value === "streak" ? "No pick" : "Nothing this episode"}</span>
                 )}
               </span>
               <b className={`type-num text-right text-[19px] ${r.total < 0 ? "text-muted-foreground" : r.total === 0 ? "text-muted-foreground" : ""}`}>{r.played ? signed(r.total) : ""}</b>

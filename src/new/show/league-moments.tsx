@@ -1525,7 +1525,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
 
 /** Scores for an Outlast (an episode): the boot, and whose team it hit; then everyone's night, a row a person: their points for it
  *  (a point for each of theirs still in after it) and who's still in, the one they lost greyed. */
-export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: DrillState }) {
+export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: Pick<DrillState, "open"> }) {
   const rows = playsOf(gl, wg, ep).sort((a, b) => b.total - a.total);
   const boot = wg.cast.filter((c) => c.left && c.out === ep);
   const teamAt = (pid: string) => outlastTeam(wg, pid).filter((c) => !c.left || (c.out ?? 0) >= ep);

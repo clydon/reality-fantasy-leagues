@@ -14,6 +14,7 @@ import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
+import { momentNamer } from "./moment-names";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetsOf, statWeeksOf, type CastWeeks, type SideBets, type WeekGame } from "./week-view";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
@@ -450,7 +451,10 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const isPublic = game.solo === "public";
   // Weekly Lineup's weeks, for the table's episode views and each player's sheet (not a public pool: no lineups there).
   const weekly = (pieces.hasActiveRoster || pieces.hasBestBall) && !isPublic;
-  const everyone = tableOf(view, me, userOf, calls?.right).map((r) => (weekly ? { ...r, weeks: weeksOrLines(view, r.playerId) } : r));
+  // Picks scored by what they do (two picks an episode, objectives, weeks won): each episode's picks and what each scored, as a lineup's
+  // weeks, so Scores and Tonight show everyone's picks (the census, 2026-12-02: they read "No lineup").
+  const pickWeekly = !weekly && !!pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(view) && !isPublic;
+  const everyone = tableOf(view, me, userOf, calls?.right).map((r) => (weekly ? { ...r, weeks: weeksOrLines(view, r.playerId) } : pickWeekly ? { ...r, weeks: pickWeeksOf(view, r.playerId) } : r));
   const table = isPublic ? poolTop(everyone) : everyone;
   const catchUp = catchingUp ? { week: (seen as number) + 1, latest: StateLogic.SpoilerLogic.latestWithResults(full) } : null;
   const lineup = seat && pieces.hasActiveRoster ? lineupOf(view, me, now) : null;
@@ -721,6 +725,21 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
       if (b.slots.length) week.slots = b.slots.map((x) => ({ slot: x.slot, status: x.status, group: x.group, members: x.members.map((c) => c.id), points: x.points, why: x.why }));
       return week;
     });
+}
+
+/** A seat's weeks in a game of picks scored by what they do: each scored episode's picks (the engine's episodeScore: what each
+ *  earned, and why), oldest first. Only scored episodes, so nobody's picks show before their episode has results. */
+function pickWeeksOf(view: LeagueState, playerId: string): LineupWeek[] {
+  const nameOf = momentNamer(view);
+  return [...scoredEpisodes(view)]
+    .sort((a, b) => a.number - b.number)
+    .map((ep) => {
+      const sc = StateLogic.ActiveRosterLogic.episodeScore(view, ep, playerId) as { total: number; lines: { castawayId: string; points: number }[] };
+      const evs = StateLogic.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
+      const why = (id: string) => whyOf(evs.filter((e) => e.castawayId === id).map((e) => ({ label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })));
+      return { episode: ep.number, total: sc.total, predictions: 0, started: sc.lines.map((l) => ({ id: l.castawayId, points: l.points, why: why(l.castawayId) })), bench: [] };
+    })
+    .filter((w) => w.started.length > 0);
 }
 
 /** What scored for a castaway in an episode, biggest first, each label once. */
