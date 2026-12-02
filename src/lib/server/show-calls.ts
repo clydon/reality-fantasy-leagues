@@ -23,6 +23,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { seenThrough } from "./guard";
 import { couchResults, groupsAt, scoreBook } from "./live-results";
+import { notifyCallCorrected, notifyShowCall } from "./push-events";
 import { seasonSchedules } from "./schedule";
 import { watchAccess } from "./watch-along";
 
@@ -313,6 +314,11 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
     );
     if (answer) await client.query("INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, $3, $4)", [rows[0].id, user.id, answer, Math.min(at, aired)]);
     await client.query("COMMIT");
+    // The couch hears once its Undo has passed (a call undone never reaches anyone); alone, nobody to tell.
+    if (couch) {
+      const { rows: me } = await pool.query<{ name: string }>(`SELECT COALESCE(NULLIF(name, ''), username) AS name FROM "user" WHERE id = $1`, [user.id]);
+      notifyShowCall({ callId: rows[0].id, couchId: couch, seasonId, episode: n, question: ask.question, spanMin, byUserId: user.id, byName: me[0]?.name ?? "Someone", holdMs: UNDO_MS + 500 });
+    }
     return { id: rows[0].id, undoUntil: msOf(rows[0].created_at) + UNDO_MS };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -320,6 +326,28 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   } finally {
     client.release();
   }
+}
+
+/**
+ * Research's word on calls not yet told about (the bot research clock, after each check-in): a call it corrected (decided live as
+ * one answer, research says another) gets one quiet notice to its players, in the bell only; every word is marked told after.
+ */
+export async function tellCallCorrections(limit = 200): Promise<number> {
+  const { rows } = await pool.query<CallRow & { season_id: string; episode: number }>(
+    `SELECT c.*, '' AS maker FROM show_calls c WHERE c.research IS NOT NULL AND c.research->>'told' IS NULL ORDER BY c.created_at LIMIT $1`,
+    [limit]
+  );
+  let told = 0;
+  for (const r of rows) {
+    const d = decisionOf(asCall(r), await resultsFor(r.season_id, r.episode, r.couch_id, r.made_by), r.research);
+    if (d.corrected && d.answer) {
+      const { rows: a } = await pool.query<{ user_id: string; answer: string }>("SELECT user_id, answer FROM show_call_answers WHERE call_id = $1 AND user_id IS NOT NULL AND taken_back_at IS NULL", [r.id]);
+      notifyCallCorrected({ callId: r.id, seasonId: r.season_id, episode: r.episode, question: r.ask.question, answer: d.answer, was: d.corrected.was, yours: new Map(a.map((x) => [x.user_id, x.answer])) });
+      told++;
+    }
+    await pool.query(`UPDATE show_calls SET research = research || '{"told": true}'::jsonb WHERE id = $1`, [r.id]);
+  }
+  return told;
 }
 
 /** A call on this episode and couch that this person may act on (a couch's, or yours alone). */

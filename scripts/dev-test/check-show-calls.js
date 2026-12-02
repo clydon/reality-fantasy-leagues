@@ -11,6 +11,8 @@
 //   - step 3: a result scored from a call (Score it's shortcut, the card) carries it and decides it; another segment's can't;
 //   - the couch's own question: refused said-before-it-closes, then riley says Yes and alex No: the most recent counts, a split;
 //   - only the maker ends a call;
+//   - the push: once alex's first call's Undo has passed, jordan (following, not watching along) has it in his bell; alex never;
+//   - research's correction: tellCallCorrections leaves a bell-only notice for the call's players who've seen the episode, once;
 //   - step 4: research's short ask (its prompt and parse, filed by storeCalls as the run does) answers one call and says another
 //     wasn't shown; that one offers Carry it (someone leaving), riley carries it to Episode 7 and Undoes it, carries it again; letting
 //     it go after is refused; alex, having seen Episode 6, reads Episode 7's carried call before it airs, his call carried, and
@@ -74,6 +76,8 @@ const MIN = 60_000;
     const tribes = first.options;
     const [savu, toka] = [tribes.find((t) => /savu/i.test(t)), tribes.find((t) => /toka/i.test(t))];
 
+    const bellOf = async (who, key) => (await pool.query(`SELECT n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE u.username = $1 AND n.key = $2`, [fixture.username(who), key])).rows;
+
     // ---------- making one, and Undo ----------
     r = await make("alex", { offer: "wins:rewardChallenge", at: 22 * MIN + 4000, span: 2, answer: savu });
     check(r.status === 200 && !!r.body.id && r.body.undoUntil > Date.now(), "alex makes it at 22:04 with his call", JSON.stringify(r.body));
@@ -91,6 +95,13 @@ const MIN = 60_000;
     check(r.status === 409, "after 10 s Undo is refused (end it instead)", JSON.stringify(r));
     r = await make("alex", { offer: "wins:nonsense", at: 22 * MIN });
     check(r.status === 409, "an offer that isn't on tonight is refused", JSON.stringify(r.body));
+
+    // ---------- the push, once its Undo has passed ----------
+    await new Promise((res) => setTimeout(res, 12_000));
+    const told = await bellOf("jordan", `show-call:${call}`);
+    check(told.length === 1 && /call/.test(told[0].title) && /Who wins Reward challenge\?/.test(told[0].body), "after its 10 s Undo, jordan has the call in his bell (the question, nothing more)", JSON.stringify(told));
+    check((await bellOf("alex", `show-call:${call}`)).length === 0, "alex, who made it, isn't told");
+    check((await bellOf("jordan", `show-call:${spare}`)).length === 0, "the call undone within 10 s never reached anyone");
 
     // ---------- reaching people at their own point ----------
     r = await read("riley", 21 * MIN);
@@ -143,6 +154,26 @@ const MIN = 60_000;
     check(d?.decision?.answer === toka && d.decision.source === "research" && d.decision.corrected?.was === savu, "research says Toka: changed, saying it was Savu", JSON.stringify(d?.decision));
     const riley = r.body.tally.find((t) => t.you);
     check(riley?.points === 1, "the tally moves with it: riley 1", JSON.stringify(r.body.tally));
+    // The quiet notice: through the server's own code (as the bot research clock calls it), bell only, for players who've seen it.
+    {
+      const path = require("path");
+      const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "..", "..", "db", "after-now.js") } });
+      const { tellCallCorrections } = jiti("../../src/lib/server/show-calls.ts");
+      const { settled } = require("../../db/after-now.js");
+      const follows = await pool.query(`SELECT u.username, f.seen_through FROM show_follows f JOIN "user" u ON u.id = f.user_id WHERE f.season_id = $1 AND u.username = ANY($2)`, [sid, [fixture.username("alex"), fixture.username("jordan")]]);
+      await pool.query(`UPDATE show_follows f SET seen_through = 6 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid]);
+      try {
+        await tellCallCorrections();
+        await settled();
+        const fixed = await bellOf("alex", `show-call-fixed:${call}`);
+        check(fixed.length === 1 && /corrected/i.test(fixed[0].title) && new RegExp(`${toka}, not ${savu}`).test(fixed[0].body), "alex (seen Episode 6) has research's correction in his bell", JSON.stringify(fixed));
+        check((await bellOf("jordan", `show-call-fixed:${call}`)).length === 0, "jordan (not through Episode 6) isn't told what it was");
+        const again = await tellCallCorrections();
+        check(again === 0, "told once: a second pass tells nobody", String(again));
+      } finally {
+        for (const f of follows.rows) await pool.query(`UPDATE show_follows f SET seen_through = $3 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [f.username, sid, f.seen_through]);
+      }
+    }
 
     // ---------- scored from the call itself (Score it's shortcut, the card's What happened?) ----------
     r = await make("alex", { offer: "wins:immunityChallenge", at: 32 * MIN, answer: toka });

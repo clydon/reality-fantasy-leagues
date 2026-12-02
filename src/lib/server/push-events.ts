@@ -1147,3 +1147,71 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
   const next = `/league/${o.league}/week?page=live&league=${encodeURIComponent(o.league)}&event=${encodeURIComponent(o.event)}&go=live`;
   await sendPush(pool, rows.map((r) => r.user_id as string), "liveCall", { title: `${o.byName}'s call`, body: truncate(o.text), next, tag: `livecall-${o.event}`, key: `livecall:${o.couchId}:${o.event}:${o.leagueId}` }, { seasonId: o.seasonId, couchId: o.couchId });
 }
+
+/**
+ * A show call made on an episode (docs/PLAN-show-calls.md step 5): once its 10-second Undo has passed and it's still there, the
+ * couch's people who follow the show, aren't its maker, aren't in the episode's watch along right now (they see it on its feed),
+ * and are no more than this episode behind (the question names nothing after the episode before). It says only the question and
+ * how long it's open, and opens the watch along, where the call meets them at its moment.
+ */
+export function notifyShowCall(o: { callId: string; couchId: string; seasonId: string; episode: number; question: string; spanMin: number; byUserId: string; byName: string; holdMs: number }) {
+  notifyAfter("liveCall", async () => {
+    await new Promise((r) => setTimeout(r, o.holdMs));
+    const { rows: still } = await pool.query("SELECT 1 FROM show_calls WHERE id = $1 AND ended_at IS NULL", [o.callId]);
+    if (!still.length) return null;
+    const info = await seasonInfo(o.seasonId);
+    if (!info) return null;
+    const { rows } = await pool.query(
+      `SELECT cm.user_id FROM couch_members cm JOIN show_follows f ON f.user_id = cm.user_id AND f.season_id = $2 AND f.following
+        WHERE cm.couch_id = $1 AND cm.user_id <> $3
+          AND NOT EXISTS (SELECT 1 FROM watch_session_people p JOIN watch_sessions w ON w.id = p.session_id
+                           WHERE p.user_id = cm.user_id AND w.season_id = $2 AND w.episode = $4 AND p.left_at IS NULL AND p.seen_at > now() - interval '90 seconds')`,
+      [o.couchId, o.seasonId, o.byUserId, o.episode]
+    );
+    if (!rows.length) return null;
+    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    return {
+      userIds: rows.map((r) => r.user_id as string),
+      seasonId: o.seasonId,
+      couchId: o.couchId,
+      message: async (reader: PushReader) =>
+        (await seenThrough(reader.userId, o.seasonId)) >= o.episode - 1
+          ? {
+              title: `${o.byName}'s call`,
+              body: truncate(`${info.label} · ${ep}: ${o.question} Closes ${o.spanMin} min after it's asked, at your own point.`),
+              next: `/show/${o.seasonId}/tonight?page=watch&ep=${o.episode}`,
+              tag: `show-call-${o.callId}`,
+              key: `show-call:${o.callId}`,
+              seasonId: o.seasonId,
+            }
+          : null,
+    };
+  });
+}
+
+/**
+ * Research corrected a show call that had been decided live (the user, 2026-12-02: the card and the tally change, and one quiet
+ * notice, never a push at night): in the bell only, for the call's players who have seen the episode (it names the answer).
+ */
+export function notifyCallCorrected(o: { callId: string; seasonId: string; episode: number; question: string; answer: string; was: string; yours: Map<string, string> }) {
+  notifyAfter("resultsChanged", async () => {
+    const info = await seasonInfo(o.seasonId);
+    if (!info || !o.yours.size) return null;
+    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    return {
+      userIds: [...o.yours.keys()],
+      seasonId: o.seasonId,
+      push: false,
+      message: async (reader: PushReader) =>
+        (await seenThrough(reader.userId, o.seasonId)) >= o.episode
+          ? {
+              title: "Research corrected a call",
+              body: truncate(`${info.label} · ${ep}: ${o.question} ${o.answer}, not ${o.was}. Your call: ${o.yours.get(reader.userId)}.`),
+              next: `/show/${o.seasonId}/tonight`,
+              key: `show-call-fixed:${o.callId}`,
+              seasonId: o.seasonId,
+            }
+          : null,
+    };
+  });
+}
