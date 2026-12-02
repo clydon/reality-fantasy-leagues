@@ -170,8 +170,10 @@ Newest first. The plan or archive section named holds the detail.
   live from Score it, final by research, the couch for its own question. Story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG. Mock `.impeccable/mocks/night-game/` (local), walk
   `scripts/dev-test/walks/night-game.js`; WALKTHROUGH.md round 18; BACKLOG 328-330. Round 2 has the user's answers (decided when
   scored, sports' card, optional bots, episode only with carry-over, what's offered by rulebook and stage). Settled 2026-12-02 (every question answered). **Building** on branch `show-calls`
-  ([PLAN-show-calls.md](PLAN-show-calls.md)): steps 1-4 done (rules, tables, routes, Score it's link, research and carry-over; committed,
-  not pushed, migration 0467 local only). **Next:** the screens (329).
+  ([PLAN-show-calls.md](PLAN-show-calls.md)): steps 1-5 built (rules, tables, routes, Score it's link, research and carry-over; the live
+  view's game button, sheet, call card and Calls waiting; Tonight's and the Games tab's doors; before you start), 7 commits, not pushed,
+  migration 0467 local only. **Next:** step 5's leftovers and step 6 (the plan's "Left"); then a push on the user's word (never a
+  Wednesday), with 0467 rehearsed on a Neon branch.
 
 
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
