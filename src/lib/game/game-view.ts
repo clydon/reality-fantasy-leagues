@@ -409,6 +409,9 @@ export interface GameView extends GameRefIn {
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
   castWeeks?: CastWeeks | null;
+  /** A game played on a card of objectives (score.only 'card': objectives, weeks won): each episode's card as it scores, the one
+   *  you'd pick for next and every one played as far as you've seen (docs/design-round/objectives-page.md). Absent otherwise. */
+  card?: { next: CardDay | null; days: CardDay[] } | null;
   /** Tonight's night (docs/design-round/tonight-night-spec.md): each seat's place before the latest counted episode (`through`), by
    *  player id, from the engine's own table at the mark before it; null before a second episode, or for a game the server ranks
    *  outside its state (calls, bingo, a game of questions: Tonight works theirs out from `plays`). */
@@ -539,6 +542,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bets: reads ? sideBetsOf(view, me, new Map(everyone.map((r) => [r.playerId, r.name])), through, now) : null,
     locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
     castWeeks: reads ? castWeeks(view) : null,
+    card: cardDays(view, pick?.episode ?? null),
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
     was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? placesBefore(full, me, through, userOf) : null,
   };
@@ -725,6 +729,23 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
       if (b.slots.length) week.slots = b.slots.map((x) => ({ slot: x.slot, status: x.status, group: x.group, members: x.members.map((c) => c.id), points: x.points, why: x.why }));
       return week;
     });
+}
+
+/** An episode's card: its objectives in the card's order, each in the show's words and what ticking it is worth then. */
+export interface CardDay {
+  episode: number;
+  /** Empty: a card the bot or a host chooses, not chosen yet. */
+  moments: { id: string; label: string; worth: number }[];
+}
+
+/** The cards of a game played on one (objectives, weeks won), from the engine's draw (ActiveRosterLogic.cardAt): the next episode's,
+ *  and each scored one's. Null for any other game. */
+function cardDays(view: LeagueState, next: number | null): { next: CardDay | null; days: CardDay[] } | null {
+  const at = (n: number) => StateLogic.ActiveRosterLogic.cardAt(view, n) as { id: string; worth: number }[] | null;
+  if (at(1) === null) return null;
+  const nameOf = momentNamer(view);
+  const day = (n: number): CardDay => ({ episode: n, moments: (at(n) ?? []).map((m) => ({ id: m.id, label: nameOf(m.id), worth: m.worth })) });
+  return { next: next ? day(next) : null, days: [...scoredEpisodes(view)].sort((a, b) => a.number - b.number).map((e) => day(e.number)) };
 }
 
 /** A seat's weeks in a game of picks scored by what they do: each scored episode's picks (the engine's episodeScore: what each

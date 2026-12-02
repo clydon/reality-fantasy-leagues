@@ -564,7 +564,8 @@ export function awardsOf(g: GameView, rows: PlayRow[]): Award[] {
   const who = (r: PlayRow) => (r.person.you ? "You" : r.person.first);
   const top = Math.max(...played.map((r) => r.total));
   const best = played.filter((r) => r.total === top);
-  out.push({ tag: "The night", tone: "good", text: `${best.map(who).join(" and ")} ${signed(top)}` });
+  const and = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  out.push({ tag: "The night", tone: "good", text: `${and(best.map(who).map((w, i) => (i && w === "You" ? "you" : w)))} ${signed(top)}` });
   const counts = new Map<string, number>();
   for (const r of played) for (const x of r.plays) counts.set(x.id, (counts.get(x.id) ?? 0) + 1);
   const lone = played.flatMap((r) => r.plays.filter((x) => counts.get(x.id) === 1 && x.pts > 0).map((x) => ({ r, x }))).sort((a, b) => b.x.pts - a.x.pts)[0];

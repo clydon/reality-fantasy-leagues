@@ -1585,3 +1585,60 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
   );
 }
 
+// ---------- a game played on a card of objectives (objectives, weeks won): docs/design-round/objectives-page.md ----------
+
+type CardDay = NonNullable<NonNullable<GameView["card"]>["next"]>;
+
+/** Who did a card's moment in an episode (castWeeks' moments: every moment, by its key), as faces. */
+function didIt(wg: GameView, momentId: string, ep: number): GameView["cast"] {
+  const m = wg.castWeeks?.moments;
+  const i = wg.castWeeks?.episodes.indexOf(ep) ?? -1;
+  if (!m || i < 0) return [];
+  const at = m.keys.indexOf(momentId);
+  if (at < 0) return [];
+  return Object.entries(m.of)
+    .filter(([, weeks]) => (weeks[i] ?? []).some((x) => x[0] === at && x[2] > 0))
+    .map(([id]) => castOf(wg, id))
+    .filter((c): c is GameView["cast"][number] => !!c);
+}
+
+/** An episode's card: its objectives, each with what ticking it is worth. Before the episode (My picks) a plain list with the card's
+ *  whole worth; after it (Scores) each ticked or not, with who ticked it. */
+export function CardStrip({ show, wg, day, played = false, onCast }: { show: ShowData; wg: GameView; day: CardDay; played?: boolean; onCast?: (id: string) => void }) {
+  const ep = epName(show.words, day.episode, "short");
+  const total = day.moments.reduce((n, m) => n + m.worth, 0);
+  if (!day.moments.length)
+    return <p data-card-strip="waiting" className="mt-2 rounded-[10px] bg-secondary px-3 py-2.5 text-[14px] text-muted-foreground">{ep}&apos;s card shows when it&apos;s chosen.</p>;
+  const rows = day.moments.map((m) => ({ m, who: played ? didIt(wg, m.id, day.episode) : [] }));
+  const ticked = rows.filter((r) => r.who.length).length;
+  return (
+    <section data-card-strip={played ? "played" : "next"} className="mt-2.5 rounded-[12px] bg-secondary px-3 pb-1.5 pt-2.5">
+      <div className="flex items-baseline justify-between gap-2.5">
+        <b className="text-[15px]">{ep}&apos;s card</b>
+        <small className="text-[13px] text-muted-foreground">{played ? `${ticked} of ${rows.length} happened` : `${rows.length} objectives · up to ${plural(total, "pt")}`}</small>
+      </div>
+      <ul className="mt-1.5">
+        {rows.map(({ m, who }, i) => {
+          const hit = who.length > 0;
+          return (
+            <li key={m.id} data-card-moment={m.id} data-ticked={played ? (hit ? "yes" : "no") : undefined} className="grid min-h-[36px] grid-cols-[24px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border/70 py-1 first:border-t-0">
+              <span aria-hidden className={`grid size-6 place-items-center rounded-[6px] ${played ? (hit ? "bg-good text-good-foreground" : "shadow-[inset_0_0_0_1.5px_var(--edge)]") : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+                {played ? hit && <Check className="size-4" strokeWidth={3} /> : <b className="type-num text-[13px] text-muted-foreground">{i + 1}</b>}
+              </span>
+              <span className={`min-w-0 text-[14.5px] leading-snug ${played && !hit ? "text-muted-foreground" : ""}`}>{m.label}</span>
+              <span className="flex -space-x-1.5">
+                {who.slice(0, 3).map((c) => (
+                  <button key={c.id} type="button" aria-label={c.name} onClick={() => onCast?.(c.id)} className="relative">
+                    <Face src={c.photo} name={c.name} className="size-7 rounded-[6px] shadow-[0_0_0_2px_var(--secondary)]" />
+                  </button>
+                ))}
+              </span>
+              <b className={`type-num text-right text-[16px] ${played && !hit ? "text-muted-foreground" : ""}`}>+{num(m.worth)}</b>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+

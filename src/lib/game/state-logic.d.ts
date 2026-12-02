@@ -670,6 +670,8 @@ declare const StateLogic: {
   ActiveRosterLogic: {
     /** C7: `episode`, the one it's scored in (only its card's moments count there: score.only 'card'). */
     pointsFor(state: LeagueState, type: string, episode?: number): number;
+    /** An episode's card (score.only 'card'): its moments and their worth then; null without a card, [] not chosen yet. */
+    cardAt(state: LeagueState, episode: number): { id: string; worth: number }[] | null;
     /** One event's points: its type's, times its units (a count research reported). */
     eventPoints(state: LeagueState, ev: Pick<ScoringEvent, "type" | "units">, episode?: number): number;
     /** An episode's moments at the game's points, in order: what the scoring sequence reads (C2 part 1). */

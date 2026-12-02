@@ -4420,6 +4420,16 @@ class ActiveRosterLogic {
   // or a ruleset copy are as they always were.
   // C7: `episode`, the episode it's scored in (only the card's moments that week count, score.only 'card': Spec.onlyAt; left out,
   // every moment the card's list names).
+  // An episode's card (C7, score.only 'card': objectives and weeks won), as it scores: each of its moments and what ticking it is worth
+  // then (pointsFor at that episode), in the card's order; null for a game without a card, [] for a card not chosen yet (a bot's or a
+  // host's, before its stamp). Read-only: the page's card strip (docs/design-round/objectives-page.md).
+  static cardAt(state, episode){
+    const game = gameOf(state);
+    if(!(game.score && game.score.by === 'moments' && game.score.only === 'card') || !Spec.cardOf(game)) return null;
+    const choice = Spec.chosenCard(game.card) ? cardChoiceAt(state, episode) : undefined;
+    if(Spec.chosenCard(game.card) && choice === undefined) return [];
+    return (Spec.onlyAt(game, episode, choice) || []).map(id => ({ id, worth: ActiveRosterLogic.pointsFor(state, id, episode) }));
+  }
   static pointsFor(state, type, episode){
     if(state.settings && state.settings.rulebook && !formatOf(state).events.some(e => e.id === type)) return 0;
     // Settings Round 3b (A17, BACKLOG 230): a moment this game's rules gained mid-season counts from the episode the game's rule

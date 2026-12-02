@@ -28,7 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
-import { OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -712,12 +712,15 @@ function PickEntry(p: LeagueProps) {
   const n = gl.now;
   const P = wg.pick!;
   const used = P.blocked.length;
-  const rule = gl.main === "ladder" ? `Pick someone who stays. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
+  // A game played on a card (objectives, weeks won): the card says what scores (docs/design-round/objectives-page.md).
+  const card = wg.card?.next && wg.card.next.episode === P.episode ? wg.card.next : null;
+  const rule = gl.main === "ladder" ? `Pick someone who stays. You can't repeat until you've used everyone: ${P.available.length} left this time round.` : card ? `Pick ${P.each === 1 ? "one" : P.each} for ${epName(show.words, P.episode, "short")}'s card: each objective one of them ticks scores for you, once${gl.design.value === "weeks" ? ", and whoever scores most wins the episode" : ""}.` : `Pick ${P.each === 1 ? "one" : P.each}. They score what they do in ${epName(show.words, P.episode, "short")}.`;
   const you = gl.you;
   return (
     <Panel due={n.state === "due"} data="pick">
       <MineHead title={`${epName(show.words, P.episode, "short")} · your pick${P.each > 1 ? "s" : ""}`} lock={lockWords(p)} due={n.state === "due"} />
       {!P.finale && <p className="mt-1 text-[13.5px] text-muted-foreground">{rule}</p>}
+      {card && <CardStrip show={show} wg={wg} day={card} />}
       <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />
       {used > 0 && <p className="mt-2 text-[13.5px] text-muted-foreground">{used} used this time round</p>}
       {gl.design.value === "streak" && you && you.picks.length > 0 && (
@@ -854,7 +857,10 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
   for (let i = 0; i < order.length; i++) places.push(i > 0 && order[i].total === order[i - 1].total ? places[i - 1] : i + 1);
   return (
     <>
-      <Awards list={awardsOf(wg, rows)} />
+      {/* A game played on a card: that episode's card, each objective ticked or not, above everyone's picks. */}
+      {!compact && wg.card?.days.find((d) => d.episode === ep) && <CardStrip show={show} wg={wg} day={wg.card.days.find((d) => d.episode === ep)!} played onCast={(id) => drill.open({ kind: "cast", id, episode: ep })} />}
+      {/* Weeks won: the night's best is who won the episode. */}
+      <Awards list={awardsOf(wg, rows).map((a, i) => (i === 0 && gl.design.value === "weeks" ? { ...a, tag: `Won ${epName(show.words, ep, "short")}` } : a))} />
       <div className="border-t border-border">
         {order.map((r, i) => {
           const place = places[i];

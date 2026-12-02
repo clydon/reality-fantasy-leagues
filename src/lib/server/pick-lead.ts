@@ -27,8 +27,16 @@ export async function leadContext(leagueId: string, state: LeagueState, name: st
 export async function moveLead(leagueId: string, state: LeagueState, name: string): Promise<TableCol | null> {
   const ctx = await leadContext(leagueId, state, name);
   if (!ctx) return null;
-  const l = leadOfMove(StateLogic.gameOf(state), ctx);
-  return l.kind === "table" ? l.col : null;
+  const game = StateLogic.gameOf(state);
+  // A game played on a card (objectives, weeks won): the pick leads on the next episode's card, its moments as "only these count"
+  // (docs/design-round/objectives-page.md: who's done this card's objectives most, not points in every moment).
+  const next = (game.score as { only?: unknown }).only === "card" ? (state.episodes ?? []).filter((e) => !StateLogic.episodeHasResults(e)).map((e) => e.number).sort((a, b) => a - b)[0] : undefined;
+  const card = next !== undefined ? (StateLogic.ActiveRosterLogic.cardAt(state, next) ?? []) : [];
+  const spec = card.length ? { ...game, score: { ...game.score, only: card.map((m) => m.id) } } : game;
+  const l = leadOfMove(spec as typeof game, ctx);
+  if (l.kind !== "table") return null;
+  // Named for what it counts: how often each has done one of this card's objectives (not the first moment's own name, "Won").
+  return card.length ? { ...l.col, short: "This card", label: `Times each has done one of Ep ${next}'s card's objectives` } : l.col;
 }
 
 /** A question's lead: a table's column (who's likelier), a moment's track record, or nothing. */

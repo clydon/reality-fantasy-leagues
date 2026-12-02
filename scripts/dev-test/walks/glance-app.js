@@ -89,6 +89,23 @@ module.exports = (ctx) => {
       ],
     },
     {
+      id: "league-objectives",
+      path: page("objectives"),
+      title: "What's on Ep 9's card?",
+      why: "Objectives (docs/design-round/objectives-page.md): picks score only on the episode's card of objectives.",
+      steps: [
+        { you: "Look at My picks", expect: "Ep 9's card first, five objectives with their worth; the pick ranked by this card", do: async () => {}, wait: 1500, check: async (p) => (await p.locator('[data-card-strip="next"] [data-card-moment]').count()) === 5 && /This card/.test(await says(p)) && !/They score what they do/.test(await says(p)) },
+        { you: "Tap Scores", expect: "Ep 8's card, each objective happened or not and by whom, above everyone's picks", do: (p) => tab(p, "scores"), wait: 1200, check: async (p) => (await p.locator('[data-card-strip="played"] [data-card-moment]').count()) === 5 && (await p.locator('[data-card-strip="played"] [data-ticked="yes"]').count()) >= 1 },
+      ],
+    },
+    {
+      id: "league-week",
+      path: `${page("week")}?tab=scores`,
+      title: "Who won Ep 8?",
+      why: "Win the Week: whoever scores most on the episode's card wins it.",
+      steps: [{ you: "Look at Scores", expect: "Ep 8's card, then who won Ep 8", do: async () => {}, wait: 1500, check: async (p) => (await p.locator('[data-card-strip="played"]').count()) === 1 && /Won Ep 8/i.test(await says(p)) }],
+    },
+    {
       id: "league-pool",
       path: page("pool"),
       title: "A pool, the pick first",
