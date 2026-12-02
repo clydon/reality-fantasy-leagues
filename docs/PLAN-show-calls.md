@@ -151,11 +151,19 @@ threads, 2,100 to 2,600 comments an episode; truth from production's accepted re
 | **won / out / guess / other, Qwen3.5 2B, 3** | 3 | 2 | 1 | both wrong ones decided on exactly 3 |
 | **won / out / guess / other, Qwen3.5 2B, 5** | **3** | **1** | 2 | the wrong one: E9's reward win (Mike's team) counted for immunity |
 | named segments (won reward / won immunity), 2B, 5 | 0 | 1 | 5 | finer labels confused it: off (`--segments`) |
+| **won / out / guess / other, Gemma 4 E4B, 3** | **3** | **0** | 3 | the first with nothing wrong: the reward, both immunities (Cristian in the two-winner E10); no vote decided; 40 to 185 s a call's whole episode |
+| won / out / guess / other, Qwen3 14B, 3 | 2 | 1 | 3 | larger and slower, no better: Gemma 4 E4B stays the pick (deleted after its run; unsloth/gemma-4-E4B-it-GGUF to fetch again) |
 
 Labelling an episode's calls took 10 to 120 s of GPU a call (a live read is a 2-minute batch, a few seconds). **Where it stands:** 3 in 4
 decided right is not enough to settle a game by itself (a wrong one takes a point from someone who was right). Next, the user's
 call: a suggestion on the card and in Score it ("The thread says Mike · Agree") at today's accuracy, or more measuring first (more
 episodes and shows, a larger free model on this PC's GPU, a second check of a candidate answer by the model).
+
+**Models to try (the user's shortlist, 2026-12-02: Qwen3 / Qwen2.5 mid-large, Llama 3.3 70B, Gemma 4), against "zero cost":** this
+PC's card is a 4090 Laptop (16 GB) and its C: drive had 17 GB free; a free always-on host (an Oracle A1: 4 Arm cores, 24 GB, no card)
+runs only what fits its memory on CPU. Llama 3.3 70B (~42 GB at 4 bits) and Qwen2.5 32B (~20 GB) fit neither. Qwen3 14B (9 GB) and
+Gemma 4 E4B (5 GB) fit here whole: measured first, one at a time, deleted after. The mixture-of-experts ones (Qwen3 30B-A3B, ~18.6
+GB; Gemma 4 26B-A4B, ~16 GB; 3 to 4B of each used a word) are the free VM's best bet: they fit its memory and run fast enough on CPU.
 
 **Still to settle:** Reddit's Data API terms on a model reading comments for an app feature (the measure is local and reads what the
 app reads now); where the always-on model runs (BACKLOG 156).
