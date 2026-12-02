@@ -79,7 +79,8 @@ moment. Round 2 (the user's answers, 2026-12-02): what's offered comes from the 
 sports sheet and call card; a call is decided the moment it's scored (corrected mid-watch or by research after); computer players
 optional; episode only, an undecided one carried to the next episode. Settled 2026-12-02 (every question answered: corrections are one quiet morning notice; carry-over only where the rulebook says a moment can carry). Next: 328, then 329. The walk is WALKTHROUGH.md round 18.
 
-**328. The engine step: a show call** (steps 1-3 built 2026-12-02 on branch `show-calls`: docs/PLAN-show-calls.md; left: research, step 4). A one-question game on a couch's episode made at the maker's episode moment, closing after
+**328. The engine step: a show call** (steps 1-4 built 2026-12-02 on branch `show-calls`: docs/PLAN-show-calls.md; left for step 6: computer players, over/unders,
+the pool, the push and the morning notice; the research prompt's words wait on the user's look). A one-question game on a couch's episode made at the maker's episode moment, closing after
 its span on each person's own clock; what it asks from the season's `entryShapes` (a segment's winner, who goes home, an amount's
 over/under, a person's moment in a pool on the segments still to come) or the couch's own question; what's offered worked out in one place from the rulebook, the season's phase, the episode,
 who's in, your point, moment reliability, twists and pace (the journey's "What decides what's offered"); decided the moment a

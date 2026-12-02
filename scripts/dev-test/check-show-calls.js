@@ -10,7 +10,11 @@
 //   - research corrects it (Toka): the decision changes, saying what it was, and the tally with it;
 //   - step 3: a result scored from a call (Score it's shortcut, the card) carries it and decides it; another segment's can't;
 //   - the couch's own question: refused said-before-it-closes, then riley says Yes and alex No: the most recent counts, a split;
-//   - only the maker ends a call.
+//   - only the maker ends a call;
+//   - step 4: research's short ask (its prompt and parse, filed by storeCalls as the run does) answers one call and says another
+//     wasn't shown; that one offers Carry it (someone leaving), riley carries it to Episode 7 and Undoes it, carries it again; letting
+//     it go after is refused; alex, having seen Episode 6, reads Episode 7's carried call before it airs, his call carried, and
+//     changes it; another of Episode 7 isn't readable before it airs.
 // Puts everything back: the calls and results made here, and Episode 6's air time.
 //
 //   node scripts/dev-test/check-show-calls.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -22,6 +26,7 @@ const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const { ensureSeasonRulebook, seasonRulebook } = require("../../db/rulebooks.js");
 const { entryShapes } = require("../../src/lib/game/formats/rulebook-entry.js");
+const CallRun = require("../../db/show-call-research.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-show-calls runs against a local database only");
@@ -151,6 +156,50 @@ const MIN = 60_000;
     r = await read("riley", 44 * MIN);
     d = r.body.calls.find((c) => c.id === q);
     check(d?.question === "Does Jeff say dig deep?" && d.decision?.answer === "No" && d.decision.source === "couch" && d.decision.split === true, "the most recent counts (No), a split to ask about", JSON.stringify(d));
+
+    // ---------- step 4: research, then carry ----------
+    r = await make("alex", { offer: "leaves:tribalCouncil", at: 35 * MIN, answer: (await read("alex", 35 * MIN)).body.people[0] });
+    const out = r.body.id;
+    await age(out);
+    await act("riley", out, { answer: (await read("riley", 35 * MIN + 10_000)).body.people[1], at: 35 * MIN + 10_000 });
+    const about = await CallRun.aboutCalls(pool, sid, 6);
+    const outKey = about.calls.find((q) => q.ids.includes(out))?.key;
+    const immKey = about.calls.find((q) => q.ids.includes(imm))?.key;
+    check(!!outKey && !!immKey && /voted out/.test(CallRun.buildCallsPrompt({ ...about, showName: "ZT Survivor", season: 51, episode: 6 })), "research asks the episode's calls, each by its key", JSON.stringify(about.calls.map((q) => q.key)));
+    const parsed = CallRun.parseCallsAnswer(JSON.stringify({ calls: { [outKey]: { answer: null, shown: "no", sure: "high" }, [immKey]: { answer: toka, shown: "yes", sure: "high" } } }), about.calls, about.cast);
+    const filed = await CallRun.storeCalls(pool, about.calls, parsed.words);
+    check(filed.changed.includes(out) && filed.changed.includes(imm), "research's word filed on both calls", JSON.stringify(filed));
+    r = await read("alex", 50 * MIN);
+    let o = r.body.calls.find((c) => c.id === out);
+    check(o?.decision?.notShown === true && o.canCarry === true, "not shown in Episode 6: Carry it is offered", JSON.stringify(o));
+    r = await act("jordan", out, { carry: true });
+    check(r.status === 403, "someone not in it can't carry it", JSON.stringify(r.body));
+    r = await act("riley", out, { carry: true });
+    check(r.status === 200 && !!r.body.id, "riley carries it to Episode 7", JSON.stringify(r.body));
+    r = await act("riley", out, { uncarry: true });
+    check(r.status === 200 && !(await pool.query("SELECT 1 FROM show_calls WHERE carried_from = $1", [out])).rows.length, "Undo within 10 s: not carried", JSON.stringify(r.body));
+    r = await act("riley", out, { carry: true });
+    const carried = r.body.id;
+    r = await act("alex", out, { letGo: true });
+    check(r.status === 409, "letting it go once it's carried: refused", JSON.stringify(r.body));
+    r = await read("alex", 50 * MIN);
+    o = r.body.calls.find((c) => c.id === out);
+    check(o?.carriedTo === carried && o.canCarry === false, "Episode 6's call says where it went", JSON.stringify(o));
+    const { rows: follow } = await pool.query(`SELECT f.seen_through FROM show_follows f JOIN "user" u ON u.id = f.user_id WHERE u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid]);
+    r = await as.alex.call("GET", `/api/seasons/${sid}/watch/7/calls?couch=${couch}`);
+    check(r.status === 409 || r.status === 403, "alex, not through Episode 6, can't read Episode 7 yet", JSON.stringify(r));
+    await pool.query(`UPDATE show_follows f SET seen_through = 6 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid]);
+    try {
+      r = await as.alex.call("GET", `/api/seasons/${sid}/watch/7/calls?couch=${couch}`);
+      const seven = r.body?.calls?.find((c) => c.id === carried);
+      check(r.status === 200 && r.body.offers.length === 0 && r.body.calls.length === 1 && seven?.openness === "open" && !!seven.yours && seven.carriedFrom === out, "having seen Episode 6, alex reads Episode 7's carried call before it airs, his call carried", JSON.stringify(r.body));
+      r = await as.alex.call("POST", `/api/seasons/${sid}/watch/7/calls/${carried}?couch=${couch}`, { answer: seven?.options?.[2], before: true });
+      check(r.status === 200, "and changes his call before it starts", JSON.stringify(r.body));
+      r = await as.alex.call("POST", `/api/seasons/${sid}/watch/7/calls?couch=${couch}`, { offer: "own", at: 0, question: "Too early?" });
+      check(r.status === 409, "nothing else can be made on an episode that hasn't aired", JSON.stringify(r.body));
+    } finally {
+      await pool.query(`UPDATE show_follows f SET seen_through = $3 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid, follow[0]?.seen_through ?? null]);
+    }
 
     // ---------- ending ----------
     r = await act("riley", call, { end: true });

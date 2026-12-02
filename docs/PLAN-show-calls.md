@@ -1,7 +1,7 @@
 # Show calls: the build
 
-**Status (2026-12-02):** steps 1 to 3 built on branch `show-calls` (uncommitted; migration 0467 applied to the local database only).
-Next: step 4 (research), then the screens. The design is
+**Status (2026-12-02):** steps 1 to 4 built on branch `show-calls` (committed, not pushed; migration 0467 applied to the local
+database only). Next: the screens (step 5, BACKLOG 329). The design is
 [design-round/night-game-journey.md](design-round/night-game-journey.md) (settled; story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG),
 BACKLOG 328 (engine) and 329 (screens). Never pushed on a Wednesday.
 
@@ -69,6 +69,17 @@ live-results-write.ts), refused for another entry. `scripts/dev-test/check-show-
 new-fixture's couch (offers, Undo, each person's own clock, before you start, behind refused, decided by the score and covered until
 you reach it, research's correction and the tally, a result tied to its call, own questions' most recent say, only the maker ends).
 Not yet: research's word is written by hand in the check (step 4 writes it); computer players (step 6).
+
+**Step 4 (2026-12-02).** `db/show-call-research.js`: the episode's full research run (bot-research.js runJob, after the added
+moments' ask, never failing the run) asks the calls on that episode research hasn't settled, one key per question and occurrence
+across couches, each with its anchor in words ("This episode had already shown one before; we mean the second one"); the answer
+read strictly (a sure answer that's one of the call's own, "not shown" kept, the rest unsure) and filed on each call
+(`show_calls.research`, never the leagues' results; an unsure word never replaces a sure one). The run's line says "Calls: 3
+answered, 1 not shown". The server: `{ carry }`, `{ uncarry }` (Undo, 10 s) and `{ letGo }` on a call research says wasn't shown,
+when it's someone leaving (`carries`), by its maker or anyone in it; a carried call is a call on the next episode (nth 1, from the
+start), everyone's answers carried, readable and answerable before that episode airs by someone who has seen the one before (nothing
+else on it is). tests/show-call-research.test.js (3); check-show-calls.js now 44 checks. **The prompt's words wait on the user's look
+when this merges** (as the facts run's did). Not yet: the quiet morning notice when research changes a call (step 6, with the push).
 
 ## Noticed, not done
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's

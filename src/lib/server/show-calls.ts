@@ -1,6 +1,7 @@
 import {
   anchorOf,
   callOffers,
+  carries,
   closesAtMs,
   decisionOf,
   DEFAULT_SPAN_MIN,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/game/show-calls";
 import { momentOf } from "@/lib/game/live-results";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { seenThrough } from "./guard";
 import { couchResults, groupsAt, scoreBook } from "./live-results";
@@ -32,6 +34,9 @@ import { watchAccess } from "./watch-along";
 //   POST   .../calls/[callId]  { answer | null, at | before }   your call, or take it back; `before`: answered before you start
 //   POST   .../calls/[callId]  { said, at }      what happened, for the couch's own question
 //   POST   .../calls/[callId]  { end: true }     its maker ends it
+//   POST   .../calls/[callId]  { carry: true } | { uncarry: true } | { letGo: true }   once research says the occurrence it means
+//          wasn't shown (and the rulebook lets that moment carry): carry it to the next episode (Undo for 10 s), or let it go
+// A call carried to the next episode can be read and answered before that episode airs, by someone who has seen the one before.
 // Only on an episode you may watch that has aired (watch along's access). A call reaches someone else once its Undo has passed and
 // their clock reaches its moment (or before they've started watching, outside the live view); what's decided reaches them covered
 // until their clock passes the moment it was scored, and named only once they open it on the card (the screen's covered state).
@@ -89,6 +94,25 @@ async function progress(userId: string, seasonId: string, n: number): Promise<{ 
   return { seen: false, started: rows.length > 0 };
 }
 
+/**
+ * Watch along's access, or, for an episode not yet aired, the next one's carried calls: someone on the couch (or alone) who has seen
+ * the episode before it may read and answer those before it airs. `before`: that's the case (nothing else on it is open yet).
+ */
+async function callAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now: Date): Promise<{ n: number; couch: string | null; aired: number; before: boolean }> {
+  try {
+    return { ...(await watchAccess(user, seasonId, couchId, nIn, now)), before: false };
+  } catch (e) {
+    if (!(e instanceof HttpError) || e.status !== 409 || !/hasn't aired/.test(e.message)) throw e;
+    const n = Number(nIn);
+    if (couchId) {
+      const role = await requireCouch(user, couchId);
+      if (role === "viewer") throw e;
+    }
+    if (!Number.isInteger(n) || n < 2 || (await seenThrough(user.id, seasonId)) < n - 1) throw e;
+    return { n, couch: couchId, aired: 0, before: true };
+  }
+}
+
 /** The offers at a point, as the rules work them out from the season. */
 async function offersAt(seasonId: string, n: number, results: CallResult[], at: number): Promise<{ offers: CallAsk[]; people: string[] }> {
   const [book, cast, schedules] = await Promise.all([bookOf(seasonId), castAt(seasonId, n), seasonSchedules([seasonId])]);
@@ -144,6 +168,11 @@ export interface CallView {
   /** You can still Undo it (yours, within 10 s). */
   undoUntil: number | null;
   carriedFrom: string | null;
+  /** Carried to the next episode (its call there), or let go. */
+  carriedTo: string | null;
+  letGo: boolean;
+  /** Research says the occurrence it means wasn't shown and the rulebook lets it carry: Carry it to the next episode, or Let it go. */
+  canCarry: boolean;
 }
 
 export interface CallsRead {
@@ -160,27 +189,30 @@ export interface CallsRead {
  */
 export async function callsRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, q: { at?: unknown }, now = new Date()): Promise<CallsRead> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
-  const at = q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
-  const [results, where] = await Promise.all([resultsFor(seasonId, n, couch, user.id), progress(user.id, seasonId, n)]);
+  const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
+  const at = before || q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
+  const [results, where] = await Promise.all([before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id), progress(user.id, seasonId, n)]);
   const point = { atMs: at, started: where.started };
-  const { offers, people } = await offersAt(seasonId, n, results, at ?? 0);
+  // Before it airs: no offers (nothing's on yet), the cast as the episode before ended.
+  const { offers, people } = before ? { offers: [], people: (await castAt(seasonId, n)).people } : await offersAt(seasonId, n, results, at ?? 0);
   const { rows } = await pool.query<CallRow>(
     `SELECT c.*, COALESCE(NULLIF(u.name, ''), u.username) AS maker FROM show_calls c JOIN "user" u ON u.id = c.made_by
       WHERE c.season_id = $1 AND c.episode = $2 AND c.couch_id IS NOT DISTINCT FROM $3::uuid AND (c.couch_id IS NOT NULL OR c.made_by = $4)
-        AND (c.made_by = $4 OR c.created_at <= now() - interval '10 seconds')
+        AND (c.made_by = $4 OR c.created_at <= now() - interval '10 seconds') AND ($5::boolean IS FALSE OR c.carried_from IS NOT NULL)
       ORDER BY c.made_at_ms, c.created_at`,
-    [seasonId, n, couch, user.id]
+    [seasonId, n, couch, user.id, before]
   );
   const ids = rows.map((r) => r.id);
-  const [answers, said] = await Promise.all([
+  const [answers, said, carried] = await Promise.all([
     pool.query<{ call_id: string; who: string; user_id: string | null; name: string | null; answer: string; taken_back_at: string | null }>(
       `SELECT a.call_id, a.who, a.user_id, COALESCE(NULLIF(u.name, ''), u.username) AS name, a.answer, a.taken_back_at
          FROM show_call_answers a LEFT JOIN "user" u ON u.id = a.user_id WHERE a.call_id = ANY($1::uuid[])`,
       [ids]
     ),
     pool.query<{ call_id: string; user_id: string; answer: string; at_ms: number; confirmed_at: string }>("SELECT * FROM show_call_said WHERE call_id = ANY($1::uuid[])", [ids]),
+    pool.query<{ id: string; carried_from: string; created_at: string }>("SELECT id, carried_from, created_at FROM show_calls WHERE carried_from = ANY($1::uuid[])", [ids]),
   ]);
+  const carriedTo = new Map(carried.rows.map((c) => [c.carried_from, c]));
   const nameOf = (who: string, name: string | null) => (who.startsWith("bot:") ? `Computer ${who.slice(4)}` : name ?? "Someone");
   const views: CallView[] = [];
   const decided: { id: string; decision: Decision }[] = [];
@@ -213,6 +245,9 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
       decision: d.answer || d.notShown ? { ...d, answer: reached ? d.answer : null, covered: !!d.answer && !reached } : null,
       undoUntil: mine && now.getTime() - msOf(r.created_at) < UNDO_MS ? msOf(r.created_at) + UNDO_MS : null,
       carriedFrom: r.carried_from,
+      carriedTo: carriedTo.get(r.id)?.id ?? null,
+      letGo: !!r.let_go_at,
+      canCarry: d.notShown && carries(call) && !carriedTo.has(r.id) && !r.let_go_at,
     });
   }
   const names = new Map(answers.rows.map((a) => [a.who, { name: nameOf(a.who, a.name), you: a.user_id === user.id }]));
@@ -282,14 +317,14 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
 /** A call on this episode and couch that this person may act on (a couch's, or yours alone). */
 async function callFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, callId: string, now: Date) {
   if (!isUuid(seasonId) || !isUuid(callId)) throw new HttpError(404, "Call not found");
-  const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
+  const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
   const { rows } = await pool.query<CallRow>(
     `SELECT c.*, '' AS maker FROM show_calls c WHERE c.id = $1 AND c.season_id = $2 AND c.episode = $3 AND c.couch_id IS NOT DISTINCT FROM $4::uuid
         AND (c.couch_id IS NOT NULL OR c.made_by = $5)`,
     [callId, seasonId, n, couch, user.id]
   );
-  if (!rows[0]) throw new HttpError(404, "Call not found");
-  return { n, couch, aired, row: rows[0] };
+  if (!rows[0] || (before && !rows[0].carried_from)) throw new HttpError(404, "Call not found");
+  return { n, couch, aired, before, row: rows[0] };
 }
 
 /** Undo: within 10 s of making it, gone with nobody told. */
@@ -307,12 +342,16 @@ export interface CallBody {
   before?: unknown;
   said?: unknown;
   end?: unknown;
+  carry?: unknown;
+  uncarry?: unknown;
+  letGo?: unknown;
 }
 
 /** Your call on it (or `answer: null` to take it back), the couch's say on its own question, or its maker ending it. */
 export async function actOnCall(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, callId: string, body: CallBody, now = new Date()): Promise<{ ok: true }> {
-  const { n, aired, row } = await callFor(user, seasonId, couchId, nIn, callId, now);
+  const { n, couch, aired, row } = await callFor(user, seasonId, couchId, nIn, callId, now);
   const call = asCall(row);
+  if (body.carry === true || body.letGo === true || body.uncarry === true) return carryOrLetGo(user, seasonId, n, couch, row, body, now);
   if (body.end === true) {
     if (row.made_by !== user.id) throw new HttpError(403, "Only its maker can end it");
     await pool.query("UPDATE show_calls SET ended_at = COALESCE(ended_at, now()) WHERE id = $1", [callId]);
@@ -349,4 +388,55 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     [callId, user.id, answer, at]
   );
   return { ok: true };
+}
+
+/**
+ * Once research says the occurrence a call means wasn't shown in its episode, and the rulebook lets that moment carry (someone
+ * leaving: carries), anyone in it (or its maker) carries it to the next episode, a call there with everyone's answers carried and
+ * changeable until that episode starts (its first occurrence: nth 1, from the start), or lets it go (no points either way). The
+ * first to choose decides. `uncarry`: Undo a carry within 10 s.
+ */
+async function carryOrLetGo(user: SessionUser, seasonId: string, n: number, couch: string | null, row: CallRow, body: CallBody, now: Date): Promise<{ ok: true; id?: string; undoUntil?: number }> {
+  const { rows: inIt } = await pool.query("SELECT 1 FROM show_call_answers WHERE call_id = $1 AND user_id = $2 AND taken_back_at IS NULL", [row.id, user.id]);
+  if (row.made_by !== user.id && !inIt.length) throw new HttpError(403, "Only someone in the call can carry it or let it go");
+  if (body.uncarry === true) {
+    const { rowCount } = await pool.query("DELETE FROM show_calls WHERE carried_from = $1 AND created_at > $2::timestamptz - interval '12 seconds'", [row.id, now.toISOString()]);
+    if (!rowCount) throw new HttpError(409, "It's carried: too late to undo");
+    return { ok: true };
+  }
+  const results = await resultsFor(seasonId, n, couch, user.id);
+  const d = decisionOf(asCall(row), results, row.research);
+  if (!d.notShown || !carries(asCall(row))) throw new HttpError(409, "Only a call research says wasn't shown, on someone leaving, can carry");
+  if (row.let_go_at) throw new HttpError(409, "It's been let go");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`show_call_carry:${row.id}`]);
+    const { rows: done } = await client.query("SELECT id FROM show_calls WHERE carried_from = $1", [row.id]);
+    if (done.length) throw new HttpError(409, "It's been carried already");
+    if (body.letGo === true) {
+      await client.query("UPDATE show_calls SET let_go_at = now() WHERE id = $1", [row.id]);
+      await client.query("COMMIT");
+      return { ok: true };
+    }
+    const ask: CallAsk = { ...row.ask, next: false };
+    const anchor: Anchor = { ...row.anchor, nth: 1, afterMs: 0 };
+    const { rows } = await client.query<{ id: string; created_at: string }>(
+      `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots, carried_from)
+       SELECT season_id, episode + 1, couch_id, made_by, $2, $3, 0, 30000, mode, bots, id FROM show_calls WHERE id = $1 RETURNING id, created_at`,
+      [row.id, JSON.stringify(ask), JSON.stringify(anchor)]
+    );
+    await client.query(
+      `INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms)
+       SELECT $2, who, user_id, answer, NULL FROM show_call_answers WHERE call_id = $1 AND taken_back_at IS NULL`,
+      [row.id, rows[0].id]
+    );
+    await client.query("COMMIT");
+    return { ok: true, id: rows[0].id, undoUntil: msOf(rows[0].created_at) + UNDO_MS };
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
