@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, ChevronRight, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
+import { ArrowDownUp, Check, ChevronRight, Eye, HelpCircle, MoreHorizontal, SlidersHorizontal, X as Cross, Zap } from "lucide-react";
 import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, type ScoreIt } from "../data";
 import { toast } from "../ui/toast";
 import { CallTally } from "../sports/call-card";
@@ -40,6 +40,13 @@ function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[]
         ))}
       </span>
     );
+  if (o.form === "ou")
+    return (
+      <span className="flex items-center gap-1.5" aria-hidden>
+        <span className="type-num text-[44px] leading-none">{o.options[0]?.replace(/^Under /, "") ?? ""}</span>
+        <ArrowDownUp className="size-6" />
+      </span>
+    );
   if (o.answers === "people" && sc)
     return (
       <span className="flex items-center -space-x-3" aria-hidden>
@@ -63,7 +70,7 @@ function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[]
 }
 
 /** A square's one line under its question: the segment, or what settles it. */
-const subOf = (o: Offer) => (o.form === "own" ? "You and the couch say what happened" : o.next ? "The next one, from your point" : o.segmentName ?? (o.form === "anyone" ? "Any time tonight" : ""));
+const subOf = (o: Offer) => (o.form === "own" ? "You and the couch say what happened" : o.form === "ou" ? "The couch says, research checks it" : o.next ? "The next one, from your point" : o.segmentName ?? (o.form === "anyone" ? "Any time tonight" : ""));
 
 export interface MakeCallBody {
   offer: string;
@@ -72,6 +79,7 @@ export interface MakeCallBody {
   question?: string;
   choices?: string[];
   answer?: string | null;
+  line?: number;
 }
 
 /**
@@ -82,7 +90,7 @@ export interface MakeCallBody {
 export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean }) {
   const [chip, setChip] = useState<Chip>("now");
   const [picked, setPicked] = useState<string | null>(null);
-  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; choices: string[]; bots: number }>>({});
+  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; choices: string[]; bots: number; line: number }>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const offers = read?.offers ?? [];
@@ -95,9 +103,10 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const moved = picked && !offer && picked !== "own" ? calls[0] ?? null : null;
   const o = offer ?? moved;
   // Computer players are optional (the user, 2026-12-02): off unless added; alone, offered at 2 from the start.
-  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", choices: ["Yes", "No"], bots: solo ? 2 : 0 }) : null;
+  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", choices: ["Yes", "No"], bots: solo ? 2 : 0, line: 2.5 }) : null;
   const set = (patch: Partial<NonNullable<typeof k>>) => o && k && setKept((x) => ({ ...x, [o.id]: { ...k, ...patch } }));
-  const options = o ? (o.answers === "people" ? people : o.form === "own" ? (k?.choices ?? ["Yes", "No"]) : o.options) : [];
+  const line = k?.line ?? 2.5;
+  const options = o ? (o.answers === "people" ? people : o.form === "own" ? (k?.choices ?? ["Yes", "No"]) : o.form === "ou" ? [`Under ${line}`, `Over ${line}`] : o.options) : [];
   const closes = at + (k?.span ?? 2) * 60_000;
   const close = () => {
     setPicked(null);
@@ -108,7 +117,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
     if (!o || !k || busy) return;
     setBusy(true);
     setFailed(false);
-    const ok = await onStart({ offer: o.id, span: k.span, answer: k.answer, bots: k.bots, ...(o.form === "own" ? { question: k.question, choices: k.choices } : {}) });
+    const ok = await onStart({ offer: o.id, span: k.span, answer: k.answer, bots: k.bots, ...(o.form === "own" ? { question: k.question, choices: k.choices } : {}), ...(o.form === "ou" ? { line: k.line } : {}) });
     setBusy(false);
     if (ok) close();
     else setFailed(true);
@@ -119,7 +128,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
       open={open}
       tall
       onOpenChange={(x) => !x && close()}
-      title={o ? (o.form === "own" ? "Your own question" : o.question) : "Make a game"}
+      title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question) : "Make a game"}
       subtitle={<span data-call-sub>Episode {episode} · at your {clockWords(at)}</span>}
       back={o ? { label: "Back", onClick: () => { setPicked(null); setFailed(false); } } : undefined}
       foot={
@@ -132,7 +141,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                 {o.form === "own" ? "Everyone answers your question." : `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : ""} call: ${o.question}`}
               </b> Answers close at {clockWords(closes)} in the
               episode, for everyone at their own point.{" "}
-              {o.form === "own" ? "You and the couch say what happened." : o.entry ? "Decided the moment someone scores it. Research corrects it if it's wrong." : "Research fills it in with tomorrow's results."}
+              {o.form === "own" ? "You and the couch say what happened." : o.form === "ou" ? "You and the couch say what happened. Research checks it after." : o.entry ? "Decided the moment someone scores it. Research corrects it if it's wrong." : "Research fills it in with tomorrow's results."}
             </p>
             <button type="button" data-call-start disabled={!canStart || busy} onClick={() => void start()} className="nd-press type-caption mt-2.5 grid h-14 w-full place-items-center rounded-[10px] bg-chyron text-[26px] text-chyron-foreground disabled:opacity-50">
               {failed ? "Try again" : "Start it"}
@@ -194,6 +203,23 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                 aria-label="Your question"
                 className="h-14 w-full rounded-[10px] bg-secondary px-3.5 text-[17px] font-bold outline-1 -outline-offset-1 outline-edge focus:outline-foreground"
               />
+            </>
+          )}
+          {o.form === "ou" && (
+            <>
+              <Label>The line</Label>
+              <div data-call-line className="flex items-center gap-4">
+                <button type="button" aria-label="Lower the line" disabled={line <= 0.5} onClick={() => set({ line: line - 1, answer: null })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
+                  −
+                </button>
+                <span className="type-num w-14 text-center text-[36px]" aria-live="polite">
+                  {line}
+                </span>
+                <button type="button" aria-label="Raise the line" disabled={line >= 19.5} onClick={() => set({ line: line + 1, answer: null })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
+                  +
+                </button>
+                <small className="text-[14px] leading-snug text-muted-foreground">votes against whoever leaves</small>
+              </div>
             </>
           )}
           <Label>
@@ -339,6 +365,8 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
   const who = new Map<string, { name: string; you: boolean; key: string }[]>();
   for (const c of v.called ?? []) who.set(c.answer, [...(who.get(c.answer) ?? []), { name: c.name, you: c.you, key: c.who }]);
   const waiting = !open && !d && v.openness === "closed" && !v.letGo && !v.carriedTo;
+  // The couch says what happened on its own question and an over/under (research checks it after).
+  const says = v.form === "own" || v.form === "ou";
   const when = open ? (left != null ? `${clockWords(left)} left` : "Open until you start") : decided ? "Decided" : v.carriedTo ? "Carried" : "Closed";
   const foot = decided
     ? v.yours === d!.answer
@@ -379,8 +407,8 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
             mine={v.yours}
             right={decided ? d!.answer : null}
             who={open ? undefined : who}
-            disabled={busy || (!open && !waiting) || (waiting && v.form !== "own" && !v.entry)}
-            onPick={(a) => (open ? acts.answer(v, v.yours === a ? null : a) : waiting ? (v.form === "own" ? acts.say(v, a) : acts.score(v, a)) : undefined)}
+            disabled={busy || (!open && !waiting) || (waiting && !says && !v.entry)}
+            onPick={(a) => (open ? acts.answer(v, v.yours === a ? null : a) : waiting ? (says ? acts.say(v, a) : acts.score(v, a)) : undefined)}
           />
         )}
       </div>
@@ -396,7 +424,7 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
       {(open || waiting) && !covered && (
         <p data-call-hint className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
           <Zap className="mt-px size-3.5 flex-none" aria-hidden />
-          {v.form === "own" ? (
+          {says ? (
             <span>{waiting ? <><b className="text-foreground">What happened?</b> Tap it when you see it.</> : "Say what happened on this card when you see it."}</span>
           ) : v.entry ? (
             <span>{waiting ? <><b className="text-foreground">What happened?</b> Tap it to score it for the couch, or it&rsquo;s filled in with tomorrow&rsquo;s results.</> : <><b className="text-foreground">Score it</b> when it happens, or it&rsquo;s filled in with tomorrow&rsquo;s results.</>}</span>

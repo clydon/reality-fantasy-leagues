@@ -5,6 +5,8 @@ import {
   closesAtMs,
   decisionOf,
   DEFAULT_SPAN_MIN,
+  OU_LINE,
+  ouOptions,
   openFor,
   SPANS_MIN,
   tally,
@@ -273,6 +275,8 @@ export interface MakeBody {
   span?: unknown;
   question?: unknown;
   choices?: unknown;
+  /** An over/under's line (a half: 0.5 to 19.5). */
+  line?: unknown;
   answer?: unknown;
   /** Computer players (optional): 0 to 5, each calling one of its answers when it's made. */
   bots?: unknown;
@@ -295,6 +299,11 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   const offer = offers.find((o) => o.id === body.offer);
   if (!offer) throw new HttpError(409, "That's been scored at your point already, or isn't on tonight");
   let ask: CallAsk = offer;
+  if (offer.form === "ou") {
+    const line = body.line === undefined ? OU_LINE.def : Number(body.line);
+    if (!Number.isFinite(line) || line < OU_LINE.min || line > OU_LINE.max || (line * 2) % 2 !== 1) throw new HttpError(400, `line: a half, ${OU_LINE.min} to ${OU_LINE.max}`);
+    ask = { ...offer, question: offer.question.replace(/[\d.]+\?$/, `${line}?`), options: ouOptions(line) };
+  }
   if (offer.form === "own") {
     const question = words(body.question, 120);
     if (question.length < 3) throw new HttpError(400, "Ask your question in a few words");
@@ -405,7 +414,7 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     return { ok: true };
   }
   if (body.said !== undefined) {
-    if (row.ask.form !== "own") throw new HttpError(409, "Score it in Score it, or on the card's What happened?");
+    if (row.ask.form !== "own" && row.ask.form !== "ou") throw new HttpError(409, "Score it in Score it, or on the card's What happened?");
     const said = words(body.said, 80);
     if (!row.ask.options.includes(said)) throw new HttpError(400, "That isn't one of its answers");
     const at = Math.min(msParam(body.at, "at"), aired);
@@ -423,7 +432,7 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   const begun = before ? (await progress(user.id, seasonId, n)).started : true;
   if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
-  if (at != null && row.ask.form !== "own") {
+  if (at != null && row.ask.form !== "own" && row.ask.form !== "ou") {
     const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research);
     if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
   }

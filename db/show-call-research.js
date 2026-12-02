@@ -49,6 +49,7 @@ function questionOf(q) {
     return `In this episode, who was ${what}?${which} Answer with one name from the list. If the episode ended before it was shown, say it wasn't shown.`;
   }
   if (ask.form === "anyone") return `${ask.question} (in this episode) Answer Yes or No.`;
+  if (ask.form === "ou") return `${ask.question} (in this episode's vote${ask.segmentName ? `, at the ${ask.segmentName}` : ""}: count every vote cast against the person who left)${which} Answer with exactly one of: ${(ask.options || []).join(", ")}.`;
   return `A viewer's own question about this episode: "${ask.question}" Answer with exactly one of: ${(ask.options || []).join(", ")}.`;
 }
 

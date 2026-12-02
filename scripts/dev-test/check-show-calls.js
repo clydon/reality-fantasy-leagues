@@ -246,6 +246,19 @@ const MIN = 60_000;
       await pool.query(`UPDATE show_follows f SET seen_through = $3 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid, follow[0]?.seen_through ?? null]);
     }
 
+    // ---------- an over/under ----------
+    r = await make("alex", { offer: "ou:tribalCouncil", at: 25 * MIN, line: 3 });
+    check(r.status === 400, "an over/under's line must be a half (3: 400)", JSON.stringify(r.body));
+    r = await make("alex", { offer: "ou:tribalCouncil", at: 25 * MIN, line: 3.5, answer: "Over 3.5" });
+    const ou = r.body.id;
+    r = await read("alex", 28 * MIN);
+    let ouv = r.body.calls.find((c) => c.id === ou);
+    check(/over or under 3\.5\?$/.test(ouv?.question ?? "") && ouv.options.join() === "Under 3.5,Over 3.5", "made with its line: the question and its answers say 3.5", JSON.stringify(ouv));
+    r = await act("alex", ou, { said: "Under 3.5", at: 28 * MIN });
+    r = await read("alex", 28 * MIN + 5000);
+    ouv = r.body.calls.find((c) => c.id === ou);
+    check(ouv?.decision?.answer === "Under 3.5" && ouv.decision.source === "couch", "the couch says Under: decided", JSON.stringify(ouv?.decision));
+
     // ---------- computer players (optional) ----------
     r = await make("alex", { offer: "own", at: 41 * MIN, question: "Too many bots", bots: 9 });
     check(r.status === 400, "more than 5 computer players: 400", JSON.stringify(r.body));

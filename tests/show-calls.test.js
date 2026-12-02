@@ -137,3 +137,15 @@ test("the season's own ids: a call's moments and ways out are the ones its resul
   const scored = [{ segment: null, kind: "elimination", moment: "", method: "Voted Out" }];
   assert.equal(offers(SURVIVOR, { groups: ["Dina", "Toka"], aliases, scored }).find((x) => x.id === "leaves:tribalCouncil").question, "Who's voted out next?");
 });
+
+test("an over/under on a vote: only where the cast votes; the couch says, research checks it", () => {
+  const o = offers(SURVIVOR, { groups: ["Dina", "Toka"] }).find((x) => x.id === "ou:tribalCouncil");
+  assert.equal(o.question, "Votes against whoever's voted out: over or under 2.5?");
+  assert.deepEqual(o.options, ["Under 2.5", "Over 2.5"]);
+  assert.ok(!offers(blocksOf(SAMPLES.formula1)).some((x) => x.form === "ou"), "no vote, no over/under");
+  const call = { id: "c9", ask: o, anchor: C.anchorOf(o, [], 30 * MIN), madeAtMs: 30 * MIN, spanMs: 2 * MIN };
+  const said = C.decisionOf(call, [], null, [{ userId: "a", answer: "Over 2.5", confirmedAt: 1, atMs: 45 * MIN }]);
+  assert.deepEqual([said.answer, said.source], ["Over 2.5", "couch"]);
+  assert.deepEqual(C.decisionOf(call, [], { answer: "Under 2.5" }, [{ userId: "a", answer: "Over 2.5", confirmedAt: 1, atMs: 45 * MIN }]).corrected, { was: "Over 2.5" });
+  assert.equal(C.carries(call), false);
+});

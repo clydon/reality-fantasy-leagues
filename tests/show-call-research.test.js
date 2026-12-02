@@ -56,3 +56,9 @@ test("one key per question and occurrence: the same offer on two couches is aske
   assert.notEqual(R.keyOf(a), R.keyOf(c));
   assert.equal(R.keyOf({ id: "44444444-dddd", ask: own.ask }), "own_44444444");
 });
+
+test("an over/under is asked as the count against whoever left, answered with its own words", () => {
+  const ou = { key: "ou_tribalCouncil_1", ask: { id: "ou:tribalCouncil", form: "ou", question: "Votes against whoever's voted out: over or under 3.5?", segmentName: "Tribal Council", answers: "choices", options: ["Under 3.5", "Over 3.5"] }, anchor: { nth: 1 } };
+  assert.match(R.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 6, calls: [ou] }), /count every vote cast against the person who left\) Answer with exactly one of: Under 3\.5, Over 3\.5\./);
+  assert.deepEqual(R.parseCallsAnswer(JSON.stringify({ calls: { ou_tribalCouncil_1: { answer: "over 3.5", shown: "yes", sure: "high" } } }), [ou], []).words.ou_tribalCouncil_1, { answer: "Over 3.5", source: null });
+});

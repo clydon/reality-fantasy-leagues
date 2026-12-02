@@ -19,7 +19,12 @@ export const DEFAULT_SPAN_MIN = 2;
 /** What a call's answers are: the show's groups, its people, yes or no, or choices the maker typed. */
 export type AnswersKind = "groups" | "people" | "yesNo" | "choices";
 /** What a call asks: who wins a segment, who leaves at one, whether anyone does a moment, or the couch's own question. */
-export type CallForm = "wins" | "leaves" | "anyone" | "own";
+export type CallForm = "wins" | "leaves" | "anyone" | "ou" | "own";
+
+/** An over/under's line: a half, so there's no push; its default and its range. */
+export const OU_LINE = { def: 2.5, min: 0.5, max: 19.5 };
+/** An over/under's answers for a line. */
+export const ouOptions = (line: number) => [`Under ${line}`, `Over ${line}`];
 
 /** One thing the sheet offers at a point, and what a call made from it asks. */
 export interface CallAsk {
@@ -134,6 +139,7 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   const ex = (w: string) => ctx.aliases?.exits?.[w] ?? w;
   const wins: CallAsk[] = [];
   const leaves: CallAsk[] = [];
+  const ous: CallAsk[] = [];
   for (const shape of shapes.segments) {
     const seg = segs.get(shape.id);
     if (!seg || !inPhase(seg, ctx, ranges)) continue;
@@ -162,6 +168,12 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
     if (words) {
       // Scored live only from an entry Score it records the way out with (a vote's `out`); else research settles it.
       const e = shape.entries.find((x: Entry) => !!x.wayOut?.length) ?? null;
+      // An over/under on the vote (a segment decided by the cast's votes): settled by what the couch says and research's count.
+      if (seg.decidedBy === "vote" && !scoredHere)
+        ous.push({
+          id: `ou:${seg.id}`, form: "ou", question: `Votes against whoever's ${words}: over or under ${OU_LINE.def}?`, answers: "choices", options: ouOptions(OU_LINE.def),
+          segment: seg.id, segmentName: seg.name, entry: null, scoreMoment: null, moments: [], ways, next: false, settler: "couch",
+        });
       leaves.push({
         id: `leaves:${seg.id}`, form: "leaves", question: `Who's ${words}${scoredHere ? " next" : ""}?`, answers: "people", options: [],
         segment: seg.id, segmentName: seg.name, entry: e?.key ?? null, scoreMoment: null, moments: [], ways, next: scoredHere > 0, settler: "research",
@@ -177,7 +189,7 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
       id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
       segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)),
     }));
-  return [...wins, ...leaves, ...anyone, own];
+  return [...wins, ...leaves, ...ous, ...anyone, own];
 }
 
 /** The occurrence a call made at `atMs` means: the first after it, the (n+1)th of the episode when it happened n times by then. */
@@ -283,7 +295,8 @@ function about(call: ShowCall, r: CallResult): boolean {
 export function decisionOf(call: ShowCall, results: CallResult[], research: ResearchWord | null = null, said: Said[] = []): Decision {
   const none: Decision = { answer: null, source: null, atMs: null, corrected: null, notShown: false, split: false };
   let live: Decision = none;
-  if (call.ask.form === "own") {
+  // The couch's own question and an over/under: what the couch said (research's word replaces it below).
+  if (call.ask.form === "own" || call.ask.form === "ou") {
     if (said.length) {
       const last = said.reduce((a, b) => (b.confirmedAt > a.confirmedAt ? b : a));
       live = { ...none, answer: last.answer, source: "couch", atMs: Math.max(...said.filter((s) => s.answer === last.answer).map((s) => s.atMs)), split: new Set(said.map((s) => s.answer)).size > 1 };
