@@ -156,6 +156,16 @@ export async function couchResults(
 }
 
 /**
+ * Whether research's word on episode n is still early: before its final run, noon the day after it aired in the season's zone
+ * (final-results.js). Early, research can confirm the couch's drafts and calls, never overrule them (the user, 2026-12-02). With no
+ * airing to go on, it's taken as final.
+ */
+export async function researchEarly(seasonId: string, n: number, now = Date.now()): Promise<boolean> {
+  const finalAt = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(n);
+  return !!finalAt && now < Date.parse(finalAt);
+}
+
+/**
  * What judging needs beyond the facts, when the couch's results ask it: research's groups at the episode, a night with no exit, and
  * whether research's results are still early (before the final run at noon the day after it aired: they can't overrule the couch).
  */
@@ -167,10 +177,9 @@ async function judgingFor(seasonId: string, n: number, results: LiveResult[]): P
           .query("SELECT 1 FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'noexit' LIMIT 1", [seasonId, n])
           .then((q) => q.rows.length > 0)
       : Promise.resolve(false),
-    seasonSchedules([seasonId]).then((m) => finalAtOf(m.get(seasonId))(n)),
+    researchEarly(seasonId, n),
   ]);
-  // No airing to go on: research's results are taken as final (as before).
-  const early = !!finalAt && Date.now() < Date.parse(finalAt);
+  const early = finalAt;
   return { ...(groupOf ? { groupOf } : {}), ...(noExit ? { noExit } : {}), ...(early ? { early } : {}) };
 }
 

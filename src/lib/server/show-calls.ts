@@ -25,8 +25,8 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { seenThrough } from "./guard";
-import { couchResults, groupsAt, scoreBook } from "./live-results";
-import { notifyCallCorrected, notifyShowCall } from "./push-events";
+import { couchResults, groupsAt, researchEarly, scoreBook } from "./live-results";
+import { notifyShowCall } from "./push-events";
 import { seasonSchedules } from "./schedule";
 import { watchAccess } from "./watch-along";
 
@@ -196,7 +196,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
   const at = before || q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
-  const [results, where] = await Promise.all([before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id), progress(user.id, seasonId, n)]);
+  const [results, where, early] = await Promise.all([before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id), progress(user.id, seasonId, n), researchEarly(seasonId, n)]);
   const point = { atMs: at, started: where.started };
   // Before it airs: no offers (nothing's on yet), the cast as the episode before ended.
   const { offers, people } = before ? { offers: [], people: (await castAt(seasonId, n)).people } : await offersAt(seasonId, n, results, at ?? 0);
@@ -225,7 +225,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
     const call = asCall(r);
     const mine = r.made_by === user.id;
     const all = answers.rows.filter((a) => a.call_id === r.id && !a.taken_back_at);
-    const d = decisionOf(call, results, r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })));
+    const d = decisionOf(call, results, r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early);
     // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored;
     // decided at your point, it's closed for answers (nobody calls what they've seen).
     const reached = d.answer != null && (where.seen || (d.atMs != null && at != null && at >= d.atMs));
@@ -344,28 +344,6 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   }
 }
 
-/**
- * Research's word on calls not yet told about (the bot research clock, after each check-in): a call it corrected (decided live as
- * one answer, research says another) gets one quiet notice to its players, in the bell only; every word is marked told after.
- */
-export async function tellCallCorrections(limit = 200): Promise<number> {
-  const { rows } = await pool.query<CallRow & { season_id: string; episode: number }>(
-    `SELECT c.*, '' AS maker FROM show_calls c WHERE c.research IS NOT NULL AND c.research->>'told' IS NULL ORDER BY c.created_at LIMIT $1`,
-    [limit]
-  );
-  let told = 0;
-  for (const r of rows) {
-    const d = decisionOf(asCall(r), await resultsFor(r.season_id, r.episode, r.couch_id, r.made_by), r.research);
-    if (d.corrected && d.answer) {
-      const { rows: a } = await pool.query<{ user_id: string; answer: string }>("SELECT user_id, answer FROM show_call_answers WHERE call_id = $1 AND user_id IS NOT NULL AND taken_back_at IS NULL", [r.id]);
-      notifyCallCorrected({ callId: r.id, seasonId: r.season_id, episode: r.episode, question: r.ask.question, answer: d.answer, was: d.corrected.was, yours: new Map(a.map((x) => [x.user_id, x.answer])) });
-      told++;
-    }
-    await pool.query(`UPDATE show_calls SET research = research || '{"told": true}'::jsonb WHERE id = $1`, [r.id]);
-  }
-  return told;
-}
-
 /** A call on this episode and couch that this person may act on (a couch's, or yours alone). */
 async function callFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, callId: string, now: Date) {
   if (!isUuid(seasonId) || !isUuid(callId)) throw new HttpError(404, "Call not found");
@@ -393,7 +371,7 @@ export async function undoCall(user: SessionUser, seasonId: string, couchId: str
     const call = asCall(row);
     if (row.ended_at || openFor(call, { atMs: at, started: true }) !== "open") throw new HttpError(409, "It's closed: it can't be deleted now");
     if (row.ask.form !== "own" && row.ask.form !== "ou") {
-      const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research);
+      const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research, [], await researchEarly(seasonId, n));
       if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point: it can't be deleted now");
     }
   }
@@ -442,7 +420,7 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
   if (at != null && row.ask.form !== "own" && row.ask.form !== "ou") {
-    const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research);
+    const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research, [], await researchEarly(seasonId, n));
     if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
   }
   if (body.answer === null) {
@@ -475,7 +453,7 @@ async function carryOrLetGo(user: SessionUser, seasonId: string, n: number, couc
     return { ok: true };
   }
   const results = await resultsFor(seasonId, n, couch, user.id);
-  const d = decisionOf(asCall(row), results, row.research);
+  const d = decisionOf(asCall(row), results, row.research, [], await researchEarly(seasonId, n));
   if (!d.notShown || !carries(asCall(row))) throw new HttpError(409, "Only a call research says wasn't shown, on someone leaving, can carry");
   if (row.let_go_at) throw new HttpError(409, "It's been let go");
   const client = await pool.connect();

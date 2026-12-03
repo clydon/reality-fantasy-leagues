@@ -54,7 +54,13 @@ say and replace the draft. Nothing here ever moves a final score.
   reaches a later viewer at the end of its segment's time if anyone's is known, else at the episode's end. A result added after
   research's are in is still taken (the user, 2026-12-02, reversing the line before: "research might have it, it does
   not have the timing of when this event resolved"): research judges it like any other, so one it agrees with gives later
-  viewers research's result at the moment it was scored (30 s on, as anyone else's), and one it contradicts reaches nobody. Contradicted is judged only on what research answers: a moment the league answers (a
+  viewers research's result at the moment it was scored (30 s on, as anyone else's), and one it contradicts reaches nobody.
+- **Research only confirms, silently** (the user, 2026-12-02: "research can only confirm something rather than reject it ... I'd
+  rather it just be overridden tomorrow at the final research ... the user doesn't need to know"). Before the final run (noon the
+  day after it aired: final-results.js), research's results can agree with a draft, never contradict it, and research saying
+  nothing about a moment is never a no. From the final run a draft it contradicts reaches nobody new and stops counting; anyone who
+  saw it keeps it as they saw it. The watch along shows no research verdicts at all (no "research agrees", no strike-through);
+  research's own results nobody scored are named as research's. The game pages are research's either way. Contradicted is judged only on what research answers: a moment the league answers (a
   talk show's, `answeredBy: 'league'`) stays the couch's (3.8 settles those).
 
 ## The tables (migration 0457, or the next free number at merge; additive)

@@ -269,15 +269,19 @@ const FULL = args.includes("--full");
     }
     // The game cards: tap someone to compare, fold, then swipe to each other game.
     const cards = pg.locator("[data-game-card]");
-    const compare = cards.first().locator('[data-row]:not([data-you]):not([data-vs])').first();
+    // The first card that compares (a lineup's: Outlast's has no compare since 2026-12-02).
+    const lineup = cards.filter({ has: pg.locator("[data-fold]") }).first();
+    const compare = lineup.locator('[data-row]:not([data-you]):not([data-vs])').first();
     if (await compare.count()) {
+      await lineup.evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
+      await pg.waitForTimeout(500);
       await compare.click();
       await pg.waitForTimeout(500);
       await shot("card-compare");
-      await cards.first().locator("[data-fold]").click();
+      await lineup.locator("[data-fold]").click();
       await pg.waitForTimeout(500);
       await shot("card-folded");
-      await cards.first().locator("[data-fold]").click();
+      await lineup.locator("[data-fold]").click();
     }
     for (let i = 1; i < (await cards.count()); i++) {
       await cards.nth(i).evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));

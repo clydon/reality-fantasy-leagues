@@ -7,13 +7,13 @@
 //     for her (409); jordan, not started watching, answers before he starts; sam (behind, on 3) can't read Episode 6 (403);
 //   - alex scores Savu's win in Score it at 30:00: decided at once; riley at 29:00 sees it covered, at 30:40 named, with the tally;
 //     a winner already scored at her point isn't offered again;
-//   - research corrects it (Toka): the decision changes, saying what it was, and the tally with it;
+//   - research says Toka: early (before its final run, noon the day after) the couch's Savu stands; past it (Episode 6 moved three
+//     days back for the rest), research's Toka decides it, the tally with it, and nobody's told;
 //   - step 3: a result scored from a call (Score it's shortcut, the card) carries it and decides it; another segment's can't;
 //   - the couch's own question: refused said-before-it-closes, then riley says Yes and alex No: the most recent counts, a split;
 //   - only the maker ends a call; after its Undo, its maker (only) deletes it while it's open on their clock, answers and all, never
 //     once it's closed or ended;
 //   - the push: once alex's first call's Undo has passed, jordan (following, not watching along) has it in his bell; alex never;
-//   - research's correction: tellCallCorrections leaves a bell-only notice for the call's players who've seen the episode, once;
 //   - step 4: research's short ask (its prompt and parse, filed by storeCalls as the run does) answers one call and says another
 //     wasn't shown; that one offers Carry it (someone leaving), riley carries it to Episode 7 and Undoes it, carries it again; letting
 //     it go after is refused; alex, having seen Episode 6, reads Episode 7's carried call before it airs, his call carried, and
@@ -167,33 +167,20 @@ const MIN = 60_000;
     d = (await read("jordan", 31 * MIN)).body.calls.find((c) => c.id === late);
     check(d?.openness === "closed" && d.decision?.answer, "his card at 31:00: closed, decided", JSON.stringify(d));
 
-    // ---------- research corrects it ----------
+    // ---------- research's word on it: early it only confirms; from the final run it corrects, silently ----------
+    // (the user, 2026-12-02: "research can only confirm something rather than reject it ... the user doesn't need to know")
     await pool.query("UPDATE show_calls SET research = $2 WHERE id = $1", [call, JSON.stringify({ answer: toka })]);
     r = await read("riley", 31 * MIN);
     d = r.body.calls.find((c) => c.id === call);
-    check(d?.decision?.answer === toka && d.decision.source === "research" && d.decision.corrected?.was === savu, "research says Toka: changed, saying it was Savu", JSON.stringify(d?.decision));
-    const riley = r.body.tally.find((t) => t.you);
-    check(riley?.points === 1, "the tally moves with it: riley 1", JSON.stringify(r.body.tally));
-    // The quiet notice: through the server's own code (as the bot research clock calls it), bell only, for players who've seen it.
-    {
-      const path = require("path");
-      const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "..", "..", "db", "after-now.js") } });
-      const { tellCallCorrections } = jiti("../../src/lib/server/show-calls.ts");
-      const { settled } = require("../../db/after-now.js");
-      const follows = await pool.query(`SELECT u.username, f.seen_through FROM show_follows f JOIN "user" u ON u.id = f.user_id WHERE f.season_id = $1 AND u.username = ANY($2)`, [sid, [fixture.username("alex"), fixture.username("jordan")]]);
-      await pool.query(`UPDATE show_follows f SET seen_through = 6 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [fixture.username("alex"), sid]);
-      try {
-        await tellCallCorrections();
-        await settled();
-        const fixed = await bellOf("alex", `show-call-fixed:${call}`);
-        check(fixed.length === 1 && /corrected/i.test(fixed[0].title) && new RegExp(`${toka}, not ${savu}`).test(fixed[0].body), "alex (seen Episode 6) has research's correction in his bell", JSON.stringify(fixed));
-        check((await bellOf("jordan", `show-call-fixed:${call}`)).length === 0, "jordan (not through Episode 6) isn't told what it was");
-        const again = await tellCallCorrections();
-        check(again === 0, "told once: a second pass tells nobody", String(again));
-      } finally {
-        for (const f of follows.rows) await pool.query(`UPDATE show_follows f SET seen_through = $3 FROM "user" u WHERE u.id = f.user_id AND u.username = $1 AND f.season_id = $2`, [f.username, sid, f.seen_through]);
-      }
-    }
+    check(d?.decision?.answer === savu && d.decision.source === "score" && !d.decision.corrected, "early (Episode 6 aired minutes ago): research says Toka, the couch's Savu stands", JSON.stringify(d?.decision));
+    check(r.body.tally.find((t) => t.you)?.points === 0, "the tally stays: riley 0", JSON.stringify(r.body.tally));
+    // Past the final run: Episode 6 three days ago (Episode 7 still four days off). It stays there for the rest.
+    await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 3 WHERE id = $1", [sid]);
+    r = await read("riley", 31 * MIN);
+    d = r.body.calls.find((c) => c.id === call);
+    check(d?.decision?.answer === toka && d.decision.source === "research", "past the final run: research's Toka decides it", JSON.stringify(d?.decision));
+    check(r.body.tally.find((t) => t.you)?.points === 1, "the tally moves with it: riley 1", JSON.stringify(r.body.tally));
+    check((await bellOf("alex", `show-call-fixed:${call}`)).length === 0, "silently: nobody's told", "");
 
     // ---------- scored from the call itself (Score it's shortcut, the card's What happened?) ----------
     r = await make("alex", { offer: "wins:immunityChallenge", at: 32 * MIN, answer: toka });

@@ -292,7 +292,7 @@ function about(call: ShowCall, r: CallResult): boolean {
  * recently confirmed counts. The couch's own question: what its people said, the most recent confirmed. Research's word on the
  * anchored occurrence, once in, replaces it (`corrected` when it differs); research saying it wasn't shown leaves it undecided.
  */
-export function decisionOf(call: ShowCall, results: CallResult[], research: ResearchWord | null = null, said: Said[] = []): Decision {
+export function decisionOf(call: ShowCall, results: CallResult[], research: ResearchWord | null = null, said: Said[] = [], early = false): Decision {
   const none: Decision = { answer: null, source: null, atMs: null, corrected: null, notShown: false, split: false };
   let live: Decision = none;
   // The couch's own question and an over/under: what the couch said (research's word replaces it below).
@@ -318,9 +318,11 @@ export function decisionOf(call: ShowCall, results: CallResult[], research: Rese
     }
   }
   if (!research || research.unsure) return live;
-  if (research.notShown) return live.answer ? live : { ...none, notShown: true };
+  // Early (before the final run), research only confirms: it decides what nobody scored, never overrules the couch or says it
+  // wasn't shown (the user, 2026-12-02). From the final run it corrects silently.
+  if (research.notShown) return live.answer || early ? live : { ...none, notShown: true };
   if (!research.answer) return live;
-  if (live.answer && live.answer !== research.answer) return { ...live, answer: research.answer, source: "research", corrected: { was: live.answer }, split: false };
+  if (live.answer && live.answer !== research.answer) return early ? live : { ...live, answer: research.answer, source: "research", corrected: { was: live.answer }, split: false };
   if (live.answer) return live;
   return { ...none, answer: research.answer, source: "research" };
 }

@@ -102,13 +102,15 @@ The landed plate for a result scored from a call says "The call's decided · res
 draft words). The confirming walk: calls-before, calls-main, calls-mistap, calls-score, calls-doors together, 22 of 22 as expected;
 `npm test` 2793 pass.
 **Left (docs/UI-REVIEW-MAP.md's screens a new kind of play reaches):** a call's line in the couch chat (the room and the Chat tab);
-the recap and reveal's "Calls tonight"; the push when a call is made and the quiet morning notice when research changes one (step 6);
+the recap and reveal's "Calls tonight"; the push when a call is made (step 6; research's correction is silent since 2026-12-02);
 the episode page's calls after it's seen. Not a league, so Tonight's night rows (night-rows.ts) and the Games tab's game lists don't
 list calls, by design: a call lives on the episode.
 
 **Step 6, so far (2026-12-02).** The couch's push once a call's Undo has passed (`liveCall`, now "Calls on what you're watching";
 to people following the show who aren't in the episode's watch along, no further behind than the episode before); research's
-correction as one bell-only notice (push-core's new `push: false`), told once from the bot research clock (`tellCallCorrections`);
+correction silent (2026-12-02, the user: "research can only confirm ... the user doesn't need to know": before the final run, noon
+the day after, research decides what nobody scored and never overrules the couch or says it wasn't shown; from the final run it
+corrects with no notice and no line on the card; the bell notice and `tellCallCorrections` are gone);
 Calls on the episode in Tonight's You last watched chapter and on a seen episode's page (the tally, how each went, the couch's say,
 carry-over the morning after); optional computer players (0 to 5, a seeded pick each, in the tally); an over/under on a vote (its
 line a half, set in the setup; the couch says, research is asked for the count against whoever left). check-show-calls.js covers

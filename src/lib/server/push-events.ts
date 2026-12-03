@@ -1189,29 +1189,3 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
   });
 }
 
-/**
- * Research corrected a show call that had been decided live (the user, 2026-12-02: the card and the tally change, and one quiet
- * notice, never a push at night): in the bell only, for the call's players who have seen the episode (it names the answer).
- */
-export function notifyCallCorrected(o: { callId: string; seasonId: string; episode: number; question: string; answer: string; was: string; yours: Map<string, string> }) {
-  notifyAfter("resultsChanged", async () => {
-    const info = await seasonInfo(o.seasonId);
-    if (!info || !o.yours.size) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
-    return {
-      userIds: [...o.yours.keys()],
-      seasonId: o.seasonId,
-      push: false,
-      message: async (reader: PushReader) =>
-        (await seenThrough(reader.userId, o.seasonId)) >= o.episode
-          ? {
-              title: "Research corrected a call",
-              body: truncate(`${info.label} · ${ep}: ${o.question} ${o.answer}, not ${o.was}. Your call: ${o.yours.get(reader.userId)}.`),
-              next: `/show/${o.seasonId}/tonight`,
-              key: `show-call-fixed:${o.callId}`,
-              seasonId: o.seasonId,
-            }
-          : null,
-    };
-  });
-}

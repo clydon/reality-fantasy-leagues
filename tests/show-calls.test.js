@@ -93,6 +93,10 @@ test("decided the moment it's scored; an earlier occurrence never settles it; re
   assert.deepEqual([fixed.answer, fixed.source, fixed.corrected], ["Shane", "research", { was: "Kim" }]);
   assert.equal(C.decisionOf(call, [opening, next], { answer: "Kim" }).corrected, null, "research agreeing says nothing more");
   assert.equal(C.decisionOf(call, [opening, next], { unsure: true }).answer, "Kim", "research that can't tell changes nothing");
+  // Early (before the final run), research only confirms (2026-12-02): it never overrules the couch or says it wasn't shown.
+  assert.deepEqual([C.decisionOf(call, [opening, next], { answer: "Shane" }, [], true).answer, C.decisionOf(call, [opening, next], { answer: "Shane" }, [], true).corrected], ["Kim", null]);
+  assert.deepEqual([C.decisionOf(call, [opening], { answer: "Shane" }, [], true).answer, C.decisionOf(call, [opening], { answer: "Shane" }, [], true).source], ["Shane", "research"], "early, it decides what nobody scored");
+  assert.equal(C.decisionOf(call, [opening], { notShown: true }, [], true).notShown, false, "early, 'not shown' waits for the final run");
   // Nobody scored it and research says it wasn't shown: undecided, ready to carry.
   const shown = C.decisionOf(call, [opening], { notShown: true });
   assert.deepEqual([shown.answer, shown.notShown], [null, true]);

@@ -133,19 +133,20 @@ function Line({ r, sc, fresh, pts, onTap, onReveal, onAnother }: { r: LiveSeen; 
   }
   const x = r.result;
   const { who, what } = whatOf(x, sc);
-  const wrong = r.verdict === "contradicts";
+  // No research words in the watch along (the user, 2026-12-02: research only confirms, and corrects silently at the final run;
+  // the game pages are research's): a result is a result, research's own named as who added it.
   return (
     <li data-result={r.id} data-mine={r.mine ? "1" : "0"} data-verdict={r.verdict} className={`border-t border-border first:border-t-0 ${fresh ? "-mx-4 bg-[rgba(244,242,248,.08)] px-4" : ""}`}>
       <div className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5">
         {time}
         <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
           {x.group ? <GroupChip name={x.group} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
-          <span className={`min-w-0 flex-1 ${wrong ? "opacity-60" : ""}`}>
-            <b className={`block truncate text-[15px] font-semibold ${wrong ? "line-through" : ""}`}>{who}</b>
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[15px] font-semibold">{who}</b>
             <small className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground">
               {what && <span className="min-w-0 shrink truncate">{what} ·</span>}
               <span className="flex min-w-0 shrink-[0.2] items-center truncate">
-                {r.research ? <span className="font-bold text-good">Research</span> : wrong ? <span className="font-bold text-live">research says otherwise</span> : r.verdict === "agrees" ? <span className="font-bold text-good">research agrees</span> : <By r={r} />}
+                {r.research ? <span>Research</span> : <By r={r} />}
               </span>
             </small>
           </span>

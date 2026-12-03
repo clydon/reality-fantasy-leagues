@@ -12,7 +12,6 @@ import { fillsNextAt, runDueFill, tellAllReady } from "@/lib/server/season-fill"
 import { runNext, planRuns } from "@db/bot-research.js";
 import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
-import { tellCallCorrections } from "@/lib/server/show-calls";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -82,8 +81,6 @@ export const POST = apiRoute(async (req) => {
   }
   // A job whose last episode just came in (or gave up) is all in: whoever added it hears so, once.
   await tellAllReady().catch((e) => console.error("[season-fill] tell:", e));
-  // Show calls research corrected since: one quiet notice each, in the bell (docs/PLAN-show-calls.md step 4).
-  await tellCallCorrections().catch((e) => console.error("[show-calls] tell:", e));
   const fill = out.job ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
   const catchup = out.job || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const recaps = out.job || fill || catchup ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });

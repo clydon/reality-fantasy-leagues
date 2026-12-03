@@ -416,14 +416,6 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
           />
         )}
       </div>
-      {decided && d!.corrected && (
-        <p data-call-corrected className="mt-2 text-[13px] text-muted-foreground">
-          <b className="text-foreground">
-            {d!.answer}, not {d!.corrected.was}
-          </b>{" "}
-          · research changed it
-        </p>
-      )}
       {decided && d!.split && !d!.corrected && <p className="mt-2 text-[13px] text-muted-foreground">Two answers came in: the most recent counts. Tap the right one to say so.</p>}
       {(open || waiting) && !covered && (
         <p data-call-hint className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
