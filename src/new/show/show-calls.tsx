@@ -8,6 +8,7 @@ import { CallTally } from "../sports/call-card";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
+import { shortGroupNames } from "@/lib/game/show-calls";
 
 // Show calls' screens (docs/PLAN-show-calls.md step 5; the design: docs/design-round/night-game-journey.md, its mock
 // .impeccable/mocks/night-game/): Make a game on the episode (the sports sheet's shape: chips, squares drawn as the answer, a setup
@@ -283,8 +284,12 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
   const [all, setAll] = useState(false);
   const faces = kind === "people" && !!sc;
   const shown = faces && !all && options.length > 8 ? options.slice(0, 7) : options;
+  const short = kind === "groups" ? shortGroupNames(options) : null;
+  const label = (a: string) => short?.get(a) ?? a;
+  // Three across leaves about 75 px for a name: a word longer than that ("Gladiators") stacks the three as rows instead.
+  const across = options.length !== 3 || options.every((a) => label(a).split(/\s+/).every((w) => w.length <= 8));
   return (
-    <div role="radiogroup" className={`grid gap-2 ${faces ? "grid-cols-4" : options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+    <div role="radiogroup" className={`grid gap-2 ${faces ? "grid-cols-4" : !across ? "grid-cols-1" : options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {shown.map((a) => {
         const on = mine === a;
         const won = right === a;
@@ -306,7 +311,8 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
           >
             {faces ? <CastFace name={a} sc={sc!} size={50} /> : kind === "groups" ? <i aria-hidden className="block h-[22px] w-3 flex-none rounded-[3px]" style={{ background: colourOf(sc, a) }} /> : null}
             {/* Faces carry first names, as Score it's do (the full name is the button's label). */}
-            <span className={faces ? "w-full truncate text-[13px]" : "min-w-0 flex-1 truncate"}>{faces ? a.split(" ")[0] : a}</span>
+            {/* Anything else wraps to a second line rather than cutting off ("Orange …"). */}
+            <span className={faces ? "w-full truncate text-[13px]" : "line-clamp-2 min-w-0 flex-1 break-words py-1 leading-tight"}>{faces ? a.split(" ")[0] : label(a)}</span>
             {won && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="What happened" />}
             {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
             {by.length > 0 && !won && !lost && (

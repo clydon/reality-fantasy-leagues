@@ -26,6 +26,18 @@ export const OU_LINE = { def: 2.5, min: 0.5, max: 19.5 };
 /** An over/under's answers for a line. */
 export const ouOptions = (line: number) => [`Under ${line}`, `Over ${line}`];
 
+/**
+ * Groups' names on their buttons without a word every one of them shares ("Blue Team", "Gray Team", "Orange Team": Blue, Gray,
+ * Orange), as the swatch and the question already say what they are. Unchanged when that would leave a name empty or one left.
+ */
+export function shortGroupNames(names: string[]): Map<string, string> {
+  const words = names.map((n) => n.trim().split(/\s+/));
+  const shared = names.length >= 2 ? words[0].filter((w) => words.every((ws) => ws.some((x) => x.toLowerCase() === w.toLowerCase()))).map((w) => w.toLowerCase()) : [];
+  const short = words.map((ws) => ws.filter((w) => !shared.includes(w.toLowerCase())).join(" "));
+  const ok = shared.length > 0 && short.every((s) => !!s) && new Set(short.map((s) => s.toLowerCase())).size === names.length;
+  return new Map(names.map((n, i) => [n, ok ? short[i] : n]));
+}
+
 /** One thing the sheet offers at a point, and what a call made from it asks. */
 export interface CallAsk {
   /** Stable for the offer: `wins:<segment>`, `leaves:<segment>`, `anyone:<moment>`, `own`. */

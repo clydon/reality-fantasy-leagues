@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { confirm } from "@/lib/confirm-store";
 import { BottomSheet, SheetAction } from "@/components/ui/bottom-sheet";
 import { ColorInput } from "@/components/ui/color-input";
+import { colourInName } from "@/lib/game/group-colour.js";
 import { PlainButton } from "@/components/draft/draft-ui";
 import { GroupHead, MoreButton, PrimaryButton, RowList, TextSheet, fieldCls } from "./settings-ui";
 
@@ -140,6 +141,8 @@ function TribeSheet({
 }) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
+  // A name with a colour in it ("Blue Team") sets the colour, until the colour is picked by hand.
+  const [picked, setPicked] = useState(false);
   const trimmed = name.trim();
   return (
     <BottomSheet open onOpenChange={(o) => !o && onClose()} title={title}>
@@ -152,11 +155,14 @@ function TribeSheet({
       >
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Name</span>
-          <input className={fieldCls} value={name} autoFocus onChange={(e) => setName(e.target.value)} />
+          <input className={fieldCls} value={name} autoFocus onChange={(e) => {
+              setName(e.target.value);
+              if (!picked) setColor(colourInName(e.target.value) ?? initialColor);
+            }} />
         </label>
         <div className="flex items-center gap-3">
           <span className="text-sm font-semibold">Colour</span>
-          <ColorInput value={color} onChange={setColor} swatchClassName="h-11 w-11" />
+          <ColorInput value={color} onChange={(hex) => { setPicked(true); setColor(hex); }} swatchClassName="h-11 w-11" />
         </div>
         <PrimaryButton type="submit" disabled={!trimmed}>
           {submit}

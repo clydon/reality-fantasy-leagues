@@ -78,6 +78,10 @@
 })(typeof self !== 'undefined' ? self : this, function(Formats, Spec, Seq, Stats, Cats, Sq){
 
 const PALETTE = ['#45a89a','#d9704a','#a76bb0','#5089c4','#86a34c','#c99a3e','#b0563f','#6b8fc9'];
+// A new group's colour: the one its name says ("Blue Team" is blue: group-colour.js), else the palette's next.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as fnv.js below
+const colourInName = require('./group-colour.js').colourInName;
+const groupColour = (state, name) => colourInName(name) || PALETTE[state.tribes.length % PALETTE.length];
 // No longer seeded into new leagues (see Migrations.defaultState) -- a fresh league starts with an
 // empty cast so it isn't pre-filled with the wrong show's people. Kept as sample data.
 const SEED_CASTAWAYS = ['Aaliyah','Alexis','Ana','Brady','Carter','Cristian','Devin','Eric','Jelly','Jenna','Kilby','Kristin','Lewis','Linnea','Maggie','Mike','Ori','Patt','Rob','Sharonda','Thien An'];
@@ -5280,7 +5284,7 @@ class GroupLogic {
     const wanted = String(name == null ? '' : name).trim();
     if(!wanted) return null;
     const existing = state.tribes.find(t => t.name.trim().toLowerCase() === wanted.toLowerCase());
-    return existing || RosterLogic.addTribe(state, wanted, PALETTE[state.tribes.length % PALETTE.length]);
+    return existing || RosterLogic.addTribe(state, wanted, groupColour(state, wanted));
   }
   static add(state, epId, castawayId, groupName){
     const ep = state.episodes.find(e => e.id === epId);
@@ -6781,7 +6785,7 @@ class RosterLogic {
     (proposal.tribes || []).forEach(t=>{
       if(!t || !t.name) return;
       if(state.tribes.some(x=>sameName(x.name, t.name))) return;
-      const created = RosterLogic.addTribe(state, t.name, t.color || PALETTE[state.tribes.length % PALETTE.length]);
+      const created = RosterLogic.addTribe(state, t.name, t.color || groupColour(state, t.name));
       added.tribes.push(created.name);
     });
     (proposal.castaways || []).forEach(c=>{
@@ -6828,7 +6832,7 @@ class RosterLogic {
       if(castaway.tribeId && !startMissing){ result.unchanged.push(castaway.name); return; }
       let tribe = state.tribes.find(t=>sameName(t.name, c.tribeName));
       if(!tribe){
-        tribe = RosterLogic.addTribe(state, c.tribeName, PALETTE[state.tribes.length % PALETTE.length]);
+        tribe = RosterLogic.addTribe(state, c.tribeName, groupColour(state, c.tribeName));
         result.tribes.push(tribe.name);
       }
       if(startMissing){ castaway.startTribeId = tribe.id; GroupLogic.recompute(state, castaway.id); }

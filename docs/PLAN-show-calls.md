@@ -184,7 +184,17 @@ GB; Gemma 4 26B-A4B, ~16 GB; 3 to 4B of each used a word) are the free VM's best
 **Still to settle:** Reddit's Data API terms on a model reading comments for an app feature (the measure is local and reads what the
 app reads now); where the always-on model runs (BACKLOG 156).
 
+**Teams' colours and names (2026-12-03, the user on The Challenge's Blue / Gray / Orange Team: teal, purple and orange, and
+"Blue Te…"):** a group whose name says a colour takes it (`src/lib/game/group-colour.js`, read where a group is made, by Score it
+when none is stored, and by a game's Add a team sheet); migration 0469 recolours the groups made before whose colour is still one
+the palette handed out. A call's group answers drop a word every group shares ("Blue", "Gray", "Orange"), wrap to two lines, and
+stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `scripts/dev-test/capture-call-answers.js --names=...`.
+
 ## Noticed, not done
 
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
   explicit link (step 3) and research's anchored question (step 4) are the defences, and "Which is right?" the couch's.
+- The For now square "Your own question" draws its Yes and No past the square's right edge at 390 (seen 2026-12-03, on production
+  and locally): its art wants to be smaller. Left for the next look at the sheet.
+- A palette colour picked for a group with no colour in its name can sit next to a named one (a "Golden" team beside the
+  palette's gold). Rare; group-colour.js could skip a palette colour already used.

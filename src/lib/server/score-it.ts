@@ -5,6 +5,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
+import { colourInName } from "@/lib/game/group-colour.js";
 import { groupsAt, scoreBook, waysOf } from "./live-results";
 import { watchAccess } from "./watch-along";
 
@@ -65,8 +66,8 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const gone = left.rows
     .filter((r) => !at.has(r.name))
     .sort((a, b) => a.episode - b.episode)
-    .map((r) => ({ name: r.name, photo: photoOf.get(r.name) ?? null, group: groupOk(r.grp), color: groupOk(r.grp) ? (colors.get(r.grp!.toLowerCase()) ?? null) : null, episode: r.episode, method: r.method }));
-  const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? null }));
+    .map((r) => ({ name: r.name, photo: photoOf.get(r.name) ?? null, group: groupOk(r.grp), color: groupOk(r.grp) ? (colors.get(r.grp!.toLowerCase()) ?? colourInName(r.grp)) : null, episode: r.episode, method: r.method }));
+  const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? colourInName(name) }));
   const c = blocks.cast;
   const word = c?.groups?.singular ?? null;
   return {

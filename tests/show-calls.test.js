@@ -153,3 +153,28 @@ test("an over/under on a vote: only where the cast votes; the couch says, resear
   assert.deepEqual(C.decisionOf(call, [], { answer: "Under 2.5" }, [{ userId: "a", answer: "Over 2.5", confirmedAt: 1, atMs: 45 * MIN }]).corrected, { was: "Over 2.5" });
   assert.equal(C.carries(call), false);
 });
+
+test("a team's name with a colour in it draws that colour; its buttons drop the word every team shares", () => {
+  const { colourInName } = require("../src/lib/game/group-colour.js");
+  assert.equal(colourInName("Blue Team"), "#4a86d8");
+  assert.equal(colourInName("Team Gray"), colourInName("Grey"));
+  assert.equal(colourInName("The Reds"), colourInName("red"));
+  assert.equal(colourInName("Blue Gold"), colourInName("blue"));
+  assert.equal(colourInName("Shredders"), null);
+  assert.equal(colourInName("Kele"), null);
+  assert.deepEqual([...C.shortGroupNames(["Blue Team", "Gray Team", "Orange Team"]).values()], ["Blue", "Gray", "Orange"]);
+  assert.deepEqual([...C.shortGroupNames(["Team Blue", "Team Red"]).values()], ["Blue", "Red"]);
+  // Nothing shared, a name left empty, or one name alone: unchanged.
+  assert.deepEqual([...C.shortGroupNames(["Kele", "Vatu"]).values()], ["Kele", "Vatu"]);
+  assert.deepEqual([...C.shortGroupNames(["Team", "Team Blue"]).values()], ["Team", "Team Blue"]);
+  assert.deepEqual([...C.shortGroupNames(["Blue Team"]).values()], ["Blue Team"]);
+});
+
+test("a group made with a colour in its name takes that colour; any other the palette's next", () => {
+  const StateLogic = require("../src/lib/game/state-logic.js");
+  const state = { tribes: [], castaways: [] };
+  const blue = StateLogic.applyCastImport(state, { tribes: [{ name: "Blue Team" }, { name: "Kele" }], castaways: [] });
+  assert.deepEqual(blue.tribes, ["Blue Team", "Kele"]);
+  assert.equal(state.tribes[0].color, "#4a86d8");
+  assert.equal(state.tribes[1].color, "#d9704a");
+});
