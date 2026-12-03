@@ -514,7 +514,7 @@ function lockWords(p: LeagueProps): string {
 }
 
 /** My team for a lineup game (ESPN's My Team): who's starting for the upcoming episode, the empty spot and why, the bench, who went home
- *  folded away; each with their season, last episode and a spark of the last five. Swap, Start and Edit lineup open the lineup sheet
+ *  and is still on the team after them; each with their season, last episode and a spark of the last five. Swap, Start and Edit lineup open the lineup sheet
  *  (Your moves): there's no in-place swap. The captain under it. */
 function LineupEntry(p: LeagueProps) {
   const { show, wg, drill } = p;
@@ -619,7 +619,7 @@ function LineupEntry(p: LeagueProps) {
       )}
       {/* Your group slots (slice 6): a row each under the lineup, filled or waiting on the slot block above. */}
       <SlotRows wg={wg} />
-      {gone.length > 0 && <GoneList n={gone.length}>{gone.map((c) => row(c, null))}</GoneList>}
+      {gone.length > 0 && <GoneList>{gone.map((c) => row(c, null))}</GoneList>}
       {/* The captain line, under the lineup: what the captain counts this episode, everything that multiplies it said once (slice 5). */}
       {cap && (
         <p data-page-captain className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
@@ -644,15 +644,14 @@ function LineupEntry(p: LeagueProps) {
   );
 }
 
-function GoneList({ n, children }: { n: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+/** Who went home and is still on the team, always shown (dimmed rows, the Bench label's style): who someone drafted or started,
+ *  the misses too, is how you read their strategy (the user, 2026-12-02). Gone from the list only once they've left the team (a
+ *  waiver swap or replacement), which takes them off the roster. */
+function GoneList({ children }: { children: ReactNode }) {
   return (
     <div data-gone-list>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="mt-2.5 flex min-h-11 items-center gap-1.5 text-[13.5px] font-bold text-muted-foreground">
-        <ChevronRight className={`size-4 transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />
-        {n} went home
-      </button>
-      {open && children}
+      <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Went home</p>
+      {children}
     </div>
   );
 }
@@ -698,7 +697,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         <p className="mb-1 mt-1 text-[13.5px] text-muted-foreground">Nothing to set each episode.</p>
       )}
       {inn.map(row)}
-      {gone.length > 0 && <GoneList n={gone.length}>{gone.map(row)}</GoneList>}
+      {gone.length > 0 && <GoneList>{gone.map(row)}</GoneList>}
     </Panel>
   );
 }
