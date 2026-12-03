@@ -29,7 +29,7 @@ const still = () => typeof window !== "undefined" && window.matchMedia("(prefers
 
 /** The last thing you've revealed each person doing tonight ("Reward"), each group's (a tribe's "Immunity": on its heading, not on
  *  every face, so a person's own mark still stands out), and who you've seen leave. */
-function tonightOf(results: LiveSeen[], sc: ScoreIt): { did: Map<string, string>; groupDid: Map<string, string>; left: Set<string> } {
+export function tonightOf(results: LiveSeen[], sc: ScoreIt): { did: Map<string, string>; groupDid: Map<string, string>; left: Set<string> } {
   const did = new Map<string, string>();
   const groupDid = new Map<string, string>();
   const left = new Set<string>();
@@ -92,16 +92,20 @@ export function CastCard({ sc, results, onOpen, focus = null }: { sc: ScoreIt; r
   const { did, groupDid, left } = tonightOf(results, sc);
   const colorOf = (g: string | null) => (g ? (sc.groups.find((x) => x.name === g)?.color ?? null) : null);
   const inNow: Person[] = sc.cast.map((c) => ({ ...c, color: colorOf(c.group), out: left.has(c.name) ? "Out tonight" : null }));
-  const before: Person[] = (sc.gone ?? []).map((c) => ({ name: c.name, photo: c.photo, group: c.group, color: c.color, out: `Out Ep ${c.episode}` }));
+  // Who's left, the most recent first (tonight's leavers, from inNow, come before them all).
+  const before: Person[] = [...(sc.gone ?? [])]
+    .sort((a, b) => b.episode - a.episode)
+    .map((c) => ({ name: c.name, photo: c.photo, group: c.group, color: c.color, out: `Out Ep ${c.episode}` }));
   const stillIn = inNow.filter((p) => !p.out).length;
   const anyOut = before.length > 0 || left.size > 0;
   // Tonight's leavers stay in place (dimmed) until the switch is off; then they go with the rest who've left.
   const shown = showOut ? [...inNow, ...before] : inNow.filter((p) => !p.out);
-  // The show's groups in its own order, then groups only someone who's left was in (a tribe that's gone), then no group.
-  const order = [...sc.groups.map((g) => g.name), ...new Set(before.map((p) => p.group).filter((g): g is string => !!g && !sc.groups.some((x) => x.name === g)))];
+  // The show's groups in its own order, then groups only someone who's left was in (a tribe that's gone), then no group. Once the
+  // groups are over (Survivor's merge: nobody still in has one), one list: never old tribes of the gone over everyone still in.
+  const order = sc.groups.length ? [...sc.groups.map((g) => g.name), ...new Set(before.map((p) => p.group).filter((g): g is string => !!g && !sc.groups.some((x) => x.name === g)))] : [];
   const sections = [...order.map((g) => ({ name: g as string | null, people: shown.filter((p) => p.group === g) })), { name: null, people: shown.filter((p) => !p.group || !order.includes(p.group)) }]
     .filter((s) => s.people.length)
-    // Within a group, who's still in comes first, then who's left in the order they went.
+    // Within a group, who's still in comes first, then who's left, the most recent first.
     .map((s) => ({ ...s, people: [...s.people.filter((p) => !p.out), ...s.people.filter((p) => p.out)] }));
   const grouped = sections.some((s) => s.name);
   const people = cap(sc.words.people);
