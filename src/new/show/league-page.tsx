@@ -1498,8 +1498,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       const gap = stillIn[i - 1].value - x.value;
       if (gap > 0)
         out.push(
-          // On the rung's name and bar: its padding (12) + the place (26) + the face (34) + their two gaps (10 each) = 92, less this row's 12.
-          <div key={`gap-${x.playerId}`} aria-hidden className="mx-3 -my-[3px] flex h-3 items-center gap-2 pl-[80px] text-[11.5px] font-bold text-muted-foreground after:h-px after:flex-1 after:bg-border">
+          // On the rung's name and bar: its padding (12) + the place (26) + the face (34) + their two gaps (10 each) = 92, less this row's 12;
+          // a row of its own between the rungs (it hung off the bar above, half into the next row).
+          <div key={`gap-${x.playerId}`} aria-hidden className="mx-3 flex h-4 items-center gap-2 pl-[80px] text-[11.5px] font-bold leading-none text-muted-foreground after:h-px after:flex-1 after:bg-border">
             {num(gap)}
           </div>
         );
