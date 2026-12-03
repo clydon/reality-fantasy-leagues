@@ -2242,10 +2242,11 @@ export const showCallsApi = {
     post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
     post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
-  undo: async (seasonId: string, couchId: string | null, episode: number, id: string) => {
-    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), { method: "DELETE" });
+  /** Undo within 10 s; with `at` (your clock), delete one you made while it's open. */
+  undo: async (seasonId: string, couchId: string | null, episode: number, id: string, at?: number) => {
+    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) }), { method: "DELETE" });
     const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't undo it (${res.status})`), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't delete it (${res.status})`), { status: res.status });
   },
 };
 

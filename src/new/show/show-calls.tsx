@@ -344,6 +344,8 @@ export interface CardActs {
   score: (v: CallView, a: string) => void;
   say: (v: CallView, a: string) => void;
   end: (v: CallView) => void;
+  /** Its maker deletes it while it's open (the live view's clock): gone for everyone. Absent where there's no clock. */
+  remove?: (v: CallView) => void;
   carry: (v: CallView) => void;
   letGo: (v: CallView) => void;
 }
@@ -358,6 +360,8 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
   const [uncovered, setUncovered] = useState(false);
   const [ending, setEnding] = useState(false);
   const open = v.openness === "open";
+  // While it's open on your clock you can still take it back entirely (the server says no once it's closed or decided).
+  const canDelete = !!acts.remove && at != null;
   const d = v.decision;
   const decided = !!d?.answer && (!d.covered || uncovered);
   const covered = !!d?.covered && !uncovered;
@@ -386,7 +390,7 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
         <span className="min-w-0 truncate">{v.maker.you ? "Your call" : `${v.maker.name}'s call`}</span>
         <span className="ml-auto flex-none font-semibold tabular-nums text-muted-foreground">{when}</span>
         {v.maker.you && open && !ending && (
-          <button type="button" data-call-more-menu aria-label="End this call" onClick={() => setEnding(true)} className="-my-1 -mr-1 grid size-8 place-items-center rounded-full text-muted-foreground">
+          <button type="button" data-call-more-menu aria-label={canDelete ? "End or delete this call" : "End this call"} onClick={() => setEnding(true)} className="-my-1 -mr-1 grid size-8 place-items-center rounded-full text-muted-foreground">
             <MoreHorizontal className="size-4" />
           </button>
         )}
@@ -448,16 +452,22 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
         </div>
       )}
       {ending ? (
-        <div data-call-end-ask className="mt-2 flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-[13px]">
-            <b>End it?</b> {v.count > 1 ? `${v.count - 1} ${v.count === 2 ? "has" : "have"} answered` : "Nobody else has answered"}
+        <div data-call-end-ask className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
+            <b>{canDelete ? "End it or delete it?" : "End it?"}</b> {v.count > 1 ? `${v.count - 1} ${v.count === 2 ? "has" : "have"} answered.` : "Nobody else has answered."}
+            {canDelete && <span className="text-muted-foreground"> Ending stops new answers and keeps these. Deleting takes it away for everyone.</span>}
           </span>
-          <button type="button" onClick={() => setEnding(false)} className="nd-press h-9 rounded-full bg-secondary px-3.5 text-[14px] font-bold">
+          <button type="button" onClick={() => setEnding(false)} className="nd-press ml-auto h-9 rounded-full bg-secondary px-3.5 text-[14px] font-bold">
             Keep it
           </button>
           <button type="button" data-call-end onClick={() => { setEnding(false); acts.end(v); }} className="nd-press h-9 rounded-full bg-foreground px-3.5 text-[14px] font-bold text-background">
             End it
           </button>
+          {canDelete && (
+            <button type="button" data-call-delete onClick={() => { setEnding(false); acts.remove!(v); }} className="nd-press h-9 rounded-full bg-live px-3.5 text-[14px] font-bold text-live-foreground">
+              Delete
+            </button>
+          )}
         </div>
       ) : (
         <p data-call-foot aria-live="polite" className={`mt-2 text-[13px] ${decided && v.yours === d!.answer ? "font-bold text-good" : "text-muted-foreground"}`}>

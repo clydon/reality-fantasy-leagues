@@ -999,6 +999,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         });
     },
     end: (v) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { end: true })),
+    remove: (v) =>
+      void callWrite(async () => {
+        await showCallsApi.undo(seasonId, couchId, n, v.id, clockAt(clockRef.current, wallClock()));
+        toast(couchId ? "Deleted · gone for everyone" : "Deleted");
+      }),
     carry: (v) =>
       void callWrite(async () => {
         await showCallsApi.act(seasonId, couchId, n, v.id, { carry: true });

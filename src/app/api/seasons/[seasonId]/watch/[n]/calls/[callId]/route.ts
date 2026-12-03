@@ -7,7 +7,8 @@ import { actOnCall, undoCall } from "@/lib/server/show-calls";
 //   POST   { answer | null, at | before: true }   your call, or take it back
 //          { said, at }                           what happened, for the couch's own question
 //          { end: true }                          its maker ends it
-//   DELETE                                        Undo, within 10 s of making it
+//   DELETE  ?at=                                  Undo, within 10 s of making it; after, its maker deletes it while it's
+//                                                 open on their clock (`at`)
 type Params = { params: Promise<{ seasonId: string; n: string; callId: string }> };
 
 export const POST = apiRoute(async (req, { params }: Params) => {
@@ -20,5 +21,6 @@ export const POST = apiRoute(async (req, { params }: Params) => {
 export const DELETE = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n, callId } = await params;
   const user = await requireAuth(req);
-  return NextResponse.json(await undoCall(user, seasonId, new URL(req.url).searchParams.get("couch"), n, callId));
+  const q = new URL(req.url).searchParams;
+  return NextResponse.json(await undoCall(user, seasonId, q.get("couch"), n, callId, { at: q.get("at") }));
 });

@@ -34,7 +34,8 @@ import { watchAccess } from "./watch-along";
 // /api/seasons/[seasonId]/watch/[n]/calls, on a couch (`?couch=`; none: yours alone):
 //   GET    ?at=&started=                         what's offered at your point, and the calls on the episode as you may see them
 //   POST   { offer, at, mode?, span?, question?, choices?, answer? }   make one (the offer from GET); `answer`: yours with it
-//   DELETE .../calls/[callId]                    Undo, within 10 s of making it (it never reached anyone)
+//   DELETE .../calls/[callId]  ?at=               Undo, within 10 s of making it (it never reached anyone); after, its maker
+//                                                deletes it while it's open on their clock (`at`), gone for everyone
 //   POST   .../calls/[callId]  { answer | null, at | before }   your call, or take it back; `before`: answered before you start
 //   POST   .../calls/[callId]  { said, at }      what happened, for the couch's own question
 //   POST   .../calls/[callId]  { end: true }     its maker ends it
@@ -378,11 +379,24 @@ async function callFor(user: SessionUser, seasonId: string, couchId: string | nu
   return { n, couch, aired, before, row: rows[0] };
 }
 
-/** Undo: within 10 s of making it, gone with nobody told. */
-export async function undoCall(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, callId: string, now = new Date()): Promise<{ ok: true }> {
-  const { row } = await callFor(user, seasonId, couchId, nIn, callId, now);
-  if (row.made_by !== user.id) throw new HttpError(403, "Only its maker can undo it");
-  if (now.getTime() - msOf(row.created_at) > UNDO_MS + 2000) throw new HttpError(409, "It's gone out to the couch: end it instead");
+/**
+ * Undo: within 10 s of making it, gone with nobody told. After that its maker can still delete it while it's open on their own
+ * clock (`at`, the live view's: the time everyone has to answer it), unless they've ended it or it's been decided at their point:
+ * gone for everyone, its answers with it (a result scored from it stays a result). Closed, it can only be ended (it already has).
+ */
+export async function undoCall(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, callId: string, q: { at?: unknown } = {}, now = new Date()): Promise<{ ok: true }> {
+  const { n, aired, row } = await callFor(user, seasonId, couchId, nIn, callId, now);
+  if (row.made_by !== user.id) throw new HttpError(403, "Only its maker can delete it");
+  if (now.getTime() - msOf(row.created_at) > UNDO_MS + 2000) {
+    if (q.at === undefined || q.at === null || q.at === "") throw new HttpError(409, "It's gone out to the couch: delete it from its card while it's open");
+    const at = Math.min(msParam(q.at, "at"), aired);
+    const call = asCall(row);
+    if (row.ended_at || openFor(call, { atMs: at, started: true }) !== "open") throw new HttpError(409, "It's closed: it can't be deleted now");
+    if (row.ask.form !== "own" && row.ask.form !== "ou") {
+      const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research);
+      if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point: it can't be deleted now");
+    }
+  }
   await pool.query("DELETE FROM show_calls WHERE id = $1", [callId]);
   return { ok: true };
 }

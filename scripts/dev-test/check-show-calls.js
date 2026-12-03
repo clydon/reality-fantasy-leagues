@@ -10,7 +10,8 @@
 //   - research corrects it (Toka): the decision changes, saying what it was, and the tally with it;
 //   - step 3: a result scored from a call (Score it's shortcut, the card) carries it and decides it; another segment's can't;
 //   - the couch's own question: refused said-before-it-closes, then riley says Yes and alex No: the most recent counts, a split;
-//   - only the maker ends a call;
+//   - only the maker ends a call; after its Undo, its maker (only) deletes it while it's open on their clock, answers and all, never
+//     once it's closed or ended;
 //   - the push: once alex's first call's Undo has passed, jordan (following, not watching along) has it in his bell; alex never;
 //   - research's correction: tellCallCorrections leaves a bell-only notice for the call's players who've seen the episode, once;
 //   - step 4: research's short ask (its prompt and parse, filed by storeCalls as the run does) answers one call and says another
@@ -65,7 +66,7 @@ const MIN = 60_000;
     const read = (who, at) => as[who].call("GET", `${base}?couch=${couch}${at == null ? "" : `&at=${at}`}`);
     const make = (who, body) => as[who].call("POST", `${base}?couch=${couch}`, body);
     const act = (who, id, body) => as[who].call("POST", `${base}/${id}?couch=${couch}`, body);
-    const undo = (who, id) => as[who].call("DELETE", `${base}/${id}?couch=${couch}`);
+    const undo = (who, id, at) => as[who].call("DELETE", `${base}/${id}?couch=${couch}${at == null ? "" : `&at=${at}`}`);
     const age = (id) => pool.query("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [id]);
 
     // ---------- what's offered ----------
@@ -92,7 +93,26 @@ const MIN = 60_000;
     check(r.status === 200 && !(await pool.query("SELECT 1 FROM show_calls WHERE id = $1", [spare])).rows.length, "Undo within 10 s: gone", JSON.stringify(r.body));
     await age(call);
     r = await undo("alex", call);
-    check(r.status === 409, "after 10 s Undo is refused (end it instead)", JSON.stringify(r));
+    check(r.status === 409, "after 10 s Undo without a clock is refused (delete it from its card)", JSON.stringify(r));
+
+    // ---------- deleting one while it's open ----------
+    const gone = (await make("alex", { offer: "own", question: "zt: does anyone cry", at: 23 * MIN, span: 2, answer: "Yes" })).body.id;
+    await age(gone);
+    await act("riley", gone, { answer: "No", at: 23 * MIN + 30_000 });
+    r = await undo("riley", gone, 23 * MIN + 40_000);
+    check(r.status === 403, "only its maker deletes it", JSON.stringify(r.body));
+    r = await undo("alex", gone, 25 * MIN + 1000);
+    check(r.status === 409, "closed on alex's clock (25:01, it closed at 25:00): it can't be deleted", JSON.stringify(r.body));
+    r = await undo("alex", gone, 23 * MIN + 40_000);
+    const left = (await pool.query("SELECT (SELECT count(*)::int FROM show_calls WHERE id = $1) AS c, (SELECT count(*)::int FROM show_call_answers WHERE call_id = $1) AS a", [gone])).rows[0];
+    check(r.status === 200 && left.c === 0 && left.a === 0, "open on alex's clock: deleted for everyone, riley's answer with it", JSON.stringify({ r: r.body, left }));
+    r = await read("riley", 23 * MIN + 50_000);
+    check(!r.body.calls.some((c) => c.id === gone), "riley no longer sees it", JSON.stringify(r.body.calls.map((c) => c.id)));
+    const ended = (await make("alex", { offer: "own", question: "zt: a second one", at: 23 * MIN, span: 2 })).body.id;
+    await age(ended);
+    await act("alex", ended, { end: true });
+    r = await undo("alex", ended, 23 * MIN + 10_000);
+    check(r.status === 409, "one he's ended can't be deleted", JSON.stringify(r.body));
     r = await make("alex", { offer: "wins:nonsense", at: 22 * MIN });
     check(r.status === 409, "an offer that isn't on tonight is refused", JSON.stringify(r.body));
 
