@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 325.**
+  item takes the next free number: **the next is 328.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -60,6 +60,15 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ---
 
 ## Now: small and ready
+
+**327. Starting to watch your week, catching up: the screens that say what locks.** Since 2026-12-02 (the user: "if I'm watching
+along it essentially means I'm locking in my lineups and so should the bots"), starting Watch along on the week you're catching
+up on locks your moves for it, and a game at your own pace's computer players set theirs then (lock-in/route.ts,
+GhostLogic.catchUpWeek and applyAs, bot-logic.js readyFor; check: scripts/dev-test/check-own-pace-lock-in.js). Reviewed at
+390: the start, the live card against a bot, the toast. Not yet: the moves sheet's line (dock.tsx, reworded to "Starting to
+watch it does."), the strip and game page once locked in while catching up (they read GameView.watching), and the lineup
+editor's refusal words ("You've started watching it, so it's locked"). Revealing without opening Watch along locks nothing
+earlier, as before. [S · tonight]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 

@@ -528,6 +528,7 @@ declare const StateLogic: {
     /** The episode-night strip's Lock in: the seat says it has started watching episode `n`, closing its window for it (lateWindow)
      *  as watching would. `at` ISO. False when there's no such episode or seat, or it's locked in already. */
     lockIn(state: LeagueState, playerId: string, n: number, at: string): boolean;
+    catchUpWeek(state: LeagueState, playerId: string, mark: number | null | undefined): { episode: number; epId: string } | null;
     /** Undoes a lock in for a moment only (within `graceMs` of it, at `now` ms): false once that's passed or nothing's there. */
     unlockIn(state: LeagueState, playerId: string, n: number, now: number, graceMs: number): boolean;
     /** The episode this seat locked in for while it's one behind it (its mark + 1), else null. */

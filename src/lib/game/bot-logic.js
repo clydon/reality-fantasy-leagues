@@ -459,21 +459,40 @@ function catchUpTo(state, n) {
     if (!lj || !lj.catchingUp || !Number.isInteger(lj.seenThrough)) return;
     while (lj.seenThrough < n) {
       const week = lj.seenThrough + 1;
-      const ep = state.episodes.find((e) => e.number === week);
-      if (ep) {
-        G.applyAs(state, p.id, lj.seenThrough, ep.id, (view) => {
-          const vEp = view.episodes.find((e) => e.number === week);
-          if (!vEp || !inPlay(view, week) || closedForPlay(vEp) || PickEmLogic.decided(vEp, view)) return;
-          if (piecesOf(view).hasWeeklyPicks) made += eliminatorPickFor(view, vEp, p.id);
-          if (piecesOf(view).hasActiveRoster && !ActiveRosterLogic.isLineupLocked(view, vEp.id)) {
-            const slots = ActiveRosterLogic.activeSlots(view);
-            if (slots) made += lineupFor(view, vEp, p.id, slots);
-          }
-        });
-      }
+      made += playWeek(state, p, week);
       lj.seenThrough = week;
       G.markCaughtUp(state, p.id, week);
     }
+  });
+  return made;
+}
+
+// One catching-up bot's moves for `week` (its mark + 1), on the copy a late joiner at its mark sees: its pick, its lineup.
+function playWeek(state, p, week) {
+  const ep = state.episodes.find((e) => e.number === week);
+  if (!ep) return 0;
+  let made = 0;
+  StateLogic.GhostLogic.applyAs(state, p.id, p.lateJoin.seenThrough, ep.id, (view) => {
+    const vEp = view.episodes.find((e) => e.number === week);
+    if (!vEp || !inPlay(view, week) || closedForPlay(vEp) || PickEmLogic.decided(vEp, view)) return;
+    if (piecesOf(view).hasWeeklyPicks) made += eliminatorPickFor(view, vEp, p.id);
+    if (piecesOf(view).hasActiveRoster && !ActiveRosterLogic.isLineupLocked(view, vEp.id)) {
+      const slots = ActiveRosterLogic.activeSlots(view);
+      if (slots) made += lineupFor(view, vEp, p.id, slots);
+    }
+  });
+  return made;
+}
+
+// A game at your own pace, when someone starts watching episode `n` (the lock-in route, as Watch along starts): every bot one behind
+// it makes its moves for it now, as that person's just locked, so the live card has their lineups to show (the user, 2026-12-02:
+// "if I'm watching along it essentially means I'm locking in my lineups and so should the bots"). Its mark stays where it is: the
+// reveal moves it (catchUpTo), which then finds nothing to change (the same copy, the same moves). Returns how many it made.
+function readyFor(state, n) {
+  let made = 0;
+  state.players.filter(isBot).forEach((p) => {
+    const lj = p.lateJoin;
+    if (lj && lj.catchingUp && lj.seenThrough === n - 1) made += playWeek(state, p, n);
   });
   return made;
 }
@@ -1055,4 +1074,4 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, catchUpTo, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
