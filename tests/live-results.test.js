@@ -100,6 +100,16 @@ test("research's results judge a draft one: agreeing reaches later viewers as re
   assert.equal(L.verdictOf(eric, right, answered), "agrees");
   assert.equal(L.verdictOf(eric, wrong, answered), "contradicts");
   assert.equal(L.verdictOf(broke, wrong, answered), "open", "a moment research doesn't answer stays the couch's");
+  // Early results without the immunity winner (the user, 2026-12-02): research says nothing about it yet, so it stays the couch's.
+  const early = [{ kind: "event", castawayName: "Jelly Example", eventType: "tribalCouncilAttended" }];
+  assert.equal(L.verdictOf(eric, early, answered), "open", "research in, but nothing on who won immunity: open, counting");
+  assert.deepEqual(L.reaching([eric], later, early, answered).map((s) => [s.id, s.verdict, s.counts]), [["e", "open", true]], "and a later viewer gets it");
+  const out = result("o", { kind: "elimination", entry: "tribalCouncil", moment: "", method: "Voted Out", people: ["Eric Example"], slot: "out", taps: [tap("bo", 25 * MIN, 1)] });
+  assert.equal(L.verdictOf(out, early, answered), "open", "nobody's exit in research yet: open");
+  assert.equal(L.verdictOf(out, early, answered, { noExit: true }), "contradicts", "research says nobody left: wrong");
+  assert.equal(L.verdictOf(out, [...early, { kind: "elimination", castawayName: "Jelly Example", method: "Voted Out" }], answered), "contradicts", "research has someone else leaving: wrong");
+  const votesFor = result("v", { entry: "tribalCouncil", moment: "survivedVotes", people: ["Bo"], votes: 2, slot: "tribalCouncil:votes:Bo", taps: [tap("bo", 24 * MIN, 1)] });
+  assert.equal(L.verdictOf(votesFor, early, new Set(["survivedVotes"])), "open", "no votes in research yet: open");
   assert.deepEqual(L.reaching([eric], later, right, answered).map((s) => [s.id, s.verdict]), [["e", "agrees"]]);
   assert.deepEqual(L.reaching([eric], later, wrong, answered), [], "a later viewer never gets a draft research proved wrong");
   const sawIt = L.reaching([eric], later, wrong, answered, new Set(["e"]))[0];

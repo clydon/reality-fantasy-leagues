@@ -206,28 +206,40 @@ export type Verdict = "agrees" | "contradicts" | "open";
 /** What judging needs beyond research's results: each person's group at the episode, as research has them (a swap tonight included). */
 export interface Judging {
   groupOf?: Map<string, string | null>;
+  /** Research says nobody left this episode (a night with no exit): a result of someone leaving is then wrong. */
+  noExit?: boolean;
 }
 
 /**
  * Judged on what research answers: `answered`, the event types research asks (a moment the league answers, a talk show's, stays
- * the couch's). Research's results not in (`facts` null): open. A group's win agrees when everyone research gave it to is in that
- * group; a count of votes when its person got votes or went home (research's counts aren't results); who then on whom on each
- * moment research asks; a team's member never (it's a question's answer, not a result).
+ * the couch's). Research's results not in (`facts` null): open. Research in but saying nothing about the moment (early results
+ * without it: the user, 2026-12-02, "at the time I'm watching it's only early results in, that might not even have the immunity
+ * winner"): open too, the couch's until research says; only what research says about it can prove it wrong. Someone leaving:
+ * wrong once research has who left, or says nobody did. A group's win agrees when everyone research gave it to is in that group;
+ * a count of votes when its person got votes or went home (research's counts aren't results); who then on whom on each moment
+ * research asks; a team's member never (it's a question's answer, not a result).
  */
 export function verdictOf(r: LiveResult, facts: ResearchFact[] | null, answered: Set<string>, ctx: Judging = {}): Verdict {
   if (!facts || r.member) return "open";
   const got = (name: string, type: string) => facts.some((f) => f.kind === "event" && f.castawayName === name && f.eventType === type);
+  // Research says something about this moment: someone has it.
+  const says = (type: string) => facts.some((f) => f.kind === "event" && f.eventType === type);
   if (r.kind === "elimination") {
+    if (!ctx.noExit && !facts.some((f) => f.kind === "elimination")) return "open";
     return r.people.every((name) => facts.some((f) => f.kind === "elimination" && f.castawayName === name && (f.method ?? null) === (r.method ?? null))) ? "agrees" : "contradicts";
   }
   if (r.on?.length) {
-    const by = answered.has(r.moment);
-    const to = !!r.onMoment && answered.has(r.onMoment);
+    const by = answered.has(r.moment) && says(r.moment);
+    const to = !!r.onMoment && answered.has(r.onMoment) && says(r.onMoment);
     if (!by && !to) return "open";
     return (!by || r.people.every((n) => got(n, r.moment))) && (!to || r.on.every((n) => got(n, r.onMoment!))) ? "agrees" : "contradicts";
   }
   if (!answered.has(r.moment)) return "open";
-  if (r.votes != null) return r.people.every((n) => got(n, r.moment) || facts.some((f) => f.kind === "elimination" && f.castawayName === n)) ? "agrees" : "contradicts";
+  if (r.votes != null) {
+    if (r.people.every((n) => got(n, r.moment) || facts.some((f) => f.kind === "elimination" && f.castawayName === n))) return "agrees";
+    return says(r.moment) ? "contradicts" : "open";
+  }
+  if (!says(r.moment)) return "open";
   if (r.group && ctx.groupOf) {
     const who = facts.filter((f) => f.kind === "event" && f.eventType === r.moment).map((f) => f.castawayName);
     return who.length && who.every((n) => ctx.groupOf!.get(n) === r.group) ? "agrees" : "contradicts";

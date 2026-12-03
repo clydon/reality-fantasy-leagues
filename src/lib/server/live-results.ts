@@ -154,6 +154,19 @@ export async function couchResults(
   return { results: [...byId.values()], names };
 }
 
+/** What judging needs beyond the facts, when the couch's results ask it: research's groups at the episode, and a night with no exit. */
+async function judgingFor(seasonId: string, n: number, results: LiveResult[]): Promise<Judging> {
+  const [groupOf, noExit] = await Promise.all([
+    results.some((r) => r.group) ? groupsAt(seasonId, n) : Promise.resolve(undefined),
+    results.some((r) => r.kind === "elimination")
+      ? pool
+          .query("SELECT 1 FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'noexit' LIMIT 1", [seasonId, n])
+          .then((q) => q.rows.length > 0)
+      : Promise.resolve(false),
+  ]);
+  return { ...(groupOf ? { groupOf } : {}), ...(noExit ? { noExit } : {}) };
+}
+
 /** Research's results for the episode as facts, or null while it has none (a night nobody left counts as in). */
 export async function researchFacts(seasonId: string, n: number): Promise<ResearchFact[] | null> {
   const { rows } = await pool.query<{ kind: string; castaway_name: string; event_type: string | null; method: string | null }>(
@@ -238,8 +251,9 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
       : Promise.resolve({ rows: [] as { result_id: string; revealed_at: Date | null; hidden_at: Date | null }[] }),
     answeredEvents(seasonId),
     sessionPeople(view.session),
-    // A group's win is judged by research's groups at the episode (a swap tonight included).
-    research && results.some((r) => r.group) ? groupsAt(seasonId, n).then((groupOf): Judging => ({ groupOf })) : Promise.resolve({} as Judging),
+    // A group's win is judged by research's groups at the episode (a swap tonight included); someone leaving, by whether research
+    // says nobody did.
+    research ? judgingFor(seasonId, n, results) : Promise.resolve({} as Judging),
   ]);
   const revealed = new Set(marks.rows.filter((m) => m.revealed_at).map((m) => m.result_id));
   const hidden = new Set(marks.rows.filter((m) => m.hidden_at).map((m) => m.result_id));
