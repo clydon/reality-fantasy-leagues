@@ -12,6 +12,7 @@ import { stampVoteRecords } from "./vote-records";
 import { stampSecretRoles } from "./secret-roles";
 import { stampTwists } from "./twists";
 import { stampHostCards } from "./host-cards";
+import { DEFAULT_RUNTIME_MIN } from "./schedule";
 
 // Stamps each episode with when it airs (ep.airsAt), from the league's season schedule in the
 // catalog (show_seasons' premiere/air time/zone, overridden by the wiki's own per-episode dates --
@@ -47,6 +48,7 @@ export async function stampAirTimes(db: Pool | PoolClient, state: LeagueState, l
 async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<void> {
   const clear = () => state.episodes.forEach((ep) => {
     delete ep.airsAt;
+    delete ep.endsAt;
     delete ep.locksAt;
     delete ep.gameStarts;
     delete ep.holdingGames;
@@ -56,7 +58,7 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
   if (!showId || wikiSeason == null || StateLogic.RevealLogic.isCatchingUp(state)) return clear();
   const { rows } = await db.query(
     `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
-            sad.air_dates AS wiki_air_dates
+            sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        -- The wiki's dates with research-confirmed starts over them (0067): a week off moves the locks too.
        LEFT JOIN season_air_dates sad ON sad.season_id = ss.id
@@ -66,10 +68,20 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
   if (!rows.length) return clear();
   const season = { premiereDate: rows[0].premiere_date, airTime: rows[0].air_time, airTz: rows[0].air_tz };
   const wikiAirDates = rows[0].wiki_air_dates || {};
+  // Each episode's end beside its start (StateLogic.hasEnded: a commissioner's results wait for it), from its length as schedule.ts
+  // reads it: research's for this episode, else the season's, else an hour. A season that drops at once has nothing on air.
+  const runtimes = (rows[0].runtimes || {}) as Record<string, number>;
+  const minutes = (n: number) =>
+    rows[0].release === "binge" ? 0 : Number.isInteger(runtimes[n]) ? runtimes[n] : ((rows[0].episode_minutes as number | null) ?? DEFAULT_RUNTIME_MIN);
   for (const ep of state.episodes) {
     const at = Air.episodeAirTime(season, ep.number, wikiAirDates);
-    if (at) ep.airsAt = at.toISOString();
-    else delete ep.airsAt;
+    if (at) {
+      ep.airsAt = at.toISOString();
+      ep.endsAt = new Date(at.getTime() + minutes(ep.number) * 60_000).toISOString();
+    } else {
+      delete ep.airsAt;
+      delete ep.endsAt;
+    }
   }
   await stampSportLocks(db, state, rows[0].season_id as string);
 }

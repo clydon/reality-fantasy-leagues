@@ -110,7 +110,23 @@ function byDue(a, b) {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-// The episode a commissioner should fill in now: the earliest one in play that has aired and has
+// How long after an episode ends our bot has to bring its results before they're the commissioner's: its usual quick run at the
+// end and first full run an hour later (desk-bot-words.ts USUAL), with time to finish. The AI settles by default; a person steps in
+// only where it didn't (the user, 2026-11-20).
+const BOT_TURN_MS = 2 * 3600 * 1000;
+
+// Whether an episode's results are a commissioner's to fill in by `t`: it has ended (never while it's on: 2026-12-02, Survivor's
+// Ep 11 said "Fill in episode 11's results" while it aired), and in a game research answers (a show and season, resultsHref's
+// research page) our bot has had its turn. Nothing says an episode with no air time has aired.
+function resultsDueBy(state, ep, t) {
+  if (!StateLogic.hasEnded(ep, t)) return false;
+  const { showId, wikiSeason } = state.settings || {};
+  if (!showId || wikiSeason == null) return true;
+  const end = ep.endsAt ? Date.parse(ep.endsAt) : Date.parse(ep.airsAt) + 3600 * 1000;
+  return t >= end + BOT_TURN_MS;
+}
+
+// The episode a commissioner should fill in now: the earliest one in play that has ended (resultsDueBy) and has
 // nothing recorded. Results come from the commissioner by default; when someone gets there first (an
 // admin on an admin-run season, one day paid automation) there's simply nothing due. Never in a
 // catching-up league, whose results come with each reveal, and never an episode with no air time,
@@ -128,7 +144,7 @@ function resultsDueEpisode(state, now) {
   return (
     [...state.episodes]
       .sort((a, b) => a.number - b.number)
-      .find((ep) => StateLogic.inPlay(state, ep.number) && !StateLogic.episodeHasResults(ep) && StateLogic.hasAired(ep, t)) || null
+      .find((ep) => StateLogic.inPlay(state, ep.number) && !StateLogic.episodeHasResults(ep) && resultsDueBy(state, ep, t)) || null
   );
 }
 
@@ -277,4 +293,4 @@ function liveItems(state, playerId) {
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, resultsDueEpisode, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, resultsDueEpisode, resultsDueBy, resultsHref, waiversHref, dueAt, byDue };

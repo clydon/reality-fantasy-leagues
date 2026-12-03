@@ -247,6 +247,14 @@ function finaleEpisodeOf(state){
 // schedule (src/lib/server/air-times.ts) and absent when there's no schedule or the league is
 // catching up -- then nothing is "aired" by the clock, only by its results.
 function hasAired(ep, now){ return !!(ep && ep.airsAt) && (now || Date.now()) >= Date.parse(ep.airsAt); }
+// Whether an episode has finished airing: ep.endsAt (stamped beside airsAt from the episode's length, air-times.ts), else an hour
+// after it starts (schedule.ts DEFAULT_RUNTIME_MIN). Nothing that hasn't started has ended. An episode on now has aired (its picks
+// are closed) but hasn't ended, so nothing asks for its results yet (2026-12-02: "Fill in episode 11's results" while it was on).
+function hasEnded(ep, now){
+  if(!hasAired(ep, now)) return false;
+  const end = ep.endsAt ? Date.parse(ep.endsAt) : Date.parse(ep.airsAt) + 60 * 60000;
+  return (now || Date.now()) >= end;
+}
 // Whether an episode's lineups and picks are closed: at its start, unless whoever runs the game overrode that (Backstage ›
 // Settings' lock, 2026-10-27): ep.lineupsLocked locks it early, ep.openPastAir keeps it open past its start (the honour
 // system: a couch that sat down after it began, or Start a game's Include it). Results close it whatever the lock says
@@ -11180,7 +11188,7 @@ return {
   // ---- constants ----
   PALETTE, SEED_CASTAWAYS,
   LEAGUE_TYPES, SHOWS, getLeagueType, piecesOf, gameOf, replenishAvailable, tradeAvailable, finalePredictionsAvailable, finaleOfGame, betsOn, rosterSize, originalDraftPicks,
-  formatOf, startEpisode, startPhase, waitsForPhase, endEpisode, endPhase, lastEpisode, inPlay, spanView, gameOver, hasAired, closedForPlay, isWinnerExit, seasonWinner, seasonEnded,
+  formatOf, startEpisode, startPhase, waitsForPhase, endEpisode, endPhase, lastEpisode, inPlay, spanView, gameOver, hasAired, hasEnded, closedForPlay, isWinnerExit, seasonWinner, seasonEnded,
   readsPhases,
 
   // ---- flat API: exact same names as before this reorganization, so no existing call site

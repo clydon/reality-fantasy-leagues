@@ -238,8 +238,11 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const lockAt = move?.deadline ? Date.parse(move.deadline) : null;
   // The lock in words only when it isn't the airtime (the head says the airtime: R1, each fact once).
   const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "Due" : "Locks"} ${calmWhen(lockAt, now)}` : null;
-  // Who's in only from the move's own game (a waiver claim has none: another game's "lineups set" would be a wrong fact).
-  const count = progress && kind === "move" && progress.leagueId === move?.leagueId ? `Couch: ${progress.done} of ${progress.of} ${progress.label}` : null;
+  // Who's in only from the move's own game, and only under the move it counts: a lineup's "lineups set", a pick's "picked". A waiver
+  // claim has none, and a commissioner's "Fill in the results" isn't the couch's picks (2026-12-02: "Couch: 1 of 3 picked" under it).
+  const counts = move?.kind === "lineup" ? "lineups set" : move?.kind === "pick" ? "picked" : null;
+  const count =
+    progress && kind === "move" && progress.leagueId === move?.leagueId && progress.label === counts ? `Couch: ${progress.done} of ${progress.of} ${progress.label}` : null;
   type Plate = { tag: string; tone: "due" | "good" | "set" | "soon"; title: string; line: string | null; to: string };
   let plate: Plate | null = null;
   if (reveal) {
