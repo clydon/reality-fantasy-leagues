@@ -1,7 +1,9 @@
 # Show calls: the build
 
-**Status (2026-12-02):** steps 1 to 4 built on branch `show-calls` (committed, not pushed; migration 0467 applied to the local
-database only). Next: the screens (step 5, BACKLOG 329). The design is
+**Status (2026-12-02):** steps 1 to 6 **merged and live** (branch `show-calls`, pushed the evening of 2026-12-02 on the user's
+word, a fast-forward of master; migration 0467 rehearsed on a Neon copy of production first, rollback snapshot
+`pre-showcalls-2026-12-02`, 7 days). Step 7 (the episode thread answers the calls) is measured, not wired: the rules
+(`src/lib/game/thread-calls.ts`) and the measuring scripts ship, nothing calls them. The design is
 [design-round/night-game-journey.md](design-round/night-game-journey.md) (settled; story https://claude.ai/artifact/PFW9D5HKEGtmtt81DJ5hZG),
 BACKLOG 328 (engine) and 329 (screens). Never pushed on a Wednesday.
 
