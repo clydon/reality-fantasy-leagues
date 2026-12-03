@@ -60,13 +60,17 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
 
 /** One of the cast: their photo, else their initial; a group's colour along the bottom where it has one. */
 export function CastFace({ name, sc, size = 40, mark }: { name: string; sc: ScoreIt; size?: number; mark?: React.ReactNode }) {
+  // Someone who's left still shows on a lineup or a team (keep voted-out visible): their face from who's gone (score-it.ts `gone`),
+  // with their old group's colour (2026-12-02: Carter, out, showed as a "C" on a lineup).
   const c = sc.cast.find((x) => x.name === name);
-  const color = c?.group ? sc.groups.find((g) => g.name === c.group)?.color : null;
+  const gone = c ? null : (sc.gone ?? []).find((x) => x.name === name);
+  const color = c?.group ? sc.groups.find((g) => g.name === c.group)?.color : (gone?.color ?? null);
+  const photo = c?.photo ?? gone?.photo ?? null;
   return (
     <span className="relative inline-grid flex-none place-items-center overflow-hidden rounded-[4px] bg-secondary" style={{ width: size, height: size }}>
-      {c?.photo ? (
+      {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
-        <img src={c.photo} alt="" className="size-full object-cover" />
+        <img src={photo} alt="" className="size-full object-cover" />
       ) : (
         <b className="type-caption text-[15px]">{name[0]}</b>
       )}

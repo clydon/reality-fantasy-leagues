@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Info } from "lucide-react";
-import type { LiveGames, ScoreIt } from "../data";
+import { ChevronDown, ChevronUp, Info, Users } from "lucide-react";
+import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
+import { CastCard } from "./live-cast-card";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -64,7 +65,7 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc }: { game: Game; sc: ScoreIt | null }) {
+function Card({ game, sc, onFace }: { game: Game; sc: ScoreIt | null; onFace?: (name: string) => void }) {
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
   const max = Math.max(1, ...rows.map((r) => r.total));
@@ -125,7 +126,7 @@ function Card({ game, sc }: { game: Game; sc: ScoreIt | null }) {
         </div>
       )}
       {picks && sc ? (
-        <Picks picks={picks} rows={rows} sc={sc} />
+        <Picks picks={picks} rows={rows} sc={sc} onFace={onFace} />
       ) : folded ? null : (
       <ol className="relative mt-3" style={{ height: shown.length * ROW }} aria-label={`${game.name} standings`}>
         {shown.map((r, i) => (
@@ -165,7 +166,7 @@ function Card({ game, sc }: { game: Game; sc: ScoreIt | null }) {
       </ol>
       )}
       {near && !folded && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare {pic?.kind === "team" ? "teams" : "lineups"}</p>}
-      {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} />}
+      {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
   );
 }
@@ -173,7 +174,7 @@ function Card({ game, sc }: { game: Game; sc: ScoreIt | null }) {
 const pts = (n: number, whole: boolean) => (whole ? String(Math.round(n)) : fmt(n));
 
 /** Yours against theirs (Round 2i: "Yours 1.5 vs 3.0 Jordan's"): tonight's starters, or the team still in, side by side. */
-function Compare({ pic, me, vs, sc }: { pic: Picture; me: Row; vs: Row; sc: ScoreIt }) {
+function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void }) {
   if (pic.kind === "picks") return null;
   const whole = pic.kind === "team";
   const mine = pic.players.find((p) => p.playerId === me.playerId);
@@ -184,14 +185,15 @@ function Compare({ pic, me, vs, sc }: { pic: Picture; me: Row; vs: Row; sc: Scor
   const n = Math.max(mine.faces.length, theirs.faces.length);
   const cell = (f: (typeof mine.faces)[number] | undefined, right: boolean) =>
     f ? (
-      <div className={`flex min-w-0 items-center gap-2 rounded-[8px] bg-secondary p-2 ${right ? "flex-row-reverse text-right" : ""}`}>
+      // A face opens them on the cast card (live-cast-card.tsx: the row slides over, then their sheet).
+      <button type="button" data-compare-face={f.name} onClick={onFace ? () => onFace(f.name) : undefined} className={`nd-press flex min-w-0 items-center gap-2 rounded-[8px] bg-secondary p-2 ${right ? "flex-row-reverse text-right" : "text-left"}`}>
         <CastFace name={f.name} sc={sc} size={34} />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[15px]">{firstOf(sc, f.name)}</b>
           <small className="block truncate text-[12.5px] text-muted-foreground">{(f.event && segmentOfEvent(sc, f.event)) || f.sub}</small>
         </span>
         <span className="type-num flex-none self-start text-[17px]">{pts(f.points, whole)}</span>
-      </div>
+      </button>
     ) : (
       <div />
     );
@@ -233,7 +235,7 @@ function Compare({ pic, me, vs, sc }: { pic: Picture; me: Row; vs: Row; sc: Scor
 }
 
 /** A Survival Pool's card (Round 2h, the user: by tonight's picks): each pick's face and name, whose it is, and their streak. */
-function Picks({ picks, rows, sc }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; rows: Row[]; sc: ScoreIt }) {
+function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "picks" }>["picks"]; rows: Row[]; sc: ScoreIt; onFace?: (name: string) => void }) {
   return (
     <div className="mt-3">
       <b className="text-[14px] text-muted-foreground">Tonight&apos;s picks</b>
@@ -242,7 +244,8 @@ function Picks({ picks, rows, sc }: { picks: Extract<Picture, { kind: "picks" }>
           const r = rows.find((x) => x.playerId === p.playerId);
           if (!r) return null;
           return (
-            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+            <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined}>
+              <button type="button" disabled={!p.castaway || !onFace} onClick={p.castaway && onFace ? () => onFace(p.castaway!) : undefined} className={`nd-press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 rounded-[8px] p-2 text-left ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
               {p.castaway ? <CastFace name={p.castaway} sc={sc} size={48} /> : <span className="grid size-12 place-items-center rounded-[4px] bg-background/30 text-[13px] font-bold">?</span>}
               <span className="min-w-0">
                 <b className={`type-caption block truncate text-[20px] ${p.out ? "line-through" : ""}`}>{p.castaway ? firstOf(sc, p.castaway) : "No pick"}</b>
@@ -254,6 +257,7 @@ function Picks({ picks, rows, sc }: { picks: Extract<Picture, { kind: "picks" }>
                 </span>
                 <b className="text-[16px] tabular-nums">{p.out ? 0 : p.streak}</b>
               </span>
+              </button>
             </li>
           );
         })}
@@ -263,11 +267,53 @@ function Picks({ picks, rows, sc }: { picks: Extract<Picture, { kind: "picks" }>
   );
 }
 
-/** Your games on this show as cards you swipe, the first in full and the next peeking; the dots say where you are. */
-export function GameCards({ games, sc }: { games: LiveGames["games"]; sc: ScoreIt | null }) {
-  const [at, setAt] = useState(0);
+/** Your games on this show as cards you swipe, the first in full and the next peeking; the dots say where you are. `cast`: the cast
+ *  card (live-cast-card.tsx), first in the row with the row opening on your first game beside it (the user, 2026-12-02: "the games
+ *  first shown, so the second card"); its dot is a people mark, and every dot goes to its card. A face on a game card opens them
+ *  there: the row slides to the cast card, then it brings the face forward, presses it and opens the sheet (the user: "navigate to
+ *  the cast card with the cast member's sheet opened, animate this"). */
+export function GameCards({ games, sc, cast = null }: { games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void } | null }) {
+  const lead = cast && sc ? 1 : 0;
+  const [focus, setFocus] = useState<{ name: string; n: number } | null>(null);
+  const focusN = useRef(0);
+  const [at, setAt] = useState(lead && games.length ? 1 : 0);
   const track = useRef<HTMLDivElement>(null);
-  if (!games.length) return null;
+  const opened = useRef(false);
+  const count = lead + games.length;
+  const cardAt = (i: number) => track.current?.children[i] as HTMLElement | undefined;
+  const go = (i: number, smooth = true) => {
+    const el = track.current;
+    const card = cardAt(i);
+    if (el && card) el.scrollTo({ left: card.offsetLeft - el.offsetLeft - 16, behavior: smooth ? "smooth" : "instant" });
+  };
+  // Open on the first game, once, before it paints: the cast waits one swipe to the left.
+  useLayoutEffect(() => {
+    if (opened.current || !lead || !games.length || !track.current) return;
+    opened.current = true;
+    go(1, false);
+  });
+  const onFace = (name: string) => {
+    if (!cast) return;
+    if (!lead) return cast.onOpen(name);
+    const el = track.current;
+    const bring = () => setFocus({ name, n: ++focusN.current });
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches || el.scrollLeft < 4) {
+      if (el) go(0, false);
+      return bring();
+    }
+    // After the slide: scrollend where the browser has it, else about when a smooth scroll of one card lands.
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      el.removeEventListener("scrollend", once);
+      bring();
+    };
+    el.addEventListener("scrollend", once);
+    setTimeout(once, 650);
+    go(0);
+  };
+  if (!count) return null;
   return (
     <div data-game-cards className="mt-3">
       <div
@@ -277,17 +323,36 @@ export function GameCards({ games, sc }: { games: LiveGames["games"]; sc: ScoreI
           const w = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth + 10 : el.offsetWidth;
           setAt(Math.round(el.scrollLeft / w));
         }}
-        className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-4 [scrollbar-width:none]"
+        className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto scroll-px-4 px-4 [scrollbar-width:none]"
       >
+        {lead ? <CastCard sc={sc!} results={cast!.results} onOpen={cast!.onOpen} focus={focus} /> : null}
         {games.map((g) => (
-          <Card key={g.leagueId} game={g} sc={sc} />
+          <Card key={g.leagueId} game={g} sc={sc} onFace={cast ? onFace : undefined} />
         ))}
       </div>
-      {games.length > 1 && (
-        <div className="mt-2.5 flex justify-center gap-1.5" aria-hidden>
-          {games.map((g, i) => (
-            <i key={g.leagueId} className={`h-1.5 rounded-full transition-[width] ${i === at ? "w-4 bg-foreground" : "w-1.5 bg-muted-foreground/50"}`} />
-          ))}
+      {count > 1 && (
+        <div data-card-dots className="mt-1 flex justify-center">
+          {Array.from({ length: count }, (_, i) => {
+            const isCast = lead && i === 0;
+            const on = i === at;
+            return (
+              <button
+                key={i}
+                type="button"
+                data-card-dot={isCast ? "cast" : i - lead}
+                aria-label={isCast ? `${sc ? sc.words.people : "Cast"}: faces and names` : (games[i - lead]?.name ?? "")}
+                aria-current={on ? "true" : undefined}
+                onClick={() => go(i)}
+                className="grid h-7 min-w-5 place-items-center px-[3px]"
+              >
+                {isCast ? (
+                  <Users className={`size-3.5 ${on ? "text-foreground" : "text-muted-foreground"}`} strokeWidth={2.5} aria-hidden />
+                ) : (
+                  <i className={`block h-1.5 rounded-full transition-[width] ${on ? "w-4 bg-foreground" : "w-1.5 bg-muted-foreground/50"}`} />
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

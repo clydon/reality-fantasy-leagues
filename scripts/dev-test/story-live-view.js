@@ -10,7 +10,12 @@
 // Tonight first: alex's Start card on air (riley watching live, jordan 12:40 in, each a session through the real route), sam's
 // three behind; with --tonight, then alex's one behind (the airing put 2 hours back) and early (10 minutes ahead), and stops.
 //
-//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight] [--full]
+//   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight] [--full] [--cast] [--plain]
+//
+// --cast: the cast card (live-cast-card.tsx) instead of the rest: the row opening on game 1; a face on game 1 tapped (the row
+// sliding to the cast card, the face pressed, its sheet: stills along the way, with motion on); the cast's height with Who's out
+// off and on (it must hold); tonight's marks once revealed; the faces scrolled inside the card; a face's sheet and back. --plain: the season's cast without groups or photos while it runs (any
+// show's case), put back after.
 //
 // Needs the local database and the dev server (BASE, http://localhost:3000 by default) running this checkout.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -40,6 +45,8 @@ const FULL = args.includes("--full");
   const sid = fx.seasonId;
   const couch = fx.couchId;
   const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  const PLAIN = args.includes("--plain");
+  const { rows: castWas } = await pool.query("SELECT id, tribe_name, photo_url FROM season_cast WHERE season_id = $1", [sid]);
   const closers = [];
   const sessions = [];
   const as = {};
@@ -70,6 +77,7 @@ const FULL = args.includes("--full");
     // Riley says something at 27:00 (the line above the thumb, Round 2n).
     await as.riley.call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at: 27 * MIN, kind: "text", text: "zt: Savu all the way" });
 
+    if (PLAIN) await pool.query("UPDATE season_cast SET tribe_name = NULL, photo_url = NULL WHERE season_id = $1", [sid]);
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
     closers.push(b.close);
     const pg = b.page;
@@ -163,6 +171,59 @@ const FULL = args.includes("--full");
     await pg.waitForTimeout(2500);
     await shot("live");
     if (phase === "before") return;
+    if (args.includes("--cast")) {
+      const card = pg.locator("[data-cast-card]");
+      const opened = await pg.locator("[data-card-dot][aria-current=true]").getAttribute("data-card-dot");
+      console.log(`[cast] the row opens on dot ${opened} (0 = the first game)`);
+      const whole = async (name) => {
+        await pg.waitForTimeout(500);
+        await card.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+      };
+      // A face on game 1: the slide, the press, the sheet (motion on for these, as a phone has it).
+      const face = pg.locator("[data-game-card] [data-compare-face]").first();
+      if (await face.count()) {
+        await pg.emulateMedia({ reducedMotion: "no-preference" });
+        const still = async (name) => pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+        await face.click();
+        await pg.waitForTimeout(180);
+        await still("face-sliding");
+        await pg.locator("[data-cast-face][data-pressed]").waitFor({ timeout: 3000 });
+        await still("face-pressed");
+        await pg.waitForTimeout(1200);
+        await still("face-sheet");
+        await pg.emulateMedia({ reducedMotion: "reduce" });
+        await closeSheet();
+        await shot("face-back");
+      } else await pg.locator('[data-card-dot="cast"]').click();
+      await pg.waitForTimeout(800);
+      await whole("cast-whole");
+      const h = async () => Math.round((await card.boundingBox()).height);
+      const off = await h();
+      if (await pg.locator("[data-cast-out-toggle]").count()) {
+        await pg.locator("[data-cast-out-toggle]").click();
+        await pg.waitForTimeout(400);
+        const on = await h();
+        console.log(`[cast] the card is ${off}px with Who's out off, ${on}px on${on === off ? " (held)" : " (MOVED)"}`);
+        await pg.locator("[data-cast-out-toggle]").click();
+      }
+      await pg.locator("[data-reveal-all]").click();
+      await pg.waitForTimeout(1500);
+      await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shot("cast-tonight");
+      if (await pg.locator("[data-cast-out-toggle]").count()) {
+        await pg.locator("[data-cast-out-toggle]").click();
+        await whole("cast-out");
+        await card.locator("[data-cast-scroll]").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+        await whole("cast-out-scrolled");
+        await card.locator("[data-cast-scroll]").evaluate((el) => el.scrollTo({ top: 0 }));
+      }
+      await card.locator("[data-cast-face]:not([data-out])").nth(1).click();
+      await pg.waitForTimeout(1500);
+      await shot("cast-sheet");
+      await closeSheet();
+      await shot("cast-back");
+      return;
+    }
     // The game cards: tap someone to compare, fold, then swipe to each other game.
     const cards = pg.locator("[data-game-card]");
     const compare = cards.first().locator('[data-row]:not([data-you]):not([data-vs])').first();
@@ -266,6 +327,9 @@ const FULL = args.includes("--full");
     if (!args.includes("--keep")) {
       await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
       if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+    }
+    if (PLAIN) {
+      for (const c of castWas) await pool.query("UPDATE season_cast SET tribe_name = $2, photo_url = $3 WHERE id = $1", [c.id, c.tribe_name, c.photo_url]);
     }
     await pool.end();
   }

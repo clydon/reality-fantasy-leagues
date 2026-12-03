@@ -75,6 +75,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { openBingo } from "./bingo";
 import { GameCards } from "./live-cards";
+import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
@@ -335,6 +336,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [scTried, setScTried] = useState(0);
   const [results, setResults] = useState<LiveSeen[]>([]);
   const [games, setGames] = useState<LiveGames | null>(null);
+  // The cast card's faces open the app's cast sheet (game-sheets.tsx, the Cast tab's drill) over the live view.
+  const drill = useGameDrill(show);
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
@@ -1170,7 +1173,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         )}
         {/* The calls: above the game cards while one's open or waiting on what happened (it's the moment's), below them after. */}
         {(() => {
-          if (!calls || !calls.calls.length || preAir) return games && !preAir ? <GameCards games={games.games} sc={sc} /> : null;
+          // The cast card leads the row (live-cast-card.tsx): a watcher with no games has it alone.
+          const cast = { results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }) };
+          const row = !preAir && (games || sc) ? <GameCards games={games?.games ?? []} sc={sc} cast={cast} /> : null;
+          if (!calls || !calls.calls.length || preAir) return row;
           const active = calls.calls.some((v) => v.openness === "open" || (v.openness === "closed" && !v.decision));
           const block = (
             <div data-show-calls className="mx-4 mt-3 flex flex-col gap-2">
@@ -1180,8 +1186,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               ))}
             </div>
           );
-          const cards = games && !preAir ? <GameCards games={games.games} sc={sc} /> : null;
-          return active ? <>{block}{cards}</> : <>{cards}{block}</>;
+          return active ? <>{block}{row}</> : <>{row}{block}</>;
         })()}
         {sc && shown.length ? (
           <ResultFeed
@@ -1388,6 +1393,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         />
       )}
 
+      {drill.sheets}
       <RoomSheet
         open={sheet === "room"}
         onOpenChange={(o) => !o && setSheet(null)}
