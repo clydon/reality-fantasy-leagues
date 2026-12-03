@@ -99,6 +99,8 @@ test("research's results judge a draft one: agreeing reaches later viewers as re
   assert.equal(L.verdictOf(eric, null, answered), "open", "research not in yet");
   assert.equal(L.verdictOf(eric, right, answered), "agrees");
   assert.equal(L.verdictOf(eric, wrong, answered), "contradicts");
+  assert.equal(L.verdictOf(eric, wrong, answered, { early: true }), "open", "early results can't overrule a draft (2026-12-02)");
+  assert.equal(L.verdictOf(eric, right, answered, { early: true }), "agrees", "but they can agree");
   assert.equal(L.verdictOf(broke, wrong, answered), "open", "a moment research doesn't answer stays the couch's");
   // Early results without the immunity winner (the user, 2026-12-02): research says nothing about it yet, so it stays the couch's.
   const early = [{ kind: "event", castawayName: "Jelly Example", eventType: "tribalCouncilAttended" }];

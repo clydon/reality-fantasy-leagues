@@ -182,11 +182,15 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     const state = StateLogic.migrateLeagueState(structuredClone(states.get(l.id)));
     // As you've seen it: through the episode before this one (tonight's research, if it's in, stays out of your copy).
     const view = StateLogic.GhostLogic.viewFor(state, l.player_id, n - 1);
-    const table = (with_: typeof counted): TableRow[] => tableOf(draftState(view, n, with_, cast, postMerge), l.player_id, () => null);
-    const draft = draftState(view, n, counted, cast, postMerge);
-    const picture = pictureOf(draft, n, tableOf(draft, l.player_id, () => null));
-    // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season.
-    const rows = picture?.kind === "lineup" ? tonightOf(tableOf(draft, l.player_id, () => null), picture) : tableOf(draft, l.player_id, () => null);
+    // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
+    // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
+    const ranked = (draft: LeagueState): { rows: TableRow[]; picture: LiveGamePicture | null } => {
+      const t = tableOf(draft, l.player_id, () => null);
+      const picture = pictureOf(draft, n, t);
+      return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, picture };
+    };
+    const table = (with_: typeof counted): TableRow[] => ranked(draftState(view, n, with_, cast, postMerge)).rows;
+    const { rows, picture } = ranked(draftState(view, n, counted, cast, postMerge));
     // Your first game: what each result is worth to you (the line's +1.5), as the draft with it less the draft without it.
     if (i === 0) {
       const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;

@@ -208,6 +208,8 @@ export interface Judging {
   groupOf?: Map<string, string | null>;
   /** Research says nobody left this episode (a night with no exit): a result of someone leaving is then wrong. */
   noExit?: boolean;
+  /** Research's results are early (before the final run, noon the day after: final-results.js): they can agree, never overrule. */
+  early?: boolean;
 }
 
 /**
@@ -220,6 +222,13 @@ export interface Judging {
  * research asks; a team's member never (it's a question's answer, not a result).
  */
 export function verdictOf(r: LiveResult, facts: ResearchFact[] | null, answered: Set<string>, ctx: Judging = {}): Verdict {
+  const v = judged(r, facts, answered, ctx);
+  // Early results miss things (the user, 2026-12-02: "I can assure you Devin was chosen in the reward"): until the final run they
+  // can only agree; what they'd contradict stays the couch's draft.
+  return v === "contradicts" && ctx.early ? "open" : v;
+}
+
+function judged(r: LiveResult, facts: ResearchFact[] | null, answered: Set<string>, ctx: Judging): Verdict {
   if (!facts || r.member) return "open";
   const got = (name: string, type: string) => facts.some((f) => f.kind === "event" && f.castawayName === name && f.eventType === type);
   // Research says something about this moment: someone has it.

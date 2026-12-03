@@ -14,6 +14,7 @@ import {
 } from "@/lib/game/live-results";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
+import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
 
@@ -154,17 +155,23 @@ export async function couchResults(
   return { results: [...byId.values()], names };
 }
 
-/** What judging needs beyond the facts, when the couch's results ask it: research's groups at the episode, and a night with no exit. */
+/**
+ * What judging needs beyond the facts, when the couch's results ask it: research's groups at the episode, a night with no exit, and
+ * whether research's results are still early (before the final run at noon the day after it aired: they can't overrule the couch).
+ */
 async function judgingFor(seasonId: string, n: number, results: LiveResult[]): Promise<Judging> {
-  const [groupOf, noExit] = await Promise.all([
+  const [groupOf, noExit, finalAt] = await Promise.all([
     results.some((r) => r.group) ? groupsAt(seasonId, n) : Promise.resolve(undefined),
     results.some((r) => r.kind === "elimination")
       ? pool
           .query("SELECT 1 FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'noexit' LIMIT 1", [seasonId, n])
           .then((q) => q.rows.length > 0)
       : Promise.resolve(false),
+    seasonSchedules([seasonId]).then((m) => finalAtOf(m.get(seasonId))(n)),
   ]);
-  return { ...(groupOf ? { groupOf } : {}), ...(noExit ? { noExit } : {}) };
+  // No airing to go on: research's results are taken as final (as before).
+  const early = !!finalAt && Date.now() < Date.parse(finalAt);
+  return { ...(groupOf ? { groupOf } : {}), ...(noExit ? { noExit } : {}), ...(early ? { early } : {}) };
 }
 
 /** Research's results for the episode as facts, or null while it has none (a night nobody left counts as in). */

@@ -18,7 +18,9 @@
 //     that isn't in the game is refused; the votes read for C, vote by vote (jordan's count of two and riley's are one result),
 //     no votes isn't one, and C going home;
 //   - research's results in for Episode 6 (made-up accepted results: jordan's pick won Immunity and fire-making, Toka's four won
-//     tribe Immunity, C was voted out, A was safe with no votes): riley's drafts reach her marked contradicted and not counting;
+//     tribe Immunity, C was voted out, A was safe with no votes): early (before the final run, noon the day after) research
+//     can't overrule a draft, riley's stay hers and count; past it (Episode 6 moved three days back), riley's drafts reach her
+//     marked contradicted and not counting;
 //     her fire-making, sent to jordan covered and never opened, never reaches him again; jordan's own Immunity, alex's Toka, the
 //     votes and C going home agree; A's safe with no votes, which nobody scored, reaches jordan as research's at Tribal
 //     Council's end and 30 s on (7:30, 8:00), covered, and opens with a tap; scoring Episode 6 still works (the user, 2026-12-02:
@@ -212,6 +214,16 @@ const MIN = 60_000;
       );
       decisionIds.push(ins[0].id);
     }
+    // Early (Episode 6 aired minutes ago; the final run is noon tomorrow): research's results can agree, never overrule (the user,
+    // 2026-12-02: "allow these regardless of research disagrees unless it's past the final research run").
+    seen = await read("riley", 8 * MIN);
+    const earlyFirst = seen.find((s) => s.id === first);
+    const earlyFire = seen.find((s) => s.id === fire);
+    // Her Immunity is in a split with jordan's (his, confirmed later, counts): only its verdict is research's to say.
+    check(earlyFirst?.verdict === "open" && earlyFire?.verdict === "open" && earlyFire.counts, "early results: riley's drafts research would contradict stay hers (open), her fire-making counting", JSON.stringify(seen.filter((s) => [first, fire].includes(s.id))));
+    check((await read("jordan", 8 * MIN)).find((s) => s.id === other)?.verdict === "agrees", "early results still agree: jordan's Immunity");
+    // Past the final run: Episode 6 three days ago.
+    await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 3 WHERE id = $1", [sid]);
     seen = await read("riley", 8 * MIN);
     const theirs = seen.find((s) => s.id === first);
     check(!!theirs && theirs.verdict === "contradicts" && !theirs.counts && seen.find((s) => s.id === fire)?.verdict === "contradicts", "research says jordan's pick won: riley's drafts reach her marked contradicted, not counting", JSON.stringify(seen));
@@ -232,6 +244,17 @@ const MIN = 60_000;
     const rv2 = await readV("jordan", 8 * MIN, rv1.rv);
     const opened = rv2.results?.find((s) => s.id === safe?.id);
     check(r.status === 200 && rv2.rv !== rv1.rv && opened?.result?.moment === "zeroVotesSafe" && opened.result.people[0] === A, "opened with a tap: A, safe with no votes (and the version moved)", JSON.stringify(opened));
+    // What each result is worth to you, on a lineup game first (2026-12-02: it subtracted the season's total from tonight's, -88):
+    // the lineup league made earliest for one read, put back after.
+    {
+      const lineupId = fx.leagues.lineup;
+      const { rows: made } = await pool.query("SELECT id, created_at FROM leagues WHERE id = ANY($1::uuid[])", [Object.values(fx.leagues).filter(Boolean)]);
+      await pool.query("UPDATE leagues SET created_at = (SELECT min(created_at) FROM leagues WHERE id = ANY($2::uuid[])) - interval '1 day' WHERE id = $1", [lineupId, made.map((m) => m.id)]);
+      const w = await as.alex.call("GET", `/api/seasons/${sid}/watch/6?couch=${couch}&at=${9 * MIN}&rv=`);
+      for (const m of made) await pool.query("UPDATE leagues SET created_at = $2 WHERE id = $1", [m.id, m.created_at]);
+      const worth = Object.values(w.body?.games?.yours ?? {});
+      check(w.body?.games?.games?.[0]?.leagueId === lineupId && worth.every((v) => Math.abs(v) < 20), "a lineup game first: each result's worth to alex is the night's (small), not tonight less the season", JSON.stringify({ first: w.body?.games?.games?.[0]?.name, worth }));
+    }
     // Scoring once research's are in gives the moment research hasn't: riley's B fire-making at 7:05 agrees, so jordan gets it at
     // 7:35 as research's (not covered research's fire-making item at Tribal's end any more).
     const itemsBefore = (await readV("jordan", 9 * MIN, "")).results.filter((s) => s.research).length;
