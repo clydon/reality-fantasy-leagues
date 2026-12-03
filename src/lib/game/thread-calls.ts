@@ -55,13 +55,27 @@ export interface Verdict {
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, BODY_MAX);
 
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * Does a comment name one of the call's answers (a whole name, or any part of one of three letters or more: "Dina", "dina's",
+ * "WHITE")? A call's answer is someone, so a comment naming nobody can't count for it: those never go to the model (on a 4-core
+ * server, most of a read's time). A nickname or a misspelling is missed: the price of the speed.
+ */
+export function namesSomeone(body: string, options: string[]): boolean {
+  const words = [...new Set(options.flatMap((o) => [o, ...o.split(/\s+/)]).filter((w) => w.length >= 3))];
+  if (!words.length) return true;
+  return new RegExp(`(^|[^\\p{L}])(${words.map(esc).join("|")})(?![\\p{L}])`, "iu").test(body);
+}
+
 /**
  * The model's page: what the comments are, the call's question and its answers, the three labels with examples, then the comments
  * numbered from 1. Its answer starts on the line after "Labels:", one line a comment (labelGrammar holds it to that).
  */
-export function labelPrompt(q: { question: string; options: string[]; show?: string | null; event?: string | null; wins?: string[] }, comments: ThreadComment[]): string {
+export function labelPrompt(q: { question: string; options: string[]; show?: string | null; event?: string | null; wins?: string[] }, comments: ThreadComment[], only = false): string {
   const event = q.event || "it";
   const wins = (q.wins ?? []).map(wonOf);
+  if (only) return reactionsPrompt(q, comments, event);
   return [
     `Viewers are commenting live while they watch${q.show ? ` ${q.show}` : " a TV episode"}. A friend asked: "${q.question}" That's about ${event} in tonight's episode.`,
     `The people: ${q.options.join(", ")}.`,
@@ -80,6 +94,99 @@ export function labelPrompt(q: { question: string; options: string[]; show?: str
     "",
     "Labels:",
   ].join("\n");
+}
+
+/**
+ * The faster page (onlyReactions): the model lists only the comments reacting to someone having just won or left, then "done". Its
+ * answer is a handful of lines, not one a comment: on a CPU, writing is most of a read's time. What it leaves out is "other".
+ */
+function reactionsPrompt(q: { question: string; options: string[]; show?: string | null }, comments: ThreadComment[], event: string): string {
+  return [
+    `Viewers are commenting live while they watch${q.show ? ` ${q.show}` : " a TV episode"}. A friend asked: "${q.question}" That's about ${event} in tonight's episode.`,
+    `The people: ${q.options.join(", ")}.`,
+    "",
+    "List only the comments that say it just happened on screen, one line each: the comment's number, then",
+    `- "won" if it says someone just won something ("MIKE WON IT", "yes Dina takes immunity!", "Savu wins reward"), or`,
+    `- "out" if it says someone just left: voted out, eliminated, murdered, banished, quit ("bye Kim", "noooo Carter", "they blindsided Brady"),`,
+    "then the person, exactly as written above (a first name means that person).",
+    "Leave out guesses, hopes and fears before it happens (\"Mike will win this\", \"please don't vote Mike out\"), who will win the whole season, edits, strategy, and everything else.",
+    'When you have listed them all, write "done". If there are none, write only "done".',
+    "",
+    "Comments:",
+    ...comments.map((c, i) => `${i + 1}. ${oneLine(c.body)}`),
+    "",
+    "Reactions:",
+  ].join("\n");
+}
+
+/** The faster page's grammar: any number of "n: won|out person" lines, n one of the comments', then "done". */
+export function reactionsGrammar(options: string[], count: number): string {
+  return [
+    `root ::= line* "done"`,
+    `line ::= num ": " kind " " ans "\\n"`,
+    `num ::= ${Array.from({ length: count }, (_, i) => lit(String(i + 1))).join(" | ")}`,
+    `kind ::= "won" | "out"`,
+    `ans ::= ${options.map(lit).join(" | ")}`,
+  ].join("\n");
+}
+
+/**
+ * The short names the short-code page writes: a first name, or the whole name where two people share one (a group's name is
+ * itself). The model writes a name it read, never a number it has to map: numbered people ("W3") shifted to someone else when the
+ * batch changed by two comments (Survivor 51 E10: Mike 19 to 0 became Carter 21 to 0).
+ */
+export function shortNames(options: string[]): string[] {
+  const first = options.map((o) => o.trim().split(/\s+/)[0]);
+  return options.map((o, i) => (first.filter((f) => f.toLowerCase() === first[i].toLowerCase()).length > 1 ? o : first[i]));
+}
+
+/**
+ * The short-code page: still a line for every comment (judging each one is what finds a thin thread's few reactions), but each line
+ * is a short code, not words: "12 W Mike" (Mike just won), "12 O Dina" (Dina just left), "12 G" (a guess), "12 -" (anything else).
+ * About half the writing of the words page: on a CPU, writing is most of a read's time.
+ */
+export function codesPrompt(q: { question: string; options: string[]; show?: string | null; event?: string | null }, comments: ThreadComment[]): string {
+  return [
+    `Viewers are commenting live while they watch${q.show ? ` ${q.show}` : " a TV episode"}. A friend asked: "${q.question}" That's about ${q.event || "it"} in tonight's episode.`,
+    `The people: ${shortNames(q.options).join(", ")}.`,
+    "",
+    "Give every comment one line: its number, a space, then a code for what it says just happened on screen:",
+    `- W and the person if it says that person just won something ("MIKE WON IT", "yes Dina takes immunity!", "Savu wins reward"): W Mike, W Dina, ...`,
+    `- O and the person if it says that person just left: voted out, eliminated, murdered, banished, quit ("bye Kim", "noooo Carter", "they blindsided Brady"): O Kim, O Carter, ...`,
+    `- G if it guesses, hopes, pleads or fears before it happens ("Mike will win this", "Kim is going home tonight", "please don't vote Mike out");`,
+    `- a dash (-) for everything else: who will win the whole season, edits, strategy, or not saying who.`,
+    "",
+    "Comments:",
+    ...comments.map((c, i) => `${i + 1}. ${oneLine(c.body)}`),
+    "",
+    "Codes:",
+  ].join("\n");
+}
+
+/** The short-code page's grammar: exactly `count` lines, "n code", the person one of the call's short names. */
+export function codesGrammar(options: string[], count: number): string {
+  const lines = Array.from({ length: count }, (_, i) => `l${i + 1}`);
+  return [
+    `root ::= ${lines.join(" ")}`,
+    ...lines.map((l, i) => `${l} ::= ${lit(`${i + 1} `)} code "\n"`),
+    `code ::= "-" | "G" | ("W " | "O ") who`,
+    `who ::= ${shortNames(options).map(lit).join(" | ")}`,
+  ].join("\n");
+}
+
+/** The short codes read back as labels: a line it skipped, garbled or naming no one of the call's is "other" or names no one. */
+export function parseCodes(text: string, comments: ThreadComment[], options: string[]): Label[] {
+  const short = shortNames(options).map((x) => x.toLowerCase());
+  const byNum = new Map<number, { kind: Kind; answer: string | null }>();
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const m = /^\s*(\d+)\s*[:.)]?\s*(-|G|([WO])\s+(.+?))\s*$/i.exec(line);
+    if (!m) continue;
+    const code = m[2].toUpperCase();
+    if (code === "-") byNum.set(Number(m[1]), { kind: "other", answer: null });
+    else if (code === "G") byNum.set(Number(m[1]), { kind: "prediction", answer: null });
+    else byNum.set(Number(m[1]), { kind: m[3].toUpperCase() === "W" ? "won" : "out", answer: options[short.indexOf(m[4].toLowerCase())] ?? null });
+  }
+  return comments.map((c, i) => ({ id: c.id, segment: null, ...(byNum.get(i + 1) ?? { kind: "other" as Kind, answer: null }) }));
 }
 
 /** A GBNF string literal. */

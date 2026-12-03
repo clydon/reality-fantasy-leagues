@@ -6,7 +6,19 @@
 // in a production backup. Zero cost: llama.cpp on this machine (~/local-llm, the writer work's runtime and models).
 //
 //   node scripts/dev-test/thread-measure.js [--model=Qwen3.5-2B-Q4_K_M.gguf] [--every=2] [--min=3] [--share=0.75] [--segments] [--cpu] [--port=8099]
-//        [--backup=backups/prod-2026-12-02-1155] [--out=<dir>]
+//        [--case=E10] [--dump] [--threads=4] [--batch=40] [--one=5] [--all-comments] [--page=codes|lines|reactions] [--backup=backups/prod-2026-12-02-1155] [--out=<dir>]
+//
+// Only comments made while the episode airs are read (the user, 2026-12-02: nothing after it ends). --batch is how many comments go
+// to the model in one query (more context a query; a 3-minute read is often one query). Each call is settled two ways from the same
+// labels: two reads in a row agreeing (the rule today), and --one=N, a single read settling it when N or more reactions name one
+// answer and none another. Each reports its lag: minutes from the moment the thread knew it (the deciding reaction) to the answer
+// being ready (that read's time plus the model's time on it). The user's goal: the model answers within a minute of a read, at
+// most about 5 minutes after it happened.
+//
+// Speed-ups for a 4-core server with no card: only comments naming one of the call's answers go to the model (thread-calls
+// namesSomeone; --all-comments sends every one), and --page picks what the model writes: "codes" (a short code a comment, "12 W3":
+// the default), "lines" (a line of words a comment, "12: won Mike Pinsky": the first measures), or "reactions" (only the reactions,
+// then "done": fastest, but on Survivor 51 E10 it left out the few reactions a thin call had, and decided nothing).
 //
 // The case is Survivor 51 Episode 10 (r/survivor's "Survivor 51 | E10 | Eastern Time Discussion", aired 2026-11-25 8 PM Eastern):
 // a reward, two immunity winners and a double boot. Add cases to CASES. Needs REDDIT_CLIENT_ID in .env.local and the local database
@@ -24,12 +36,23 @@ const MODEL = opt("model", "Qwen3.5-2B-Q4_K_M.gguf");
 const EVERY = Number(opt("every", "2")) * 60_000;
 const PORT = Number(opt("port", "8099"));
 const CPU = args.includes("--cpu");
+// CPU threads: 4 by default, the free always-on VM's cores (an Oracle A1). This PC's cores are faster than its Arm ones: a best case.
+const THREADS = opt("threads", "4");
 const BACKUP = opt("backup", "backups/prod-2026-12-02-1155");
 const OUT = opt("out", path.join(os.tmpdir(), "thread-measure"));
 const MIN_REACTIONS = Number(opt("min", "3"));
 const SHARE = Number(opt("share", "0.75"));
+const BATCH = Number(opt("batch", "40"));
+const ONE = Number(opt("one", "5"));
+const NAMED_ONLY = !args.includes("--all-comments");
+const PAGE = opt("page", "codes");
+if (!["codes", "lines", "reactions"].includes(PAGE)) throw new Error(`--page is codes, lines or reactions, not ${PAGE}`);
 // Name the episode's winner segments in the labels ("won reward", "won immunity"): off by default (it confused Qwen3.5 2B: 0 right).
 const SEGMENTS = args.includes("--segments");
+// Print every reaction a read found (who, and the comment): for finding why a call went the way it did.
+const DUMP = args.includes("--dump");
+// Only the cases whose name has this in it ("E10").
+const ONLY_CASE = opt("case", "");
 const LLM = path.join(os.homedir(), "local-llm");
 const root = path.join(__dirname, "..", "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src"), "@db": path.join(root, "db"), "next/server": path.join(root, "db", "after-now.js") } });
@@ -92,7 +115,7 @@ async function startServer() {
   const up = await call("GET", "/health").catch(() => null);
   if (up && up.status === 200) return;
   const exe = path.join(LLM, CPU ? "llama-cpu" : "llama-cuda", "llama-server.exe");
-  child = spawn(exe, ["-m", path.join(LLM, "models", MODEL), "--port", String(PORT), "-c", "8192", ...(CPU ? ["-t", "4"] : ["-ngl", "99"]), "--no-webui"], { stdio: "ignore" });
+  child = spawn(exe, ["-m", path.join(LLM, "models", MODEL), "--port", String(PORT), "-c", "16384", ...(CPU ? ["-t", THREADS, "-ngl", "0"] : ["-ngl", "99"]), "--no-webui"], { stdio: "ignore" });
   for (let i = 0; i < 120; i++) {
     await new Promise((r) => setTimeout(r, 1000));
     const h = await call("GET", "/health").catch(() => null);
@@ -110,10 +133,13 @@ async function wrap(user) {
   return `${template.before}${user}${template.after}`;
 }
 async function label(question, options, show, event, wins, comments) {
-  const prompt = await wrap(T.labelPrompt({ question, options, show, event, wins }, comments));
+  const q = { question, options, show, event, wins };
+  const prompt = await wrap(PAGE === "codes" ? T.codesPrompt(q, comments) : T.labelPrompt(q, comments, PAGE === "reactions"));
   const t0 = Date.now();
-  const r = await call("POST", "/completion", { prompt, grammar: T.labelGrammar(options, comments.length, wins), n_predict: comments.length * 14 + 20, temperature: 0, top_k: 1, cache_prompt: false });
-  return { labels: T.parseLabels(String(r.body.content || ""), comments, options, wins), ms: Date.now() - t0 };
+  const grammar = PAGE === "codes" ? T.codesGrammar(options, comments.length) : PAGE === "reactions" ? T.reactionsGrammar(options, comments.length) : T.labelGrammar(options, comments.length, wins);
+  const r = await call("POST", "/completion", { prompt, grammar, n_predict: comments.length * 14 + 20, temperature: 0, top_k: 1, cache_prompt: false });
+  const text = String(r.body.content || "");
+  return { labels: PAGE === "codes" ? T.parseCodes(text, comments, options) : T.parseLabels(text, comments, options, wins), ms: Date.now() - t0 };
 }
 
 // ---------- research's truth, and who's in ----------
@@ -139,7 +165,7 @@ function truthOf(c) {
   await startServer();
   const report = [];
   try {
-    for (const c of CASES) {
+    for (const c of CASES.filter((x) => x.name.includes(ONLY_CASE))) {
       const { cast, ep } = truthOf(c);
       const thread = await R.findEpisodeThread(c.sub, c.airAt, c.episode);
       if (!thread) {
@@ -147,7 +173,7 @@ function truthOf(c) {
         continue;
       }
       // The whole thread into the kept copy first (the app's reader, a few pieces a read), then the replay reads from it.
-      const end = c.airAt + (c.runtimeMin + 10) * MIN;
+      const end = c.airAt + c.runtimeMin * MIN;
       for (let i = 0; i < 60; i++) {
         await R.windowComments(thread, end, end);
         const { rows } = await pool.query("SELECT backfilled_at FROM reddit_threads WHERE id = $1", [thread.id]);
@@ -161,35 +187,56 @@ function truthOf(c) {
         const labels = [];
         let prev = null;
         let decided = null;
+        let one = null;
+        const readSecs = [];
         let modelMs = 0;
         let reads = 0;
         let asked = 0;
-        for (let at = q.madeAtMin * MIN + EVERY; at <= c.runtimeMin * MIN + 10 * MIN && !decided; at += EVERY) {
-          const fresh = comments.filter((x) => x.atMs > at - EVERY && x.atMs <= at && x.atMs > q.madeAtMin * MIN);
-          for (let i = 0; i < fresh.length; i += T.BATCH) {
-            const got = await label(q.question, cast, c.show, q.event, SEGMENTS ? (c.wins ?? []) : [], fresh.slice(i, i + T.BATCH));
+        // The slowest read (one window's batches together) and how many comments it had: a read must finish before the next is due.
+        let slowest = { ms: 0, comments: 0 };
+        for (let at = q.madeAtMin * MIN + EVERY; at <= c.runtimeMin * MIN && !decided; at += EVERY) {
+          const fresh = comments.filter((x) => x.atMs > at - EVERY && x.atMs <= at && x.atMs > q.madeAtMin * MIN && (!NAMED_ONLY || T.namesSomeone(x.body, cast)));
+          const readMs0 = modelMs;
+          for (let i = 0; i < fresh.length; i += BATCH) {
+            const got = await label(q.question, cast, c.show, q.event, SEGMENTS ? (c.wins ?? []) : [], fresh.slice(i, i + BATCH));
             labels.push(...got.labels);
+            if (DUMP) {
+              const part = fresh.slice(i, i + BATCH);
+              got.labels.forEach((l, k) => (l.kind === "won" || l.kind === "out") && console.log(`      ${(part[k].atMs / MIN).toFixed(1)} ${l.kind} ${l.answer ?? "?"}: ${part[k].body.replace(/\s+/g, " ").slice(0, 80)}`));
+            }
             modelMs += got.ms;
-            asked += Math.min(T.BATCH, fresh.length - i);
+            asked += Math.min(BATCH, fresh.length - i);
           }
           reads++;
+          const readMs = modelMs - readMs0;
+          readSecs.push(readMs / 1000);
+          if (readMs > slowest.ms) slowest = { ms: readMs, comments: fresh.length };
           const v = T.threadVerdict(labels, comments, { minReactions: MIN_REACTIONS, share: SHARE }, q.truth.includes("elimination") ? "out" : "won", SEGMENTS ? (q.segment ?? null) : null);
-          if (T.agreed(prev, v)) decided = { ...prev, readAtMin: at / MIN };
+          console.log(`    read at ${at / MIN} min: ${fresh.length} comments in ${(readMs / 1000).toFixed(1)}s · so far ${v.answer ?? "no answer"} (${v.support} for, ${v.against} against)`);
+          // Ready when this read's labelling is done: the lag from the deciding reaction to then.
+          const ready = at + readMs;
+          if (!decided && T.agreed(prev, v)) decided = { ...prev, readAtMin: at / MIN, lagMin: +((ready - prev.atMs) / MIN).toFixed(1) };
+          if (ONE && !one && v.answer && v.support >= ONE && v.against === 0) {
+            const t = T.threadVerdict(labels, comments, { minReactions: ONE, share: 1 }, q.truth.includes("elimination") ? "out" : "won", SEGMENTS ? (q.segment ?? null) : null);
+            one = { ...v, atMs: t.atMs ?? v.atMs, readAtMin: at / MIN, lagMin: +((ready - (t.atMs ?? v.atMs)) / MIN).toFixed(1) };
+          }
           prev = v.answer ? v : null;
         }
         const right = decided ? truth.includes(decided.answer) : null;
         const reactions = labels.filter((l) => (l.kind === "won" || l.kind === "out") && l.answer).length;
-        const row = { case: c.name, question: q.question, truth, decided: decided?.answer ?? null, atMin: decided ? +(decided.atMs / MIN).toFixed(1) : null, settledAtMin: decided?.readAtMin ?? null, right, support: decided?.support ?? null, against: decided?.against ?? null, reactions, asked, reads, modelSec: +(modelMs / 1000).toFixed(1) };
+        const row = { case: c.name, question: q.question, truth, decided: decided?.answer ?? null, atMin: decided ? +(decided.atMs / MIN).toFixed(1) : null, settledAtMin: decided?.readAtMin ?? null, right, support: decided?.support ?? null, against: decided?.against ?? null, reactions, asked, reads, modelSec: +(modelMs / 1000).toFixed(1), slowestReadSec: +(slowest.ms / 1000).toFixed(1), slowestReadComments: slowest.comments, readsOverMinute: readSecs.filter((x) => x > 60).length, medianReadSec: +([...readSecs].sort((a, b) => a - b)[Math.floor(readSecs.length / 2)] ?? 0).toFixed(1), lagMin: decided?.lagMin ?? null, one: one ? { answer: one.answer, right: truth.includes(one.answer), support: one.support, readAtMin: one.readAtMin, lagMin: one.lagMin } : null };
         report.push(row);
-        console.log(`  ${q.question} (asked at ${q.madeAtMin}:00) → ${row.decided ?? "undecided"}${row.decided ? ` at ${row.atMin} min, settled at the ${row.settledAtMin} min read (${row.support} for, ${row.against} against)` : ""} · truth ${truth.join(" / ") || "?"} · ${right === null ? "no call" : right ? "RIGHT" : "WRONG"} · ${asked} comments labelled in ${row.modelSec}s`);
+        console.log(`  ${q.question} (asked at ${q.madeAtMin}:00) → ${row.decided ?? "undecided"}${row.decided ? ` at ${row.atMin} min, settled at the ${row.settledAtMin} min read (${row.support} for, ${row.against} against)` : ""} · truth ${truth.join(" / ") || "?"} · ${right === null ? "no call" : right ? "RIGHT" : "WRONG"} · ${asked} comments labelled in ${row.modelSec}s${row.lagMin !== null ? `, ready ${row.lagMin} min after the thread knew` : ""}
+    one read (${ONE}+, none against): ${row.one ? `${row.one.answer} ${row.one.right ? "RIGHT" : "WRONG"} at the ${row.one.readAtMin} min read, ${row.one.lagMin} min after` : "never"}
+    reads: ${reads}, median ${row.medianReadSec}s, slowest ${row.slowestReadSec}s for ${row.slowestReadComments} comments, ${row.readsOverMinute} over a minute`);
       }
     }
   } finally {
     if (child) child.kill();
     await pool.end().catch(() => {});
   }
-  fs.writeFileSync(path.join(OUT, `thread-measure-${MODEL.replace(/\.gguf$/, "")}-min${MIN_REACTIONS}.json`), JSON.stringify({ model: MODEL, every: EVERY / MIN, cpu: CPU, minReactions: MIN_REACTIONS, share: SHARE, report }, null, 2));
-  console.log(`\n${MODEL}${CPU ? " (CPU)" : ""} · at least ${MIN_REACTIONS}, ${SHARE * 100}%: ${report.filter((r) => r.right).length} right, ${report.filter((r) => r.right === false).length} wrong, ${report.filter((r) => r.right === null).length} undecided · ${OUT}`);
+  fs.writeFileSync(path.join(OUT, `thread-measure-${MODEL.replace(/\.gguf$/, "")}${CPU ? `-cpu${THREADS}` : ""}-every${EVERY / MIN}-batch${BATCH}${NAMED_ONLY ? "-named" : ""}-${PAGE}-min${MIN_REACTIONS}.json`), JSON.stringify({ model: MODEL, every: EVERY / MIN, batch: BATCH, one: ONE, namedOnly: NAMED_ONLY, page: PAGE, cpu: CPU, threads: CPU ? THREADS : null, minReactions: MIN_REACTIONS, share: SHARE, report }, null, 2));
+  console.log(`\n${MODEL}${CPU ? " (CPU)" : ""} · at least ${MIN_REACTIONS}, ${SHARE * 100}%: ${report.filter((r) => r.right).length} right, ${report.filter((r) => r.right === false).length} wrong, ${report.filter((r) => r.right === null).length} undecided; one read: ${report.filter((r) => r.one?.right).length} right, ${report.filter((r) => r.one && !r.one.right).length} wrong · every ${EVERY / MIN} min, ${BATCH} a query${NAMED_ONLY ? ", named comments only" : ""}, the ${PAGE} page · ${OUT}`);
 })().catch((e) => {
   console.error(e);
   if (child) child.kill();

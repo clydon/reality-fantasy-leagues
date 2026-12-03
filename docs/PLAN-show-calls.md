@@ -153,6 +153,18 @@ threads, 2,100 to 2,600 comments an episode; truth from production's accepted re
 | named segments (won reward / won immunity), 2B, 5 | 0 | 1 | 5 | finer labels confused it: off (`--segments`) |
 | **won / out / guess / other, Gemma 4 E4B, 3** | **3** | **0** | 3 | the first with nothing wrong: the reward, both immunities (Cristian in the two-winner E10); no vote decided; 40 to 185 s a call's whole episode |
 | won / out / guess / other, Qwen3 14B, 3 | 2 | 1 | 3 | larger and slower, no better: Gemma 4 E4B stays the pick (deleted after its run; unsloth/gemma-4-E4B-it-GGUF to fetch again) |
+| *From here: airtime only, named comments only (`namesSomeone`), Gemma 4 E4B, 3 reactions* | | | | |
+| reactions only (list them, then "done"), every 3 min | 0 | 0 | 2 of 2 | fastest, but it lists a few and stops: 3 of the 19 reward reactions in E10's 20 to 23 minutes |
+| short codes, the person by number ("12 W3"), every 3 min | 2 | 1 | 3 | the number shifts to someone else when the batch changes by two comments (Mike 19 to 0 became Carter 21 to 0): never numbers |
+| short codes, the person by name ("12 W Mike"), every 3 min | 1 | 0 | 5 | right person always, but how many it finds swings (4 to 19 in one window as the batch changes) |
+| **short codes by name, every 1 min** | **3** | **1** | 2 | ready 1.6 to 1.9 min after the thread knew when it worked; the wrong one is E9's immunity call made before the reward: the thread cheering Lewis's reward read as immunity |
+
+**On the free VM's hardware (4 CPU cores, no card; measured on this PC's cores, faster than an A1's Arm ones, 2026-12-02):** a line of
+words a comment is too slow (65 comments in 90 s, a 93-comment burst in 116 s); short codes about 1 s a comment (93 in 77 s); the
+reactions-only list 0.4 s (121 in 54 s) but it misses. Reading the comments in is about half of it whatever the page. A read every
+minute keeps each one small (10 to 40 comments), so under the user's goal of an answer within a minute of a read, about 2 minutes
+after it happened. Size isn't the problem (5 GB in 24); accuracy is: small batches find fewer reactions (a bare "OKAY MIKE" reads as
+one only beside forty others), and a winner's call made before an earlier challenge hears that challenge's cheering.
 
 Labelling an episode's calls took 10 to 120 s of GPU a call (a live read is a 2-minute batch, a few seconds). **Where it stands:** 3 in 4
 decided right is not enough to settle a game by itself (a wrong one takes a point from someone who was right). Next, the user's

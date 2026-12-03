@@ -62,3 +62,48 @@ test("the model's page, its grammar, and reading its answer back", () => {
   assert.deepEqual(labels, [l("a", "prediction", "Kim Daily"), l("b", "out", null)]);
   assert.deepEqual(T.parseLabels("garbage", comments, ["Kim Daily"]).map((x) => x.kind), ["other", "other"]);
 });
+
+test("only comments naming someone go to the model: a whole name or a part of one, never a word inside another", () => {
+  const cast = ["Dina Alvarez", "Mike White", "Al Li"];
+  assert.equal(T.namesSomeone("DINA!!!", cast), true);
+  assert.equal(T.namesSomeone("dina's necklace", cast), true);
+  assert.equal(T.namesSomeone("white wins it", cast), true, "a last name counts");
+  assert.equal(T.namesSomeone("this challenge is brutal", cast), false);
+  assert.equal(T.namesSomeone("Michael is the host", cast), false, "Mike isn't inside Michael");
+  assert.equal(T.namesSomeone("whiteboard puzzle again", cast), false, "a name inside a word doesn't count");
+  assert.equal(T.namesSomeone("al is out", cast), false, "two-letter parts are too common to count alone");
+  assert.equal(T.namesSomeone("bye Al Li", cast), true, "the whole name does");
+  assert.equal(T.namesSomeone("anything", []), true, "no names to look for: every comment goes");
+});
+
+test("the faster page: the model lists only the reactions, then done; what it leaves out is other", () => {
+  const comments = [c("a", 1, "Mike will win this"), c("b", 2, "MIKE WON"), c("c", 3, "lol edit")];
+  const p = T.labelPrompt({ question: "Who wins immunity?", options: ["Mike White"], show: "Survivor", event: "the immunity challenge" }, comments, true);
+  assert.match(p, /List only the comments that say it just happened on screen/);
+  assert.match(p, /Leave out guesses/);
+  assert.ok(p.endsWith("Reactions:"));
+  const g = T.reactionsGrammar(["Mike White", 'Sh"ane'], 3);
+  assert.match(g, /^root ::= line\* "done"$/m);
+  assert.match(g, /^num ::= "1" \| "2" \| "3"$/m);
+  assert.match(g, /^kind ::= "won" \| "out"$/m);
+  assert.match(g, /^ans ::= "Mike White" \| "Sh\\"ane"$/m);
+  assert.deepEqual(T.parseLabels("2: won Mike White\ndone", comments, ["Mike White"]), [l("a", "other"), l("b", "won", "Mike White"), l("c", "other")]);
+  assert.deepEqual(T.parseLabels("done", comments, ["Mike White"]).map((x) => x.kind), ["other", "other", "other"]);
+});
+
+test("the short-code page: a code a comment, the person by a short name (never a number); read back as labels", () => {
+  const comments = [c("a", 1, "Mike will win this"), c("b", 2, "MIKE WON"), c("c", 3, "bye Dina"), c("d", 4, "lol edit")];
+  const people = ["Dina Alvarez", "Mike White", "Mike Pinsky"];
+  assert.deepEqual(T.shortNames(people), ["Dina", "Mike White", "Mike Pinsky"], "a shared first name keeps the whole name");
+  const p = T.codesPrompt({ question: "Who wins immunity?", options: people, show: "Survivor", event: "the immunity challenge" }, comments);
+  assert.match(p, /The people: Dina, Mike White, Mike Pinsky\./);
+  assert.match(p, /W and the person if it says that person just won/);
+  assert.ok(p.endsWith("Codes:"));
+  const g = T.codesGrammar(people, 4);
+  assert.match(g, /^root ::= l1 l2 l3 l4$/m);
+  assert.match(g, /^l3 ::= "3 " code "\n"$/m);
+  assert.match(g, /^code ::= "-" \| "G" \| \("W " \| "O "\) who$/m);
+  assert.match(g, /^who ::= "Dina" \| "Mike White" \| "Mike Pinsky"$/m);
+  assert.deepEqual(T.parseCodes("1 G\n2 W Mike Pinsky\n3 O dina\n4 -\n", comments, people), [l("a", "prediction"), l("b", "won", "Mike Pinsky"), l("c", "out", "Dina Alvarez"), l("d", "other")]);
+  assert.deepEqual(T.parseCodes("2 W Nobody\nnonsense", comments, people).map((x) => [x.kind, x.answer]), [["other", null], ["won", null], ["other", null], ["other", null]], "a name not the call's names no one");
+});
