@@ -2571,3 +2571,14 @@
   diverges from a zero mark; Beat the Bot's Won tag solid; the stakes head on one line and "staked" only where someone staked; a pick's
   caption a count in words; a lineup row's last episode "+2 Ep 8".
 - Lane A needs the mock copied again (the whole folder).
+
+## 2026-12-02 · Outlast's live card is everyone's team at once; after the merge nobody has a group
+- Decided by: the user ("doesn't show the info a typical user would want nor expect. there's no real comparison needed"; on the
+  story https://claude.ai/artifact/8pTgMbkmwczS3sZUgbATFa: "like it, implement")
+- What: each row a person's castaways as named faces in drafted order with the season total; out greyed in place with "Ep N";
+  tonight's moments under the face (a tribe's win on each member's face, kept as built); a boot drains grey with a red "Out tonight".
+  No compare, no fold. The cast card's Who's out lists the most recent first. From a phase that ends the groups (the merge) the
+  calls, Score it and the cast card read nobody as grouped, whatever research recorded.
+- Rejected: Outlast on the Weekly Lineup's card (Round 2j; every face the same number); faces-only rows (names unreadable, 2026-11-28).
+- Open: the game's finale calls (final three, winner) on the card, or the game page only; tribe-win tags only on your own castaways.
+- Rests on: docs/design-round/outlast-live-card-journey.md; `story-live-view.js --outlast`; commits f9ceae82, fa635e8e, dedcaf46.
