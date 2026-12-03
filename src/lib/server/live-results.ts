@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
+import { groupsEndAt } from "@/lib/game/formats/rulebook-compile.js";
 import {
   placesOf,
   reaching,
@@ -72,19 +73,19 @@ const TAP_SEEN = `(t.user_id = $4 OR ($3::uuid IS NOT NULL AND t.user_id IN (SEL
 export const RESEARCH_ITEM = /^rs_[0-9a-f]{20}$/;
 const researchItemId = (seasonId: string, n: number, key: string) => `rs_${createHash("sha1").update(`${seasonId}:${n}:${key}`).digest("hex").slice(0, 20)}`;
 
-// The parts of a season's rulebook Score it reads (its blocks and aliases; one rulebook a season, rulebooks_one_per_season),
-// kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
+// The parts of a season's rulebook Score it reads (its blocks and aliases, the phase starts the desk confirmed; one rulebook a
+// season, rulebooks_one_per_season), kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
 const BOOK_KEPT_MS = 30_000;
-export type ScoreBook = { blocks: unknown; aliases: unknown } | null;
+export type ScoreBook = { blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null;
 const bookKept = new Map<string, { at: number; book: ScoreBook }>();
 export async function scoreBook(seasonId: string): Promise<ScoreBook> {
   const kept = bookKept.get(seasonId);
   if (kept && Date.now() - kept.at < BOOK_KEPT_MS) return kept.book;
-  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown }>(
-    "SELECT blocks, aliases FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
+  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown; phase_starts: Record<string, number> | null }>(
+    "SELECT blocks, aliases, phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
     [seasonId]
   );
-  const book = rows[0] ?? null;
+  const book = rows[0] ? { blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {} } : null;
   bookKept.delete(seasonId);
   bookKept.set(seasonId, { at: Date.now(), book });
   if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
@@ -102,10 +103,11 @@ export function waysOf(book: ScoreBook): { id: string; name: string }[] {
 /**
  * Everyone in the game at episode n (nobody research had leave before it) and their group then: their first, or the one research
  * last moved them to by `through` (n: a swap tonight included; n - 1: as the episode began, which spoils nothing). One small
- * query, as research has the season's groups.
+ * query, as research has the season's groups. From the phase that ends the groups (Survivor's merge, confirmed on the desk) nobody
+ * has one, whatever research last recorded: a merged episode's challenges are each person's, never their old tribe's.
  */
 export async function groupsAt(seasonId: string, n: number, through = n): Promise<Map<string, string | null>> {
-  const { rows } = await pool.query<{ name: string; grp: string | null }>(
+  const [{ rows }, book] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
     `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
               WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $3
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
@@ -113,8 +115,9 @@ export async function groupsAt(seasonId: string, n: number, through = n): Promis
       WHERE c.season_id = $1 AND NOT EXISTS (SELECT 1 FROM season_decisions e WHERE e.season_id = c.season_id AND e.kind = 'elimination'
               AND e.status = 'accepted' AND e.castaway_name = c.name AND e.episode_number < $2)`,
     [seasonId, n, through]
-  );
-  return new Map(rows.map((r) => [r.name, r.grp]));
+  ), scoreBook(seasonId)]);
+  const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
+  return new Map(rows.map((r) => [r.name, over ? null : r.grp]));
 }
 
 /**

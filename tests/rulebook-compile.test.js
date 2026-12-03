@@ -10,7 +10,7 @@ const assert = require("node:assert/strict");
 const { z } = require("zod");
 const Formats = require("../src/lib/game/formats/index.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
-const { compileRulebook, formatForRulebook, phaseRanges } = require("../src/lib/game/formats/rulebook-compile.js");
+const { compileRulebook, formatForRulebook, phaseRanges, groupsEndAt } = require("../src/lib/game/formats/rulebook-compile.js");
 const { rulebookFor, BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
 const { OPT, blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
 const { LIBRARY } = require("../src/lib/game/formats/library/index.js");
@@ -222,6 +222,21 @@ function gated(segment) {
     twists: [], customMoments: [], leftOut: [],
   };
 }
+
+test("the groups are over from the merge's confirmed episode on, whatever research last recorded (groupsEndAt)", () => {
+  const survivor = BUILT_IN_BLOCKS.survivor.blocks;
+  assert.equal(groupsEndAt(survivor, {}, 11), false, "not before its start is known");
+  assert.equal(groupsEndAt(survivor, { merged: 7 }, 6), false);
+  assert.equal(groupsEndAt(survivor, { merged: 7 }, 7), true);
+  assert.equal(groupsEndAt(survivor, { merged: 7 }, 11), true);
+  const reshuffled = { season: { phases: [
+    { id: "a", starts: { type: "episode", n: 1 }, changes: [] },
+    { id: "b", starts: { type: "episode", n: 4 }, changes: ["groupsEnd"] },
+    { id: "c", starts: { type: "episode", n: 8 }, changes: ["groupsReshuffle"] },
+  ] } };
+  assert.deepEqual([3, 4, 7, 8].map((n) => groupsEndAt(reshuffled, {}, n)), [false, true, true, false]);
+  assert.equal(groupsEndAt(null, {}, 5), false);
+});
 
 test("a segment held in one phase scores only while it runs, and not at all before its start is known (T-24)", () => {
   assert.deepEqual(blocksProblems(gated()), []);

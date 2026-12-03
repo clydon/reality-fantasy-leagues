@@ -61,12 +61,7 @@ const words = (v: unknown, max: number) => (typeof v === "string" ? v.trim().rep
 /** The season's rulebook pieces the offers read: its blocks, its confirmed phase starts. */
 async function bookOf(seasonId: string): Promise<{ blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null> {
   const book = await scoreBook(seasonId);
-  if (!book || !book.blocks) return null;
-  const { rows } = await pool.query<{ phase_starts: Record<string, number> | null }>(
-    "SELECT phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived' LIMIT 1",
-    [seasonId]
-  );
-  return { blocks: book.blocks, aliases: book.aliases, phaseStarts: rows[0]?.phase_starts ?? {} };
+  return book && book.blocks ? book : null;
 }
 
 /** The community results on the episode that count for calls (the couch's, every tap), with the call each was scored from. */

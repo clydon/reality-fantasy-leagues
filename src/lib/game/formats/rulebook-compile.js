@@ -99,6 +99,23 @@ function phaseRanges(blocks, phaseStarts = {}) {
   return ranges;
 }
 
+/**
+ * Whether the season's groups are over by episode n: a phase that ends them (Survivor's merge, `groupsEnd`) has started by then, and
+ * no phase started since makes new ones (`groupsReshuffle`). Research can leave everyone on their old group (the merged tribe's moves
+ * rejected), so readers of "the groups now" ask this rather than trust what's recorded.
+ */
+function groupsEndAt(blocks, phaseStarts, n) {
+  const phases = list(blocks && blocks.season && blocks.season.phases);
+  const ranges = phaseRanges(blocks, phaseStarts || {});
+  let ended = false;
+  const started = phases.filter((p) => ranges[p.id] && ranges[p.id].from <= n).sort((a, b) => ranges[a.id].from - ranges[b.id].from);
+  for (const p of started) {
+    if (list(p.changes).includes('groupsEnd')) ended = true;
+    else if (list(p.changes).includes('groupsReshuffle')) ended = false;
+  }
+  return ended;
+}
+
 function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts = {} } = {}) {
   const b = blocks || {};
   const legacy = base || (Formats.BUILT_IN_READERS.includes(reader) ? Formats.FORMATS[reader].data : null);
@@ -841,4 +858,4 @@ function searchHint(b, part) {
   ];
 }
 
-module.exports = { compileRulebook, phaseRanges, formatForRulebook: Formats.formatForRulebook };
+module.exports = { compileRulebook, phaseRanges, groupsEndAt, formatForRulebook: Formats.formatForRulebook };

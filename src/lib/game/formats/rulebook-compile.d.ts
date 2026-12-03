@@ -18,4 +18,6 @@ export interface CompileOptions {
 export function compileRulebook(blocks: RulebookBlocks, opts?: CompileOptions): { data: FormatData; problems: string[]; warnings: string[] };
 /** Each phase's episodes; null while its start isn't known, `until` null while it's open. */
 export function phaseRanges(blocks: RulebookBlocks, phaseStarts?: Record<string, number>): Record<string, { from: number; until: number | null } | null>;
+/** Whether the season's groups are over by episode n (a `groupsEnd` phase started, none making new ones since). */
+export function groupsEndAt(blocks: Partial<RulebookBlocks> | null | undefined, phaseStarts: Record<string, number> | null | undefined, n: number): boolean;
 export { formatForRulebook } from "./index";
