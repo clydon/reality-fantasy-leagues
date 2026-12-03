@@ -85,6 +85,7 @@ import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal } from "./reveal";
+import { buzz } from "./buzz";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
 // for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too): start it when
@@ -387,6 +388,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
   const loads = useRef(0);
+  // The buzz (buzz.ts): what's reached you already, so only what's new buzzes; a jump of the clock (or opening it) reads a stretch
+  // at once, and that settles quietly first.
+  const buzzedResults = useRef<Set<string> | null>(null);
+  const buzzedCalls = useRef<Set<string> | null>(null);
+  const quietUntil = useRef(0);
   const clockRef = useRef(clock);
   const phaseRef = useRef(phase);
   // Until the episode's own reads: the length kept with where you'd got to, so a clock carried on isn't ended at an hour.
@@ -481,6 +487,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         const s = tgRef.current?.you ? tgRef.current : null;
         const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current);
         if (id !== loads.current) return;
+        if (open) quietUntil.current = Date.now() + 4000;
         if (r.results !== undefined) {
           if (r.results !== null) setResults(r.results);
           if (r.games) setGames(r.games);
@@ -501,6 +508,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             float({ kind: x.kind as ReactKind, userId: x.userId, name: x.name, me: x.mine });
           }
           const added = fresh.filter(isLine);
+          if (added.some((x) => !x.mine) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
             setLines((l) => [...l, ...added].slice(-STREAM_SHOWN));
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
@@ -943,6 +951,22 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   }, [phase, sc, scTried, seasonId, couchId, n, clock.since]);
 
   // Show calls: read at your point every 8 s while it's on (and the page is seen), and after every write.
+  // Someone else's result reaching you, or their call opening at your point: a buzz (buzz.ts). The first read, and what a jump
+  // brings in, settle quietly.
+  useEffect(() => {
+    const ids = results.filter((r) => !r.mine).map((r) => r.id);
+    const was = buzzedResults.current;
+    buzzedResults.current = new Set([...(was ?? []), ...ids]);
+    if (was && Date.now() > quietUntil.current && ids.some((id) => !was.has(id))) buzz("result");
+  }, [results]);
+  useEffect(() => {
+    if (!calls) return;
+    const ids = calls.calls.filter((v) => !v.maker.you && v.openness === "open").map((v) => v.id);
+    const was = buzzedCalls.current;
+    buzzedCalls.current = new Set([...(was ?? []), ...calls.calls.map((v) => v.id)]);
+    if (was && Date.now() > quietUntil.current && ids.some((id) => !was.has(id))) buzz("call");
+  }, [calls]);
+
   const loadCalls = useCallback(async () => {
     try {
       setCalls(await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock())));

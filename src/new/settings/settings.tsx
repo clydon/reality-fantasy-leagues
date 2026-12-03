@@ -18,7 +18,7 @@ import { toast } from "../ui/toast";
 import { CreditsSheet } from "./credits";
 import { PasswordSheet, ProfileSheet, ReportSheet } from "./sheets";
 import { GroupRow } from "./controls";
-import { ChatSetting, Exceptions, Kinds, notifyValue, PhonePlate, plateShows, ThisPhone, useNotNow, usePhone } from "./notify";
+import { BuzzRow, ChatSetting, Exceptions, Kinds, notifyValue, PhonePlate, plateShows, ThisPhone, useNotNow, usePhone } from "./notify";
 import { PrivacyPage, privacyValue } from "./sharing";
 import { AppearanceRow } from "./appearance";
 import { ResultsPage, resultsValue } from "./results";
@@ -161,6 +161,7 @@ export function SettingsScreen() {
             <button type="button" data-open-phones onClick={() => phones.showWith({ from: "notifications" })} className="flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
               Your phones and where you&rsquo;re signed in
             </button>
+            <BuzzRow />
           </div>
           <Kinds p={p} save={save} phone={phone} solo={solo} />
           {!solo && <ChatSetting p={p} save={save} />}

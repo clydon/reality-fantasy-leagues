@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellOff, BellRing, ChevronRight, Smartphone } from "lucide-react";
 import { FaceStack } from "../couch/couch-sheets";
 import { ShowArt } from "../ui/show-bar";
@@ -16,6 +16,7 @@ import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { muteEnd } from "./api";
 import { Choice, PageSection, ResetLink, SwitchRow } from "./controls";
+import { canBuzz, setBuzzOn, useBuzzOn } from "../show/buzz";
 
 // Notifications, as one system (docs/PLAN-settings-overhaul.md Round 1; docs/design-round/settings-r1-spec.md and -first-view.md):
 // the parts Your settings and its Notifications page share.
@@ -396,5 +397,25 @@ export function Exceptions({ p, home, onCouch }: { p: Profile | undefined; home:
         </button>
       ))}
     </PageSection>
+  );
+}
+
+const never = () => () => {};
+/**
+ * This phone's buzz in a watch along (show/buzz.ts): on by default; shown only where the browser can vibrate (Android's, not an
+ * iPhone's), since a switch that does nothing would be a lie.
+ */
+export function BuzzRow() {
+  const able = useSyncExternalStore(never, canBuzz, () => false);
+  const on = useBuzzOn();
+  if (!able) return null;
+  return (
+    <SwitchRow
+      data="watch-buzz"
+      on={on}
+      title="Vibrate during a watch along"
+      line={on ? "On this phone: a call opening, a result and a chat line each buzz, never your own" : "Off on this phone"}
+      onChange={setBuzzOn}
+    />
   );
 }
