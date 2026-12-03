@@ -62,3 +62,10 @@ test("an over/under is asked as the count against whoever left, answered with it
   assert.match(R.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 6, calls: [ou] }), /count every vote cast against the person who left\) Answer with exactly one of: Under 3\.5, Over 3\.5\./);
   assert.deepEqual(R.parseCallsAnswer(JSON.stringify({ calls: { ou_tribalCouncil_1: { answer: "over 3.5", shown: "yes", sure: "high" } } }), [ou], []).words.ou_tribalCouncil_1, { answer: "Over 3.5", source: null });
 });
+
+test("a leaves question reads as one question however it's worded", () => {
+  for (const question of ["Who's voted out?", "Who is voted out?", "Who will be voted out?", "Who's voted out next?"]) {
+    const p = R.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 10, cast, calls: [{ key: "k", ask: { form: "leaves", question, answers: "people", options: [] }, anchor: { nth: 1 } }] });
+    assert.match(p, /k: In this episode, who was voted out\? Answer with one name/, question);
+  }
+});

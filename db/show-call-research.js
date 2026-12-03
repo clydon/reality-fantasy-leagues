@@ -45,7 +45,7 @@ function questionOf(q) {
   const which = nth > 1 ? ` This episode had already shown ${nth - 1 === 1 ? "one" : nth - 1} before; we mean the ${ordinal(nth)} one in this episode, not the earlier one.` : "";
   if (ask.form === "wins") return `Who won the ${ask.segmentName || "segment"} in this episode?${which} Answer with ${ask.answers === "groups" ? `one of these ${q.groupWord || "groups"}: ${(ask.options || []).join(", ")}` : "one name from the list"}.`;
   if (ask.form === "leaves") {
-    const what = String(ask.question || "").replace(/^Who's\s+/i, "").replace(/\s+next\?$/i, "").replace(/\?$/, "");
+    const what = String(ask.question || "").replace(/^Who(?:'s|\s+is|\s+will\s+be|\s+gets)\s+/i, "").replace(/\s+next\?$/i, "").replace(/\?$/, "");
     return `In this episode, who was ${what}?${which} Answer with one name from the list. If the episode ended before it was shown, say it wasn't shown.`;
   }
   if (ask.form === "anyone") return `${ask.question} (in this episode) Answer Yes or No.`;
