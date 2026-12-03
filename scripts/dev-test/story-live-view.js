@@ -16,6 +16,8 @@
 // sliding to the cast card, the face pressed, its sheet: stills along the way, with motion on); the cast's height with Who's out
 // off and on (it must hold); tonight's marks once revealed; the faces scrolled inside the card; a face's sheet and back. --plain: the season's cast without groups or photos while it runs (any
 // show's case), put back after.
+// --outlast: the Outlast card ("Couch Cup") instead of the rest, walked as a person does: swiped to, read whole, someone tapped,
+// folded, Reveal all (tonight's vote on it), a face tapped, Back.
 //
 // Needs the local database and the dev server (BASE, http://localhost:3000 by default) running this checkout.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -171,6 +173,47 @@ const FULL = args.includes("--full");
     await pg.waitForTimeout(2500);
     await shot("live");
     if (phase === "before") return;
+    if (args.includes("--outlast")) {
+      // The Outlast card (the fixture's "Couch Cup": three castaways each, scored by how long they last), walked as a person does:
+      // swipe to it, read it, tap someone (the compare), the fold, Reveal all (tonight's vote lands on it), a face, Back.
+      const card = pg.locator("[data-game-card]", { hasText: "Couch Cup" });
+      const toCard = async () => {
+        await card.evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
+        await pg.waitForTimeout(700);
+      };
+      await toCard();
+      await shot("outlast");
+      await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shot("outlast-whole");
+      // Today's card compares on a row's tap; the redesign has no compare (its rows do nothing), so this is skipped there.
+      const other = card.locator("[data-row]:not([data-you]):not([data-vs])").first();
+      if ((await card.locator("[data-fold]").count()) && (await other.count())) {
+        await other.click();
+        await pg.waitForTimeout(500);
+        await shot("outlast-tap-other");
+      }
+      if (await card.locator("[data-fold]").count()) {
+        await card.locator("[data-fold]").click();
+        await pg.waitForTimeout(500);
+        await shot("outlast-folded");
+        await card.locator("[data-fold]").click();
+      }
+      await pg.locator("[data-reveal-all]").click();
+      await pg.waitForTimeout(2000);
+      await toCard();
+      await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shot("outlast-revealed");
+      const face = card.locator("[data-compare-face], [data-outlast-face]").first();
+      if (await face.count()) {
+        await face.click();
+        await pg.waitForTimeout(1200);
+        await shot("outlast-face");
+        await pg.goBack();
+        await pg.waitForTimeout(1200);
+        await shot("outlast-back");
+      }
+      return;
+    }
     if (args.includes("--cast")) {
       const card = pg.locator("[data-cast-card]");
       const opened = await pg.locator("[data-card-dot][aria-current=true]").getAttribute("data-card-dot");
@@ -180,7 +223,7 @@ const FULL = args.includes("--full");
         await card.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
       };
       // A face on game 1: the slide, the press, the sheet (motion on for these, as a phone has it).
-      const face = pg.locator("[data-game-card] [data-compare-face]").first();
+      const face = pg.locator("[data-game-card]").first().locator("[data-compare-face], [data-outlast-face]:not([data-out])").first();
       if (await face.count()) {
         await pg.emulateMedia({ reducedMotion: "no-preference" });
         const still = async (name) => pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Info, Users } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
-import { CastCard } from "./live-cast-card";
+import { CastCard, tonightOf } from "./live-cast-card";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -22,11 +22,11 @@ const fmt = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${Math.round(n * 1
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 
 /** The rows in view: you held in the middle where the table allows (the Elevator), the leader always first. */
-function windowOf(rows: Row[]): Row[] {
-  if (rows.length <= WINDOW) return rows;
+function windowOf(rows: Row[], size = WINDOW): Row[] {
+  if (rows.length <= size) return rows;
   const at = Math.max(0, rows.findIndex((r) => r.you));
-  const start = Math.min(Math.max(1, at - 1), rows.length - (WINDOW - 1));
-  return [rows[0], ...rows.slice(start, start + WINDOW - 1)];
+  const start = Math.min(Math.max(1, at - 1), rows.length - (size - 1));
+  return [rows[0], ...rows.slice(start, start + size - 1)];
 }
 
 /** Round 2's lineup and team cards: the table narrowed to whoever's just above you, you, and just below. */
@@ -65,13 +65,15 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc, onFace }: { game: Game; sc: ScoreIt | null; onFace?: (name: string) => void }) {
+function Card({ game, sc, results, onFace }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void }) {
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
   const max = Math.max(1, ...rows.map((r) => r.total));
   const pic = sc ? game.picture : null;
-  // A lineup's or a team's card (Round 2i and 2j): the near table, one of them compared with you (tap anyone), and folding.
-  const near = pic?.kind === "lineup" || pic?.kind === "team";
+  // A lineup's card (Round 2i): the near table, one of them compared with you (tap anyone), and folding. An Outlast team's is
+  // everyone's team at once (docs/design-round/outlast-live-card-journey.md): nothing to compare, nothing to fold.
+  const near = pic?.kind === "lineup";
+  const team = pic?.kind === "team" ? pic.players : null;
   const [vsId, setVsId] = useState<string | null>(null);
   const [folded, setFolded] = useState(false);
   const shown = near ? nearOf(rows) : windowOf(rows);
@@ -100,7 +102,9 @@ function Card({ game, sc, onFace }: { game: Game; sc: ScoreIt | null; onFace?: (
   const myStreak = picks?.find((p) => p.playerId === me?.playerId)?.streak ?? 0;
   const best = picks ? [...picks].filter((p) => p.playerId !== me?.playerId).sort((a, b) => b.streak - a.streak)[0] : null;
   const bestName = best ? rows.find((r) => r.playerId === best.playerId)?.name : null;
-  const line = picks ? `${myStreak} in a row${best && bestName ? ` · ${bestName} has ${best.streak}` : ""}` : gap;
+  const mine = team?.find((p) => p.playerId === me?.playerId) ?? null;
+  const standing = mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : gap;
+  const line = picks ? `${myStreak} in a row${best && bestName ? ` · ${bestName} has ${best.streak}` : ""}` : team ? standing : gap;
   return (
     <section data-game-card={game.leagueId} className="w-[calc(100%-26px)] flex-none snap-start rounded-[12px] bg-card p-4">
       <header className="flex items-center justify-between gap-2">
@@ -127,6 +131,8 @@ function Card({ game, sc, onFace }: { game: Game; sc: ScoreIt | null; onFace?: (
       )}
       {picks && sc ? (
         <Picks picks={picks} rows={rows} sc={sc} onFace={onFace} />
+      ) : team && sc ? (
+        <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
       ) : folded ? null : (
       <ol className="relative mt-3" style={{ height: shown.length * ROW }} aria-label={`${game.name} standings`}>
         {shown.map((r, i) => (
@@ -165,7 +171,7 @@ function Card({ game, sc, onFace }: { game: Game; sc: ScoreIt | null; onFace?: (
         ))}
       </ol>
       )}
-      {near && !folded && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare {pic?.kind === "team" ? "teams" : "lineups"}</p>}
+      {near && !folded && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare lineups</p>}
       {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
   );
@@ -175,13 +181,13 @@ const pts = (n: number, whole: boolean) => (whole ? String(Math.round(n)) : fmt(
 
 /** Yours against theirs (Round 2i: "Yours 1.5 vs 3.0 Jordan's"): tonight's starters, or the team still in, side by side. */
 function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void }) {
-  if (pic.kind === "picks") return null;
-  const whole = pic.kind === "team";
+  if (pic.kind !== "lineup") return null;
+  const whole = false;
   const mine = pic.players.find((p) => p.playerId === me.playerId);
   const theirs = pic.players.find((p) => p.playerId === vs.playerId);
   if (!mine || !theirs) return null;
-  const total = (p: typeof mine, r: Row) => ("total" in p ? p.total : r.total);
-  const extra = (p: typeof mine) => ("bench" in p ? p.bench : p.out);
+  const total = (p: typeof mine) => p.total;
+  const extra = (p: typeof mine) => p.bench;
   const n = Math.max(mine.faces.length, theirs.faces.length);
   const cell = (f: (typeof mine.faces)[number] | undefined, right: boolean) =>
     f ? (
@@ -197,18 +203,18 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
     ) : (
       <div />
     );
-  const word = pic.kind === "team" ? "out" : "bench";
+  const word = "bench";
   const list = (fs: (typeof mine.faces)) => (fs.length ? fs.map((f) => `${firstOf(sc, f.name)} ${pts(f.points, whole)}`).join(" · ") : "nobody");
   return (
     <div data-compare={vs.name} className="mt-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="flex items-baseline gap-2">
           <b className="text-[15px] text-chyron">Yours</b>
-          <span className="type-num text-[34px] leading-none text-chyron">{pts(total(mine, me), whole)}</span>
+          <span className="type-num text-[34px] leading-none text-chyron">{pts(total(mine), whole)}</span>
         </span>
         <span className="text-[15px] font-bold text-muted-foreground">vs</span>
         <span className="flex items-baseline gap-2">
-          <span className="type-num text-[34px] leading-none">{pts(total(theirs, vs), whole)}</span>
+          <span className="type-num text-[34px] leading-none">{pts(total(theirs), whole)}</span>
           <b className="max-w-[110px] truncate text-[15px]">{vs.name}&apos;s</b>
         </span>
       </div>
@@ -231,6 +237,87 @@ function Compare({ pic, me, vs, sc, onFace }: { pic: Picture; me: Row; vs: Row; 
         </span>
       </div>
     </div>
+  );
+}
+
+type Team = Extract<Picture, { kind: "team" }>["players"][number];
+
+/**
+ * An Outlast game's card (docs/design-round/outlast-live-card-journey.md; PFD: in or out is the thing, for everyone at once):
+ * each person's row, their total, and their castaways as named faces in the order they were drafted. Someone out stays where
+ * they stood, grey, with the episode they went; tonight's moments you've revealed sit under the face they happened to, and one
+ * out tonight drains to grey as its tag wipes in. A face opens them on the cast card. Rows hold their height whatever happens.
+ */
+function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows: Row[]; sc: ScoreIt; results: LiveSeen[]; onFace?: (name: string) => void; name: string }) {
+  const { did, groupDid, left } = tonightOf(results, sc);
+  const groupOf = (n: string) => sc.cast.find((c) => c.name === n)?.group ?? null;
+  const tagOf = (n: string) => did.get(n) ?? (groupOf(n) ? groupDid.get(groupOf(n)!) : undefined) ?? null;
+  const cols = Math.max(1, ...teams.map((t) => t.team.length));
+  return (
+    <ol className="mt-3 flex flex-col gap-1" aria-label={`${name}: everyone's team`}>
+      {rows.map((r) => {
+        const t = teams.find((x) => x.playerId === r.playerId);
+        if (!t) return null;
+        const whose = r.you ? "yours" : `${r.name}'s`;
+        return (
+          <li
+            key={r.playerId}
+            data-row={r.name}
+            data-you={r.you ? "1" : undefined}
+            aria-label={`${r.rank}, ${r.you ? "you" : r.name}, ${fmt(r.total)} points, ${t.in} of ${t.team.length} still in`}
+            className={`rounded-[8px] px-2 pb-2 pt-1.5 ${r.you ? "bg-chyron text-chyron-foreground" : "bg-secondary/60"}`}
+          >
+            <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
+              <span className={`type-num text-right text-[20px] ${r.you ? "" : "text-muted-foreground"}`}>{r.rank}</span>
+              <span className="grid size-6 place-items-center rounded-[4px] text-[12px] font-extrabold text-[#121018]" style={{ background: r.you ? "#121018" : r.color, color: r.you ? "#ffc531" : undefined }}>
+                {r.you ? "Y" : r.name[0]?.toUpperCase()}
+              </span>
+              <b className={`truncate text-[15px] ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
+              <span className={`text-right text-[15px] tabular-nums ${r.you ? "font-extrabold" : ""}`}>
+                <Count value={r.total} delay={300} />
+              </span>
+            </div>
+            <ul className="mt-1.5 grid gap-1 pl-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 72px))` }}>
+              {t.team.map((f) => {
+                const tonight = left.has(f.name);
+                const out = f.outEp != null || tonight;
+                const tag = tonight ? null : out ? null : tagOf(f.name);
+                const first = firstOf(sc, f.name);
+                return (
+                  <li key={f.name} className="min-w-0">
+                    <button
+                      type="button"
+                      data-outlast-face={f.name}
+                      data-out={out ? (tonight ? "tonight" : "1") : undefined}
+                      disabled={!onFace}
+                      onClick={onFace ? () => onFace(f.name) : undefined}
+                      aria-label={`${f.name}, ${whose}, ${tonight ? "out tonight" : out ? `out in episode ${f.outEp}` : "still in"}${tag ? `, ${tag} tonight` : ""}`}
+                      className="nd-press flex w-full min-w-0 flex-col items-center gap-0.5 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                    >
+                      {/* Out: grey under a scrim of the row's own ground (the plate's ink on yours), so it never tints. */}
+                      <span className={`relative grid ${tonight ? "out-drain" : out ? "grayscale" : ""}`}>
+                        <CastFace name={f.name} sc={sc} size={44} />
+                        {out && <i aria-hidden className={`absolute inset-0 rounded-[4px] ${r.you ? "bg-[#121018]/45" : "bg-card/60"} ${tonight ? "animate-in fade-in duration-700 motion-reduce:animate-none" : ""}`} />}
+                      </span>
+                      <b className={`block w-full truncate text-center text-[12.5px] leading-tight ${out ? (r.you ? "opacity-60" : "text-muted-foreground") : ""}`}>{first}</b>
+                      <span className="flex h-[17px] w-full justify-center">
+                        {tonight ? (
+                          <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-[11px] font-bold leading-[17px] text-live-foreground">Out tonight</small>
+                        ) : out ? (
+                          <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>Ep {f.outEp}</small>
+                        ) : tag ? (
+                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-[11px] font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none ${r.you ? "bg-[#121018] text-chyron" : "bg-foreground text-background"}`}>{tag}</small>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -327,7 +414,7 @@ export function GameCards({ games, sc, cast = null }: { games: LiveGames["games"
       >
         {lead ? <CastCard sc={sc!} results={cast!.results} onOpen={cast!.onOpen} focus={focus} /> : null}
         {games.map((g) => (
-          <Card key={g.leagueId} game={g} sc={sc} onFace={cast ? onFace : undefined} />
+          <Card key={g.leagueId} game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? onFace : undefined} />
         ))}
       </div>
       {count > 1 && (

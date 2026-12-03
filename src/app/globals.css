@@ -477,6 +477,15 @@
   .boot-plate, .boot-tag, .boot-sweep { animation: none; }
   .boot-sweep { display: none; }
 }
+/* Outlast's card in the live view (live-cards.tsx): a castaway out tonight drains to grey where they stand while their
+   "Out tonight" tag wipes in from the left like a lower third. Once, on the moment it's revealed. */
+@keyframes out-drain { from { filter: none; } to { filter: grayscale(1); } }
+@keyframes out-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.out-drain { animation: out-drain 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.out-wipe { animation: out-wipe 450ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .out-drain, .out-wipe { animation-duration: 1ms; animation-delay: 0ms; }
+}
 /* Season results card's confetti (season-results-card.tsx): each piece flies out from the card's
    top-centre along its own --dx/--dy, spinning, then falls and fades. Played once on mount. */
 @keyframes confetti-pop {

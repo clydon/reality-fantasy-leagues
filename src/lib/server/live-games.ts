@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { castawayPoints, teamOrder } from "@/lib/game/classic-view";
+import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, type TableRow } from "@/lib/game/game-view";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
@@ -42,7 +42,7 @@ export interface LiveGameFace {
  */
 export type LiveGamePicture =
   | { kind: "lineup"; players: { playerId: string; total: number; faces: LiveGameFace[]; bench: LiveGameFace[] }[] }
-  | { kind: "team"; players: { playerId: string; in: number; faces: LiveGameFace[]; out: LiveGameFace[] }[] }
+  | { kind: "team"; players: { playerId: string; in: number; team: (LiveGameFace & { outEp: number | null })[] }[] }
   | { kind: "picks"; picks: { playerId: string; castaway: string | null; streak: number; out: boolean }[] };
 
 export interface LiveGame {
@@ -145,10 +145,11 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
       kind: "team",
       players: rows.map((r) => {
         const row = scores.find((x) => x.playerId === r.playerId);
-        const team = teamOrder(row?.roster ?? []);
-        const face = (c: (typeof team)[number]) => ({ name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id) });
-        const inn = team.filter((c) => c.status === "active");
-        return { playerId: r.playerId, in: inn.length, faces: inn.map(face), out: [...team.filter((c) => c.status !== "active"), ...(row?.formerRoster ?? [])].map(face) };
+        // In the order they were drafted, whoever's out where they stood (the card never moves a face), with the episode they went.
+        const team = [...(row?.roster ?? []), ...(row?.formerRoster ?? [])];
+        const epOf = (id: string | undefined) => (id ? ((draft.episodes ?? []).find((e) => e.id === id)?.number ?? null) : null);
+        const face = (c: (typeof team)[number]) => ({ name: c.name, points: castawayPoints(draft, c), sub: groupOf(c.id), outEp: c.status === "active" ? null : (epOf(c.exitEpisodeId) ?? 0) });
+        return { playerId: r.playerId, in: team.filter((c) => c.status === "active").length, team: team.map(face) };
       }),
     };
   }
