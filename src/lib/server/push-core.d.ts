@@ -82,5 +82,5 @@ export function sendPush(
   userIds: (string | null | undefined)[],
   type: NotificationType,
   message: PushWords,
-  opts?: { ignorePrefs?: boolean; seasonId?: string | null; couchId?: string | null; bell?: boolean }
+  opts?: { ignorePrefs?: boolean; seasonId?: string | null; couchId?: string | null; bell?: boolean; push?: boolean }
 ): Promise<{ sent: number; removed: number; kept: number }>;

@@ -61,7 +61,7 @@ const NOTIFICATION_TYPES = [
     sample: { title: "alex called off Wednesday's watch along", body: "Survivor 50 · Episode 5." } },
   { id: "poll", label: "Polls", description: "When someone on your couch starts a poll.",
     sample: { title: "riley started a poll", body: "Survivor 50 · Episode 5: Who goes home?" } },
-  { id: "liveCall", label: "Calls on a game you're watching", description: "When someone on your couch makes a call on a game you're watching and you're not in its watch along.",
+  { id: "liveCall", label: "Calls on what you're watching", description: "When someone on your couch makes a call on a game or an episode you're watching and you're not in its watch along.",
     sample: { title: "alex's call", body: "How does the next drive end?" } },
   { id: "bingoLine", label: "Bingo", description: "When someone on your couch calls BINGO (on an older card, when a line of yours or theirs counts).",
     sample: { title: "riley called BINGO", body: "Survivor 50 · Episode 5 · Look at their card" } },
@@ -193,7 +193,7 @@ async function deliver(sub, payload, options) {
 // through the guard), anyOf (any of these types on is enough to push) }.
 //
 // opts: { seasonId (whose show's switches apply), couchId (a chat's couch, whose own chat choice applies), bell: false (push
-// only: chat), ignorePrefs (the "send test notification" button, which has to work even for someone who has switched every real
+// only: chat), push: false (the bell only, no push: a quiet notice, like a show call research corrected), ignorePrefs (the "send test notification" button, which has to work even for someone who has switched every real
 // type off; nothing kept) }.
 //
 // Every push carries `settings`, where its Notification settings button (public/sw.js, on phones that show buttons) opens: a
@@ -227,6 +227,7 @@ async function sendPush(pool, userIds, type, message, opts) {
         if (!(await keep(pool, reader.userId, type, words, o.seasonId))) continue;
         result.kept++;
       }
+      if (o.push === false) continue;
       if (!o.ignorePrefs) {
         if (!pushAllowed(type, reader.disabled, reader.showOff, words.anyOf, { muted: reader.muted, chat: type === "chat" ? reader.chat : null })) continue;
         // Something only the new design can open isn't pushed to someone on classic (it's in their bell for later).

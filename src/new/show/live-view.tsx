@@ -251,20 +251,23 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
 
 // ---- the thumb ----
 
-/** At the thumb: the room, and Score it naming the next moment (Round 2b). */
-export function Thumb({ sc, results, unread, opensAt, onRoom, onScore }: { sc: ScoreIt | null; results: LiveSeen[]; unread: number; opensAt: string | null; onRoom: () => void; onScore: () => void }) {
+/** At the thumb: the room, the game button (show calls: Make a game on the episode), and Score it naming the next moment (Round 2b),
+ *  with a count of the calls waiting to be scored. */
+export function Thumb({ sc, results, unread, opensAt, onRoom, onScore, game, waiting = 0 }: { sc: ScoreIt | null; results: LiveSeen[]; unread: number; opensAt: string | null; onRoom: () => void; onScore: () => void; game?: React.ReactNode; waiting?: number }) {
   const next = sc ? nextSegment(sc, results) : null;
   return (
-    <div data-toast-floor className={`grid gap-2.5 px-4 pt-3 ${sc || opensAt ? "grid-cols-[56px_1fr]" : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+    <div data-toast-floor className={`grid gap-2.5 px-4 pt-3 ${sc || opensAt ? (game ? "grid-cols-[56px_56px_1fr]" : "grid-cols-[56px_1fr]") : "grid-cols-1"}`} style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
       <button type="button" data-room onClick={onRoom} aria-label="Reactions" className={`nd-press relative grid h-14 place-items-center rounded-[10px] bg-card ${sc || opensAt ? "" : "grid-flow-col gap-2.5"}`}>
         <MessageCircle className="size-[22px]" aria-hidden />
         {!sc && !opensAt && <span className="type-caption text-[20px]">React</span>}
         {unread > 0 && <i className="absolute right-1.5 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-foreground px-1 text-[11px] font-extrabold not-italic text-background">{unread}</i>}
       </button>
+      {(sc || opensAt) && game}
       {(sc || opensAt) && (
-        <button type="button" data-score-it onClick={onScore} disabled={!!opensAt || !sc} className="nd-press flex h-14 items-center justify-between rounded-[10px] bg-chyron px-4 text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
-          <span className="type-caption text-[22px]">Score it</span>
-          <small className="text-[13px] font-semibold">{opensAt ? `opens at ${opensAt}` : next ? `next: ${thumbSeg(next.name)}` : "what happened?"}</small>
+        <button type="button" data-score-it onClick={onScore} disabled={!!opensAt || !sc} aria-label={`Score it${waiting ? `, ${waiting} ${waiting === 1 ? "call" : "calls"} to score` : ""}`} className="nd-press relative flex h-14 min-w-0 items-center justify-between gap-2 rounded-[10px] bg-chyron px-4 text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
+          {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1 -top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-live px-1.5 text-[12px] font-extrabold not-italic text-white shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
+          <span className="type-caption flex-none text-[22px]">Score it</span>
+          <small className="min-w-0 truncate text-[13px] font-semibold">{opensAt ? `opens at ${opensAt}` : next ? `next: ${thumbSeg(next.name)}` : "what happened?"}</small>
         </button>
       )}
     </div>
@@ -351,7 +354,7 @@ export interface ScoreActions {
 /** Where Score it opens: its first question, or a result's own screen (approach B: the picker is the editor). */
 export type ScoreOpen = { k: "what" } | { k: "edit"; r: LiveSeen; adding?: boolean };
 
-export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt; open: ScoreOpen | null; results: LiveSeen[]; onClose: () => void; act: ScoreActions }) {
+export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: ScoreIt; open: ScoreOpen | null; results: LiveSeen[]; onClose: () => void; act: ScoreActions; top?: React.ReactNode }) {
   const entries = useMemo(() => entriesOf(sc), [sc]);
   const first: Step = { k: "what", seg: nextSegment(sc, results)?.id ?? sc.shapes.segments[0]?.id ?? null, who: null };
   const [trail, setTrail] = useState<Step[]>([first]);
@@ -435,6 +438,7 @@ export function ScoreItSheet({ sc, open, results, onClose, act }: { sc: ScoreIt;
     sub = step.who ? "what did they do?" : "tap who or what first";
     body = (
       <div className="flex flex-col gap-3">
+        {!step.who && top}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" data-score-who>
           {sc.cast.map((c) => (
             <button key={c.name} type="button" aria-pressed={step.who === c.name} onClick={() => setTrail([{ ...step, who: step.who === c.name ? null : c.name }])} className={`flex w-[52px] flex-none flex-col items-center gap-1 rounded-[4px] p-0.5 ${step.who === c.name ? "outline-2 outline-chyron" : ""}`}>

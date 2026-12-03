@@ -37,6 +37,8 @@ export interface AddBody {
   at?: unknown;
   mode?: unknown;
   replaces?: unknown;
+  /** A show call it answers (its shortcut in Score it, or its card's What happened?): it settles that call only (show-calls.ts). */
+  call?: unknown;
 }
 
 /** What an add names, checked against the season: its people, and its group, whom, member, votes or number. */
@@ -123,6 +125,20 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
   const said = await saidOf(seasonId, n, rec, body);
   const slot = rec.slot && rec.slotByPerson ? `${rec.slot}:${said.people[0]}` : rec.slot;
   const replaces = typeof body.replaces === "string" && isUuid(body.replaces) ? body.replaces : null;
+  // A call it answers: one on this episode and couch (or yours alone), made from this entry.
+  let call: string | null = null;
+  if (body.call !== undefined && body.call !== null) {
+    const id = typeof body.call === "string" && isUuid(body.call) ? body.call : null;
+    const { rows } = id
+      ? await pool.query<{ entry: string | null }>(
+          "SELECT ask->>'entry' AS entry FROM show_calls WHERE id = $1 AND season_id = $2 AND episode = $3 AND couch_id IS NOT DISTINCT FROM $4::uuid AND (couch_id IS NOT NULL OR made_by = $5)",
+          [id, seasonId, n, couch, user.id]
+        )
+      : { rows: [] };
+    if (!rows[0]) throw new HttpError(404, "Call not found");
+    if (rows[0].entry && rows[0].entry !== rec.entry) throw new HttpError(400, "That isn't what the call asks");
+    call = id;
+  }
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -160,6 +176,8 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
        ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), mode = EXCLUDED.mode, confirmed_at = now(), taken_back_at = NULL`,
       [id, user.id, Math.min(at, aired), mode]
     );
+    // Scored from a call: the result is that call's answer (one already tied to a call keeps it).
+    if (call) await client.query("UPDATE live_results SET call_id = $2 WHERE id = $1 AND call_id IS NULL", [id, call]);
     await client.query("COMMIT");
     return { id, agreed: !!match };
   } catch (e) {

@@ -117,6 +117,8 @@ export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
+export type { CallsRead, CallView } from "@/lib/server/show-calls";
+import type { CallsRead } from "@/lib/server/show-calls";
 export type { LiveSeen } from "@/lib/server/live-results";
 export type { LiveGames, LiveLock } from "@/lib/server/live-games";
 import type { LiveLock } from "@/lib/server/live-games";
@@ -2231,6 +2233,22 @@ export const scoreApi = {
     if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't take it back (${res.status})`), { status: res.status });
   },
 };
+/** Show calls (docs/PLAN-show-calls.md; src/lib/server/show-calls.ts): what's offered at your point and the episode's calls, making
+ *  one (with its 10 s Undo), answering, the couch's say, ending, carrying. */
+export const showCallsApi = {
+  read: (seasonId: string, couchId: string | null, episode: number, at: number | null) =>
+    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) })),
+  make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; answer?: string | null; bots?: number }) =>
+    post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+  act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
+    post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
+  undo: async (seasonId: string, couchId: string | null, episode: number, id: string) => {
+    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), { method: "DELETE" });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't undo it (${res.status})`), { status: res.status });
+  },
+};
+
 /** One add to Score it: its entry and moment, whom it names, and where your clock was. */
 export interface ScoreAdd {
   entry: string;
@@ -2239,6 +2257,8 @@ export interface ScoreAdd {
   people?: string[];
   group?: string;
   on?: string[];
+  /** A show call it answers (its shortcut, its card's What happened?). */
+  call?: string;
   member?: string;
   votes?: number;
   amount?: number;

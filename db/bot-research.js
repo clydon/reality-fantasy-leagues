@@ -72,6 +72,7 @@ const Trivia = require("./trivia-research.js");
 const Bingo = require("./bingo-research.js");
 const FactsRun = require("./facts-research.js");
 const MomentsRun = require("./moments-research.js");
+const ShowCallRun = require("./show-call-research.js");
 const FinalResults = require("../src/lib/game/final-results.js");
 const CardResearch = require("./card-research.js");
 const CallResearch = require("./call-research.js");
@@ -1113,11 +1114,23 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false } = {})
         moments = { asked: [], line: `Added moments: ${e.message}`, changed: [], repairs: [] };
       }
     }
+    // Show calls (docs/PLAN-show-calls.md step 4): the calls made during this episode that research hasn't settled, asked on their
+    // own with the occurrence each means, and filed on each call (db/show-call-research.js askCalls). Never the leagues' results;
+    // its failing doesn't fail the run.
+    let calls = null;
+    if (!dry) {
+      try {
+        calls = await ShowCallRun.askCalls(pool, season, episode, ask);
+      } catch (e) {
+        calls = { asked: [], line: `Calls: ${e.message}`, changed: [], repairs: [] };
+      }
+    }
     const d = run.decisions || {};
     const result = {
       researchId: run.id || null,
       merged: again,
       ...(moments ? { moments } : {}),
+      ...(calls ? { calls } : {}),
       ...(only ? { only } : {}),
       inserted: d.inserted || 0,
       updated: d.updated || 0,
@@ -1133,9 +1146,9 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false } = {})
       const filed = replaces ? { ...run, submitted: run.payload } : run;
       const sent = await send.full({ seasonId: season.id, episode, run: filed, source: kind === "tiebreak" ? "tiebreak" : "autopilot", ...(replaces ? { replaces } : {}) });
       const lead = kind === "tiebreak" ? "Tie-break: " : "";
-      return finish(true, `${lead}${sent.count} of ${sent.facts} result(s) in every league${again ? " (the stored answers merged too)" : ""}${moments ? `. ${moments.line}` : ""}`, { ...result, submission: sent.researchId, live: sent.count });
+      return finish(true, `${lead}${sent.count} of ${sent.facts} result(s) in every league${again ? " (the stored answers merged too)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}`, { ...result, submission: sent.researchId, live: sent.count });
     }
-    return finish(true, `${result.inserted} new result(s) to review${again ? " (merged into the earlier answers)" : ""}${moments ? `. ${moments.line}` : ""}`, result);
+    return finish(true, `${result.inserted} new result(s) to review${again ? " (merged into the earlier answers)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}`, result);
   } catch (e) {
     return finish(false, e instanceof Error ? e.message : String(e), null);
   }

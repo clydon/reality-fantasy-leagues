@@ -17,9 +17,15 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master at 792320dd, pushed 2026-11-30)
+## Live (production = origin/master at show-calls' tip, pushed 2026-12-02)
 
 Newest first. The plan or archive section named holds the detail.
+- **Show calls: Make a game on a show's episode** (2026-12-02 evening, pushed on the user's word, an episode night; migration 0467
+  `show_calls`, rehearsed on a Neon copy of production; rollback snapshot `pre-showcalls-2026-12-02`, 7 days).
+  [PLAN-show-calls.md](PLAN-show-calls.md) steps 1-6: what's offered at your point from the rulebook and stage, calls answered at
+  each person's own moment, decided when scored (Score it's Calls waiting), research's correction as a quiet morning notice,
+  carry-over the morning after, the live view's game button, Tonight's and the Games tab's doors, the over/under, computer players,
+  how the calls went on Tonight and Episodes. Design: [design-round/night-game-journey.md](design-round/night-game-journey.md).
 - **Make a game steps 1-5, Watch along late or after, a sports game's place, picking by the numbers** (2026-11-30, pushed in
   steps through 792320dd; migrations 0464 `sports_plays`, 0465 watch-along places and 0466 `sports_call`). [PLAN-make-a-game.md](PLAN-make-a-game.md)
   steps 1-5 (part of a game in the engine, what a part game counts, kinds of play, the sheet, calls in the chat) and BACKLOG 308 (a
@@ -163,6 +169,13 @@ Newest first. The plan or archive section named holds the detail.
   2026-11-09, rulebooks for every season, bingo, GIF reactions, the first-time tour) is in [PLANS.md](PLANS.md) under Done.
 
 ## In flight
+
+- **Show calls step 7: the episode thread answers the calls** (the user's idea, 2026-12-02; measured, not wired):
+  [PLAN-show-calls.md](PLAN-show-calls.md) step 7. A free local model (Gemma 4 E4B, 5 GB: fits the free VM) labels the live
+  thread's comments; our rule decides. On 4 CPU cores a read every minute stays under a minute, but it's 3 right, 1 wrong, 2
+  undecided of 6 calls: not enough to settle a call alone. **Waiting on the user:** ship it as a suggestion ("The thread says Mike ·
+  Agree") or measure more (each read given the minutes before as context; telling one challenge's cheering from another's).
+
 
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
   pushed bf544832 2026-11-29, see Live): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
