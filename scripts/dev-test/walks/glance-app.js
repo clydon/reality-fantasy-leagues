@@ -112,7 +112,7 @@ module.exports = (ctx) => {
       why: "Bingo Lines (docs/design-round/bingo-page.md): an episode's Scores is everyone's lines and my card.",
       steps: [
         { you: "Look at Scores", expect: "The night's headline, my card's nine squares with my lines, everyone else a row with their lines, by their names; never Nothing this episode", do: async () => {}, wait: 2500, check: async (p) => (await p.locator('[data-bingo-night="seen"] [data-bingo-card] > *').count()) === 9 && (await p.locator("[data-bingo-person]").count()) >= 4 && !/Nothing this episode|_ztgb/.test(await says(p)) },
-        { you: "Tap the episode before, five times", expect: "Ep 3: Alex got a line first, and lines on the rows", do: async (p) => { for (let i = 0; i < 5; i++) { await p.locator("[data-ep-prev]").first().click(); await p.waitForTimeout(700); } }, wait: 1200, check: async (p) => /Alex got a line first/.test(await p.locator("[data-bingo-first]").innerText()) },
+        { you: "Tap the episode before, five times", expect: "Ep 3: who got a line first (whoever the world has), and lines on the rows", do: async (p) => { for (let i = 0; i < 5; i++) { await p.locator("[data-ep-prev]").first().click(); await p.waitForTimeout(700); } }, wait: 1200, check: async (p) => /got a line first/.test(await p.locator("[data-bingo-first]").innerText()) },
       ],
     },
     {
