@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 328.**
+  item takes the next free number: **the next is 333.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -60,6 +60,25 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 ---
 
 ## Now: small and ready
+
+**332. Important: Score it says when the moment happened, and a new time picker for the episode.** The user, 2026-12-02
+(Survivor 51 Ep 11): "we need an option within score it to say when a moment you are recording happened ... redoing the time
+picker for the episode, the number entry isnt as easy as i thought it should be". Today every result is stamped with your clock
+the moment you tap (src/new/show/watch-along.tsx scoreAct.add; the write's `at`, src/lib/server/live-results-write.ts). That's
+wrong whenever you score late: you paused to look something up, you scored after the segment, or (since 10ab4acb) you're scoring
+after research's results are in, where the whole point is to give later viewers *when* it happened (research has no timing). A
+result at the wrong moment reaches everyone behind you at the wrong moment, spoiling it early or arriving late.
+- **When it happened, in Score it:** each add defaults to now, with a quiet way to say "it happened at …" (back a minute, the
+  segment's start, or a time), shown on the result's line and changeable after (agreeing with someone else's keeps the latest
+  moment, as now). Calls' What happened? too (it scores through the same write). The server already takes any `at` up to what's
+  aired; the 30 s delay for others (LATE_MS) runs from that moment.
+- **The time picker (SetTimeSheet, watch-along.tsx):** a free text field with `inputMode="text"`, so a phone opens the letters
+  keyboard and you have to find the colon ("23:10"). Redo it as one control both places use (Your clock, and Score it's "when"):
+  a number pad with the colon put in for you, or minute and second wheels, or a scrubber along the episode with ±10 s; preset
+  to the likely answer (the control set to it up front, not a menu of ways to choose: now, or the segment's start). Through impeccable, phone first at 390, with a
+  walkthrough (mis-tap, Back) per HUMAN-WALKTHROUGH-DESIGN.md.
+Checks: check-community-scoring.js (a result at a chosen earlier moment reaches a later viewer then), walkthrough.js. [M · watch
+along · important]
 
 **327. Starting to watch your week, catching up: the screens that say what locks.** Since 2026-12-02 (the user: "if I'm watching
 along it essentially means I'm locking in my lineups and so should the bots"), starting Watch along on the week you're catching
