@@ -52,7 +52,9 @@ say and replace the draft. Nothing here ever moves a final score.
   reaches anyone who hasn't seen it yet, and stops counting; one they **agree** with reaches later viewers as research's, at
   the moment the couch gave it (research's results carry no episode time of their own). A research result nobody scored
   reaches a later viewer at the end of its segment's time if anyone's is known, else at the episode's end. A result added after
-  research's are in counts for nothing. Contradicted is judged only on what research answers: a moment the league answers (a
+  research's are in is still taken (the user, 2026-12-02, reversing the line before: "research might have it, it does
+  not have the timing of when this event resolved"): research judges it like any other, so one it agrees with gives later
+  viewers research's result at the moment it was scored (30 s on, as anyone else's), and one it contradicts reaches nobody. Contradicted is judged only on what research answers: a moment the league answers (a
   talk show's, `answeredBy: 'league'`) stays the couch's (3.8 settles those).
 
 ## The tables (migration 0457, or the next free number at merge; additive)
@@ -116,7 +118,7 @@ the group named, whoever its members were taken to be; a count of votes, an amou
 
 1. **Engine and server. Built 2026-11-28.** The tables; add, agree, confirm, change, take back, open, hide; the read inside
    watch along, asked for and versioned; no doubling and the latest time; splits and the most recent confirmed; the draft
-   standings (pure); the refusals (aired, yours to watch, research's in, the rulebook, the cast). Its entries: one, any, exactly,
+   standings (pure); the refusals (aired, yours to watch, the rulebook, the cast). Its entries: one, any, exactly,
    order, save, a face-off, lands, count, amount, a talk show's tallies, and who went home (a way out, or a vote's out). Checks:
    tests/live-results.test.js (the rules), `scripts/dev-test/check-community-scoring.js` (zt rows, up and down, four couch
    members' clocks: 31 checks), compare-totals (no league moves), check-backup-restore.js (the three tables backed up and
@@ -125,7 +127,7 @@ the group named, whoever its members were taken to be; a count of votes, an amou
    fire-making: `entryShapes` now gives a face-off its way out); a group's win (its members at that episode); who then on whom;
    a team's member; an amount's number; a talk show's +1 naming someone; research's results nobody scored, placed in the feed.
    B2's "you tapped" needed nothing: its recommendation gave way to the user's rule (Answered), and a tap after research's
-   results are in is refused. Checks: tests/live-results.test.js (11, on Survivor's, Big Brother's, The Amazing Race's and Below
+   results are in was refused until 2026-12-02 (now taken, for its timing). Checks: tests/live-results.test.js (11, on Survivor's, Big Brother's, The Amazing Race's and Below
    Deck's own rulebooks), check-community-scoring.js (42), check-backup-restore.js (the research marks).
 3. **The screens**, once the designs are approved: Score it as approach B, the feed's covered results, the draft standings on
    the game cards, served and shown (the UI build, docs/PLAN-casual-backend.md "Left for the UI build"; BACKLOG 278).

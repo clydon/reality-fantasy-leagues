@@ -2,7 +2,7 @@ import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { agreesWith, liveRecord, type LiveRecord } from "@/lib/game/live-results";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
-import { couchResults, groupsAt, RESEARCH_ITEM, researchFacts, scoreBook, waysOf } from "./live-results";
+import { couchResults, groupsAt, RESEARCH_ITEM, scoreBook, waysOf } from "./live-results";
 import { watchAccess } from "./watch-along";
 
 // Community scoring, the writes (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; the read is
@@ -10,8 +10,10 @@ import { watchAccess } from "./watch-along";
 // of a split, take yours back, open one or hide it for yourself (one of research's results nobody scored too). Each is made with
 // one of Score it's entries from the season's rulebook (formats/rulebook-entry.js, the rules' liveRecord) and checked against
 // the season: the moment is one of the entry's; the people are in its cast and as many as the entry takes; a group is one in
-// the game at the episode. Only on an episode you may watch that has aired, at a moment that has, and never once research's
-// results for it are in (a draft after that counts for nothing: the user, 2026-11-28).
+// the game at the episode. Only on an episode you may watch that has aired, at a moment that has. Research's results being in
+// doesn't stop it (the user, 2026-12-02: research has no timing; a result scored after gives later viewers its moment): research
+// still judges it, so one it agrees with reaches them as research's at the moment scored, and one it contradicts reaches nobody
+// who hasn't seen it.
 
 const AHEAD_SLACK_MS = 5000;
 const BURST_MAX = 12;
@@ -115,7 +117,6 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
   const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = msParam(body.at, "at");
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
-  if ((await researchFacts(seasonId, n)) !== null) throw new HttpError(409, `Episode ${n}'s results are in, so its draft is research's now`);
   const mode = body.mode === "live" ? "live" : "stream";
   const book = await scoreBook(seasonId);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
@@ -204,8 +205,7 @@ async function resultFor(user: SessionUser, seasonId: string, couchId: string | 
 
 /** Confirm a side of a split (or agree with a friend's): it's the most recently confirmed, so it counts (B1b). */
 export async function confirmLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, body: { at?: unknown; mode?: unknown }, now = new Date()) {
-  const { n, aired } = await resultFor(user, seasonId, couchId, nIn, resultId, now);
-  if ((await researchFacts(seasonId, n)) !== null) throw new HttpError(409, `Episode ${n}'s results are in, so its draft is research's now`);
+  const { aired } = await resultFor(user, seasonId, couchId, nIn, resultId, now);
   const at = Math.min(msParam(body.at, "at"), aired);
   await pool.query(
     `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, $4)

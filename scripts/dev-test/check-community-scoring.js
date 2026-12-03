@@ -12,7 +12,7 @@
 //   - Hide it for me (gone from jordan's alone), taking yours back (the result stands while riley's stands);
 //   - agreeing whoever shares: jordan, watching privately, scores who sat out; riley's same is the same result, which alex sees
 //     with riley's tap alone, and jordan with both;
-//   - the refusals: sam (behind, on 3) on Episode 6 (403), Episode 5 (its results are in: 409), a moment that hasn't aired (409),
+//   - the refusals: sam (behind, on 3) on Episode 6 (403), a moment that hasn't aired (409),
 //     something the show doesn't score (400), two people for one winner (400), a name not in the cast (400);
 //   - slice 2: alex scores Toka's tribe Immunity (the tribe, with its four still in), riley's Toka is the same result, a tribe
 //     that isn't in the game is refused; the votes read for C, vote by vote (jordan's count of two and riley's are one result),
@@ -21,7 +21,9 @@
 //     tribe Immunity, C was voted out, A was safe with no votes): riley's drafts reach her marked contradicted and not counting;
 //     her fire-making, sent to jordan covered and never opened, never reaches him again; jordan's own Immunity, alex's Toka, the
 //     votes and C going home agree; A's safe with no votes, which nobody scored, reaches jordan as research's at Tribal
-//     Council's end and 30 s on (7:30, 8:00), covered, and opens with a tap; scoring Episode 6 is refused (409).
+//     Council's end and 30 s on (7:30, 8:00), covered, and opens with a tap; scoring Episode 6 still works (the user, 2026-12-02:
+//     it gives later viewers the moment research hasn't): riley scores B's fire-making at 7:05, research's agrees, so it reaches
+//     jordan as research's at 7:05 and 30 s on, and research's own fire-making item goes.
 // Puts everything back: the results scored here, the made-up results and Episode 6's air time.
 //
 //   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -152,8 +154,6 @@ const MIN = 60_000;
     // ---------- refusals ----------
     r = await add("sam", { ...score, people: [A], at: MIN });
     check(r.status === 403, "sam (behind, on 3) on Episode 6: 403", JSON.stringify(r.body));
-    r = await add("alex", { ...score, people: [A], at: MIN }, 5);
-    check(r.status === 409 && /results are in/.test(r.body.error), "Episode 5 (its results are in): 409", JSON.stringify(r.body));
     r = await add("alex", { ...score, people: [A], at: 20 * MIN });
     check(r.status === 409 && /hasn't aired/.test(r.body.error), "a moment that hasn't aired (20:00, ten minutes in): 409", JSON.stringify(r.body));
     r = await add("alex", { entry: "nothingLikeIt", people: [A], at: MIN });
@@ -232,8 +232,19 @@ const MIN = 60_000;
     const rv2 = await readV("jordan", 8 * MIN, rv1.rv);
     const opened = rv2.results?.find((s) => s.id === safe?.id);
     check(r.status === 200 && rv2.rv !== rv1.rv && opened?.result?.moment === "zeroVotesSafe" && opened.result.people[0] === A, "opened with a tap: A, safe with no votes (and the version moved)", JSON.stringify(opened));
-    r = await add("riley", { ...score, people: [B], at: 7 * MIN });
-    check(r.status === 409 && /results are in/.test(r.body.error), "scoring Episode 6 once its results are in: 409", JSON.stringify(r.body));
+    // Scoring once research's are in gives the moment research hasn't: riley's B fire-making at 7:05 agrees, so jordan gets it at
+    // 7:35 as research's (not covered research's fire-making item at Tribal's end any more).
+    const itemsBefore = (await readV("jordan", 9 * MIN, "")).results.filter((s) => s.research).length;
+    r = await add("riley", { entry: "fireMaking", moment: "fireMakingWon", people: [B], at: 7 * MIN + 5000, mode: "stream" });
+    const late = r.body.id;
+    check(r.status === 200 && !!late, "scoring Episode 6 once its results are in: taken (a timing research doesn't have)", JSON.stringify(r.body));
+    seen = await read("jordan", 7 * MIN + 34_000);
+    check(!seen.some((s) => s.id === late), "at 7:34 it hasn't reached jordan (30 s after its moment)", JSON.stringify(seen.filter((s) => s.id === late)));
+    seen = await read("jordan", 7 * MIN + 36_000);
+    const got = seen.find((s) => s.id === late);
+    check(!!got && got.verdict === "agrees" && got.counts, "at 7:36 it has: research agrees, it counts", JSON.stringify(got));
+    const itemsAfter = (await readV("jordan", 9 * MIN, "")).results.filter((s) => s.research).length;
+    check(itemsAfter === itemsBefore - 1, "research's own fire-making item is gone (riley's gives it)", JSON.stringify({ itemsBefore, itemsAfter }));
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
