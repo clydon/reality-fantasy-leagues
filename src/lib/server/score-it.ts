@@ -1,6 +1,7 @@
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
@@ -41,7 +42,7 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
     groupColors(seasonId),
     pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
   ]);
-  const cast = photos.rows.filter((r) => at.has(r.name)).map((r) => ({ name: r.name, photo: r.photo_url, group: at.get(r.name) ?? null }));
+  const cast = photos.rows.filter((r) => at.has(r.name)).map((r) => ({ name: r.name, photo: publicMediaSrc(r.photo_url), group: at.get(r.name) ?? null }));
   const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? null }));
   const c = blocks.cast;
   const word = c?.groups?.singular ?? null;
