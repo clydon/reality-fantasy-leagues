@@ -1346,7 +1346,8 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
 }
 
 /** The ladder: rank, the person, their line (last episode's change and how they moved; a pool's last five and hearts; episodes won as
- *  pips), their total, and a bar on one scale with the last episode lit; the gap between rungs; the spec's lines (the cut, the
+ *  pips), their total, and a bar on one scale with the last episode lit (no gap figure between rungs: the user, 2026-12-03, "too much information ... you
+ *  could just do the math yourself"; yours is the line above); the spec's lines (the cut, the
  *  playoffs). Tap anyone for you and them. */
 function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const rows = gl.byPlace;
@@ -1494,17 +1495,6 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   };
   const out: ReactNode[] = [];
   stillIn.forEach((x, i) => {
-    if (i > 0 && bars) {
-      const gap = stillIn[i - 1].value - x.value;
-      if (gap > 0)
-        out.push(
-          // On the rung's name and bar: its padding (12) + the place (26) + the face (34) + their two gaps (10 each) = 92, less this row's 12;
-          // a row of its own between the rungs (it hung off the bar above, half into the next row).
-          <div key={`gap-${x.playerId}`} aria-hidden className="mx-3 flex h-4 items-center gap-2 pl-[80px] text-[11.5px] font-bold leading-none text-muted-foreground after:h-px after:flex-1 after:bg-border">
-            {num(gap)}
-          </div>
-        );
-    }
     out.push(rung(x));
     if (po?.after && i === po.after - 1) out.push(<Line key="po" label={po.label} quiet />);
     if (cut?.going && stillIn.length - 1 - i === cut.going.length) out.push(<Line key="cut" label={`${cut.label} · the lowest goes`} />);
