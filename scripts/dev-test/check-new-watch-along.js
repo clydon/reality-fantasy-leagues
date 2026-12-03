@@ -17,8 +17,8 @@
 //   - GIFs: none without KLIPY_API_KEY or the stand-in (fake-gifs.js, `x-gys-gifs`), trending and a search with it.
 //   In a real browser at --width (390 by default): as sam (with the stand-in's GIFs and a wake lock stand-in), Tonight's card,
 //   the start, the screen kept on, Set the time, the couch's comments 30 s late and their pins, a reaction arriving on the poll,
-//   reacting, saying something, a GIF, taking one back, pause, the bingo card, End with Reveal your scores, closing and picking up
-//   where he left off; as riley (no GIFs: no button), the Traitors (a show she only watches): End, React with a GIF marking
+//   reacting, saying something, a GIF, taking one back, pause, the bingo card, End with Reveal your scores, closing (the return bar) and
+//   opening it again carried on, as if he'd kept watching; as riley (no GIFs: no button), the Traitors (a show she only watches): End, React with a GIF marking
 //   Episode 3 seen and opening the GIF sheet (Rate it's stars until 2026-11-01); as alex, Episode 6 on air (Live TV, Ad break,
 //   saying something), Up next's and Previously on's Watch along on the hub; as zt_so_sam (solo, on 3), the solo hub's Watch
 //   along. Nothing wider than the screen; no page errors.
@@ -756,13 +756,20 @@ const MIN = 60_000;
       await pg.locator("[data-watch-keep]").click();
       await pg.locator("[data-watch-end]").waitFor({ state: "detached", timeout: 5000 });
       check(true, "Keep watching: back to the clock");
-      // Close it, and come back: Pick up where he left off.
+      // Close it, and come back (the user, 2026-12-02): the return bar over Tonight, and opening it again offers Carry on first, as
+      // if he'd kept watching (check-watch-return.js has the bar's and the three choices' own cases).
+      const leftAt = await clockOf(pg);
       await pg.locator(`${layer} button[aria-label="Close"]`).first().click();
       await pg.locator(layer).waitFor({ state: "detached", timeout: 10_000 });
       check(!/page=watch/.test(pg.url()) && (await pg.evaluate(() => window.__wake)).includes("released"), "Close: back to Tonight, the screen let go", pg.url());
+      const returnBar = pg.locator('[data-watch-return="4"]');
+      check(await returnBar.waitFor({ timeout: 5000 }).then(() => true, () => false), "Close: the return bar for Episode 4 over Tonight");
+      await pg.waitForTimeout(2200);
       await cardEl.click();
-      await pg.locator('[data-start="resume"]').waitFor({ timeout: 10_000 });
-      check(/Pick up at 1:\d\d/.test(await pg.locator('[data-start="resume"]').innerText()), "opening it again: Pick up at where he was", await pg.locator('[data-start="resume"]').innerText());
+      await pg.locator('[data-watch-start="back"] [data-start="carry"]').click({ timeout: 10_000 });
+      await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
+      await pg.waitForTimeout(400);
+      check((await clockOf(pg)) >= leftAt + 2, "opening it again: Back to Episode 4, Carry on: the clock carried on through the time away", `${leftAt} → ${await clockOf(pg)}`);
       await S.shot("resume");
       const errs = S.errors();
       check(errs.length === 0, "sam: no page errors", errs.join(" | "));

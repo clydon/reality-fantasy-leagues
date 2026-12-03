@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronUp, Crown, ExternalLink, Eye, Flame, Grid3x3, Laugh, Lock, Pause, Play, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronRight, ChevronUp, Crown, ExternalLink, Eye, Flame, Grid3x3, Laugh, Lock, Pause, Play, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   BEAT_MS,
@@ -75,6 +75,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { openBingo } from "./bingo";
 import { GameCards } from "./live-cards";
+import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
@@ -246,7 +247,15 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
   );
 }
 
-type Saved = { at: number; mode: Mode };
+/** Where you'd got to. `clock` (since 2026-12-02): the clock itself, so coming back carries on as if you'd never left (running on
+ *  through the time away, or paused where you paused it); `ad`, in an ad break; `runtimeMs`, for knowing it's over before it reads. */
+type Saved = { at: number; mode: Mode; clock?: Clock; ad?: boolean; runtimeMs?: number; savedAt?: number };
+
+/** Carrying on as if it had never stopped: a running clock runs on; a paused one (or an ad break) runs from when you left. */
+function carryClock(s: Saved): Clock | null {
+  if (s.clock && s.clock.since !== null && !s.ad) return s.clock;
+  return s.savedAt ? { at: s.at, since: s.savedAt } : null;
+}
 type Mode = "stream" | "live";
 const savedKey = (seasonId: string, n: number) => `gys-watch:${seasonId}:${n}`;
 
@@ -318,10 +327,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const me = useMe().id;
   const refreshBingo = useRefreshBingo();
   const [saved] = useState(() => readSaved(seasonId, n));
-  const [phase, setPhase] = useState<"start" | "on" | "end">("start");
+  // Back in from the return bar (watch-return.tsx; the user, 2026-12-02: "the most likely thing is to continue as if the show never
+  // paused"): no Start, its clock as you left it, running on through the time away. Opened any other way, the Start asks (Carry on
+  // first). Together, the night's session has the clock.
+  const back = saved?.clock && !(couchId && planAsked) && carryingOn(seasonId, n) ? saved : null;
+  const [phase, setPhase] = useState<"start" | "on" | "end">(back ? "on" : "start");
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "stream");
-  const [clock, setClock] = useState<Clock>({ at: 0, since: null });
-  const [ad, setAd] = useState(false);
+  const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
+  const [ad, setAd] = useState(back?.ad ?? false);
   const [info, setInfo] = useState<WatchRead | null>(null);
   const [lines, setLines] = useState<Reaction[]>([]);
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
@@ -376,7 +389,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const loads = useRef(0);
   const clockRef = useRef(clock);
   const phaseRef = useRef(phase);
-  const runtimeMs = (info?.runtimeMin ?? card.data?.runtimeMin ?? 60) * 60_000;
+  // Until the episode's own reads: the length kept with where you'd got to, so a clock carried on isn't ended at an hour.
+  const runMin = info?.runtimeMin ?? card.data?.runtimeMin ?? null;
+  const runtimeMs = runMin ? runMin * 60_000 : (saved?.runtimeMs ?? 60 * 60_000);
   const runtimeRef = useRef(runtimeMs);
   const adRef = useRef(ad);
   useEffect(() => {
@@ -502,6 +517,19 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     loadRef.current = load;
   });
 
+  // Back in (the clock restored as you left it): what's been said up to it, read as a start reads it; running, the toast says it
+  // carried on, with Change for a TV that didn't (the time sheet).
+  const backRef = useRef(back);
+  useEffect(() => {
+    carriedOn();
+    const b = backRef.current;
+    if (!b?.clock) return;
+    backRef.current = null;
+    const at = clockAt(b.clock, Date.now());
+    void loadRef.current(at, true);
+    if (b.clock.since !== null && !b.ad) toast(`Carried on at ${runtimeText(at)}, as if you'd kept watching`, { undo: () => setSheet("time"), label: "Change" });
+  }, []);
+
   // While the clock runs (and the tab's in front): what's new, every few seconds. (Together, the session's own loop asks.)
   useEffect(() => {
     if (!running || together) return;
@@ -511,18 +539,28 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     return () => clearInterval(t);
   }, [running, load, together]);
 
-  // Remember where you are, so closing and coming back picks up there.
+  // Remember where you are, so closing and coming back carries on there: the clock itself (running, it runs on while you're away),
+  // and, for the app's return bar (watch-return.tsx), that this one's going.
+  const artUrl = header.show.artUrl;
+  const showName = header.show.name;
+  const tag = epName(show.words, n, "tag");
   useEffect(() => {
     if (phase !== "on") return;
     // Once it's ended there's nothing to pick up: End takes it away.
-    const keep = () => phaseRef.current === "on" && writeSaved(seasonId, n, { at: clockAt(clockRef.current, Date.now()), mode });
+    const keep = () => {
+      if (phaseRef.current !== "on") return;
+      const c = clockRef.current;
+      const t = Date.now();
+      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t });
+      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t });
+    };
     keep();
     const t = setInterval(keep, 10_000);
     return () => {
       clearInterval(t);
       keep();
     };
-  }, [phase, mode, seasonId, n, clock.since]);
+  }, [phase, mode, seasonId, n, clock, ad, runtimeMs, planId, tag, showName, artUrl]);
 
   // Your clock, kept for the couch (who's on now): written whenever it starts, pauses, goes to an ad break or moves, a moment after
   // (so a few taps of +10s are one write). Alone, nothing's kept.
@@ -721,6 +759,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     phaseRef.current = "end";
     setPhase("end");
     writeSaved(seasonId, n, null);
+    endWatching(seasonId, n);
   }, [seasonId, couchId, n, together]);
 
   // While it runs (or someone else's does): the face and their marks move on, and at the end of the episode as the schedule has
@@ -755,6 +794,18 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     setClock(c);
     setPhase("on");
     void load(at, true);
+  };
+
+  /** Carry on (the Start's first choice, back in one you'd started): its clock as if it never stopped. Started already, so
+   *  nothing locks again. */
+  const carryOn = (c: Clock, m: Mode) => {
+    const t = Date.now();
+    setMode(m);
+    setAd(false);
+    setNow(t);
+    setClock(c);
+    setPhase("on");
+    void load(clockAt(c, t), true);
   };
 
   const jump = (to: { byMs: number } | { toMs: number }) => {
@@ -1380,7 +1431,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel show={show} episode={n} saved={saved} onStart={start} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} />
+          <StartPanel show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} />
         ))}
       {phase === "end" && (
         <EndPanel
@@ -1626,50 +1677,64 @@ function RoomSheet(p: {
 
 // ---------- the start ----------
 
-function StartPanel({ show, episode: n, saved, onStart, onSetWhere, onClose }: { show: ShowData; episode: number; saved: Saved | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null) => void; onSetWhere: () => void; onClose: () => void }) {
+function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
   const header = show.header!;
   const card = useWatchCard(header.seasonId, show.couch?.id ?? null, true, true);
   const c = card.data?.episode === n ? card.data : null;
   const airAt = c?.airAt ? Date.parse(c.airAt) : null;
-  const now = useNow(airAt != null);
+  const resumable = saved && saved.at > 5000 ? saved : null;
+  // Back in one you'd started (the user, 2026-12-02): Carry on, its clock running; Pick up at, where you left off; the live airing.
+  const now = useNow(airAt != null || !!resumable);
   const soon = airAt != null && airAt > now;
-  const resume = saved && saved.at > 5000 ? saved : null;
+  const resume = soon ? null : resumable;
   // Who's on it now (read as it opened), each where their clock has got to since; and while it's on air, the live airing's clock.
   const onIt = (card.data?.now ?? []).filter((w) => w.episode === n).map((w) => ({ ...w, at: watcherAt(w, Math.max(0, now - card.dataUpdatedAt)) }));
   const live = c?.status === "live" && airAt != null && !soon ? liveClock(now - airAt, onIt) : null;
-  // Round 2k: what locks when you start (your games with a move for this episode, and what you've set).
+  // Round 2k: what locks when you start (your games with a move for this episode, and what you've set). Only when starting locks
+  // something (the user, 2026-12-02: locked already, "it doesn't need to be shown"): start()'s own test, and never back in one
+  // you'd started (starting it locked them).
+  const locking = !resume && (windowEpisode(show) === n || catchingUpOn(show, n));
   const [locks, setLocks] = useState<LiveLock[] | null>(null);
   useEffect(() => {
+    if (!locking) return;
     let on = true;
     scoreApi.locks(header.seasonId, show.couch?.id ?? null, n).then((r) => on && setLocks(r.locks), () => on && setLocks([]));
     return () => {
       on = false;
     };
-  }, [header.seasonId, show.couch?.id, n]);
+  }, [locking, header.seasonId, show.couch?.id, n]);
+  const shownLocks = locking ? (locks ?? []) : [];
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
-  const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : resume ? onStart(resume.mode, resume.at) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
+  const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
   return (
-    <div data-watch-start className="absolute inset-0 z-[2] isolate flex flex-col justify-end bg-[#0b0a10]">
+    <div data-watch-start={resume ? "back" : "start"} className="absolute inset-0 z-[2] isolate flex flex-col justify-end bg-[#0b0a10]">
       <ShowArt seasonId={header.seasonId} artUrl={header.show.artUrl} name={header.show.name} className="absolute inset-0 -z-[2] size-full opacity-40" />
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(11,10,16,.25),rgba(11,10,16,.9)_45%,#0b0a10)]" />
       <div className="rounded-t-[20px] bg-card px-4 pt-5" style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))" }}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="type-caption text-[30px] leading-none">Start Episode {n}</h3>
-            {!!locks?.length && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-[14.5px] text-muted-foreground">
-                <Lock className="size-4" aria-hidden />
-                These lock when you start
+            <h3 className="type-caption text-[30px] leading-none">{resume ? `Back to Episode ${n}` : `Start Episode ${n}`}</h3>
+            {resume ? (
+              <p data-start-left className="mt-1.5 text-[14.5px] text-muted-foreground">
+                You left at {runtimeText(resume.at)}
+                {resume.savedAt ? ` · ${awayText(now - resume.savedAt)} ago` : ""}
               </p>
+            ) : (
+              !!shownLocks.length && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-[14.5px] text-muted-foreground">
+                  <Lock className="size-4" aria-hidden />
+                  These lock when you start
+                </p>
+              )
             )}
           </div>
           <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 flex-none place-items-center rounded-full bg-secondary">
             <X className="size-5" aria-hidden />
           </button>
         </div>
-        {!!locks?.length && (
+        {!!shownLocks.length && (
           <ul className="mt-2">
-            {locks.map((l) => (
+            {shownLocks.map((l) => (
               <li key={l.leagueId} data-lock={l.name} className="flex items-center gap-3 border-b border-border py-3">
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[16px]">{l.name}</b>
@@ -1682,23 +1747,109 @@ function StartPanel({ show, episode: n, saved, onStart, onSetWhere, onClose }: {
             ))}
           </ul>
         )}
-        {live && <p data-start-live className="mt-3 text-[14px] text-muted-foreground">On air now: you start with the airing{live.with ? `, in step with ${live.with}` : ""}, {runtimeText(live.at)} in.</p>}
-        {soon && airAt != null && <p className="mt-3 text-[14px] text-muted-foreground">It airs {airTime(airAt)}. Start now and it counts down with you.</p>}
-        <button type="button" data-start={soon ? "soon" : resume ? "resume" : live ? "join-live" : "stream"} onClick={go} className="nd-press mt-4 h-14 w-full rounded-[10px] bg-chyron text-[17px] font-extrabold text-chyron-foreground">
-          {resume && !soon ? `Pick up at ${runtimeText(resume.at)}` : `Start Episode ${n}`}
-        </button>
-        {ahead && !soon && (
-          <button type="button" data-start="join" onClick={() => onStart("stream", ahead.at)} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2.5 rounded-[10px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-border">
-            <Avatar id={ahead.userId} name={ahead.name} size={24} />
-            Join {ahead.name} at {runtimeText(ahead.at)}
-          </button>
-        )}
-        {!soon && (
-          <button type="button" data-start="set" onClick={onSetWhere} className="mt-3 h-10 w-full text-[15px] font-bold text-muted-foreground">
-            Already watching? Set where you are
-          </button>
+        {resume ? (
+          <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} onCarry={onCarry} onStart={onStart} />
+        ) : (
+          <>
+            {live && <p data-start-live className="mt-3 text-[14px] text-muted-foreground">On air now: you start with the airing{live.with ? `, in step with ${live.with}` : ""}, {runtimeText(live.at)} in.</p>}
+            {soon && airAt != null && <p className="mt-3 text-[14px] text-muted-foreground">It airs {airTime(airAt)}. Start now and it counts down with you.</p>}
+            <button type="button" data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go} className="nd-press mt-4 h-14 w-full rounded-[10px] bg-chyron text-[17px] font-extrabold text-chyron-foreground">
+              Start Episode {n}
+            </button>
+            {ahead && !soon && (
+              <button type="button" data-start="join" onClick={() => onStart("stream", ahead.at)} className="mt-2.5 flex h-12 w-full items-center justify-center gap-2.5 rounded-[10px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-border">
+                <Avatar id={ahead.userId} name={ahead.name} size={24} />
+                Join {ahead.name} at {runtimeText(ahead.at)}
+              </button>
+            )}
+            {!soon && (
+              <button type="button" data-start="set" onClick={onSetWhere} className="mt-3 h-10 w-full text-[15px] font-bold text-muted-foreground">
+                Already watching? Set where you are
+              </button>
+            )}
+          </>
         )}
       </div>
+    </div>
+  );
+}
+
+const awayText = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : m < 24 * 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d`;
+};
+
+/** A time typed as digits alone, its colons put in as you type ("2825" is 28:25, "10215" 1:02:15): a number pad has no colon. */
+const timeDigits = (v: string) => {
+  const d = v.replace(/\D/g, "").slice(0, 6);
+  return d.length <= 2 ? d : d.length <= 4 ? `${d.slice(0, -2)}:${d.slice(-2)}` : `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
+};
+
+/**
+ * Back in one you'd started, three ways in (the user, 2026-12-02): Carry on, as if it never paused, its clock running in the
+ * button; Pick up at, where it thinks you left off, the time yours to change; and the live airing while it's on (else From the
+ * start). Carry on isn't offered once its clock would be past the episode's end, or for a spot kept before it knew when you left.
+ */
+function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean) => void }) {
+  const carry = carryClock(saved);
+  const carryAt = carry ? clockAt(carry, now) : null;
+  const canCarry = carry != null && carryAt != null && carryAt < runtimeMs;
+  const [text, setText] = useState(() => runtimeText(saved.at));
+  const ms = parseRuntime(text);
+  return (
+    <div className="mt-4 flex flex-col gap-2.5">
+      {canCarry && (
+        <button type="button" data-start="carry" onClick={() => onCarry(carry, saved.mode)} className="nd-press flex h-[68px] w-full items-center gap-3 rounded-[10px] bg-chyron pl-4 pr-4 text-left text-chyron-foreground">
+          <Play className="size-5 flex-none fill-current" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <b className="block text-[17px] font-extrabold leading-tight">Carry on</b>
+            <small className="block text-[13px] font-semibold opacity-75">As if you never paused</small>
+          </span>
+          <span data-start-carry-clock className="type-num flex-none text-[30px] leading-none tabular-nums">
+            {runtimeText(carryAt)}
+          </span>
+        </button>
+      )}
+      <form
+        data-start="pick"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ms !== null) onStart(saved.mode, ms);
+        }}
+        className={`flex min-h-[68px] items-center gap-2.5 rounded-[10px] py-2 pl-4 pr-2 ${canCarry ? "outline-[1.5px] -outline-offset-[1.5px] outline-border" : "bg-secondary"}`}
+      >
+        <span className="min-w-0 flex-1">
+          <b className="block text-[16px] leading-tight">Pick up at</b>
+          <small className="block text-[13px] leading-snug text-muted-foreground">Where you left off, or the time on your TV</small>
+        </span>
+        <input
+          data-start-pick-time
+          value={text}
+          onChange={(e) => setText(timeDigits(e.target.value))}
+          onFocus={(e) => e.target.select()}
+          inputMode="numeric"
+          aria-label="Where to pick up, minutes and seconds"
+          // Its size inline: the phones' 16px rule for fields (globals.css, against iOS's zoom) sits outside Tailwind's layers.
+          style={{ fontSize: 22 }}
+          className="type-num h-12 w-[96px] flex-none rounded-[6px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground"
+        />
+        <button type="submit" disabled={ms === null} className="nd-press h-12 flex-none rounded-[6px] bg-plate px-3.5 text-[15px] font-bold text-plate-foreground disabled:opacity-40">
+          Go
+        </button>
+      </form>
+      <button
+        type="button"
+        data-start={live ? "join-live" : "from-start"}
+        onClick={() => (live ? onStart("live", live.at, live.ad) : onStart("stream", 0))}
+        className="nd-press flex min-h-14 w-full items-center gap-3 rounded-[10px] px-4 py-2 text-left outline-1 -outline-offset-1 outline-edge"
+      >
+        {live ? <i className="size-2 flex-none rounded-full bg-live" aria-hidden /> : <Undo2 className="size-4 flex-none text-muted-foreground" aria-hidden />}
+        <span className="min-w-0 flex-1">
+          <b className="block text-[15.5px] leading-tight">{live ? "Join the live airing" : "From the start"}</b>
+          <small className="block text-[13px] text-muted-foreground">{live ? `On air now, ${runtimeText(live.at)} in${live.with ? ` · with ${live.with}` : ""}` : `Episode ${n} from 0:00`}</small>
+        </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      </button>
     </div>
   );
 }

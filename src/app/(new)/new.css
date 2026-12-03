@@ -78,6 +78,10 @@ html:has(.nd) body {
   left: var(--nd-inset);
   right: var(--nd-inset);
 }
+/* The watch along's return bar (show/watch-return.tsx) sits over the page's end: the page scrolls on past it. */
+.nd:has([data-watch-return]) {
+  padding-bottom: 64px;
+}
 
 /* Anything you tap acknowledges the finger. */
 .nd-press {

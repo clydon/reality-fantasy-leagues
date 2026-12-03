@@ -86,14 +86,16 @@ export function ToastHost() {
 }
 
 /** How far up from the screen's bottom edge the toast's floor is: the highest top of what's fixed along the bottom (marked
- *  `data-toast-floor`, or any fixed bar there under half the screen's height, outside a sheet); 0 with nothing there. */
-function floorOf(): number {
+ *  `data-toast-floor`, or any fixed bar there under half the screen's height, outside a sheet); 0 with nothing there. `skip`: the
+ *  one asking where its own floor is (the watch along's return bar, watch-return.tsx). */
+export function floorOf(skip?: Element | null): number {
   if (typeof window === "undefined") return 0;
   const h = window.innerHeight;
   let top = h;
   // A marked floor counts anywhere in the screen's lower half (the live view's result bar sits just above its controls); any
   // other fixed bar only along the bottom edge.
   const consider = (el: Element, marked = false) => {
+    if (el === skip) return;
     const r = el.getBoundingClientRect();
     if (r.height <= 0 || r.width <= 0 || r.top >= h) return;
     if (marked ? r.top < h / 2 : r.bottom < h - 2) return;
