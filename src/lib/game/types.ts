@@ -177,6 +177,9 @@ export interface Episode {
    *  (src/lib/server/air-times.ts), absent without a schedule or while catching up. Lineups and
    *  picks lock at this moment. */
   airsAt?: string;
+  /** When it finishes (ISO): airsAt plus its length (research's, else the season's), stamped with airsAt (air-times.ts). Absent,
+   *  the engine takes an hour (StateLogic.hasEnded). */
+  endsAt?: string;
   /** A sport's lineup lock (ISO) when the game's spec closes daily or weekly (docs/PLAN-start-a-game-gpt.md L4 part 1a): its
    *  day's or week's first start, from the games' own starts. Stamped by the server (air-times.ts stampSportLocks); the engine's
    *  lock reads it (closedForPlay: L3 part 2b). */

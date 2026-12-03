@@ -67,3 +67,28 @@ test("a game graded by a sport's own games never asks for results", () => {
   assert.equal(resultsDueEpisode(s, NOW), null);
   assert.ok(!actionItems(s, "p1", null, { commissioner: true, now: NOW }).some((it) => it.kind === "results"));
 });
+
+// 2026-12-02: Survivor's Ep 11 said "Fill in episode 11's results" while it was on. An episode's results are a commissioner's only
+// once it has ended (ep.endsAt, else an hour after it starts), and in a game research answers, once our bot has had its turn (two
+// hours past the end: its quick run at the end, its first full run an hour later).
+test("nothing due while it's on, nor while our bot has its turn", () => {
+  const s = league();
+  s.episodes.forEach((ep) => ep.number < 4 && (ep.events = [{ castawayId: "b", method: "Voted Out" }]));
+  const ep4 = s.episodes[3];
+  ep4.endsAt = "2026-10-23T01:30:00Z"; // a 90-minute episode
+  const at = (iso) => Date.parse(iso);
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T00:30:00Z")), null, "on now");
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T01:10:00Z")), null, "past the hour, still on (it runs 90 minutes)");
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T02:00:00Z")), null, "ended, our bot's turn");
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T03:30:00Z"))?.number, 4, "ended two hours ago, nothing came: theirs");
+  // No length stamped: an hour.
+  delete ep4.endsAt;
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T02:59:00Z")), null);
+  assert.equal(resultsDueEpisode(s, at("2026-10-23T03:00:00Z"))?.number, 4);
+  // A game nobody researches (no season): by hand, from the episode's end.
+  const hand = league({ season: false });
+  hand.episodes.forEach((ep) => ep.number < 4 && (ep.events = [{ castawayId: "b", method: "Voted Out" }]));
+  assert.equal(resultsDueEpisode(hand, at("2026-10-23T00:30:00Z")), null, "on now");
+  assert.equal(resultsDueEpisode(hand, at("2026-10-23T01:00:00Z"))?.number, 4, "ended");
+  assert.ok(StateLogic.hasAired(ep4, at("2026-10-23T00:30:00Z")) && !StateLogic.hasEnded(ep4, at("2026-10-23T00:30:00Z")));
+});

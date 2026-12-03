@@ -56,8 +56,11 @@ export function actionItems(
   opts?: { commissioner?: boolean; now?: number }
 ): ActionItem[];
 
-/** The aired, in-play episode with no results that a commissioner should fill in next, if any. */
+/** The ended, in-play episode with no results that a commissioner should fill in next, if any. */
 export function resultsDueEpisode(state: LeagueState, now?: number): Episode | null;
+
+/** Whether an episode's results are a commissioner's to fill in at `now`: it has ended, and in a researched game our bot has had its turn. */
+export function resultsDueBy(state: LeagueState, ep: Episode, now: number): boolean;
 
 /** Where a commissioner fills in an episode's results: research when the league has a season, else by hand. */
 export function resultsHref(state: LeagueState, ep: Episode): string;

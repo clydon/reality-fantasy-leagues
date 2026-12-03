@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Episode, EpisodeResearchPanel, LeagueState, ResearchApplySummary } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
+import { resultsDueBy } from "@/lib/game/action-items.js";
 import { api } from "@/lib/api";
 import { useCanManage, useLeagueStore } from "@/lib/store";
 import { useTourStore } from "@/lib/tour/tour-store";
@@ -97,8 +98,8 @@ export function useResultsHref(ep: Episode | null): string | null {
   return researchable ? `/episodes/${ep.number}/research` : `/episodes/${ep.number}`;
 }
 
-/** The episode a commissioner should fill in next: the earliest one in play that has aired (or has no
- *  schedule) and has no results yet -- the alert strip's rule (action-items.js resultsDueEpisode), plus
+/** The episode a commissioner should fill in next: the earliest one in play that has ended and had our bot's
+ *  turn (or has no schedule) and has no results yet -- the alert strip's rule (action-items.js resultsDueEpisode), plus
  *  unscheduled leagues, whose episodes never say they've aired. Null for anyone else, in a catching-up
  *  league (results come with the reveal), or when nothing's waiting. `now` is episode-status.ts's
  *  useNowMinute (null before the client has a clock). */
@@ -119,7 +120,7 @@ export function useResultsDue(now: number | null): Episode | null {
           StateLogic.inPlay(state, ep.number) &&
           !ep.resultsHidden &&
           !StateLogic.episodeHasResults(ep) &&
-          !(ep.airsAt && Date.parse(ep.airsAt) > now) &&
+          (!ep.airsAt || resultsDueBy(state, ep, now)) &&
           // The tour's episodes have no schedule: one "airs" when everyone's lineup has locked.
           (!touring || ep.lineupsLocked)
       ) ?? null
