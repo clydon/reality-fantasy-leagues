@@ -2532,6 +2532,12 @@ export const sportsApi = {
   /** Start one of the sport's standard games on a team's games, or on a sport's season that's here; Undo is wizardApi.undo. */
   start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; at?: number }) =>
     sendJson<SportStarted>(`/api/sports/start?couch=${couchId}`, "POST", body),
+  /** A made call taken back by its maker while it's still open (BACKLOG 346): its game and its line in the chat, for everyone. */
+  deleteCall: async (couchId: string, leagueId: string) => {
+    const res = await fetch(`/api/sports/calls?couch=${encodeURIComponent(couchId)}&call=${encodeURIComponent(leagueId)}`, { method: "DELETE" });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || `Couldn't delete it (${res.status})`);
+  },
   /** One player's average a game in one stat, from their season line (Make a game's line for someone the kept finals hardly know). */
   makeLine: (league: string, athlete: string, stat: string) =>
     get<{ perGame: number | null; games: number }>(`/api/sports/make?league=${encodeURIComponent(league)}&athlete=${encodeURIComponent(athlete)}&stat=${encodeURIComponent(stat)}`),

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, ChevronRight, MessageCircleQuestion, X as Cross } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronRight, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { answersApi, couches, useCouchGames, useGamesQuestions } from "../data";
+import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
@@ -61,6 +61,14 @@ export function CallCard(p: {
   const [pending, setPending] = useState<string | null | undefined>(undefined);
   // Closed before you answered (someone not in it yet can't read it until then): said in its place.
   const [closedNow, setClosedNow] = useState(false);
+  // Your own call, made by mistake and noticed after Start's Undo: ⋯ › Delete, asked in place (BACKLOG 346, as a show's call card).
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // The question comes into view as it opens: a card at the foot of the chat had its buttons under the input.
+  const askRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (asking) askRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [asking]);
   const saidMine = typeof view?.mine === "string" ? view.mine : null;
   const mine = pending !== undefined ? pending : saidMine;
   const open = !closedNow && (!view || view.status === "open");
@@ -111,6 +119,22 @@ export function CallCard(p: {
   if (pending !== undefined && !busy && saidMine === pending) setPending(undefined);
 
   const state = right ? "settled" : off ? "off" : open ? "open" : "locked";
+  // Everyone else who's answered (the delete's question says so).
+  const others = Math.max(0, (view?.answered ?? 0) - (mine ? 1 : 0));
+  const remove = async () => {
+    if (!p.couchId || deleting) return;
+    setDeleting(true);
+    try {
+      await sportsApi.deleteCall(p.couchId, p.leagueId);
+      toast("Deleted · gone for everyone");
+      void games.refetch();
+    } catch (e) {
+      toast.quiet((e as Error).message || "That didn't go through. Try again.");
+      setAsking(false);
+    } finally {
+      setDeleting(false);
+    }
+  };
   const { onState, leagueId } = p;
   useEffect(() => {
     onState?.(leagueId, state);
@@ -144,6 +168,11 @@ export function CallCard(p: {
           <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
           <span className="min-w-0 truncate">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
           <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
+          {p.by.mine && open && !asking && p.couchId && (
+            <button type="button" data-call-more-menu aria-label="Delete this call" onClick={() => setAsking(true)} className="-my-2.5 -mr-2 grid size-11 flex-none place-items-center rounded-full text-muted-foreground">
+              <MoreHorizontal className="size-4" aria-hidden />
+            </button>
+          )}
         </div>
       )}
       <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
@@ -188,9 +217,24 @@ export function CallCard(p: {
           );
         })}
       </div>
-      <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-[13px] ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
-        {foot}
-      </p>
+      {asking && open ? (
+        <div ref={askRef} data-call-delete-ask className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} flex flex-wrap items-center gap-2`}>
+          <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
+            <b>Delete this call?</b> {others > 0 ? `${others} ${others === 1 ? "has" : "have"} answered. ` : "Nobody else has answered. "}
+            <span className="text-muted-foreground">It goes for everyone.</span>
+          </span>
+          <button type="button" onClick={() => setAsking(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
+            Keep it
+          </button>
+          <button type="button" data-call-delete disabled={deleting} onClick={() => void remove()} className="nd-press h-11 rounded-full bg-live px-4 text-[14px] font-bold text-live-foreground disabled:opacity-60">
+            {deleting ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      ) : (
+        <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-[13px] ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
+          {foot}
+        </p>
+      )}
     </div>
   );
 }

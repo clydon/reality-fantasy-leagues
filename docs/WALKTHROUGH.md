@@ -118,8 +118,8 @@ became the whole week's: a made game now never goes on a slate's week.
 | Skip to live, mis-tapped from behind | It asks, or one tap back | Live at once, everything shown, no way back but typing her time again (now Undo) |
 | A pool on a season whose players were still coming | Its pick opens when they come | Tried once, never again |
 | The chat's Send failing | Said | Nothing said |
-| A call made by mistake, noticed after its 10 s | A way to take it back | None on a sports call's card (BACKLOG 346) |
-| A made game's card in the live view's strip | It opens the game | A tap does nothing (347) |
+| A call made by mistake, noticed after its 10 s | A way to take it back | None on a sports call's card (fixed the next day: ⋯ › Delete, BACKLOG 346) |
+| A made game's card in the live view's strip | It opens the game | A tap does nothing (fixed the next day: it opens the game, BACKLOG 347) |
 
 ### What held up
 

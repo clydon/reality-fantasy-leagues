@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
@@ -12,6 +12,8 @@ import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
 import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
@@ -1177,6 +1179,9 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
 function YourGames({ league, event, sides, on, held, couchId, moment, stamp }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; stamp: (at: number) => string | null }) {
   const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
+  // A game's card opens the game (its pick or your answer while it's open, then its table: BACKLOG 347); Back comes back here.
+  const nav = useNav();
+  const seasonOf = (leagueId: string) => mine.find((x) => x.leagueId === leagueId)?.seasonId ?? null;
   const reads = useSeasonsGames(seasons, on ? 30_000 : false);
   const leagues = new Set(mine.map((g) => g.leagueId));
   // Your games on it leave calls out (sports/mine.ts, BACKLOG 308): the calls come from the couch's, below.
@@ -1264,10 +1269,16 @@ function YourGames({ league, event, sides, on, held, couchId, moment, stamp }: {
         const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
         const near = g.you ? g.table.filter((r) => Math.abs(r.place - g.you!.place) <= 1 || r.place === 1).slice(0, 4) : g.table.slice(0, 4);
         return (
-          <article key={card.key} data-strip-key={card.key} data-sport-card={g.leagueId} className={`flex-none snap-start rounded-[12px] bg-card p-4 ${width}`}>
-            <div className="flex items-baseline justify-between gap-3">
+          <article key={card.key} data-strip-key={card.key} data-sport-card={g.leagueId} className={`relative flex-none snap-start rounded-[12px] bg-card p-4 ${width}`}>
+            {seasonOf(g.leagueId) && (
+              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+            )}
+            <div className="pointer-events-none relative flex items-baseline justify-between gap-3">
               <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
-              {on && <small className="flex-none text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
+              <span className="flex flex-none items-center gap-1">
+                {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
+                {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
+              </span>
             </div>
             {held ? (
               <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">

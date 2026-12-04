@@ -1526,14 +1526,26 @@ async function watchWorld(pool) {
           made = (await madeSince(w, at))[0] ?? null;
           return { note: made ? `made "${made.name}"` : "nothing made" };
         }, wait: 500, check: async () => !!made },
-        { you: "Look on its card (the strip and the chat) for a way to take it back", expect: "⋯ with End it or Delete, as a show's call card has", do: async (p) => {
-          const cards = p.locator(`[data-call-card="${made?.id}"]`);
-          const n = await cards.count();
-          const ways = n ? await cards.first().locator("button").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") || e.textContent || "").trim()).filter((t) => /more|⋯|delete|end|remove/i.test(t))) : [];
-          return { note: `${n} cards; ways: ${ways.join(", ") || "none"}` };
-        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] button`).filter({ hasText: /delete|end it/i }).count()) + (await p.locator(`[data-call-card="${made?.id}"] [aria-label*="More"], [data-call-card="${made?.id}"] [data-call-more-menu]`).count()) > 0 },
+        { you: "Tap ⋯ on its card", expect: "Delete this call? with Keep it and Delete, asked in place", do: (p) => p.locator(`[data-call-card="${made?.id}"] [data-call-more-menu]`).first().click({ timeout: 8000 }), wait: 600, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask]`).count()) > 0 },
+        { you: "Keep it (a mis-tap)", expect: "The ask goes; the call's still there", do: (p) => p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask] button`, { hasText: "Keep it" }).first().click({ timeout: 6000 }), wait: 600, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask]`).count()) === 0 && (await madeSince(w, at)).length === 1 },
+        { you: "⋯ › Delete", expect: "Deleted · gone for everyone; its card leaves the strip and the chat", do: async (p) => {
+          await p.locator(`[data-call-card="${made?.id}"] [data-call-more-menu]`).first().click({ timeout: 8000 });
+          await p.locator(`[data-call-card="${made?.id}"] [data-call-delete]`).first().click({ timeout: 6000 });
+          await p.waitForTimeout(7000);
+          return { note: `${(await madeSince(w, at)).length} left; ${await p.locator(`[data-call-card="${made?.id}"]`).count()} cards on screen` };
+        }, wait: 300, check: async (x, bf, p) => /deleted/i.test(x.toasts.join(" ")) && (await madeSince(w, at)).length === 0 && (await p.locator(`[data-call-card="${made?.id}"]`).count()) === 0 },
       ]);
     }
+
+    await scenario("w-strip-open", "Tap the pool's card in the live view's strip, then Back", "Conor wants his pool's table, or to change his pick.", a, [
+      { you: "Swipe the strip to the pool's card and tap it", expect: "The pool's own page", do: async (p) => {
+        await closeSheets(p);
+        const open = p.locator("[data-sport-card-open]").first();
+        await open.scrollIntoViewIfNeeded({ timeout: 8000 });
+        await open.click({ timeout: 8000 });
+      }, wait: 3000, check: (x) => /\/game\//.test(x.path) },
+      { you: "Phone Back", expect: "The live view again", do: phoneBack, wait: 3000, check: (x) => /page=live/.test(x.path) },
+    ]);
 
     // ---- The draft in turns: made mid-game, the room, and Back ----
     await scenario("w-draft", "A draft in turns mid-game, then Back", "Conor makes a quick draft; the room opens as a page; does Back bring the game back?", a, [

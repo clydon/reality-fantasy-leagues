@@ -192,15 +192,6 @@ actions during a watch along, all games that can be created from that menu ... g
 a misclick that should be easily undone ... Prioritize functionality, note design issues". The functional fixes went in with the
 round (WALKTHROUGH.md round 19); these are what's left.
 
-**346. A sports call made by mistake can't be taken back once its 10 s Undo has gone.** A show's call card has ⋯ › End it / Delete
-(the user, 2026-12-02: "he wants it gone, not just ended"); the sports call card (src/new/sports/call-card.tsx) has nothing, in the
-strip or the chat (round 19's `w-undo-late`: no way at all). Give it the same ⋯, the maker's, through impeccable. [S · UI · sports]
-
-**347. The live view's game cards don't open anything.** A made pool's, an over/under's or a who-wins card in the strip (live-view.tsx
-YourGames) shows its name, your place and its table, and a tap does nothing: not your pick, not your answer, not the game. Until round
-19 a pool's pick couldn't be changed anywhere once its sheet closed (now the sheet stays on it, with Change). A tap should open the
-game: your pick or answer while it's open, then its table and How it plays. [S · UI · sports]
-
 **348. Round 19's design notes** (for a design round through docs/DESIGN-PROCESS.md, with 342; frames in the round's story):
 (a) Loading shows nothing: Your call's answers and Your pick's players load into an empty sheet (the placeholder is bg-card on the
 sheet's bg-card). A call's answers are known before the read (make-game.ts callOptions): draw them at once. (b) Start it floats
@@ -212,11 +203,6 @@ the live view, as the strip's card and again in the chat. (f) A call's result ca
 round 19, for the round to decide: the pick's Change (an underlined word beside Done, the sheet kept open after Lock in), Skip to
 live's Undo (a toast; or ask first, as Skip to the end does), a call taken back by a second tap (a toast with Undo; or no take-back on
 the card at all). [M · design · sports]
-
-**349. The day's cap on new seasons can refuse Make a game mid-game.** A start on a game no season of the couch's holds yet makes the
-team's season (sports/start.ts teamSeasonFor → find.ts addGames), which counts toward the 10 seasons a person may make a day
-(find.ts underCap): a fan making games through a Sunday could be told "You've added 10 new games today" in the middle of one. A
-team's season made for a start on its game on now shouldn't count. [S · server · sports]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 
@@ -1505,6 +1491,12 @@ longer depends on the wiki.)
 ## Closed since the cleanup
 
 One line each: the number, done or dropped, and the commit or the reason.
+- **346** done (2026-12-04): a sports call's maker deletes it from ⋯ on its card while it's open ("Delete this call? N have answered.",
+  Keep it · Delete), its game and its chat line gone for everyone (calls.ts deleteCall, `DELETE /api/sports/calls`); once its drive
+  has begun it plays out. Walk: round 19's `w-undo-late`.
+- **347** done (2026-12-04): a game's card in the live view's strip opens the game's page (a chevron says so); Back comes back to the
+  live view. Walk: `w-strip-open`.
+- **349** done (2026-12-04): a team's season made for a start on one of its games skips the day's cap (find.ts addGames `uncapped`).
 - **266** dropped (2026-12-03): the same as 345, which production found the same day (This week's Pick'em after the week's first
   kickoff starts next week); 345 holds the fix's plan.
 - **279, 280, 287** done (branch sports-polish, 3ae4e7ed, 2026-11-29): a take-back of a call leaves you out of its game (gone when

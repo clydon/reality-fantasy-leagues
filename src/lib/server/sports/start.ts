@@ -94,9 +94,9 @@ async function teamSeasonFor(
   if (!games || !regularOf(ask.team, games).some((g) => g.id === id)) return { season: null, games: games ?? undefined };
   let whole: Awaited<ReturnType<typeof addGames>>;
   try {
-    whole = await addGames(user.id, { league: ask.league, team: ask.team, whole: "season" }, { providers, games });
+    whole = await addGames(user.id, { league: ask.league, team: ask.team, whole: "season" }, { providers, games, uncapped: true });
   } catch (e) {
-    // The team's season can't be made (no season listed, too long, the day's cap): the game's own matchup, as before.
+    // The team's season can't be made (no season listed, too long): the game's own matchup, as before.
     if (e instanceof HttpError && e.status < 500) return { season: null, games };
     throw e;
   }

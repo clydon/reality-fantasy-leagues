@@ -10,6 +10,7 @@ import { joinGame } from "../couch-joins";
 import { answerQuestions } from "../answers";
 import { takeOut } from "../backstage-members";
 import { deleteLeague } from "../end-game";
+import { partBegunBy } from "../air-times";
 import { setLeagueRole } from "../roles";
 import { seasonGames } from "./find";
 import { sportsProviders } from "./index";
@@ -195,4 +196,27 @@ async function stepOut(user: SessionUser, leagueId: string, next: string, text: 
   if (!me) return;
   if (me.role === "commissioner" && rows.filter((r) => r.role === "commissioner").length === 1) await setLeagueRole(leagueId, next, "commissioner");
   await takeOut(leagueId, user.id, { actor: user.id, batch: crypto.randomUUID(), text });
+}
+
+/**
+ * A made call taken back by its maker once Start's Undo has gone (BACKLOG 346; a show's call card has had ⋯ › Delete since
+ * 2026-12-02): the call's game out of the couch's games (deleteLeague: restorable from Recent changes for 30 days) and its line out of
+ * the game's chat, while it's still open; once its drive (the next score, the half inning) has begun it plays out.
+ */
+export async function deleteCall(user: SessionUser, couchId: string, leagueId: string, now = new Date()): Promise<void> {
+  await requireCouch(user, couchId);
+  const { rows } = await pool.query(
+    `SELECT l.id, l.name, l.state, l.created_by, ss.id AS season_id FROM leagues l ${LEAGUE_SEASON_JOIN}
+      WHERE l.id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL`,
+    [leagueId, couchId]
+  );
+  const g = rows[0];
+  const { rows: line } = await pool.query("SELECT 1 FROM chat_messages WHERE sports_call = $1 LIMIT 1", [leagueId]);
+  if (!g || !line.length) throw new HttpError(404, "That call isn't here");
+  if (g.created_by !== user.id) throw new HttpError(403, "Only whoever made a call can delete it");
+  if (await partBegunBy(pool, g.state as LeagueState, now.getTime())) throw new HttpError(409, "It's under way: it plays out now");
+  const who = (user as { username?: string | null }).username || user.name;
+  await deleteLeague(user, { leagueId, gameName: g.name as string, couchId, seasonId: g.season_id as string, text: `${who} deleted their call` }, async (client) => {
+    await client.query("DELETE FROM chat_messages WHERE sports_call = $1", [leagueId]);
+  });
 }

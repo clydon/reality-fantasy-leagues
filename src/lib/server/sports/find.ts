@@ -367,7 +367,9 @@ export async function addGames(
   userId: string | null,
   ask: AddAsk,
   /** `follow: false`: made or found without following it (Start a game's: the game follows its season once it's started). */
-  opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean; games?: SportsEvent[]; follow?: boolean } = {}
+  /** `uncapped`: a team's season made for a start on one of its games (sports/start.ts teamSeasonFor: BACKLOG 349), never refused by the
+   *  day's cap mid-game; one a team a year, so it can't run away. */
+  opts: { providers?: SportsProvider[]; prefix?: string; now?: Date; cast?: boolean; games?: SportsEvent[]; follow?: boolean; uncapped?: boolean } = {}
 ): Promise<Added> {
   const s = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 80;
   if (!ask || typeof ask !== "object") throw new HttpError(400, "Say which team: { league, team }");
@@ -411,7 +413,7 @@ export async function addGames(
   if (!picked.length) throw new HttpError(404, "No games to add");
   const prefix = opts.prefix ?? "";
   const found = await pool.query("SELECT 1 FROM sports_matchups WHERE key = $1", [`${prefix}${key ?? matchupKey(p.id, ask.league, picked.map((g) => g.id))}`]);
-  if (!found.rows.length && userId) await underCap(userId);
+  if (!found.rows.length && userId && !(opts.uncapped && ask.whole === "season")) await underCap(userId);
   const m = await matchupSeason(p, ask.league, picked, { name, key, pastLines: false, userId, providers: opts.providers, now: opts.now, prefix, cast: opts.cast, regularThrough });
   if (userId && opts.follow !== false) await setFollow(userId, m.seasonId, { following: true });
   return { seasonId: m.seasonId, made: m.made, name: m.name, games: m.games };
