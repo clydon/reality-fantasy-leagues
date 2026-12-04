@@ -80,6 +80,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       }
       await p.waitForURL(/\/game\//, { timeout: 120000, waitUntil: "commit" }).catch(() => {});
       console.log(`after the tap: ${p.url().replace(b.BASE, "")} (${Date.now() - t0} ms)`);
+      // Named by the slate's week ("Pick'em · Week 11"), never the sport's word ("Pick'em · Game 11": the user, 2026-12-03).
+      const made = p.url().match(/\/game\/([0-9a-f-]{36})/)?.[1];
+      const { rows: named } = made ? await w.pool.query("SELECT name FROM leagues WHERE id = $1", [made]) : { rows: [] };
+      const name = named[0]?.name ?? "?";
+      // (The app runs on the real clock, not the fixture's: its week is the real one's, so any week will do here.)
+      console.log(/· Week \d+$/.test(name) ? `PASS named "${name}"` : `FAIL named "${name}"`);
+      if (!/· Week \d+$/.test(name)) failed = true;
       await sleep(1500);
       await p.screenshot({ path: path.join(OUT, `3-after-${W}.png`) });
       await p.goto(`${b.BASE}/league/${fx.LEAGUE}/games`, { waitUntil: "domcontentloaded", timeout: 90000 });

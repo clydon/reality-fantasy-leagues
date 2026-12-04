@@ -242,7 +242,9 @@ export async function startFromSpec(
   // (`typed`: the person typed the name, sent as typed: true. The sheet sends its base's name on every start and has no field to type
   // one yet, so a sent name alone isn't typed: the branch review, 2026-11-19.)
   // A team's game by what it is ("Week 11 at Bengals": sports/game-names.ts), never "Game 10" (the user, 2026-11-23).
-  const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? null) : null;
+  // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
+  // and number ("Pick'em · Game 13": the user, 2026-12-03).
+  const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : null;
   const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim());
   const starter = (user as { username?: string | null }).username || user.name;
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
@@ -389,4 +391,14 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
   const starter = (user as { username?: string | null }).username || user.name;
   await deleteLeague(user, { leagueId, gameName: r.name as string, couchId: (r.couch_id as string | null) ?? null, seasonId, text: `${starter} took back ${r.name} just after starting it` });
   return { undone: true };
+}
+
+/** A league's slate's episode by its own name ("Week 13"), or null for any other season. */
+async function slateEpisodeName(seasonId: string, n: number): Promise<string | null> {
+  const { rows } = await pool.query(
+    "SELECT e.title FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2 AND EXISTS (SELECT 1 FROM sports_slates s WHERE s.season_id = $1)",
+    [seasonId, n]
+  );
+  const t = typeof rows[0]?.title === "string" ? (rows[0].title as string).trim() : "";
+  return t || null;
 }
