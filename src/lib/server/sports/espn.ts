@@ -2,6 +2,7 @@ import { readOdds, type EspnOdds } from "@/lib/sports/matchup";
 // One copy of the sports' classes (the index's): `instanceof` reads them alike wherever they're imported from.
 import { FieldSport, LiveEvent, TeamSport, feedOf, idOf, sportOf, storedCard, storedField, storedGame, str, type BoutAnswer, type BoutSport, type EspnSummary, type EventFeed, type FieldAnswer, type Play, type StoredCard, type StoredField } from "@/lib/sports";
 import type { CalendarStage, CalendarWeek, LeagueCalendar } from "@/lib/sports/slate";
+import { INJURY_CODES } from "@/lib/sports/live-status";
 import type { StandingEntry, StandingGroup, Standings, StatKey } from "@/lib/sports/standings";
 import type { LeaderField, SportLeaders } from "@/lib/sports/leaders";
 import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, type Called, type Competitor, type EventState, type Found, type Injury, type League, type LeagueLeaders, type LeaderPerson, type LoggedLine, type Person, type RosterPlayer, type SeasonLine, type SeasonStage, type SportsEvent, type SportsProvider, type StatTable, type Team } from "./types";
@@ -343,21 +344,9 @@ export function readTeams(league: string, raw: { sports?: { leagues?: (RawLeague
 }
 
 /** ESPN's injury statuses' short tags (the fantasy apps' Q, D, O, IR; MLB's injured lists by their days); another as ESPN words it. */
-const INJURY_CODES: Record<string, string> = {
-  questionable: "Q",
-  doubtful: "D",
-  out: "O",
-  "injured reserve": "IR",
-  "day-to-day": "DTD",
-  suspension: "SUSP",
-  "physically unable to perform": "PUP",
-  "7-day il": "IL7",
-  "10-day il": "IL10",
-  "15-day il": "IL15",
-  "60-day il": "IL60",
-};
 
-/** A roster's latest injury (step 1.5): `{ code, status, date }`, or null for none. */
+/** A roster's latest injury (step 1.5): `{ code, status, date }` (the codes: live-status.ts INJURY_CODES, shared with a game's
+ *  report), or null for none. */
 export function injuryOf(i: { status?: string; date?: string } | undefined): Injury | null {
   const status = str(i?.status);
   if (!status) return null;

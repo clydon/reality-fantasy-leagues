@@ -9,7 +9,7 @@ import { sportOf } from "@/lib/sports";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
-import { TeamSport, type GameState, type Play } from "@/lib/sports/sport";
+import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
 import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import { useNav } from "../nav";
@@ -27,6 +27,7 @@ import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, s
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
+import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useGameScore, useHideSports, useHideSportsKnown, useSeenGame, useShownScores } from "./scores";
@@ -661,7 +662,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
               />
             )}
-            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} />}
+            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -1156,8 +1157,11 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * `held`: you're behind live on your own clock, and the server's tables are live's, so each game's card holds its table and place
  * until you're through; a call's card holds what happened until you're past it, and a call made ahead of you waits.
  */
-function YourGames({ league, event, sides, on, held, couchId, moment, beat, stamp }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; beat: number; stamp: (at: number) => string | null }) {
-  const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
+function YourGames({ league, event, sides, on, held, couchId, moment, beat, stamp, players }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+  const myGames = useMySportsGames().data;
+  const mine = (myGames?.games ?? []).filter((g) => g.league === league && g.event === event);
+  // The Players card, pinned first (W3, live-players.tsx): who's hurt, on your clock.
+  const cast = usePlayersNow(players.game, players.plays, players.lines, sides);
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
   // A game's card opens the game (its pick or your answer while it's open, then its table: BACKLOG 347); Back comes back here.
   const nav = useNav();
@@ -1220,10 +1224,11 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
   }
   if (nextWas) setWas(nextWas);
   const changes = nextWas ?? was;
-  const folds = useFolds(
-    `${league}:${event}`,
-    cards.map((c) => (c.call ? { id: c.key, waiting: waiting.has(c.key), change: (shown[c.call.leagueId] ?? stateOf(c.call.leagueId)) === "settled" ? { key: "settled" } : null } : { id: c.key, change: changes[c.game!.leagueId]?.change ?? null }))
-  );
+  const folds = useFolds(`${league}:${event}`, [
+    // Open for a watcher with no games on it (once that's known); a status said in the game is its change.
+    { id: PLAYERS, first: !!myGames && !mine.length, change: cast.change },
+    ...cards.map((c) => (c.call ? { id: c.key, waiting: waiting.has(c.key), change: (shown[c.call.leagueId] ?? stateOf(c.call.leagueId)) === "settled" ? { key: "settled" } : null } : { id: c.key, change: changes[c.game!.leagueId]?.change ?? null })),
+  ]);
   // The chat's call line: its card opens here and comes into view (SportLive scrolls to it).
   useEffect(() => {
     const show = (e: Event) => folds.open(`c:${(e as CustomEvent<string>).detail}`);
@@ -1231,10 +1236,13 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
     return () => window.removeEventListener(SHOW_CALL, show);
   }, [folds]);
 
-  if (!mine.length && !callCards.length) return null;
-  if (!cards.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-14 animate-pulse rounded-[12px] bg-card" />;
+  const loading = mine.length > 0 && !games.length && !(reads.length && reads.every((r) => r.data));
   return (
-    <section data-sport-cards aria-label="Your games and calls on this game" className="mx-4 mt-3 flex flex-col gap-1.5">
+    <section data-sport-cards aria-label="Players, and your games and calls on this game" className="mx-4 mt-3 flex flex-col gap-1.5">
+      <FoldCard id={PLAYERS} folds={folds} line={playersLine(cast)} attrs={{ "data-players-fold": "" }}>
+        {(f) => <PlayersCard league={league} game={players.game} sides={sides} now={cast} lines={players.lines} here={players.here} onFold={f.fold} just={f.just} />}
+      </FoldCard>
+      {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
       {cards.map((card) => {
         if (card.call) {
           const c = card.call.call!;
@@ -1301,6 +1309,8 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
   );
 }
 
+/** The Players card's id in the fold stack. */
+const PLAYERS = "players";
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 

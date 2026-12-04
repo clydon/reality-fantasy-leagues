@@ -27,6 +27,9 @@ test("a summary is cut to what the readers read, its line to the first", () => {
   const t = P.trimSummary(summary("in"));
   assert.deepEqual(Object.keys(t).sort(), ["boxscore", "header", "pickcenter", "plays"]);
   assert.deepEqual(t.pickcenter, [{ provider: { name: "A" } }]);
+  // The injury report rides along, each line cut to who, the status and why (the live view's Players card).
+  const hurt = P.trimSummary({ ...summary("in"), injuries: [{ team: { id: "25", logo: "x" }, injuries: [{ status: "Questionable", date: "d", athlete: { id: "1", displayName: "A B", headshot: {}, position: { abbreviation: "QB", name: "Quarterback" } }, details: { type: "Toe", side: "Left" } }] }] });
+  assert.deepEqual(hurt.injuries, [{ team: { id: "25" }, injuries: [{ status: "Questionable", athlete: { id: "1", displayName: "A B", position: { abbreviation: "QB" } }, details: { type: "Toe" } }] }]);
 });
 
 test("ESPN is asked once per address per floor, one ask at a time, whoever is watching", async () => {

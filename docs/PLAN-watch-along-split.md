@@ -252,3 +252,24 @@ check that renders every library rulebook's chips and flags shorts that don't re
   session):** sports' Players line and card. Known gap: a stat column shows only once someone has a count this season (`showChips`
   filters on `has`), so a moment's first-ever count tonight gets no column until research lands; a head cut at three lines isn't
   shown whole on a tap yet (W7, with the other tables).
+- **W3, sports' half, built (2026-12-04), the same story https://claude.ai/artifact/XqewXezu2eW9NtqHvM41Tu (its last section).** The
+  Players card is `src/new/sports/live-players.tsx`, pinned first in `YourGames` (live-view.tsx) in every state, open for a watcher
+  with no game on it (`useFolds`' `first`, once the games are read). Folded: "Players", "ARI 22 · SF 27 active" (who's played by your
+  moment, less anyone out), a Q chip (questionable, doubtful, hurt on a play) in the chyron's line and an OUT chip in red; a status
+  note is its change ("Halton ruled out"), the chip popping. Opened: `CastShell` with Status · Stats, "At your Q3 3:02". Status:
+  Status first · ARI · SF (`TableChips`), who has a status first (from the game newest first, then the report's), each with why
+  (the play's time or the injury), then each team's who've played under a quiet heading; a row opens `PlayerSheet`. Stats: the
+  sport's chips (one game's: a number a game becomes the total, GP goes), Who (Both teams / a team) and When as the calm top's
+  buttons, now shared (`CalmButton`, `CalmPanel`, `CalmChoices` exported from stat-table.tsx, which the show's card uses too), When's
+  panel span-range.tsx's `SpanPanel` with a `game` chip (This game, the default once anyone's played, "Counted to your …"; no range
+  while it's chosen) and `bare`. Data: `src/lib/sports/live-status.ts` (pure: `readInjuries` from ESPN's summary `injuries`,
+  `statusesAt` on the plays that have reached you, matched by team and initial plus surname, ARZ for ARI too; `INJURY_CODES` moved
+  here from espn.ts); `LiveGame.injuries`; the live route's `trimSummary` now keeps the report, cut to who, status and why. Checks:
+  `tests/sports-live-status.test.js`, `tests/sports-live-proxy.test.js` (the report trimmed), `check-strip-calls.js --players`
+  (the line, the report's OUT, a change opening the card with Just now and folding, a change while jordan's call waits staying a
+  line, Status and its filters, a row's page, Stats with This game, Who, When and This season, riley's card open); the fixture
+  (`sport-live-fixture.js`) adds a stand-in report and two Injury Updates. Decided: IR shows on the card, not counted on the line;
+  someone on the report who's played by your moment is playing; a side's own line (football's D/ST) is on Stats only. **Left:** a
+  stretch of weeks doesn't add this game to your moment yet (the mock's "Week 13 is this game"); ESPN's real wording for in-game
+  updates is matched loosely (questionable, doubtful, ruled out, returned) and wants a look on a live Sunday. The lane needs
+  `.ui-atlas/fixtures/espn/football-nfl-2026-11-15.json` (ignored) for the stand-in league's season numbers.

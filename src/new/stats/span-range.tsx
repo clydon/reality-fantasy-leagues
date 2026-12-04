@@ -92,7 +92,12 @@ export function SpanFilling({ filling }: { filling: { have: number; of: number }
   );
 }
 
-export function SpanPanel({ value, spans, range, onPick }: { value: string | null; spans: TableSpan[]; range: SpanRange; onPick: (id: string | null) => void }) {
+/** The game on now as When's first quick pick (the live view's Players card, docs/PLAN-watch-along-split.md W3): `on` while it's
+ *  chosen (its words in place of the range's, the range hidden: this game isn't a week that's over), `note` saying how far it counts
+ *  ("Counted to your Q2 2:19"). */
+export type SpanGame = { on: boolean; note: string; onPick: () => void };
+
+export function SpanPanel({ value, spans, range, onPick, game = null, bare = false }: { value: string | null; spans: TableSpan[]; range: SpanRange; onPick: (id: string | null) => void; game?: SpanGame | null; bare?: boolean }) {
   const stops = useMemo(() => stopsOf(range), [range]);
   const last = stops.length - 1;
   const [ab, setAb] = useState<[number, number]>(() => stopsFor(value, range, stops) ?? [0, last]);
@@ -119,13 +124,19 @@ export function SpanPanel({ value, spans, range, onPick }: { value: string | nul
   const words = a === 0 && b === last ? "The whole season" : a === b ? stops[a].label : range.unit === "week" ? `Weeks ${stops[a].tick}–${stops[b].tick}` : `${stops[a].label} – ${stops[b].label}`;
   const pct = (i: number) => (last ? (i / last) * 100 : 0);
   const chips = [{ id: null as string | null, label: "This season" }, ...spans.map((s) => ({ id: s.id as string | null, label: s.label }))];
+  const onGame = !!game?.on;
   const thumb =
     "pointer-events-none absolute inset-x-0 top-0 h-11 w-full appearance-none bg-transparent focus-visible:outline-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-foreground [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_var(--background),0_2px_6px_rgba(0,0,0,.4)] focus-visible:[&::-webkit-slider-thumb]:shadow-[0_0_0_4px_var(--background),0_0_0_6px_var(--chyron-line)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-foreground";
   return (
-    <div data-span-panel className="mt-2 rounded-[8px] bg-secondary px-3 pb-3 pt-3">
+    <div data-span-panel className={bare ? "pb-1 pt-3" : "mt-2 rounded-[8px] bg-secondary px-3 pb-3 pt-3"}>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Quick picks">
+        {game && (
+          <button type="button" role="radio" aria-checked={onGame} data-span-chip="game" onClick={game.onPick} className={`h-9 rounded-full px-3.5 text-[14px] font-semibold ${onGame ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+            This game
+          </button>
+        )}
         {chips.map((c) => {
-          const on = c.id === value;
+          const on = !onGame && c.id === value;
           return (
             <button
               key={c.id ?? "season"}
@@ -148,10 +159,12 @@ export function SpanPanel({ value, spans, range, onPick }: { value: string | nul
       </div>
       <p className="mt-4 flex items-baseline justify-between gap-2">
         <b data-span-words className="type-num text-[22px] leading-none">
-          {words}
+          {onGame ? "This game" : words}
         </b>
-        <small className="text-[12.5px] text-muted-foreground">{range.unit === "week" ? "weeks that are over" : "days played"}</small>
+        <small className="text-right text-[12.5px] text-muted-foreground">{onGame ? game!.note : range.unit === "week" ? "weeks that are over" : "days played"}</small>
       </p>
+      {!onGame && (
+      <>
       <div className="relative mt-2 h-11" data-span-range>
         <i aria-hidden className="absolute inset-x-[14px] top-1/2 block h-1 -translate-y-1/2 rounded-full bg-edge" />
         <i aria-hidden className="absolute top-1/2 block h-1 -translate-y-1/2 rounded-full bg-foreground" style={{ left: `calc(14px + (100% - 28px) * ${pct(a) / 100})`, right: `calc(14px + (100% - 28px) * ${1 - pct(b) / 100})` }} />
@@ -185,6 +198,8 @@ export function SpanPanel({ value, spans, range, onPick }: { value: string | nul
         {last >= 2 && <span>{range.unit === "week" ? `Week ${stops[Math.round(last / 2)].tick}` : stops[Math.round(last / 2)].label}</span>}
         <span>{range.unit === "week" ? `Week ${stops[last].tick}` : stops[last].label}</span>
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -95,6 +95,27 @@ function recording(LEAGUE, file) {
     t.displayName = `ZT ${t.displayName.split(" ").slice(-1)[0]}`;
     t.shortDisplayName = t.displayName.replace(/^ZT /, "");
   }
+  // The Players card's statuses (live-status.ts; the recording has no injury report and only "was injured" notes): a stand-in report
+  // before the game (a 49ers QB questionable, a Cardinals receiver out, one on injured reserve), and two Injury Updates after plays
+  // the recording already has (Evans questionable to return, Halton ruled out), so a check sees each kind arrive at its moment.
+  if (s.boxscore?.players?.length && /football/.test(LEAGUE)) {
+    const side = (abbr) => s.boxscore.players.find((x) => x.team.abbreviation === abbr);
+    const athlete = (abbr, name) => side(abbr)?.statistics.flatMap((t) => t.athletes ?? []).find((a) => a.athlete.displayName.endsWith(name))?.athlete;
+    const purdy = athlete("SF", "Purdy");
+    const sf = side("SF")?.team.id;
+    const ari = side("ARI")?.team.id;
+    s.injuries = [
+      { team: { id: sf }, injuries: [...(purdy ? [{ status: "Questionable", athlete: { id: purdy.id, displayName: purdy.displayName, position: { abbreviation: "QB" } }, details: { type: "Toe" } }] : []), { status: "Injured Reserve", athlete: { id: "zt-ir-1", displayName: "Zed Reserve", position: { abbreviation: "WR" } }, details: { type: "Knee" } }] },
+      { team: { id: ari }, injuries: [{ status: "Out", athlete: { id: "zt-out-1", displayName: "Zane Sidelined", position: { abbreviation: "WR" } }, details: { type: "Hamstring" } }] },
+    ];
+    const plays = (s.drives?.previous ?? []).flatMap((d) => d.plays ?? []);
+    const after = (re, words) => {
+      const i = plays.findIndex((p) => re.test(p.text ?? ""));
+      if (i >= 0 && plays[i + 1]) plays[i + 1].text = `${plays[i + 1].text} ** Injury Update: ${words}`;
+    };
+    after(/SF-M\.Evans was injured/, "SF-M.Evans is questionable to return.");
+    after(/SF-G\.Halton was injured/, "SF-G.Halton has been ruled out.");
+  }
   return { s, event };
 }
 

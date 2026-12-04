@@ -46,6 +46,13 @@ export function trimSummary(raw: Record<string, unknown>): Record<string, unknow
   const out: Record<string, unknown> = {};
   for (const k of SUMMARY_KEEPS) if (raw[k] !== undefined) out[k] = raw[k];
   if (Array.isArray(raw.pickcenter) && raw.pickcenter.length) out.pickcenter = [raw.pickcenter[0]];
+  // The game's injury report (the live view's Players card: live-status.ts readInjuries), each line cut to who, the status and why.
+  type Hurt = { status?: unknown; athlete?: { id?: unknown; displayName?: unknown; position?: { abbreviation?: unknown } }; details?: { type?: unknown } };
+  if (Array.isArray(raw.injuries))
+    out.injuries = (raw.injuries as { team?: { id?: unknown }; injuries?: Hurt[] }[]).map((t) => ({
+      team: { id: t?.team?.id },
+      injuries: (Array.isArray(t?.injuries) ? t.injuries : []).map((i) => ({ status: i?.status, athlete: { id: i?.athlete?.id, displayName: i?.athlete?.displayName, position: { abbreviation: i?.athlete?.position?.abbreviation } }, details: { type: i?.details?.type } })),
+    }));
   return out;
 }
 

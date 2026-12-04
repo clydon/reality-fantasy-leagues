@@ -9,8 +9,18 @@
 //   the order   open calls, then his games, then the closed or settled ones (the replay jumped 15 minutes on; waits up to --settle
 //               seconds for one to close)
 //   the chat    every call's line is still in the chat
+// --players: the Players card pinned first instead (W3, src/new/sports/live-players.tsx; the replay held, moved by hand):
+//   the line    first in the stack, folded for alex (he has a game on it), "ARI n · SF n active" and an OUT chip (the fixture's stand-in
+//               report); riley, with no game on it, has it open
+//   status      opened: Status · Stats, "At your …", Status first, ARI and SF; who has a status first with why; ARI shows only
+//               ARI's; a row opens the player's page
+//   stats       the sport's chips and abbreviations; Both teams and This game; Who narrows to one team; When's panel has This
+//               game chosen and counted to your moment; This season reads the league's season
+//   a change    Evans hurt then questionable to return reaches alex: the line says it and, nothing waiting, the card opens itself
+//               ("Just now"), Evans first with "Q · to return"; then, while jordan's call waits on alex, Halton is ruled out: the
+//               card stays a line saying "Halton ruled out", the OUT chip up one
 //
-//   node scripts/dev-test/check-strip-calls.js [--width=390] [--speed=2] [--settle=150] [--out=<dir for screenshots>] [--keep]
+//   node scripts/dev-test/check-strip-calls.js [--players] [--width=390] [--speed=2] [--settle=150] [--out=<dir for screenshots>] [--keep]
 // Needs the dev server (BASE, e.g. http://localhost:3013) running this checkout and the local database. Rows: the fixture's
 // football/zt-live league and new-fixture's zt_nd_ people only; live.down removes them (--keep leaves them).
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -28,6 +38,7 @@ const SPEED = Number(arg("speed", "2"));
 const SETTLE = Number(arg("settle", "150"));
 const OUT = arg("out", null);
 const KEEP = args.includes("--keep");
+const PLAYERS = args.includes("--players");
 
 let failed = 0;
 const ok = (cond, what, more = "") => {
@@ -74,12 +85,172 @@ async function makeCall(p, kind, answer = null) {
 }
 
 const keys = (p) =>
-  p.locator("[data-sport-cards] > [data-fold]").evaluateAll((els) =>
+  p.locator('[data-sport-cards] > [data-fold]:not([data-fold="players"])').evaluateAll((els) =>
     els.map((e) => ({ key: e.getAttribute("data-fold"), open: e.getAttribute("data-fold-open") === "1", state: e.getAttribute("data-call-state"), yours: e.hasAttribute("data-call-yours"), status: e.querySelector("[data-fold-status]")?.getAttribute("data-fold-status") ?? null, fact: e.querySelector("[data-fold-fact]")?.textContent ?? "" }))
   );
 
+/** The Players card (--players): the replay held at Q2, moved to each status note by hand. */
+async function players(pool) {
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+  const { sportOf } = jiti("../../src/lib/sports/index.ts");
+  const w = await live.up(pool, { into: 70, speed: 1 });
+  w.replay.pause();
+  const browsers = [];
+  // Each note's moment on the replay: the play after the one where they were hurt carries the fixture's Injury Update.
+  const plays = sportOf("football/nfl").timeline(require("../../tests/fixtures/espn/nfl-401872958.json"));
+  const after = (re) => Date.parse(plays[plays.findIndex((x) => re.test(x.text ?? "")) + 1].at) + 1000;
+  const line = (p) => p.locator('[data-sport-cards] > [data-fold="players"]');
+  const fact = async (p) => ((await line(p).locator("[data-fold-fact]").textContent()) ?? "").trim();
+  const chipsOf = async (p) => ((await line(p).locator("[data-players-chips]").textContent({ timeout: 1000 }).catch(() => "")) ?? "").trim();
+  const closeSheet = async (p) => {
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(500);
+    await p.evaluate(() => document.activeElement?.blur?.());
+  };
+  try {
+    console.log(`[strip-calls --players] at ${W}`);
+    if (OUT) fs.mkdirSync(OUT, { recursive: true });
+    const a = await as("alex", w);
+    browsers.push(a);
+    const p = a.page;
+    const shoot = (name) => (OUT ? p.screenshot({ path: path.join(OUT, `${name}.png`) }) : null);
+    const toTop = () => p.locator("[data-sport-top]").evaluate((e) => (e.scrollTop = 0));
+    await goLive(p, w);
+    await line(p).waitFor({ timeout: 20000 });
+    const first = await p.locator("[data-sport-cards] > [data-fold]").first().getAttribute("data-fold");
+    ok(first === "players", "the Players line is first in the stack", first);
+    ok((await line(p).getAttribute("data-fold-open")) === "0", "...folded for alex (he has a game on it)");
+    const f0 = await fact(p);
+    ok(/^ARI \d+ · SF \d+ active$/.test(f0), "...who's active, each side's", f0);
+    const chips0 = await chipsOf(p);
+    ok(/1 OUT/.test(chips0), "...and the report's out as an OUT chip", chips0);
+    await shoot("p0-line");
+
+    // The changes first: a card alex has opened or folded himself stays so for the night (fold.tsx), so it must be untouched here.
+    // A change with nothing waiting: Evans hurt, then questionable to return.
+    w.replay.set(after(/SF-M\.Evans was injured/));
+    let f1 = "";
+    for (let i = 0; i < 25 && !/Evans/.test(f1); i++) (await p.waitForTimeout(1000), (f1 = await fact(p).catch(() => "")));
+    const opened = await line(p).locator("[data-fold-just]").waitFor({ timeout: 8000 }).then(() => true, () => false);
+    ok(opened && (await line(p).getAttribute("data-fold-open")) === "1", "a status reaching alex opens the card itself (Just now)", f1);
+    const top = (await line(p).locator("[data-player-row]").first().textContent().catch(() => "")) ?? "";
+    ok(/Evans/.test(top) && /Q · to return/.test(top), "...Evans first, questionable to return", top);
+    await toTop();
+    await shoot("p4-change-open");
+    await p.waitForTimeout(9500);
+    ok((await line(p).getAttribute("data-fold-open")) === "0", "...and folds again after a while");
+
+    // A change while a call waits on alex: jordan's call, then Halton ruled out.
+    w.replay.set(after(/SF-G\.Halton was injured/) - 90_000);
+    await p.waitForTimeout(8000);
+    const outBefore = Number(/(\d) OUT/.exec(await chipsOf(p))?.[1] ?? 0);
+    const j = await as("jordan", w);
+    browsers.push(j);
+    await goLive(j.page, w);
+    await makeCall(j.page, "next");
+    let k = await keys(p);
+    for (let t = 0; t < 20 && !k[0]?.yours; t++) (await p.waitForTimeout(1500), (k = await keys(p)));
+    ok(k[0]?.yours && k[0]?.open, "jordan's call waits on alex, open", JSON.stringify(k[0]));
+    w.replay.set(after(/SF-G\.Halton was injured/));
+    let f2 = "";
+    for (let i = 0; i < 25 && !/Halton/.test(f2); i++) (await p.waitForTimeout(1000), (f2 = await fact(p).catch(() => "")));
+    await p.waitForTimeout(1500);
+    const outAfter = Number(/(\d) OUT/.exec(await chipsOf(p))?.[1] ?? 0);
+    ok(f2 === "Halton ruled out" && (await line(p).getAttribute("data-fold-open")) === "0", "with a call waiting, the card stays a line that says the change", f2);
+    ok(outAfter === outBefore + 1, "...its OUT chip up one", `${outBefore} → ${outAfter}`);
+    await toTop();
+    await shoot("p5-change-call-waits");
+
+    // Opened: Status first.
+    await line(p).locator("[data-fold-line]").click();
+    await p.waitForTimeout(600);
+    const card = line(p).locator("[data-players-card]");
+    const count = ((await card.locator("[data-cast-count]").textContent()) ?? "").trim();
+    ok((await card.getAttribute("data-players-card")) === "faces" && /^At your /.test(count), "opened: Status first, counted at your moment", count);
+    const filters = await card.locator("[data-table-chip]").allTextContents();
+    ok(filters.join(" · ") === "Status first · ARI · SF", "...its filters", filters.join(" · "));
+    const rows = await card.locator("[data-player-row]").evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-player-row"), st: e.getAttribute("data-player-status"), text: e.textContent })));
+    const firstActive = rows.findIndex((r) => r.st === "active");
+    ok(rows.length > 10 && firstActive > 0 && rows.slice(0, firstActive).every((r) => r.st !== "active") && rows.slice(firstActive).every((r) => r.st === "active"), "...who has a status first, then everyone who's played", `${firstActive} with a status of ${rows.length}`);
+    const zane = rows.find((r) => r.id === "zt-out-1");
+    ok(zane && zane.st === "out" && /WR · ARI · Hamstring/.test(zane.text) && /OUT/.test(zane.text), "...the report's out says why", zane?.text);
+    ok(rows.some((r) => r.id === "zt-ir-1" && r.st === "list"), "...and injured reserve, quietly", rows.filter((r) => r.st === "list").map((r) => r.text).join());
+    await toTop();
+    await shoot("p1-status");
+    await card.locator('[data-table-chip]:has-text("ARI")').click();
+    await p.waitForTimeout(300);
+    const ari = await card.locator("[data-player-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-player-team")));
+    ok(ari.length > 3 && ari.every((x) => x === w.away.id), "ARI shows only ARI's", `${ari.length} rows`);
+    await card.locator('[data-table-chip]:has-text("Status first")').click();
+    await card.locator("[data-player-row]").first().click();
+    const sheet = await p.locator("[data-player-sheet]").waitFor({ timeout: 8000 }).then(() => true, () => false);
+    ok(sheet, "a row opens the player's page");
+    await closeSheet(p);
+
+    // Stats: the sport's chips, Both teams and This game.
+    await card.locator('[data-two-way="stats"]').click();
+    await p.waitForTimeout(500);
+    const who = ((await card.locator('[data-calm-button="who"]').textContent()) ?? "").trim();
+    const when = ((await card.locator('[data-calm-button="when"]').textContent()) ?? "").trim();
+    ok(who === "Both teams" && when === "This game", "Stats: Both teams and This game", `${who} | ${when}`);
+    const heads = await card.locator("[data-sort-col]").allTextContents();
+    const statRows = await card.locator("[data-stats=players-table] [data-row]").count();
+    ok(statRows > 0 && heads.every((h) => h.length <= 6), "...this game's rows, under the sport's abbreviations", `${statRows} rows; ${heads.join(" ")}`);
+    await card.locator("[data-table-chip]").nth(1).click();
+    await p.waitForTimeout(300);
+    await toTop();
+    await shoot("p2-stats");
+    await card.locator('[data-calm-button="who"]').click();
+    await card.locator(`[data-players-team="${w.home.id}"]`).click();
+    await p.waitForTimeout(300);
+    const one = await card.locator("[data-stats=players-table] [data-row]").count();
+    const whoOne = ((await card.locator('[data-calm-button="who"]').textContent()) ?? "").trim();
+    ok(whoOne === w.home.short && one > 0, "Who: one team", `${whoOne}, ${one} rows`);
+    await card.locator('[data-players-team="both"]').click();
+    await card.locator('[data-calm-button="who"]').click();
+    await card.locator('[data-calm-button="when"]').click();
+    await p.waitForTimeout(300);
+    const gameChip = await card.locator('[data-span-chip="game"]').getAttribute("aria-checked", { timeout: 3000 }).catch(() => null);
+    const note = ((await card.locator("[data-span-panel] small").first().textContent({ timeout: 1000 }).catch(() => "")) ?? "").trim();
+    ok(gameChip === "true" && /^Counted to your /.test(note), "When: This game chosen, counted to your moment", `${gameChip} ${note}`);
+    await toTop();
+    await shoot("p3-when");
+    if (gameChip) {
+      await card.locator('[data-span-chip="season"]').click();
+      await p.waitForTimeout(2500);
+      const seasonRows = await card.locator("[data-stats=players-table] [data-row]").count();
+      ok(((await card.locator('[data-calm-button="when"]').textContent()) ?? "").trim() === "This season" && seasonRows > 0, "...This season reads the league's season", `${seasonRows} rows`);
+      await toTop();
+      await shoot("p3b-season");
+      await card.locator('[data-span-chip="game"]').click();
+    }
+    await card.locator('[data-calm-button="when"]').click();
+    await card.locator('[data-two-way="faces"]').click();
+    await line(p).locator("[data-fold-close]").click();
+    await p.waitForTimeout(600);
+    ok((await line(p).getAttribute("data-fold-open")) === "0", "its chevron folds it to the line");
+
+    // A watcher with no game on it: the card's open.
+    const r = await as("riley", w);
+    browsers.push(r);
+    await goLive(r.page, w);
+    await line(r.page).waitFor({ timeout: 20000 });
+    await r.page.waitForTimeout(1500);
+    ok((await line(r.page).getAttribute("data-fold-open")) === "1", "riley, with no game on it, has it open");
+    if (OUT) await r.page.screenshot({ path: path.join(OUT, "p6-watcher.png") });
+    ok([a, j, r].every((b) => b.errors.length === 0), "no page errors", [a, j, r].flatMap((b) => b.errors).slice(0, 3).join(" | "));
+  } finally {
+    for (const b of browsers) await b.close().catch(() => {});
+    if (!KEEP) await live.down(pool, w);
+    await pool.end().catch(() => {});
+  }
+  console.log(failed ? `[strip-calls --players] ${failed} failed` : "[strip-calls --players] all ok");
+  process.exit(failed ? 1 : 0);
+}
+
 async function main() {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+  if (PLAYERS) return players(pool);
   const w = await live.up(pool, { into: 70, speed: SPEED });
   const browsers = [];
   try {

@@ -405,63 +405,23 @@ export function StatTable({
         </div>
       );
     };
-    const pill = (on: boolean) => `nd-press relative h-9 flex-none whitespace-nowrap rounded-full px-3 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${on ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`;
-    const button = (which: "who" | "when", words: string, narrowed: boolean, label: string) => {
-      const open = calmPanel === which;
-      return (
-        <button
-          type="button"
-          data-calm-button={which}
-          data-narrowed={narrowed ? "1" : undefined}
-          aria-expanded={open}
-          aria-label={`${label}: ${words}`}
-          onClick={() => setCalmPanel(open ? null : which)}
-          className={`nd-press flex h-11 min-w-0 items-center justify-between gap-1.5 rounded-[8px] px-3 text-left text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-chyron-line ${narrowed || open ? "text-foreground outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
-        >
-          <span className="truncate">{words}</span>
-          <ChevronDown className={`size-4 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-      );
-    };
     return (
       <div ref={box} data-stat-table={chip.key} data-calm style={{ ["--pad" as string]: `${pad}px` }}>
         <ChipRow chips={chips} value={chip.key} pad={pad} onPick={(k) => (setChipKey(k), setSort(null))} />
         <div className={`mt-1.5 grid gap-2 ${hasWho ? "grid-cols-2" : "grid-cols-1"}`}>
-          {hasWho && button("who", whoWords, whoNarrowed, "Who's listed")}
-          {button("when", whenWords, whenNarrowed, "When")}
+          {hasWho && <CalmButton which="who" words={whoWords} narrowed={whoNarrowed} open={calmPanel === "who"} label="Who's listed" onToggle={() => setCalmPanel(calmPanel === "who" ? null : "who")} />}
+          <CalmButton which="when" words={whenWords} narrowed={whenNarrowed} open={calmPanel === "when"} label="When" onToggle={() => setCalmPanel(calmPanel === "when" ? null : "when")} />
         </div>
         {calmPanel === "who" && (
-          <div data-calm-panel="who" className="mt-2 grid gap-2.5 rounded-[8px] bg-background/50 p-3">
-            {leaves && (
-              <div role="radiogroup" aria-label="Who" className="grid grid-cols-[46px_1fr] items-center gap-2">
-                <span className="text-[13.5px] text-muted-foreground">Who</span>
-                <span className="flex flex-wrap gap-1">
-                  {(["in", "all"] as Who[]).map((w) => (
-                    <button key={w} type="button" role="radio" aria-checked={whoId === w} data-stat-who={w} onClick={() => setWho(w)} className={pill(whoId === w)}>
-                      {w === "in" ? "Still in" : "Everyone"}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
-            {calm.groups.length > 0 && (
-              <div role="radiogroup" aria-label={groupWord} className="grid grid-cols-[46px_1fr] items-center gap-2">
-                <span className="text-[13.5px] capitalize text-muted-foreground">{groupWord}</span>
-                <span className="flex flex-wrap gap-1">
-                  {[null, ...calm.groups.map((g) => g.name)].map((g) => (
-                    <button key={g ?? "-"} type="button" role="radio" aria-checked={grp === g} data-stat-group={g ?? "all"} onClick={() => setGrp(g)} className={pill(grp === g)}>
-                      {g ?? "All"}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
-          </div>
+          <CalmPanel which="who">
+            {leaves && <CalmChoices label="Who" data="stat-who" value={whoId} options={(["in", "all"] as Who[]).map((w) => ({ id: w, label: w === "in" ? "Still in" : "Everyone" }))} onPick={setWho} />}
+            {calm.groups.length > 0 && <CalmChoices label={groupWord} data="stat-group" value={grp ?? "all"} options={[{ id: "all", label: "All" }, ...calm.groups.map((g) => ({ id: g.name, label: g.name }))]} onPick={(g) => setGrp(g === "all" ? null : g)} />}
+          </CalmPanel>
         )}
         {calmPanel === "when" && (
-          <div data-calm-panel="when" className="mt-2 rounded-[8px] bg-background/50 px-3 pb-2">
+          <CalmPanel which="when" className="px-3 pb-2 pt-0">
             <SpanPanel span={[a, b]} seen={top} latest={tonightN ?? latest} turns={turns} pad={12} presets={presets} tonight={tonightN != null && calm.tonight ? { n: tonightN, at: calm.tonight.at } : null} onPick={(s) => setSpan(s[0] === 1 && s[1] === top ? null : s)} />
-          </div>
+          </CalmPanel>
         )}
         <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
           <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: grid }}>
@@ -553,6 +513,58 @@ export function StatTable({
         {rest.map((x) => line(x, null))}
       </div>
       {!listed.length && <p className="py-4 text-[14px] text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
+    </div>
+  );
+}
+
+/** The calm top's Who and When (docs/PLAN-watch-along-split.md W3; the watch along's cast card on a show, the Players card on sports):
+ *  a button saying what's on, outlined bold while it's narrowed or its panel is open; a tap opens its small panel under the two. */
+export function CalmButton({ which, words, narrowed, open, label, onToggle }: { which: string; words: string; narrowed: boolean; open: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      data-calm-button={which}
+      data-narrowed={narrowed ? "1" : undefined}
+      aria-expanded={open}
+      aria-label={`${label}: ${words}`}
+      onClick={onToggle}
+      className={`nd-press flex h-11 min-w-0 items-center justify-between gap-1.5 rounded-[8px] px-3 text-left text-[14.5px] font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-chyron-line ${narrowed || open ? "text-foreground outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+    >
+      <span className="truncate">{words}</span>
+      <ChevronDown className={`size-4 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
+    </button>
+  );
+}
+
+/** The small panel a calm button opens, under the two. */
+export function CalmPanel({ which, className = "grid gap-2.5 p-3", children }: { which: string; className?: string; children: ReactNode }) {
+  return (
+    <div data-calm-panel={which} className={`mt-2 rounded-[8px] bg-background/50 ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** One choice in a calm panel: its word, then pills (a tap applies at once). `data`: each pill's attribute ("stat-who": data-stat-who). */
+export function CalmChoices<T extends string>({ label, data, value, options, onPick }: { label: string; data: string; value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-[46px_1fr] items-center gap-2">
+      <span className="text-[13.5px] capitalize text-muted-foreground">{label}</span>
+      <span className="flex flex-wrap gap-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            {...{ [`data-${data}`]: o.id }}
+            onClick={() => onPick(o.id)}
+            className={`nd-press relative inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[4px] ${value === o.id ? "bg-foreground text-background" : "text-foreground outline-1 -outline-offset-1 outline-edge"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </span>
     </div>
   );
 }

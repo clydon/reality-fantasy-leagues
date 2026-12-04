@@ -12,6 +12,7 @@
 // Pure: fetch, the time, timers and whether the screen is visible are passed in (the phone's own; a check's 60x replay,
 // scripts/dev-test/check-live-clock.js; a browser's, check-espn-browser.js; a test's virtual time, tests/sports-live.test.js).
 import { stateOn, type GameClock, type Moment } from "./clock";
+import { readInjuries, type GameInjury } from "./live-status";
 import { readOdds, type EspnOdds, type Odds } from "./matchup";
 import { situationOf, type Situation } from "./situation";
 import { headerTeams, isFinal, msOf, str, type BoxPerson, type BoxTeam, type EspnSummary, type GameState, type Play, type TeamSport } from "./sport";
@@ -292,6 +293,9 @@ export class LiveGame extends Poller {
   teams: BoxTeam[] = [];
   /** Who's who (ESPN's box score's people so far, by athlete id), without their numbers. */
   people: Record<string, Person> = {};
+  /** The game's injury report (ESPN's summary's `injuries`: who's questionable, doubtful or out before it starts), as of the last
+   *  answer that had one; the plays say the rest as they reach you (live-status.ts). */
+  injuries: GameInjury[] = [];
   status: LiveStatus = "pre";
   final = false;
   /** ESPN's words for where the game is now ("Top 3rd", "Final/OT"). */
@@ -390,6 +394,7 @@ export class LiveGame extends Poller {
     if (teams.length) this.teams = teams.map((t) => ({ ...t, score: 0, winner: null }));
     const box = this.sport.readBox(summary);
     if (box) this.people = Object.fromEntries(Object.entries(box.people).map(([id, p]) => [id, { id: p.id, name: p.name, team: p.team, position: p.position }]));
+    if (Array.isArray((summary as { injuries?: unknown }).injuries)) this.injuries = readInjuries(summary);
     const date = msOf(comp?.date ?? null);
     if (status === "pre" ? date != null : this.startsAt == null) this.startsAt = date;
     const line = readOdds((summary as EspnSummary & { pickcenter?: EspnOdds[] }).pickcenter?.[0]);
