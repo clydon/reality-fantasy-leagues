@@ -177,6 +177,14 @@ the game first; league-games.tsx waits quietly), but the route itself wants prof
 couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
 game the couch already has on the same season, kind and span should open that one, or ask. [S · server]
 
+**345. This week's Pick'em, once the week has begun, starts on the rest of this week.** 2026-12-03, 8:30 PM: Thursday's game had
+kicked off, so the slate's Week 13 counted as begun (start-game.ts startOptions: `starts` is the episodes not yet started) and the
+tile "Pick'em · Every game this week · 13 games" started Week 14 ("Pick'em · Game 14"). The user's call: start on this week's
+games still to come; the ones already begun are locked and score nothing. `late` (Include it) only covers 6 hours after the
+week's first game (ON_AIR_MS) and opens the whole episode past its start (openPastAir), so a slate's week needs its own late start
+in which each game still locks at its own kickoff. Check it on nfl-slate-fixture mid-week (a Sunday after Thursday's game), then
+review the screens it reaches (docs/UI-REVIEW-MAP.md). [M · engine + server · sports]
+
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 
 The design is docs/design-round/make-a-game-journey.md and its story (https://claude.ai/artifact/ERnGMvZqGbUAQ3B3vF3wVi): one
