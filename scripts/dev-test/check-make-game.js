@@ -119,8 +119,10 @@ const sheet = (p) => p.locator("[data-make-game]");
       }
       await p.keyboard.press("Escape").catch(() => {});
     }
-    // 4. The live view's game button.
+    // 4. The live view's game button. The live view opens on Watch from since BACKLOG 306 (2026-11-30): Go live, as a person would.
     await p.goto(`${week}?page=live&league=${encodeURIComponent(FB)}&event=93202`, { waitUntil: "load" });
+    const goLive = p.locator('[data-watch-other="live"]');
+    if (await goLive.waitFor({ timeout: 8000 }).then(() => true, () => false)) await goLive.click();
     await p.locator("[data-live-calls]").waitFor({ timeout: 20000 });
     await p.locator("[data-live-calls]").click();
     await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });

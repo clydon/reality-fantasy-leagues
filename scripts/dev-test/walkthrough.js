@@ -17,6 +17,9 @@
 //   late    (round 6, not in the default; BACKLOG 306) coming to a game's watch along late or after: sport-live-fixture.js's
 //           recorded NFL game with Reddit, first on now (riley 40 minutes behind), then over an hour ago (sam from the start,
 //           alex for what happened, riley back after leaving at halftime). Its own couch (the fixture brings new-fixture's up again).
+//   watch   (round 19, not in the default) a watch along's every made game and the human guards: sport-live-fixture's game on now
+//           in the 2nd quarter, the couch on production's three seasons of 2026-12-03; every square of Make a game made and undone,
+//           double taps, a slow network, mis-taps, Back, a call and a pick end to end, someone behind live, then the game jumped on.
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -93,8 +96,11 @@ async function scenario(id, title, why, b, steps) {
   for (const st of steps) {
     const before = await observe(p);
     let failed = null;
+    // A step can say what it measured ({ note }: "feedback in 640 ms", "2 games made"), written before what changed.
+    let note = null;
     try {
-      await st.do(p, before);
+      const said = await st.do(p, before);
+      if (said && typeof said === "object" && typeof said.note === "string") note = said.note;
     } catch (e) {
       failed = String(e.message || e).split("\n")[0].slice(0, 160);
     }
@@ -113,7 +119,7 @@ async function scenario(id, title, why, b, steps) {
         verdict = `look (${String(e.message).slice(0, 60)})`;
       }
     }
-    const row = { you: st.you, expect: st.expect, happened: failed ? `couldn't: ${failed}` : describe(after, before), verdict, shot: file, errors: newErrs.slice(0, 3), after };
+    const row = { you: st.you, expect: st.expect, happened: failed ? `couldn't: ${failed}` : `${note ? `${note}; ` : ""}${describe(after, before)}`, verdict, shot: file, errors: newErrs.slice(0, 3), after };
     sc.steps.push(row);
     console.log(`  ${verdict.padEnd(16)} ${st.you}  →  ${row.happened}${newErrs.length ? `  [page errors: ${newErrs.length}]` : ""}`);
     if (failed && !st.optional) break;
@@ -1158,6 +1164,509 @@ async function lateWorld(pool) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// Round 19 (2026-12-03, the user, after "The season's over" on Make a game in the second quarter of Chiefs at Rams: "an expansive
+// walkthrough of a variety of actions during a watch along, all games that can be created from that menu ... guard against double
+// clicks, taps and nothing happens, a misclick that should be easily undone ... everything we would expect and want when making
+// decisions and picks. Prioritize functionality ... mock game events"). sport-live-fixture's recorded game on now in the 2nd quarter,
+// the couch on production's three seasons that night (the game's own, the league's slate, the home team's); the game jumped forward to
+// settle what was made. `slow` is production's latency on a phone (home took 6 to 9 s that night; a write a second or more).
+
+async function watchWorld(pool) {
+  const live = require("./sport-live-fixture");
+  const path2 = require("path");
+  const jiti = require("jiti")(__filename, { alias: { "@": path2.join(__dirname, "..", "..", "src"), "@db": path2.join(__dirname, "..", "..", "db") } });
+  const { api: signIn } = require("./browser");
+  const hide = (b) =>
+    b.page.context().addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      })
+    );
+  const as = async (who, w) => {
+    const api = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
+    await api.call("POST", "/api/sports/follow", { league: w.league, team: w.home.id, follow: true });
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
+    await hide(b);
+    return b;
+  };
+  const week = (w) => `${BASE}/league/${w.league}/week`;
+  const card = (p, w) => p.locator(`[data-game-card="${w.event}"]`).first();
+  const openWeek = (w) => (p) => p.goto(week(w), { waitUntil: "load" }).then(() => card(p, w).waitFor({ timeout: 30000 }));
+  const openSheet = (w) => (p) => card(p, w).locator("[data-card-open]").click({ timeout: 8000 });
+  const tapAlong = (p) => p.locator("[data-game-live] button").first().click({ timeout: 8000 });
+  const goLive = (w) => async (p) => {
+    await openWeek(w)(p);
+    await openSheet(w)(p);
+    await p.waitForTimeout(1500);
+    await tapAlong(p);
+    await p.locator('[data-watch-other="live"]').click({ timeout: 15000 });
+    await p.locator("[data-live-calls]").waitFor({ timeout: 15000 });
+  };
+  const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+  const view = (p) => p.locator("[data-make-game]").getAttribute("data-make-view").catch(() => null);
+  // The toast as a person sees it: up (not hidden), on screen, and its button the thing a tap there would hit.
+  const toastOf = (p) =>
+    p
+      .locator("[data-toast]")
+      .first()
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const b = el.querySelector("button")?.getBoundingClientRect();
+        const hit = b ? document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) : null;
+        const onScreen = r.bottom > 0 && r.top < innerHeight;
+        return { kind: el.getAttribute("data-toast"), text: (el.textContent || "").replace(/\s+/g, " ").trim(), shown: getComputedStyle(el).visibility === "visible" && onScreen, top: Math.round(r.top), reach: !b || !!hit?.closest("[data-toast]") };
+      })
+      .catch(() => ({ kind: null, text: "", shown: false, top: null, reach: false }));
+  const quietSays = async (p) => {
+    const t = await toastOf(p);
+    return t.shown && t.kind === "quiet" ? t.text : null;
+  };
+  // A tap where a finger lands (touch events, as a phone sends them), not a script's click: it can land on whatever's there by then.
+  const centre = async (loc) => {
+    const bb = await loc.boundingBox({ timeout: 8000 });
+    if (!bb) throw new Error("not on screen");
+    return [bb.x + bb.width / 2, bb.y + bb.height / 2];
+  };
+  const tapAt = async (p, xy) => p.touchscreen.tap(xy[0], xy[1]);
+  const doubleTap = async (p, loc, gap = 90) => {
+    const xy = await centre(loc);
+    await tapAt(p, xy);
+    await p.waitForTimeout(gap);
+    await tapAt(p, xy);
+  };
+  /** How long until the page answers a tap (`seen` true), in ms; null when nothing shows within `limit`. */
+  const timeTo = async (p, tap, seen, limit = 8000) => {
+    const t0 = Date.now();
+    await tap(p);
+    while (Date.now() - t0 < limit) {
+      if (await seen(p).catch(() => false)) return Date.now() - t0;
+      await p.waitForTimeout(25);
+    }
+    return null;
+  };
+  const ms = (x) => (x == null ? "nothing within 8 s" : `${x} ms`);
+  // Production's latency, on every API call (a phone on a stadium's or a living room's wifi, the server as it was that night).
+  const slow = async (p, delay = 1200) => {
+    await p.route("**/api/**", async (route) => {
+      await new Promise((r) => setTimeout(r, delay));
+      await route.continue().catch(() => {});
+    });
+  };
+  const fast = async (p) => p.unroute("**/api/**").catch(() => {});
+  /** The couch's games made since `t` (deleted ones left out): what a tap really made. */
+  const madeSince = async (w, t) => (await pool.query("SELECT id, name FROM leagues WHERE couch_id = $1 AND created_at > $2 AND deleted_at IS NULL ORDER BY created_at", [w.couchId, new Date(t)])).rows;
+  const closeSheets = async (p) => {
+    for (let i = 0; i < 3 && (await p.locator("[role=dialog]").count()) > 0; i++) {
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+    }
+  };
+  // The game button's sheet on its squares: one left open on another view (a pick, a call) is closed first, as a person would.
+  const openMake = async (p) => {
+    if ((await p.locator("[data-make-game]").count()) > 0 && (await view(p)) !== "menu") await closeSheets(p);
+    if ((await p.locator("[data-make-game]").count()) === 0) await p.locator("[data-live-calls]").click({ timeout: 8000 });
+    await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
+  };
+  const square = (p, id) => p.locator(`[data-make-square="${id}"] button[aria-label$="set it up"]`);
+  // The answer chosen in Your call, or null: counted first, as a locator with nothing to find waits its 30 s before saying so.
+  const chosenCall = async (p) => {
+    const l = p.locator('[data-make-call][aria-checked="true"]');
+    return (await l.count()) ? l.first().getAttribute("data-make-call") : null;
+  };
+  const undoToast = (p) => p.locator("[data-toast] button").first().click({ timeout: 4000 });
+  /** Undo from the toast, and how long until the sheet's back on the setup saying so ({ note }). */
+  const undoTimed = async (p) => {
+    const t = await timeTo(p, undoToast, async (q) => (await view(q)) === "setup" || (await q.locator("[data-make-game]").count()) === 0, 15000);
+    return { note: `back on the setup after ${ms(t)}` };
+  };
+
+  // The recording's moments: the end of the 3rd quarter and the game's end, to jump to (the stand-in serves the game as of the replay).
+  const SP = live.SPORTS.nfl;
+  const sportOf = jiti("../../src/lib/sports/index.ts").sportOf;
+  const rec = require(path2.join(__dirname, "..", "..", "tests", "fixtures", "espn", SP.file));
+  const jumpTo = async (w, at) => {
+    w.replay.set(at);
+    await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  };
+
+  let w = await live.up(pool, { into: 70, seasons: ["matchup", "slate"] });
+  const plays = sportOf(w.league).timeline(rec).filter((x) => x.at);
+  const q3End = Date.parse(plays.find((x) => x.period >= 4).at) - 2000;
+  const t0 = Date.now();
+  let a = null;
+  let r = null;
+  let s = null;
+  try {
+    // ---- Conor (tinkers): the live view's game button, then every square the menu offers, made and undone one at a time ----
+    a = await as("alex", w);
+    const chips = ["now", "call", "ou", "players", "score"];
+    const found = new Map();
+    await scenario("w-door", "The game's on: the game button, and what the menu offers", "Conor's watching live and wants a game on it, as the user did on 2026-12-03 in the 2nd quarter.", a, [
+      { you: "This week › the game's sheet › Watch along › Go live", expect: "The live view, live", do: goLive(w), wait: 2500, check: async (x, bf, p) => (await p.locator("[data-live-calls]").count()) > 0 },
+      { you: "Tap the game button beside Send", expect: "Make a game, at this moment (the 2nd quarter, not \"Before the start\")", do: async (p) => {
+        const t = await timeTo(p, (q) => q.locator("[data-live-calls]").click({ timeout: 8000 }), async (q) => (await q.locator("[data-make-square]").count()) > 0, 15000);
+        return { note: `squares in ${ms(t)}` };
+      }, wait: 800, check: async (x, bf, p) => /Q\d|Halftime|End of/.test((await p.locator("[data-make-sub]").textContent().catch(() => "")) ?? "") },
+      ...chips.map((c) => ({
+        you: `Tap the ${c} chip`,
+        expect: "Its squares, each a game I can make now",
+        do: async (p) => {
+          await p.locator(`[data-make-chip="${c}"]`).click({ timeout: 8000 });
+          await p.waitForTimeout(500);
+          const ids = await p.locator("[data-make-square]").evaluateAll((els) => els.map((e) => e.getAttribute("data-make-square")));
+          for (const id of ids) if (!found.has(id)) found.set(id, c);
+          return { note: `${ids.length} squares: ${ids.join(", ")}` };
+        },
+        wait: 300,
+        check: async (x, bf, p) => (await p.locator("[data-make-square]").count()) > 0,
+      })),
+      { you: "Escape", expect: "Make a game closes; the live view", do: (p) => p.keyboard.press("Escape"), wait: 800, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 },
+    ]);
+
+    // Every square: its setup, Start it, what comes after, then the toast's Undo (nothing made stays).
+    for (const [id, chip] of found) {
+      let made = 0;
+      let at = 0;
+      await scenario(`w-square-${id}`, `Make it: ${id}`, "Every game the menu offers, made mid-game, then taken back with the toast's Undo.", a, [
+        { you: `Game button › ${chip} › the square`, expect: "Its setup and Start it", do: async (p) => {
+          await openMake(p);
+          await p.locator(`[data-make-chip="${chip}"]`).click({ timeout: 8000 });
+          await square(p, id).click({ timeout: 8000 });
+        }, wait: 700, check: async (x, bf, p) => (await view(p)) === "setup" && (await p.locator("[data-make-start]").isEnabled()) },
+        { you: "Start it", expect: "Made, with Undo; my pick, my call or the draft room next; no error", do: async (p) => {
+          at = Date.now();
+          await p.locator("[data-make-start]").click({ timeout: 8000 });
+          for (let i = 0; i < 40 && (await view(p)) !== "started" && !(await quietSays(p)); i++) await p.waitForTimeout(150);
+          made = (await madeSince(w, at)).length;
+          const q = await quietSays(p);
+          return { note: q ? `error: "${q}"` : `${(await toastOf(p)).text} (${made} made)` };
+        }, wait: 600, check: async (x, bf, p) => (await view(p)) === "started" && !(await quietSays(p)) && made === 1 },
+        { you: "Tap Undo on the toast", expect: "Not made; the game's gone; back on its setup", do: async (p) => {
+          const u = await undoTimed(p);
+          await p.waitForTimeout(800);
+          return { note: `${u.note}; ${(await madeSince(w, at)).length} left` };
+        }, wait: 600, check: async (x, bf, p) => (await madeSince(w, at)).length === 0 && (await view(p)) === "setup" },
+        { you: "Escape", expect: "Make a game closes", do: closeSheets, wait: 500, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 },
+      ]);
+    }
+
+    // ---- Human guards: a double tap, a nervous second tap, a slow network ----
+    {
+      let at = 0;
+      let answered = null;
+      await scenario("w-double-start", "A double tap on Start it", "Fingers land twice: the second must not make a second game, nor answer whatever slides under the finger.", a, [
+        { you: "Game button › Call it › Next drive", expect: "Its setup", do: async (p) => {
+          await openMake(p);
+          await p.locator('[data-make-chip="call"]').click();
+          await square(p, "call-drive").click({ timeout: 8000 });
+        }, wait: 600, check: async (x, bf, p) => (await view(p)) === "setup" },
+        { you: "Double-tap Start it (90 ms apart, a finger's double tap), then a finger on Undo", expect: "One call made, nothing answered by the second tap; Undo takes it back", do: async (p) => {
+          at = Date.now();
+          await doubleTap(p, p.locator("[data-make-start]"));
+          await p.locator("[data-make-call]").first().waitFor({ timeout: 10000 });
+          await p.waitForTimeout(1200);
+          const made = (await madeSince(w, at)).length;
+          answered = await chosenCall(p);
+          const t = await toastOf(p);
+          // Undo inside its 10 s, as a finger (the toast's floor kept, so it's clear of the answers).
+          await tapAt(p, await centre(p.locator("[data-toast] button").first()));
+          await p.locator("[data-make-start]").waitFor({ timeout: 8000 }).catch(() => {});
+          return { note: `${made} made; answered: ${answered ?? "nothing"}; the toast at ${t.top}${t.reach ? "" : " (covered)"}, ${Math.round((Date.now() - at) / 100) / 10} s after Start; after Undo ${(await madeSince(w, at)).length} left, view ${await view(p)}` };
+        }, wait: 300, check: async (x, bf, p) => !answered && (await madeSince(w, at)).length === 0 && (await view(p)) === "setup" },
+        { you: "Start it once, then tap again 700 ms later where it was (it seemed slow), then Undo", expect: "Still one; the second tap doesn't answer for me (the answers come up under it)", do: async (p) => {
+          at = Date.now();
+          const xy = await centre(p.locator("[data-make-start]"));
+          await tapAt(p, xy);
+          await p.waitForTimeout(700);
+          await tapAt(p, xy);
+          await p.waitForTimeout(1500);
+          const made = (await madeSince(w, at)).length;
+          answered = await chosenCall(p);
+          await tapAt(p, await centre(p.locator("[data-toast] button").first())).catch(() => {});
+          await p.locator("[data-make-start]").waitFor({ timeout: 8000 }).catch(() => {});
+          return { note: `${made} made; answered: ${answered ?? "nothing"}; after Undo ${(await madeSince(w, at)).length} left` };
+        }, wait: 300, check: async () => !answered && (await madeSince(w, at)).length === 0 },
+        { you: "Escape", expect: "Nothing made stays", do: closeSheets, wait: 500, check: async () => (await madeSince(w, at)).length === 0 },
+      ]);
+    }
+    {
+      let at = 0;
+      await scenario("w-slow-start", "Start it on a slow connection", "Production that night: a write took a second or more. Does the button answer at once, and does a re-tap stay one game?", a, [
+        { you: "Game button › the score's over/under", expect: "Its setup", do: async (p) => {
+          await openMake(p);
+          await p.locator('[data-make-chip="ou"]').click();
+          await square(p, "ou-score").click({ timeout: 8000 });
+        }, wait: 600, check: async (x, bf, p) => (await view(p)) === "setup" },
+        { you: "Slow network (1.2 s a call); tap Start it", expect: "The button says it's starting at once (under 150 ms)", do: async (p) => {
+          await slow(p);
+          at = Date.now();
+          const t = await timeTo(p, (q) => q.locator("[data-make-start]").click({ timeout: 8000 }), async (q) => /starting/i.test((await q.locator("[data-make-start]").textContent()) ?? "") || (await q.locator("[data-make-start]").isDisabled()));
+          return { note: `"Starting…" after ${ms(t)}` };
+        }, wait: 100 },
+        { you: "Tap it again while it's starting", expect: "Nothing more: still one game", do: async (p) => (await tapAt(p, await centre(p.locator("[data-make-start]"))).catch(() => {}), await p.waitForTimeout(4000), { note: `${(await madeSince(w, at)).length} made` }), wait: 300, check: async () => (await madeSince(w, at)).length === 1 },
+        { you: "Answer Over (still slow)", expect: "My answer shows at once, saved a moment later", do: async (p) => {
+          const t = await timeTo(p, (q) => q.locator('[data-make-call="over"]').click({ timeout: 8000 }), async (q) => (await q.locator('[data-make-call="over"]').getAttribute("aria-checked")) === "true");
+          return { note: `Over shown chosen after ${ms(t)}` };
+        }, wait: 300, check: async (x, bf, p) => (await p.locator('[data-make-call="over"]').getAttribute("aria-checked")) === "true" },
+        { you: "Change my mind: Under, at once (still slow)", expect: "Under shows chosen; Over not", do: async (p) => {
+          const t = await timeTo(p, (q) => q.locator('[data-make-call="under"]').click({ timeout: 8000 }), async (q) => (await q.locator('[data-make-call="under"]').getAttribute("aria-checked")) === "true", 5000);
+          return { note: `Under shown chosen after ${ms(t)}` };
+        }, wait: 2500, check: async (x, bf, p) => (await p.locator('[data-make-call="under"]').getAttribute("aria-checked")) === "true" },
+        { you: "Network back; Escape; Undo isn't there any more (the toast passed): the game stays", expect: "The game stays, my answer Under", do: async (p) => (await fast(p), await closeSheets(p)), wait: 500 },
+      ]);
+    }
+
+    // ---- A call, end to end: Conor makes it and mis-taps his answer; Andrew answers on the card; the drive plays out ----
+    let callId = null;
+    {
+      let at = 0;
+      await scenario("w-call", "The next drive: make it, mis-tap, change it", "Conor makes the call and taps Punt by mistake.", a, [
+        { you: "Game button › Call it › Next drive › Start it, and call Turnover the moment the answers show", expect: "Made, Turnover mine; nothing in the way of the answers (the Undo toast isn't on Turnover)", do: async (p) => {
+          await openMake(p);
+          await p.locator('[data-make-chip="call"]').click();
+          await square(p, "call-drive").click({ timeout: 8000 });
+          at = Date.now();
+          await p.locator("[data-make-start]").click();
+          const turnover = p.locator('[data-make-call="Turnover"]');
+          await turnover.waitFor({ timeout: 15000 });
+          await p.waitForTimeout(250);
+          await tapAt(p, await centre(turnover));
+          await p.waitForTimeout(1500);
+          callId = (await madeSince(w, at))[0]?.id ?? null;
+          return { note: `${(await madeSince(w, at)).length} made; Turnover ${(await turnover.getAttribute("aria-checked").catch(() => null)) === "true" ? "mine" : "NOT mine"}; ${(await toastOf(p)).text}` };
+        }, wait: 500, check: async (x, bf, p) => !!callId && (await p.locator('[data-make-call="Turnover"]').getAttribute("aria-checked")) === "true" },
+        { you: "Tap Punt (meant Touchdown)", expect: "Punt chosen", do: (p) => p.locator('[data-make-call="Punt"]').click(), wait: 1200, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) === "true" },
+        { you: "Tap Touchdown", expect: "Touchdown chosen, Punt not, in one tap", do: (p) => p.locator('[data-make-call="Touchdown"]').click(), wait: 1500, check: async (x, bf, p) => (await p.locator('[data-make-call="Touchdown"]').getAttribute("aria-checked")) === "true" && (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) !== "true" },
+        { you: "Back to the game; wait out the Undo", expect: "The card in the chat: my call, Touchdown marked", do: async (p) => {
+          await p.getByText("Back to the game").click({ timeout: 4000 }).catch(() => closeSheets(p));
+          await p.waitForTimeout(12000);
+        }, wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" },
+        { you: "Tap Touchdown on the card again (checking it's in)", expect: "If that takes it back, it says so with Undo; Undo puts it back", do: async (p) => {
+          const opt = p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first();
+          await opt.click({ timeout: 8000 });
+          await p.waitForTimeout(1500);
+          const said = (await toastOf(p)).text;
+          if (/taken back/i.test(said)) await undoToast(p).catch(() => {});
+          await p.waitForTimeout(2500);
+          return { note: `said: "${said}"; then the card: ${(await p.locator(`[data-call-card="${callId}"] [data-call-foot]`).first().textContent()) ?? ""}` };
+        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" },
+      ]);
+    }
+    s = await as("jordan", w);
+    await scenario("w-call-join", "Andrew answers the call on the card, a double tap, on a slow connection", "He drives by, sees the card, taps Field goal twice to be sure.", s, [
+      { you: "This week › sheet › Watch along › Go live", expect: "The live view; Conor's call in the chat", do: goLive(w), wait: 3000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"]`).count()) > 0 },
+      { you: "Slow network; double-tap Field goal", expect: "Field goal chosen and it stays chosen (a double tap isn't a take-back)", do: async (p) => {
+        await slow(p);
+        const t = await timeTo(p, (q) => doubleTap(q, q.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first()), async (q) => (await q.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first().getAttribute("aria-checked")) === "true", 12000);
+        await p.waitForTimeout(6000);
+        return { note: `chosen shown after ${ms(t)}; then ${(await p.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first().getAttribute("aria-checked")) === "true" ? "still chosen" : "NOT chosen"}` };
+      }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first().getAttribute("aria-checked")) === "true" },
+      { you: "Network back", expect: "Nothing moves", do: fast, wait: 500 },
+    ]);
+    await s.close().catch(() => {});
+    s = null;
+
+    // ---- A pick, end to end: the touchdown pool on the 2nd half, picked with a mis-tap, locked, changed ----
+    let poolAt = 0;
+    await scenario("w-pool", "A touchdown pool on the 2nd half: pick, mis-tap, lock in, change my mind", "The menu's first pool; Conor picks fast and wants to change after locking.", a, [
+      { you: "Game button › the touchdown pool › When: 2nd half (or the next) › Start it", expect: "My pick: the two teams' players", do: async (p) => {
+        await openMake(p);
+        await p.locator('[data-make-chip="players"]').click();
+        await p.locator('[data-make-square^="pool-"] button[aria-label$="set it up"]').first().click({ timeout: 8000 });
+        await p.locator("[data-make-part]").first().click().catch(() => {});
+        poolAt = Date.now();
+        await p.locator("[data-make-start]").click();
+        await p.locator("[data-ring]").first().waitFor({ timeout: 20000 });
+      }, wait: 1500, check: async (x, bf, p) => (await p.locator("[data-ring]").count()) > 2 },
+      { you: "Tap the first player", expect: "Picked; the foot says who; Lock in", do: (p) => p.locator("[data-ring]").first().click(), wait: 600, check: async (x, bf, p) => (await p.locator("[data-make-done]").isEnabled()) },
+      { you: "Tap the second player (meant to swap)", expect: "Swapped, saying whom, with Undo", do: (p) => p.locator("[data-ring]").nth(1).click(), wait: 600, check: async (x) => /picked \(was/i.test(x.toasts.join(" ")) },
+      { you: "Undo the swap", expect: "The first again", do: undoToast, wait: 600 },
+      { you: "Double-tap Lock in", expect: "Locked once: \"You're in\", no error; my pick still on screen, Change beside Done", do: (p) => doubleTap(p, p.locator("[data-make-done]")), wait: 2500, check: async (x, bf, p) => /you're in/i.test(x.toasts.join(" ") + (await sheetText(p))) && !(await quietSays(p)) && (await p.locator("[data-make-change]").count()) === 1 },
+      { you: "Change my mind: tap Change, then another player, then Lock in", expect: "Open again with my pick kept; the new one locked", do: async (p) => {
+        await p.locator("[data-make-change]").click({ timeout: 6000 });
+        await p.locator("[data-make-done]").filter({ hasText: /lock in/i }).waitFor({ timeout: 8000 });
+        await p.locator("[data-ring]").nth(2).click({ timeout: 6000 });
+        await p.waitForTimeout(400);
+        await p.locator("[data-make-done]").click({ timeout: 6000 });
+        await p.waitForTimeout(1500);
+        return { note: `foot: ${((await p.locator("[data-make-pick-foot]").textContent()) ?? "").replace(/\s+/g, " ").slice(0, 80)}` };
+      }, wait: 300, check: async (x, bf, p) => (await p.locator("[data-make-change]").count()) === 1 },
+      { you: "Done", expect: "Closes; the pool stays, my pick locked", do: (p) => p.locator("[data-make-done]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 && (await madeSince(w, poolAt)).length === 1 },
+    ]);
+    // Andrew comes to the pool after Conor locked in (it used to be revealed then, and nobody could join it).
+    {
+      const poolId = (await madeSince(w, poolAt))[0]?.id ?? null;
+      const s2 = await as("jordan", w);
+      const jordan = await signIn({ user: fixture.username("jordan"), pass: fixture.PASSWORD, headers: w.headers });
+      await scenario("w-pool-join", "Andrew joins Conor's pool after Conor locked in", "The couch can still get in and pick until the 2nd half kicks off.", s2, [
+        { you: "Join the pool (the couch's game) and open it", expect: "In; the pick open to me", do: async () => {
+          const j = await jordan.call("POST", `/api/couches/${w.couchId}/games/${poolId}`, { action: "join" });
+          return { note: `join: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 100)}`}` };
+        }, wait: 300, check: async () => !!poolId && (await pool.query("SELECT 1 FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2", [poolId, fixture.username("jordan")])).rows.length === 1 },
+      ]);
+      await s2.close().catch(() => {});
+    }
+
+    // ---- Made by mistake, noticed once the Undo's gone (a show's call card has ⋯ › End it / Delete since 2026-12-02) ----
+    {
+      let at = 0;
+      let made = null;
+      await scenario("w-undo-late", "Made by mistake, noticed after the 10 s Undo", "Conor tapped Start it on the wrong square and only noticed later.", a, [
+        { you: "Game button › Call it › Next score › Start it; close; wait 12 s", expect: "Made; the Undo has gone", do: async (p) => {
+          await openMake(p);
+          await p.locator('[data-make-chip="call"]').click();
+          await square(p, "call-next").click({ timeout: 8000 });
+          at = Date.now();
+          await p.locator("[data-make-start]").click();
+          await p.locator("[data-make-call]").first().waitFor({ timeout: 15000 });
+          await closeSheets(p);
+          await p.waitForTimeout(12000);
+          made = (await madeSince(w, at))[0] ?? null;
+          return { note: made ? `made "${made.name}"` : "nothing made" };
+        }, wait: 500, check: async () => !!made },
+        { you: "Look on its card (the strip and the chat) for a way to take it back", expect: "⋯ with End it or Delete, as a show's call card has", do: async (p) => {
+          const cards = p.locator(`[data-call-card="${made?.id}"]`);
+          const n = await cards.count();
+          const ways = n ? await cards.first().locator("button").evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") || e.textContent || "").trim()).filter((t) => /more|⋯|delete|end|remove/i.test(t))) : [];
+          return { note: `${n} cards; ways: ${ways.join(", ") || "none"}` };
+        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] button`).filter({ hasText: /delete|end it/i }).count()) + (await p.locator(`[data-call-card="${made?.id}"] [aria-label*="More"], [data-call-card="${made?.id}"] [data-call-more-menu]`).count()) > 0 },
+      ]);
+    }
+
+    // ---- The draft in turns: made mid-game, the room, and Back ----
+    await scenario("w-draft", "A draft in turns mid-game, then Back", "Conor makes a quick draft; the room opens as a page; does Back bring the game back?", a, [
+      { you: "Game button › the pool › Draft in turns › Start it", expect: "Made; the draft room's door", do: async (p) => {
+        await openMake(p);
+        await p.locator('[data-make-chip="players"]').click();
+        await p.locator('[data-make-square^="pool-"] button[aria-label$="set it up"]').first().click({ timeout: 8000 });
+        await p.locator('[data-make-how="draft"]').click();
+        await p.locator("[data-make-start]").click();
+        await p.locator("[data-make-room]").waitFor({ timeout: 15000 });
+      }, wait: 500, check: async (x, bf, p) => (await p.locator("[data-make-room]").count()) > 0 },
+      { you: "Open the draft room", expect: "The draft room page", do: (p) => p.locator("[data-make-room]").click(), wait: 3000, check: (x) => /\/draft/.test(x.path) },
+      { you: "Phone Back", expect: "The live view, where I was", do: phoneBack, wait: 3000, check: (x) => /page=live/.test(x.path) },
+    ]);
+
+    // ---- Back, outside taps and a setup left part-way ----
+    await scenario("w-back", "Back, a tap outside, and a setup left part-way", "Conor changes the line, gets distracted, closes the sheet, comes back.", a, [
+      { you: "Game button › Over/under › the score's over/under", expect: "Its setup", do: async (p) => {
+        await openMake(p);
+        await p.locator('[data-make-chip="ou"]').click();
+        await square(p, "ou-score").click({ timeout: 8000 });
+      }, wait: 600, check: async (x, bf, p) => (await view(p)) === "setup" },
+      { you: "Raise the line twice", expect: "The line goes up 2", do: async (p) => {
+        const was = await p.locator("[data-make-line]").textContent();
+        await p.getByRole("button", { name: "Raise the line" }).click();
+        await p.getByRole("button", { name: "Raise the line" }).click();
+        return { note: `${was} → ${await p.locator("[data-make-line]").textContent()}` };
+      }, wait: 400 },
+      { you: "Phone Back", expect: "The squares (one step back), the sheet still open", do: phoneBack, wait: 1200, check: async (x, bf, p) => (await view(p)) === "menu" },
+      { you: "Tap outside the sheet", expect: "It closes; the live view as it was", do: tapOutside, wait: 1200, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 && /page=live/.test(x.path) },
+      { you: "Game button again", expect: "Where I left off (the setup, my line), or the squares fresh: either says so", do: (p) => openMake(p).catch(() => p.locator("[data-live-calls]").click()), wait: 1200, check: async (x, bf, p) => (await view(p)) !== null },
+      { you: "Escape", expect: "Closes", do: closeSheets, wait: 500 },
+    ]);
+
+    // ---- The chat while it's on: a double-tapped Send, the filter ----
+    await scenario("w-chat", "Chat: a double-tapped Send, the filter", "Andrew types fast and taps Send twice.", a, [
+      { you: "Type a line; double-tap Send", expect: "Sent once", do: async (p) => {
+        await closeSheets(p);
+        await p.locator("[data-sport-chat-input]").fill("ZT round 19: double send");
+        await doubleTap(p, p.locator("[data-sport-chat-send]"), 60);
+        await p.waitForTimeout(3000);
+        const n = (await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE text = $1", ["ZT round 19: double send"]).catch(() => ({ rows: [{ n: -1 }] }))).rows[0].n;
+        return { note: `${n} sent` };
+      }, wait: 300, check: async () => (await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE text = $1", ["ZT round 19: double send"]).catch(() => ({ rows: [{ n: -1 }] }))).rows[0].n === 1 },
+      { you: "Open the filter; turn Reddit off; tap outside", expect: "Reddit's lines go; the filter shows a dot", do: async (p) => {
+        await p.locator("[data-chat-filter]").click();
+        await p.locator('[data-chat-filter-panel] button[role="switch"]').last().click({ timeout: 4000 }).catch(() => {});
+        await tapOutside(p);
+      }, wait: 800 },
+    ]);
+
+    // ---- Joanna behind live: her own clock, a game made at her moment ----
+    r = await as("riley", w);
+    await scenario("w-behind", "Joanna is 20 minutes behind: a game on her clock", "She started late; she wants a call at her moment, and nothing ahead of her.", r, [
+      { you: "This week › sheet › Watch along › Q2, 1:00", expect: "Her own clock at Q2 1:00", do: async (p) => {
+        await openWeek(w)(p);
+        await openSheet(w)(p);
+        await p.waitForTimeout(1500);
+        await tapAlong(p);
+        await p.locator('[data-watch-period="2"]').click({ timeout: 8000 });
+        await p.locator("[data-watch-clock]").fill("100");
+        await p.locator('[data-play="watch-from"]').click({ timeout: 8000 });
+      }, wait: 3000, check: async (x, bf, p) => (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      { you: "Game button", expect: "Make a game \"on your clock\", at Q2 1:00", do: openMake, wait: 1000, check: async (x, bf, p) => /on your clock/i.test((await p.locator("[data-make-sub]").textContent()) ?? "") },
+      { you: "Call it › Next drive › Start it › Turnover", expect: "Made at her moment; her call in", do: async (p) => {
+        await p.locator('[data-make-chip="call"]').click();
+        await square(p, "call-drive").click({ timeout: 8000 });
+        await p.locator("[data-make-start]").click();
+        await p.locator('[data-make-call="Turnover"]').click({ timeout: 15000 });
+        await p.waitForTimeout(1500);
+        return { note: (await quietSays(p)) ?? (await toastOf(p)).text };
+      }, wait: 300, check: async (x, bf, p) => !(await quietSays(p)) },
+      { you: "Escape; look at the chat", expect: "Conor's live call from earlier waits (it's ahead of her), or shows closed with nothing given away", do: closeSheets, wait: 2500 },
+    ]);
+    const momentNow = (p) => p.locator("[data-sport-live-top]").first().getAttribute("data-sport-moment").then((x) => Number(x), () => NaN);
+    await scenario("w-clock", "Joanna's clock: pause for the door, play, a mis-tap on Skip to live, the plays", "She's behind on her own clock; the doorbell rings.", r, [
+      { you: "Tap the clock button (where you are)", expect: "Where you are: Pause, Skip to live", do: (p) => p.locator("[data-sport-sync]").click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-pause]").count()) === 1 },
+      { you: "Tap Pause; wait 5 s", expect: "Her clock stops: the game doesn't move on", do: async (p) => {
+        await p.locator("[data-sport-pause]").click({ timeout: 6000 });
+        const t1 = await momentNow(p);
+        await p.waitForTimeout(5000);
+        const t2 = await momentNow(p);
+        return { note: `moved ${Math.round((t2 - t1) / 1000)} s in 5 s` };
+      }, wait: 300, check: async (x, bf, p) => /play/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
+      { you: "Tap Play", expect: "It runs again from where she paused", do: (p) => p.locator("[data-sport-pause]").click({ timeout: 6000 }), wait: 3000, check: async (x, bf, p) => /pause/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
+      { you: "Mis-tap Skip to live", expect: "Live, saying so, with Undo back to where she was", do: (p) => p.locator("[data-sport-live]").click({ timeout: 6000 }), wait: 1200, check: async (x) => /live now/i.test(x.toasts.join(" ")) && /undo/i.test(x.toasts.join(" ")) },
+      { you: "Tap Undo", expect: "Her own clock again, where she was (nothing past it shown)", do: undoToast, wait: 1500, check: async (x, bf, p) => (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      { you: "Escape; tap Just the scores, then Every play", expect: "The plays narrow to the scores, then all again", do: async (p) => {
+        await closeSheets(p);
+        const all = await p.locator("[data-sport-play]").count();
+        await p.locator("[data-sport-all]").click({ timeout: 6000 });
+        await p.waitForTimeout(600);
+        const few = await p.locator("[data-sport-play]").count();
+        await p.locator("[data-sport-all]").click({ timeout: 6000 });
+        await p.waitForTimeout(600);
+        return { note: `${all} plays, ${few} with just the scores, ${await p.locator("[data-sport-play]").count()} after` };
+      }, wait: 300 },
+    ]);
+    await r.close().catch(() => {});
+    r = null;
+
+    // ---- The rest of the game: the 3rd quarter ends, then the game. What was made settles ----
+    // Past the drive for sure: into the 4th quarter (late in a half, 12 minutes of play can be two of the clock).
+    await jumpTo(w, q3End + 60_000);
+    await scenario("w-call-settles", "The drive plays out (the game moved on to the 4th quarter)", "The card says what happened and who called it, within its read's 15 s and the server's 15 s.", a, [
+      { you: "Wait for the call's card", expect: "Settled: what the drive did; my call marked right or wrong", do: async (p) => {
+        const t0 = Date.now();
+        for (let i = 0; i < 30 && !["settled", "off"].includes((await p.locator(`[data-call-card="${callId}"]`).first().getAttribute("data-call-state").catch(() => "")) ?? ""); i++) await p.waitForTimeout(2500);
+        return { note: `after ${Math.round((Date.now() - t0) / 1000)} s the card: ${(await p.locator(`[data-call-card="${callId}"] [data-call-foot]`).first().textContent().catch(() => "")) ?? ""}` };
+      }, wait: 300, check: async (x, bf, p) => ["settled", "off"].includes((await p.locator(`[data-call-card="${callId}"]`).first().getAttribute("data-call-state")) ?? "") },
+      { you: "Look above the input", expect: "Calls tonight: who's got how many", do: async () => {}, wait: 18000, check: async (x, bf, p) => (await p.locator("[data-call-tally]").count()) > 0 },
+    ]);
+    await scenario("w-q3", "The 3rd quarter ends", "Anything on the 3rd quarter settles; the strip and the cards say how it went.", a, [
+      { you: "Wait on the live view", expect: "The over/under on the score settles where it covered the quarter; the strip moves", do: async (p) => (await p.waitForTimeout(20000), { note: `strip: ${((await p.locator("[data-sport-cards]").textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 160)}` }), wait: 300 },
+    ]);
+    await jumpTo(w, w.last + 60_000);
+    await scenario("w-final", "The game ends", "Every made game is decided: the pool, the calls, the over/under.", a, [
+      { you: "Wait on the live view", expect: "Final; every card says how it went", do: async (p) => (await p.waitForTimeout(25000), { note: `strip: ${((await p.locator("[data-sport-cards]").textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").slice(0, 200)}` }), wait: 300 },
+      { you: "Open the pool's page (This week › sheet › On the couch)", expect: "Who won the pool, my pick marked", do: async (p) => {
+        await openWeek(w)(p);
+        await openSheet(w)(p);
+        await p.waitForTimeout(1500);
+        await p.locator("[data-couch-game]").filter({ hasText: /touchdown/i }).first().click({ timeout: 8000 });
+      }, wait: 4000 },
+    ]);
+  } finally {
+    for (const b of [a, r, s]) await b?.close().catch(() => {});
+    console.log(`\n(round 19's world up ${Math.round((Date.now() - t0) / 60000)} min)`);
+    if (!args.includes("--keep")) await live.down(pool, w);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -1179,6 +1688,7 @@ function writeNotes() {
     if (WORLDS.includes("sports")) await sportsWorld(pool, fx);
     if (WORLDS.includes("more")) await moreWorld(pool, fx);
     if (WORLDS.includes("late")) await lateWorld(pool);
+    if (WORLDS.includes("watch")) await watchWorld(pool);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);

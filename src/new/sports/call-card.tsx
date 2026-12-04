@@ -55,9 +55,14 @@ export function CallCard(p: {
   const kind = MG.callKindOf(view?.ask ?? p.text);
   const options = MG.callOptions(kind, ordered);
   const [busy, setBusy] = useState<string | null>(null);
+  // The answer on its way, shown as yours the moment you tap (null: taking yours back), until the reads after it agree (round 19: on a
+  // slow connection a tap showed nothing for the join, the answer and two reads, so people tapped again, and a second tap on your own
+  // answer takes it back).
+  const [pending, setPending] = useState<string | null | undefined>(undefined);
   // Closed before you answered (someone not in it yet can't read it until then): said in its place.
   const [closedNow, setClosedNow] = useState(false);
-  const mine = typeof view?.mine === "string" ? view.mine : null;
+  const saidMine = typeof view?.mine === "string" ? view.mine : null;
+  const mine = pending !== undefined ? pending : saidMine;
   const open = !closedNow && (!view || view.status === "open");
   // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
   const ahead = p.at != null && typeof view?.settledAt === "number" && view.settledAt > p.at;
@@ -73,23 +78,37 @@ export function CallCard(p: {
     byAnswer.set(a, [...(byAnswer.get(a) ?? []), { userId: person.userId, name: person.name, you: person.you }]);
   }
 
-  const answer = async (value: string) => {
-    if (!c?.seasonId || busy || !p.couchId) return;
-    if (!open) return toast.quiet("Calls on this one have closed");
-    setBusy(value);
+  // `next`: the answer to send (null takes yours back); `tapped`: the answer tapped, for Undo.
+  const send = async (next: string | null, tapped: string) => {
+    if (!c?.seasonId || !p.couchId) return;
+    setBusy(tapped);
+    setPending(next);
+    let sent = false;
     try {
       if (!playing) await couches.joinGame(p.couchId, p.leagueId, {});
       const episode = q.data?.episode ?? c.span?.from ?? c.start ?? null;
-      await answersApi.answer(c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: mine === value ? null : value }, p.at ?? undefined);
+      await answersApi.answer(c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined);
+      sent = true;
       await Promise.all([games.refetch(), q.refetch()]);
+      // A second tap on your own answer takes it back: said, with Undo, since a tap to check it's in takes it back too (round 19).
+      if (next === null) toast(`Your call's taken back`, { undo: () => void send(tapped, tapped) });
     } catch (e) {
       const why = (e as Error).message || "";
       if (/closed|under way/i.test(why)) setClosedNow(true);
       else toast.quiet(why || "That didn't go through. Try again.");
     } finally {
+      // Sent, it stays shown until the reads agree (someone just in reads the call only once they're in: the effect below); not
+      // sent, back to what is.
+      if (!sent) setPending(undefined);
       setBusy(null);
     }
   };
+  const answer = (value: string) => {
+    if (!c?.seasonId || busy || !p.couchId) return;
+    if (!open) return toast.quiet("Calls on this one have closed");
+    void send(mine === value ? null : value, value);
+  };
+  if (pending !== undefined && !busy && saidMine === pending) setPending(undefined);
 
   const state = right ? "settled" : off ? "off" : open ? "open" : "locked";
   const { onState, leagueId } = p;

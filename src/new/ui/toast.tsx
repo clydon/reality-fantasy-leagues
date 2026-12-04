@@ -56,6 +56,16 @@ function dismiss() {
 export function ToastHost() {
   const { current, shown, lift } = useToasts();
   useEffect(() => () => clearTimeout(hideTimer), []);
+  // Its floor, kept as it changes while it's up: a toast said as a view changes was read against the view going (2026-12-03, round 19:
+  // Make a game's "Made · Undo" stayed where Start it had been, over the call's Punt and Turnover, its Undo on Turnover for 10 s).
+  useEffect(() => {
+    if (!shown) return;
+    const t = setInterval(() => {
+      const now = floorOf();
+      if (now !== useToasts.getState().lift) useToasts.setState({ lift: now });
+    }, 250);
+    return () => clearInterval(t);
+  }, [shown]);
   return (
     <div
       role="status"

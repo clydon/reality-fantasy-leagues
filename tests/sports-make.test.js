@@ -138,3 +138,31 @@ test("a made game's part is kept in the league's settings and read back (setting
     assert.deepEqual(Settings.specOf(fields).part, half, `${ask.kind}: read back`);
   }
 });
+
+test("a made pool picked in private is revealed when its part begins, never once everyone in it so far has locked in (round 19)", () => {
+  // 2026-12-03: its maker, alone in it at first, locked in and it was revealed at once: nobody could join it, nor the maker change
+  // the pick the toast said could be changed. The server reveals it once the part's first play is in (blind-draft.ts revealAtClose).
+  const StateLogic = require("../src/lib/game/state-logic.js");
+  const Settings = require("../src/lib/game/game-spec/settings.js");
+  const B = StateLogic.BlindDraftLogic;
+  const words = { label: "2nd half", in: "in the 2nd half", the: "the 2nd half", closes: "at the 2nd-half kickoff" };
+  const half = { from: { kind: "period", period: 3 }, to: { kind: "end" } };
+  const made = (ask) => {
+    const s = StateLogic.defaultState();
+    Object.assign(s.settings, Settings.settingsOf({ ...M.makeSpec("football/nfl", ask).spec, span: { from: 1, to: 1 } }));
+    s.episodes = [{ number: 1 }];
+    return s;
+  };
+  const pool = made({ kind: "pool", stat: "td", count: 1, how: "pick", part: half, words });
+  assert.equal(B.on(pool), true, "picked in private: a blind pick");
+  assert.equal(B.revealsAtClose(pool), true, "a part of a game: revealed at its close");
+  assert.equal(B.dueAtClose(pool, Date.parse("2026-12-03T22:00:00Z")), false, "the part not begun (no lock stamped): not due");
+  pool.episodes[0].partLock = "2026-12-03T21:30:00.000Z";
+  assert.equal(B.dueAtClose(pool, Date.parse("2026-12-03T21:29:00Z")), false, "before the part's first play: not due");
+  assert.equal(B.dueAtClose(pool, Date.parse("2026-12-03T21:31:00Z")), true, "after it: due");
+  B.reveal(pool, {});
+  assert.equal(B.dueAtClose(pool, Date.parse("2026-12-03T21:31:00Z")), false, "revealed: not due again");
+  // A draft in turns isn't a blind pick; a whole game made before kickoff (no part) reveals as any blind draft does.
+  assert.equal(B.on(made({ kind: "pool", stat: "td", count: 1, how: "draft", part: half, words })), false);
+  assert.equal(B.revealsAtClose(made({ kind: "pool", stat: "td", count: 1, how: "pick", part: null, words: { label: "Whole game", in: "in the game", the: "the game", closes: "at the start" } })), false);
+});

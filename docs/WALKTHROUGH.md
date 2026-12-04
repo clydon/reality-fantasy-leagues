@@ -87,6 +87,51 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 19 (2026-12-03: a watch along's every made game, and the human guards)
+
+The user, in the second quarter of Chiefs at Rams on production: the live view's game button › Call it › Start it said "The season's
+over: a game here starts with the next game". Then: "an expansive walkthrough of a variety of actions during a watch along, all games
+that can be created from that menu ... guard against double clicks, taps and nothing happens, a misclick that should be easily undone
+... Prioritize functionality, note design issues ... mock game events". `walkthrough.js --world=watch` (new): sport-live-fixture's
+recorded 49ers game on now in the 2nd quarter, the couch on production's three seasons that night (the game added as its own season,
+the league's slate, the home team's: the fixture's new `seasons`, and production's season statuses), every square of Make a game made
+and undone, double taps, a slow network (1.2 s a call), mis-taps, Back, a call and a pool end to end with a second person, Joanna 20
+minutes behind and her clock, then the game jumped to the 4th quarter and the end. The error's own check: `check-make-on-now.js`
+(the exact message before, ALL PASS after).
+
+**The error:** a made game goes on a season the couch already plays the game on; production's couch had three, and the start took the
+first by id: a one-game "Chiefs at Rams" season added at 6:31 PM, which counts as over once its game has begun. Fixed and pushed that
+night (22a93721). On the stand-in the slate came first by id instead, and a call was refused as "several games" while a touchdown pool
+became the whole week's: a made game now never goes on a slate's week.
+
+### What went wrong (fixed in the round unless it names a backlog item)
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| Make a game, 2nd quarter (production) | The call made | "The season's over: a game here starts with the next game" |
+| Start it, then my answer at once | Turnover chosen | The Undo toast lay over Punt and Turnover for its 10 s, its Undo on Turnover (it kept the place Start it had a moment before) |
+| Start it and Undo at production's speed | At once | Both waited for every read on the page (home took 6 to 9 s that night) |
+| A pool: Lock in, then change my mind | "Change it until it closes", as the toast says | The sheet closed and nothing could change it; and the maker, alone in the pool at first, locking in revealed it: nobody could join ("Start from Episode 1, or catch up from Episode 1") |
+| A call made during an official timeout | It closes at the next drive's snap and settles | Never: the server's plays leave out stoppages (24 of the game's 198), so its "after" play was never found |
+| A tap on my own answer to check it's in | It stays | It took my call back without a word (now said, with Undo) |
+| Andrew's first answer on a card, slow network | Chosen at once, and it stays | Nothing for the join and the save; then off again until the call's read caught up |
+| Skip to live, mis-tapped from behind | It asks, or one tap back | Live at once, everything shown, no way back but typing her time again (now Undo) |
+| A pool on a season whose players were still coming | Its pick opens when they come | Tried once, never again |
+| The chat's Send failing | Said | Nothing said |
+| A call made by mistake, noticed after its 10 s | A way to take it back | None on a sports call's card (BACKLOG 346) |
+| A made game's card in the live view's strip | It opens the game | A tap does nothing (347) |
+
+### What held up
+
+Every one of the menu's 19 squares made in the 2nd quarter (two calls, four pools, five over/unders on the score and players' yards
+and catches, four most-of, four who-wins) and undone, back on its setup in 100 to 170 ms. A double tap on Start it made one game and
+its second tap answered nothing; on a slow network Start it said Starting… in about 30 ms and a second tap made nothing more. A
+swapped pick's Undo; Back one level and a tap outside closing the sheet; a double-tapped Send sent once; Joanna's call made at her own
+moment; Pause held her clock still. Design notes for a later round: BACKLOG 348.
+
+The walk's own lessons: a Playwright read of something that isn't there waits its 30 s (it twice made the toast's 10 s look short);
+12 minutes of play late in a half can be 2 of the clock; a call's card can take ~30 s to show its result (348 f).
+
 ## Round 18 (2026-12-02, a human walkthrough design session: a game made during a show's episode)
 
 `walkthrough.js --world=show --only=night-live,night-tonight,night-games-tab,night-chat` (new scenarios: the nearest ways a person

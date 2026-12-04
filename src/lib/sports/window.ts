@@ -62,7 +62,11 @@ export function windowFirst(plays: WindowPlay[], w: PlayWindow): number | null {
     const i = plays.findIndex((p) => real(p) && timeOf(p) >= f.at);
     return i < 0 ? null : i;
   }
-  const from = plays.findIndex((p) => p.id === f.after);
+  let from = plays.findIndex((p) => p.id === f.after);
+  // Not among them: a stoppage the phone showed last (an official timeout, the two-minute warning, a quarter's end), which the kept
+  // plays leave out (final.ts keptPlays): the last play before it, then. Without this a call made during one never opened, nor settled
+  // (round 19, 2026-12-03: 24 of a recorded game's 198 plays were such stoppages, when calls get made).
+  if (from < 0) from = lastBefore(plays, f.after);
   if (from < 0) return null;
   const unitThen = plays[from].unit;
   for (let i = from + 1; i < plays.length; i++) {
@@ -72,6 +76,16 @@ export function windowFirst(plays: WindowPlay[], w: PlayWindow): number | null {
     return i;
   }
   return null;
+}
+
+/** The last of these plays before the one with `id`, in the game's order: ESPN's ids are the game's number and then its plays'
+ *  sequence, counting up (compared as whole numbers: by length, then digits). -1 for an id that isn't one of those. */
+function lastBefore(plays: WindowPlay[], id: string): number {
+  const num = /^\d+$/;
+  if (!num.test(id)) return -1;
+  const before = (a: string) => num.test(a) && (a.length !== id.length ? a.length < id.length : a < id);
+  for (let i = plays.length - 1; i >= 0; i--) if (before(plays[i].id)) return i;
+  return -1;
 }
 
 /** The score before a play (the last real play's before it that has one), each side's. */

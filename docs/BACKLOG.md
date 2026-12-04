@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 343.**
+  item takes the next free number: **the next is 350.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -171,11 +171,11 @@ and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
 **343. Home takes 6 to 9 seconds on production.** Vercel's logs, 2026-12-03 around 8:10 PM ET: `/api/me/home` ran 5.7 to 9.4 s
 each time (3.3 s before the games started). Everything that waits on it waits that long: a start used to wait for it before
 opening the game, and the Games tab said "You don't play a game in NFL yet" until it came. Both fixed on the page (start.ts opens
-the game first; league-games.tsx waits quietly), but the route itself wants profiling and cutting. [M · server · perf]
+the game first; league-games.tsx waits quietly), and Make a game's Start it and Undo since round 19 (they waited for every read on the page), but the route itself wants profiling and cutting. [M · server · perf]
 
 **344. A second start of the same game offers the one you have.** Five taps on This week's Pick'em started five Pick'ems on the
 couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
-game the couch already has on the same season, kind and span should open that one, or ask. [S · server]
+game the couch already has on the same season, kind and span should open that one, or ask. (Make a game's Start it takes one tap at a time too since round 19; the tap, reload, tap case is this item.) [S · server]
 
 **345. This week's Pick'em, once the week has begun, starts on the rest of this week.** 2026-12-03, 8:30 PM: Thursday's game had
 kicked off, so the slate's Week 13 counted as begun (start-game.ts startOptions: `starts` is the episodes not yet started) and the
@@ -184,6 +184,39 @@ games still to come; the ones already begun are locked and score nothing. `late`
 week's first game (ON_AIR_MS) and opens the whole episode past its start (openPastAir), so a slate's week needs its own late start
 in which each game still locks at its own kickoff. Check it on nfl-slate-fixture mid-week (a Sunday after Thursday's game), then
 review the screens it reaches (docs/UI-REVIEW-MAP.md). [M · engine + server · sports]
+
+### A watch along's made games and the human guards (2026-12-03; WALKTHROUGH.md round 19)
+
+The user, after "The season's over" on Make a game in the second quarter of Chiefs at Rams: "an expansive walkthrough of a variety of
+actions during a watch along, all games that can be created from that menu ... guard against double clicks, taps and nothing happens,
+a misclick that should be easily undone ... Prioritize functionality, note design issues". The functional fixes went in with the
+round (WALKTHROUGH.md round 19); these are what's left.
+
+**346. A sports call made by mistake can't be taken back once its 10 s Undo has gone.** A show's call card has ⋯ › End it / Delete
+(the user, 2026-12-02: "he wants it gone, not just ended"); the sports call card (src/new/sports/call-card.tsx) has nothing, in the
+strip or the chat (round 19's `w-undo-late`: no way at all). Give it the same ⋯, the maker's, through impeccable. [S · UI · sports]
+
+**347. The live view's game cards don't open anything.** A made pool's, an over/under's or a who-wins card in the strip (live-view.tsx
+YourGames) shows its name, your place and its table, and a tap does nothing: not your pick, not your answer, not the game. Until round
+19 a pool's pick couldn't be changed anywhere once its sheet closed (now the sheet stays on it, with Change). A tap should open the
+game: your pick or answer while it's open, then its table and How it plays. [S · UI · sports]
+
+**348. Round 19's design notes** (for a design round through docs/DESIGN-PROCESS.md, with 342; frames in the round's story):
+(a) Loading shows nothing: Your call's answers and Your pick's players load into an empty sheet (the placeholder is bg-card on the
+sheet's bg-card). A call's answers are known before the read (make-game.ts callOptions): draw them at once. (b) Start it floats
+mid-sheet with half the screen empty below it (a short setup in an 88% sheet); a quiet toast then sits over the setup's own words (the
+user's screenshot of 2026-12-03). (c) The call square's four unlabelled glyphs, on the square and its setup. (d) The menu's first
+screen: five 176 px squares run past the fold, and the "starting point … slot" line reads as instructions. (e) A call shows twice on
+the live view, as the strip's card and again in the chat. (f) A call's result can show up to ~30 s after the play (its card asks every
+15 s; the server's live read keeps 15 s), on top of ESPN's 20-60 s: slower than "settled the moment it plays out". (g) Built plainly in
+round 19, for the round to decide: the pick's Change (an underlined word beside Done, the sheet kept open after Lock in), Skip to
+live's Undo (a toast; or ask first, as Skip to the end does), a call taken back by a second tap (a toast with Undo; or no take-back on
+the card at all). [M · design · sports]
+
+**349. The day's cap on new seasons can refuse Make a game mid-game.** A start on a game no season of the couch's holds yet makes the
+team's season (sports/start.ts teamSeasonFor → find.ts addGames), which counts toward the 10 seasons a person may make a day
+(find.ts underCap): a fan making games through a Sunday could be told "You've added 10 new games today" in the middle of one. A
+team's season made for a start on its game on now shouldn't count. [S · server · sports]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 
@@ -220,7 +253,9 @@ distance are filled, the 0-19 yard band is just rare; a player's safety counts w
 
 **303. A draft in turns still going when its part starts (Make a game round 7, path 4).** A turn that runs out drafts from the
 person's queue or waits, so a halftime draft can outlast halftime. Proposed: at the part's start, anyone still owed a pick gets the
-most likely free player (by the stat). Engine. [S · engine · sports]
+most likely free player (by the stat). Engine. **And a pool picked in private** (round 19): since 2026-12-03 it's revealed when its part
+begins (BlindDraftLogic.revealsAtClose; blind-draft.ts revealAtClose), with whatever's locked in by then, so anyone who joined and
+never locked in plays with nothing; the same most-likely pick, or a reminder before the close. [S · engine · sports]
 
 **304. A made game's standings at your moment, behind live (step 1b's last piece).** The sheet sends your moment with every start,
 pick and call, but a part game's page shows live's results: window.ts over the plays up to your clock, decided when your clock
@@ -486,7 +521,8 @@ ease-out after checking what it moves, and leave swipe-pager.tsx's finger-driven
 the landing pages. [S · craft]
 
 **105. The shared sheet's Back and Close are 40 px.** The stepper's ‹ › are 40 × 36. Make all four 44 px (`size-11`, the same
-icon), and check that a long title still fits at 390. [S · craft]
+icon), and check that a long title still fits at 390. And the toast's Undo, 28 px tall (src/new/ui/toast.tsx; round 19): the one
+way to take back a game just made. [S · craft]
 
 **34. The optional button's edge is too faint, app-wide.** `Btn`'s optional tone (src/new/ui/parts.tsx:19) uses the faint
 `outline-input` edge (1.2–1.6:1). Move it to `outline-edge`, the Control Edge token Settings already uses, at least 44 px tall.
@@ -909,14 +945,6 @@ game's time it would say 12:00 AM. 7 of the Yankees' 27 June 2027 games are stil
 For casual-first Round 1 to take with its MLB calendar (PLAN-casual-first.md). Found by the data snapshot (DATA-SNAPSHOT.md,
 2026-11-27). [S · sports] **Done 2026-11-29 (casual-backend, not pushed):** the scoreboard's timeValid is kept; the week's card and a
 team's schedule say TBD (a cached answer without the flag falls back to the midnight-Eastern guess).
-
-**266. "Play this week's games" after the week's first kickoff starts next week (read from the code, not yet run).** The button
-(src/new/sports/sheets.tsx LeagueStart) shows while any of the week's games is still to come, saying "Pick'em on every game still
-to come · N games", but it posts `{ slate: {}, only: true }` and the server starts the next episode still to air (start-game.ts
-startFrom): a week's air time is its first game's start, so from the week's first kickoff on (usually Thursday; Week 12 of 2026
-began on a Wednesday) it would start next week. Check it on the NFL slate
-fixture with the clock mid-week (scripts/dev-test/nfl-slate-fixture.js), then fix with the brief's A1 (the rest of a week). For
-casual-first Round 1 to take (PLAN-casual-first.md). Found while making DATA-SNAPSHOT.md (2026-11-27). [S · sports]
 
 **267. A team's mark can miss text contrast on a few team colours.** TeamMark (src/new/sports/parts.tsx) picks white or ink by
 whichever reads better on the team's colour (team-badge.ts teamInk), but on some colours neither reaches 4.5:1: white "LAC" on the
@@ -1477,6 +1505,8 @@ longer depends on the wiki.)
 ## Closed since the cleanup
 
 One line each: the number, done or dropped, and the commit or the reason.
+- **266** dropped (2026-12-03): the same as 345, which production found the same day (This week's Pick'em after the week's first
+  kickoff starts next week); 345 holds the fix's plan.
 - **279, 280, 287** done (branch sports-polish, 3ae4e7ed, 2026-11-29): a take-back of a call leaves you out of its game (gone when
   nobody calls it); a football game is named by the league calendar's week; a dismissed suggestion has Undo.
 - **288** done by the redesign (sports-polish step 1, 9dacd025): the card's row is the call; no split row, so nothing moves.

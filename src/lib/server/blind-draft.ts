@@ -58,11 +58,18 @@ export async function lockBlindPicks(
   const lockedPlayerIds = await lockedIdsFor(client, leagueId);
   StateLogic.BlindDraftLogic.setLockedPlayerIds(state, lockedPlayerIds);
 
-  if (!StateLogic.BlindDraftLogic.allLockedIn(state, lockedPlayerIds)) {
+  // A pool on part of a game waits for its part to begin (BlindDraftLogic.revealsAtClose: revealAtClose does it then).
+  if (!StateLogic.BlindDraftLogic.allLockedIn(state, lockedPlayerIds) || StateLogic.BlindDraftLogic.revealsAtClose(state)) {
     return { lockedPlayerIds, revealed: false };
   }
 
   // Everyone's in: read every submission and apply them all at once.
+  await revealLocked(client, leagueId, state);
+  return { lockedPlayerIds: [], revealed: true };
+}
+
+/** Applies every submission in at once, and clears them: ownership lives in state.castaways[].ownerIds from here. */
+async function revealLocked(client: PoolClient, leagueId: string, state: LeagueState): Promise<void> {
   const { rows } = await client.query(
     "SELECT player_id, castaway_ids FROM blind_draft_picks WHERE league_id=$1",
     [leagueId]
@@ -75,7 +82,17 @@ export async function lockBlindPicks(
   // second copy of the same facts here would only add a stale-data and privacy surface.
   await client.query("DELETE FROM blind_draft_picks WHERE league_id=$1", [leagueId]);
   StateLogic.BlindDraftLogic.setLockedPlayerIds(state, []);
-  return { lockedPlayerIds: [], revealed: true };
+}
+
+/**
+ * A pool on part of a game (BlindDraftLogic.revealsAtClose), revealed once its part has begun (dueAtClose: the part's lock stamped
+ * first, as withLeagueLock does), with whatever's locked in by then: a seat with nothing in has no pick. Inside the caller's league
+ * lock; true when it revealed (the caller saves the state). Nothing for any other game, one revealed already, or a part not begun.
+ */
+export async function revealAtClose(client: PoolClient, leagueId: string, state: LeagueState, now = Date.now()): Promise<boolean> {
+  if (!StateLogic.BlindDraftLogic.dueAtClose(state, now)) return false;
+  await revealLocked(client, leagueId, state);
+  return true;
 }
 
 // Withdraws a not-yet-revealed submission so the player can redo it. Safe by construction: if this

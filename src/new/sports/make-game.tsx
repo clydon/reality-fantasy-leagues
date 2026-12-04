@@ -22,6 +22,7 @@ import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { momentOf, playMoment } from "@/lib/sports/clock";
+import { keptPlays } from "@/lib/sports/final";
 import type { LiveGame } from "@/lib/sports/live";
 import * as MG from "@/lib/sports/make-game";
 import { clockKey, readClock, useLiveGame, useSides } from "./live-view";
@@ -111,7 +112,10 @@ function gameAt(league: string, game: LiveGame | null, m: number): MG.GameAt & {
         : between
           ? `End of the ${ord(last.period)}`
           : `${fam === "hockey" ? `${ord(last.period)} ${word}` : `Q${last.period}`}${last.clock ? ` ${last.clock}` : ""}`;
-  return { status: over ? "post" : "in", period: last.period, half: last.half, left, lastPlay: last.id, moment: Number.isFinite(m) ? m : Date.now(), between, words: over ? "Final" : words };
+  // The next drive counts from the last play the server keeps (final.ts keptPlays): never a stoppage it leaves out (an official
+  // timeout, the two-minute warning, a quarter's end), or a call made during one never opened (round 19; window.ts falls back too).
+  const anchor = keptPlays(plays).at(-1)?.id ?? last.id;
+  return { status: over ? "post" : "in", period: last.period, half: last.half, left, lastPlay: anchor, moment: Number.isFinite(m) ? m : Date.now(), between, words: over ? "Final" : words };
 }
 
 function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void }) {
@@ -248,16 +252,22 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   };
 
   // ---- start ----
+  // One start at a time: a second tap while one is on its way would make a second game (the Games tab's tile has the same guard since
+  // five taps made five Pick'ems, 2026-12-03; state alone can miss a tap that lands before the button redraws as busy).
+  const going = useRef(false);
   async function start() {
-    if (!d || busy) return;
+    if (!d || busy || going.current) return;
     if (!couch) return toast.quiet("Start or join a couch first: a game is played on one");
     const home = sides.find((s) => s.home) ?? sides[1] ?? sides[0];
     if (!home) return;
     const ask = askOf(d);
+    going.current = true;
     setBusy(true);
     try {
       const r = await sportsApi.start(couch.id, { game: "make", tell: true, league, team: home.id, games: [event], only: true, make: ask, ...(behind ? { at: Math.round(m) } : {}) });
-      await refresh();
+      // Shown at once, everything else read again behind it: awaited, Start it said "Starting…" and Undo looked dead for as long as the
+      // slowest read on the page took (home alone took 6 to 9 seconds on production, 2026-12-03).
+      void refresh();
       setMade({ r, d, ask });
       setView("started");
       // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, the couch hears.
@@ -265,11 +275,11 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
         ms: r.holdMs,
         undo: () => {
           wizardApi.undo(r.seasonId, couch.id, r.leagueId).then(
-            async () => {
-              await refresh();
+            () => {
               setMade(null);
               setView("setup");
               toast(`Not made${r.told && d.kind !== "call" ? ": nobody was told" : ""}`);
+              void refresh();
             },
             (e: Error) => toast.quiet(e.message)
           );
@@ -279,6 +289,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       const msg = (e as Error).message;
       toast.quiet(/fetch|network|failed/i.test(msg) ? "Didn't start. Try again." : msg);
     } finally {
+      going.current = false;
       setBusy(false);
     }
   }
@@ -933,11 +944,12 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
   const counted = MG.countedOf(league, d.stat);
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const opened = useRef(false);
-  // A pool's draft opens at once (the maker's): the picks are in private, nobody waits on anyone.
+  // A pool's draft opens at once (the maker's): the picks are in private, nobody waits on anyone. Tried again whenever the players it
+  // has change: on a season just made, they're still on their way ("Add the cast first"), and tried once the pick stayed shut for good.
+  const triedWith = useRef<number | null>(null);
   useEffect(() => {
-    if (!game || opened.current || game.phase === "live" || game.phase === "done") return;
-    opened.current = true;
+    if (!game || game.phase === "live" || game.phase === "done" || triedWith.current === game.cast.length) return;
+    triedWith.current = game.cast.length;
     void draftAct(r.seasonId, r.leagueId, { action: "start" })
       .then(() => q.refetch())
       .catch(() => {});
@@ -953,13 +965,16 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
       return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null };
     });
   }, [game?.cast, players, sides]);
-  const locked = !!game?.you && game.locked.includes(game.you);
-  const mine = locked ? (game?.mine ?? []) : team;
+  // Picks closed: the part began and the pool's been revealed (blind-draft.ts revealAtClose). Yours as it went in.
+  const closed = game?.phase === "done";
+  const locked = !!game?.you && (closed || game.locked.includes(game.you));
+  const mine = closed ? (game?.teams.find((t) => t.playerId === game.you)?.castawayIds ?? []) : locked ? (game?.mine ?? []) : team;
   const need = game?.size ?? d.count;
   const lastName = (id: string) => game?.cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "";
   const names = mine.map(lastName).filter(Boolean);
   const toggle = (id: string) => {
-    if (locked) return toast.quiet("You're in. Change it to pick again.");
+    if (closed) return toast.quiet("Picks have closed: that part of the game has begun");
+    if (locked) return toast.quiet("You're in. Tap Change to pick again.");
     if (team.includes(id)) setTeam(team.filter((x) => x !== id));
     else if (team.length < need) setTeam([...team, id]);
     else {
@@ -977,8 +992,24 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
     try {
       await draftAct(r.seasonId, r.leagueId, { action: "lock", playerId: game.you, castawayIds: team, ...(at ? { at } : {}) });
       await q.refetch();
+      // Stays open on your pick, with Change beside Done: "change it until it closes" has somewhere to do it (round 19: it closed on
+      // Lock in, and nothing anywhere could change the pick).
       toast(`You're in · ${said.closes.replace(/^Picks close/, "change it until it closes:")}`);
-      onDone();
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Change: your pick taken back out (unlocked) to pick again, as it was, until the part begins.
+  async function change() {
+    if (!game?.you || busy || closed) return;
+    setBusy(true);
+    try {
+      const was = game.mine ?? [];
+      await draftAct(r.seasonId, r.leagueId, { action: "unlock", playerId: game.you });
+      setTeam(was);
+      await q.refetch();
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -998,8 +1029,13 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
       <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-3 flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
         <span className="min-w-0 flex-1">
           <b className="type-caption block truncate text-[20px]">{names.length ? names.join(", ") : `${mine.length} of ${need} picked`}</b>
-          <span className="text-[13px] text-muted-foreground">{locked ? "You're in" : `${mine.length} of ${need} · change it until it closes`}</span>
+          <span className="text-[13px] text-muted-foreground">{closed ? "Picks closed" : locked ? "You're in · change it until it closes" : `${mine.length} of ${need} · change it until it closes`}</span>
         </span>
+        {locked && !closed && (
+          <button type="button" data-make-change disabled={busy} onClick={change} className="nd-press h-12 flex-none px-2 text-[15px] font-semibold underline underline-offset-[3px] disabled:opacity-50">
+            Change
+          </button>
+        )}
         <button type="button" data-make-done disabled={busy || (!locked && mine.length !== need)} onClick={done} className="nd-press type-caption h-12 rounded-[4px] bg-chyron px-6 text-[22px] text-chyron-foreground disabled:opacity-50">
           {locked ? "Done" : busy ? "…" : "Lock in"}
         </button>
@@ -1043,18 +1079,34 @@ function YourCall({ r, d, said, sides, at, onDone }: { r: SportStarted; d: Draft
   const view = q.data?.questions.find((x) => x.id === d.kind || x.id.startsWith(`${d.kind}.`)) ?? q.data?.questions[0] ?? null;
   const [busy, setBusy] = useState<string | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
+  // Your answer shows the moment you tap, and the last tap wins: on a slow connection a change of mind made while the first is still
+  // saving is sent after it (round 19: a tap showed nothing for the whole save, and a second answer tapped then did nothing at all).
+  const want = useRef<string | null>(null);
+  const saved = useRef<string | null>(null);
+  const saving = useRef(false);
   const answer = async (value: string) => {
-    if (!view || busy) return;
-    setBusy(value);
+    if (!view) return;
+    setAnswered(value);
+    want.current = value;
+    if (saving.current) return;
+    saving.current = true;
     try {
-      await answersApi.answer(r.seasonId, r.leagueId, q.data?.episode ?? null, { [view.id]: value }, at);
-      setAnswered(value);
+      while (want.current !== saved.current) {
+        const next = want.current;
+        setBusy(next);
+        await answersApi.answer(r.seasonId, r.leagueId, q.data?.episode ?? null, { [view.id]: next }, at);
+        saved.current = next;
+      }
       // The chat's card on a call reads the same questions: it shows your call at once.
       void q.refetch();
       toast(`Called · ${said.closes.toLowerCase()}`);
     } catch (e) {
+      // Not saved: back to what is.
+      want.current = saved.current;
+      setAnswered(saved.current);
       toast.quiet((e as Error).message);
     } finally {
+      saving.current = false;
       setBusy(null);
     }
   };

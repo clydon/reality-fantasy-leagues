@@ -62,6 +62,29 @@ async function cleanup(pool) {
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
 }
 
+/**
+ * A team's players, so the season has a cast and a pool can be picked (round 19: every made pool's pick was empty, "Add the cast
+ * first"): the recorded 2026 NFL's roster for the team (espn-snapshot.js's file, local and ignored: positions and headshots), else
+ * the recording's box score's players, each at the position their stat groups say (a passer a QB, a rusher an RB, ...).
+ */
+function rosterOf(s, teamId, which) {
+  const snap = path.join(__dirname, "..", "..", ".ui-atlas", "fixtures", "espn", "football-nfl-2026-11-15.json");
+  if (which === "nfl" && require("fs").existsSync(snap)) {
+    const t = (JSON.parse(require("fs").readFileSync(snap, "utf8")).teams ?? []).find((x) => String(x.id) === String(teamId));
+    if (t?.roster?.length) return t.roster;
+  }
+  const POS = { passing: ["Quarterback", "QB"], rushing: ["Running Back", "RB"], receiving: ["Wide Receiver", "WR"], defensive: ["Linebacker", "LB"], interceptions: ["Cornerback", "CB"], kicking: ["Place Kicker", "PK"], punting: ["Punter", "P"], batting: ["Designated Hitter", "DH"], pitching: ["Pitcher", "P"] };
+  const out = new Map();
+  for (const t of s.boxscore?.players ?? []) {
+    if (String(t.team?.id) !== String(teamId)) continue;
+    for (const g of t.statistics ?? []) {
+      const [position, abbr] = POS[g.name] ?? ["Athlete", "ATH"];
+      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, position, abbr });
+    }
+  }
+  return [...out.values()];
+}
+
 /** The recording on the stand-in league, its teams' names marked ZT. */
 function recording(LEAGUE, file) {
   const s = structuredClone(require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
@@ -88,7 +111,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
   const homeC = comp.competitors.find((c) => c.homeAway === "home");
   const awayC = comp.competitors.find((c) => c.homeAway === "away");
   const colours = Object.fromEntries((require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", SP.teams)).sports?.[0]?.leagues?.[0]?.teams ?? []).map((x) => [x.team.id, x.team.color]));
-  const team = (c) => ({ id: String(c.team.id), name: c.team.displayName, short: c.team.shortDisplayName, location: `ZT ${c.team.location ?? ""}`.trim(), abbreviation: c.team.abbreviation, league: LEAGUE, color: colours[c.team.id] ?? null, roster: [] });
+  const team = (c) => ({ id: String(c.team.id), name: c.team.displayName, short: c.team.shortDisplayName, location: `ZT ${c.team.location ?? ""}`.trim(), abbreviation: c.team.abbreviation, league: LEAGUE, color: colours[c.team.id] ?? null, roster: rosterOf(s, c.team.id, which) });
   const teams = [team(homeC), team(awayC)];
   // Before it starts, so a game can be started on it; moved to started below.
   const ev = { league: LEAGUE, id: event, at: new Date(Date.now() + 2 * H).toISOString(), home: teams[0].id, away: teams[1].id, state: "pre", network: "FOX" };

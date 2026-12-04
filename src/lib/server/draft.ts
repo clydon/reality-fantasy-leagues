@@ -259,12 +259,13 @@ export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: un
   return withLeagueLock(
     leagueId,
     async (s, client) => {
+      // A part of the game (docs/PLAN-make-a-game.md step 1b): picks close when the part begins, at the picker's moment (behind
+      // live, their clock's; on their word, never later than now). Asked first: once it has begun the pool's revealed (withLeagueLock:
+      // revealAtClose), and that's why.
+      if (await partBegunBy(client, s, moveMoment(at))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
       const problem = StateLogic.BlindDraftLogic.validateSubmission(s, playerId, castawayIds as string[]);
       if (problem) throw new HttpError(400, problem);
       if (StateLogic.BlindDraftLogic.hasLocked(s, playerId)) throw new HttpError(400, "Already locked in — withdraw first to change your picks");
-      // A part of the game (docs/PLAN-make-a-game.md step 1b): picks close when the part begins, at the picker's moment (behind
-      // live, their clock's; on their word, never later than now).
-      if (await partBegunBy(client, s, moveMoment(at))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
       await lockBlindPicks(client, leagueId, s, playerId, castawayIds as string[]);
     },
     // Never who they picked: only that someone locked in for them. Their own, on a team they share: who did (step A10 part 4b).
@@ -281,6 +282,8 @@ export async function unlockBlindFor(a: DraftActor, leagueId: string, playerId: 
     async (s, client) => {
       // Its own kind only: an auction's sheets share blind_draft_picks (step A10 part 3b, auction.ts).
       if (!StateLogic.BlindDraftLogic.on(s)) throw new HttpError(400, "This game is not running a blind draft");
+      // A pool on part of a game is revealed as its part begins (revealAtClose): changing a pick closes then.
+      if (StateLogic.BlindDraftLogic.isRevealed(s) && StateLogic.BlindDraftLogic.revealsAtClose(s)) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
       if (StateLogic.BlindDraftLogic.isRevealed(s)) throw new HttpError(400, "The draft has already been revealed");
       await unlockBlindPicks(client, leagueId, s, playerId);
     },

@@ -15,6 +15,7 @@ import { recordChange, type ChangeOf } from "./change-log";
 import { recordSeatMove, seatRoom } from "./shared-seats";
 import { settleGroupSlots } from "./group-slots";
 import { settleDueAuction } from "./auction";
+import { revealAtClose } from "./blind-draft";
 import { settleKeepers } from "./keepers";
 import { stampSeatHistory } from "./handicaps";
 import { seatStage, settleStageDraft, stagesToSeat } from "./stages";
@@ -107,6 +108,9 @@ export async function withLeagueLock(
     StateLogic.DrawLogic.settle(state);
     // An auction whose bidding closed with bids still out (step A10 part 3b, auction.ts): settled now, with the bids it has.
     await settleDueAuction(client, leagueId, state);
+    // A pool on part of a game picked in private (Make a game's) whose part has begun: revealed now, with the picks it has
+    // (blind-draft.ts revealAtClose; until then the couch can still join it and pick).
+    await revealAtClose(client, leagueId, state);
     // Teams of players (step A11 part 5, StateLogic.TeamLogic): kept once the game has started, so the mutation sees who's on which.
     StateLogic.TeamLogic.settle(state, Date.now());
     // A draft that opens at its game's start (step A12 part 1: a later stage's), as it opens: an exclusive one the seats no longer fit

@@ -108,6 +108,33 @@ each (in with the same tap when you're not in it yet), "N in", locked, then sett
 everyone's picks on their answers once it's closed; the night's tally above the chat's input ("Calls tonight: Alex 2 · You 1").
 Tests: tests/sports-calls.test.js (every drive of the recorded 49ers game as the game had it). The walk: WALKTHROUGH.md round 9.
 
+## Round 19's fixes (2026-12-03: the user's "The season's over" in the 2nd quarter, then the watch-along walkthrough)
+
+WALKTHROUGH.md round 19 has the walk; BACKLOG 346-349 what's left.
+- **Which season a made game goes on** (sports/start.ts teamSeasonFor): of the couch's seasons with the game, only one where it's an
+  episode of its own (never a league's slate, whose week is many games: a made game there was the whole week's, or refused as several
+  games), the asked team's season first, then the other side's, then a matchup's, each the one the couch played on last. It was the
+  first by id: production's couch had a one-game "Chiefs at Rams" season (added at 6:31 PM), which counts as over once its game has
+  begun, so Make a game said "The season's over: a game here starts with the next game". Pushed as 22a93721 that night.
+- **A season isn't over to a start that includes the game on now** (start-game.ts startOptions `including`; sports/start.ts checks the
+  block as the start it is).
+- **A pool picked in private reveals when its part begins** (state-logic.js BlindDraftLogic.revealsAtClose and dueAtClose;
+  blind-draft.ts revealAtClose, run by withLeagueLock beside the auction's settle and by readyLeague on a read): never once everyone in
+  it so far has locked in, since its maker, alone in it at first, locking in revealed it and nobody could join, nor the maker change the
+  pick. A seat with nothing locked in by then plays with nothing (BACKLOG 303). Unlock after the close says picks closed when it began.
+- **"The next drive" anchored on a play the server keeps** (window.ts windowFirst falls back to the last kept play before an id it
+  doesn't have; the sheet's gameAt anchors on keptPlays' last): the kept plays leave out stoppages (24 of the recorded game's 198
+  plays: official timeouts, the two-minute warning, quarters' ends), and a call or a "from the next drive" game made during one never
+  opened nor settled. tests/sports-calls.test.js walks every stoppage of the recorded game.
+- The sheet: Start it one tap at a time (a ref, as the Games tab's tile); Start it and Undo shown at once, the page's reads behind them;
+  your answer shown the moment you tap, the last tap winning on a slow connection; the pool's pick stays open on Lock in with Change; a
+  pick that opens late (its season's players still coming) tried again as they arrive. The call card: your answer shown at once and kept
+  until the reads agree; a second tap that takes your call back says so, with Undo. The toast keeps its floor while it's up (it stayed
+  where Start it had been, its Undo over the call's Turnover). The chat says when a line didn't send. Skip to live from your own clock
+  has Undo.
+- Checks: scripts/dev-test/check-make-on-now.js (every kind of made game mid-game, on production's three seasons and on a one-game one;
+  sport-live-fixture.js now gives its seasons production's statuses, its teams rosters, and `seasons: ["matchup", "slate"]`).
+
 ## Noticed, not done
 
 - A part game's results come live only through the season's games read (season-games.ts `liveFor`: a viewer shown everything);

@@ -2549,6 +2549,21 @@ class BlindDraftLogic {
   // A blind draft: a shared draft people pick in private (not A10 part 3's shared draw, which nobody picks in). What every
   // "is this a blind draft" asks, rather than reading the ownership alone.
   static on(state){ const g = gameOf(state).get; return g.by === 'draft' && g.own === 'shared' && g.order === 'blind'; }
+  // A game on part of a game (Make a game's pool picked in private, docs/PLAN-make-a-game.md): its picks are revealed when the part
+  // begins, never once everyone in it so far has locked in, since the couch can still join and pick, and anyone change theirs, until
+  // then (round 19, 2026-12-03: the maker, alone in it at first, locked in and the pool was revealed at once; nobody could join it,
+  // nor the maker change the pick the toast said could be changed). The server reveals it once the part's first play is in
+  // (blind-draft.ts revealAtClose), with whatever's been locked in by then.
+  static revealsAtClose(state){ return !!gameOf(state).part; }
+  // One of those whose part has begun (its first episode's partLock, stamped on every read and write: air-times.ts) and still
+  // unrevealed: due to be revealed now (withLeagueLock, and a read that finds it so: league-read.ts readyLeague).
+  static dueAtClose(state, now){
+    if(!BlindDraftLogic.on(state) || !BlindDraftLogic.revealsAtClose(state) || BlindDraftLogic.isRevealed(state)) return false;
+    const n = startEpisode(state) || 1;
+    const ep = (state.episodes || []).find(e => e.number === n);
+    const at = ep && ep.partLock ? Date.parse(ep.partLock) : NaN;
+    return Number.isFinite(at) && at <= (now == null ? Date.now() : now);
+  }
   // Who must lock in before the reveal fires. Excludes inactive seats (joined after a draft
   // concluded, not yet activated) and disabled ones (player left or was removed) -- a disabled
   // seat can never lock in, so counting it would deadlock the draft for everyone else forever.

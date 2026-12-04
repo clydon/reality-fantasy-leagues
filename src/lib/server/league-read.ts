@@ -50,7 +50,9 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
   // An auction whose bidding has closed (step A10 part 3b): withLeagueLock settles it.
   const auctionDue = StateLogic.AuctionLogic.due(state, Date.now());
   // Keepers whose draft has started (step A10 part 4): withLeagueLock locks them.
-  const keepersDue = StateLogic.KeeperLogic.due(state);
+  // And a pool on part of a game picked in private whose part has begun (Make a game's): withLeagueLock reveals it (blind-draft.ts
+  // revealAtClose), so its table counts the picks without anyone writing after the part's first play.
+  const keepersDue = StateLogic.KeeperLogic.due(state) || StateLogic.BlindDraftLogic.dueAtClose(state, Date.now());
   // A squares game whose first episode has locked (its deal) or an episode whose digits are drawn (L3 part 2e): withLeagueLock keeps them.
   const squaresDue = StateLogic.SquaresLogic.due(state);
   // A team sport's game at its own pace with a seat the next game's start has passed (step 2.6: stampAirTimes stamped its floor):

@@ -112,3 +112,24 @@ test("a call's words: first to the next ten past the leader's; a half inning's b
   assert.deepEqual(M.callChoices("football/nfl", at({ status: "pre" }), sides), [], "only while it's on");
   assert.deepEqual(M.callOptions("next", sides).map((o) => o.label), ["Cardinals", "49ers", "Nobody"]);
 });
+
+test("a call made during a stoppage the kept plays leave out (a timeout, the two-minute warning, a quarter's end) opens at the next drive as made just before it (round 19)", () => {
+  // 2026-12-03: the phone anchored "the next drive" on the last play it showed, often an official timeout; the server's plays
+  // (final.ts keptPlays) leave those out, so the call never opened nor settled. windowFirst falls back to the last kept play before it.
+  const sport = sportOf("football/nfl");
+  const summary = require("./fixtures/espn/nfl-401872958.json");
+  const all = sport.timeline(summary).filter((p) => !p.final);
+  const g = F.storedGame(sport, summary, { plays: true });
+  const kept = new Set(g.plays.map((p) => p.id));
+  const stoppages = all.filter((p) => !kept.has(p.id));
+  assert.ok(stoppages.length >= 20, "the recorded game's stoppages are there to anchor on");
+  for (const s of stoppages) {
+    const before = [...g.plays].reverse().find((p) => all.findIndex((x) => x.id === p.id) < all.findIndex((x) => x.id === s.id));
+    if (!before) continue;
+    const w = (after) => ({ from: { kind: "next-unit", after }, to: { kind: "unit" } });
+    assert.equal(W.windowFirst(g.plays, w(s.id)), W.windowFirst(g.plays, w(before.id)), `after "${s.text.slice(0, 30)}": as after the play before it`);
+    // It opens wherever there's a next drive to open on (not after the game's end).
+    if (W.windowFirst(g.plays, w(before.id)) !== null) assert.notEqual(W.windowFirst(g.plays, w(s.id)), null, `after "${s.text.slice(0, 30)}": it opens`);
+  }
+  assert.equal(W.windowFirst(g.plays, { from: { kind: "next-unit", after: "not-espn" }, to: { kind: "unit" } }), null, "an id that isn't ESPN's: nothing to go by");
+});

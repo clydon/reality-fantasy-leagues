@@ -16,6 +16,7 @@ import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
+import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
@@ -497,10 +498,13 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       if (recording) void setRecording(event, league, false);
     }
     // Skipping on from your own clock: where you'd got to marks the recap's "You stopped here".
-    if (clock?.mode === "synced") setStoppedAt(momentOf(clock, Date.now()));
+    const was = clock?.mode === "synced" ? { ...clock, at: momentOf(clock, Date.now()) } : null;
+    if (was) setStoppedAt(was.at);
     setWaitHalf(null);
     setClock(live());
     setSync(false);
+    // From your own clock, one tap back to it, as it was: a mis-tap here shows the game as it is now (round 19: no ask, no Undo).
+    if (was) toast("You're live now", { undo: () => setClock({ ...was, wall: Date.now() }) });
   };
   // Baseball watching on: the next half-inning after yours, once it has begun live, is one tap at its first pitch.
   const nextHalf = (() => {
@@ -1530,6 +1534,10 @@ function LiveChat(p: {
       if (!p.live && Number.isFinite(p.moment)) saidAtMoment.set(line.id, p.moment);
       setDraft("");
       setAtBottom(true);
+    } catch (e) {
+      // Kept in the box to send again, and said (it failed without a word: round 19).
+      const msg = (e as Error).message;
+      toast.quiet(/fetch|network|failed/i.test(msg) || !msg ? "Didn't send. Try again." : msg);
     } finally {
       setBusy(false);
     }

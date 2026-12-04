@@ -17,9 +17,13 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master at show-calls' tip, pushed 2026-12-02)
+## Live (production = origin/master at 22a93721, pushed 2026-12-03 at 9:40 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
+  migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
+  over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a
+  start that includes the game on now. [PLAN-make-a-game.md](PLAN-make-a-game.md), "Round 19's fixes"; check `check-make-on-now.js`.
 - **Show calls: Make a game on a show's episode** (2026-12-02 evening, pushed on the user's word, an episode night; migration 0467
   `show_calls`, rehearsed on a Neon copy of production; rollback snapshot `pre-showcalls-2026-12-02`, 7 days).
   [PLAN-show-calls.md](PLAN-show-calls.md) steps 1-6: what's offered at your point from the rulebook and stage, calls answered at
@@ -170,6 +174,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Round 19: a watch along's every made game and the human guards** (2026-12-03, branch `show-calls`, committed, not pushed; no
+  migration). [WALKTHROUGH.md](WALKTHROUGH.md) round 19 (`walkthrough.js --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md),
+  "Round 19's fixes": a pool picked in private reveals at its part's start (its maker locking in first had shut everyone else out), a
+  call made during a stoppage now opens and settles, the Undo toast no longer lies over the answers, Start it and Undo don't wait for
+  the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, the chat's failed
+  Send said. **Waits on the user:** the push; then BACKLOG 346-349 (348 is the design round's list).
 - **Show calls step 7: the episode thread answers the calls** (the user's idea, 2026-12-02; measured, not wired):
   [PLAN-show-calls.md](PLAN-show-calls.md) step 7. A free local model (Gemma 4 E4B, 5 GB: fits the free VM) labels the live
   thread's comments; our rule decides. On 4 CPU cores a read every minute stays under a minute, but it's 3 right, 1 wrong, 2

@@ -993,6 +993,10 @@ declare const StateLogic: {
   BlindDraftLogic: {
     /** A blind draft: shared, picked in private (not A10 part 3's shared draw). */
     on(state: LeagueState): boolean;
+    /** A game on part of a game (Make a game's pool): revealed when its part begins, never once everyone in it so far has locked in. */
+    revealsAtClose(state: LeagueState): boolean;
+    /** One of those whose part has begun (its first episode's stamped partLock) and still unrevealed. */
+    dueAtClose(state: LeagueState, now?: number): boolean;
     eligiblePlayers(state: LeagueState): Player[];
     isRevealed(state: LeagueState): boolean;
     lockedPlayerIds(state: LeagueState): string[];
