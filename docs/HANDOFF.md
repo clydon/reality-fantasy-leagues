@@ -17,20 +17,28 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master at 9a727a1e, pushed 2026-12-04 at 12:19 AM ET)
+## Live (production = origin/master: the watch along split, pushed 2026-12-04 in the evening)
 
 Newest first. The plan or archive section named holds the detail.
+- **The watch along, split** (2026-12-04, code at 25ebc02e, pushed on the user's word: "when we are all done with the plan i want
+  to commit merge and push to prod"; no migration; compare-totals on the 12-02 backup: 15 leagues, no league moves).
+  [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W1 to W7, built in the lane `rfl-watch`: the show's watch along on the
+  sports split with Reddit in its chat; every card and call folds on both live views; the cast card pinned first (a show's rail,
+  sports' Players with live Q and OUT) with its calm stats top (Who and When, Tonight, This game); Score it by stage; covered
+  results held to see, with the chat held behind them; marks timing results for everyone behind, across couches (only the time
+  crosses); a show's columns in full words on every stats table. Story: https://claude.ai/artifact/PRcyjipMBx1dFB6efprPut. With it,
+  all of `show-calls`: BACKLOG 346 to 350 (Make a game's polish and the player picker), with their stories' recommended picks (the
+  user: "ship them with your picks"). Leftovers: BACKLOG 355 to 363.
 - **Round 19: a watch along's every made game and the human guards** (2026-12-04, 9a727a1e, pushed on the user's word; no
   migration; compare-totals on the 12-02 backup: no league moves). [WALKTHROUGH.md](WALKTHROUGH.md) round 19 (`walkthrough.js
   --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md), "Round 19's fixes": a pool picked in private reveals at its part's
   start, a call made during a stoppage opens and settles, the Undo toast keeps clear of the answers, Start it and Undo don't wait
   for the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, a failed
-  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907, on `show-calls`, not merged), and 348's design round, built on `show-calls`, not merged,
-  waiting on the user's look at its story (https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE; docs/design-round/make-a-game-r20-*.md;
+  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907), and 348's design round, live since 2026-12-04 with its
+  recommended picks (the user: "ship them with your picks"; story https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE; docs/design-round/make-a-game-r20-*.md;
   WALKTHROUGH.md round 20), then Make a game's player lists in the picker (695edcef) and BACKLOG 350, every sports player list in
-  the player row (built, not merged; story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
-  `scripts/dev-test/story-player-picker.js`). The branch `show-calls` went to GitHub on 2026-12-04 (8ac03c27, with the watch along's design); it isn't merged into master,
-  so production doesn't have it. Next: the user's answers on both stories' choices, then the merge; 351 and 352 after.
+  the player row (live since 2026-12-04, its recommended picks; story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
+  `scripts/dev-test/story-player-picker.js`). All of `show-calls` went live with the watch along split (above), 2026-12-04. Next: 351 and 352.
 - **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
   migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
   over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a
@@ -280,19 +288,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## Next
 
-**Now (2026-12-04): the watch along, split.** Designed and approved for building: build it from
-[PLAN-watch-along-split.md](PLAN-watch-along-split.md), W1 to W7 in order, in the lane `rfl-watch` (branch `watch-split` from
-`show-calls`, port 3023), the main session reviewing each step against the mock (https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq)
-before its story goes to the user. It answers BACKLOG 333, 336 and 338, and 332's Score it part. **W1 built** 2026-12-04 (the
-plan's "Built so far"; story https://claude.ai/artifact/VGqkSZwZKXbanL1wktGjKH); **W2 built** 2026-12-04 (folding, both views; story https://claude.ai/artifact/3LUCdhKW8D2AHYYLbbJ2zf); **W3's show half built** 2026-12-04 (the cast rail and card,
-someone going home, the calm stats top with Tonight; story https://claude.ai/artifact/XqewXezu2eW9NtqHvM41Tu); **W3's sports half built** 2026-12-04 (the Players line with live
-Q and OUT, Status · Stats with This game; the same story's last section); **W4 built** 2026-12-04 (Score it by stage: the stages
-above the bar, a covered tag held to see, That's it or Not quite, every save's time with the slider, Other moments; a vote-out is
-one answer a vote, two at one vote, Nobody went home; story https://claude.ai/artifact/7LueqnsdLXbVdBAMfSvxSP); **W5 built** 2026-12-04
-(covered until you say: Tap to reveal naming nothing, a tap naming the part with a Heads up, the hold, the chat held after it;
-story https://claude.ai/artifact/1MfAV6Dq4SzvrDDRuB59Vb); **W6 built** 2026-12-04 (marks for everyone behind, across couches: another
-couch's mark times research's result for you, "Marked at 31:05 by someone", the Heads up's usual time from every couch; no
-migration; story https://claude.ai/artifact/48j3dWc9ZRMgkpFi4ipbNs); **W7 built** 2026-12-04 (the calm top, chips then Who · When, on every stats table with filters, shows and sports; a show's columns in full words everywhere, sports' abbreviations kept; clearer shorts and a check of every rulebook's column names; story https://claude.ai/artifact/UmDuTiMfTtWiMeW2be9DUC). The build is done: the merge is the main session's, with the user (never on a Wednesday); its leftovers are BACKLOG 355 to 363; the whole build walked at 390: https://claude.ai/artifact/PRcyjipMBx1dFB6efprPut.
+**Done (2026-12-04): the watch along split**, built W1 to W7 in the lane `rfl-watch` and live (see Live). Its leftovers
+are BACKLOG 355 to 363: 362 (a sports held read failing on the real NFL's numbers) wants a look first; 360 (66 of 251 rulebook
+column names that don't read alone) is the biggest.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";

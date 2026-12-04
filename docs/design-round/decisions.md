@@ -2582,3 +2582,11 @@
 - Rejected: Outlast on the Weekly Lineup's card (Round 2j; every face the same number); faces-only rows (names unreadable, 2026-11-28).
 - Open: the game's finale calls (final three, winner) on the card, or the game page only; tribe-win tags only on your own castaways.
 - Rests on: docs/design-round/outlast-live-card-journey.md; `story-live-view.js --outlast`; commits f9ceae82, fa635e8e, dedcaf46.
+
+## 2026-12-04 · Make a game's polish and the player picker ship with their recommended picks
+- Decided by: the user ("ship them with your picks"), with the watch along split's merge ("when we are all done with the plan i
+  want to commit merge and push to prod").
+- What: BACKLOG 346 to 349's Make a game polish (story https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE) and 350's player picker in
+  every sports player list (story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq) ship as built, with the recommendations their
+  stories made; their open choices are closed that way.
+- Rests on: docs/design-round/make-a-game-r20-*.md, docs/design-round/player-picker-350-*.md; docs/PLAN-watch-along-split.md.

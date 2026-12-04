@@ -1,6 +1,6 @@
 # Plan: the watch along, split (the show's on the sports layout; folding cards on both)
 
-> **Status (2026-12-04): designed and approved for building; nothing built.** The design session ran 2026-12-04 (eight rounds
+> **Status (2026-12-04): built, W1 to W7, and live (pushed on the user's word that evening; no migration). Leftovers: BACKLOG 355 to 363.** The design session ran 2026-12-04 (eight rounds
 > with the user). This page is the build's entry page: what's chosen, what's out, the steps in order, and how each step is
 > checked. Build on branch `watch-split`, made from `show-calls` (pushed, 8ac03c27), in the lane `rfl-watch` (port 3023).
 
