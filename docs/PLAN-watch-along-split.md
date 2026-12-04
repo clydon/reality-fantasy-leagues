@@ -321,3 +321,10 @@ check that renders every library rulebook's chips and flags shorts that don't re
   and hold. Decided: the mock's foot plate on a reveal (ph15) isn't built (the plan has the line, pin, chat and games say it); a
   moment of any time that reaches you covered names no part. **Left for W6:** "someone" for a mark from another couch, the usual
   time from every couch's marks.
+  `walkthrough.js --world=show,watch`, last on e77f98bf (alone: new-fixture's setup signs the zt_nd users out, so nothing else may
+  run beside it): 184 as expected, 5 not, 7 couldn't, none in W4's or W5's paths (Score it's stages, the stage sheet, the calls to
+  score line all as expected). **Noticed, left for whoever owns the walk:** round 18's look-before-anything walks (night-tonight,
+  night-games-tab, night-chat) and calls-before still fail as written; calls-main's check throws `sheetSays is not defined` (its
+  scope), and the call scenarios' card checks (calls-main, calls-mistap, calls-score's last step) predate W2's folded call lines;
+  the watch world's three are in the sports live view (a slow-network double tap on an answer, ⋯ on a card after a late Undo, This
+  week's sheet's On the couch).
