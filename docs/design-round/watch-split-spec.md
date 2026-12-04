@@ -166,6 +166,10 @@ header's meaning for 3.5 s on a tap nobody knows to make. Mocked, for the user's
   TGT get a line).
 - **B. Tap a header for its meaning** (a popover; sorting moves to the arrow).
 - **C. One column at a time in full words** (the moment as the heading, one number with bars, like the player picker).
+- **D. The user's: full words in the header.** No # column (the order is the rank); each header is the moment's label less the
+  chip's own words ("Received votes and survived", "Zero votes", "Voted with the majority"), up to three lines (clamped with "…",
+  a tap shows it whole); every stat column the same width; more columns than fit scroll sideways with the names pinned. On sports it
+  reads "Carries · Yards · Touchdowns". Mocked on Tribal Council, Immunity's five columns, and sports' Rushing; it fits at 390.
 
 **Where it has to reach** (the plan's checklist): stats-table.tsx StatsTableView (the Cast tab's Stats, the Players tab, Pick · Stats,
 Lineup · Stats, the watch along's cast card); stat-table.tsx StatTable (ShowPick in Your moves and answers); track-record.tsx; the
