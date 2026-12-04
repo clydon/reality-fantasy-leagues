@@ -22,8 +22,12 @@ function askOf(sc: ScoreIt, read: CoveredRead | null): { title: string; ask: str
   return { title: `${stage.name}'s result`, ask: vote ? "Seen who went home yet?" : "Seen who won it yet?" };
 }
 
-/** Who marked it, as the second level says it: "by Joanna and 2 more"; research's results nobody timed are research's. */
+/**
+ * Who marked it, as the second level says it: "by Joanna and 2 more"; someone outside your couch is "someone", never who or how
+ * many (W6: only the time crosses couches); research's results nobody timed are research's.
+ */
 function markedBy(read: CoveredRead): string {
+  if (read.marked) return `Marked at ${runtimeText(read.at)} by someone.`;
   if (read.research) return `From the results, at ${runtimeText(read.at)}.`;
   const n = read.names.filter(Boolean);
   return `Marked at ${runtimeText(read.at)} by ${n.length > 1 ? `${n[0]} and ${n.length - 1} more` : n[0] || "someone"}.`;

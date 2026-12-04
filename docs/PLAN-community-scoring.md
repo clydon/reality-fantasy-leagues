@@ -46,6 +46,12 @@ say and replace the draft. Nothing here ever moves a final score.
   will be to have calculated-trusted scorers, untrusted scorer, and maybe incentives scorers via free subscriptions. But for now
   itll default the couch"). The tables keep the season and episode, so a show-wide draft is a switch; who's trusted, and how
   much, is that later step's (a scorer's trust, earned from how often research agreed with them).
+- **Marks cross couches, as a time (the user, 2026-12-04, the watch along split's design: "a time, no opinion"; built in its W6).**
+  Once research's results for the episode are in, a mark from outside your couch times research's result for you: it reaches you
+  30 s past the mark, covered, "Marked at 31:05 by someone" (never who, never how many; across couches, the middle of their marks).
+  Only from people who share their watch along, only a mark research doesn't contradict, and your couch's own mark of it wins.
+  Before research's results are in, nothing crosses: a couch's draft is still its own. The rules: `markedAt`, `markTimes`,
+  `researchItems`' `timeOf` and `stageKnown`'s; the read: `markResults` (src/lib/server/live-results.ts).
 - **When research's results are in** (the user: "it matters only if its proven incorrect on final results. I dont want false
   draft scoring to appear for people watching on their own pace if we know its incorrect"). Once research's results for the
   episode are in (the bot's answer, then the final at noon: PLAN-results-settle.md), a draft result they **contradict** never

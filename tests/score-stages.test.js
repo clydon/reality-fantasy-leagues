@@ -175,3 +175,103 @@ test("Heads up: only when a covered result is far earlier than its part usually 
   assert.equal(S.headsUp(MIN, 4 * MIN), false, "under 5 minutes apart is never far");
   assert.equal(S.headsUp(2 * MIN, null), false, "nothing to go on");
 });
+
+// ---- Marks for everyone behind, across couches (W6) ----
+// A mark from outside your couch times research's result for you: only its time crosses (a tap's person is blank by then: the
+// server's markResults never reads who), and only once research's results are in (before, a couch's draft is its own).
+
+const THEIRS = (id, people, vote, ...ats) => out(id, people, vote, ats.map((at) => tap("", at)));
+const VOTED = (name) => ({ kind: "elimination", castawayName: name, method: "Voted Out" });
+const IMMUNITY = L.outcomeOf(entryShapes(SURVIVOR.blocks).segments.find((s) => s.id === "immunityChallenge").entries[0], SURVIVOR.aliases, SURVIVOR.blocks.waysOut);
+
+test("a mark's time across couches is the middle of them, the later of two: one stray mark, early or late, never moves it", () => {
+  assert.equal(L.markedAt([]), null);
+  assert.equal(L.markedAt([31 * MIN]), 31 * MIN);
+  assert.equal(L.markedAt([33 * MIN, 31 * MIN]), 33 * MIN, "two wait for both, as two agreeing taps do (B1)");
+  assert.equal(L.markedAt([2 * MIN, 31 * MIN, 33 * MIN]), 31 * MIN, "a stray early mark can't bring it forward");
+  assert.equal(L.markedAt([31 * MIN, 33 * MIN, 59 * MIN]), 33 * MIN, "nor a stray late one hold it back");
+});
+
+test("only a time crosses: a mark times research's result where research agrees, never where it's contradicted or taken back", () => {
+  const research = [VOTED("Kristin")];
+  const time = (marks) => L.markTimes(marks, research, new Set())(research[0]);
+  assert.equal(time([THEIRS("a", ["Kristin"], 1, 41 * MIN, 41 * MIN + 20_000)]), 41 * MIN + 20_000, "a mark's moment is its latest tap (B1)");
+  assert.equal(time([THEIRS("w", ["Ana", "Kristin"], 1, 30 * MIN)]), null, "research proves the double wrong: its time doesn't cross either");
+  const gone = THEIRS("g", ["Kristin"], 1, 30 * MIN);
+  gone.taps[0].takenBack = true;
+  assert.equal(time([gone]), null, "taken back: no mark");
+  assert.equal(time([THEIRS("j", ["Jelly"], 1, 30 * MIN)]), null, "a mark of someone else times nothing of Kristin's");
+  assert.equal(time([THEIRS("a", ["Kristin"], 1, 41 * MIN), THEIRS("b", ["Kristin"], 1, 43 * MIN), THEIRS("c", ["Kristin"], 1, 5 * MIN)]), 41 * MIN, "three couches: the middle");
+});
+
+test("research's results someone outside the couch marked: one a mark, at the mark, reaching you 30 s on, covered and naming nothing", () => {
+  const placeOf = L.placesOf(entryShapes(SURVIVOR.blocks), SURVIVOR.aliases, SURVIVOR.blocks.waysOut);
+  const END = 60 * MIN;
+  const research = [VOTED("Jelly"), VOTED("Kristin"), { kind: "elimination", castawayName: "Eva", method: "Quit" }];
+  const marks = [THEIRS("k", ["Kristin"], 1, 27 * MIN + 41_000), THEIRS("j", ["Jelly"], 2, 41 * MIN)];
+  const timeOf = L.markTimes(marks, research, new Set());
+  const items = L.researchItems(research, [], placeOf, END, new Set(), {}, timeOf);
+  assert.deepEqual(items.map((i) => [i.people, i.at, i.reaches, !!i.marked]), [
+    [["Kristin"], 27 * MIN + 41_000, 28 * MIN + 11_000, true],
+    [["Jelly"], 41 * MIN, 41 * MIN + 30_000, true],
+    [["Eva"], END, END, false],
+  ], "two votes, two results, in the order they were marked; nobody marked Eva's quit: the episode's end, as before");
+  assert.equal(items[0].key, L.stageKey(VOTE, ["Kristin"]), "keyed as the stage read's: seeing it in one is seeing it in the other");
+  // Two at one vote, marked as one: one result with both.
+  const double = L.researchItems(research.slice(0, 2), [], placeOf, END, new Set(), {}, L.markTimes([THEIRS("d", ["Jelly", "Kristin"], 1, 27 * MIN)], research, new Set()));
+  assert.deepEqual(double.map((i) => i.people), [["Jelly", "Kristin"]]);
+  // As they reach you: covered, naming nothing, "marked" (by someone), never before the mark has reached you.
+  const withIds = items.map((i) => ({ ...i, id: `rs_${i.key}` }));
+  const v = (at, o = {}) => ({ at, revealed: new Set(), hidden: new Set(), ...o });
+  assert.deepEqual(L.researchReaching(withIds, v(28 * MIN + 10_999)), [], "Kristin's mark hasn't reached you yet");
+  const first = L.researchReaching(withIds, v(28 * MIN + 11_000));
+  assert.deepEqual(first.map((s) => [s.at, s.covered, s.marked, s.by.length, s.result]), [[27 * MIN + 41_000, true, true, 0, undefined]], "one result, covered: not who, not what, not how many");
+  assert.equal(L.researchReaching(withIds, v(40 * MIN)).length, 1, "Jelly's, marked at 41:00, stays hidden at 40:00");
+  // Your couch's own mark of it wins, even a later one: it's the couch's (with its names), and later is never a spoiler.
+  const ours = out("o", ["Kristin"], 1, [tap("joanna", 45 * MIN)]);
+  assert.deepEqual(L.researchItems(research, [ours], placeOf, END, new Set(), {}, timeOf).map((i) => i.people), [["Jelly"], ["Eva"]]);
+});
+
+test("Score it by stage with marks from other couches: a later one stays hidden, one per reveal in the marks' order, a double at one vote both", () => {
+  const research = [VOTED("Jelly"), VOTED("Kristin")]; // research's order has Jelly first; the marks say Kristin went first
+  const marks = [THEIRS("k", ["Kristin"], 1, 27 * MIN + 41_000), THEIRS("j", ["Jelly"], 2, 41 * MIN)];
+  const timeOf = L.markTimes(marks, research, new Set());
+  const k = (results, v, t = timeOf, r = research) => L.stageKnown({ outcome: VOTE, results, viewer: v, research: r, answered: new Set(), researchId: (x) => `rs:${x}`, timeOf: t });
+  assert.equal(k([], viewer(28 * MIN)).next, null, "27:41's mark reaches you at 28:11, as anyone's does; nothing before");
+  const first = k([], viewer(28 * MIN + 20_000));
+  assert.deepEqual([first.vote, first.next.research, first.next.covered, first.next.marked, first.next.at, first.next.result], [1, true, true, true, 27 * MIN + 41_000, undefined]);
+  assert.equal(first.next.id, `rs:${L.stageKey(VOTE, ["Kristin"])}`, "Kristin first, as the marks have it");
+  assert.deepEqual(k([], viewer(28 * MIN + 20_000, { revealed: new Set([first.next.id]) })).next.result.people, ["Kristin"], "only the first");
+  // That's it: yours at 28:20. The second vote's mark is at 41:00, ahead of you: hidden.
+  const mine = out("m", ["Kristin"], 1, [tap("me", 28 * MIN + 20_000)]);
+  const second = k([mine], viewer(30 * MIN));
+  assert.deepEqual([second.vote, second.next], [2, null], "the double vote-out at two votes: the later mark stays hidden");
+  assert.equal(k([mine], viewer(41 * MIN + 30_000)).next.id, `rs:${L.stageKey(VOTE, ["Jelly"])}`);
+  // Two at one vote, marked as one: one cover, both once held.
+  const both = L.markTimes([THEIRS("d", ["Jelly", "Kristin"], 1, 27 * MIN)], research, new Set());
+  const d = k([], viewer(28 * MIN), both);
+  assert.equal(d.next.result, undefined, "covered: never how many");
+  assert.deepEqual(k([], viewer(28 * MIN, { revealed: new Set([d.next.id]) }), both).next.result.people, ["Jelly", "Kristin"]);
+  // Nobody timed one: research's order, yours to time at any moment, as before.
+  const order = [VOTED("Kristin"), VOTED("Jelly")];
+  const u = k([], viewer(30 * MIN), L.markTimes([THEIRS("j", ["Jelly"], 2, 41 * MIN)], order, new Set()), order);
+  assert.deepEqual([u.next.id, u.next.at, !!u.next.marked], [`rs:${L.stageKey(VOTE, ["Kristin"])}`, null, false]);
+  // A stage of one answer: Immunity someone marked at 31:05 shows from 31:35, marked.
+  const savu = [{ kind: "event", castawayName: "Savu", eventType: "individualImmunity" }];
+  const answered = new Set(["individualImmunity"]);
+  const theirs = { id: "i", entry: "immunityChallenge", kind: "event", moment: "individualImmunity", method: null, people: ["Savu"], segment: "immunityChallenge", slot: "x", units: null, taps: [tap("", 31 * MIN + 5000)] };
+  const im = (at) => L.stageKnown({ outcome: IMMUNITY, results: [], viewer: viewer(at), research: savu, answered, researchId: (x) => x, timeOf: L.markTimes([theirs], savu, answered) });
+  assert.equal(im(31 * MIN + 30_000).next, null);
+  assert.deepEqual([im(31 * MIN + 35_000).next.at, im(31 * MIN + 35_000).next.marked], [31 * MIN + 5000, true]);
+});
+
+test("a result another couch timed moves nothing while covered: no stage tick, next stays, the chat holds from its moment", () => {
+  const stages = S.stagesOf(src({ groups: [] }));
+  const covered = { id: "rs_x", at: 31 * MIN + 5000, covered: true, mine: false, verdict: "agrees", research: true, marked: true, counts: true };
+  assert.equal(S.stageMark(stages[1], [covered]), null, "no ✓, no time");
+  assert.equal(S.nextStage(stages, [covered]).name, "Reward", "next doesn't move on for it");
+  assert.equal(S.heldFrom([covered], 31 * MIN + 35_000), 31 * MIN + 5000, "everything after it is held, whoever's mark timed it");
+  // Held: it says itself like any other, at the mark's time.
+  const held = { ...covered, covered: false, result: { entry: "immunityChallenge", kind: "event", moment: "individualImmunity", method: null, people: ["Savu"], segment: "immunityChallenge", units: null, slot: null } };
+  assert.deepEqual(S.stageMark(stages[1], [held]), { at: 31 * MIN + 5000 });
+});

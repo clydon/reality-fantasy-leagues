@@ -166,8 +166,7 @@ until you say (try it).
 **W6. Marks for everyone behind, across couches.** A mark (That's it, or a first score) times its result for everyone who
 watches later, in every couch: only the time crosses couches, never who marked it. Marks later than your moment stay hidden.
 Research's results nobody timed still arrive at their segment's end or the episode's end (today's rule). The Heads up's usual
-time now comes from every couch's marks on the show's earlier episodes. Probably a migration (additive); local first, then the
-deploy routine (the memory `deploy-rehearsal-routine`) when it merges.
+time now comes from every couch's marks on the show's earlier episodes. Built without a migration (its "Built so far").
 
 **W7. The calm top and full-word columns everywhere else.** The same top (switch in the header where there is one, the chips,
 Who · When) on the Cast tab's Stats, the Players tab, Pick · Stats and Lineup · Stats; a show's columns in full words in every
@@ -328,3 +327,27 @@ check that renders every library rulebook's chips and flags shorts that don't re
   scope), and the call scenarios' card checks (calls-main, calls-mistap, calls-score's last step) predate W2's folded call lines;
   the watch world's three are in the sports live view (a slow-network double tap on an answer, ⋯ on a card after a late Undo, This
   week's sheet's On the couch).
+- **W6, built (2026-12-04), story https://claude.ai/artifact/48j3dWc9ZRMgkpFi4ipbNs.** No migration: what crosses is a time per
+  research result per episode, read when it's needed. Once research's results for the episode are in, the server reads the marks
+  outside your couch (`markResults` in `src/lib/server/live-results.ts`: every other couch's results on the episode, and everyone's on
+  their own, from people who share their watch along, never yours; the tap's person is left blank, so only a time can leave), and
+  the rules time research's results by them (`src/lib/game/live-results.ts`): `markedAt` (the middle of several marks, the later of
+  two), `markTimes` (a standing mark research doesn't contradict, at its latest tap, giving that fact), `researchItems`' `timeOf` (one
+  item a mark time, at the mark, reaching you 30 s on, `marked`, keyed as the stage read's `stageKey` so a hold in either place is
+  one), `researchReaching` (by `reaches`), and `stageKnown`'s `timeOf` (a fact marked later than your moment stays hidden; the order
+  the marks put them, `inOrder`, research's where nobody marked; a double marked at one vote is one result with both). Research's
+  results nobody marked: today's rule (the segment's end, else the episode's end; offered untimed in the stage). Your couch's own
+  mark of it wins, even a later one. The poll's version counts the marks too (`liveResultsVersion`'s `others`), the stage and tap
+  reads use them (`score-stage.ts`), and the Heads up's usual time is every couch's (`usualFor`: each couch's first in that part an
+  earlier episode, the middle of them, then the middle across episodes; sharers' and yours). Words (impeccable clarify): "Marked at
+  31:05 by someone." in the second level (`covered.tsx`, `CoveredRead.marked`), "Marked by someone." on the stage's covered tag, and
+  the W4 review's word fixed ("Marked by Joanna and 2 more", not "Scored by"); research's group win reads as the couch's ("Toka won",
+  `groupOf` moved to live-view.tsx, `whatOf`), not as its people's names. Checks: `tests/score-stages.test.js` (5 new, 15 in all),
+  `check-community-scoring.js` (92, 20 new: ZT Extra, the fixture's second couch, casey behind getting the first couch's marks and
+  marking one for it, a private watcher's mark crossing nowhere, covered moving casey's games nowhere), `story-live-view.js --marks`
+  (14 browser checks; `--phase=before` shoots the same evening without the other couch's marks: today's code then behaves as before
+  W6), `--stages` (28) and `--covered` (20) still passing. Decided: nothing crosses before research's results are in (a couch's draft
+  is its own, PLAN-community-scoring.md's answer); a mark research contradicts gives no time; marks from a show watched privately
+  never cross; "someone" never says how many; Tonight's revealed row still says "Research" (the answer shown is research's). Left:
+  BACKLOG 355 (a revealed research result covered again when a later mark splits it) and 356 (a kept time per result at hundreds of
+  couches).

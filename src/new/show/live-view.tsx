@@ -43,6 +43,17 @@ export function segmentOfEvent(sc: ScoreIt, event: string): string | null {
 const ev = (sc: ScoreIt, id: string) => sc.events[id] ?? id;
 
 /** What a result says, as the mock's lines do: what happened ("Dina won", "Mike voted out", "Jelly got 2 votes") and where. */
+/** The group a result names, when it's every one of a group's people (research names people, a group's win names the group). */
+export function groupOf(sc: ScoreIt, r: Pick<NonNullable<LiveSeen["result"]>, "group" | "people">): string | null {
+  if (r.group) return r.group;
+  const gs = [...new Set(r.people.map((n) => sc.cast.find((c) => c.name === n)?.group ?? null))];
+  if (gs.length !== 1 || !gs[0]) return null;
+  return sc.cast.filter((c) => c.group === gs[0]).every((c) => r.people.includes(c.name)) ? gs[0] : null;
+}
+
+/** A group's win as the couch's says it, research's included (research names each of its people: "Toka won", not four names). */
+const groupWin = (r: NonNullable<LiveSeen["result"]>, sc: ScoreIt) => r.group ?? (entriesOf(sc).get(r.entry)?.entry.type === "group" ? groupOf(sc, r) : null);
+
 export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: string; what: string } {
   const found = entriesOf(sc).get(r.entry);
   const seg = found?.seg ? shortSeg(found.seg.name) : "";
@@ -51,7 +62,8 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
   const names = firsts.join(", ");
   // Who went home: nobody (W4's Nobody went home), one, or two at one vote ("Kristin and Jelly voted out").
   if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${(r.method ?? "out").toLowerCase()}` : "Nobody went home", what: seg || "Left the game" };
-  if (r.group) return { who: `${r.group} won`, what: seg || label };
+  const g = groupWin(r, sc);
+  if (g) return { who: `${g} won`, what: seg || label };
   if (r.votes != null) return { who: `${names} got ${r.votes} ${r.votes === 1 ? "vote" : "votes"}`, what: seg };
   if (r.on?.length) return { who: `${names} → ${r.on.map((n) => firstOf(sc, n)).join(", ")}`, what: label };
   if (r.member) return { who: `${r.member} did ${seg || label}`, what: names };
@@ -130,7 +142,7 @@ function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc:
       <div className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5">
         {time}
         <button type="button" onClick={() => onTap(r)} disabled={r.research} className="flex min-w-0 items-center gap-2.5 py-2 text-left">
-          {x.group ? <GroupChip name={x.group} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
+          {groupWin(x, sc) ? <GroupChip name={groupWin(x, sc)!} sc={sc} /> : x.people[0] ? <CastFace name={x.people[0]} sc={sc} size={30} /> : null}
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15px] font-semibold">{who}</b>
             <small className="flex min-w-0 items-center gap-1 text-[12.5px] text-muted-foreground">

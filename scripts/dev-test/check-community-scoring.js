@@ -78,7 +78,7 @@ const MIN = 60_000;
       [sid]
     );
     const as = {};
-    for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
+    for (const who of ["alex", "riley", "jordan", "sam", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const add = (who, body, n = 6) => as[who].call("POST", `/api/seasons/${sid}/watch/${n}/results?couch=${couch}`, body);
     const act = (who, id, body) => as[who].call("POST", `/api/seasons/${sid}/watch/6/results/${id}?couch=${couch}`, body);
     const readV = async (who, at, rv) => {
@@ -377,6 +377,80 @@ const MIN = 60_000;
       r = await coveredOf("alex", rsItem.id, 12 * MIN);
       check(r.status === 200 && r.body.research && r.body.names.length === 0, "one of research's, covered: its tap says it's research's, and its part", JSON.stringify(r.body));
     } else console.log("SKIP research's covered tap: none covered for alex at 12:00");
+
+    // ---------- Marks for everyone behind, across couches (docs/PLAN-watch-along-split.md W6) ----------
+    // A second couch, ZT Extra (alex and casey; casey on 5, behind on Episode 6): the first couch's marks time research's results for
+    // casey, only their time crossing; and casey's mark times one for the first couch. C's vote-out was marked by jordan at 7:30 and
+    // confirmed by alex at 9:00 (one result at its latest tap, 9:00); A's by jordan at 9:10 (riley's double with B is proved wrong,
+    // so its time doesn't cross).
+    {
+      const extra = fx.extraCouchId;
+      const stageIn = (at) => as.casey.call("GET", `/api/seasons/${sid}/watch/6/results?couch=${extra}&entry=tribalCouncil&at=${at}`);
+      const pollIn = async (at) => (await as.casey.call("GET", `/api/seasons/${sid}/watch/6?couch=${extra}&at=${at}&rv=`)).body;
+      const nobody = (body) => !/zt_nd_/.test(JSON.stringify(body));
+      r = await stageIn(9 * MIN + 29_000);
+      check(r.status === 200 && r.body.vote === 1 && r.body.next === null, "casey, another couch, at 9:29: the first couch's mark (9:00) hasn't reached him; research's C waits for it", JSON.stringify(r.body));
+      r = await stageIn(9 * MIN + 30_000);
+      const cItem = r.body.next;
+      check(r.status === 200 && cItem?.research && cItem.marked && cItem.covered && !cItem.result && cItem.at === 9 * MIN && !cItem.names.length, "at 9:30 it has: research's C, covered, marked at 9:00 by someone", JSON.stringify(r.body));
+      check(nobody(r.body) && !JSON.stringify(r.body).includes(C), "and never who marked it (no name, no username) nor what it is", JSON.stringify(r.body));
+      let p = await pollIn(9 * MIN + 30_000);
+      const inTonight = (p.results ?? []).find((s) => s.id === cItem?.id);
+      check(!!inTonight && inTonight.covered && inTonight.marked && inTonight.at === 9 * MIN && !inTonight.by.length && !inTonight.names.length && nobody(p.results), "Tonight has the same one at 9:00, covered, nobody's name", JSON.stringify(p.results));
+      const gamesBefore = JSON.stringify((await pollIn(9 * MIN + 29_000)).games);
+      check(!!p.games?.games?.length && JSON.stringify(p.games) === gamesBefore, "covered, it moves nothing: casey's games are as they were at 9:29", JSON.stringify({ before: gamesBefore, after: p.games }));
+      // The tap's read: research's, marked by someone, the part; the usual time from every couch's marks (the first couch's Episodes
+      // 4 and 5: ZT Extra has none of its own).
+      r = await as.casey.call("GET", `/api/seasons/${sid}/watch/6/results/${cItem?.id}?couch=${extra}&at=${9 * MIN + 30_000}`);
+      check(r.status === 200 && r.body.research && r.body.marked && r.body.at === 9 * MIN && !r.body.names.length && r.body.segment === "tribalCouncil" && nobody(r.body), "its tap: Tribal Council's result, marked at 9:00 by someone", JSON.stringify(r.body));
+      check(r.body?.usual === 41 * MIN, "the usual time from every couch's marks: 41:00, though casey's couch has marked nothing", JSON.stringify(r.body));
+      r = await as.casey.call("GET", `/api/seasons/${sid}/watch/6/results/${cItem?.id}?couch=${extra}&at=${9 * MIN + 29_000}`);
+      check(r.status === 404, "before it has reached him its tap says nothing (404)", JSON.stringify(r.body));
+      // Held (the stage's and Tonight's are one id), That's it: the next vote's mark (A at 9:10) stays hidden until 9:40.
+      await as.casey.call("POST", `/api/seasons/${sid}/watch/6/results/${cItem?.id}?couch=${extra}`, { action: "reveal" });
+      p = await pollIn(9 * MIN + 30_000);
+      check((p.results ?? []).find((s) => s.id === cItem?.id)?.result?.people?.[0] === C, "held in the stage sheet: Tonight shows C too", JSON.stringify(p.results));
+      r = await as.casey.call("POST", `/api/seasons/${sid}/watch/6/results?couch=${extra}`, { entry: "tribalCouncil", out: true, people: [C], vote: 1, at: 9 * MIN + 30_000, mode: "stream" });
+      check(r.status === 200, "That's it: casey's C at 9:30", JSON.stringify(r.body));
+      r = await stageIn(9 * MIN + 39_000);
+      check(r.body.vote === 2 && r.body.next === null, "the double vote-out at two votes: A, marked at 9:10, stays hidden at 9:39", JSON.stringify(r.body));
+      const v39 = await as.casey.call("GET", `/api/seasons/${sid}/watch/6?couch=${extra}&at=${9 * MIN + 39_000}&rv=`);
+      check(!(v39.body.results ?? []).some((s) => s.research && s.at === 9 * MIN + 10_000), "and isn't in Tonight at 9:39", JSON.stringify(v39.body.results));
+      const v40 = await as.casey.call("GET", `/api/seasons/${sid}/watch/6?couch=${extra}&at=${9 * MIN + 40_000}&rv=${encodeURIComponent(v39.body.rv)}`);
+      const aItem = (v40.body.results ?? []).find((s) => s.research && s.at === 9 * MIN + 10_000);
+      check(v40.body.rv !== v39.body.rv && !!aItem && aItem.covered && aItem.marked && !aItem.result, "at 9:40 the version moves and A's comes, covered: one result per reveal, in the order they were marked", JSON.stringify(v40.body.results));
+      r = await stageIn(9 * MIN + 40_000);
+      check(r.body.vote === 2 && r.body.next?.id === aItem?.id && r.body.next.covered && r.body.next.marked, "the stage's second vote at 9:40: the same one, covered", JSON.stringify(r.body));
+      // The other way: casey marks something nobody on the first couch has, and it times research's for them. Research has D finding
+      // something at any time (an any-time moment); riley would get it at the episode's end; casey's mark at 12:00 brings it to 12:30.
+      const any = shapes.anyTime.find((e) => e.type === "any" && e.moments.length && !(book.blocks.waysOut || []).some((w) => w.id === e.key));
+      const D = (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name OFFSET 3 LIMIT 1", [sid])).rows[0].name;
+      {
+        const { rows: ins } = await pool.query(
+          `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
+           VALUES ($1, 6, false, 'event', $2, '', $3, 'accepted', now()) RETURNING id`,
+          [sid, D, eventOf(any.moments[0])]
+        );
+        decisionIds.push(ins[0].id);
+      }
+      const dOf = (results) => (results ?? []).filter((s) => s.research && (s.result?.people?.includes(D) || s.covered));
+      const rileyAt = async (at) => (await readV("riley", at, "")).results;
+      const atEnd = dOf(await rileyAt(12 * MIN + 30_000)).filter((s) => s.at === 12 * MIN);
+      check(!atEnd.length, "before casey marks it, nothing of D's reaches riley at 12:30", JSON.stringify(dOf(await rileyAt(12 * MIN + 30_000))));
+      r = await as.casey.call("POST", `/api/seasons/${sid}/watch/6/results?couch=${extra}`, { entry: any.key, moment: any.moments[0], people: [D], at: 12 * MIN, mode: "stream" });
+      check(r.status === 200, `casey (ZT Extra) marks D's ${any.key} at 12:00`, JSON.stringify(r.body));
+      let got = (await rileyAt(12 * MIN + 29_000)).filter((s) => s.research && s.at === 12 * MIN);
+      check(!got.length, "riley, on the first couch, at 12:29: not yet (30 s past the mark)", JSON.stringify(got));
+      got = (await rileyAt(12 * MIN + 30_000)).filter((s) => s.research && s.at === 12 * MIN);
+      check(got.length === 1 && got[0].covered && got[0].marked && !got[0].names.length && nobody(got), "at 12:30 it reaches her, covered, marked by someone: never casey", JSON.stringify(got));
+      r = await as.riley.call("GET", `/api/seasons/${sid}/watch/6/results/${got[0]?.id}?couch=${couch}&at=${12 * MIN + 30_000}`);
+      check(r.status === 200 && r.body.marked && !r.body.names.length && r.body.segment === null && nobody(r.body), "its tap: a result of any time, marked by someone, no part named", JSON.stringify(r.body));
+      // Watching privately, casey's mark stays his: riley's is back at the episode's end.
+      await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
+      got = (await rileyAt(12 * MIN + 30_000)).filter((s) => s.research && s.at === 12 * MIN);
+      check(!got.length, "casey watching privately: his mark times nothing for anyone", JSON.stringify(got));
+      await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
+    }
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);

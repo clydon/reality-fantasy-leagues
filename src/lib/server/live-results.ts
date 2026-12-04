@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { groupsEndAt } from "@/lib/game/formats/rulebook-compile.js";
 import {
+  markTimes,
   placesOf,
   reaching,
   researchItems,
@@ -155,6 +156,36 @@ export async function couchResults(
   return { results: [...byId.values()], names };
 }
 
+// Marks from outside your couch (W6): the taps on the episode's results in every other couch, and everyone's on their own, from
+// people who share their watch along (as a couch's reach it: never a show watched privately), never yours. $3 your couch, $4 you.
+const MARK_SEEN = `r.season_id = $1 AND r.episode = $2 AND t.user_id <> $4 AND ($3::uuid IS NULL OR r.couch_id IS DISTINCT FROM $3::uuid)
+  AND ${sharesSql("reactions", "t.user_id", "r.season_id")}`;
+
+/**
+ * The marks outside your couch on episode n (docs/PLAN-watch-along-split.md W6: a mark times its result for everyone behind, in
+ * every couch; only the time crosses): their results as the rules read them, for markTimes. Who marked them isn't read (a tap's
+ * person is blank here), so nothing of them can leave the server but a time; a couch's own reach it as the couch's (couchResults).
+ */
+export async function markResults(seasonId: string, n: number, couchId: string | null, me: string): Promise<LiveResult[]> {
+  const { rows } = await pool.query<Omit<TapRow, "user_id" | "name">>(
+    `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
+            t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at
+       FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+      WHERE ${MARK_SEEN} AND t.taken_back_at IS NULL`,
+    [seasonId, n, couchId, me]
+  );
+  const byId = new Map<string, LiveResult>();
+  for (const r of rows) {
+    const res = byId.get(r.id) ?? {
+      id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units,
+      group: r.group_name, on: r.on_people, onMoment: r.on_moment, member: r.member, votes: r.votes, taps: [],
+    };
+    res.taps.push({ userId: "", at: r.runtime_ms, mode: r.mode, confirmedAt: new Date(r.confirmed_at).getTime() });
+    byId.set(r.id, res);
+  }
+  return [...byId.values()];
+}
+
 /**
  * Whether research's word on episode n is still early: before its final run, noon the day after it aired in the season's zone
  * (final-results.js). Early, research can confirm the couch's drafts and calls, never overrule them (the user, 2026-12-02). With no
@@ -234,12 +265,25 @@ async function sessionPeople(session: string | null): Promise<Viewer["together"]
   return rows[0] ? { people: new Set(rows[0].people ?? []), since: new Date(rows[0].since).getTime() } : null;
 }
 
-/** Research's results nobody scored, as they reach you: placed by the season's rulebook, covered until you open one. */
-async function researchSeen(userId: string, seasonId: string, n: number, results: LiveResult[], research: ResearchFact[], answered: Set<string>, ctx: Judging, view: LiveView): Promise<Seen[]> {
+/**
+ * Research's results nobody on your couch scored, as they reach you: placed by the season's rulebook (at a mark from outside your
+ * couch where there is one, `timeOf`), covered until you open one.
+ */
+async function researchSeen(
+  userId: string,
+  seasonId: string,
+  n: number,
+  results: LiveResult[],
+  research: ResearchFact[],
+  answered: Set<string>,
+  ctx: Judging,
+  view: LiveView,
+  timeOf: (f: ResearchFact) => number | null
+): Promise<Seen[]> {
   const book = await scoreBook(seasonId);
   if (!book || !book.blocks) return [];
   const placeOf = placesOf(entryShapes(book.blocks as never), book.aliases as never, waysOf(book));
-  const items = researchItems(research, results, placeOf, view.end, answered, ctx).map((it) => ({ ...it, id: researchItemId(seasonId, n, it.key) }));
+  const items = researchItems(research, results, placeOf, view.end, answered, ctx, timeOf).map((it) => ({ ...it, id: researchItemId(seasonId, n, it.key) }));
   if (!items.length) return [];
   const { rows } = await pool.query<{ item: string; revealed_at: Date | null; hidden_at: Date | null }>(
     "SELECT item, revealed_at, hidden_at FROM live_research_marks WHERE season_id = $1 AND episode = $2 AND user_id = $3",
@@ -255,11 +299,13 @@ async function researchSeen(userId: string, seasonId: string, n: number, results
 /**
  * What reaches you now on episode n: the couch's results and your own, through your clock, watching together or not; covered
  * until you open one, never one you've hidden, never a draft research proved wrong that you hadn't seen (one you'd opened or
- * added stays, marked, so it's corrected in front of you); and once research's results are in, those nobody scored.
+ * added stays, marked, so it's corrected in front of you); and once research's results are in, those nobody scored, timed by
+ * marks from outside your couch where there are any (W6: "Marked at 31:05 by someone", never who).
  */
 export async function liveResultsRead(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<LiveSeen[]> {
   const [{ results, names }, research] = await Promise.all([couchResults(seasonId, n, couchId, userId, { session: view.session }), researchFacts(seasonId, n)]);
   if (!results.length && !research?.length) return [];
+  const others = research?.length ? await markResults(seasonId, n, couchId, userId) : [];
   const [marks, answered, together, ctx] = await Promise.all([
     results.length
       ? pool.query<{ result_id: string; revealed_at: Date | null; hidden_at: Date | null }>(
@@ -271,13 +317,13 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
     sessionPeople(view.session),
     // A group's win is judged by research's groups at the episode (a swap tonight included); someone leaving, by whether research
     // says nobody did.
-    research ? judgingFor(seasonId, n, results) : Promise.resolve({} as Judging),
+    research ? judgingFor(seasonId, n, [...results, ...others]) : Promise.resolve({} as Judging),
   ]);
   const revealed = new Set(marks.rows.filter((m) => m.revealed_at).map((m) => m.result_id));
   const hidden = new Set(marks.rows.filter((m) => m.hidden_at).map((m) => m.result_id));
   const mine = new Set(results.filter((r) => r.taps.some((t) => t.userId === userId && !t.takenBack)).map((r) => r.id));
   const seen = reaching(results, { userId, at: view.at, together, revealed, hidden }, research, answered, new Set([...revealed, ...mine]), ctx);
-  const theirs = research?.length ? await researchSeen(userId, seasonId, n, results, research, answered, ctx, view) : [];
+  const theirs = research?.length ? await researchSeen(userId, seasonId, n, results, research, answered, ctx, view, markTimes(others, research, answered, ctx)) : [];
   return [...seen, ...theirs].sort((a, b) => a.at - b.at).map((s) => ({ ...s, names: s.by.map((id) => names.get(id) ?? "") }));
 }
 
@@ -287,10 +333,11 @@ export async function liveResultsRead(userId: string, seasonId: string, n: numbe
  * episode's (where research's results nobody scored are placed), or when anything you'd be sent changes (a tap, a take back,
  * who shares, your marks, research's results). One row of a few dozen bytes, so watch along's poll asks it each 5 s and reads
  * the results only when it moves. The delay here is the rules' tapDelay: yours and your together session's at once, the rest
- * LATE_MS.
+ * LATE_MS. Once research's results are in, marks from outside your couch time them (W6): it moves when one is added, moved or
+ * taken back, and when your clock passes one (each placed result reaches you 30 s past one of their moments).
  */
 export async function liveResultsVersion(userId: string, seasonId: string, n: number, couchId: string | null, view: LiveView): Promise<string> {
-  const { rows } = await pool.query<{ taps: string; marks: string; rmarks: string; ends: string; over: boolean; research: string }>(
+  const { rows } = await pool.query<{ taps: string; marks: string; rmarks: string; ends: string; over: boolean; research: string; others: string }>(
     `SELECT
        (SELECT concat_ws(':', count(*), count(DISTINCT r.id),
                  count(*) FILTER (WHERE t.taken_back_at IS NULL AND t.runtime_ms + CASE WHEN t.user_id = $4 OR ${TAP_TOGETHER} THEN 0 ELSE $7::int END <= $6::int),
@@ -305,9 +352,15 @@ export async function liveResultsVersion(userId: string, seasonId: string, n: nu
          WHERE s.last + $7::int <= $6::int) AS ends,
        ($6::int >= $8::int) AS over,
        (SELECT md5(coalesce(string_agg(concat_ws(':', kind, castaway_name, event_type, method), ';' ORDER BY kind, castaway_name, event_type, method), ''))
-          FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')) AS research`,
+          FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')) AS research,
+       (SELECT concat_ws(':', count(*), count(*) FILTER (WHERE o.last + $7::int <= $6::int), extract(epoch FROM max(o.changed)))
+          FROM (SELECT max(t.runtime_ms) FILTER (WHERE t.taken_back_at IS NULL) AS last, max(greatest(t.confirmed_at, t.taken_back_at)) AS changed
+                  FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+                 WHERE ${MARK_SEEN} AND EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.status = 'accepted'
+                         AND d.kind IN ('event', 'elimination', 'noexit'))
+                 GROUP BY r.id) o) AS others`,
     [seasonId, n, couchId, userId, view.session, Math.floor(view.at), LATE_MS, Math.floor(view.end)]
   );
   const r = rows[0];
-  return createHash("sha1").update(`${r.taps}|${r.marks}|${r.rmarks}|${r.ends}|${r.over}|${r.research}`).digest("base64url").slice(0, 16);
+  return createHash("sha1").update(`${r.taps}|${r.marks}|${r.rmarks}|${r.ends}|${r.over}|${r.research}|${r.others}`).digest("base64url").slice(0, 16);
 }

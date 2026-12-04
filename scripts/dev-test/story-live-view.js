@@ -63,7 +63,10 @@ const FULL = args.includes("--full");
 const FOLD = args.includes("--fold");
 const CHAT = args.includes("--chat") || FOLD;
 const STAGES = args.includes("--stages");
-const COVERED = args.includes("--covered");
+// --marks: W6, marks for everyone behind across couches: --covered's evening with research's results in, the marks made on
+// another couch (ZT Extra, casey) instead of this one, so alex's covered results are research's, "marked by someone".
+const MARKS = args.includes("--marks");
+const COVERED = args.includes("--covered") || MARKS;
 const fakeReddit = require("./fake-reddit");
 let redditStub = null;
 let subWas = null;
@@ -79,6 +82,9 @@ let subWas = null;
   const { rows: castWas } = await pool.query("SELECT id, tribe_name, photo_url FROM season_cast WHERE season_id = $1", [sid]);
   const closers = [];
   const sessions = [];
+  // --marks: research's results made up for Episode 6 (deleted after), and who goes home at casey's mark.
+  const madeDecisions = [];
+  let goneD = null;
   const as = {};
   let n = 0;
   try {
@@ -92,7 +98,7 @@ let subWas = null;
     const { rows: toka } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 2", [sid]);
     const out1 = toka[0].name;
     const out2 = toka[1].name;
-    for (const who of ["alex", "riley", "jordan"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
+    for (const who of ["alex", "riley", "jordan", ...(MARKS ? ["casey"] : [])]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const add = async (who, body) => {
       const r = await as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
       if (r.status !== 200) throw new Error(`${who} ${JSON.stringify(body)}: ${r.status} ${JSON.stringify(r.body)}`);
@@ -109,22 +115,53 @@ let subWas = null;
     if (STAGES) await stagesUp();
     if (!STAGES && !COVERED) await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
     let airAt = 0;
+    // W6 (--marks): who marks is casey, on another couch; research's results for the episode go in after (and come out after). With
+    // --phase=before casey marks nothing: today's code then does what it did before W6 (research's results wait for the episode's
+    // end, a stage offers them untimed at any moment, the usual time is this couch's alone), the story's before frames.
+    const markCouch = MARKS ? fx.extraCouchId : couch;
+    const marker = MARKS ? "casey" : "jordan";
+    const MARKS_BEFORE = MARKS && phase === "before";
     if (COVERED) {
-      await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 31 * MIN + 5000 });
+      if (MARKS_BEFORE) {
+        // nobody on another couch has marked anything
+      } else if (MARKS) {
+        const r = await as.casey.call("POST", `/api/seasons/${sid}/watch/6/results?couch=${markCouch}`, { mode: "stream", entry: "immunityChallengeGroup", group: "Toka", at: 31 * MIN + 5000 });
+        if (r.status !== 200) throw new Error(`casey's Immunity: ${r.status} ${JSON.stringify(r.body)}`);
+      } else await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 31 * MIN + 5000 });
       const say = (who, at, text) => as[who].call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at, kind: "text", text });
       await say("jordan", 24 * MIN + 10_000, "zt: this challenge is brutal");
       await say("riley", 29 * MIN + 48_000, "zt: Mike is flying on the puzzle");
       await say("riley", 31 * MIN + 6000, "zt: Toka takes it");
       await say("jordan", 31 * MIN + 8000, "zt: called it");
       await say("alex", 31 * MIN + 30_000, "zt: no spoilers please");
-      // This couch's Immunity on Episodes 3 to 5, around 31:00 (rows of their own: those episodes are past).
-      for (const [ep, at] of [[3, 30 * MIN + 40_000], [4, 31 * MIN + 10_000], [5, 31 * MIN + 30_000]]) {
+      // This couch's Immunity on Episodes 3 to 5, around 31:00 (rows of their own: those episodes are past); with --marks, the
+      // other couch's (the usual comes from every couch's marks).
+      for (const [ep, at] of MARKS_BEFORE ? [] : [[3, 30 * MIN + 40_000], [4, 31 * MIN + 10_000], [5, 31 * MIN + 30_000]]) {
         const { rows } = await pool.query(
           `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, people, segment, slot, group_name)
            VALUES ($1, $2, $3, 'immunityChallengeGroup', 'event', 'tribeImmunity', '{}', 'immunityChallenge', 'immunityChallengeGroup:immunityChallengeGroupWon', 'Toka') RETURNING id`,
-          [sid, ep, couch]
+          [sid, ep, markCouch]
         );
-        await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, 'stream')", [rows[0].id, fx.users.jordan, at]);
+        await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, 'stream')", [rows[0].id, fx.users[marker], at]);
+      }
+      if (MARKS) {
+        // casey (ZT Extra) marks the vote-out at 41:00; then research's results are in: Toka's tribe Immunity and that vote-out.
+        const { rows: dina } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Dina' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
+        goneD = dina[0].name;
+        if (!MARKS_BEFORE) {
+          const r = await as.casey.call("POST", `/api/seasons/${sid}/watch/6/results?couch=${markCouch}`, { mode: "stream", entry: "tribalCouncil", out: true, people: [goneD], at: 41 * MIN });
+          if (r.status !== 200) throw new Error(`casey's vote-out: ${r.status} ${JSON.stringify(r.body)}`);
+        }
+        const { rows: tokaIn } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name)", [sid]);
+        const facts = [...tokaIn.map((t) => ["event", t.name, "", "tribeImmunity"]), ["elimination", goneD, "Voted Out", ""]];
+        for (const [kind, name, method, type] of facts) {
+          const { rows: ins } = await pool.query(
+            `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
+             VALUES ($1, 6, false, $2, $3, $4, $5, 'accepted', now()) RETURNING id`,
+            [sid, kind, name, method, type]
+          );
+          madeDecisions.push(ins[0].id);
+        }
       }
       // r/zt_survivor's episode thread on a stand-in Reddit, a comment every 40 s from airtime.
       const { rows: sub } = await pool.query("SELECT sh.id, sh.subreddit FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [sid]);
@@ -289,6 +326,36 @@ let subWas = null;
       await closeSheet();
       return;
     }
+    if (MARKS_BEFORE) {
+      // Before W6, the same evening: research's results are in and another couch has marked nothing. At 31:40 nothing's covered
+      // (research's wait for the episode's end); Vote out offers research's untimed at any moment ("In the results."); riley's
+      // Immunity at 2:00 gets no Heads up (this couch has no marks of its own on earlier episodes).
+      const setAt = async (t) => {
+        await pg.locator('[data-watch-nudge="time"]').first().click();
+        await sheet().locator("[data-watch-time]").fill(t);
+        await sheet().getByRole("button", { name: "Set" }).click();
+        await pg.waitForTimeout(800);
+        await closeSheet();
+        await pg.waitForTimeout(2500);
+      };
+      await setAt("31:40");
+      await pg.waitForTimeout(20_000);
+      await shot("marks-first");
+      await pg.locator("[data-score-it]").click();
+      await pg.locator("[data-stages]").waitFor({ timeout: 5000 });
+      await pg.locator('[data-stages] [data-stage="tribalCouncil"]').click();
+      await sheet().locator("[data-stage-view]:not([data-stage-view=loading])").waitFor({ timeout: 8000 });
+      await pg.waitForTimeout(400);
+      await shot("marks-stage-early");
+      await closeSheet();
+      await add("riley", { entry: "immunityChallengeGroup", group: "Dina", at: 2 * MIN });
+      await setAt("2:40");
+      await pg.locator("[data-live-top] [data-result-cover]").first().click();
+      await pg.locator("[data-covered-open] [data-covered-part]").waitFor({ timeout: 6000 }).catch(() => {});
+      await pg.waitForTimeout(1500);
+      await shot("marks-heads-up");
+      return;
+    }
     if (phase === "before") return;
     if (STAGES) {
       let fails = 0;
@@ -351,7 +418,7 @@ let subWas = null;
       const cov = await sheetText();
       check(!has(cov, out1) && !has(cov, out2), "covered: names nobody");
       check(!/\btwo\b|\b2 (people|went)/i.test(cov), "covered: never says how many");
-      check(/Scored by .+ and 1 more/.test(cov), "covered: who scored it (jordan and 1 more)");
+      check(/Marked by .+ and 1 more/.test(cov), "covered: who marked it (jordan and 1 more)");
       const startMs = Number(await pg.locator("[data-watch-clock]").first().getAttribute("data-watch-clock")) * 1000;
       const mmss = (ms) => `${Math.floor(ms / MIN)}:${String(Math.floor((ms % MIN) / 1000)).padStart(2, "0")}`;
       check(cov.replace(/\s+/g, " ").includes(`Saves at ${mmss(startMs)} when you started`), `the save's time: when you started (${mmss(startMs)})`);
@@ -468,6 +535,68 @@ let subWas = null;
         await pg.mouse.up();
         await pg.waitForTimeout(2500);
       };
+      if (MARKS) {
+        // W6: casey, on ZT Extra, marked Immunity at 31:05 and the vote-out at 41:00; research's results are in. alex, on this couch
+        // (nobody on it scored tonight), gets research's results timed by those marks: "someone", never casey, never how many.
+        const noName = (t) => !/casey|zt_nd_/i.test(t);
+        await setAt("31:40");
+        await pg.waitForTimeout(20_000);
+        const before = await games();
+        const chat = await chatText();
+        const covers = pg.locator("[data-live-top] [data-result-cover]");
+        check((await covers.count()) === 1 && (await covers.first().innerText()).trim() === "Tap to reveal", "31:40: one cover in Tonight (Immunity, marked at 31:05 on another couch), Tap to reveal; the vote-out at 41:00 stays hidden");
+        check(/31:05\s*·\s*a result\s*·\s*covered/.test(chat) && /messages? after it (is|are) held/.test(chat), "the chat: 31:05 · a result · covered, and what's after it held");
+        check(!/Toka|Dina|Savu/.test(await pg.locator("[data-live-top] [data-result-feed]").innerText()), "Tonight names no tribe");
+        await shot("marks-first");
+        await pg.locator("[data-chat-covered] button").click();
+        await pg.locator("[data-covered-open] [data-covered-part]").waitFor({ timeout: 5000 });
+        await pg.waitForTimeout(800);
+        const second = (await pg.locator("[data-covered-open]").innerText()).replace(/\s+/g, " ");
+        check(/Immunity's result/.test(second) && /Seen who won it yet\? Marked at 31:05 by someone\./.test(second), "tapped: Immunity's result, Seen who won it yet? Marked at 31:05 by someone.");
+        check(!/casey/i.test(await pg.locator("body").innerText()) && noName(second) && !/Toka/.test(second), "never who marked it (no casey anywhere on the screen), nor what");
+        check(!(await pg.locator("[data-covered-open] [data-heads-up]").count()), "31:05 is when Immunity usually comes by the other couch's marks: no Heads up");
+        check(JSON.stringify(await games()) === JSON.stringify(before), "your games haven't moved while it's covered");
+        await shot("marks-tapped");
+        await holdIt();
+        check(/Toka/.test(await pg.locator("[data-live-top] [data-result-feed]").innerText()), "held: Tonight says it (Toka)");
+        check(!(await pg.locator("[data-chat-held]").count()), "held: the chat after it comes through");
+        check(JSON.stringify(await games()) !== JSON.stringify(before) || !before.length, "held: your games play their change");
+        await shot("marks-held");
+        // Vote out: casey's mark at 41:00 is ahead of alex at 31:40, so the stage knows nothing yet; at 41:40 it's covered, by someone.
+        const sheetText = () => sheet().innerText();
+        const openStage = async (id, view) => {
+          await pg.locator("[data-score-it]").click();
+          await pg.locator("[data-stages]").waitFor({ timeout: 5000 });
+          await pg.waitForTimeout(300);
+          await pg.locator(`[data-stages] [data-stage="${id}"]`).click();
+          await sheet().locator(`[data-stage-view="${view}"]`).waitFor({ timeout: 8000 });
+          await pg.waitForTimeout(400);
+        };
+        await openStage("tribalCouncil", "first");
+        check(!(await sheet().locator("[data-name-tag-covered], [data-name-tag]").count()) && /nobody's scored it yet/.test(await sheetText()), "31:40, Vote out: the other couch's mark at 41:00 stays hidden (nothing known yet)");
+        await shot("marks-stage-early");
+        await closeSheet();
+        await setAt("41:40");
+        await openStage("tribalCouncil", "covered");
+        const cov = (await sheetText()).replace(/\s+/g, " ");
+        check(/Marked by someone\./.test(cov) && noName(cov) && !cov.includes(goneD.split(" ")[0]), "41:40, Vote out: covered, Marked by someone., naming nobody");
+        await shot("marks-stage-covered");
+        await closeSheet();
+        // The Heads up from every couch's marks: riley's Immunity at 2:00 on this couch, when ZT Extra's marks on Episodes 3 to 5 put
+        // it around 31:00 (this couch has none of its own).
+        await add("riley", { entry: "immunityChallengeGroup", group: "Dina", at: 2 * MIN });
+        await setAt("2:40");
+        await pg.locator("[data-live-top] [data-result-cover]").first().click();
+        await pg.locator("[data-covered-open] [data-heads-up]").waitFor({ timeout: 6000 }).catch(() => {});
+        const warn = (await pg.locator("[data-covered-open]").innerText().catch(() => "")).replace(/\s+/g, " ");
+        check(/Heads up: Immunity usually ends around 3\d:\d\d in this show\. You're at 2:40\./.test(warn) && /Marked at 2:00 by zt_nd_riley/.test(warn), "Heads up from the other couch's marks: around 31:00; riley's own couch's mark still names her");
+        await shot("marks-heads-up");
+        const over = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        check(over <= 1, "nothing wider than the phone");
+        if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
+        if (fails) process.exitCode = 1;
+        return;
+      }
       await setAt("31:40");
       // Reddit paces in up to his moment.
       await pg.waitForTimeout(20_000);
@@ -840,6 +969,8 @@ let subWas = null;
   } finally {
     for (const c of closers) await c().catch(() => {});
     await redditStub?.close().catch(() => {});
+    if (madeDecisions.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [madeDecisions]);
+    if (MARKS) await pool.query("DELETE FROM live_research_marks WHERE season_id = $1", [sid]);
     if (subWas) await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [subWas.id, subWas.subreddit]);
     if (CHAT || COVERED) {
       await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);

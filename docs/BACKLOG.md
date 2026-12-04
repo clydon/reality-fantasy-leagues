@@ -421,6 +421,19 @@ though their features are live. Run each once on the dev server, fix what fails,
 
 ### Small engine and server fixes
 
+**355. A research result revealed, then split by a later mark, covers again** (noticed by the watch along split's W6, 2026-12-04).
+Research's results someone outside your couch marked are one result a mark time, keyed by whom they name; the ones nobody timed are
+one a moment (`live-results.ts researchItems`). If you'd revealed "Voted Out: Danny, Kristin" (untimed, at the episode's end) and
+another couch then marks Danny at 27:41, Danny's is a new result, covered again; the same when marks first give two people one time
+and later ones split them. Rare (you'd have to be past the episode's end before anyone marks it). Fix: on the read, treat a timed
+item as revealed when every person it names was in one you'd revealed. [S · server]
+
+**356. Marks from every couch: a kept time per research result, when couches grow** (W6's harden pass, 2026-12-04). Today each
+version move reads every couch's results on the episode (`markResults`; the poll's version counts them too): nothing at a few
+couches, a scan at hundreds. Keep each research result's time (the middle of its marks) in a small table or a cache per season and
+episode, updated by the writes, and read that. Also worth weighing then: one early mark from a single other couch is the time
+(the cover and the Heads up protect you; from three couches on, the middle ignores a stray). [M · server, not before it's needed]
+
 **49. Hits counted once: the season grid doesn't add up to the standings.** In `ActiveRosterLogic.combines`, return true when
 `score.hits` is `'pick'` or `'objective'`, so `teamEpisodeBreakdown` takes the engine's path. Done when
 `.ui-atlas/campaigns/parlays-probe/repro-6.json` agrees, `known:hits-grid-plain` is zero, and compare-totals.js on a fresh

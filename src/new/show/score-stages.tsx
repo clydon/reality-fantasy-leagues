@@ -10,7 +10,7 @@ import type { LiveSeen, ScoreAdd, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
 import { Sheet } from "../ui/sheet";
 import { useSheetHistory } from "../ui/sheet-history";
-import { CastFace, firstOf, whoCan } from "./live-view";
+import { CastFace, firstOf, groupOf, whoCan } from "./live-view";
 
 // Score it by stage (docs/PLAN-watch-along-split.md W4; the mock's Score it by stage, ph3 to ph12). The bar's pill opens the
 // episode's stages above it (StagesRow); a stage opens its sheet (StageSheet), which asks one thing by what's known at your moment
@@ -235,14 +235,6 @@ function CoveredTag({ out, lifting }: { out: boolean; lifting: boolean }) {
 type Result = NonNullable<LiveSeen["result"]>;
 const namesLine = (xs: string[]) => (xs.length <= 1 ? xs[0] ?? "" : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const NUMBER_WORDS = ["", "One", "Two", "Three", "Four"];
-
-/** The group a result names, when it's every one of a group's people (research names people, a group's win names the group). */
-function groupOf(sc: ScoreIt, r: Pick<Result, "group" | "people">): string | null {
-  if (r.group) return r.group;
-  const gs = [...new Set(r.people.map((n) => sc.cast.find((c) => c.name === n)?.group ?? null))];
-  if (gs.length !== 1 || !gs[0]) return null;
-  return sc.cast.filter((c) => c.group === gs[0]).every((c) => r.people.includes(c.name)) ? gs[0] : null;
-}
 
 export function StageSheet({ sc, open, startedAt, results, act, onClose }: {
   sc: ScoreIt;
@@ -496,8 +488,8 @@ function OneStage({ on, sc, stage, startedAt, results, act, onClose }: { on: boo
     );
     foot = two(noBtn("Not quite", startChange), noBtn("Done", onClose, "done"));
   } else if (item!.covered) {
-    // Results in: covered, and who scored it; hold to see.
-    const who = item!.research ? "In the results." : `Scored by ${item!.names.length > 1 ? `${item!.names[0]} and ${item!.names.length - 1} more` : item!.names[0] || "the couch"}.`;
+    // Results in: covered, and who marked it (someone outside your couch is "someone": W6); hold to see.
+    const who = item!.marked ? "Marked by someone." : item!.research ? "In the results." : `Marked by ${item!.names.length > 1 ? `${item!.names[0]} and ${item!.names.length - 1} more` : item!.names[0] || "someone"}.`;
     body = (
       <div className="flex flex-col gap-3">
         {saveTime}

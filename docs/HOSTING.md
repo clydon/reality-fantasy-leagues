@@ -692,6 +692,13 @@ results with their taps, your marks on them and on research's, research's result
 queries as the results' read, the rulebook and answered events from their 30 s caches), under 1 KB back. No new table or column:
 a vote's answer is its slot's text, nobody a result naming no one. **Covered until you say** (W5) adds one read when you tap a covered result (`GET .../results/[id]?at=`): the same small
 queries, plus one grouped query of this couch's results in that part on the show's earlier episodes (the usual time), under 300 bytes back.
+**Marks for everyone behind** (W6, 2026-12-04; no migration) reads other couches' marks once research's results for the episode are
+in, never before: the poll's version gains one subquery (every couch's results on the episode with their taps, grouped by result:
+still one row back), and the results' read, the stage read and the tap's read each add one query of the same rows (a few hundred
+bytes a result, by `live_results_episode`); only a time leaves the server. The tap's usual time now groups every couch's marks in
+that part on the show's earlier episodes (one query, a row an episode and couch). At today's few couches this is nothing; at
+hundreds of couches an episode, a kept time a research result (a small table, or a cache per season and episode) would replace
+reading every couch's rows on each version move (BACKLOG).
 
 **Watching together (new design, step 13 part 3)** adds one poll, only while someone is in a together watch along with it open and in
 front. A planned night's watch along is one session for everyone in it (`watch_sessions` with `plan_id`, migration 0133: four small

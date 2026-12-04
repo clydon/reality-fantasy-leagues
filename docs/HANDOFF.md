@@ -290,7 +290,9 @@ Q and OUT, Status · Stats with This game; the same story's last section); **W4 
 above the bar, a covered tag held to see, That's it or Not quite, every save's time with the slider, Other moments; a vote-out is
 one answer a vote, two at one vote, Nobody went home; story https://claude.ai/artifact/7LueqnsdLXbVdBAMfSvxSP); **W5 built** 2026-12-04
 (covered until you say: Tap to reveal naming nothing, a tap naming the part with a Heads up, the hold, the chat held after it;
-story https://claude.ai/artifact/1MfAV6Dq4SzvrDDRuB59Vb); W6 (marks across couches) next.
+story https://claude.ai/artifact/1MfAV6Dq4SzvrDDRuB59Vb); **W6 built** 2026-12-04 (marks for everyone behind, across couches: another
+couch's mark times research's result for you, "Marked at 31:05 by someone", the Heads up's usual time from every couch; no
+migration; story https://claude.ai/artifact/48j3dWc9ZRMgkpFi4ipbNs); W7 (the calm top and full-word columns everywhere else) next.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";

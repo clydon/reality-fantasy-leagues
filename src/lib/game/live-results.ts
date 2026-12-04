@@ -312,6 +312,8 @@ export interface Seen {
   result?: Pick<LiveResult, "entry" | "kind" | "moment" | "method" | "people" | "segment" | "units" | "group" | "on" | "onMoment" | "member" | "votes" | "slot">;
   /** One of research's results nobody scored (researchItems): research's, so it agrees and counts, and nobody added it. */
   research?: true;
+  /** Research's, timed by someone's mark outside your couch (W6): "Marked at 31:05 by someone", never who. */
+  marked?: true;
   /** In a split with these, and whether this side is the one that counts. */
   split?: string[];
   counts: boolean;
@@ -405,10 +407,22 @@ export interface StageItem {
   /** Who scored it (user ids); none for research's. */
   by: string[];
   covered: boolean;
-  /** Its moment, a couch result's; null for research's (it has none until someone marks it). */
+  /** Its moment: a couch result's, or research's when someone's mark timed it (W6); null for research's nobody timed. */
   at: number | null;
+  /** Research's, timed by someone's mark outside your couch (W6): "Marked by someone". */
+  marked?: true;
   /** Shown only once you've held to see it. */
   result?: NonNullable<Seen["result"]>;
+}
+
+/**
+ * Research's facts in the order they happened: research's own order (who went home first, first), with the ones a mark timed
+ * taking the places research gave them in the order of their times (a mark knows when; research only what).
+ */
+export function inOrder<T>(xs: T[], timeOf: (x: T) => number | null): T[] {
+  const timed = xs.filter((x) => timeOf(x) != null).sort((a, b) => timeOf(a)! - timeOf(b)!);
+  let i = 0;
+  return xs.map((x) => (timeOf(x) == null ? x : timed[i++]));
 }
 
 /**
@@ -417,7 +431,9 @@ export interface StageItem {
  * earliest; covered until you've opened it), else research's, the first it has that no result on the couch gives (in its order).
  * A mark later than your moment never shows (it hasn't reached you, and research's result it gives waits for it), and nothing
  * here counts how many: a double at one vote is one result with two people. Research's own: at most as many votes as it has
- * people out (a night with nobody out, one), and one answer for any other stage.
+ * people out (a night with nobody out, one), and one answer for any other stage. Research's result someone outside your couch
+ * timed (`timeOf`, W6) reaches you as their mark would, 30 s past it, in the order the marks put it (inOrder), and a double
+ * they marked at one vote shows both; one nobody timed is yours to time at any moment.
  */
 export function stageKnown(args: {
   outcome: Outcome;
@@ -428,8 +444,11 @@ export function stageKnown(args: {
   ctx?: Judging;
   /** Research's result's stable id, from its key (`stageKey`): research knows what, not when, so it's yours to time from here. */
   researchId: (key: string) => string;
+  /** When someone outside your couch marked one of research's results (markTimes), or null: nobody has. */
+  timeOf?: (f: ResearchFact) => number | null;
 }): { vote: number; done: boolean; next: StageItem | null } {
   const { outcome, viewer, research, answered, ctx = {} } = args;
+  const timeOf = args.timeOf ?? (() => null);
   const isOutcome = (r: LiveResult) => r.entry === outcome.entry && r.kind === outcome.kind && (outcome.kind === "elimination" || r.moment === outcome.moment);
   const mine = (r: LiveResult) => live(r).some((t) => t.userId === viewer.userId);
   const results = args.results.filter((r) => isOutcome(r) && standing(r));
@@ -452,21 +471,29 @@ export function stageKnown(args: {
     outcome.kind === "elimination" ? f.kind === "elimination" && (f.method ?? null) === outcome.method : f.kind === "event" && f.eventType === outcome.moment
   );
   const right = args.results.filter((r) => isOutcome(r) && standing(r) && verdictOf(r, research, answered, ctx) !== "contradicts");
-  const open = facts.filter((f) => !right.some((r) => gives(r, f, ctx)));
-  const item = (key: string, people: string[]): StageItem => {
-    const id = args.researchId(key);
+  // Open: no result on the couch gives it; shown only once a mark that timed it has reached you (never one later than you).
+  const open = inOrder(facts.filter((f) => !right.some((r) => gives(r, f, ctx))), timeOf).filter((f) => {
+    const t = timeOf(f);
+    return t == null || t + LATE_MS <= viewer.at;
+  });
+  const item = (people: string[], times: (number | null)[] = []): StageItem => {
+    const id = args.researchId(stageKey(outcome, people));
     const covered = !viewer.revealed.has(id);
+    const timed = times.filter((t): t is number => t != null);
     const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot: outcome.byVote ? outSlot(outcome.entry, vote) : null };
-    return { id, research: true, by: [], covered, at: null, ...(covered ? {} : { result }) };
+    return { id, research: true, by: [], covered, at: timed.length ? Math.max(...timed) : null, ...(timed.length ? { marked: true as const } : {}), ...(covered ? {} : { result }) };
   };
   if (outcome.kind === "event") {
     if (vote > 1 || !open.length) return { vote, done: false, next: null };
-    return { vote, done: false, next: item(stageKey(outcome, [...new Set(open.map((f) => f.castawayName))].sort()), [...new Set(open.map((f) => f.castawayName))].sort()) };
+    return { vote, done: false, next: item([...new Set(open.map((f) => f.castawayName))].sort(), open.map(timeOf)) };
   }
   // Nobody out: research says so, and this is the night's first vote.
-  if (ctx.noExit && !facts.length) return { vote, done: false, next: vote === 1 && !right.some((r) => !r.people.length) ? item(stageKey(outcome, []), []) : null };
+  if (ctx.noExit && !facts.length) return { vote, done: false, next: vote === 1 && !right.some((r) => !r.people.length) ? item([]) : null };
   if (vote > facts.length || !open.length) return { vote, done: false, next: null };
-  return { vote, done: false, next: item(stageKey(outcome, [open[0].castawayName]), [open[0].castawayName]) };
+  // One a vote; a double someone marked at one vote (one time for both) is one result with both.
+  const t = timeOf(open[0]);
+  const these = t == null ? [open[0]] : open.filter((f) => timeOf(f) === t);
+  return { vote, done: false, next: item([...new Set(these.map((f) => f.castawayName))].sort(), these.map(timeOf)) };
 }
 
 /** A research result's key in a stage: what it is and whom it names (its id is hashed from it, so it names nothing). */
@@ -506,8 +533,37 @@ export interface ResearchItem {
   method: string | null;
   people: string[];
   segment: string | null;
-  /** When it reaches anyone: the end of its segment's time (the latest the couch scored in it, 30 s on, as theirs reach), else the episode's end. */
+  /**
+   * Its moment: when someone outside your couch marked it (W6), else the end of its segment's time (the latest the couch scored
+   * in it, 30 s on, as theirs reach), else the episode's end.
+   */
   at: number;
+  /** When it reaches you: 30 s past a mark, as anyone's tap does; else at its moment. */
+  reaches: number;
+  /** Timed by someone's mark outside your couch: "Marked at 31:05 by someone". */
+  marked?: true;
+}
+
+/* ---- Marks from every couch (docs/PLAN-watch-along-split.md W6) ---- */
+
+/**
+ * One time from several marks of the same thing: the middle one, the later of the middle two. Two marks wait for both, as two
+ * agreeing taps do (B1: never before it happened); from three on, one stray mark, early or late, never moves it. Null: none.
+ */
+export function markedAt(times: number[]): number | null {
+  const xs = times.filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
+  return xs.length ? xs[xs.length >> 1] : null;
+}
+
+/**
+ * When research's results happened, by marks from outside your couch (the user, 2026-12-04: marks are shared across couches, "a
+ * time, no opinion"): a mark is a standing result research doesn't contradict, at its moment (B1), and a fact's time is the
+ * middle of the marks that give it (markedAt); null where nobody's does. Only times come out: never who marked it, nor what a
+ * mark said that research doesn't (what you're shown is research's).
+ */
+export function markTimes(marks: LiveResult[], research: ResearchFact[], answered: Set<string>, ctx: Judging = {}): (f: ResearchFact) => number | null {
+  const ok = marks.filter((r) => standing(r) && verdictOf(r, research, answered, ctx) !== "contradicts");
+  return (f) => markedAt(ok.filter((r) => gives(r, f, ctx)).map(momentOf));
 }
 
 /** Whether a draft result gives one of research's results (its own facts, factsOf; a group's win for everyone in the group). */
@@ -521,11 +577,21 @@ function gives(r: LiveResult, f: ResearchFact, ctx: Judging): boolean {
 }
 
 /**
- * Research's results that no standing couch result research agrees with gives, one item a moment or way out (the user,
- * 2026-11-28: a later viewer gets research's version), each placed at the end of its segment's time if the couch scored in it,
- * else at the episode's end (`end`, ms). Only what Score it asks (`placeOf`); for viewers once research's results are in.
+ * Research's results that no standing couch result research agrees with gives (the user, 2026-11-28: a later viewer gets
+ * research's version). One someone outside your couch marked (`timeOf`, W6) is placed at that mark and reaches you 30 s past it,
+ * one item a mark time (a double marked at one vote is one; two votes, two), keyed as the stage read's (stageKey) so seeing it in
+ * one is seeing it in the other. The rest are one item a moment or way out, placed at the end of its segment's time if the couch
+ * scored in it, else at the episode's end (`end`, ms). Only what Score it asks (`placeOf`); for viewers once research's are in.
  */
-export function researchItems(facts: ResearchFact[], results: LiveResult[], placeOf: (f: ResearchFact) => Place | undefined, end: number, answered: Set<string>, ctx: Judging = {}): ResearchItem[] {
+export function researchItems(
+  facts: ResearchFact[],
+  results: LiveResult[],
+  placeOf: (f: ResearchFact) => Place | undefined,
+  end: number,
+  answered: Set<string>,
+  ctx: Judging = {},
+  timeOf: (f: ResearchFact) => number | null = () => null
+): ResearchItem[] {
   const right = results.filter((r) => standing(r) && verdictOf(r, facts, answered, ctx) !== "contradicts");
   const items = new Map<string, ResearchItem>();
   for (const f of facts) {
@@ -535,28 +601,34 @@ export function researchItems(facts: ResearchFact[], results: LiveResult[], plac
     const moment = f.kind === "event" ? f.eventType ?? "" : "";
     const method = f.kind === "elimination" ? f.method ?? "" : null;
     const key = `${f.kind}:${f.kind === "event" ? moment : method}`;
-    const item = items.get(key) ?? { key, entry: place.entry, kind: f.kind, moment, method, people: [], segment: place.segment, at: end };
+    const t = timeOf(f);
+    const at = t == null ? key : `${key}@${t}`;
+    const item = items.get(at) ?? { key, entry: place.entry, kind: f.kind, moment, method, people: [], segment: place.segment, at: t ?? end, reaches: t == null ? end : t + LATE_MS, ...(t == null ? {} : { marked: true as const }) };
     if (!item.people.includes(f.castawayName)) item.people.push(f.castawayName);
-    items.set(key, item);
+    items.set(at, item);
   }
   const ends = new Map<string, number>();
   for (const r of results.filter(standing)) if (r.segment) ends.set(r.segment, Math.max(ends.get(r.segment) ?? -Infinity, momentOf(r)));
   for (const it of items.values()) {
     it.people.sort();
+    if (it.marked) {
+      it.key = `stage:${it.kind}:${it.kind === "event" ? it.moment : it.method}:${it.people.join(",")}`;
+      continue;
+    }
     const last = it.segment ? ends.get(it.segment) : undefined;
-    it.at = last === undefined ? end : Math.min(last + LATE_MS, end);
+    it.at = it.reaches = last === undefined ? end : Math.min(last + LATE_MS, end);
   }
   return [...items.values()].sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 
-/** Research's items as they reach a viewer: once their clock passes its time, covered until opened, never once hidden. */
+/** Research's items as they reach a viewer: once their clock passes when it reaches, covered until opened, never once hidden. */
 export function researchReaching(items: (ResearchItem & { id: string })[], viewer: Pick<Viewer, "at" | "revealed" | "hidden">): Seen[] {
   return items
-    .filter((it) => it.at <= viewer.at && !viewer.hidden.has(it.id))
+    .filter((it) => it.reaches <= viewer.at && !viewer.hidden.has(it.id))
     .map((it): Seen => {
       const covered = !viewer.revealed.has(it.id);
       return {
-        id: it.id, at: it.at, by: [], covered, mine: false, verdict: "agrees", counts: true, research: true,
+        id: it.id, at: it.at, by: [], covered, mine: false, verdict: "agrees", counts: true, research: true, ...(it.marked ? { marked: true as const } : {}),
         ...(covered ? {} : { result: { entry: it.entry, kind: it.kind, moment: it.moment, method: it.method, people: it.people, segment: it.segment, units: null, slot: null } }),
       };
     });
