@@ -140,3 +140,13 @@ status chips (Q, OUT); opened, status first (who's questionable or out, and why)
 A new folding rule from it: **nothing opens itself over a call waiting on you**: the change says itself on its line ("Purdy
 questionable to return", the chip popping to 3 Q). The data for in-game status (ESPN's injury notes, "questionable to return" in the
 plays) is a build-time check.
+
+**Round 7 (the user, 2026-12-04): "the cast should also be able to show and filter stats."** The opened cast card gets a **Faces ·
+Stats** switch (the picker's Pick · Stats pattern). A show's Stats are **its rulebook's own chips** (season-stats.ts `table`,
+stats/show.ts showChips: Survivor 51's are Reward challenge, Immunity challenge, Tribal Council, Fire-making, Idols and advantages,
+Journeys, Exile, Ways out, Finale, each column a moment's short name), **filtered** by group and Still in / Everyone, sorted by a
+column (a setback fewest first), **counting only what you've seen** (through your last episode plus tonight's revealed results; a
+covered result adds nothing), a row opening the person's sheet (its weekly graph), "Full table" to the Cast tab's. Sports' card gets
+**Status · Stats**: the sport's chips (Passing, Rushing, Receiving, Defense) on **this game's live numbers at your moment**, or the
+Season; filtered by team (and position); the same table as the Players tab. A build note: the show's table counts episodes you've
+marked seen; tonight's revealed results need adding to it live.
