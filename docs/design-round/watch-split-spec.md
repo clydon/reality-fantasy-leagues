@@ -70,8 +70,19 @@ Immunity?", "Seen who went home?"), never "start" or "end": what's marked is the
 stage's time for the couch, as a live score's is (BACKLOG 332's `at`, 30 s on for others): the result lands for you (the plate with
 Undo, which moves the time; the pin drops; the cards that changed play their change) and reaches everyone behind you at that moment.
 Marking a later stage also reveals an unmarked earlier one there. Late? It's yours at now, with −10 s and "back to the stage's start"
-(332's picker). Open: does a mark time it for others by itself (recommended, as live scores do) or only nudge them; and are marks shared
-between couches (a time, no opinion) so most people never need to mark.
+(332's picker).
+
+**Decided (the user, 2026-12-04):** a mark times the result for everyone behind by itself, and marks are **shared across couches** (a
+time, no opinion), so most people behind never mark at all. **Covered until you say:** a result that reaches you from someone else's
+mark arrives at its moment covered: a hollow pin on the timeline, the fake blur in Tonight, "a result · covered" in the chat, and your
+games unchanged (no points, no change) until you reveal it in **two taps** (tap: "Seen who won Immunity?" in place, Show me / Not yet;
+Not yet covers it again and asks nothing more). It protects the edge case they named: the TV paused, the app forgotten and running on.
+Revealed, the line, the pin and the chat say it and the games play their change; Hide covers it again.
+
+**Ways to mark, mocked for the user to choose** (where × how): Score it's sheet with a hold; the pill itself ("Immunity?", hold, filling
+yellow from the left); a chip riding the playhead on the timeline ("Immunity?" → "Seen who won?" Show me / Not yet); a nudge in the
+chat timed from where the stage ended in the show's other episodes ("Immunity's usually over by about now"); a slide-to-see track in
+the sheet.
 
 ## Score it's place: **A, in the bar** (the user's pick, 2026-12-04)
 
