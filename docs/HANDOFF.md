@@ -27,7 +27,9 @@ Newest first. The plan or archive section named holds the detail.
   for the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, a failed
   Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907, on `show-calls`, not pushed), and 348's design round, built on `show-calls`, not pushed,
   waiting on the user's look at its story (https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE; docs/design-round/make-a-game-r20-*.md;
-  WALKTHROUGH.md round 20). Next: the user's answers on the story's four choices, then the push.
+  WALKTHROUGH.md round 20), then Make a game's player lists in the picker (695edcef) and BACKLOG 350, every sports player list in
+  the player row (built, not pushed; story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
+  `scripts/dev-test/story-player-picker.js`). Next: the user's answers on both stories' choices, then the push; 351 and 352 after.
 - **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
   migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
   over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a

@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, Hand, Lock, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
 import { airTime, calm, timeOf, ticks } from "../clock";
-import { backstage, draftAct, useRoster, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
+import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
 import { gameColour } from "../games";
 import { POSITION_ORDER, slotWord } from "./game-week";
 import { useNav } from "../nav";
@@ -20,6 +20,9 @@ import { first } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { Face } from "./parts";
 import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
+import { PlayerRow } from "../stats/pick-list";
+import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
+import { sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
@@ -360,27 +363,47 @@ function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: bool
 
 const PAGE = 40;
 
-/** Who's free, on a sport (step 5's list at a pool's size): search, positions, then rows 40 at a time, best first by the pool's
- *  own order; each with its headshot, name, position and team, the season's line where the box scores have one, and a star. */
-function DraftList({ seasonId, list, render }: { seasonId: string; list: DraftFace[]; render: (c: DraftFace, line: string | null) => ReactNode }) {
+/** Who's free, on a sport (step 5's list at a pool's size): search, positions, then rows 40 at a time in the pool's own order, each
+ *  the player row every list of players uses (BACKLOG 350: the face plate, the team's mark, points a game in this game's scoring with
+ *  a bar against the best still free, "N in G"), ending in the queue's star. A row's name opens the player. */
+function DraftList({
+  league,
+  scoring,
+  list,
+  selected,
+  starred,
+  onTap,
+  onStar,
+}: {
+  league: string | null;
+  scoring: Record<string, number> | null;
+  list: DraftFace[];
+  selected: (c: DraftFace) => boolean;
+  starred?: (c: DraftFace) => boolean;
+  onTap: (c: DraftFace) => void;
+  onStar?: (c: DraftFace) => void;
+}) {
   const nm = useContext(CastNames);
-  const roster = useRoster(seasonId);
   const [q, setQ] = useState("");
   const [pos, setPos] = useState("all");
   const [shown, setShown] = useState(PAGE);
-  const lines = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const g of roster.data?.groups ?? []) for (const p of g.people) if (p.stats?.soFar?.length) m.set(p.name.toLowerCase(), p.stats.soFar.slice(0, 3).map((i) => `${i.value} ${i.label}`).join(" · "));
-    return m;
-  }, [roster.data]);
   // Positions in the sport's own order (QB, RB, WR, TE, K, DEF), the pool best first by its own list.
   const posOf = (c: DraftFace) => slotWord((nm.role(c.name) ?? "").toUpperCase());
+  const cast = useMemo<PickCandidate[]>(() => list.map((c) => ({ id: c.id, name: c.name, team: c.tribe?.name ?? null, position: posOf(c) || null, photo: c.photo })), [list]); // eslint-disable-line react-hooks/exhaustive-deps
+  const points = scoring ?? headlinePoints(league);
+  const { lead, rows } = usePlayerNumbers(league ?? "", cast, points);
+  const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  // Each free player's number, and the best of those free (the bars are against it).
+  const values = useMemo(() => (lead ? new Map(sortRows(rows, null, lead).map((x) => [x.row.id, x.value])) : new Map<string, number | null>()), [rows, lead]);
+  const best = lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
   const at = (r: string) => (POSITION_ORDER.indexOf(r) < 0 ? 99 : POSITION_ORDER.indexOf(r));
   const positions = [...new Set(list.map(posOf).filter(Boolean))].sort((a, b) => at(a) - at(b));
   const term = q.trim().toLowerCase();
+  // Best first by the number, the pool's own listing breaking ties (a sport's pool lists by team and name, so by its order alone the
+  // guards sat among the stars: round 21's first render); with no numbers, the pool's order.
   const found = list
     .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || c.name.toLowerCase().includes(term) || (c.tribe?.name ?? "").toLowerCase().includes(term)))
-    .sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9));
+    .sort((a, b) => (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
   return (
     <div data-draft-list className="px-4 pb-5 pt-3">
       <label className="relative block">
@@ -418,7 +441,11 @@ function DraftList({ seasonId, list, render }: { seasonId: string; list: DraftFa
           ))}
         </div>
       )}
-      <p className="mb-1 mt-3 text-[12.5px] text-muted-foreground">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</p>
+      {/* What the number is and why the order's what it is, said once (the round's R4). */}
+      <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground">
+        <span className="min-w-0">{lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
+        <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
+      </p>
       {found.length === 0 && (
         <div className="py-6 text-center text-[14px] text-muted-foreground">
           <p>{pos === "all" ? "Nobody free" : `No ${pos} free`} matches “{q.trim()}”.</p>
@@ -429,33 +456,41 @@ function DraftList({ seasonId, list, render }: { seasonId: string; list: DraftFa
           )}
         </div>
       )}
-      <div>{found.slice(0, shown).map((c) => render(c, lines.get(c.name.toLowerCase()) ?? null))}</div>
+      <ul className="-mx-4">
+        {found.slice(0, shown).map((c) => {
+          const row = byId.get(c.id) ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
+          const v = values.get(c.id) ?? null;
+          const on = selected(c);
+          const star = starred?.(c) ?? false;
+          return (
+            <PlayerRow
+              key={c.id}
+              row={row as TableRow}
+              col={lead}
+              value={v}
+              bar={best > 0 && v ? v / best : 0}
+              lead={!!v && v === best}
+              onOpen={() => onTap(c)}
+              data={{ "data-tile": c.id, "data-draft-row": c.id, "aria-current": on ? "true" : undefined }}
+              className={on ? "bg-secondary shadow-[inset_0_0_0_2px_var(--chyron-line)]" : ""}
+              end={
+                onStar ? (
+                  <button type="button" data-star={c.id} aria-pressed={star} aria-label={star ? `Take ${c.name} out of your queue` : `Queue ${c.name}`} onClick={() => onStar(c)} className="grid size-11 flex-none place-items-center">
+                    <span className={`grid size-[28px] place-items-center rounded-full ${star ? "bg-chyron-line text-chyron-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+                      <Star className="size-[14px]" fill={star ? "currentColor" : "none"} aria-hidden />
+                    </span>
+                  </button>
+                ) : (
+                  <span className="w-3 flex-none" />
+                )
+              }
+            />
+          );
+        })}
+      </ul>
       {found.length > shown && (
         <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-[14px] font-bold outline-1 -outline-offset-1 outline-edge">
           Show {Math.min(PAGE, found.length - shown)} more
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** An athlete's row in the sport list: headshot, name, position and team, their line, and a star. */
-function ListRow({ face, line, selected, starred, onTap, onStar }: { face: DraftFace; line: string | null; selected?: boolean; starred?: boolean; onTap: () => void; onStar?: () => void }) {
-  const nm = useContext(CastNames);
-  return (
-    <div className={`flex min-h-14 items-center gap-3 border-b border-border ${selected ? "-mx-2 rounded-[3px] bg-secondary px-2 shadow-[inset_0_0_0_2px_var(--chyron-line)]" : ""}`}>
-      <button type="button" data-tile={face.id} aria-pressed={selected} onClick={onTap} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left">
-        <Face src={face.photo} name={face.name} className="size-9 flex-none rounded-[3px] bg-card" />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-[15px] font-semibold">{face.name}</b>
-          <small className="block truncate text-[13px] text-muted-foreground">{[nm.role(face.name), face.tribe?.name, line].filter(Boolean).join(" · ")}</small>
-        </span>
-      </button>
-      {onStar && (
-        <button type="button" data-star={face.id} aria-pressed={starred} aria-label={starred ? `Take ${face.name} out of your queue` : `Queue ${face.name}`} onClick={onStar} className="grid size-11 flex-none place-items-center">
-          <span className={`grid size-[28px] place-items-center rounded-full ${starred ? "bg-chyron-line text-chyron-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
-            <Star className="size-[14px]" fill={starred ? "currentColor" : "none"} aria-hidden />
-          </span>
         </button>
       )}
     </div>
@@ -800,9 +835,13 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {view === "board" &&
         (sport ? (
           <DraftList
-            seasonId={seasonId}
+            league={show.header?.sportsLeague ?? null}
+            scoring={game.scoring}
             list={available}
-            render={(c, line) => <ListRow key={c.id} face={c} line={line} selected={selected?.id === c.id} starred={queue.includes(c.id)} onTap={() => tap(c)} onStar={game.you ? () => void toggle(c.id, c.name) : undefined} />}
+            selected={(c) => selected?.id === c.id}
+            starred={(c) => queue.includes(c.id)}
+            onTap={tap}
+            onStar={game.you ? (c) => void toggle(c.id, c.name) : undefined}
           />
         ) : (
           <>
@@ -914,7 +953,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           ) : (
             <span className="flex-1">
               <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
-              <b className="text-base">Tap a castaway</b>
+              <b className="text-base">Tap a {sport ? "player" : show.words.person.toLowerCase()}</b>
             </span>
           )}
         </div>
@@ -1171,7 +1210,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
 
       <p className="px-4 pt-3 text-[13px] text-muted-foreground">Shared ownership: the same castaway can be on several teams.</p>
       {sport ? (
-        <DraftList seasonId={seasonId} list={game.cast} render={(c, line) => <ListRow key={c.id} face={c} line={line} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
+        <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (
         <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
       )}

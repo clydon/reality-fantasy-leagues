@@ -1,7 +1,7 @@
 "use client";
 
 import { epName } from "@/lib/game/show-words";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, ChevronRight, Sparkles, Users } from "lucide-react";
 import { roster as rosterApi, useRoster, type Roster as RosterData, type StatItem } from "../data";
@@ -12,6 +12,9 @@ import { PasteSheet } from "./recaps";
 import { useGameDrill } from "./game-sheets";
 import { openSports } from "../sports/sheets";
 import { isTeamBadge, TeamPicture } from "../ui/team-pictures";
+import { PlayerRow } from "../stats/pick-list";
+import { useBrowseNumbers, type PickCandidate } from "../stats/sport-pick";
+import type { TableRow } from "@/lib/stats/table";
 
 // A sport's Players tab (rosters.ts, db/migrations/0144): who's playing, by team, each with what they play. TV listings only list a
 // sport's broadcasters, so a sport nobody's made a game of gets its players from the sports data (0149, sports/cast.ts: its linked
@@ -42,6 +45,10 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
     }
     was.current = asking;
   }, [asking, r?.message]);
+  // The player row every list of players uses (BACKLOG 350), once the league has numbers: each row its own position's number.
+  const cast = useMemo<PickCandidate[]>(() => (r?.groups ?? []).flatMap((g) => g.people.map((p) => ({ id: p.name, name: p.name, team: g.name, position: p.role ?? null, photo: p.photoUrl ?? null }))), [r]);
+  const nums = useBrowseNumbers(show.header?.sportsLeague ?? null, cast, null);
+  const numbered = !!nums.table?.rows.length;
   const people = show.words.people.toLowerCase();
   if (read.error) return <EmptyState icon={Users} title={`Couldn't load the ${people}`} line={(read.error as Error).message} />;
   if (!r) return <div className="mx-4 mt-5 h-72 animate-pulse rounded-[4px] bg-card" aria-busy />;
@@ -151,7 +158,25 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
             )}
             <span className="text-[13px] text-muted-foreground">{g.people.length}</span>
           </div>
-          {g.people.map((p) => (
+          {numbered ? (
+            <ul className="-mx-4 border-t border-border">
+              {g.people.map((p) => {
+                const row = nums.rowOf.get(p.name) ?? ({ id: p.name, name: p.name, short: p.name, photo: p.photoUrl ?? null, tag: null, sub: p.role ?? null, team: null, games: 0, stats: {} } as TableRow);
+                return (
+                  <PlayerRow
+                    key={p.name}
+                    row={{ ...row, photo: row.photo ?? p.photoUrl ?? null }}
+                    col={nums.colOf(row)}
+                    value={nums.valueOf(row)}
+                    unit
+                    onOpen={() => drill.open({ kind: "cast", name: p.name })}
+                    data={{ "data-roster-person": p.name }}
+                    end={<ChevronRight className="mr-1 size-4 flex-none text-muted-foreground" aria-hidden />}
+                  />
+                );
+              })}
+            </ul>
+          ) : g.people.map((p) => (
             <button key={p.name} type="button" data-roster-person={p.name} onClick={() => drill.open({ kind: "cast", name: p.name })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
               {p.photoUrl && isTeamBadge(p.photoUrl) ? (
                 // Our badge for a team (its defense): your couch's picture for it when there is one.

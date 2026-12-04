@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
 import { chipsFor } from "@/lib/sports/leaders";
 import { leadOfMove } from "@/lib/stats/lead";
-import type { TableRow } from "@/lib/stats/table";
+import { sortRows, type StatsTable, type TableCol, type TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
@@ -60,24 +60,13 @@ export function SportPick({
   /** What to show when the league's leaders give no numbers (the provider down): a question's own table (answer-controls.tsx). */
   fallback?: React.ReactNode;
 }) {
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
   const [reveal, setReveal] = useState(false);
-  const hide = reveal ? null : held.from;
-  const q = useLeaguePlayers(league, hide, held.known);
-  const table = q.data ?? null;
+  const { held, hide, q, table, lead, rows } = usePlayerNumbers(league, cast, points, reveal);
   // Stats' games: the season's table itself until a span is chosen (the same read), then that span's.
   const [span, setSpan] = useState<string | null>(null);
   const [spanOpen, setSpanOpen] = useState(false);
   const sq = useLeaguePlayers(league, hide, held.known, span);
   const shown = span ? (sq.data ?? table) : table;
-  const sport = sportOf(league);
-  const lead = useMemo(() => {
-    if (!sport?.leaders) return null;
-    const l = leadOfMove({ get: { by: "draft", each: 1, order: "blind", own: "shared" }, score: { by: "stats", points }, count: { all: true } }, { moments: null, part: { singular: "game", plural: "games" }, sport: { stats: sport.stats, chips: sport.leaders.chips } });
-    return l.kind === "table" ? l.col : null;
-  }, [sport, points]);
-  const rows = useMemo(() => rowsOf(table?.rows ?? [], cast), [table, cast]);
   const spanRows = useMemo(() => (shown === table ? rows : rowsOf(shown?.rows ?? [], cast)), [shown, table, rows, cast]);
   const athleteOf = (r: TableRow) => (r as TableRow & { athlete?: string }).athlete ?? null;
   const [view, setView] = useState<"pick" | "stats">("pick");
@@ -235,6 +224,88 @@ export function SportPick({
       />
     </div>
   );
+}
+
+/**
+ * The number a list of a sport's players leads with when nothing in a game says (the Players tab, BACKLOG 350): for a position, the
+ * chip its players own (the chip whose top 30 hold the most of them: a quarterback's passing, a back's rushing), read from the league's
+ * own numbers rather than a list per sport; for everyone, the sport's headline (its first chip's first column). `posOf`: a row's
+ * position as the list says it.
+ */
+export function browseLead(table: StatsTable | null, pos: string | null, posOf: (r: TableRow) => string | null): TableCol | null {
+  const chips = (table?.chips ?? []).filter((c) => c.cols.length);
+  if (!chips.length) return null;
+  if (!pos || !table?.rows.length) return chips[0].cols[0];
+  let best = chips[0].cols[0];
+  let most = -1;
+  for (const c of chips) {
+    const top = sortRows(table.rows, c, c.cols[0]).slice(0, 30);
+    const n = top.filter((x) => posOf(x.row) === pos).length;
+    if (n > most) {
+      most = n;
+      best = c.cols[0];
+    }
+  }
+  return most > 0 ? best : chips[0].cols[0];
+}
+
+/** A row's position as the lists say it ("PK" is K, a team's defense DEF). */
+const posWord = (r: TableRow) => (r.sub ? r.sub.toUpperCase().replace(/^PK$/, "K").replace(/^(DST|D\/ST)$/, "DEF") : null);
+
+/**
+ * A browsed list of a sport's players (the Players tab, Players by team: BACKLOG 350): each row's number from the league's leaders.
+ * With a position chosen (`pos`), one column for all of them (browseLead's), bars against the best; with everyone, each row leads with
+ * its own position's number (a quarterback's passing yards beside a back's rushing yards), said with its unit and no bar, since the
+ * rows don't share a scale.
+ */
+export function useBrowseNumbers(league: string | null, cast: PickCandidate[], pos: string | null) {
+  const nums = usePlayerNumbers(league ?? "", cast, headlinePoints(league));
+  const single = pos ? browseLead(nums.table, pos, posWord) : null;
+  // Each position's own number, worked out once per table.
+  const byPos = useMemo(() => {
+    const m = new Map<string, TableCol | null>();
+    for (const r of nums.rows) {
+      const k = posWord(r) ?? "";
+      if (!m.has(k)) m.set(k, browseLead(nums.table, k || null, posWord));
+    }
+    return m;
+  }, [nums.rows, nums.table]);
+  const colOf = (r: TableRow): TableCol | null => single ?? byPos.get(posWord(r) ?? "") ?? null;
+  const rowOf = useMemo(() => new Map(nums.rows.map((r) => [r.id, r])), [nums.rows]);
+  const valueOf = (r: TableRow) => {
+    const c = colOf(r);
+    return c ? (sortRows([r], null, c)[0]?.value ?? null) : null;
+  };
+  return { table: nums.table, single, colOf, valueOf, rowOf };
+}
+
+/** The sport's headline number as what a list counts, when the game counts nothing of its own (a question nothing settles by a
+ *  stat, the Players tab): its leaders' first chip's first column (football: touchdowns a game). */
+export function headlinePoints(league: string | null): Record<string, number> {
+  return (league ? sportOf(league)?.leaders?.chips[0]?.cols[0]?.of : null) ?? {};
+}
+
+/**
+ * The numbers behind every list of a sport's players (BACKLOG 350: the picker's read, for lists that aren't a pick: the draft room,
+ * the Players tab): the league's leaders (held before the first game you're hiding, unless `reveal`), the column that leads for what
+ * the game counts (`points`, by the sport's keys: lead.ts), and each candidate's row (their line by name, else an empty one with
+ * their own photo and position). `table` null while it comes; `lead` null for a sport with no leaders.
+ */
+export function usePlayerNumbers(league: string, cast: PickCandidate[], points: Record<string, number>, reveal = false) {
+  const { games } = useLeagueWeek(league);
+  const held = useHeldFrom(games);
+  const hide = reveal ? null : held.from;
+  const q = useLeaguePlayers(league, hide, held.known);
+  const table = q.data ?? null;
+  const sport = sportOf(league);
+  const key = JSON.stringify(points);
+  const lead = useMemo(() => {
+    if (!sport?.leaders) return null;
+    const l = leadOfMove({ get: { by: "draft", each: 1, order: "blind", own: "shared" }, score: { by: "stats", points: JSON.parse(key) }, count: { all: true } }, { moments: null, part: { singular: "game", plural: "games" }, sport: { stats: sport.stats, chips: sport.leaders.chips } });
+    return l.kind === "table" ? l.col : null;
+  }, [sport, key]);
+  const rows = useMemo(() => rowsOf(table?.rows ?? [], cast), [table, cast]);
+  return { held, hide, q, table, lead, rows };
 }
 
 /** Each candidate's row from a table's: the league's line for them (by name, their team's if two share it), else an empty one. */

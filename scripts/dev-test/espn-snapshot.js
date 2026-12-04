@@ -240,7 +240,71 @@ async function check() {
   process.exitCode = fail.length ? 1 : 0;
 }
 
-module.exports = { latest, forFake, DIR };
+/**
+ * A football recording's players' seasons as ESPN's by-athlete page (fake-espn's `leaders`), added up from its box scores: real
+ * names, positions and headshots from the rosters, every field the app reads (football.ts leaders.espn.fields: passing, rushing,
+ * receiving, fumbles, defence, interceptions, kicking). `j`: the recording, or fake-espn's input made from it (forFake).
+ * `teamIds`: only these teams' players (all, by default); `games`: the games counted (the recording's, by default: a fixture
+ * serving the season as of a moment passes the games final by then).
+ */
+function leadersFrom(j, { teamIds = null, games = j.events } = {}) {
+  const ours = teamIds ? new Set(teamIds.map(String)) : null;
+  const cats = [
+    { name: "general", names: ["gamesPlayed", "fumblesForced", "fumblesRecovered"] },
+    { name: "passing", names: ["completions", "passingAttempts", "passingYards", "passingTouchdowns", "interceptions", "sacks"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns", "rushingFumbles", "rushingFumblesLost"] },
+    { name: "receiving", names: ["receptions", "receivingTargets", "receivingYards", "receivingTouchdowns"] },
+    { name: "defensive", names: ["totalTackles", "soloTackles", "sacks", "tacklesForLoss", "passesDefended"] },
+    { name: "defensiveinterceptions", names: ["interceptions", "interceptionYards", "interceptionTouchdowns"] },
+    { name: "kicking", names: ["fieldGoalsMade", "fieldGoalAttempts", "extraPointsMade", "extraPointAttempts"] },
+  ];
+  // Each box table's columns into a category's values (by the labels ESPN's box scores use).
+  const n = (x) => Number(String(x ?? "0").split(/[/-]/)[0]) || 0;
+  const second = (x) => Number(String(x ?? "0").split(/[/-]/)[1]) || 0;
+  const FROM = {
+    passing: (r, L) => ({ passing: [n(r[L["C/ATT"]]), second(r[L["C/ATT"]]), n(r[L.YDS]), n(r[L.TD]), n(r[L.INT]), n(r[L.SACKS])] }),
+    rushing: (r, L) => ({ rushing: [n(r[L.CAR]), n(r[L.YDS]), n(r[L.TD]), 0, 0] }),
+    receiving: (r, L) => ({ receiving: [n(r[L.REC]), n(r[L.TGTS]), n(r[L.YDS]), n(r[L.TD])] }),
+    fumbles: (r, L) => ({ rushing: [0, 0, 0, n(r[L.FUM]), n(r[L.LOST])], general: [0, 0, n(r[L.REC])] }),
+    defensive: (r, L) => ({ defensive: [n(r[L.TOT]), n(r[L.SOLO]), Number(r[L.SACKS]) || 0, n(r[L.TFL]), n(r[L.PD])] }),
+    interceptions: (r, L) => ({ defensiveinterceptions: [n(r[L.INT]), n(r[L.YDS]), n(r[L.TD])] }),
+    kicking: (r, L) => ({ kicking: [n(r[L.FG]), second(r[L.FG]), n(r[L.XP]), second(r[L.XP])] }),
+  };
+  const people = new Map();
+  for (const t of j.teams ?? []) {
+    if (ours && !ours.has(String(t.id))) continue;
+    for (const p of t.roster ?? []) people.set(String(p.id), { p, team: t, games: new Set(), sums: Object.fromEntries(cats.map((c) => [c.name, c.names.map(() => 0)])) });
+  }
+  for (const ev of games ?? []) {
+    if (ev.state && ev.state !== "post") continue;
+    for (const [tid, box] of Object.entries(ev.box ?? {})) {
+      if (ours && !ours.has(String(tid))) continue;
+      for (const tb of box.tables ?? []) {
+        const f = FROM[tb.name];
+        if (!f) continue;
+        const L = Object.fromEntries(tb.labels.map((l, i) => [l, i]));
+        for (const r of tb.rows ?? []) {
+          const x = people.get(String(r.id));
+          if (!x) continue;
+          x.games.add(ev.id);
+          for (const [cat, vals] of Object.entries(f(r.stats, L))) vals.forEach((v, i) => (x.sums[cat][i] += v));
+        }
+      }
+    }
+  }
+  const athletes = [...people.values()]
+    .filter((x) => x.games.size)
+    .map(({ p, team, games, sums }) => {
+      sums.general[0] = games.size;
+      return {
+        athlete: { id: String(p.id), displayName: p.name, shortName: p.name.replace(/^(\w)\w* /, "$1. "), teamId: String(team.id), teamShortName: team.abbreviation, position: { abbreviation: p.abbr }, headshot: p.headshot ? { href: p.headshot } : undefined },
+        categories: cats.map((c) => ({ name: c.name, values: sums[c.name] })),
+      };
+    });
+  return { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes };
+}
+
+module.exports = { latest, forFake, leadersFrom, DIR };
 
 if (require.main === module) {
   const cmd = args[0];

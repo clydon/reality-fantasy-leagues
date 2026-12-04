@@ -17,6 +17,7 @@ import { catchingUpIn } from "./pace-plate";
 import { epName } from "@/lib/game/show-words";
 import { Face, IconBox } from "./parts";
 import { PersonSheet, ShowPick } from "../stats/show-pick";
+import { headlinePoints, SportPick } from "../stats/sport-pick";
 import { LineupStats } from "../stats/lineup-stats";
 import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
@@ -300,6 +301,7 @@ function MovesBody({
           pickup={pickup(g.leagueId)}
           seasonId={seasonId}
           rows={!sport}
+          league={sport ? (show.header?.sportsLeague ?? null) : null}
           filled={fills[g.leagueId] ?? []}
           couchId={show.couch?.id ?? null}
           pieces={{ captain: captains[g.leagueId] ?? null, onCaptain: (id) => setCaptains((x) => ({ ...x, [g.leagueId]: id })), slots: slotPicks[g.leagueId] ?? {}, onSlot: (slot, id) => setSlotPicks((x) => ({ ...x, [g.leagueId]: { ...(x[g.leagueId] ?? {}), [slot]: id } })) }}
@@ -314,6 +316,7 @@ function MovesBody({
           pieces={{ second: seconds[g.leagueId] ?? null, onSecond: (id) => setSeconds((x) => ({ ...x, [g.leagueId]: id })) }}
           seasonId={seasonId}
           couchId={show.couch?.id ?? null}
+          league={sport ? (show.header?.sportsLeague ?? null) : null}
           onPick={(id) =>
             setPicks((x) => {
               const now = x[g.leagueId] ?? [], each = g.pick?.each ?? 1;
@@ -567,6 +570,7 @@ function LineupPanel({
   rows = false,
   filled = [],
   couchId = null,
+  league = null,
 }: {
   g: GameView;
   starters: string[];
@@ -578,11 +582,16 @@ function LineupPanel({
   /** Who the sheet put in for someone who went home. */
   filled?: string[];
   couchId?: string | null;
+  /** A sport's game: its league, for the sport's own numbers on the Stats side (BACKLOG 350). */
+  league?: string | null;
   /** Round 5 (B2): the captain and the group slots. */
   pieces?: { captain: string | null; onCaptain: (id: string | null) => void; slots: Record<number, string>; onSlot: (slot: number, groupId: string) => void } | null;
 }) {
   const l = g.lineup;
   const [view, setView] = useState<"lineup" | "stats">("lineup");
+  // The Stats side's number: the server's lead; a sport's game without one, its own points a game (then the sport's chips: every list
+  // of players with the sport's numbers, BACKLOG 350, where a sport's lineup had no Stats side at all).
+  const statLead = g.lead ?? (league ? { id: "points/game", short: "Pts/G", label: `Points a game in ${g.name}`, of: { points: 1 }, per: "game" as const, better: "higher" as const, digits: 1 } : null);
   // A name on the Stats side opens the person (their episodes, their number), Start or Bench at the foot; Back returns here.
   const [openedName, setOpenedName] = useState<string | null>(null);
   const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
@@ -674,11 +683,11 @@ function LineupPanel({
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       </>
     );
-  if (g.lead && view === "stats")
+  if (statLead && view === "stats")
     return (
       <>
         <LineupSwitch view={view} onView={setView} />
-        <LineupStats g={g} seasonId={seasonId} lead={g.lead} roster={l.roster} starters={starters} onToggle={toggle} why={why} />
+        <LineupStats g={g} seasonId={seasonId} lead={statLead} roster={l.roster} starters={starters} onToggle={toggle} why={why} league={league} />
       </>
     );
   if (rows)
@@ -693,8 +702,8 @@ function LineupPanel({
     );
   return (
     <>
-      {g.lead && <LineupSwitch view={view} onView={setView} />}
-      <p className={`mb-2.5 text-[13px] text-muted-foreground ${g.lead ? "mt-3" : ""}`}>
+      {statLead && <LineupSwitch view={view} onView={setView} />}
+      <p className={`mb-2.5 text-[13px] text-muted-foreground ${statLead ? "mt-3" : ""}`}>
         Start {l.slots} of your {stillIn}{ls ? `: ${ls.summary}` : ""}. Tap to start or bench.
         {l.carried && sameSet(starters, l.starters) ? " Your last lineup carries over unless you change it." : ""}
       </p>
@@ -1044,7 +1053,7 @@ function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
   );
 }
 
-function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, where = "sheet" }: { g: GameView; chosen: string[]; onPick: (id: string) => void; pieces?: { second: string | null; onSecond: (id: string | null) => void } | null; seasonId: string; couchId: string | null; where?: "sheet" | "page" }) {
+function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null, where = "sheet" }: { g: GameView; chosen: string[]; onPick: (id: string) => void; pieces?: { second: string | null; onSecond: (id: string | null) => void } | null; seasonId: string; couchId: string | null; league?: string | null; where?: "sheet" | "page" }) {
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
@@ -1105,7 +1114,22 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, where = "shee
           </>
         )}
       </p>}
-      {/* docs/PLAN-player-stats.md: the plates in the order of the number that leads, Pick · Stats (ShowPick); as before when nothing does. */}
+      {/* docs/PLAN-player-stats.md: the plates in the order of the number that leads, Pick · Stats (ShowPick); as before when nothing does.
+          A sport's pool: the player picker every list of players uses (BACKLOG 350), the pool's own number leading, else the sport's. */}
+      {league ? (
+        <SportPick
+          league={league}
+          cast={choices.map((c) => {
+            const no = blocked.get(c.id);
+            return { id: c.id, name: c.name, team: c.tribe?.name ?? null, photo: c.photo, out: no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : null };
+          })}
+          points={g.lead?.of ?? headlinePoints(league)}
+          likely={[]}
+          picked={two && pieces!.second ? [...chosen, pieces!.second] : chosen}
+          onToggle={tap}
+          poolName={`${g.name} · Ep ${p.episode}`}
+        />
+      ) : (
       <ShowPick
         seasonId={seasonId}
         couchId={couchId}
@@ -1152,6 +1176,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, where = "shee
       </div>
         }
       />
+      )}
     </>
   );
 }

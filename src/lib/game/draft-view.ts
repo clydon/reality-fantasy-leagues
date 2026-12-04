@@ -79,6 +79,9 @@ export interface DraftGame extends GameRefIn {
   needs: string | null;
   /** You run this game (Commissioner or Game admin): you can pick for anyone. */
   runs: boolean;
+  /** A game scored by a sport's stats: what each stat is worth (its spec's score.points, by the sport's keys), so the room's list
+   *  leads with points a game in this game's scoring (BACKLOG 350); null for any other game. */
+  scoring: Record<string, number> | null;
   /** The draft's settings (the order, the start, the timer) are a Commissioner's. */
   commissioner: boolean;
   phase: DraftPhase;
@@ -245,6 +248,7 @@ export function draftView(
     scheduledAt: full.settings.draftScheduledAt ?? null,
     ...((soon) => ({ startDue: !!soon?.startDue && role === "commissioner", waits: soon?.waits ?? null, runBy: soon?.runBy ?? null, late: soon?.late ?? null, startNeeds: soon?.needs ?? null }))(phase === "waiting" ? draftSoonOf(full, game.runnerIds) : null),
     castReady: view.castaways.some((c) => c.status === "active"),
+    scoring: ((sc) => (sc?.by === "stats" && sc.points && Object.keys(sc.points).length ? sc.points : null))(StateLogic.gameOf(full).score as { by?: string; points?: Record<string, number> } | undefined),
     size,
     cast,
     // A game at your own pace drafts together at its start, on the cast as it stood then (sync point 1): what's past it never

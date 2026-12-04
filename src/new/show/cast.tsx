@@ -9,6 +9,9 @@ import type { ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
+import { PlayerRow } from "../stats/pick-list";
+import { useBrowseNumbers, type PickCandidate } from "../stats/sport-pick";
+import type { TableRow } from "@/lib/stats/table";
 import { EmptyState } from "../ui/parts";
 import { SheetCaption, plate, type Athlete } from "./cast-sheet";
 import { useGameDrill } from "./game-sheets";
@@ -627,6 +630,11 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       ),
     [read.data]
   );
+  // The player row every list of players uses (BACKLOG 350): each one's number from the league's leaders, the position chosen's
+  // (one column, bars against the best shown) or, for everyone, each row's own position's number with its unit.
+  const league = show.header?.sportsLeague ?? null;
+  const cast = useMemo<PickCandidate[]>(() => people.map((p) => ({ id: p.name, name: p.name, team: p.team, position: p.role ? slotWord(p.role.toUpperCase()) : null, photo: p.photoUrl })), [people]);
+  const nums = useBrowseNumbers(league, cast, pos === "all" ? null : pos);
   const w = show.words;
   if (read.error) return <EmptyState icon={Users} title={`Couldn't load the ${w.people.toLowerCase()}`} line={(read.error as Error).message} />;
   if (!read.data) return <div className="mx-4 mt-5 h-72 animate-pulse rounded-[4px] bg-card" aria-busy />;
@@ -634,6 +642,13 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const positions = [...new Set(people.map((p) => slotWord((p.role ?? "").toUpperCase())).filter(Boolean))].sort((a, b) => (POSITION_ORDER.indexOf(a) < 0 ? 99 : POSITION_ORDER.indexOf(a)) - (POSITION_ORDER.indexOf(b) < 0 ? 99 : POSITION_ORDER.indexOf(b)));
   const term = q.trim().toLowerCase();
   const found = people.filter((p) => (pos === "all" || slotWord((p.role ?? "").toUpperCase()) === pos) && (!term || p.name.toLowerCase().includes(term) || p.team.toLowerCase().includes(term)));
+  // One position chosen: best first within each team (its number, one column); everyone: each team's roster as it comes.
+  if (nums.single) {
+    const teamAt = new Map<string, number>();
+    for (const p of found) if (!teamAt.has(p.team)) teamAt.set(p.team, teamAt.size);
+    const v = (p: Athlete) => nums.valueOf(nums.rowOf.get(p.name) ?? ({ id: p.name, name: p.name, short: p.name, photo: null, tag: null, sub: null, team: null, games: 0, stats: {} } as TableRow)) ?? -1;
+    found.sort((a, b) => teamAt.get(a.team)! - teamAt.get(b.team)! || v(b) - v(a));
+  }
   const page = found.slice(0, shown);
   const teamIds = new Map((read.data?.groups ?? []).map((g) => [g.name, g.team ?? null]));
   const teams: [string, Athlete[]][] = [];
@@ -689,9 +704,12 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
               </div>
             )}
             {games.length > 0 && <LensRow games={games} lens="show" onLens={setLens} through={0} own="Box scores" />}
-            <p className="mb-1 mt-3 text-[12.5px] text-muted-foreground" data-count>
-              {found.length === people.length ? `${people.length} ${w.people.toLowerCase()}` : `${found.length} of ${people.length}`}
-              {read.data.source ? ` · from ${read.data.source}` : ""}
+            <p className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-[12.5px] text-muted-foreground" data-count>
+              <span className="min-w-0">
+                {nums.single ? <b className="font-bold text-foreground">{nums.single.label}</b> : nums.table?.rows.length ? <b className="font-bold text-foreground">Each by their position&rsquo;s number</b> : null}
+                {nums.table?.through ? ` · ${nums.table.through}` : read.data.source ? `From ${read.data.source}` : ""}
+              </span>
+              <span className="flex-none">{found.length === people.length ? `${people.length} ${w.people.toLowerCase()}` : `${found.length} of ${people.length}`}</span>
             </p>
             {found.length === 0 && <p className="py-6 text-center text-[14px] text-muted-foreground">Nobody matches “{q.trim()}”.</p>}
             {teams.map(([team, list], i) => (
@@ -705,16 +723,28 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                 ) : (
                   <p className="type-caption mt-3 border-b border-border pb-1.5 text-[15px] tracking-[0.02em] text-muted-foreground">{team}</p>
                 )}
-                {list.map((p) => (
-                  <button key={p.name} type="button" data-athlete={p.name} onClick={() => drill.open({ kind: "cast", name: p.name, lens: null })} className="nd-press flex min-h-14 w-full items-center gap-3 border-b border-border py-1.5 text-left">
-                    <Face src={p.photoUrl} name={p.name} className="size-9 flex-none rounded-[3px] bg-card" />
-                    <span className="min-w-0 flex-1">
-                      <b className="block truncate text-[15px] font-semibold">{p.name}</b>
-                      <small className="block truncate text-[13px] text-muted-foreground">{[p.role ? slotWord(p.role.toUpperCase()) : null, p.line].filter(Boolean).join(" · ") || p.team}</small>
-                    </span>
-                    <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-                  </button>
-                ))}
+                <ul className="-mx-4">
+                  {list.map((p) => {
+                    const blank = { id: p.name, name: p.name, short: p.name, photo: p.photoUrl, tag: null, sub: p.role ? slotWord(p.role.toUpperCase()) : null, team: null, games: 0, stats: {} } as TableRow;
+                    const r = nums.rowOf.get(p.name) ?? blank;
+                    const v = nums.valueOf(r);
+                    const best = nums.single ? Math.max(0, ...list.map((x) => nums.valueOf(nums.rowOf.get(x.name) ?? blank) ?? 0)) : 0;
+                    return (
+                      <PlayerRow
+                        key={p.name}
+                        row={{ ...r, photo: r.photo ?? p.photoUrl } as TableRow}
+                        col={nums.colOf(r)}
+                        value={v}
+                        unit={!nums.single}
+                        bar={best > 0 && v ? v / best : 0}
+                        lead={!!v && v === best}
+                        onOpen={() => drill.open({ kind: "cast", name: p.name, lens: null })}
+                        data={{ "data-athlete": p.name }}
+                        end={<ChevronRight className="mr-1 size-4 flex-none text-muted-foreground" aria-hidden />}
+                      />
+                    );
+                  })}
+                </ul>
               </div>
             ))}
             {found.length > shown && (

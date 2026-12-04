@@ -32,6 +32,19 @@ import { groupRecords, type GroupRecord } from "@/lib/stats/groups";
 
 /** Each game's lead context, read once a request (its rulebook), by its state. */
 const leadCtx = new WeakMap<object, Promise<LeadContext | null>>();
+/** A season's sport league ("football/nfl"), or null for a show's: asked once a season a minute (BACKLOG 350: a sport's question
+ *  naming players reads the league's numbers in the player picker). */
+const sportLeagues = new Map<string, { at: number; league: Promise<string | null> }>();
+function sportLeagueOf(seasonId: string): Promise<string | null> {
+  const hit = sportLeagues.get(seasonId);
+  if (hit && Date.now() - hit.at < 60_000) return hit.league;
+  const league = pool
+    .query("SELECT league FROM season_events WHERE season_id = $1 AND league IS NOT NULL LIMIT 1", [seasonId])
+    .then((x) => (x.rows[0]?.league as string | undefined) ?? null)
+    .catch(() => null);
+  sportLeagues.set(seasonId, { at: Date.now(), league });
+  return league;
+}
 import { sportsGameNames } from "./sports/game-names";
 import { sportsProviders } from "./sports/index";
 import type { GameLabel } from "@/lib/game/show-words";
@@ -158,6 +171,9 @@ export interface QuestionView {
   /** A person a sport's stat settles ("Who throws for the most yards?"): each face's numbers for the pick table (pick-stats.ts), while
    *  it's open; null otherwise. */
   stats: PickStats | null;
+  /** A sport's question naming players that no stat settles: the season's league, so the pick reads its numbers (the player picker,
+   *  BACKLOG 350); absent otherwise. */
+  league?: string | null;
   /** docs/PLAN-player-stats.md: the number that leads a question naming the show's people (lead.ts leadOfQuestion: the moment it
    *  asks about, who's in danger for who goes home), and the season whose stats table it reads; absent where nothing informs it. */
   lead?: TableCol | null;
@@ -717,6 +733,10 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       if (l?.kind === "table" && q.answer === "group") view1.groupRecord = groupRecords(view, Object.keys(l.col.of), ep ? ep - 1 : Number.POSITIVE_INFINITY);
     }
     if (!closed && !behind && view1.faces?.length) view1.stats = await pickStats(r.seasonId, h.state, q, view1.faces.map((f) => f.id), ep || episode || 1, h.mark, sports === null ? null : sportsProviders({ base: sports }));
+    if (!closed && !behind && view1.faces?.length && q.answer === "person" && !view1.stats) {
+      const league = await sportLeagueOf(r.seasonId);
+      if (league) view1.league = league;
+    }
     if (!closed && q.shown === "picked" && !behind) {
       // C1 (a rivalry's public sides): who's picked which side, as they pick, nothing settled yet. Only a side (our check).
       view1.people = theirs

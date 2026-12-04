@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
-import { SportPick, type PickCandidate } from "../stats/sport-pick";
+import { headlinePoints, SportPick, type PickCandidate } from "../stats/sport-pick";
 import { Check, Minus, Plus } from "lucide-react";
 import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
@@ -258,8 +258,20 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
   return (
     <>
       {q.from === "team" && <p className="mb-2 text-[13px] text-muted-foreground">From your team</p>}
-      {/* docs/PLAN-player-stats.md: a question naming the show's people gets its number and Pick · Stats (the server's lead). */}
-      {q.lead && q.groupRecord && q.answer === "group" ? (
+      {/* docs/PLAN-player-stats.md: a question naming the show's people gets its number and Pick · Stats (the server's lead). A sport's,
+          no stat settling it: the player picker every list of players uses (BACKLOG 350), the sport's headline number. */}
+      {q.league && q.answer === "person" ? (
+        <SportPick
+          league={q.league}
+          cast={(q.faces ?? []).map((f) => ({ id: f.id, name: f.name, team: null, photo: f.photo }))}
+          points={q.lead?.of ?? headlinePoints(q.league)}
+          likely={[]}
+          picked={chosen}
+          onToggle={tap}
+          poolName={q.ask}
+          fallback={plates}
+        />
+      ) : q.lead && q.groupRecord && q.answer === "group" ? (
         <GroupPick q={q} chosen={chosen} onTap={tap} />
       ) : q.lead && q.seasonId && q.answer === "person" ? (
         <ShowPick

@@ -80,6 +80,67 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
   );
 }
 
+/**
+ * The player row (BACKLOG 350: one way to show sports players everywhere): the face plate, the name over the team's mark, position and
+ * team, the number that leads with "N in G" under it, and a bar on a common baseline under the name against the list's best. The name
+ * opens the player; the row's end is the use's: a ring to pick (PickNumberList), a star to queue (the draft room), a chevron to look
+ * (the Players tab). `value`: the lead column's value (null: none yet); `bar`: 0 to 1 of the best; `lead`: the bar drawn full weight.
+ */
+export function PlayerRow({
+  row: r,
+  col,
+  value,
+  bar = 0,
+  lead = false,
+  why = null,
+  sport = true,
+  onOpen,
+  end,
+  data,
+  unit = false,
+  className = "",
+}: {
+  row: TableRow;
+  col: TableCol | null;
+  value: number | null;
+  bar?: number;
+  lead?: boolean;
+  why?: string | null;
+  sport?: boolean;
+  onOpen: () => void;
+  end?: React.ReactNode;
+  data?: Record<string, string | undefined>;
+  /** Rows that don't share one column (each its own position's number): the number says its unit ("YDS/G") under it. */
+  unit?: boolean;
+  className?: string;
+}) {
+  let total = 0;
+  if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
+  const how = col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games}` : null;
+  return (
+    <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
+      <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
+        <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
+        <span className="min-w-0 py-2">
+          <b className="block truncate text-[16px] font-bold">{r.name}</b>
+          <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-[12.5px] text-muted-foreground">
+            <RowTag row={r} sport={sport} />
+            <span className="truncate">{[r.sub, r.tag?.name, why].filter(Boolean).join(" · ")}</span>
+          </small>
+        </span>
+        {col && (
+          <span className="text-right">
+            <b className={`type-num block text-[26px] ${value ? "" : "text-muted-foreground"}`}>{shown(col, value)}</b>
+            {(unit ? col.short : how) && <small className="mt-0.5 block text-[11px] text-muted-foreground">{unit ? col.short : how}</small>}
+          </span>
+        )}
+      </button>
+      {end}
+      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[62px] block rounded-[2px] ${lead ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 62px - 56px - 44px) * ${Math.min(1, bar).toFixed(3)})` }} />}
+    </li>
+  );
+}
+
 export function PickNumberList({
   rows,
   col,
@@ -115,40 +176,33 @@ export function PickNumberList({
     const r = x.row;
     const no = why(r);
     const on = picked(r);
-    let total = 0;
-    for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
-    const how = col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games}` : null;
-    const bar = ranked ? barOf(col, x.value, values) : 0;
     return (
-      <li key={r.id} data-pick-row={r.id} data-picked={on ? "" : undefined} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${no ? "opacity-55" : ""}`}>
-        <button type="button" data-open-row={r.id} onClick={() => onOpen(r)} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}, ${shown(col, x.value)} ${col.label.toLowerCase()}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
-          <Face src={r.photo} name={r.short} className="size-9 rounded-[6px] bg-secondary" />
-          <span className="min-w-0 py-2">
-            <b className="block truncate text-[16px] font-bold">{r.name}</b>
-            <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-[12.5px] text-muted-foreground">
-              <RowTag row={r} sport={sport} />
-              <span className="truncate">{[r.sub, r.tag?.name, no].filter(Boolean).join(" · ")}</span>
-            </small>
-          </span>
-          <span className="text-right">
-            <b className={`type-num block text-[26px] ${x.value ? "" : "text-muted-foreground"}`}>{shown(col, x.value)}</b>
-            {how && <small className="mt-0.5 block text-[11px] text-muted-foreground">{how}</small>}
-          </span>
-        </button>
-        {!no || on ? (
-          <button type="button" aria-pressed={on} aria-label={`Pick ${r.name}`} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} onClick={() => onToggle(r)} className="grid size-11 flex-none place-items-center">
-            <i aria-hidden className={`grid size-7 place-items-center rounded-full transition-[background,box-shadow] duration-[120ms] ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
-              {on && <Check className="size-4 stroke-[3]" />}
-            </i>
-          </button>
-        ) : (
-          <>
-            <span className="w-11 flex-none" />
-            <span className="sr-only">{no}</span>
-          </>
-        )}
-        {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[62px] block rounded-[2px] ${x.rank === 1 || on ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 62px - 56px - 44px) * ${Math.min(1, bar).toFixed(3)})` }} />}
-      </li>
+      <PlayerRow
+        key={r.id}
+        row={r}
+        col={col}
+        value={x.value}
+        bar={ranked ? barOf(col, x.value, values) : 0}
+        lead={x.rank === 1 || on}
+        why={no}
+        sport={sport}
+        onOpen={() => onOpen(r)}
+        data={{ "data-pick-row": r.id, "data-picked": on ? "" : undefined }}
+        end={
+          !no || on ? (
+            <button type="button" aria-pressed={on} aria-label={`Pick ${r.name}`} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} onClick={() => onToggle(r)} className="grid size-11 flex-none place-items-center">
+              <i aria-hidden className={`grid size-7 place-items-center rounded-full transition-[background,box-shadow] duration-[120ms] ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
+                {on && <Check className="size-4 stroke-[3]" />}
+              </i>
+            </button>
+          ) : (
+            <>
+              <span className="w-11 flex-none" />
+              <span className="sr-only">{no}</span>
+            </>
+          )
+        }
+      />
     );
   };
   return (

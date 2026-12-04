@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 351.**
+  item takes the next free number: **the next is 353.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -207,7 +207,9 @@ round 19, for the round to decide: the pick's Change (an underlined word beside 
 live's Undo (a toast; or ask first, as Skip to the end does), a call taken back by a second tap (a toast with Undo; or no take-back on
 the card at all). [M · design · sports]
 
-**350. Every list of sports players in the player picker: faces and the sport's numbers** (the user, 2026-12-04, on round 20's
+**350. Every list of sports players in the player picker: faces and the sport's numbers** (designed and built 2026-12-04 on
+`show-calls`, waiting on the user's look: https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
+three choices in the story to keep or overturn; what's left is 351 and 352) (the user, 2026-12-04, on round 20's
 story: "We need to make sure we use our player picker with face plates and stats. Make sure wherever players are listed we use that").
 Done in Make a game (round 20): the pool's pick, Whose number, a Most call's answers, the slot and setup faces, and the picker's
 fallback list now draws face plates. A survey of the rest (worst first): answer-controls' sport questions not settled by a stat (a
@@ -218,6 +220,13 @@ sports Cast tab (cast.tsx SportCast) and a sport's Players tab by team (roster.t
 this game" table (game-week.tsx GameTable: no faces). Results views (Your team, the lineup sheet's weeks) keep the game's points, the
 number that game scores, with their faces. A design round (DESIGN-PROCESS.md): which number leads where a game scores its own way.
 [L · UI · sports]
+
+**351. The draft room's player sheet shows the season's numbers.** Its AthleteSheetBody says "No games of theirs you've seen yet"
+under a row showing 25.6 points a game (it reads the season's kept games, not the league's). The picker's PlayerSheet (the season, the
+weekly graph) with the draft's Queue and Draft at its foot. Seen in 350's story. [S · UI · sports]
+
+**352. A sport's Your moves says "Episode 14".** The moves sheet's header in the show's word on an NFL season game ("Episode 14 ·
+change anyone until their game starts"). Seen in 350's story. [S · words · sports]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 

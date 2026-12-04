@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSeasonStats } from "../data";
 import { PersonSheet } from "./show-pick";
 import type { CastFace, GameView } from "@/lib/game/game-view";
 import type { StatsTable, TableChip, TableCol, TableRow } from "@/lib/stats/table";
-import { ScopeSwitch, StatsTableView, firstSort, type TableSort } from "./stats-table";
+import { ScopeSwitch, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
+import { headlinePoints, usePlayerNumbers, type PickCandidate } from "./sport-pick";
 
 // A lineup's Stats side (docs/PLAN-player-stats.md Phase 4; the mock's t-lineup): everyone this game counts, by this game's own
 // points an episode (the server's lead for a game scored by its moments: lead.ts gamePoints), then their total; Your team · Everyone,
@@ -19,8 +20,14 @@ function episodesIn(g: GameView, c: CastFace): number {
   return Math.max(0, to - from + 1);
 }
 
-export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why }: { g: GameView; seasonId: string; lead: TableCol; roster: string[]; starters: string[]; onToggle: (id: string) => void; why: (id: string) => string | null }) {
+export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why, league = null }: { g: GameView; seasonId: string; lead: TableCol; roster: string[]; starters: string[]; onToggle: (id: string) => void; why: (id: string) => string | null; league?: string | null }) {
   const [scope, setScope] = useState<"team" | "all">("team");
+  // A sport's game: the sport's own numbers beside this game's (BACKLOG 350: every list of players with the sport's stats), as chips
+  // after this game's; each chip reads its own rows (the season's lines and games), so a season's numbers are never cut to this
+  // game's weeks.
+  const [chipKey, setChipKey] = useState("game");
+  const cast = useMemo<PickCandidate[]>(() => g.cast.map((c) => ({ id: c.id, name: c.name, team: c.tribe?.name ?? null, position: c.role ?? null, photo: c.photo })), [g.cast]);
+  const nums = usePlayerNumbers(league ?? "", cast, headlinePoints(league));
   const [opened, setOpened] = useState<TableRow | null>(null);
   const show = useSeasonStats(seasonId, null, null, !!opened).data ?? null;
   const [sort, setSort] = useState<TableSort | null>(null);
@@ -43,8 +50,13 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
       left: c.left ? (c.out ? `Out Ep ${c.out}` : "Out") : null,
     };
   });
-  const table: StatsTable = { chips: [chip], rows, through: `Through Ep ${g.through}`, word: "castaway", held: null, source: null };
-  const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(lead, false);
+  const gameTable: StatsTable = { chips: [chip], rows, through: `Through Ep ${g.through}`, word: "castaway", held: null, source: null };
+  const sportChips = league && nums.table?.rows.length ? nums.table.chips : [];
+  const active = sportChips.find((c) => c.key === chipKey) ?? chip;
+  const onGame = active === chip;
+  const left = new Map(rows.map((r) => [r.id, (r as TableRow & { left?: string | null }).left ?? null]));
+  const table: StatsTable = onGame ? gameTable : { ...nums.table!, chips: [chip, ...sportChips], rows: nums.rows.map((r) => ({ ...r, left: left.get(r.id) ?? null })) as TableRow[] };
+  const s = sort && active.cols.some((c) => c.id === sort.col) ? sort : firstSort(onGame ? lead : active.cols[0], false);
   return (
     <div data-lineup-stats className="mt-3">
       <div className="flex items-center justify-between gap-2 pb-1">
@@ -59,13 +71,26 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
         />
         <span className="text-right text-[13px] text-muted-foreground">{table.through}</span>
       </div>
+      {sportChips.length > 0 && (
+        <div className="pb-1.5 pt-1" data-lineup-chips>
+          <TableChips
+            chips={[chip, ...sportChips]}
+            value={active.key}
+            label="Category"
+            onPick={(k) => {
+              setChipKey(k);
+              setSort(null);
+            }}
+          />
+        </div>
+      )}
       <StatsTableView
         table={table}
-        chip={chip}
-        rows={scope === "team" ? rows.filter((r) => mine.has(r.id)) : rows}
+        chip={active}
+        rows={scope === "team" ? table.rows.filter((r) => mine.has(r.id)) : table.rows}
         sort={s}
         onSort={setSort}
-        sport={false}
+        sport={!onGame}
         ground="bg-card"
         onOpen={setOpened}
         restLabel={(n) => `Nothing counted yet · ${n}`}
