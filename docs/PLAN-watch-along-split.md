@@ -379,3 +379,8 @@ check that renders every library rulebook's chips and flags shorts that don't re
   one sports held read fails on real ESPN data, BACKLOG 362). The notes' leftover 2: walkthrough.js's call steps are on W2's fold
   lines (a call's `[data-call-line]`, opened before its answers are tapped) and `sheetSays` is defined. No golden, blind or rehearsal
   (nothing touches the engine's scoring). Leftovers of the whole build: BACKLOG 355 to 363.
+  `walkthrough.js --world=show,watch`, last, alone, on f138425e: 233 steps, 190 as expected (184 at W5), 3 not, 6 couldn't, none in
+  the build's paths: the call scenarios (calls-main, calls-mistap, calls-score, calls-delete) all as expected on the fold lines. The
+  misses are the known ones: round 18's look-first walks (night-tonight, night-games-tab, night-chat; BACKLOG 363), calls-before
+  (354), and in the sports live view a slow-network double tap on an answer, ⋯ on a card after a late Undo, and This week's
+  sheet's On the couch. The whole build walked at 390: https://claude.ai/artifact/PRcyjipMBx1dFB6efprPut.
