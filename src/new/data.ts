@@ -58,7 +58,7 @@ import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
-import type { StageRead } from "@/lib/server/score-stage";
+import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
@@ -118,7 +118,7 @@ export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
-export type { StageRead } from "@/lib/server/score-stage";
+export type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 export type { CallsRead, CallView } from "@/lib/server/show-calls";
 import type { CallsRead } from "@/lib/server/show-calls";
 export type { LiveSeen } from "@/lib/server/live-results";
@@ -2229,6 +2229,9 @@ export const scoreApi = {
   /** Score it by stage (docs/PLAN-watch-along-split.md W4): what's known of a stage's outcome (its entry) at your moment. */
   stage: (seasonId: string, couchId: string | null, episode: number, entry: string, at: number) =>
     get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)) })),
+  /** A covered result's tap (W5): which part it's from, who marked it, when that part usually comes; never what it is. */
+  covered: (seasonId: string, couchId: string | null, episode: number, id: string, at: number) =>
+    get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)) })),
   /** Confirm a side of a split, open a covered one, or hide one for yourself. */
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "reveal" | "hide" }) =>
     post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at) } : body),

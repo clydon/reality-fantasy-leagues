@@ -104,3 +104,30 @@ export function landmarks(stages: Stage[], results: Parameters<typeof seenIn>[1]
     .filter((x): x is { name: string; mark: { at: number } } => !!x.mark && x.mark.at <= upTo)
     .map((x) => ({ name: x.name, at: x.mark.at }));
 }
+
+/* ---- Covered until you say (docs/PLAN-watch-along-split.md W5) ---- */
+
+/** When a part usually comes: the middle of its times on earlier episodes, or null with fewer than two to go on. */
+export function usualOf(times: number[]): number | null {
+  const xs = times.filter((t) => Number.isFinite(t) && t >= 0).sort((a, b) => a - b);
+  if (xs.length < 2) return null;
+  const mid = xs.length >> 1;
+  return xs.length % 2 ? xs[mid] : Math.round((xs[mid - 1] + xs[mid]) / 2);
+}
+
+/** How far earlier than usual a result has to be before the second gate says so in red: under half its usual time, and 5 minutes. */
+export const HEADS_UP_MS = 5 * 60_000;
+/** A Heads up: this result is far earlier than its part usually comes on this show (the curiosity gate: "there hasn't been one yet"). */
+export function headsUp(at: number, usual: number | null): boolean {
+  return usual != null && at < usual / 2 && usual - at >= HEADS_UP_MS;
+}
+
+/**
+ * The chat held behind a covered result (the user, 2026-12-04, round 5: whoever timed it): the moment of the earliest result
+ * still covered that has reached you, or null. Everything from it on but your own waits behind one line until you've seen it
+ * (a line at its very moment may be about it).
+ */
+export function heldFrom(results: { at: number; covered: boolean }[], upTo: number): number | null {
+  const covered = results.filter((r) => r.covered && r.at <= upTo).map((r) => r.at);
+  return covered.length ? Math.min(...covered) : null;
+}

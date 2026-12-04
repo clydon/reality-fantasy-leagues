@@ -304,3 +304,20 @@ check that renders every library rulebook's chips and flags shorts that don't re
   fixture runs, which sign its users out, so its misses wait for a run of its own). **Left:** the stage read takes no together session (a together tap reaches it 30 s late; it only means scoring the
   same thing agrees); research's result nobody timed is offered at any moment you open its stage (a second vote-out research knows
   shows as a cover after the first: the design's accepted cost); W5's Tonight line and chat hold use `HoldToSee` next.
+- **W5, built (2026-12-04), story https://claude.ai/artifact/1MfAV6Dq4SzvrDDRuB59Vb.** Tonight's covered line is `CoveredLine`
+  (`src/new/show/covered.tsx`): "Tap to reveal" naming nothing (the scorers' faces are gone from the cover); a tap opens its second
+  level in place, outlined, focused and brought into view: the part first ("Immunity's result"; a moment of any time names none: "A
+  result"), the question in the outcome's words, "Marked at 31:05 by Joanna and 2 more" (research's: "From the results"), a red Heads
+  up when it's under half the part's usual time and at least 5 minutes early, the shared hold, and Not yet. The part comes from a
+  read on the tap (`GET .../results/[id]?at=`, `coveredRead` in `src/lib/server/score-stage.ts`): only a result that has reached you
+  (404 before), never what it is; the usual time is the middle of this couch's first mark in that part on the show's earlier
+  episodes (at least two; yours alone on your own). The poll's covered results still name nothing. The chat (`watch-along.tsx`):
+  the earliest covered result that has reached you is a line at its moment ("31:05 · a result · covered", a tap opens it in
+  Tonight) and everything from that moment on but your own is held behind one line (`ChatHeld`: "3 messages after it are held",
+  or "Anything after it is held"), couch, Reddit and others' calls. No Reveal all. A failed reveal can be held again. The rules
+  (`src/lib/game/score-stages.ts`): `heldFrom`, `usualOf`, `headsUp`. Checks: `tests/score-stages.test.js` (10), `check-community-scoring.js`
+  (72: the tap's read), `story-live-view.js --covered` (20 browser checks: nothing named, the chat held and your own kept, the pin,
+  the games unmoved, the tap, Not yet, a short press, the hold, the chat through, the Heads up); the older story modes reveal by tap
+  and hold. Decided: the mock's foot plate on a reveal (ph15) isn't built (the plan has the line, pin, chat and games say it); a
+  moment of any time that reaches you covered names no part. **Left for W6:** "someone" for a mark from another couch, the usual
+  time from every couch's marks.

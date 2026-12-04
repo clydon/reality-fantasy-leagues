@@ -155,3 +155,23 @@ test("who went home is one answer a vote: the second vote's isn't a split with t
   assert.equal(L.counting([a, b]).size, 2, "both count in the draft");
   assert.equal(L.sameResult({ ...a, slot: "tribalCouncil:out" }, { ...a, slot: "tribalCouncil:out:2" }), false, "Kristin at the second vote isn't Kristin at the first");
 });
+
+// ---- Covered until you say (W5) ----
+
+test("the chat is held from the earliest covered result that has reached you, whoever timed it; a revealed one holds nothing", () => {
+  const r = (at, covered) => ({ at, covered });
+  assert.equal(S.heldFrom([r(31 * MIN, true), r(18 * MIN, false)], 31 * MIN + 40_000), 31 * MIN);
+  assert.equal(S.heldFrom([r(31 * MIN, true), r(35 * MIN, true)], 40 * MIN), 31 * MIN, "the earliest holds everything after it");
+  assert.equal(S.heldFrom([r(31 * MIN, true)], 30 * MIN), null, "one past your moment hasn't reached you: nothing held for it");
+  assert.equal(S.heldFrom([r(31 * MIN, false)], 40 * MIN), null);
+});
+
+test("Heads up: only when a covered result is far earlier than its part usually comes on this show", () => {
+  assert.equal(S.usualOf([31 * MIN]), null, "one earlier episode isn't a usual time");
+  assert.equal(S.usualOf([30 * MIN, 32 * MIN, 31 * MIN]), 31 * MIN);
+  assert.equal(S.usualOf([30 * MIN, 32 * MIN]), 31 * MIN);
+  assert.equal(S.headsUp(2 * MIN, 31 * MIN), true, "Immunity at 2:00 when it usually ends around 31:00");
+  assert.equal(S.headsUp(29 * MIN, 31 * MIN), false, "near the usual time: no heads up");
+  assert.equal(S.headsUp(MIN, 4 * MIN), false, "under 5 minutes apart is never far");
+  assert.equal(S.headsUp(2 * MIN, null), false, "nothing to go on");
+});

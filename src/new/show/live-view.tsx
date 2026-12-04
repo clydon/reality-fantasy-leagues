@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Eye, Info, MoreHorizontal, Plus, Undo2 } from "lucide-react";
+import { Check, Info, MoreHorizontal, Plus, Undo2 } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
-import type { LiveSeen, ScoreAdd, ScoreIt } from "../data";
+import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
+import { CoveredLine } from "./covered";
 
 // The live view's results and Score it (docs/PLAN-community-scoring.md slice 3), as the chosen designs draw them: Round 2b's feed
 // (tonight's results newest first, a friend's covered by a fake blur that names nothing), Round 2f's universal tap-through (one
@@ -93,24 +94,6 @@ export function GroupChip({ name, sc }: { name: string; sc: ScoreIt }) {
 
 // ---- the feed ----
 
-/** The fake blur: the same illegible line for every result, naming nothing (the user, 2026-11-27). */
-function Cover({ by, onReveal }: { by: { id: string; name: string }[]; onReveal: () => void }) {
-  return (
-    <button type="button" data-result-cover onClick={onReveal} aria-label={`A result${by.length ? ` from ${by[0].name}` : ""}, covered. Tap to reveal.`} className="relative flex h-10 w-full items-center overflow-hidden rounded-[4px] bg-[#2a2633] px-3">
-      <span className="absolute inset-0 flex items-center gap-2.5 px-3 opacity-90 blur-[4px]" aria-hidden>
-        <i className="h-[22px] w-[30px] rounded-[3px] bg-[#5d5870]" />
-        <i className="h-[11px] w-[92px] rounded-[3px] bg-[#5d5870]" />
-        <i className="h-[9px] w-[54px] rounded-[3px] bg-[#4b4659]" />
-      </span>
-      <span className="relative mx-auto inline-flex items-center gap-2 text-[13.5px] font-bold [text-shadow:0_1px_6px_rgba(8,6,12,.8)]">
-        <Eye className="size-4" aria-hidden />
-        Tap to reveal
-      </span>
-      <span className="relative inline-flex">{by.slice(0, 2).map((b) => <Avatar key={b.id} id={b.id} name={b.name} size={20} />)}</span>
-    </button>
-  );
-}
-
 /** Who added it, as a line says it: you, or their face and "from" their name. */
 const byText = (r: LiveSeen) => (r.mine ? (r.by.length > 1 ? `you and ${r.by.length - 1} more` : "you") : r.names.length > 1 ? `${r.names[0]} and ${r.names.length - 1} more` : r.names[0] ?? "");
 function By({ r }: { r: LiveSeen }) {
@@ -123,15 +106,20 @@ function By({ r }: { r: LiveSeen }) {
   );
 }
 
-function Line({ r, sc, fresh, pts, onTap, onReveal, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; pts: number | null; onTap: (r: LiveSeen) => void; onReveal: (r: LiveSeen) => void; onAnother?: (r: LiveSeen) => void }) {
+/** A covered result's ways in (W5): which line is open, its tap's read, and the hold. */
+export interface CoverActs {
+  pos: number;
+  open: string | null;
+  onOpen: (id: string | null) => void;
+  ask: (id: string) => Promise<CoveredRead | null>;
+  reveal: (r: LiveSeen) => Promise<boolean>;
+}
+
+function Line({ r, sc, fresh, pts, onTap, cover, onAnother }: { r: LiveSeen; sc: ScoreIt; fresh: boolean; pts: number | null; onTap: (r: LiveSeen) => void; cover: CoverActs; onAnother?: (r: LiveSeen) => void }) {
   const time = <span className="text-[13px] tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
+  // Covered until you say (W5): "Tap to reveal" naming nothing; tapped, its part and who marked it, then the hold.
   if (r.covered || !r.result) {
-    return (
-      <li data-result={r.id} data-covered className="grid min-h-14 grid-cols-[46px_1fr] items-center gap-x-2.5 border-t border-border first:border-t-0">
-        {time}
-        <Cover by={r.by.map((id, i) => ({ id, name: r.names[i] ?? "" }))} onReveal={() => onReveal(r)} />
-      </li>
-    );
+    return <CoveredLine r={r} sc={sc} pos={cover.pos} open={cover.open === r.id} onOpen={(o) => cover.onOpen(o ? r.id : null)} ask={cover.ask} reveal={cover.reveal} />;
   }
   const x = r.result;
   const { who, what } = whatOf(x, sc);
@@ -195,8 +183,8 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
   );
 }
 
-/** Tonight's results, newest first: five, the rest folded; one Reveal all when more than one waits. */
-export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevealAll, onSide, onAnother }: {
+/** Tonight's results, newest first: five, the rest folded. One result per reveal (W5): no Reveal all, each covered line held to see. */
+export function ResultFeed({ results, sc, fresh, yours, onTap, cover, onSide, onAnother }: {
   results: LiveSeen[];
   sc: ScoreIt;
   /** What each result is worth to you in your first game (the line's +1.5). */
@@ -205,8 +193,7 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
   fresh: string | null;
   onAnother: (r: LiveSeen) => void;
   onTap: (r: LiveSeen) => void;
-  onReveal: (r: LiveSeen) => void;
-  onRevealAll: (rs: LiveSeen[]) => void;
+  cover: CoverActs;
   onSide: (r: LiveSeen) => void;
 }) {
   const [all, setAll] = useState(false);
@@ -231,20 +218,12 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
     return out;
   }, [results]);
   if (!results.length) return null;
-  const covered = results.filter((r) => r.covered);
   const shown = all ? rows : rows.slice(0, 5);
   return (
     <div data-result-feed className="px-4 pt-1">
-      {covered.length > 1 && (
-        <div className="flex justify-end">
-          <button type="button" data-reveal-all onClick={() => onRevealAll(covered)} className="h-8 text-[13px] font-bold text-muted-foreground underline underline-offset-4">
-            Reveal all {covered.length}
-          </button>
-        </div>
-      )}
       <ul>
         {shown.map((row) =>
-          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} pts={yours[row.r.id] ?? null} onTap={onTap} onReveal={onReveal} onAnother={onAnother} />
+          row.kind === "split" ? <SplitLine key={row.sides.map((s) => s.id).join("+")} sides={row.sides} sc={sc} onSide={onSide} /> : <Line key={row.r.id} r={row.r} sc={sc} fresh={row.r.id === fresh} pts={yours[row.r.id] ?? null} onTap={onTap} cover={cover} onAnother={onAnother} />
         )}
       </ul>
       {rows.length > shown.length && (

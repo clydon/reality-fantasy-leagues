@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, Lock, Pause, Play, Send, SlidersHorizontal, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
@@ -83,7 +83,8 @@ import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, StagesRow, type StageActions, type StageOpen } from "./score-stages";
-import { nextStage, stagesOf } from "@/lib/game/score-stages";
+import { ChatHeld, CoveredDivider } from "./covered";
+import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -363,6 +364,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [stagesOpen, setStagesOpen] = useState(false);
   const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
   const [startedAt, setStartedAt] = useState(0);
+  // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
+  const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
   const [calls, setCalls] = useState<CallsRead | null>(null);
   const [makeOpen, setMakeOpen] = useState(false);
@@ -1131,8 +1134,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     try {
       await Promise.all(rs.map((r) => scoreApi.act(seasonId, couchId, n, r.id, { action: "reveal" })));
       await refresh();
+      setCoverOpen(null);
+      return true;
     } catch (e) {
       toast.quiet((e as Error).message);
+      return false;
     }
   };
   const side = async (r: LiveSeen) => {
@@ -1189,13 +1195,22 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // the right), Reddit's episode thread as it's paced in, tonight's results as dividers, and each call where it was made.
   const redditLive = mode === "live" && !together;
   const upTo = pos + 1000;
-  type Talk = { at: number; line: Line } | { at: number; reddit: RedditComment } | { at: number; result: LiveSeen } | { at: number; call: CallView };
-  const talk: Talk[] = [
+  type Talk = { at: number; line: Line } | { at: number; reddit: RedditComment } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; covered: LiveSeen };
+  // Covered until you say (W5; the user, 2026-12-04, round 5: whoever timed it): the earliest covered result that has reached you
+  // is a line in the chat at its moment, and everything after it but your own waits behind one line until you've seen it.
+  const heldAt = sc ? heldFrom(shown, pos) : null;
+  const firstCovered = heldAt == null ? null : (shown.find((r) => r.covered && r.at === heldAt) ?? null);
+  const allTalk: Talk[] = [
     ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
     ...(redditOff ? [] : redditSaid.filter((c) => c.stamp <= upTo).map((c) => ({ at: c.stamp, reddit: c }))),
     ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
-  ].sort((a, b) => a.at - b.at);
+    ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
+  ].sort((a, b) => a.at - b.at || ("covered" in a ? -1 : "covered" in b ? 1 : 0));
+  const yoursToSay = (t: Talk) => ("line" in t && t.line.mine) || ("result" in t && t.result.mine) || ("call" in t && t.call.maker.you) || "covered" in t;
+  // Anything at its very moment is held too: it may be about it.
+  const talk = heldAt == null ? allTalk : allTalk.filter((t) => t.at < heldAt || yoursToSay(t));
+  const heldCount = heldAt == null ? 0 : allTalk.length - talk.length;
   const chat = useChatScroll(talk.length);
   const redditText = useRedditText();
   const subs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
@@ -1404,8 +1419,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             yours={games?.yours ?? {}}
             onAnother={(r) => setScoreOpen({ k: "edit", r, adding: true })}
             onTap={(r) => !r.research && setScoreOpen({ k: "edit", r })}
-            onReveal={(r) => void reveal([r])}
-            onRevealAll={(rs) => void reveal(rs)}
+            cover={{
+              pos,
+              open: coverOpen,
+              onOpen: setCoverOpen,
+              ask: (id) => scoreApi.covered(seasonId, couchId, n, id, clockAt(clockRef.current, wallClock())).catch(() => null),
+              reveal: (r) => reveal([r]),
+            }}
             onSide={(r) => void side(r)}
           />
         ) : sc && phase === "on" && !preAir ? (
@@ -1452,6 +1472,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             )}
             {talk.map((t) => {
               const when = runtimeText(t.at);
+              if ("covered" in t) {
+                // Its line opens it in Tonight (the top widened to half if the chat had been dragged up over it; the line brings itself into view).
+                return (
+                  <Fragment key={`h:${t.covered.id}`}>
+                    <CoveredDivider
+                      at={t.at}
+                      onOpen={() => {
+                        sp.widen(0.5);
+                        setCoverOpen(t.covered.id);
+                      }}
+                    />
+                    <ChatHeld count={heldCount} />
+                  </Fragment>
+                );
+              }
               if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh />;
               if ("result" in t) {
                 const w = whatOf(t.result.result!, sc!);

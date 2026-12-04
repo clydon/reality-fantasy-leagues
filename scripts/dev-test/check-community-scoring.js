@@ -32,6 +32,9 @@
 //     at 9:39, covered at 9:40; two at one vote (one result), five (400), Nobody went home (no names; research's C says it's wrong),
 //     nobody with a name (400), a tenth vote (400); research's Toka Reward, untimed: known to jordan at 2:00, covered, held, timed
 //     by his That's it (done), which then hides it from alex until his mark reaches him (2:30).
+//   - Covered until you say (W5): a covered result's tap (GET .../results/[id]?at=) says nothing until it has reached you (404),
+//     then its part and who marked it, never what it is, and when that part usually comes by this couch's marks (41:00 from
+//     Episodes 4 and 5); sam, behind, 403; research's covered one says it's research's.
 // Puts everything back: the results scored here, the made-up results and Episode 6's air time.
 //
 //   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -349,6 +352,31 @@ const MIN = 60_000;
     check(r.body.next?.id === marked && r.body.next.covered && !r.body.next.research, "alex at 2:30: jordan's mark has timed it, covered", JSON.stringify(r.body));
     r = await stageOf("alex", "nothingLikeIt", 2 * MIN);
     check(r.status === 404, "a stage the show doesn't have: 404", JSON.stringify(r.body));
+    // ---------- Covered until you say (docs/PLAN-watch-along-split.md W5): a covered result's tap ----------
+    // GET .../results/[id]?at=: which part it's from, who marked it, when that part usually comes; never what it is, and nothing
+    // until it has reached you. This couch's Tribal Council on Episodes 4 and 5 (40:00 and 42:00) makes its usual time 41:00.
+    const coveredOf = (who, id, at) => as[who].call("GET", `/api/seasons/${sid}/watch/6/results/${id}?couch=${couch}&at=${at}`);
+    for (const [ep, at] of [[4, 40 * MIN], [5, 42 * MIN]]) {
+      const { rows: ins } = await pool.query(
+        `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, method, people, segment, slot)
+         VALUES ($1, $2, $3, 'tribalCouncil', 'elimination', '', 'Voted Out', $4, 'tribalCouncil', 'tribalCouncil:out') RETURNING id`,
+        [sid, ep, couch, [A]]
+      );
+      await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, 'stream')", [ins[0].id, jordanId, at]);
+    }
+    r = await coveredOf("alex", outA, 9 * MIN + 39_000);
+    check(r.status === 404, "jordan's second vote at 9:10 hasn't reached alex at 9:39: its tap says nothing (404)", JSON.stringify(r.body));
+    r = await coveredOf("alex", outA, 9 * MIN + 40_000);
+    check(r.status === 200 && r.body.segment === "tribalCouncil" && r.body.names?.[0] === "zt_nd_jordan" && r.body.at === 9 * MIN + 10_000 && !r.body.research, "at 9:40 its tap names the part (Tribal Council) and who marked it", JSON.stringify(r.body));
+    check(r.status === 200 && !JSON.stringify(r.body).includes(A) && !("people" in r.body) && !("result" in r.body), "and nothing of what it is (no one's name, no result)", JSON.stringify(r.body));
+    check(r.body?.usual === 41 * MIN, "when Tribal Council usually comes on this show by this couch's marks: 41:00 (Episodes 4 and 5)", JSON.stringify(r.body));
+    r = await coveredOf("sam", outA, 9 * MIN + 40_000);
+    check(r.status === 403, "sam (behind, on 3): 403", JSON.stringify(r.body));
+    const rsItem = ((await readV("alex", 12 * MIN, "")).results ?? []).find((s) => s.research && s.covered);
+    if (rsItem) {
+      r = await coveredOf("alex", rsItem.id, 12 * MIN);
+      check(r.status === 200 && r.body.research && r.body.names.length === 0, "one of research's, covered: its tap says it's research's, and its part", JSON.stringify(r.body));
+    } else console.log("SKIP research's covered tap: none covered for alex at 12:00");
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);

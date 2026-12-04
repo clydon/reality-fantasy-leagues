@@ -3,11 +3,14 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { confirmLiveResult, markLiveResult, takeBackLiveResult } from "@/lib/server/live-results-write";
+import { coveredRead } from "@/lib/server/score-stage";
 
 // One scored result on episode n (docs/PLAN-community-scoring.md; live-results-write.ts), on a couch (`?couch=`):
 //   POST    { action: 'confirm', at, mode? }   confirm it (a side of a split, or a friend's you saw too): it counts now
 //   POST    { action: 'reveal' | 'hide' }       open it (it reached you covered), or hide it for yourself alone
 //   DELETE                                      take yours back
+//   GET     ?at=                                a covered one's tap, before the hold (W5, score-stage.ts coveredRead): which part
+//                                               it's from, who marked it, when that part usually comes; only once it has reached you
 type Params = { params: Promise<{ seasonId: string; n: string; resultId: string }> };
 
 export const POST = apiRoute(async (req, { params }: Params) => {
@@ -24,4 +27,11 @@ export const DELETE = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n, resultId } = await params;
   const user = await requireAuth(req);
   return NextResponse.json(await takeBackLiveResult(user, seasonId, new URL(req.url).searchParams.get("couch"), n, resultId));
+});
+
+export const GET = apiRoute(async (req, { params }: Params) => {
+  const { seasonId, n, resultId } = await params;
+  const user = await requireAuth(req);
+  const q = new URL(req.url).searchParams;
+  return NextResponse.json(await coveredRead(user, seasonId, q.get("couch"), n, resultId, { at: q.get("at") }));
 });

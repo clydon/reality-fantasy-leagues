@@ -30,6 +30,12 @@
 // a short press that shows nothing, the hold, Not quite, That's it; Vote out again (jordan's second vote-out at 40:00 is ahead of
 // him: hidden); at 41:00 the second vote covered, held; Other moments; then two at one vote and nobody out, each its own couch state.
 // The airing is put 55 minutes back so 40:00 has aired. On a phase=before run (today's screen) it shoots the pill's sheet instead.
+// --covered: covered until you say (docs/PLAN-watch-along-split.md W5, the mock's Covered until you say) instead of the rest, with
+// the spoiler rules checked: jordan's Immunity at 31:05 reaches alex (31:40) covered: Tonight's Tap to reveal names nothing, the
+// chat says "31:05 · a result · covered" and holds everything after it (the couch's and r/zt_survivor's, never alex's own), the pin
+// is hollow, his games don't move; the chat's line opens it in Tonight (Immunity's result, who marked it), Not yet covers it again,
+// a short press shows nothing, the hold shows it and the chat comes through; then riley's Immunity at 2:00, far earlier than this
+// couch's marks on Episodes 3 to 5 put it (about 31:00): the red Heads up. The airing is put 55 minutes back.
 // --outlast: the Outlast card ("Couch Cup") instead of the rest, walked as a person does: swiped to, read whole, someone tapped,
 // folded, Reveal all (tonight's vote on it), a face tapped, Back.
 //
@@ -57,6 +63,7 @@ const FULL = args.includes("--full");
 const FOLD = args.includes("--fold");
 const CHAT = args.includes("--chat") || FOLD;
 const STAGES = args.includes("--stages");
+const COVERED = args.includes("--covered");
 const fakeReddit = require("./fake-reddit");
 let redditStub = null;
 let subWas = null;
@@ -77,7 +84,7 @@ let subWas = null;
   try {
     await ensureSeasonRulebook(pool, sid);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
-    const ago = STAGES ? "55 minutes" : "30 minutes";
+    const ago = STAGES || COVERED ? "55 minutes" : "30 minutes";
     await pool.query(
       `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '${ago}')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '${ago}')::time WHERE id = $1`,
       [sid]
@@ -100,11 +107,39 @@ let subWas = null;
       await add("jordan", { entry: "tribalCouncil", out: true, people: [out2], vote: 2, at: 40 * MIN });
     };
     if (STAGES) await stagesUp();
-    if (!STAGES) await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
+    if (!STAGES && !COVERED) await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
+    let airAt = 0;
+    if (COVERED) {
+      await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 31 * MIN + 5000 });
+      const say = (who, at, text) => as[who].call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at, kind: "text", text });
+      await say("jordan", 24 * MIN + 10_000, "zt: this challenge is brutal");
+      await say("riley", 29 * MIN + 48_000, "zt: Mike is flying on the puzzle");
+      await say("riley", 31 * MIN + 6000, "zt: Toka takes it");
+      await say("jordan", 31 * MIN + 8000, "zt: called it");
+      await say("alex", 31 * MIN + 30_000, "zt: no spoilers please");
+      // This couch's Immunity on Episodes 3 to 5, around 31:00 (rows of their own: those episodes are past).
+      for (const [ep, at] of [[3, 30 * MIN + 40_000], [4, 31 * MIN + 10_000], [5, 31 * MIN + 30_000]]) {
+        const { rows } = await pool.query(
+          `INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, people, segment, slot, group_name)
+           VALUES ($1, $2, $3, 'immunityChallengeGroup', 'event', 'tribeImmunity', '{}', 'immunityChallenge', 'immunityChallengeGroup:immunityChallengeGroupWon', 'Toka') RETURNING id`,
+          [sid, ep, couch]
+        );
+        await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, 'stream')", [rows[0].id, fx.users.jordan, at]);
+      }
+      // r/zt_survivor's episode thread on a stand-in Reddit, a comment every 40 s from airtime.
+      const { rows: sub } = await pool.query("SELECT sh.id, sh.subreddit FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [sid]);
+      subWas = sub[0];
+      await pool.query("UPDATE shows SET subreddit = 'zt_survivor' WHERE id = $1", [subWas.id]);
+      const { rows: air } = await pool.query("SELECT date_trunc('minute', now() - interval '55 minutes') AS t");
+      airAt = new Date(air[0].t).getTime();
+      const comments = [];
+      for (let t = airAt, k = 0; t < Date.now(); t += 40_000, k++) comments.push({ id: `ztcv${k}`, at: t, score: 3, body: `ZT thread ${k}` });
+      redditStub = await fakeReddit.start({ threads: [{ sub: "zt_survivor", id: "ztcovered", title: "ZT Survivor 51 | E6 | Eastern Time Discussion", created: airAt - 15 * 60_000 }], comments: { ztcovered: comments }, upTo: () => Date.now() });
+    }
     const { rows: savu } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Dina' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
-    if (!STAGES) await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
+    if (!STAGES && !COVERED) await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
     // --chat stops at 14:00, before them: riley's call on Immunity is open.
-    if (!CHAT && !STAGES) {
+    if (!CHAT && !STAGES && !COVERED) {
       await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
       await add("alex", { entry: "immunityChallengeGroup", group: "Dina", at: 18 * MIN + 20_000 });
       const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
@@ -154,6 +189,21 @@ let subWas = null;
     };
     const sheet = () => pg.locator("[role=dialog][data-open]").last();
     // Closing a sheet hands focus back to what opened it (the clock): a phone shows no ring for it, so neither do the stills.
+    // Covered until you say (W5): a covered line opens on a tap (its part, who marked it) and shows on a hold, one at a time.
+    const revealCovered = async (max = 6, settle = 1200) => {
+      for (let k = 0; k < max && (await pg.locator("[data-result-cover]").count()); k++) {
+        await pg.locator("[data-result-cover]").first().click();
+        const hold = pg.locator("[data-covered-open] [data-hold]:not([disabled])").first();
+        await hold.waitFor({ timeout: 6000 });
+        await hold.scrollIntoViewIfNeeded();
+        const box = await hold.boundingBox();
+        await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await pg.mouse.down();
+        await pg.waitForTimeout(1000);
+        await pg.mouse.up();
+        await pg.waitForTimeout(settle);
+      }
+    };
     const closeSheet = async () => {
       await pg.keyboard.press("Escape");
       await pg.waitForTimeout(500);
@@ -388,6 +438,98 @@ let subWas = null;
       if (fails) process.exitCode = 1;
       return;
     }
+    if (COVERED) {
+      // Covered until you say (W5; the mock's ph13 to ph16), with the spoiler rules checked: jordan's Immunity (Toka) at 31:05, alex at
+      // 31:40. The couch said things on both sides of it (riley 29:48 before; riley 31:06 and jordan 31:08 after: each reaches him 30 s on), alex at 31:30, and
+      // r/zt_survivor's thread runs all episode. This couch's marks on Episodes 3 to 5 put Immunity around 31:00 (the Heads up's).
+      let fails = 0;
+      const check = (ok, what) => {
+        console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+        if (!ok) fails++;
+      };
+      const setAt = async (t) => {
+        await pg.locator('[data-watch-nudge="time"]').first().click();
+        await sheet().locator("[data-watch-time]").fill(t);
+        await sheet().getByRole("button", { name: "Set" }).click();
+        await pg.waitForTimeout(800);
+        await closeSheet();
+        await pg.waitForTimeout(2500);
+      };
+      const chatText = () => pg.locator("[data-watch-chat]").innerText();
+      const games = () => pg.locator("[data-live-top] [data-game-line]").allInnerTexts();
+      const holdIt = async () => {
+        const hold = pg.locator("[data-covered-open] [data-hold]:not([disabled])").first();
+        await hold.waitFor({ timeout: 6000 });
+        await hold.scrollIntoViewIfNeeded();
+        const box = await hold.boundingBox();
+        await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await pg.mouse.down();
+        await pg.waitForTimeout(1000);
+        await pg.mouse.up();
+        await pg.waitForTimeout(2500);
+      };
+      await setAt("31:40");
+      // Reddit paces in up to his moment.
+      await pg.waitForTimeout(20_000);
+      const before = await games();
+      const chat = await chatText();
+      const cover = pg.locator("[data-live-top] [data-result-cover]").first();
+      check((await cover.count()) === 1 && !(await cover.locator("img, [data-avatar]").count()) && (await cover.innerText()).trim() === "Tap to reveal", "Tonight: Tap to reveal, naming nothing (no face, no name)");
+      check(!/Toka|Dina|Savu/.test(await pg.locator("[data-live-top] [data-result-feed]").innerText()), "Tonight names no tribe for the covered result");
+      check(/31:05\s*·\s*a result\s*·\s*covered/.test(chat), "the chat: 31:05 · a result · covered");
+      check(/messages? after it (is|are) held/.test(chat), `the chat: the held line (${(await pg.locator("[data-chat-held]").getAttribute("data-chat-held").catch(() => "?"))} held)`);
+      check(chat.includes("zt: Mike is flying") && !chat.includes("zt: Toka takes it") && !chat.includes("zt: called it"), "the couch's lines before it show; after it, held (riley's and jordan's)");
+      check(chat.includes("zt: no spoilers please"), "your own line after it still shows");
+      const late = await pg.locator("[data-watch-chat] [data-chat-reddit]").evaluateAll((els, at) => els.filter((e) => Number(e.getAttribute("data-reddit-at")) > at).length, airAt + 31 * MIN + 5000);
+      check(late === 0, "Reddit after it: held");
+      check(!!(await pg.locator('[data-pin]').evaluateAll((els) => els.some((e) => /outline-muted-foreground/.test(e.className)))), "the progress bar's pin: hollow");
+      await shot("covered-first");
+      // The chat's line opens it in Tonight: the part first, then who marked it; nothing of what it is.
+      await pg.locator("[data-chat-covered] button").click();
+      await pg.locator("[data-covered-open] [data-covered-part]").waitFor({ timeout: 5000 });
+      await pg.waitForTimeout(800);
+      const second = await pg.locator("[data-covered-open]").innerText();
+      check(/Immunity's result/.test(second) && /Seen who won it yet\?/.test(second) && /Marked at 31:05 by/.test(second), "tapped: Immunity's result, Seen who won it yet?, marked at 31:05 by jordan");
+      check(!/Toka|Dina|Savu|Mike/.test(second), "tapped: still nothing of who won");
+      check(!(await pg.locator("[data-covered-open] [data-heads-up]").count()), "31:05 is when Immunity usually comes: no Heads up");
+      check(JSON.stringify(await games()) === JSON.stringify(before), "your games haven't moved while it's covered");
+      await shot("covered-tapped");
+      await pg.locator("[data-covered-not-yet]").click();
+      await pg.waitForTimeout(500);
+      check((await pg.locator("[data-live-top] [data-result-cover]").count()) === 1 && !(await pg.locator("[data-covered-open]").count()), "Not yet: covered again");
+      // A press let go early shows nothing; the hold shows it, the chat comes through, the games play their change.
+      await pg.locator("[data-live-top] [data-result-cover]").first().click();
+      const hold = pg.locator("[data-covered-open] [data-hold]:not([disabled])").first();
+      await hold.waitFor({ timeout: 6000 });
+      const box = await hold.boundingBox();
+      await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await pg.mouse.down();
+      await pg.waitForTimeout(300);
+      await pg.mouse.up();
+      await pg.waitForTimeout(800);
+      check(!!(await pg.locator("[data-covered-open]").count()) && !/Toka/.test(await pg.locator("[data-live-top] [data-result-feed]").innerText()), "let go early: still covered");
+      await holdIt();
+      const after = await chatText();
+      check(/Toka/.test(await pg.locator("[data-live-top] [data-result-feed]").innerText()), "held: Tonight says it (Toka)");
+      check(after.includes("zt: Toka takes it") && after.includes("zt: called it") && !(await pg.locator("[data-chat-held]").count()), "held: the chat after it comes through");
+      check(JSON.stringify(await games()) !== JSON.stringify(before), "held: your games play their change");
+      await shot("covered-held");
+      // The second gate's Heads up: riley's Immunity at 2:00, when this couch's marks put it around 31:00.
+      await pool.query("DELETE FROM live_results WHERE season_id = $1 AND episode = 6", [sid]);
+      await add("riley", { entry: "immunityChallengeGroup", group: "Dina", at: 2 * MIN });
+      await setAt("2:40");
+      await pg.locator("[data-live-top] [data-result-cover]").first().click();
+      await pg.locator("[data-covered-open] [data-heads-up]").waitFor({ timeout: 6000 }).catch(() => {});
+      const warn = await pg.locator("[data-covered-open]").innerText().catch(() => "");
+      check(/Heads up: Immunity usually ends around 3\d:\d\d in this show\. You're at 2:40\./.test(warn.replace(/\s+/g, " ")), "Heads up, in red, before the hold: usually around 31:00, you're at 2:40");
+      check(!/Dina|Toka|Savu/.test(warn), "the Heads up names nothing either");
+      await shot("covered-heads-up");
+      const over = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(over <= 1, "nothing wider than the phone");
+      if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
+      if (fails) process.exitCode = 1;
+      return;
+    }
     if (FOLD) {
       await pg.locator('[data-watch-nudge="time"]').first().click();
       await sheet().locator("[data-watch-time]").fill("14:00");
@@ -417,10 +559,7 @@ let subWas = null;
       // A change: Immunity for the tribe alex called, scored at 14:20 through the real route (alex's own, so it's never covered: covers
       // are W5's), reaching him as he moves to 14:40 with motion on. What's covered before it (riley's Reward) is revealed first,
       // still, and its own changes left to fold.
-      for (let k = 0; k < 4 && (await pg.locator("[data-result-cover]").count()); k++) {
-        await pg.locator("[data-result-cover]").first().click();
-        await pg.waitForTimeout(1500);
-      }
+      await revealCovered(4, 1500);
       await pg.waitForTimeout(9500);
       await add("alex", { entry: "immunityChallengeGroup", group: called, at: 14 * MIN + 20_000 });
       await pg.emulateMedia({ reducedMotion: "no-preference" });
@@ -515,8 +654,7 @@ let subWas = null;
       await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await shot("outlast-whole");
       // Outlast's card has no compare and no table fold since 2026-12-02 (the whole card folds now, W2).
-      await pg.locator("[data-reveal-all]").click();
-      await pg.waitForTimeout(2000);
+      await revealCovered(6, 1500);
       await toCard();
       await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await shot("outlast-revealed");
@@ -556,10 +694,7 @@ let subWas = null;
       // Someone goes home, once seen: jordan's vote-out at 26:00 is covered for alex until he reveals it.
       await pg.emulateMedia({ reducedMotion: "no-preference" });
       await pg.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("animation-duration:0s!important") && el.remove()));
-      for (let k = 0; k < 6 && (await pg.locator("[data-result-cover]").count()); k++) {
-        await pg.locator("[data-result-cover]").first().click();
-        await pg.waitForTimeout(400);
-      }
+      await revealCovered(6, 400);
       // (No scroll of our own here: the card scrolls the top to their group and Out once it opens.)
       await card.waitFor({ timeout: 8000 }).catch(() => console.log("[cast] FAIL the card didn't open itself"));
       await pg.locator('[data-cast-going="lift"]').waitFor({ timeout: 4000 }).catch(() => console.log("[cast] FAIL no lift"));
@@ -635,8 +770,7 @@ let subWas = null;
     await cards.first().evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
     await pg.waitForTimeout(400);
 
-    await pg.locator("[data-reveal-all]").click();
-    await pg.waitForTimeout(1500);
+    await revealCovered(6, 1500);
     await shot("revealed");
     await pg.locator("[data-score-it]").click();
     await pg.waitForTimeout(700);
@@ -707,7 +841,7 @@ let subWas = null;
     for (const c of closers) await c().catch(() => {});
     await redditStub?.close().catch(() => {});
     if (subWas) await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [subWas.id, subWas.subreddit]);
-    if (CHAT) {
+    if (CHAT || COVERED) {
       await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
       await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = 6 AND text LIKE 'zt:%'", [sid]);
       await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
