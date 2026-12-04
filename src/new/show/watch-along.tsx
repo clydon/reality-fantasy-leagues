@@ -82,6 +82,8 @@ import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
+import { StageSheet, StagesRow, type StageActions, type StageOpen } from "./score-stages";
+import { nextStage, stagesOf } from "@/lib/game/score-stages";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -356,6 +358,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const rvRef = useRef("");
   const scoring = useRef(false);
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
+  // Score it by stage (docs/PLAN-watch-along-split.md W4): the pill opens the stages above the bar, a stage its sheet; what saves
+  // is where your clock was when you opened them.
+  const [stagesOpen, setStagesOpen] = useState(false);
+  const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
   const [calls, setCalls] = useState<CallsRead | null>(null);
   const [makeOpen, setMakeOpen] = useState(false);
@@ -1049,7 +1056,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (scoring.current) return null;
       scoring.current = true;
       try {
-        const r = await scoreApi.add(seasonId, couchId, n, { ...body, at: clockAt(clockRef.current, wallClock()), mode });
+        const r = await scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
         await refresh();
         // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
         if (body.votes != null) return r.id;
@@ -1080,6 +1087,45 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         toast.quiet((e as Error).message);
       }
     },
+  };
+  const stageAct: StageActions = {
+    read: async (entry, at) => {
+      try {
+        return await scoreApi.stage(seasonId, couchId, n, entry, at);
+      } catch (e) {
+        toast.quiet((e as Error).message);
+        return null;
+      }
+    },
+    add: (body) => scoreAct.add(body),
+    confirm: async (id, at) => {
+      try {
+        await scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
+        await refresh();
+        if (landedTimer.current) clearTimeout(landedTimer.current);
+        setLanded(id);
+        landedTimer.current = setTimeout(() => setLanded(null), 3500);
+        return true;
+      } catch (e) {
+        toast.quiet((e as Error).message);
+        return false;
+      }
+    },
+    reveal: async (id) => {
+      try {
+        await scoreApi.act(seasonId, couchId, n, id, { action: "reveal" });
+        void refresh();
+        return true;
+      } catch (e) {
+        toast.quiet((e as Error).message);
+        return false;
+      }
+    },
+    full: (segment) => {
+      setStageOpen(null);
+      setScoreOpen({ k: "what", seg: segment });
+    },
+    say: (words) => toast.quiet(words),
   };
   const reveal = async (rs: LiveSeen[]) => {
     try {
@@ -1134,6 +1180,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const preAir = counting && !together && clock.since! - now > COUNTDOWN_MS;
   const stateWord = preAir ? "Starts soon" : counting ? "Starting" : ad ? "Ad break" : paused ? "Paused" : together ? "Together" : mode === "live" ? "Live" : "Your clock";
   const shown = results.filter((r) => r.at <= pos);
+  // The episode's stages from its rulebook (W4): the pill opens them; its "next:" names the first you've seen nothing in.
+  const stages = sc ? stagesOf(sc) : [];
+  const upNext = stages.length ? nextStage(stages, shown) : null;
 
   // ---- the chat (W1) ----
   // One timeline in the episode's time, oldest first, newest by the bar, nothing past your moment: what the couch said (yours on
@@ -1496,9 +1545,43 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
       >
         {sc || preAir ? (
-          <ScorePill sc={sc} results={shown} opensAt={preAir ? hourOf(clock.since!) : null} onScore={() => setScoreOpen({ k: "what" })} waiting={calls ? waitingOf(calls.calls).length : 0} />
+          <ScorePill
+            sc={sc}
+            results={shown}
+            next={stages.length ? (upNext?.name ?? null) : undefined}
+            expanded={stages.length ? stagesOpen : undefined}
+            opensAt={preAir ? hourOf(clock.since!) : null}
+            onScore={() => {
+              if (!stages.length) return setScoreOpen({ k: "what" });
+              if (!stagesOpen) setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
+              setStagesOpen((o) => !o);
+            }}
+            waiting={calls ? waitingOf(calls.calls).length : 0}
+          />
         ) : (
           filterButton("bar")
+        )}
+        {stagesOpen && sc && (
+          <StagesRow
+            stages={stages}
+            results={shown}
+            next={upNext}
+            waiting={calls ? waitingOf(calls.calls).length : 0}
+            onPick={(st) => {
+              setStagesOpen(false);
+              if (st.outcome) setStageOpen({ k: "stage", stage: st });
+              else setScoreOpen({ k: "what", seg: st.id });
+            }}
+            onOther={() => {
+              setStagesOpen(false);
+              setStageOpen({ k: "other" });
+            }}
+            onWaiting={() => {
+              setStagesOpen(false);
+              setScoreOpen({ k: "what" });
+            }}
+            onClose={() => setStagesOpen(false)}
+          />
         )}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
           <input
@@ -1542,6 +1625,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       </form>
       )}
 
+      {sc && <StageSheet sc={sc} open={stageOpen} startedAt={startedAt} results={shown} act={stageAct} onClose={() => setStageOpen(null)} />}
       {sc && (
         <ScoreItSheet
           sc={sc}

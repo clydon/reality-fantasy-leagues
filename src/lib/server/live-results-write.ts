@@ -16,6 +16,8 @@ import { watchAccess } from "./watch-along";
 // who hasn't seen it.
 
 const AHEAD_SLACK_MS = 5000;
+/** The most people one vote sends home (two at one vote happens; more is a typo). */
+const OUT_AT_ONCE = 4;
 const BURST_MAX = 12;
 const PER_EPISODE_MAX = 400;
 
@@ -36,6 +38,9 @@ export interface AddBody {
   member?: unknown;
   votes?: unknown;
   amount?: unknown;
+  /** Who went home at a vote: which vote of the night (1, the first, by default), and `nobody` for a vote nobody left at. */
+  vote?: unknown;
+  nobody?: unknown;
   at?: unknown;
   mode?: unknown;
   replaces?: unknown;
@@ -71,6 +76,11 @@ async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBod
     return said;
   }
   if (rec.wants === "oneOrNone" && !list.length) return said;
+  // Nobody went home at that vote (an idol, a tie broken another way): said as such, never as an empty answer.
+  if (rec.wants === "out" && body.nobody === true) {
+    if (list.length) throw new HttpError(400, "Nobody, or who went home: not both");
+    return said;
+  }
   // A group's win: the group as the season has it at the episode, and its members then.
   if ((rec.wants === "group" || rec.wants === "groupOrOne") && body.group !== undefined) {
     const named = words(body.group).toLowerCase();
@@ -86,7 +96,8 @@ async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBod
     return (names as string[]).sort();
   };
   said.people = inCast(list);
-  if (rec.wants !== "any" && rec.wants !== "exactly" && said.people.length !== 1) throw new HttpError(400, "That one is one person");
+  if (rec.wants === "out" && said.people.length > OUT_AT_ONCE) throw new HttpError(400, `At most ${OUT_AT_ONCE} go home at one vote`);
+  if (rec.wants !== "any" && rec.wants !== "exactly" && rec.wants !== "out" && said.people.length !== 1) throw new HttpError(400, "That one is one person");
   if (rec.wants === "exactly" && said.people.length !== rec.count) throw new HttpError(400, `That one is ${rec.count} people`);
   if (rec.wants === "votes") {
     const v = Number(body.votes);
@@ -161,7 +172,7 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
     }
     // Every tap on the couch's, not only those you may see: the same result is one, whoever shares their watch along.
     const { results } = await couchResults(seasonId, n, couch, user.id, { db: client, all: true });
-    const add = { kind: rec.kind, moment: rec.moment, method: rec.method, segment: rec.segment, onMoment: rec.onMoment, ...said };
+    const add = { kind: rec.kind, moment: rec.moment, method: rec.method, segment: rec.segment, onMoment: rec.onMoment, slot, ...said };
     const match = agreesWith(results, { ...add, at: Math.min(at, aired) }, rec.eachTime);
     let id = match?.id ?? null;
     if (!id) {

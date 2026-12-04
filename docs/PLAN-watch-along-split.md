@@ -273,3 +273,34 @@ check that renders every library rulebook's chips and flags shorts that don't re
   stretch of weeks doesn't add this game to your moment yet (the mock's "Week 13 is this game"); ESPN's real wording for in-game
   updates is matched loosely (questionable, doubtful, ruled out, returned) and wants a look on a live Sunday. The lane needs
   `.ui-atlas/fixtures/espn/football-nfl-2026-11-15.json` (ignored) for the stand-in league's season numbers.
+- **W4, built (2026-12-04), story https://claude.ai/artifact/7LueqnsdLXbVdBAMfSvxSP.** The bar's pill opens the episode's stages above it (`StagesRow` in
+  `src/new/show/score-stages.tsx`; the pill says "next: Vote out" as the row names it, `aria-expanded`); a stage opens its sheet
+  (`StageSheet`), which asks what's known at the moment you opened Score it, from a read of its own (`GET .../watch/[n]/results?entry=&at=`,
+  `src/lib/server/score-stage.ts`; the rule is `stageKnown` in `src/lib/game/live-results.ts`): nothing yet (pick who, Score it), a
+  result the couch scored that has reached you or one of research's (known, untimed): a covered name tag (no face, name or count),
+  "Scored by Joanna and 2 more" or "In the results", the hold (`src/new/ui/hold.tsx`, shared for W5: 0.8 s, a ring filling, let go
+  early and nothing's shown, a failed reveal can be held again), then That's it (the couch's: your confirm at the save time;
+  research's: an add) or Not quite (the faces with theirs ticked, add anyone, Nobody went home; told if it differs). Every save shows
+  its time ("Saves at 41:12 when you started", to the second) and Change opens the slider in place (−10 s, +10 s, the stages you've
+  seen under the track, "as you set it"). Other moments: every any-time kind and each stage's others, the ways out last, Something
+  else (the full Score it, still the editor from Tonight's lines and the calls waiting, which the stages row offers as "1 call to
+  score"). The stages: `src/lib/game/score-stages.ts` (`stagesOf`: segments with something to score, a phase's only in it, from
+  `ScoreIt.phases`; `stageName`: "Reward", "Immunity", and a vote that sends someone home "Vote out" unless the show's name says vote;
+  the outcome is the group's win while there are groups; `stageMark`, `nextStage`: a covered result never ticks a stage or moves next).
+  **Writes that changed:** who went home at a vote is one answer per vote of the night (`vote`; slot `tribalCouncil:out`, then
+  `:out:2`), so a second vote-out is no longer a split with the first; one vote can send two home (one result, up to four); and
+  Nobody went home is a result naming no one (`nobody`), judged right on a night research has no exit, wrong once research has
+  someone out that way. These move only the draft standings (two out at one vote both count; a Nobody confirmed last stops that
+  vote's out counting); research's final scoring, the engine and what a game reads are untouched, so golden, blind and the rehearsal
+  weren't run. `sameResult` also compares slots. Research's facts are read in research's order. Decided: next never skips a stage for
+  a cover (the mock's ph3 says "next: Vote out" with Immunity covered; built as "next: Immunity", since a cover names nothing); the
+  slider's thumb and "Two went home tonight" are bone, not yellow (That's it is the sheet's one yellow); a stage whose outcome isn't
+  one answer (a talk show's tallies) opens the full Score it on its moments; a finale's fire-making isn't a stage (the season's phases
+  don't name the finale; Something else has it). Checks: `tests/score-stages.test.js` (the stages, ticks and next, the later mark
+  hidden at two votes, one per reveal in research's order, a double at one vote, nobody, done, the vote slots), `check-community-scoring.js`
+  (66: the stage read and the new writes through the real routes), `story-live-view.js --stages` (28 checks in the browser, the mock's
+  ph3 to ph12; `--phase=before` shoots today's sheet), `walkthrough.js` (show world on the stages: score-cancel, score-undo, say-draft, filter-back,
+  night-live as expected; calls-score needs the call earlier scenarios make, for a full run; the watch world ran beside this step's
+  fixture runs, which sign its users out, so its misses wait for a run of its own). **Left:** the stage read takes no together session (a together tap reaches it 30 s late; it only means scoring the
+  same thing agrees); research's result nobody timed is offered at any moment you open its stage (a second vote-out research knows
+  shows as a cover after the first: the design's accepted cost); W5's Tonight line and chat hold use `HoldToSee` next.

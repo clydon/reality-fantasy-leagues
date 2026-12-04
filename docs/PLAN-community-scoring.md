@@ -108,6 +108,12 @@ the group named, whoever its members were taken to be; a count of votes, an amou
   that a group is one in the game at the episode (the season's first groups and research's changes: `groupsAt`); that the
   episode has aired to that moment and is yours to watch (watch along's `watchAccess`); and that research's results for the
   episode aren't in. At most 12 taps in ten seconds and 400 an episode, a person.
+- **Score it by stage (2026-12-04, docs/PLAN-watch-along-split.md W4):** who went home at a vote is one answer per vote of the
+  night (`vote`: the first's slot is `key:out`, a later one's `key:out:2`), so a second vote-out is never a split with the first;
+  one vote can send up to four home (one result); `nobody: true` (no `people`) says nobody went home at it, judged right when
+  research has no exit that night and wrong once it has someone out that way. `GET .../results?entry=&at=` is the stage read: what's
+  known of one stage's outcome at your moment, one result at a time (the couch's that has reached you, else research's, untimed);
+  a mark later than your moment never shows, nor research's result such a mark gives.
 - **Draft standings:** `draftStandings(state, episode, results, cast, postMerge)`: research's own once its results for the
   episode are in; until then the counting results as facts on a copy, `applyDecision` each, `computeScores`. A group's win is a
   fact for each member; votes read, "got votes and stayed" for everyone with votes who didn't go home; who then on whom, a fact

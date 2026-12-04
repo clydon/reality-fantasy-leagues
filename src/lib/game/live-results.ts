@@ -60,15 +60,17 @@ export interface LiveResult {
 }
 
 /** What makes two adds the same result. */
-export type ResultKey = Pick<LiveResult, "kind" | "moment" | "method" | "people" | "segment" | "group" | "on" | "member" | "votes" | "units">;
+export type ResultKey = Pick<LiveResult, "kind" | "moment" | "method" | "people" | "segment" | "group" | "on" | "member" | "votes" | "units"> & { slot?: string | null };
 const sameSet = (a: string[] = [], b: string[] = []) => a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
 
 /**
  * Two adds are the same result: the same moment or way out, the same segment, the same people (for a group's win, the same
- * group, whoever its members were taken to be), and the same whom, member, count of votes and number (an amount's).
+ * group, whoever its members were taken to be), and the same whom, member, count of votes and number (an amount's); and, where
+ * both say it, the same slot (who went home at the second vote isn't who went home at the first).
  */
 export function sameResult(a: ResultKey, b: ResultKey): boolean {
   if (a.kind !== b.kind || a.moment !== b.moment || (a.method ?? null) !== (b.method ?? null) || (a.segment ?? null) !== (b.segment ?? null)) return false;
+  if (a.slot !== undefined && b.slot !== undefined && (a.slot ?? null) !== (b.slot ?? null)) return false;
   if ((a.group ?? null) !== (b.group ?? null) || (a.member ?? null) !== (b.member ?? null) || (a.votes ?? null) !== (b.votes ?? null) || !sameSet(a.on, b.on)) return false;
   if (a.units != null && b.units != null && a.units !== b.units) return false;
   return a.group ? true : sameSet(a.people, b.people);
@@ -76,8 +78,21 @@ export function sameResult(a: ResultKey, b: ResultKey): boolean {
 
 /* ---- What one add records ---- */
 
-/** What an add names: nobody, maybe one, one, any, exactly `count`, a group (or one, `groupOrOne`), a team and its member, who then whom, one and their votes, one and a number. */
-export type Wants = "none" | "oneOrNone" | "one" | "any" | "exactly" | "group" | "groupOrOne" | "member" | "whom" | "votes" | "amount";
+/**
+ * What an add names: nobody, maybe one, one, any, exactly `count`, a group (or one, `groupOrOne`), a team and its member, who then
+ * whom, one and their votes, one and a number; or who went home at a vote (`out`: one, two at one vote, or nobody, said as such).
+ */
+export type Wants = "none" | "oneOrNone" | "one" | "any" | "exactly" | "group" | "groupOrOne" | "member" | "whom" | "votes" | "amount" | "out";
+
+/** The most votes a night: Score it numbers each vote-out of the night (the first, the second...), one answer each. */
+export const VOTES_A_NIGHT = 9;
+/** Who went home at a vote has one answer per vote of the night: the first's slot is `${entry}:out`, a later one's `${entry}:out:2`. */
+export const outSlot = (entry: string, vote = 1) => `${entry}:out${vote > 1 ? `:${vote}` : ""}`;
+/** Which vote of the night a slot is (1 for the first), or null for a slot that isn't a vote's. */
+export function voteOfSlot(slot: string | null | undefined): number | null {
+  const m = /:out(?::(\d+))?$/.exec(slot ?? "");
+  return m ? Number(m[1] ?? 1) : null;
+}
 
 /** What an add records, from its Score it entry, before its names are checked against the cast. */
 export interface LiveRecord {
@@ -108,7 +123,7 @@ export function liveRecord(
   shapes: EntryShapes,
   aliases: { events?: Record<string, string>; exits?: Record<string, string> } | null | undefined,
   waysOut: { id: string; name: string }[],
-  body: { entry?: unknown; moment?: unknown; out?: unknown }
+  body: { entry?: unknown; moment?: unknown; out?: unknown; vote?: unknown }
 ): { record: LiveRecord } | { error: [number, string] } {
   const all = [...shapes.segments.flatMap((s) => s.entries.map((e) => ({ e, segment: s.id as string | null }))), ...shapes.anyTime.map((e) => ({ e, segment: null as string | null }))];
   const found = all.find((x) => x.e.key === body.entry);
@@ -121,9 +136,13 @@ export function liveRecord(
   });
   // Who went home: a way out on its own (quit, taken out), or the one a vote causes (`out`).
   if (waysOut.some((w) => w.id === e.key)) return record({ kind: "elimination", moment: "", method: exitName(e.key), slot: `${e.key}:out`, wants: "one" });
+  // A vote's: one answer for each vote of the night (`vote`, the first by default), which may be two people sent home at once, or
+  // nobody (an idol, a tie broken another way): docs/PLAN-watch-along-split.md W4.
   if (body.out === true) {
     if (!e.wayOut?.length) return { error: [400, "Nobody goes home from that"] };
-    return record({ kind: "elimination", moment: "", method: exitName(e.wayOut[0]), slot: `${e.key}:out`, wants: "one" });
+    const vote = body.vote === undefined || body.vote === null ? 1 : Number(body.vote);
+    if (!Number.isInteger(vote) || vote < 1 || vote > VOTES_A_NIGHT) return { error: [400, `vote: which vote of the night, 1 to ${VOTES_A_NIGHT}`] };
+    return record({ kind: "elimination", moment: "", method: exitName(e.wayOut[0]), slot: outSlot(e.key, vote), wants: e.type === "votes" ? "out" : "one" });
   }
   // A vote read: how many its one person has now, as you've counted them (vote by vote): they got votes.
   if (e.type === "votes") {
@@ -234,6 +253,11 @@ function judged(r: LiveResult, facts: ResearchFact[] | null, answered: Set<strin
   // Research says something about this moment: someone has it.
   const says = (type: string) => facts.some((f) => f.kind === "event" && f.eventType === type);
   if (r.kind === "elimination") {
+    // Nobody went home at that vote: right when research says nobody left, or nobody by that way out; wrong once it has someone.
+    if (!r.people.length) {
+      if (ctx.noExit) return "agrees";
+      return facts.some((f) => f.kind === "elimination" && (f.method ?? null) === (r.method ?? null)) ? "contradicts" : "open";
+    }
     if (!ctx.noExit && !facts.some((f) => f.kind === "elimination")) return "open";
     return r.people.every((name) => facts.some((f) => f.kind === "elimination" && f.castawayName === name && (f.method ?? null) === (r.method ?? null))) ? "agrees" : "contradicts";
   }
@@ -284,8 +308,8 @@ export interface Seen {
   /** Who added it (their user ids), for the cover's faces. */
   by: string[];
   covered: boolean;
-  /** Shown only uncovered: what it is. */
-  result?: Pick<LiveResult, "entry" | "kind" | "moment" | "method" | "people" | "segment" | "units" | "group" | "on" | "onMoment" | "member" | "votes">;
+  /** Shown only uncovered: what it is (its slot: which vote of the night a vote-out was, `voteOfSlot`). */
+  result?: Pick<LiveResult, "entry" | "kind" | "moment" | "method" | "people" | "segment" | "units" | "group" | "on" | "onMoment" | "member" | "votes" | "slot">;
   /** One of research's results nobody scored (researchItems): research's, so it agrees and counts, and nobody added it. */
   research?: true;
   /** In a split with these, and whether this side is the one that counts. */
@@ -338,13 +362,115 @@ export function reaching(results: LiveResult[], viewer: Viewer, research: Resear
 }
 
 /** What a result is, once it's shown. */
-function whatItIs(r: LiveResult): NonNullable<Seen["result"]> {
+export function whatItIs(r: LiveResult): NonNullable<Seen["result"]> {
   return {
-    entry: r.entry, kind: r.kind, moment: r.moment, method: r.method ?? null, people: r.people, segment: r.segment, units: r.units ?? null,
+    entry: r.entry, kind: r.kind, moment: r.moment, method: r.method ?? null, people: r.people, segment: r.segment, units: r.units ?? null, slot: r.slot,
     ...(r.group ? { group: r.group } : {}), ...(r.on?.length ? { on: r.on, onMoment: r.onMoment ?? null } : {}),
     ...(r.member ? { member: r.member } : {}), ...(r.votes != null ? { votes: r.votes } : {}),
   };
 }
+
+/* ---- Score it by stage (docs/PLAN-watch-along-split.md W4) ---- */
+
+/** What a stage of the episode decides, as Score it by stage asks it: a moment (who won it), or who went home at a vote. */
+export interface Outcome {
+  entry: string;
+  kind: "event" | "elimination";
+  /** An event's: the season's event id (an order's first place). */
+  moment: string | null;
+  /** An elimination's: its way out, in the words results carry ("Voted Out"). */
+  method: string | null;
+  /** One answer per vote of the night (who went home at a vote), else one answer a night. */
+  byVote: boolean;
+}
+
+/** A stage's outcome from one of Score it's entries: a vote's is who went home; a face-off's and the rest, who won it (its first moment). */
+export function outcomeOf(
+  e: { key: string; type: string; moments: string[]; wayOut?: string[] },
+  aliases: { events?: Record<string, string>; exits?: Record<string, string> } | null | undefined,
+  waysOut: { id: string; name: string }[]
+): Outcome {
+  if (e.type === "votes" && e.wayOut?.length) {
+    const id = e.wayOut[0];
+    return { entry: e.key, kind: "elimination", moment: null, method: aliases?.exits?.[id] || waysOut.find((w) => w.id === id)?.name || id, byVote: true };
+  }
+  const m = e.moments[0] ?? e.key;
+  return { entry: e.key, kind: "event", moment: aliases?.events?.[m] || m, method: null, byVote: false };
+}
+
+/** A result Score it by stage can show you: one the couch scored that has reached you, or one of research's, known but untimed. */
+export interface StageItem {
+  id: string;
+  research: boolean;
+  /** Who scored it (user ids); none for research's. */
+  by: string[];
+  covered: boolean;
+  /** Its moment, a couch result's; null for research's (it has none until someone marks it). */
+  at: number | null;
+  /** Shown only once you've held to see it. */
+  result?: NonNullable<Seen["result"]>;
+}
+
+/**
+ * What's known of a stage's outcome at your moment, one result at a time (the user, 2026-12-04, round 4): the vote you're on (the
+ * first you haven't answered yourself), and the result to show for it, if anyone knows one: the couch's that has reached you (the
+ * earliest; covered until you've opened it), else research's, the first it has that no result on the couch gives (in its order).
+ * A mark later than your moment never shows (it hasn't reached you, and research's result it gives waits for it), and nothing
+ * here counts how many: a double at one vote is one result with two people. Research's own: at most as many votes as it has
+ * people out (a night with nobody out, one), and one answer for any other stage.
+ */
+export function stageKnown(args: {
+  outcome: Outcome;
+  results: LiveResult[];
+  viewer: Viewer;
+  research: ResearchFact[] | null;
+  answered: Set<string>;
+  ctx?: Judging;
+  /** Research's result's stable id, from its key (`stageKey`): research knows what, not when, so it's yours to time from here. */
+  researchId: (key: string) => string;
+}): { vote: number; done: boolean; next: StageItem | null } {
+  const { outcome, viewer, research, answered, ctx = {} } = args;
+  const isOutcome = (r: LiveResult) => r.entry === outcome.entry && r.kind === outcome.kind && (outcome.kind === "elimination" || r.moment === outcome.moment);
+  const mine = (r: LiveResult) => live(r).some((t) => t.userId === viewer.userId);
+  const results = args.results.filter((r) => isOutcome(r) && standing(r));
+  const seenBefore = new Set([...viewer.revealed, ...results.filter(mine).map((r) => r.id)]);
+  const seen = reaching(results, viewer, research, answered, seenBefore, ctx);
+  const byId = new Map(results.map((r) => [r.id, r]));
+  const voteOf = (r: LiveResult) => (outcome.byVote ? (voteOfSlot(r.slot) ?? 1) : 1);
+  // The vote you're on: the first you haven't answered yourself.
+  const yours = new Set(seen.filter((s) => s.mine).map((s) => voteOf(byId.get(s.id)!)));
+  let vote = 1;
+  while (yours.has(vote)) vote++;
+  if (!outcome.byVote && yours.size) return { vote: 1, done: true, next: null };
+  // The couch's: reached you, on this vote, not yours; the earliest.
+  const couch = seen.filter((s) => !s.mine && voteOf(byId.get(s.id)!) === vote).sort((a, b) => a.at - b.at)[0];
+  if (couch) return { vote, done: false, next: { id: couch.id, research: false, by: couch.by, covered: couch.covered, at: couch.at, ...(couch.result ? { result: couch.result } : {}) } };
+  if (!research) return { vote, done: false, next: null };
+  // Research's: what it has for this outcome that no result on the couch gives (any of them, reached or not: a later mark times
+  // it), in its order; one a vote, never more votes than it has people out.
+  const facts = research.filter((f) =>
+    outcome.kind === "elimination" ? f.kind === "elimination" && (f.method ?? null) === outcome.method : f.kind === "event" && f.eventType === outcome.moment
+  );
+  const right = args.results.filter((r) => isOutcome(r) && standing(r) && verdictOf(r, research, answered, ctx) !== "contradicts");
+  const open = facts.filter((f) => !right.some((r) => gives(r, f, ctx)));
+  const item = (key: string, people: string[]): StageItem => {
+    const id = args.researchId(key);
+    const covered = !viewer.revealed.has(id);
+    const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot: outcome.byVote ? outSlot(outcome.entry, vote) : null };
+    return { id, research: true, by: [], covered, at: null, ...(covered ? {} : { result }) };
+  };
+  if (outcome.kind === "event") {
+    if (vote > 1 || !open.length) return { vote, done: false, next: null };
+    return { vote, done: false, next: item(stageKey(outcome, [...new Set(open.map((f) => f.castawayName))].sort()), [...new Set(open.map((f) => f.castawayName))].sort()) };
+  }
+  // Nobody out: research says so, and this is the night's first vote.
+  if (ctx.noExit && !facts.length) return { vote, done: false, next: vote === 1 && !right.some((r) => !r.people.length) ? item(stageKey(outcome, []), []) : null };
+  if (vote > facts.length || !open.length) return { vote, done: false, next: null };
+  return { vote, done: false, next: item(stageKey(outcome, [open[0].castawayName]), [open[0].castawayName]) };
+}
+
+/** A research result's key in a stage: what it is and whom it names (its id is hashed from it, so it names nothing). */
+export const stageKey = (o: Outcome, people: string[]) => `stage:${o.kind}:${o.kind === "event" ? o.moment : o.method}:${people.join(",")}`;
 
 /* ---- Research's results nobody scored ---- */
 
@@ -431,7 +557,7 @@ export function researchReaching(items: (ResearchItem & { id: string })[], viewe
       const covered = !viewer.revealed.has(it.id);
       return {
         id: it.id, at: it.at, by: [], covered, mine: false, verdict: "agrees", counts: true, research: true,
-        ...(covered ? {} : { result: { entry: it.entry, kind: it.kind, moment: it.moment, method: it.method, people: it.people, segment: it.segment, units: null } }),
+        ...(covered ? {} : { result: { entry: it.entry, kind: it.kind, moment: it.moment, method: it.method, people: it.people, segment: it.segment, units: null, slot: null } }),
       };
     });
 }

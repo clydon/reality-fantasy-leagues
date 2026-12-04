@@ -169,7 +169,7 @@ test("each of Score it's entries records as a result, from the show's own rulebo
   assert.deepEqual(sv({ entry: "rewardChallenge" }), { kind: "event", moment: "rewardWin", method: null, onMoment: null, slot: "rewardChallenge:rewardChallengeWon", slotByPerson: false, wants: "groupOrOne" }, "a tribe, or one person once the tribes are gone");
   assert.deepEqual(sv({ entry: "immunityChallengeGroup" }).wants, "group");
   assert.deepEqual(sv({ entry: "tribalCouncil" }), { kind: "event", moment: "survivedVotes", method: null, onMoment: null, slot: "tribalCouncil:votes", slotByPerson: true, wants: "votes" }, "a vote read: one person's count");
-  assert.deepEqual(sv({ entry: "tribalCouncil", out: true }), { kind: "elimination", moment: "", method: "Voted Out", onMoment: null, slot: "tribalCouncil:out", slotByPerson: false, wants: "one" });
+  assert.deepEqual(sv({ entry: "tribalCouncil", out: true }), { kind: "elimination", moment: "", method: "Voted Out", onMoment: null, slot: "tribalCouncil:out", slotByPerson: false, wants: "out" }, "one, two at one vote, or nobody (W4)");
   assert.deepEqual(sv({ entry: "fireMaking", out: true }).method, "Lost Fire-Making", "a face-off whose loser goes home");
   assert.deepEqual(sv({ entry: "quit" }).method, "Quit");
   assert.deepEqual(sv({ entry: "rewardChallenge", out: true }), { error: [400, "Nobody goes home from that"] });

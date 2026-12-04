@@ -46,8 +46,10 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
   const found = entriesOf(sc).get(r.entry);
   const seg = found?.seg ? shortSeg(found.seg.name) : "";
   const label = sc.labels[r.moment] ?? found?.entry.label ?? "";
-  const names = r.people.map((n) => firstOf(sc, n)).join(", ");
-  if (r.kind === "elimination") return { who: `${names} ${(r.method ?? "out").toLowerCase()}`, what: seg || "Left the game" };
+  const firsts = r.people.map((n) => firstOf(sc, n));
+  const names = firsts.join(", ");
+  // Who went home: nobody (W4's Nobody went home), one, or two at one vote ("Kristin and Jelly voted out").
+  if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${(r.method ?? "out").toLowerCase()}` : "Nobody went home", what: seg || "Left the game" };
   if (r.group) return { who: `${r.group} won`, what: seg || label };
   if (r.votes != null) return { who: `${names} got ${r.votes} ${r.votes === 1 ? "vote" : "votes"}`, what: seg };
   if (r.on?.length) return { who: `${names} → ${r.on.map((n) => firstOf(sc, n)).join(", ")}`, what: label };
@@ -80,7 +82,7 @@ export function CastFace({ name, sc, size = 40, mark }: { name: string; sc: Scor
   );
 }
 
-function GroupChip({ name, sc }: { name: string; sc: ScoreIt }) {
+export function GroupChip({ name, sc }: { name: string; sc: ScoreIt }) {
   const color = sc.groups.find((g) => g.name === name)?.color ?? "var(--secondary)";
   return (
     <span className="type-caption inline-grid h-[30px] min-w-[46px] flex-none place-items-center rounded-[3px] px-1.5 text-[12px] tracking-[0.04em] text-[#121018]" style={{ background: color }}>
@@ -257,21 +259,24 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, onReveal, onRevea
 // ---- the bar ----
 
 /** Score it in the chat bar (docs/PLAN-watch-along-split.md W1; the mock's first phone): the screen's one yellow, at the thumb,
- *  naming the next moment under it ("next: Reward"), with a count of the calls waiting to be scored. Before it airs, when it opens. */
-export function ScorePill({ sc, results, opensAt, onScore, waiting = 0 }: { sc: ScoreIt | null; results: LiveSeen[]; opensAt: string | null; onScore: () => void; waiting?: number }) {
-  const next = sc ? nextSegment(sc, results) : null;
+ *  naming the next stage under it as the stages row does ("next: Vote out", W4's `next`), with a count of the calls waiting to be
+ *  scored. Before it airs, when it opens. `expanded`: it opens the stages above it (W4), and says whether they're open. */
+export function ScorePill({ sc, results, opensAt, onScore, waiting = 0, next: named, expanded }: { sc: ScoreIt | null; results: LiveSeen[]; opensAt: string | null; onScore: () => void; waiting?: number; next?: string | null; expanded?: boolean }) {
+  const seg = sc && named === undefined ? nextSegment(sc, results) : null;
+  const nextName = named !== undefined ? named : seg ? thumbSeg(seg.name) : null;
   return (
     <button
       type="button"
       data-score-it
       onClick={onScore}
       disabled={!!opensAt || !sc}
-      aria-label={`Score it${next && !opensAt ? `, next: ${thumbSeg(next.name)}` : ""}${waiting ? `, ${waiting} ${waiting === 1 ? "call" : "calls"} to score` : ""}`}
+      aria-expanded={expanded}
+      aria-label={`Score it${nextName && !opensAt ? `, next: ${nextName}` : ""}${waiting ? `, ${waiting} ${waiting === 1 ? "call" : "calls"} to score` : ""}`}
       className="nd-press relative flex h-11 w-[98px] flex-none flex-col justify-center rounded-[12px] bg-chyron px-2.5 text-left text-chyron-foreground disabled:bg-card disabled:text-muted-foreground"
     >
       {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1.5 -top-1.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-live px-1 text-[11.5px] font-extrabold not-italic text-white shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
       <span className="type-caption block text-[19px] leading-[.95]">Score it</span>
-      <small className="block truncate text-[11px] font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : next ? `next: ${thumbSeg(next.name)}` : "what happened?"}</small>
+      <small data-score-next className="block truncate text-[11px] font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : nextName ? `next: ${nextName}` : "what happened?"}</small>
     </button>
   );
 }
@@ -314,7 +319,7 @@ const ASKS: Record<string, string> = {
 };
 
 /** Who an entry can name tonight, by what you can see (never a covered result): everyone in the game, less its exceptions, said why. */
-function whoCan(sc: ScoreIt, who: Entry["who"], results: LiveSeen[], self?: string): { names: string[]; why: string | null } {
+export function whoCan(sc: ScoreIt, who: Entry["who"], results: LiveSeen[], self?: string): { names: string[]; why: string | null } {
   const seen = results.filter((r) => r.result && !r.covered && r.verdict !== "contradicts").map((r) => r.result!);
   const named = (ids: string[]) => new Set(seen.filter((x) => ids.some((id) => ev(sc, id) === x.moment)).flatMap((x) => x.people));
   let names = sc.cast.map((c) => c.name);
@@ -348,17 +353,18 @@ type Step =
   | { k: "amount"; key: string; person: string | null };
 
 export interface ScoreActions {
-  add: (body: Omit<ScoreAdd, "at">) => Promise<string | null>;
+  /** `at`: when it saves (Score it by stage's save time); else where your clock is now. */
+  add: (body: Omit<ScoreAdd, "at"> & { at?: number }) => Promise<string | null>;
   takeBack: (id: string) => Promise<void>;
   hide: (id: string) => Promise<void>;
 }
 
 /** Where Score it opens: its first question, or a result's own screen (approach B: the picker is the editor). */
-export type ScoreOpen = { k: "what" } | { k: "edit"; r: LiveSeen; adding?: boolean };
+export type ScoreOpen = { k: "what"; seg?: string | null } | { k: "edit"; r: LiveSeen; adding?: boolean };
 
 export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: ScoreIt; open: ScoreOpen | null; results: LiveSeen[]; onClose: () => void; act: ScoreActions; top?: React.ReactNode }) {
   const entries = useMemo(() => entriesOf(sc), [sc]);
-  const first: Step = { k: "what", seg: nextSegment(sc, results)?.id ?? sc.shapes.segments[0]?.id ?? null, who: null };
+  const first: Step = { k: "what", seg: (open?.k === "what" ? open.seg : null) ?? nextSegment(sc, results)?.id ?? sc.shapes.segments[0]?.id ?? null, who: null };
   const [trail, setTrail] = useState<Step[]>([first]);
   const [opened, setOpened] = useState<ScoreOpen | null>(null);
   const [lastVoted, setLastVoted] = useState<string | null>(null);

@@ -686,7 +686,11 @@ also adds five small columns to a result): a couch of four scoring 30 results an
 nothing on a schedule. The live view's game cards (slice 3b) come with the results when they change: your games on the couch
 (one small query), each league's state kept 30 s on the server (20-45 KB each, so a couch of three is ~100 KB at most every 30 s,
 not every read), worked out on the server (no extra poll), ~150 bytes a player in the answer. Backed up with the couch's games (`backup-leagues.js`): a draft is replaced by research's, but whose
-drafts research agreed with is what a scorer's trust would be earned from later.
+drafts research agreed with is what a scorer's trust would be earned from later. **Score it by stage** (docs/PLAN-watch-along-split.md
+W4, 2026-12-04) adds one read when you open a stage's sheet, never on a poll (`GET .../watch/[n]/results?entry=&at=`): the couch's
+results with their taps, your marks on them and on research's, research's results and the events it answers (the same small
+queries as the results' read, the rulebook and answered events from their 30 s caches), under 1 KB back. No new table or column:
+a vote's answer is its slot's text, nobody a result naming no one.
 
 **Watching together (new design, step 13 part 3)** adds one poll, only while someone is in a together watch along with it open and in
 front. A planned night's watch along is one session for everyone in it (`watch_sessions` with `plan_id`, migration 0133: four small

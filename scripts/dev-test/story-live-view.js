@@ -24,6 +24,12 @@
 // face's sheet); jordan's vote-out revealed with motion on (the card opens itself, the face lifts, greys and heads Out, it folds back:
 // stills along the way); opened by hand (Faces, Out), then Stats' calm top (Tribal Council, Who with a group, When, Tonight, a wide
 // chip) and a row's sheet. --plain: the season's cast without groups or photos while it runs (any show's case), put back after.
+// --stages: Score it by stage (docs/PLAN-watch-along-split.md W4, the mock's Score it by stage) instead of the rest, with the spoiler
+// rules checked as it goes: alex at 28:00 scores Reward first (nobody had); the stages row (Reward seen, Immunity's cover giving no
+// tick or time, next on Immunity); Vote out covered (jordan's and riley's marks, no name, no count), its time changed on the slider,
+// a short press that shows nothing, the hold, Not quite, That's it; Vote out again (jordan's second vote-out at 40:00 is ahead of
+// him: hidden); at 41:00 the second vote covered, held; Other moments; then two at one vote and nobody out, each its own couch state.
+// The airing is put 55 minutes back so 40:00 has aired. On a phase=before run (today's screen) it shoots the pill's sheet instead.
 // --outlast: the Outlast card ("Couch Cup") instead of the rest, walked as a person does: swiped to, read whole, someone tapped,
 // folded, Reveal all (tonight's vote on it), a face tapped, Back.
 //
@@ -50,6 +56,7 @@ const FULL = args.includes("--full");
 // --chat: the split's chat (W1), as the mock's first phone has it (the stand-in Reddit, the couch's lines, riley's open call).
 const FOLD = args.includes("--fold");
 const CHAT = args.includes("--chat") || FOLD;
+const STAGES = args.includes("--stages");
 const fakeReddit = require("./fake-reddit");
 let redditStub = null;
 let subWas = null;
@@ -70,23 +77,34 @@ let subWas = null;
   try {
     await ensureSeasonRulebook(pool, sid);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+    const ago = STAGES ? "55 minutes" : "30 minutes";
     await pool.query(
-      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::time WHERE id = $1`,
+      `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '${ago}')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '${ago}')::time WHERE id = $1`,
       [sid]
     );
-    const { rows: toka } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
+    const { rows: toka } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Toka' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 2", [sid]);
     const out1 = toka[0].name;
+    const out2 = toka[1].name;
     for (const who of ["alex", "riley", "jordan"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const add = async (who, body) => {
       const r = await as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
       if (r.status !== 200) throw new Error(`${who} ${JSON.stringify(body)}: ${r.status} ${JSON.stringify(r.body)}`);
       return r.body.id;
     };
-    await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
+    // Score it by stage: its own couch (below); Reward is alex's to score first.
+    const stagesUp = async () => {
+      await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+      await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
+      await add("jordan", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN });
+      await add("riley", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN + 10_000 });
+      await add("jordan", { entry: "tribalCouncil", out: true, people: [out2], vote: 2, at: 40 * MIN });
+    };
+    if (STAGES) await stagesUp();
+    if (!STAGES) await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
     const { rows: savu } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Dina' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
-    await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
+    if (!STAGES) await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
     // --chat stops at 14:00, before them: riley's call on Immunity is open.
-    if (!CHAT) {
+    if (!CHAT && !STAGES) {
       await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
       await add("alex", { entry: "immunityChallengeGroup", group: "Dina", at: 18 * MIN + 20_000 });
       const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
@@ -213,7 +231,163 @@ let subWas = null;
     await pg.locator("[data-watch-pause]").first().click();
     await pg.waitForTimeout(2500);
     await shot("live");
+    if (STAGES && phase === "before") {
+      // Today's Score it from the pill: its first question.
+      await pg.locator("[data-score-it]").click();
+      await pg.waitForTimeout(900);
+      await shot("score-what");
+      await closeSheet();
+      return;
+    }
     if (phase === "before") return;
+    if (STAGES) {
+      let fails = 0;
+      const check = (ok, what) => {
+        console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+        if (!ok) fails++;
+      };
+      const setAt = async (t) => {
+        await pg.locator('[data-watch-nudge="time"]').first().click();
+        await sheet().locator("[data-watch-time]").fill(t);
+        await sheet().getByRole("button", { name: "Set" }).click();
+        await pg.waitForTimeout(800);
+        await closeSheet();
+        await pg.waitForTimeout(2500);
+      };
+      const first = (name) => name.split(" ")[0];
+      const has = (text, name) => text.includes(first(name)) || text.includes(first(name).toUpperCase());
+      const tile = (id) => pg.locator(`[data-stages] [data-stage="${id}"]`);
+      const openStages = async () => {
+        await pg.locator("[data-score-it]").click();
+        await pg.locator("[data-stages]").waitFor({ timeout: 5000 });
+        await pg.waitForTimeout(300);
+      };
+      const stage = async (id, view) => {
+        await tile(id).click();
+        await sheet().locator(`[data-stage-view="${view}"]`).waitFor({ timeout: 8000 });
+        await pg.waitForTimeout(400);
+      };
+      const hold = async (ms) => {
+        const box = await sheet().locator("[data-hold]").boundingBox();
+        await pg.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await pg.mouse.down();
+        await pg.waitForTimeout(ms);
+        await pg.mouse.up();
+        await pg.waitForTimeout(1200);
+      };
+      const sheetText = () => sheet().innerText();
+      // ph12: first to score. Nobody's scored Reward: pick the tribe, Score it. (The start's "Locked in" toast clears first.)
+      await pg.locator("[data-toast].visible").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+      await pg.waitForTimeout(1500);
+      check((await pg.locator("[data-score-next]").innerText()).trim() === "next: Reward", "the bar names the next stage as the row does (next: Reward)");
+      await openStages();
+      await shot("stages-first");
+      await stage("rewardChallenge", "first");
+      check(/nobody's scored it yet/.test(await sheetText()), "first to score: nobody's scored it yet");
+      await sheet().locator('[data-group="Savu"]').click();
+      await shot("stage-first-picked");
+      await sheet().locator('[data-stage-action="go"]').click();
+      await pg.waitForTimeout(2500);
+      // ph3: the stages, Reward seen; jordan's Immunity covered, so no tick or time; next is Immunity (a cover names nothing).
+      check((await pg.locator("[data-score-next]").innerText()).trim() === "next: Immunity", "Reward scored: next: Immunity");
+      await openStages();
+      check((await tile("rewardChallenge").getAttribute("data-seen")) === "1", "Reward: seen, with its time");
+      check((await tile("immunityChallenge").getAttribute("data-seen")) === null && !/\d:\d\d/.test(await tile("immunityChallenge").innerText()), "Immunity, covered: no tick, no time");
+      check((await tile("tribalCouncil").getAttribute("data-seen")) === null && !/\d:\d\d/.test(await tile("tribalCouncil").innerText()), "Vote out, marked ahead of your seeing it: no tick, no time");
+      check((await tile("immunityChallenge").getAttribute("data-next")) === "1", "next: Immunity, never skipped for its cover");
+      await shot("stages-row");
+      // ph4: Vote out, results in: covered, who scored it, no name, no count.
+      await stage("tribalCouncil", "covered");
+      const cov = await sheetText();
+      check(!has(cov, out1) && !has(cov, out2), "covered: names nobody");
+      check(!/\btwo\b|\b2 (people|went)/i.test(cov), "covered: never says how many");
+      check(/Scored by .+ and 1 more/.test(cov), "covered: who scored it (jordan and 1 more)");
+      const startMs = Number(await pg.locator("[data-watch-clock]").first().getAttribute("data-watch-clock")) * 1000;
+      const mmss = (ms) => `${Math.floor(ms / MIN)}:${String(Math.floor((ms % MIN) / 1000)).padStart(2, "0")}`;
+      check(cov.replace(/\s+/g, " ").includes(`Saves at ${mmss(startMs)} when you started`), `the save's time: when you started (${mmss(startMs)})`);
+      await shot("stage-covered");
+      // A press let go early shows nothing.
+      await hold(300);
+      check(!!(await sheet().locator('[data-stage-view="covered"]').count()), "let go early: still covered");
+      // ph6: Change, the slider in place; -10 s twice.
+      await sheet().locator("[data-save-change]").click();
+      await sheet().locator('[data-step="-10"]').click();
+      await sheet().locator('[data-step="-10"]').click();
+      check((await sheet().locator("[data-save-at]").innerText()) === mmss(startMs - 20_000) && /as you set it/.test(await sheetText()), "-10 s twice: 20 s earlier, as you set it");
+      await shot("stage-change");
+      await sheet().locator("[data-save-change]").click();
+      // ph5: held, it shows; only the first vote's.
+      await hold(1100);
+      await sheet().locator('[data-stage-view="shown"]').waitFor({ timeout: 5000 });
+      const shown = await sheetText();
+      check(has(shown, out1), "held: who went home at the first vote");
+      check(!has(shown, out2), "held: never the second vote's (its mark is ahead of you)");
+      await shot("stage-shown");
+      // ph10: Not quite: the results' pick ticked, add anyone, or nobody.
+      await sheet().locator('[data-stage-action="not-quite"]').click();
+      await sheet().locator('[data-stage-view="change"]').waitFor();
+      check((await sheet().locator(`[data-face="${out1}"]`).getAttribute("aria-pressed")) === "true", "Not quite: their pick ticked");
+      await shot("stage-not-quite");
+      await sheet().locator("[data-sheet-back]").click();
+      await pg.waitForTimeout(400);
+      // That's it: marked at 27:40; Tonight says it, the stage ticks.
+      await sheet().locator('[data-stage-action="thats-it"]').click();
+      await pg.waitForTimeout(2500);
+      await shot("stage-thats-it");
+      // ph8, early: Vote out again at 28:00. Jordan's second (40:00) is ahead: nothing known, so it's the first to score the next vote.
+      await openStages();
+      check((await tile("tribalCouncil").getAttribute("data-seen")) === "1", "Vote out: seen, ticked");
+      await stage("tribalCouncil", "first");
+      const early = await sheetText();
+      check(!(await sheet().locator("[data-name-tag-covered], [data-name-tag]").count()), "a later mark stays hidden: no cover, no tag");
+      check(!(await sheet().locator(`[data-face="${out1}"]`).count()), "the next vote's faces leave out who went home at the first");
+      check(/Another vote/.test(early) && early.includes(`✓ ${first(out1)}`), "the next vote: Another vote, with the first's ✓");
+      await shot("stage-second-early");
+      await closeSheet();
+      // ph8: at 41:00 the second vote has reached him, covered; held, only the second.
+      await setAt("41:00");
+      await openStages();
+      await stage("tribalCouncil", "covered");
+      check(!has(await sheetText(), out2), "the second vote: covered");
+      await shot("stage-second-covered");
+      await hold(1100);
+      await sheet().locator('[data-stage-view="shown"]').waitFor({ timeout: 5000 });
+      check(has(await sheetText(), out2), "held: the second vote's");
+      await shot("stage-second-shown");
+      await closeSheet();
+      // ph11: Other moments, every kind, never covered.
+      await openStages();
+      await tile("other").click();
+      await sheet().locator("[data-other-moments]").waitFor();
+      check(!(await sheet().locator("[data-name-tag-covered]").count()), "Other moments: no covers");
+      await shot("stage-other");
+      await sheet().locator("[data-other]").first().click();
+      await pg.waitForTimeout(500);
+      await shot("stage-other-who");
+      await closeSheet();
+      // ph7 and ph9: two at one vote, then nobody, each a couch state of its own (alex back at 28:00, nothing of his).
+      for (const [name, body] of [["stage-two-out", { entry: "tribalCouncil", out: true, people: [out1, out2], at: 26 * MIN }], ["stage-nobody", { entry: "tribalCouncil", out: true, nobody: true, at: 26 * MIN }]]) {
+        await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
+        await add("jordan", body);
+        await setAt("28:00");
+        await openStages();
+        await stage("tribalCouncil", "covered");
+        const c = await sheetText();
+        check(!has(c, out1) && !has(c, out2) && !/\bnobody\b/i.test(c), `${name}: the cover says nothing`);
+        await hold(1100);
+        await sheet().locator('[data-stage-view="shown"]').waitFor({ timeout: 5000 });
+        const t = await sheetText();
+        if (name === "stage-two-out") check((await sheet().locator("[data-name-tag]").count()) === 2 && /Two went home tonight/.test(t), "two at one vote: both tags, Two went home tonight");
+        else check(/Nobody/i.test(t) && /no one went home/i.test(t), "nobody out: said in words");
+        await shot(name);
+        await closeSheet();
+      }
+      const over = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(over <= 1, "nothing wider than the phone");
+      if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
+      if (fails) process.exitCode = 1;
+      return;
+    }
     if (FOLD) {
       await pg.locator('[data-watch-nudge="time"]').first().click();
       await sheet().locator("[data-watch-time]").fill("14:00");

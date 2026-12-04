@@ -286,7 +286,9 @@ Newest first. The plan or archive section named holds the detail.
 before its story goes to the user. It answers BACKLOG 333, 336 and 338, and 332's Score it part. **W1 built** 2026-12-04 (the
 plan's "Built so far"; story https://claude.ai/artifact/VGqkSZwZKXbanL1wktGjKH); **W2 built** 2026-12-04 (folding, both views; story https://claude.ai/artifact/3LUCdhKW8D2AHYYLbbJ2zf); **W3's show half built** 2026-12-04 (the cast rail and card,
 someone going home, the calm stats top with Tonight; story https://claude.ai/artifact/XqewXezu2eW9NtqHvM41Tu); **W3's sports half built** 2026-12-04 (the Players line with live
-Q and OUT, Status · Stats with This game; the same story's last section); W4 (Score it by stage) next, in a new lane session.
+Q and OUT, Status · Stats with This game; the same story's last section); **W4 built** 2026-12-04 (Score it by stage: the stages
+above the bar, a covered tag held to see, That's it or Not quite, every save's time with the slider, Other moments; a vote-out is
+one answer a vote, two at one vote, Nobody went home; story https://claude.ai/artifact/7LueqnsdLXbVdBAMfSvxSP); W5 (covered until you say) next.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";

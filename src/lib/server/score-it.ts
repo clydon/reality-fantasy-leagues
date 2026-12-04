@@ -6,6 +6,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
+import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsAt, scoreBook, waysOf } from "./live-results";
 import { watchAccess } from "./watch-along";
 
@@ -27,6 +28,10 @@ export interface ScoreIt {
    *  they were last in. Nothing of this episode's, so nothing it holds is a spoiler for someone watching it. */
   gone: { name: string; photo: string | null; group: string | null; color: string | null; episode: number; method: string | null }[];
   groups: { name: string; color: string | null }[];
+  /** The season's phases on at this episode (Score it by stage shows a phase's stage only in it). */
+  phases: string[];
+  /** The rulebook's ways out by id (a quit, a medical exit): Other moments lists them last. */
+  waysOut: string[];
 }
 
 export async function scoreItFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<ScoreIt> {
@@ -78,5 +83,9 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
     cast,
     gone,
     groups,
+    phases: Object.entries(phaseRanges(blocks as never, book.phaseStarts) as Record<string, { from: number; until: number | null } | null>)
+      .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
+      .map(([id]) => id),
+    waysOut: waysOf(book).map((w) => w.id),
   };
 }

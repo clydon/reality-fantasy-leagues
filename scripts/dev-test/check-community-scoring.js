@@ -26,6 +26,12 @@
 //     Council's end and 30 s on (7:30, 8:00), covered, and opens with a tap; scoring Episode 6 still works (the user, 2026-12-02:
 //     it gives later viewers the moment research hasn't): riley scores B's fire-making at 7:05, research's agrees, so it reaches
 //     jordan as research's at 7:05 and 30 s on, and research's own fire-making item goes.
+//   - Score it by stage (docs/PLAN-watch-along-split.md W4): the stage read (what's known of a stage at your moment, one result
+//     at a time): alex's Vote out covered (jordan's C, no name, no count), nothing at 7:59 (the mark hasn't reached him; research's
+//     C waits for it), held, That's it (the next vote, nothing known); jordan's second vote's A at 9:10 (no split with C's), hidden
+//     at 9:39, covered at 9:40; two at one vote (one result), five (400), Nobody went home (no names; research's C says it's wrong),
+//     nobody with a name (400), a tenth vote (400); research's Toka Reward, untimed: known to jordan at 2:00, covered, held, timed
+//     by his That's it (done), which then hides it from alex until his mark reaches him (2:30).
 // Puts everything back: the results scored here, the made-up results and Episode 6's air time.
 //
 //   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -268,6 +274,81 @@ const MIN = 60_000;
     check(!!got && got.verdict === "agrees" && got.counts, "at 7:36 it has: research agrees, it counts", JSON.stringify(got));
     const itemsAfter = (await readV("jordan", 9 * MIN, "")).results.filter((s) => s.research).length;
     check(itemsAfter === itemsBefore - 1, "research's own fire-making item is gone (riley's gives it)", JSON.stringify({ itemsBefore, itemsAfter }));
+    // ---------- Score it by stage (docs/PLAN-watch-along-split.md W4) ----------
+    // The stage read (GET .../results?entry=&at=): what's known of a stage's outcome at your moment, one result at a time.
+    const stageOf = (who, entry, at) => as[who].call("GET", `/api/seasons/${sid}/watch/6/results?couch=${couch}&entry=${entry}&at=${at}`);
+    r = await stageOf("alex", "tribalCouncil", 9 * MIN);
+    check(r.status === 200 && r.body.vote === 1 && r.body.next?.id === outC && r.body.next.covered && !r.body.next.result && !JSON.stringify(r.body).includes(C), "stage read: alex's Vote out at 9:00 is jordan's C going home, covered (no name, no count)", JSON.stringify(r.body));
+    r = await stageOf("alex", "tribalCouncil", 7 * MIN + 59_000);
+    check(r.status === 200 && r.body.next === null, "at 7:59 jordan's mark (7:30) hasn't reached him, and research's C waits for it: nothing known", JSON.stringify(r.body));
+    await act("alex", outC, { action: "reveal" });
+    r = await stageOf("alex", "tribalCouncil", 9 * MIN);
+    check(r.body.next?.id === outC && !r.body.next.covered && r.body.next.result?.people?.[0] === C, "held to see: the read shows C", JSON.stringify(r.body));
+    await act("alex", outC, { action: "confirm", at: 9 * MIN });
+    r = await stageOf("alex", "tribalCouncil", 9 * MIN);
+    check(r.body.vote === 2 && r.body.next === null, "That's it: the next vote is his, nothing known (research had one person out)", JSON.stringify(r.body));
+    // Who went home is one answer a vote: the second vote's isn't a split with the first's. Research has A out too (past the final
+    // run, a vote-out research doesn't have would reach nobody who hadn't seen it).
+    {
+      const { rows: ins } = await pool.query(
+        `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
+         VALUES ($1, 6, false, 'elimination', $2, 'Voted Out', '', 'accepted', now()) RETURNING id`,
+        [sid, A]
+      );
+      decisionIds.push(ins[0].id);
+    }
+    r = await add("jordan", { entry: "tribalCouncil", out: true, people: [A], vote: 2, at: 9 * MIN + 10_000, mode: "stream" });
+    const outA = r.body.id;
+    seen = await read("jordan", 10 * MIN);
+    const second = seen.find((s) => s.id === outA);
+    check(r.status === 200 && outA !== outC && !second?.split && second?.result?.slot === "tribalCouncil:out:2" && !seen.find((s) => s.id === outC)?.split, "the second vote's A: its own answer, no split with C's", JSON.stringify(second));
+    r = await stageOf("alex", "tribalCouncil", 9 * MIN + 39_000);
+    check(r.body.vote === 2 && r.body.next === null, "a mark later than his moment stays hidden (jordan's A at 9:10 reaches him at 9:40; at 9:39 nothing, research's A waiting for it)", JSON.stringify(r.body));
+    r = await stageOf("alex", "tribalCouncil", 9 * MIN + 40_000);
+    check(r.body.vote === 2 && r.body.next?.id === outA && r.body.next.covered && !r.body.next.result, "at 9:40 the second vote reaches him, covered, one result", JSON.stringify(r.body));
+    // Two at one vote is one result; more than four isn't; nobody is said as such, never with names; a vote past nine isn't.
+    const { rows: five } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name LIMIT 5", [sid]);
+    r = await add("riley", { entry: "tribalCouncil", out: true, people: [A, B], vote: 3, at: 8 * MIN + 40_000, mode: "stream" });
+    const two = r.body.id;
+    seen = await read("riley", 9 * MIN);
+    check(r.status === 200 && seen.find((s) => s.id === two)?.result?.people?.length === 2, "two at one vote: one result with both", JSON.stringify(seen.find((s) => s.id === two)));
+    r = await add("riley", { entry: "tribalCouncil", out: true, people: five.map((x) => x.name), vote: 3, at: 8 * MIN + 40_000, mode: "stream" });
+    check(r.status === 400, "five at one vote: 400", JSON.stringify(r.body));
+    r = await add("riley", { entry: "tribalCouncil", out: true, nobody: true, vote: 4, at: 8 * MIN + 50_000, mode: "stream" });
+    const nobody = r.body.id;
+    seen = await read("riley", 9 * MIN);
+    const said = seen.find((s) => s.id === nobody);
+    check(r.status === 200 && said?.result?.kind === "elimination" && said.result.people.length === 0, "Nobody went home: a result naming no one", JSON.stringify(said));
+    check(said?.verdict === "contradicts", "past the final run, research's C voted out says Nobody is wrong", JSON.stringify(said));
+    r = await add("riley", { entry: "tribalCouncil", out: true, nobody: true, people: [A], vote: 4, at: 8 * MIN + 50_000, mode: "stream" });
+    check(r.status === 400, "nobody, with a name: 400", JSON.stringify(r.body));
+    r = await add("riley", { entry: "tribalCouncil", out: true, people: [A], vote: 10, at: 8 * MIN + 50_000, mode: "stream" });
+    check(r.status === 400, "a tenth vote of the night: 400", JSON.stringify(r.body));
+    // Research's result nobody timed: Toka won Reward. It's known at any moment you open Reward (you time it), covered until held.
+    for (const p of tokaSeen.result.people) {
+      const { rows: ins } = await pool.query(
+        `INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, status, decided_at)
+         VALUES ($1, 6, false, 'event', $2, '', $3, 'accepted', now()) RETURNING id`,
+        [sid, p, eventOf("rewardChallengeWon")]
+      );
+      decisionIds.push(ins[0].id);
+    }
+    r = await stageOf("jordan", "rewardChallenge", 2 * MIN);
+    const rs = r.body.next;
+    check(r.status === 200 && rs?.research && rs.covered && !rs.result && /^rs_/.test(rs.id) && !rs.names.length, "research's Reward, untimed: known when jordan opens Reward, covered, research's", JSON.stringify(r.body));
+    await act("jordan", rs.id, { action: "reveal" });
+    r = await stageOf("jordan", "rewardChallenge", 2 * MIN);
+    check(r.body.next?.id === rs.id && !r.body.next.covered && r.body.next.result?.people?.length === 4, "held: Toka's four", JSON.stringify(r.body));
+    r = await add("jordan", { entry: "rewardChallenge", group: "Toka", at: 2 * MIN, mode: "stream" });
+    const marked = r.body.id;
+    r = await stageOf("jordan", "rewardChallenge", 2 * MIN);
+    check(r.body.done === true && r.body.next === null, "That's it (his Toka at 2:00): Reward is his, done", JSON.stringify(r.body));
+    r = await stageOf("alex", "rewardChallenge", 2 * MIN + 29_000);
+    check(r.body.next === null, "alex at 2:29: jordan's mark is ahead of him by its 30 s, and research's Toka waits for it", JSON.stringify(r.body));
+    r = await stageOf("alex", "rewardChallenge", 2 * MIN + 30_000);
+    check(r.body.next?.id === marked && r.body.next.covered && !r.body.next.research, "alex at 2:30: jordan's mark has timed it, covered", JSON.stringify(r.body));
+    r = await stageOf("alex", "nothingLikeIt", 2 * MIN);
+    check(r.status === 404, "a stage the show doesn't have: 404", JSON.stringify(r.body));
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);

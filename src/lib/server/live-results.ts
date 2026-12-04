@@ -72,7 +72,7 @@ const TAP_SEEN = `(t.user_id = $4 OR ($3::uuid IS NOT NULL AND t.user_id IN (SEL
 
 /** One of research's results nobody scored, as the read names it: never what it is (the cover names nothing). */
 export const RESEARCH_ITEM = /^rs_[0-9a-f]{20}$/;
-const researchItemId = (seasonId: string, n: number, key: string) => `rs_${createHash("sha1").update(`${seasonId}:${n}:${key}`).digest("hex").slice(0, 20)}`;
+export const researchItemId = (seasonId: string, n: number, key: string) => `rs_${createHash("sha1").update(`${seasonId}:${n}:${key}`).digest("hex").slice(0, 20)}`;
 
 // The parts of a season's rulebook Score it reads (its blocks and aliases, the phase starts the desk confirmed; one rulebook a
 // season, rulebooks_one_per_season), kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
@@ -169,10 +169,10 @@ export async function researchEarly(seasonId: string, n: number, now = Date.now(
  * What judging needs beyond the facts, when the couch's results ask it: research's groups at the episode, a night with no exit, and
  * whether research's results are still early (before the final run at noon the day after it aired: they can't overrule the couch).
  */
-async function judgingFor(seasonId: string, n: number, results: LiveResult[]): Promise<Judging> {
+export async function judgingFor(seasonId: string, n: number, results: LiveResult[], need: { exits?: boolean } = {}): Promise<Judging> {
   const [groupOf, noExit, finalAt] = await Promise.all([
     results.some((r) => r.group) ? groupsAt(seasonId, n) : Promise.resolve(undefined),
-    results.some((r) => r.kind === "elimination")
+    need.exits || results.some((r) => r.kind === "elimination")
       ? pool
           .query("SELECT 1 FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'noexit' LIMIT 1", [seasonId, n])
           .then((q) => q.rows.length > 0)
@@ -187,9 +187,11 @@ async function judgingFor(seasonId: string, n: number, results: LiveResult[]): P
 export async function researchFacts(seasonId: string, n: number): Promise<ResearchFact[] | null> {
   const { rows } = await pool.query<{ kind: string; castaway_name: string; event_type: string | null; method: string | null }>(
     `SELECT kind, castaway_name, event_type, method FROM season_decisions
-      WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')`,
+      WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind IN ('event', 'elimination', 'noexit')
+      ORDER BY created_at, castaway_name`,
     [seasonId, n]
   );
+  // In research's order (who went home first, first: Score it by stage shows one a vote).
   if (!rows.length) return null;
   return rows
     .filter((r) => r.kind !== "noexit")
