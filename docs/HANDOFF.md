@@ -17,9 +17,15 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master at 22a93721, pushed 2026-12-03 at 9:40 PM ET)
+## Live (production = origin/master at 9a727a1e, pushed 2026-12-04 at 12:19 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Round 19: a watch along's every made game and the human guards** (2026-12-04, 9a727a1e, pushed on the user's word; no
+  migration; compare-totals on the 12-02 backup: no league moves). [WALKTHROUGH.md](WALKTHROUGH.md) round 19 (`walkthrough.js
+  --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md), "Round 19's fixes": a pool picked in private reveals at its part's
+  start, a call made during a stoppage opens and settles, the Undo toast keeps clear of the answers, Start it and Undo don't wait
+  for the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, a failed
+  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Next: BACKLOG 346-349 (348 is the design round's list).
 - **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
   migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
   over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a
@@ -174,18 +180,6 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-- **Round 19: a watch along's every made game and the human guards** (2026-12-03, branch `show-calls`, committed, not pushed; no
-  migration). [WALKTHROUGH.md](WALKTHROUGH.md) round 19 (`walkthrough.js --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md),
-  "Round 19's fixes": a pool picked in private reveals at its part's start (its maker locking in first had shut everyone else out), a
-  call made during a stoppage now opens and settles, the Undo toast no longer lies over the answers, Start it and Undo don't wait for
-  the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, the chat's failed
-  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. **Waits on the user:** the push; then BACKLOG 346-349 (348
-  is the design round's list).
-- **Show calls step 7: the episode thread answers the calls** (the user's idea, 2026-12-02; measured, not wired):
-  [PLAN-show-calls.md](PLAN-show-calls.md) step 7. A free local model (Gemma 4 E4B, 5 GB: fits the free VM) labels the live
-  thread's comments; our rule decides. On 4 CPU cores a read every minute stays under a minute, but it's 3 right, 1 wrong, 2
-  undecided of 6 calls: not enough to settle a call alone. **Waiting on the user:** ship it as a suggestion ("The thread says Mike ·
-  Agree") or measure more (each read given the minutes before as context; telling one challenge's cheering from another's).
 
 
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
