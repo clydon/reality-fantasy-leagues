@@ -150,3 +150,26 @@ covered result adds nothing), a row opening the person's sheet (its weekly graph
 **Status · Stats**: the sport's chips (Passing, Rushing, Receiving, Defense) on **this game's live numbers at your moment**, or the
 Season; filtered by team (and position); the same table as the Players tab. A build note: the show's table counts episodes you've
 marked seen; tonight's revealed results need adding to it live.
+
+## Column names everyone can read (the user, 2026-12-04: applies everywhere, not only here)
+
+"We have some shorthand column headers that might not be clear for the users. For sports it's fine because these abbreviations are
+commonly known, but for shows, since the category is so dynamic, it's not as clear." The shorts come from rulebook-moments.js
+`shortOf`: our tables (`SEGMENT_SHORT`: "Had votes", "With most", "Against most"...; `TWIST_SHORT`) for the kinds every show shares, and
+for a show's own moments research's `short` or the label's first 20 letters. Every moment has a full `label`, so any fix is universal.
+Today the app half-does two of the three: stat-table.tsx's caption explains the **sorted** column only, and stats-table.tsx shows a
+header's meaning for 3.5 s on a tap nobody knows to make. Mocked, for the user's pick:
+- **A. A key under the chips** (recommended): each visible column's short in bold, then its meaning in plain words (its label less the
+  chip's own words), always on, about two lines; with clearer shorts in our tables ("Survived votes", "No votes", "With majority",
+  "Against majority") and a rule for research's (one or two plain words that read alone under the chip, never an abbreviation). Sports:
+  the key lists only uncommon abbreviations (a per-sport `common` set: YDS, TD, INT, REC, CAR, CMP, ATT stay unexplained; FF, PD, FREC,
+  TGT get a line).
+- **B. Tap a header for its meaning** (a popover; sorting moves to the arrow).
+- **C. One column at a time in full words** (the moment as the heading, one number with bars, like the player picker).
+
+**Where it has to reach** (the plan's checklist): stats-table.tsx StatsTableView (the Cast tab's Stats, the Players tab, Pick · Stats,
+Lineup · Stats, the watch along's cast card); stat-table.tsx StatTable (ShowPick in Your moves and answers); track-record.tsx; the
+player and cast sheets' per-game lines (player-sheet.tsx names[k].short, show-pick.tsx "what they did"); waivers' Ranked by
+(waivers.tsx); answer-controls' StatPicker columns; and the source: rulebook-moments.js's tables and firstWords, plus the research
+prompt's short-name rule. A check (scripts/dev-test/) that renders every library rulebook's chips and flags shorts that don't read
+alone (abbreviations, cut-off phrases).
