@@ -25,7 +25,7 @@ Newest first. The plan or archive section named holds the detail.
   --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md), "Round 19's fixes": a pool picked in private reveals at its part's
   start, a call made during a stoppage opens and settles, the Undo toast keeps clear of the answers, Start it and Undo don't wait
   for the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, a failed
-  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Next: BACKLOG 346-349 (348 is the design round's list).
+  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907, on `show-calls`, not pushed). Next: 348, a design round through docs/DESIGN-PROCESS.md (with 342).
 - **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
   migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
   over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a
