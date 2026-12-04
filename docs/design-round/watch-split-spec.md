@@ -101,3 +101,13 @@ GIF picker → sent to the chat.
 - Bingo in the watch along (the user's doubts about it; its own door stays wherever else it lives until they decide).
 - Reactions (replaced by text and GIFs, the user's call).
 - A different look for the show's chat than the sports one (one chat, one bar: learned once).
+
+**Round 3 of the mock (the user, 2026-12-04):** they like the **hold to reveal**. A covered result says only **"Tap to reveal"** (naming
+nothing); the tap opens its second level, which says who scored or marked it ("Joanna and 2 more") with the hold. Placements B and C
+are pruned. **Score it by stage** (their idea): Score it opens on the rulebook's stages (Survivor: Reward, Immunity, Vote out) and Other
+moments, from the timeline (a row under the progress bar) or from the bar's pill (the same row above it). A stage with nothing known (you
+first, before the results): pick who. With results in: a **covered name tag** (no face, no name, no count) and who scored it, hold to
+see, then **That's it** (times it for the couch and everyone behind) or **Not quite** (pick what you saw: the results' pick ticked, add
+anyone, or Nobody went home; checked against the results, you're told if they differ). Edge cases drawn: two out (the cover never says
+how many), nobody out (said in words: an idol, a tie, no Tribal), and Other moments, which never shows covers (a covered name behind
+"Found an idol" would say one was found): every kind always listed, you say who, checked quietly.
