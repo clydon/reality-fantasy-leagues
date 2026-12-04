@@ -293,6 +293,20 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // Opened to answer a call (BACKLOG 308: the game's Calls row, the score not held): live, unless you've a clock of your own on it.
   const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));
   const [split, setSplit] = useState(readSplit);
+  // A call's line in the chat brings its card in the strip into view (348 e: one card to answer, the strip's): the game's pane opened
+  // to at least half if the chat had been dragged up over it, then the card scrolled to.
+  useEffect(() => {
+    const show = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      setSplit((x) => Math.max(x, 0.5));
+      requestAnimationFrame(() => {
+        const el = document.querySelector<HTMLElement>(`[data-strip-call="${CSS.escape(id)}"]`);
+        el?.scrollIntoView({ block: "nearest", inline: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      });
+    };
+    window.addEventListener(SHOW_CALL, show);
+    return () => window.removeEventListener(SHOW_CALL, show);
+  }, []);
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
   const clock: GameClock | null = kept ?? (game?.status === "pre" ? live() : null);
@@ -505,8 +519,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     setWaitHalf(null);
     setClock(live());
     setSync(false);
-    // From your own clock, one tap back to it, as it was: a mis-tap here shows the game as it is now (round 19: no ask, no Undo).
-    if (was) toast("You're live now", { undo: () => setClock({ ...was, wall: Date.now() }) });
+    // From your own clock it asks first now (SyncSheet, 348 g), so no Undo after: it couldn't unsee what Skip showed.
   };
   // Baseball watching on: the next half-inning after yours, once it has begun live, is one tap at its first pitch.
   const nextHalf = (() => {
@@ -665,7 +678,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 }}
               />
             )}
-            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} stamp={(at) => gameTimeAt(league, game.plays, at)} />}
+            {!atEnd && <YourGames league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -849,6 +862,10 @@ function SyncSheet(p: {
   const [period, setPeriod] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [why, setWhy] = useState<string | null>(null);
+  // Skip to live from your own clock asks in place first (348 g): it shows what happened since, and an Undo can't unsee a score; the
+  // three buttons sit side by side, so Pause → Skip is an easy slip.
+  const [skipAsk, setSkipAsk] = useState(false);
+  const behindNow = p.clock?.mode === "synced";
   const shownPeriod = period ?? periods[periods.length - 1] ?? 1;
   const halves: { inning: number; half: "top" | "bottom" }[] = [];
   for (const x of plays) if (x.half && !halves.some((h) => h.inning === x.period && h.half === x.half)) halves.push({ inning: x.period, half: x.half });
@@ -925,6 +942,27 @@ function SyncSheet(p: {
             )}
           </>
         )}
+        {skipAsk && behindNow ? (
+          <div data-sport-live-ask className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-[1_1_100%] text-[14px] leading-snug">
+              <b>Skip to live?</b> <span className="text-muted-foreground">You&rsquo;ll see everything that&rsquo;s happened since your clock{p.hidden ? ", the score too" : ""}.</span>
+            </span>
+            <button type="button" data-sport-live-stay onClick={() => setSkipAsk(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
+              Stay
+            </button>
+            <button
+              type="button"
+              data-sport-live-go
+              onClick={() => {
+                setSkipAsk(false);
+                p.onLive();
+              }}
+              className="nd-press h-11 rounded-full bg-foreground px-4 text-[14px] font-bold text-background"
+            >
+              Skip to live
+            </button>
+          </div>
+        ) : (
         <div className="mt-1 flex gap-2">
           {p.onStart && (
             <button type="button" data-sport-from-start onClick={p.onStart} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
@@ -937,15 +975,25 @@ function SyncSheet(p: {
             </button>
           )}
           {p.clock?.mode !== "live" && (
-            <button type="button" data-sport-live onClick={p.onLive} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
+            <button type="button" data-sport-live onClick={() => (behindNow ? setSkipAsk(true) : p.onLive())} className="h-11 flex-1 rounded-[4px] text-[14px] font-bold outline-1 -outline-offset-1 outline-border">
               Skip to live
             </button>
           )}
         </div>
-        {p.hidden && p.clock?.mode !== "live" && <p className="text-[12.5px] text-muted-foreground">Skip to live shows the score now, everywhere.</p>}
+        )}
+        {p.hidden && p.clock?.mode !== "live" && !skipAsk && <p className="text-[12.5px] text-muted-foreground">Skip to live shows the score now, everywhere.</p>}
       </div>
     </Sheet>
   );
+}
+
+/** The chat's call line asking for its card in the strip (SportLive listens). */
+const SHOW_CALL = "gys-show-call";
+/** A call's card in the strip, brought into view; false when there's none there (the line opens the card in place instead). */
+function showCall(leagueId: string): boolean {
+  if (!document.querySelector(`[data-strip-call="${CSS.escape(leagueId)}"]`)) return false;
+  window.dispatchEvent(new CustomEvent(SHOW_CALL, { detail: leagueId }));
+  return true;
 }
 
 /** Swearing masked (on by default: BACKLOG 277), its first letter kept: "f•••". */
@@ -1176,7 +1224,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * `held`: you're behind live on your own clock, and the server's tables are live's, so each game's card holds its table and place
  * until you're through; a call's card holds what happened until you're past it, and a call made ahead of you waits.
  */
-function YourGames({ league, event, sides, on, held, couchId, moment, stamp }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; stamp: (at: number) => string | null }) {
+function YourGames({ league, event, sides, on, held, couchId, moment, beat, stamp }: { league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; beat: number; stamp: (at: number) => string | null }) {
   const mine = (useMySportsGames().data?.games ?? []).filter((g) => g.league === league && g.event === event);
   const seasons = [...new Set(mine.map((g) => g.seasonId))];
   // A game's card opens the game (its pick or your answer while it's open, then its table: BACKLOG 347); Back comes back here.
@@ -1261,7 +1309,7 @@ function YourGames({ league, event, sides, on, held, couchId, moment, stamp }: {
           const c = card.call.call!;
           return (
             <div key={card.key} data-strip-key={card.key} data-strip-call={card.call.leagueId} className={`flex-none snap-start ${width}`}>
-              <CallCard strip league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} onState={report} />
+              <CallCard strip league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
             </div>
           );
         }
@@ -1482,6 +1530,17 @@ function LiveChat(p: {
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
   const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
   const callsIn = couchGames.filter((g) => callIds.has(g.leagueId) && g.you?.playing && g.seasonId).map((g) => ({ seasonId: g.seasonId as string, leagueId: g.leagueId }));
+  // Which calls the strip holds (YourGames' rule: yours, or one made in the last 3 minutes at your moment): the chat's line asks you to
+  // answer only those (round 20: a call closed long before still said Answer).
+  const [nowT, setNowT] = useState(0);
+  useEffect(() => {
+    const tick = () => setNowT(Date.now());
+    tick();
+    const t = setInterval(tick, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const hereT = p.live || !Number.isFinite(p.moment) ? nowT : p.moment;
+  const stripCalls = new Set(couchGames.filter((g) => g.call && callIds.has(g.leagueId) && g.call.at <= hereT && (g.you?.playing || hereT - g.call.at < 3 * 60_000)).map((g) => g.leagueId));
   const callReads = useGamesQuestions(callsIn, 20_000);
   const tally = tallyOf(callReads.map((r) => r.data?.questions[0] ?? null), p.live || !Number.isFinite(p.moment) ? null : p.moment);
   const act = useRoomActions(p.league, p.couchId);
@@ -1640,7 +1699,7 @@ function LiveChat(p: {
               return (
                 <li key={`c:${it.id}`} data-chat-call className={`grid grid-cols-[50px_1fr] gap-2 ${it.fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : ""}`}>
                   <span className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>
-                  <CallCard league={p.league} leagueId={it.call} couchId={p.couchId} sides={p.sides} text={it.text} by={{ name: it.name, userId: it.userId, mine: it.mine }} when={when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} />
+                  <CallCard league={p.league} leagueId={it.call} couchId={p.couchId} sides={p.sides} text={it.text} by={{ name: it.name, userId: it.userId, mine: it.mine }} when={when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} line={{ onShow: showCall, inStrip: stripCalls.has(it.call) }} />
                 </li>
               );
             }

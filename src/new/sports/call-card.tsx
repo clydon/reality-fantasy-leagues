@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
+import { Check, ChevronRight, ChevronUp, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
 import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
@@ -35,6 +35,12 @@ export function CallCard(p: {
   strip?: boolean;
   /** Told what the card shows (open, locked, settled, off), as it changes: the strip orders its cards by it. */
   onState?: (leagueId: string, state: "open" | "locked" | "settled" | "off") => void;
+  /** The plays reached at your moment (a count): while the call waits on its result, each new one asks again at once, so the result
+   *  follows the play on screen rather than the next 15 s read (BACKLOG 348 f). */
+  beat?: number;
+  /** In the chat: a line, not a second card to answer (348 e). `onShow` brings the strip's card into view (false: none there, so the
+   *  line opens the card in place). */
+  line?: { onShow: (leagueId: string) => boolean; inStrip: boolean };
 }) {
   const ordered = [...p.sides].sort((a, b) => Number(a.home) - Number(b.home));
   const games = useCouchGames(p.couchId, !!p.couchId, { calls: true });
@@ -69,6 +75,11 @@ export function CallCard(p: {
   useEffect(() => {
     if (asking) askRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [asking]);
+  // A tap on your own answer: a short press, nothing changed (348 g: it used to take your call back, and a tap to check it's in is
+  // the commonest tap there is).
+  const [nudge, setNudge] = useState<{ value: string; n: number } | null>(null);
+  // The chat's line opened in place (a call with no card in the strip).
+  const [expanded, setExpanded] = useState(false);
   const saidMine = typeof view?.mine === "string" ? view.mine : null;
   const mine = pending !== undefined ? pending : saidMine;
   const open = !closedNow && (!view || view.status === "open");
@@ -86,10 +97,9 @@ export function CallCard(p: {
     byAnswer.set(a, [...(byAnswer.get(a) ?? []), { userId: person.userId, name: person.name, you: person.you }]);
   }
 
-  // `next`: the answer to send (null takes yours back); `tapped`: the answer tapped, for Undo.
-  const send = async (next: string | null, tapped: string) => {
+  const send = async (next: string) => {
     if (!c?.seasonId || !p.couchId) return;
-    setBusy(tapped);
+    setBusy(next);
     setPending(next);
     let sent = false;
     try {
@@ -98,8 +108,6 @@ export function CallCard(p: {
       await answersApi.answer(c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined);
       sent = true;
       await Promise.all([games.refetch(), q.refetch()]);
-      // A second tap on your own answer takes it back: said, with Undo, since a tap to check it's in takes it back too (round 19).
-      if (next === null) toast(`Your call's taken back`, { undo: () => void send(tapped, tapped) });
     } catch (e) {
       const why = (e as Error).message || "";
       if (/closed|under way/i.test(why)) setClosedNow(true);
@@ -114,7 +122,8 @@ export function CallCard(p: {
   const answer = (value: string) => {
     if (!c?.seasonId || busy || !p.couchId) return;
     if (!open) return toast.quiet("Calls on this one have closed");
-    void send(mine === value ? null : value, value);
+    if (mine === value) return setNudge((x) => ({ value, n: (x?.n ?? 0) + 1 }));
+    void send(value);
   };
   if (pending !== undefined && !busy && saidMine === pending) setPending(undefined);
 
@@ -135,6 +144,17 @@ export function CallCard(p: {
       setDeleting(false);
     }
   };
+  // The result follows the play (348 f): a new play at your moment while it waits asks again now, then twice more as the server's own
+  // read of the plays (kept 15 s) catches up.
+  const waitingOn = !!c?.seasonId && playing && !settled;
+  const { beat } = p;
+  const refetchQ = q.refetch;
+  useEffect(() => {
+    if (!waitingOn || beat == null) return;
+    void refetchQ();
+    const ts = [4_000, 12_000].map((ms) => window.setTimeout(() => void refetchQ(), ms));
+    return () => ts.forEach((t) => window.clearTimeout(t));
+  }, [beat, waitingOn, refetchQ]);
   const { onState, leagueId } = p;
   useEffect(() => {
     onState?.(leagueId, state);
@@ -151,6 +171,46 @@ export function CallCard(p: {
         : closedNow && !mine
           ? "Calls closed: it's under way"
           : `Locked · ${mine ? `you said ${labelOf(mine)}, ` : ""}waiting for it to play out`;
+
+  // The chat's line: who made it and the question, and on the right what's yours to do or how it went.
+  if (p.line && !expanded) {
+    // What happened first, then how you did ("Field goal · you missed": a cross beside the result read as "not a field goal").
+    const status = right
+      ? right.length
+        ? { text: mine ? (right.includes(mine) ? labelOf(right[0]) : `${labelOf(right[0])} · you missed`) : labelOf(right[0]), mark: mine && right.includes(mine) ? "won" : null }
+        : { text: "No result", mark: null }
+      : off
+        ? { text: "Off", mark: null }
+        : mine
+          ? { text: labelOf(mine), mark: "mine" }
+          : open && (playing || p.line.inStrip)
+            ? { text: "Answer", mark: "ask" }
+            : { text: "See it", mark: null };
+    return (
+      <button
+        type="button"
+        data-call-chat-line={p.leagueId}
+        data-call-state={state}
+        onClick={() => {
+          if (!p.line!.onShow(p.leagueId)) setExpanded(true);
+        }}
+        className="nd-press flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-secondary/60 px-2.5 py-2 text-left"
+      >
+        <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[12.5px] font-semibold text-muted-foreground">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
+          <b className="line-clamp-2 block text-[14.5px] font-semibold leading-snug">{view?.ask ?? p.text}</b>
+        </span>
+        <span
+          className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "text-chyron-line" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
+        >
+          {status.mark === "won" && <Check className="size-3.5 stroke-[3]" aria-label="You called it" />}
+          {status.text}
+          {status.mark === "ask" && <ChevronUp className="size-3.5" aria-hidden />}
+        </span>
+      </button>
+    );
+  }
 
   return (
     <div
@@ -197,6 +257,8 @@ export function CallCard(p: {
               data-call-option={o.value}
               disabled={!!busy || (!open && !on)}
               onClick={() => void answer(o.value)}
+              style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
+              onAnimationEnd={() => setNudge(null)}
               className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
                 on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
               } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
@@ -235,6 +297,61 @@ export function CallCard(p: {
           {foot}
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * A call's face as its card draws it while it's open: who asks and when, the question, the answers. Make a game's setup shows it as
+ * the card the start makes (a preview: nothing to tap), and Your call, right after Start, with its answers live at once (BACKLOG 348
+ * a, c: the setup listed the answers as a line of words, and Your call drew an empty band until its read came).
+ */
+export function CallFace(p: {
+  league: string;
+  ask: string;
+  options: { value: string; label: string }[];
+  /** The sides, away first, for the answers that are a side. */
+  sides: { id: string; abbr?: string | null; color?: string | null }[];
+  head: string;
+  when: string;
+  /** Live: each answer a button; without it, a preview. */
+  onTap?: (value: string) => void;
+  mine?: string | null;
+  foot?: React.ReactNode;
+}) {
+  const live = !!p.onTap;
+  const cols = p.options.length === 3 ? "grid-cols-3" : "grid-cols-2";
+  return (
+    <div data-call-face={live ? "live" : "preview"} className="rounded-[12px] bg-secondary p-4">
+      <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
+        <span className="min-w-0 truncate">{p.head}</span>
+        <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
+      </div>
+      <p className="type-caption text-[20px] leading-tight">{p.ask}</p>
+      <div role={live ? "radiogroup" : "list"} aria-label={live ? p.ask : "Everyone answers"} className={`mt-2.5 grid gap-2 ${cols}`}>
+        {p.options.map((o) => {
+          const side = p.sides.find((x) => x.id === o.value) ?? null;
+          const across = !!side && p.options.length === 3;
+          const on = p.mine === o.value;
+          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""} ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`;
+          const inner = (
+            <>
+              {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} size="sm" team={`team:${p.league}:${side.id}`} />}
+              <span className={across ? "sr-only" : "min-w-0 flex-1 truncate"}>{o.label}</span>
+            </>
+          );
+          return live ? (
+            <button key={o.value} type="button" role="radio" aria-checked={on} data-make-call={o.value} onClick={() => p.onTap!(o.value)} className={`nd-press ${cls}`}>
+              {inner}
+            </button>
+          ) : (
+            <span key={o.value} role="listitem" data-call-preview={o.value} className={cls}>
+              {inner}
+            </span>
+          );
+        })}
+      </div>
+      {p.foot && <div className="mt-2.5 text-[13px] text-muted-foreground">{p.foot}</div>}
     </div>
   );
 }

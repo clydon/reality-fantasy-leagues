@@ -192,7 +192,10 @@ actions during a watch along, all games that can be created from that menu ... g
 a misclick that should be easily undone ... Prioritize functionality, note design issues". The functional fixes went in with the
 round (WALKTHROUGH.md round 19); these are what's left.
 
-**348. Round 19's design notes** (for a design round through docs/DESIGN-PROCESS.md, with 342; frames in the round's story):
+**348. Round 19's design notes** (designed and built 2026-12-04, waiting on the user's look: the story
+https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE; spec, first view, shape and check in docs/design-round/make-a-game-r20-*.md; four
+choices in the story for the user to keep or overturn. With it, 342's For now square. The rest of 342, better graphics across the
+sheet, stays open. The notes as filed:
 (a) Loading shows nothing: Your call's answers and Your pick's players load into an empty sheet (the placeholder is bg-card on the
 sheet's bg-card). A call's answers are known before the read (make-game.ts callOptions): draw them at once. (b) Start it floats
 mid-sheet with half the screen empty below it (a short setup in an 88% sheet); a quiet toast then sits over the setup's own words (the

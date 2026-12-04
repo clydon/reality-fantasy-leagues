@@ -134,7 +134,9 @@ export function Sheet({
               </Dialog.Close>
             </div>
           </div>
-          <div className={`min-h-0 overflow-y-auto overscroll-contain px-4 ${foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
+          {/* A tall sheet's body takes the room, so its foot sits at the bottom however short the body (BACKLOG 348 b: Start it rode up
+              under a short setup, half the screen empty below it). */}
+          <div className={`min-h-0 ${tall ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
           {foot && (
             <div data-sheet-foot className="relative flex-none px-4 pb-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
               {foot}

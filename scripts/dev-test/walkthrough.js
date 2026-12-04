@@ -1356,6 +1356,41 @@ async function watchWorld(pool) {
     {
       let at = 0;
       let answered = null;
+      // Round 20's story frames (BACKLOG 348): each screen of the sheet as someone meets it, a slow network included. Undone after.
+      await scenario("w-story-make", "Make a game, screen by screen (round 20's frames)", "What the menu, a call's setup, a pool's setup, and the first moment after Start look like at 390.", a, [
+        { you: "Game button (For now)", expect: "Four squares, nothing past the fold to promise more", do: openMake, wait: 800, check: async (x, bf, p) => (await p.locator("[data-make-square]").count()) <= 4 },
+        { you: "Tap Next drive", expect: "The card it makes, previewed; Start it at the bottom", do: (p) => square(p, "call-drive").click({ timeout: 8000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-call-face=preview]").count()) === 1 && (await p.locator("[data-make-start]").evaluate((el) => el.getBoundingClientRect().bottom > window.innerHeight - 40)) },
+        { you: "Back; tap the touchdown pool", expect: "Its setup; Start it at the bottom", do: async (p) => {
+          await p.locator("[data-sheet-back]").click({ timeout: 6000 });
+          await square(p, "pool-td").click({ timeout: 8000 });
+        }, wait: 800, check: async (x, bf, p) => p.locator("[data-make-start]").evaluate((el) => el.getBoundingClientRect().bottom > window.innerHeight - 40) },
+        { you: "Back; Next score; slow network; Start it", expect: "The answers drawn at once, while the call's read is on its way", do: async (p) => {
+          await p.locator("[data-sheet-back]").click({ timeout: 6000 });
+          await p.locator('[data-make-chip="call"]').click();
+          await square(p, "call-next").click({ timeout: 8000 });
+          await slow(p);
+          await p.locator("[data-make-start]").click();
+          await p.locator("[data-make-after]").waitFor({ timeout: 15000 });
+        }, wait: 250, check: async (x, bf, p) => (await p.locator("[data-make-after=call] [data-make-call]").count()) >= 2 },
+        { you: "Undo it", expect: "Not made; the setup again", do: async (p) => {
+          await fast(p);
+          await undoToast(p);
+        }, wait: 1500 },
+        { you: "Back; the touchdown pool; slow network; Start it", expect: "The players drawn at once (no empty sheet); the foot says what to do", do: async (p) => {
+          await p.locator("[data-sheet-back]").click({ timeout: 6000 });
+          await p.locator('[data-make-chip="now"]').click();
+          await square(p, "pool-td").click({ timeout: 8000 });
+          await slow(p);
+          await p.locator("[data-make-start]").click();
+          await p.locator("[data-make-after]").waitFor({ timeout: 15000 });
+        }, wait: 400, check: async (x, bf, p) => (await p.locator("[data-make-after=pick] [data-ring], [data-make-after=pick] [aria-busy] > span").count()) > 2 },
+        { you: "Undo it; Escape", expect: "Not made; closed", do: async (p) => {
+          await fast(p);
+          await undoToast(p).catch(() => {});
+          await p.waitForTimeout(1500);
+          await closeSheets(p);
+        }, wait: 800 },
+      ]);
       await scenario("w-double-start", "A double tap on Start it", "Fingers land twice: the second must not make a second game, nor answer whatever slides under the finger.", a, [
         { you: "Game button › Call it › Next drive", expect: "Its setup", do: async (p) => {
           await openMake(p);
@@ -1439,24 +1474,32 @@ async function watchWorld(pool) {
         }, wait: 500, check: async (x, bf, p) => !!callId && (await p.locator('[data-make-call="Turnover"]').getAttribute("aria-checked")) === "true" },
         { you: "Tap Punt (meant Touchdown)", expect: "Punt chosen", do: (p) => p.locator('[data-make-call="Punt"]').click(), wait: 1200, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) === "true" },
         { you: "Tap Touchdown", expect: "Touchdown chosen, Punt not, in one tap", do: (p) => p.locator('[data-make-call="Touchdown"]').click(), wait: 1500, check: async (x, bf, p) => (await p.locator('[data-make-call="Touchdown"]').getAttribute("aria-checked")) === "true" && (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) !== "true" },
-        { you: "Back to the game; wait out the Undo", expect: "The card in the chat: my call, Touchdown marked", do: async (p) => {
+        { you: "Back to the game; wait out the Undo", expect: "The card in the strip: my call, Touchdown marked (the chat has a line, not a second card)", do: async (p) => {
           await p.getByText("Back to the game").click({ timeout: 4000 }).catch(() => closeSheets(p));
           await p.waitForTimeout(12000);
-        }, wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" },
-        { you: "Tap Touchdown on the card again (checking it's in)", expect: "If that takes it back, it says so with Undo; Undo puts it back", do: async (p) => {
+        }, wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" && (await p.locator(`[data-call-card="${callId}"]`).count()) === 1 && (await p.locator(`[data-call-chat-line="${callId}"]`).count()) === 1 },
+        { you: "Tap Touchdown on the card again (checking it's in)", expect: "It stays mine; nothing said, nothing taken back", do: async (p) => {
           const opt = p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first();
           await opt.click({ timeout: 8000 });
-          await p.waitForTimeout(1500);
-          const said = (await toastOf(p)).text;
-          if (/taken back/i.test(said)) await undoToast(p).catch(() => {});
           await p.waitForTimeout(2500);
-          return { note: `said: "${said}"; then the card: ${(await p.locator(`[data-call-card="${callId}"] [data-call-foot]`).first().textContent()) ?? ""}` };
-        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" },
+          return { note: `said: "${(await toastOf(p)).text}"; then the card: ${(await p.locator(`[data-call-card="${callId}"] [data-call-foot]`).first().textContent()) ?? ""}` };
+        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" && !/taken back/i.test(x.toasts.join(" ")) },
+        { you: "Scroll the strip away, then tap the call's line in the chat", expect: "The strip's card comes back into view", do: async (p) => {
+          await p.locator("[data-sport-cards]").evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+          await p.waitForTimeout(500);
+          await p.locator(`[data-call-chat-line="${callId}"]`).first().click({ timeout: 8000 });
+          await p.waitForTimeout(900);
+          return { note: `the line said: ${((await p.locator(`[data-call-chat-line="${callId}"]`).first().textContent()) ?? "").replace(/\s+/g, " ")}` };
+        }, wait: 300, check: async (x, bf, p) => p.locator(`[data-strip-call="${callId}"]`).evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= -2 && r.right <= window.innerWidth + 2; }) },
       ]);
     }
     s = await as("jordan", w);
     await scenario("w-call-join", "Andrew answers the call on the card, a double tap, on a slow connection", "He drives by, sees the card, taps Field goal twice to be sure.", s, [
-      { you: "This week › sheet › Watch along › Go live", expect: "The live view; Conor's call in the chat", do: goLive(w), wait: 3000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"]`).count()) > 0 },
+      { you: "This week › sheet › Watch along › Go live", expect: "The live view; Conor's call in the strip (or its line in the chat, which opens it)", do: async (p) => {
+        await goLive(w)(p);
+        await p.waitForTimeout(2500);
+        if (!(await p.locator(`[data-call-card="${callId}"]`).count())) await p.locator(`[data-call-chat-line="${callId}"]`).first().click({ timeout: 8000 }).catch(() => {});
+      }, wait: 1500, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"]`).count()) > 0 },
       { you: "Slow network; double-tap Field goal", expect: "Field goal chosen and it stays chosen (a double tap isn't a take-back)", do: async (p) => {
         await slow(p);
         const t = await timeTo(p, (q) => doubleTap(q, q.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first()), async (q) => (await q.locator(`[data-call-card="${callId}"] [data-call-option="Field goal"]`).first().getAttribute("aria-checked")) === "true", 12000);
@@ -1470,7 +1513,7 @@ async function watchWorld(pool) {
 
     // ---- A pick, end to end: the touchdown pool on the 2nd half, picked with a mis-tap, locked, changed ----
     let poolAt = 0;
-    await scenario("w-pool", "A touchdown pool on the 2nd half: pick, mis-tap, lock in, change my mind", "The menu's first pool; Conor picks fast and wants to change after locking.", a, [
+    await scenario("w-pool", "A touchdown pool on the 2nd half: pick, mis-tap, change my mind", "The menu's first pool; Conor picks fast and changes his mind (a tap is the pick since round 20: no Lock in).", a, [
       { you: "Game button › the touchdown pool › When: 2nd half (or the next) › Start it", expect: "My pick: the two teams' players", do: async (p) => {
         await openMake(p);
         await p.locator('[data-make-chip="players"]').click();
@@ -1480,19 +1523,17 @@ async function watchWorld(pool) {
         await p.locator("[data-make-start]").click();
         await p.locator("[data-ring]").first().waitFor({ timeout: 20000 });
       }, wait: 1500, check: async (x, bf, p) => (await p.locator("[data-ring]").count()) > 2 },
-      { you: "Tap the first player", expect: "Picked; the foot says who; Lock in", do: (p) => p.locator("[data-ring]").first().click(), wait: 600, check: async (x, bf, p) => (await p.locator("[data-make-done]").isEnabled()) },
-      { you: "Tap the second player (meant to swap)", expect: "Swapped, saying whom, with Undo", do: (p) => p.locator("[data-ring]").nth(1).click(), wait: 600, check: async (x) => /picked \(was/i.test(x.toasts.join(" ")) },
-      { you: "Undo the swap", expect: "The first again", do: undoToast, wait: 600 },
-      { you: "Double-tap Lock in", expect: "Locked once: \"You're in\", no error; my pick still on screen, Change beside Done", do: (p) => doubleTap(p, p.locator("[data-make-done]")), wait: 2500, check: async (x, bf, p) => /you're in/i.test(x.toasts.join(" ") + (await sheetText(p))) && !(await quietSays(p)) && (await p.locator("[data-make-change]").count()) === 1 },
-      { you: "Change my mind: tap Change, then another player, then Lock in", expect: "Open again with my pick kept; the new one locked", do: async (p) => {
-        await p.locator("[data-make-change]").click({ timeout: 6000 });
-        await p.locator("[data-make-done]").filter({ hasText: /lock in/i }).waitFor({ timeout: 8000 });
-        await p.locator("[data-ring]").nth(2).click({ timeout: 6000 });
-        await p.waitForTimeout(400);
-        await p.locator("[data-make-done]").click({ timeout: 6000 });
-        await p.waitForTimeout(1500);
+      { you: "Tap the first player", expect: "Picked and in: the foot names them, \"Yours · changes until …\"", do: (p) => p.locator("[data-ring]").first().click(), wait: 2000, check: async (x, bf, p) => /yours/i.test((await p.locator("[data-make-pick-foot]").textContent()) ?? "") },
+      { you: "Tap the second player (meant to swap)", expect: "Swapped, saying whom, with Undo", do: (p) => p.locator("[data-ring]").nth(1).click(), wait: 600, check: async (x) => /your pick: .+\(was/i.test(x.toasts.join(" ")) },
+      { you: "Undo the swap", expect: "The first again, still in", do: undoToast, wait: 2500, check: async (x, bf, p) => (await p.locator('[data-ring][aria-pressed="true"], [data-ring][aria-checked="true"]').count()) <= 1 },
+      { you: "Tap my own pick again (checking it's in)", expect: "Still mine; nothing changes", do: (p) => p.locator("[data-ring]").first().click(), wait: 1500, check: async (x, bf, p) => /yours/i.test((await p.locator("[data-make-pick-foot]").textContent()) ?? "") && !(await quietSays(p)) },
+      { you: "Change my mind, on a slow network: double-tap a third player", expect: "The third, at once; one swap, no error", do: async (p) => {
+        await slow(p);
+        await doubleTap(p, p.locator("[data-ring]").nth(2));
+        await p.waitForTimeout(6000);
+        await fast(p);
         return { note: `foot: ${((await p.locator("[data-make-pick-foot]").textContent()) ?? "").replace(/\s+/g, " ").slice(0, 80)}` };
-      }, wait: 300, check: async (x, bf, p) => (await p.locator("[data-make-change]").count()) === 1 },
+      }, wait: 300, check: async (x, bf, p) => /yours/i.test((await p.locator("[data-make-pick-foot]").textContent()) ?? "") && !(await quietSays(p)) },
       { you: "Done", expect: "Closes; the pool stays, my pick locked", do: (p) => p.locator("[data-make-done]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-make-game]").count()) === 0 && (await madeSince(w, poolAt)).length === 1 },
     ]);
     // Andrew comes to the pool after Conor locked in (it used to be revealed then, and nobody could join it).
@@ -1631,8 +1672,8 @@ async function watchWorld(pool) {
         return { note: `moved ${Math.round((t2 - t1) / 1000)} s in 5 s` };
       }, wait: 300, check: async (x, bf, p) => /play/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
       { you: "Tap Play", expect: "It runs again from where she paused", do: (p) => p.locator("[data-sport-pause]").click({ timeout: 6000 }), wait: 3000, check: async (x, bf, p) => /pause/i.test((await p.locator("[data-sport-pause]").textContent()) ?? "") },
-      { you: "Mis-tap Skip to live", expect: "Live, saying so, with Undo back to where she was", do: (p) => p.locator("[data-sport-live]").click({ timeout: 6000 }), wait: 1200, check: async (x) => /live now/i.test(x.toasts.join(" ")) && /undo/i.test(x.toasts.join(" ")) },
-      { you: "Tap Undo", expect: "Her own clock again, where she was (nothing past it shown)", do: undoToast, wait: 1500, check: async (x, bf, p) => (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      { you: "Mis-tap Skip to live", expect: "It asks first, in place (Skip to live? · Stay), nothing shown yet", do: (p) => p.locator("[data-sport-live]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-live-ask]").count()) === 1 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
+      { you: "Tap Stay", expect: "Her own clock, where she was", do: (p) => p.locator("[data-sport-live-stay]").click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await p.locator("[data-sport-live-ask]").count()) === 0 && (await p.locator("[data-sport-clock]").first().getAttribute("data-sport-clock")) === "synced" },
       { you: "Escape; tap Just the scores, then Every play", expect: "The plays narrow to the scores, then all again", do: async (p) => {
         await closeSheets(p);
         const all = await p.locator("[data-sport-play]").count();

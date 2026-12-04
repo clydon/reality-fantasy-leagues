@@ -102,7 +102,14 @@ export function SportPick({
           </div>
         );
     }
-    return <div aria-busy className="mt-3 h-40 animate-pulse rounded-[8px] bg-secondary/50" />;
+    // The numbers on their way: rows drawn where the list will be (a faint block on the sheet read as nothing at all: BACKLOG 348 a).
+    return (
+      <div aria-busy aria-label="Loading the players" className="mt-3 flex flex-col gap-1.5">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <span key={i} className="h-14 animate-pulse rounded-[6px] bg-secondary" />
+        ))}
+      </div>
+    );
   }
   const through = [table!.through, lead.min ? `${lead.min}+ games` : null].filter(Boolean).join(", ");
   const chip = placed.chips.find((c) => c.key === (chipKey ?? placed.chip)) ?? placed.chips[0];

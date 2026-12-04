@@ -87,6 +87,15 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 20 (2026-12-04: Make a game polished, BACKLOG 348)
+
+The design round's walk, `walkthrough.js --world=watch` with round 19's scenarios brought up to the design (a tap is the pick, no
+take-back on a call, Skip to live asks first, one card in the strip and a line in the chat) and a new `w-story-make` (the menu, a
+call's setup, a pool's setup, and the first moment after Start on a slow network, each framed). Confirming walk: 45 of 45 as expected
+(51 steps, the rest to look at). The drive's result showed 3 s after it ended (round 19: up to ~30 s). The show world's `calls-main`
+framed For now's own-question square. Noticed, not this round's: `calls-before`'s first step checks Tonight's calls row 4 s after
+load, before the row has come (its next step taps it fine). Story: https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE.
+
 ## Round 19 (2026-12-03: a watch along's every made game, and the human guards)
 
 The user, in the second quarter of Chiefs at Rams on production: the live view's game button › Call it › Start it said "The season's

@@ -57,15 +57,16 @@ function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[]
         {people.length > 4 && <span className="pl-4 text-[15px] font-extrabold text-muted-foreground">+{people.length - 4}</span>}
       </span>
     );
+  // Sized to the square at 390 (its Yes and No ran past the edge beside the question's tile: PLAN-show-calls.md, Noticed; BACKLOG 342).
   return (
-    <span className="flex items-center gap-1.5" aria-hidden>
+    <span className="flex min-w-0 items-center gap-1" aria-hidden>
       {o.form === "own" && (
-        <span className="grid size-[54px] place-items-center rounded-[12px] bg-foreground/[.08]">
-          <HelpCircle className="size-7" />
+        <span className="grid size-11 flex-none place-items-center rounded-[10px] bg-foreground/[.08]">
+          <HelpCircle className="size-6" />
         </span>
       )}
-      <span className="type-caption grid h-10 place-items-center rounded-[8px] bg-foreground/[.08] px-3 text-[20px]">Yes</span>
-      <span className="type-caption grid h-10 place-items-center rounded-[8px] bg-foreground/[.08] px-3 text-[20px]">No</span>
+      <span className="type-caption grid h-9 flex-none place-items-center rounded-[8px] bg-foreground/[.08] px-2.5 text-[18px]">Yes</span>
+      <span className="type-caption grid h-9 flex-none place-items-center rounded-[8px] bg-foreground/[.08] px-2.5 text-[18px]">No</span>
     </span>
   );
 }

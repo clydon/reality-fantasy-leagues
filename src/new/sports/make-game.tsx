@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ChevronDown, ChevronRight, Minus, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Minus, Plus, Search } from "lucide-react";
 import {
   answersApi,
   draftAct,
@@ -30,6 +30,7 @@ import { Glyph } from "./make-glyphs";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
 import { SportPick } from "../stats/sport-pick";
+import { CallFace } from "./call-card";
 
 // Make a game on the game you're watching (docs/PLAN-make-a-game.md step 4; the design: docs/design-round/make-a-game-journey.md,
 // rounds 1 to 7). One sheet, three doors (a game's sheet, the live view's game button, the Games tab's On now), opened at your
@@ -244,7 +245,8 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
     squares.push({ id: `most-${a.key}`, chips: ["players"], d: base("most", a.key), title: `Most ${a.plural}`, art: <Glyph name="most" className="size-9" />, slots: ["stat", "part"] });
   }
   if (sides.length === 2) for (const c of choices) if (c.id !== def) squares.push({ id: `winner-${c.id}`, chips: ["score"], d: base("winner", "score", { partId: c.id }), title: `Who wins ${c.the}`, art: <TwoSides sides={sides} />, slots: ["part"] });
-  const shown = squares.filter((s) => s.chips.includes(chip)).slice(0, chip === "now" ? 6 : 12);
+  // For now is four: what can be compared at a glance between plays (BACKLOG 348 d); each chip holds the rest.
+  const shown = squares.filter((s) => s.chips.includes(chip)).slice(0, chip === "now" ? 4 : 12);
 
   const open = (x: Draft, next: View = "setup") => {
     setD(x);
@@ -324,12 +326,16 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       foot={
         view === "setup" && d ? (
           <div data-make-foot data-toast-floor className="flex flex-col gap-2">
-            <p data-make-said aria-live="polite" className="min-h-[60px] text-[14px] leading-snug text-muted-foreground">
+            <p data-make-said aria-live="polite" className={`${d.kind === "call" && !moved ? "hidden" : "min-h-[60px]"} text-[14px] leading-snug text-muted-foreground`}>
               {moved && <b className="block font-semibold text-chyron-line">{moved}</b>}
-              {d.kind === "call" ? "" : `${said?.sentence ?? ""} ${hintOf(league, d, chosen)}`}
-              <span className="block">
-                {said?.closes} · {said?.how}
-              </span>
+              {d.kind !== "call" && (
+                <>
+                  {`${said?.sentence ?? ""} ${hintOf(league, d, chosen)}`}
+                  <span className="block">
+                    {said?.closes} · {said?.how}
+                  </span>
+                </>
+              )}
             </p>
             <button type="button" data-make-start disabled={busy || at.status === "post" || (d.kind === "call" && !callOf(d))} onClick={start} className="nd-press type-caption h-14 w-full rounded-[4px] bg-chyron text-[24px] text-chyron-foreground disabled:opacity-60">
               {busy ? "Starting…" : "Start it"}
@@ -338,13 +344,13 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
         ) : undefined
       }
     >
-      <div data-make-game={event} data-make-view={view} className="pb-2">
+      <div data-make-game={event} data-make-view={view} className="flex min-h-full flex-col pb-2">
         {at.status === "post" ? (
           <p className="text-[15px] text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
           <Menu chip={chip} setChip={setChip} squares={shown} onOpen={(s, slot) => open(s.d, slot === "player" ? "player" : "setup")} slotText={(s, slot) => slotText(s.d, slot)} tile={(s, slot) => tileOf(s.d, slot)} loading={!game} />
         ) : view === "setup" && d && d.kind === "call" ? (
-          <CallSetup call={callOf(d)} sides={ordered} />
+          <CallSetup league={league} call={callOf(d)} sides={ordered} when={at.words} />
         ) : view === "setup" && d ? (
           <Setup league={league} d={d} setD={(x) => setD(missing ? { ...x, partId: x.partId === missing ? def : x.partId } : x)} choices={choices} at={at} lineNow={lineNow} player={ofP} players={players} midGame={midGame} sides={sides} onStats={() => setView("stats")} onPlayer={() => setView("player")} />
         ) : view === "stats" && d ? (
@@ -352,7 +358,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
         ) : view === "player" && d ? (
           <PlayerList league={league} stat={d.stat} players={players} chosen={d.of} onPick={(id) => (setD({ ...d, of: id, line: null }), setView("setup"))} />
         ) : view === "started" && made ? (
-          <After league={league} made={made} couchId={couch?.id ?? null} players={players} sides={sides} at={behind ? Math.round(m) : undefined} onRoom={() => {
+          <After league={league} made={made} couchId={couch?.id ?? null} players={players} sides={sides} at={behind ? Math.round(m) : undefined} when={at.words} onRoom={() => {
             // To the draft room as a page: every sheet down with the push, in the same tap (sheet-history.ts takes their entries).
             nav.push(paths.showPage(made.r.seasonId, "draft"));
             onClose();
@@ -432,20 +438,10 @@ function Menu({
           </button>
         ))}
       </div>
-      <p data-make-hint className="mt-3 flex items-start gap-2 text-[14px] leading-snug text-muted-foreground">
-        <SlidersHorizontal className="mt-0.5 size-4 flex-none" aria-hidden />
-        {chip === "call" ? (
-          <span>One question on what happens next, in the game&rsquo;s chat: everyone answers it in a tap.</span>
-        ) : (
-          <span>
-            Each square is a starting point. Tap it to change anything in a <span className="inline-flex items-center gap-0.5 rounded-[4px] bg-secondary px-1.5 font-semibold text-foreground">slot<ChevronDown className="size-3.5" aria-hidden /></span>
-          </span>
-        )}
-      </p>
       {loading ? (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[176px] animate-pulse rounded-[12px] bg-secondary" />
+            <div key={i} className="h-[152px] animate-pulse rounded-[12px] bg-secondary" />
           ))}
         </div>
       ) : (
@@ -473,14 +469,14 @@ function Menu({
               </span>
             ) : null;
             return (
-              <li key={s.id} data-make-square={s.id} className={`relative flex min-h-[176px] flex-col rounded-[12px] bg-secondary p-3 ${s.id === "again" ? "outline-2 -outline-offset-2 outline-foreground/80" : ""}`}>
+              <li key={s.id} data-make-square={s.id} className={`relative flex min-h-[152px] flex-col rounded-[12px] bg-secondary p-3 ${s.id === "again" ? "outline-2 -outline-offset-2 outline-foreground/80" : ""}`}>
                 {/* The square is the button; its slots sit above it, each opening the setup with that choice. */}
                 <button type="button" aria-label={`${s.title}: set it up`} onClick={() => onOpen(s)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
                 <div className="flex min-h-[60px] items-center gap-2">{s.artLast ? [...tiles.map(slotBtn), art] : [art, ...tiles.map(slotBtn)]}</div>
-                <b className="pointer-events-none mt-3 text-[17px] font-bold leading-tight">{s.title}</b>
+                <b className="pointer-events-none mt-2.5 text-[17px] font-bold leading-tight">{s.title}</b>
                 {s.sub && <span className="pointer-events-none mt-1 text-[13px] leading-snug text-muted-foreground">{s.sub}</span>}
                 {s.slots.includes("part") && (
-                  <span className="mt-auto pt-3">
+                  <span className="mt-auto pt-2.5">
                     <button
                       type="button"
                       data-make-slot="part"
@@ -498,6 +494,13 @@ function Menu({
           })}
         </ul>
       )}
+      {/* Said once, quietly, under the squares: the ▾ itself is the cue (the line above the grid read as instructions, 348 d). */}
+      {!loading && chip !== "call" && squares.some((s) => s.slots.length) && (
+        <p data-make-hint className="mt-4 flex items-center justify-center gap-1 text-[13px] text-muted-foreground">
+          Change anything with a <ChevronDown className="size-3.5" aria-label="▾" />
+        </p>
+      )}
+      {!loading && chip === "call" && <p data-make-hint className="mt-4 text-center text-[13px] text-muted-foreground">One question on what happens next: everyone answers it in a tap.</p>}
     </>
   );
 }
@@ -908,6 +911,7 @@ function After({
   players,
   sides,
   at,
+  when,
   onRoom,
   onDone,
 }: {
@@ -917,6 +921,8 @@ function After({
   players: MakePlayer[];
   sides: SideLike[];
   at: number | undefined;
+  /** Your moment as the game's clock says it ("Q2 2:58"): Your call's card carries it, as the chat's will. */
+  when: string;
   onRoom: () => void;
   onDone: () => void;
 }) {
@@ -935,14 +941,13 @@ function After({
     );
   }
   if (d.kind === "pool") return <YourPick league={league} r={r} d={d} said={said} couchId={couchId} players={players} sides={sides} at={at} onDone={onDone} />;
-  return <YourCall r={r} d={d} said={said} sides={sides} at={at} onDone={onDone} />;
+  return <YourCall league={league} r={r} d={d} ask={ask} said={said} sides={sides} at={at} when={when} onDone={onDone} />;
 }
 
 function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: { league: string; r: SportStarted; d: Draft; said: ReturnType<typeof MG.makeWords>; couchId: string | null; players: MakePlayer[]; sides: SideLike[]; at: number | undefined; onDone: () => void }) {
   const q = useSeasonDraft(r.seasonId, couchId, { poll: true });
   const game = q.data?.games.find((g) => g.leagueId === r.leagueId) ?? null;
   const counted = MG.countedOf(league, d.stat);
-  const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // A pool's draft opens at once (the maker's): the picks are in private, nobody waits on anyone. Tried again whenever the players it
   // has change: on a season just made, they're still on their way ("Add the cast first"), and tried once the pick stayed shut for good.
@@ -954,119 +959,170 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
       .then(() => q.refetch())
       .catch(() => {});
   }, [game, r.seasonId, r.leagueId, q]);
-  // Who can be picked, with an injury that keeps them out said (docs/PLAN-player-stats.md: the pick's numbers, SportPick).
+  // Who can be picked, with an injury that keeps them out said (docs/PLAN-player-stats.md: the pick's numbers, SportPick). Until the
+  // game's own list comes, the players the sheet already holds, keyed by name (348 a: the sheet was empty until it came).
+  const byName = useMemo(() => new Map(players.map((p) => [p.name.toLowerCase(), p])), [players]);
   const cast = useMemo(() => {
-    const byName = new Map(players.map((p) => [p.name.toLowerCase(), p]));
+    if (!game) {
+      // Make a game's players are the two sides' rosters already.
+      return players.map((p) => ({ id: `n:${p.name.toLowerCase()}`, name: p.name, team: null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null }));
+    }
     // Only the game's two teams: on either's roster (Make a game's players), else by the team's name (the season holds the league's).
     const ours = (c: { name: string; tribe?: { name: string } | null }) => (players.length ? byName.has(c.name.toLowerCase()) : !sides.length || sides.some((x) => !!c.tribe?.name.endsWith(x.short)));
-    return (game?.cast ?? []).filter(ours).map((c) => {
+    return game.cast.filter(ours).map((c) => {
       const p = byName.get(c.name.toLowerCase());
       const inj = p?.injury ?? null;
       return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null };
     });
-  }, [game?.cast, players, sides]);
+  }, [game, players, sides, byName]);
   // Picks closed: the part began and the pool's been revealed (blind-draft.ts revealAtClose). Yours as it went in.
   const closed = game?.phase === "done";
   const locked = !!game?.you && (closed || game.locked.includes(game.you));
-  const mine = closed ? (game?.teams.find((t) => t.playerId === game.you)?.castawayIds ?? []) : locked ? (game?.mine ?? []) : team;
   const need = game?.size ?? d.count;
-  const lastName = (id: string) => game?.cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "";
+  const server = closed ? (game?.teams.find((t) => t.playerId === game.you)?.castawayIds ?? []) : locked ? (game?.mine ?? []) : [];
+  const serverKey = server.join("|");
+
+  // A tap is the pick (348 g): a full pick is in at once (locked on the server), a tap on another swaps it, and it changes until it
+  // closes. What's shown is the tap's, at once; the saves follow in order behind it, the last tap winning (round 19's rule).
+  const [team, setTeam] = useState<string[]>([]);
+  const want = useRef<string[] | null>(null);
+  const saved = useRef<string[]>([]);
+  const saving = useRef(false);
+  // The server's word while nothing's on its way.
+  useEffect(() => {
+    if (saving.current || want.current) return;
+    saved.current = serverKey ? serverKey.split("|") : [];
+    setTeam(saved.current);
+  }, [serverKey]);
+  // Picked by name before the game's list came: the same people by its ids.
+  const idOf = (id: string) => (id.startsWith("n:") ? (game?.cast.find((c) => c.name.toLowerCase() === id.slice(2))?.id ?? null) : id);
+  const sync = useRef<() => Promise<void>>(async () => {});
+  // Kept current in an effect (a ref isn't written while rendering).
+  useEffect(() => {
+    sync.current = async () => {
+      if (!game?.you || game.phase !== "live" || saving.current || !want.current) return;
+      saving.current = true;
+      setBusy(true);
+      try {
+        while (want.current && want.current.join("|") !== saved.current.join("|")) {
+          const next = want.current.map(idOf).filter((x): x is string => !!x);
+          if (saved.current.length) {
+            await draftAct(r.seasonId, r.leagueId, { action: "unlock", playerId: game.you });
+            saved.current = [];
+          }
+          if (next.length === need) {
+            await draftAct(r.seasonId, r.leagueId, { action: "lock", playerId: game.you, castawayIds: next, ...(at ? { at } : {}) });
+            saved.current = next;
+          }
+          if (want.current.some((x) => x.startsWith("n:"))) want.current = want.current.map((x) => idOf(x) ?? x);
+        }
+        want.current = null;
+        await q.refetch();
+      } catch (e) {
+        want.current = null;
+        toast.quiet((e as Error).message || "That didn't go through. Try again.");
+        await q.refetch();
+        setTeam(saved.current);
+      } finally {
+        saving.current = false;
+        setBusy(false);
+      }
+    };
+  });
+  const phase = game?.phase ?? null;
+  useEffect(() => {
+    if (phase === "live" && want.current) void sync.current();
+  }, [phase]);
+  const ask = (next: string[]) => {
+    setTeam(next);
+    want.current = next;
+    void sync.current();
+  };
+  const lastName = (id: string) => cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "";
+  const mine = closed ? server : team;
   const names = mine.map(lastName).filter(Boolean);
+  const full = mine.length === need;
   const toggle = (id: string) => {
     if (closed) return toast.quiet("Picks have closed: that part of the game has begun");
-    if (locked) return toast.quiet("You're in. Tap Change to pick again.");
-    if (team.includes(id)) setTeam(team.filter((x) => x !== id));
-    else if (team.length < need) setTeam([...team, id]);
-    else {
-      // A pick that replaces another says whom, with Undo (the journey's path 5).
-      const before = team;
-      setTeam([...team.slice(1), id]);
-      toast(`${lastName(id)} picked (was ${lastName(team[0])})`, { undo: () => setTeam(before) });
+    if (team.includes(id)) {
+      // One pick to make: yours already, so it stays (a tap to check it's in changes nothing). Several: a tap takes that one out.
+      if (need === 1) return;
+      return ask(team.filter((x) => x !== id));
     }
+    if (team.length < need) return ask([...team, id]);
+    // A pick that replaces another says whom, with Undo (the journey's path 5).
+    const before = team;
+    ask([...team.slice(1), id]);
+    toast(`Your pick: ${lastName(id)} (was ${lastName(team[0])})`, { undo: () => ask(before) });
   };
-  async function done() {
-    if (!game?.you || busy) return;
-    if (locked) return onDone();
-    if (team.length !== need) return toast.quiet(`Pick ${need - team.length} more`);
-    setBusy(true);
-    try {
-      await draftAct(r.seasonId, r.leagueId, { action: "lock", playerId: game.you, castawayIds: team, ...(at ? { at } : {}) });
-      await q.refetch();
-      // Stays open on your pick, with Change beside Done: "change it until it closes" has somewhere to do it (round 19: it closed on
-      // Lock in, and nothing anywhere could change the pick).
-      toast(`You're in · ${said.closes.replace(/^Picks close/, "change it until it closes:")}`);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  // Change: your pick taken back out (unlocked) to pick again, as it was, until the part begins.
-  async function change() {
-    if (!game?.you || busy || closed) return;
-    setBusy(true);
-    try {
-      const was = game.mine ?? [];
-      await draftAct(r.seasonId, r.leagueId, { action: "unlock", playerId: game.you });
-      setTeam(was);
-      await q.refetch();
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  // "at the 2nd-half kickoff": changes until the kickoff; closes at it.
+  const closesAt = said.closes.replace(/^Picks close /i, "");
+  const until = closesAt.replace(/^at /i, "");
   return (
-    <div data-make-after="pick">
+    <div data-make-after="pick" className="flex flex-1 flex-col">
       <p className="text-[14px] leading-snug text-muted-foreground">
         {said.sentence.replace(/^Each of us picks \d+ \w+ /, "").replace(/^to /, "To ").replace(/\.$/, "")} · {said.closes.toLowerCase()}
       </p>
-      {!game ? (
-        <div aria-busy className="mt-3 h-40 animate-pulse rounded-[8px] bg-card" />
+      {!cast.length ? (
+        <div aria-busy className="mt-3 flex flex-col gap-2">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="h-14 animate-pulse rounded-[6px] bg-secondary" />
+          ))}
+        </div>
       ) : (
+        <div className="mb-3">
         <SportPick league={league} cast={cast} points={counted?.points ?? { [d.stat]: 1 }} likely={counted?.positions ?? []} picked={mine} onToggle={toggle} poolName={said.name} />
+        </div>
       )}
-      <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-3 flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
-        <span className="min-w-0 flex-1">
-          <b className="type-caption block truncate text-[20px]">{names.length ? names.join(", ") : `${mine.length} of ${need} picked`}</b>
-          <span className="text-[13px] text-muted-foreground">{closed ? "Picks closed" : locked ? "You're in · change it until it closes" : `${mine.length} of ${need} · change it until it closes`}</span>
+      <div data-make-pick-foot data-toast-floor className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-border bg-background px-4 pb-1 pt-3">
+        <span className="min-w-0 flex-1" aria-live="polite">
+          <b className="type-caption block truncate text-[20px]">{names.length ? names.join(", ") : need === 1 ? "Tap a player" : `Pick ${need}`}</b>
+          <span className="text-[13px] text-muted-foreground">{closed ? "Picks closed" : full ? `Yours · changes until ${until}` : `${mine.length} of ${need} · closes ${closesAt}`}</span>
         </span>
-        {locked && !closed && (
-          <button type="button" data-make-change disabled={busy} onClick={change} className="nd-press h-12 flex-none px-2 text-[15px] font-semibold underline underline-offset-[3px] disabled:opacity-50">
-            Change
-          </button>
-        )}
-        <button type="button" data-make-done disabled={busy || (!locked && mine.length !== need)} onClick={done} className="nd-press type-caption h-12 rounded-[4px] bg-chyron px-6 text-[22px] text-chyron-foreground disabled:opacity-50">
-          {locked ? "Done" : busy ? "…" : "Lock in"}
+        <button
+          type="button"
+          data-make-done
+          onClick={() => (closed || full || !mine.length ? onDone() : toast.quiet(`Pick ${need - mine.length} more to be in`))}
+          className="nd-press type-caption h-12 rounded-[4px] bg-chyron px-6 text-[22px] text-chyron-foreground"
+        >
+          {busy && !full ? "…" : "Done"}
         </button>
       </div>
     </div>
   );
 }
 
-/** A call's setup: the question and what you'll answer (nothing to change: Start it). */
-function CallSetup({ call, sides }: { call: MG.CallChoice | null; sides: SideLike[] }) {
+/** A call's setup: the card it makes, as everyone will get it (348 c: a preview, nothing to change: Start it). */
+function CallSetup({ league, call, sides, when }: { league: string; call: MG.CallChoice | null; sides: SideLike[]; when: string }) {
   if (!call) return <p className="text-[15px] text-muted-foreground">That call has gone by: the game moved on. Back to choose another.</p>;
   return (
     <div data-make-call-setup={call.id}>
-      <div className="flex items-center gap-3 rounded-[8px] bg-secondary p-4">
-        <CallArt kind={call.id} sides={sides} />
-        <p className="type-caption text-[24px] leading-tight">{call.ask}</p>
-      </div>
-      <Label>Everyone answers</Label>
-      <p className="mt-1.5 text-[16px] font-semibold">{MG.callOptions(call.id, sides).map((o) => o.label).join(" · ")}</p>
-      <p className="mt-4 text-[14px] leading-snug text-muted-foreground">It goes in the game&rsquo;s chat as a card: one tap each, settled the moment it plays out.</p>
+      <CallFace league={league} ask={call.ask} options={MG.callOptions(call.id, sides)} sides={sides} head="Your call" when={when} />
+      <p className="mt-3 text-[14px] leading-snug text-muted-foreground">
+        In the game&rsquo;s chat for everyone · closes {call.closes} · settled the moment it plays out
+      </p>
     </div>
   );
 }
 
 /** A call's picture: the drive's four ends, two teams' marks for who scores, a run for a half inning. */
 export function CallArt({ kind, sides }: { kind: MG.CallKind; sides: SideLike[] }) {
+  // The drive's four ends, each with its word (348 c: four glyphs alone read as decoration; they're the answers, so they say so).
   if (kind === "drive")
     return (
-      <span className="grid grid-cols-2 gap-x-2 gap-y-1.5" aria-hidden>
-        {["football", "goalposts", "punt", "steal"].map((g) => (
-          <Glyph key={g} name={g} className="size-7" />
+      <span className="grid grid-cols-[auto_auto] gap-x-2.5 gap-y-1.5" aria-hidden>
+        {(
+          [
+            ["football", "TD"],
+            ["goalposts", "FG"],
+            ["punt", "Punt"],
+            ["steal", "Turnover"],
+          ] as const
+        ).map(([g, w]) => (
+          <span key={g} className="flex items-center gap-1.5">
+            <Glyph name={g} className="size-5 flex-none" />
+            <span className="type-caption text-[12.5px] leading-none">{w}</span>
+          </span>
         ))}
       </span>
     );
@@ -1074,79 +1130,87 @@ export function CallArt({ kind, sides }: { kind: MG.CallKind; sides: SideLike[] 
   return <TwoSides sides={sides} />;
 }
 
-function YourCall({ r, d, said, sides, at, onDone }: { r: SportStarted; d: Draft; said: ReturnType<typeof MG.makeWords>; sides: SideLike[]; at: number | undefined; onDone: () => void }) {
+function YourCall({ league, r, d, ask, said, sides, at, when, onDone }: { league: string; r: SportStarted; d: Draft; ask: MG.MakeAsk; said: ReturnType<typeof MG.makeWords>; sides: SideLike[]; at: number | undefined; when: string; onDone: () => void }) {
   const q = useGameQuestions(r.seasonId, r.leagueId, null);
   const view = q.data?.questions.find((x) => x.id === d.kind || x.id.startsWith(`${d.kind}.`)) ?? q.data?.questions[0] ?? null;
-  const [busy, setBusy] = useState<string | null>(null);
   const [answered, setAnswered] = useState<string | null>(null);
   // Your answer shows the moment you tap, and the last tap wins: on a slow connection a change of mind made while the first is still
-  // saving is sent after it (round 19: a tap showed nothing for the whole save, and a second answer tapped then did nothing at all).
+  // saving is sent after it (round 19). A tap before the question's read is kept and sent when it comes (348 a: the answers are known
+  // before any read, so they're drawn at once).
   const want = useRef<string | null>(null);
   const saved = useRef<string | null>(null);
   const saving = useRef(false);
-  const answer = async (value: string) => {
-    if (!view) return;
+  const run = useRef<() => Promise<void>>(async () => {});
+  // Kept current in an effect (a ref isn't written while rendering).
+  useEffect(() => {
+    run.current = async () => {
+      if (!view || saving.current || want.current === saved.current) return;
+      saving.current = true;
+      try {
+        while (want.current !== saved.current) {
+          const next = want.current;
+          await answersApi.answer(r.seasonId, r.leagueId, q.data?.episode ?? null, { [view.id]: next }, at);
+          saved.current = next;
+        }
+        // The chat's card on a call reads the same questions: it shows your call at once.
+        void q.refetch();
+        toast(`Called · ${said.closes.toLowerCase()}`);
+      } catch (e) {
+        // Not saved: back to what is.
+        want.current = saved.current;
+        setAnswered(saved.current);
+        toast.quiet((e as Error).message);
+      } finally {
+        saving.current = false;
+      }
+    };
+  });
+  const viewId = view?.id ?? null;
+  useEffect(() => {
+    if (viewId) void run.current();
+  }, [viewId]);
+  const answer = (value: string) => {
     setAnswered(value);
     want.current = value;
-    if (saving.current) return;
-    saving.current = true;
-    try {
-      while (want.current !== saved.current) {
-        const next = want.current;
-        setBusy(next);
-        await answersApi.answer(r.seasonId, r.leagueId, q.data?.episode ?? null, { [view.id]: next }, at);
-        saved.current = next;
-      }
-      // The chat's card on a call reads the same questions: it shows your call at once.
-      void q.refetch();
-      toast(`Called · ${said.closes.toLowerCase()}`);
-    } catch (e) {
-      // Not saved: back to what is.
-      want.current = saved.current;
-      setAnswered(saved.current);
-      toast.quiet((e as Error).message);
-    } finally {
-      saving.current = false;
-      setBusy(null);
-    }
+    void run.current();
   };
-  const options: { value: string; label: string }[] =
+  const ordered = [...sides].sort((a, b) => Number(a.home) - Number(b.home));
+  const back = answered && (
+    <button type="button" onClick={onDone} className="nd-press mt-5 inline-flex h-11 items-center gap-1 text-[15px] font-semibold">
+      Back to the game <ChevronRight className="size-4" aria-hidden />
+    </button>
+  );
+  if (d.kind === "most") {
+    // Most of: the players are the question's own faces, so they come with its read (four rows drawn where they'll be meanwhile).
+    const faces = (view?.faces ?? []).slice(0, 30);
+    return (
+      <div data-make-after="call">
+        <p className="type-caption text-[24px] leading-tight">{said.sentence}</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">{said.closes}</p>
+        <div role="radiogroup" aria-label="Your call" aria-busy={!view} className="mt-3 flex flex-col">
+          {!view
+            ? [0, 1, 2, 3].map((i) => <span key={i} className="my-1 h-12 animate-pulse rounded-[6px] bg-secondary" />)
+            : faces.map((f) => (
+                <button key={f.id} type="button" role="radio" aria-checked={answered === f.id} data-make-call={f.id} onClick={() => answer(f.id)} className="nd-press flex min-h-[56px] items-center justify-between border-b border-border text-left text-[16px] font-semibold">
+                  {f.name}
+                  {answered === f.id && <Check className="size-5" aria-hidden />}
+                </button>
+              ))}
+        </div>
+        {back}
+      </div>
+    );
+  }
+  const options =
     d.kind === "call"
-      ? MG.callOptions(d.call, [...sides].sort((a, b) => Number(a.home) - Number(b.home)))
-      : d.kind === "ou" ? [{ value: "over", label: "Over" }, { value: "under", label: "Under" }] : d.kind === "winner" ? sides.map((s) => ({ value: s.id, label: s.short })) : (view?.faces ?? []).slice(0, 30).map((f) => ({ value: f.id, label: f.name }));
+      ? MG.callOptions(d.call, ordered)
+      : d.kind === "ou"
+        ? [{ value: "over", label: `Over ${ask.line ?? view?.line ?? ""}` }, { value: "under", label: `Under ${ask.line ?? view?.line ?? ""}` }]
+        : ordered.map((s) => ({ value: s.id, label: s.short }));
   return (
     <div data-make-after="call">
-      <p className="type-caption text-[26px] leading-tight">{said.sentence}</p>
-      <p className="mt-1 text-[14px] text-muted-foreground">{said.closes}</p>
-      {!view ? (
-        <div aria-busy className="mt-4 h-28 animate-pulse rounded-[8px] bg-card" />
-      ) : (
-        <div role="radiogroup" aria-label="Your call" className={`mt-4 ${d.kind === "most" ? "flex flex-col" : "grid grid-cols-2 gap-2.5"}`}>
-          {options.map((o) => {
-            const on = answered === o.value;
-            return (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                data-make-call={o.value}
-                onClick={() => answer(o.value)}
-                className={`nd-press ${d.kind === "most" ? "flex min-h-[56px] items-center justify-between border-b border-border text-left text-[16px] font-semibold" : `type-caption h-20 rounded-[8px] text-[28px] ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}`}
-              >
-                {d.kind === "ou" && o.value === "over" ? `Over ${view.line ?? ""}` : d.kind === "ou" ? `Under ${view.line ?? ""}` : o.label}
-                {d.kind === "most" && on && <Check className="size-5" aria-hidden />}
-                {busy === o.value && <span className="sr-only">Saving</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      {answered && (
-        <button type="button" onClick={onDone} className="nd-press mt-5 inline-flex h-11 items-center gap-1 text-[15px] font-semibold">
-          Back to the game <ChevronRight className="size-4" aria-hidden />
-        </button>
-      )}
+      <CallFace league={league} ask={said.sentence} options={options} sides={ordered} head="Your call" when={when} mine={answered} onTap={answer} foot={said.closes} />
+      {back}
     </div>
   );
 }
