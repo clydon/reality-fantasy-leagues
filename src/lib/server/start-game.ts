@@ -398,12 +398,16 @@ export async function startOptions(
   const phases = phasesFrom(season, copy)
     .filter((p) => !p.first && (p.from === null || p.from >= next))
     .map((p) => ({ id: p.id, name: p.name, summary: p.summary, at: p.from }));
+  // A season whose every episode has begun is over, except to a start that includes the one still on (`late`: Include it, and Make a
+  // game's part of the game on now). A one-game season's game is its last episode the night it's played (the user, 2026-12-03: "The
+  // season's over" on the game he was watching, from the live view's game button).
+  const including = late && !!onAir;
   const blocked =
     h.ready === false && !sportLeague
       ? `Make ${show} a game first`
-      : over && keeps
+      : over && keeps && !including
         ? `The season's over: a game here starts with the next ${part.singular}`
-        : over && !pace
+        : over && !pace && !including
           ? "The season's over: every episode has aired"
           : null;
   if (ownPace) {

@@ -248,6 +248,27 @@ export async function storeEvents(provider: string, league: string, events: Spor
  * team game its day's scoreboard hasn't got (moved to another day: the same event, ESPN's "Rescheduled from Sep. 26") is looked up
  * on its first side's schedule (movedGames), its new start kept with it and on its links.
  */
+/**
+ * Each sports season's status from its games (the hourly job, refreshSportsEvents): airing once one has begun, completed once every
+ * one is final (a team's season that grows, once its team is out), else upcoming. `only`: just these seasons (a check's world, so it
+ * reads a season as production would an hour after kickoff).
+ */
+export async function seasonStatuses(now: Date, only: string[] | null = null, db: Queryable = pool): Promise<void> {
+  await db.query(
+    `UPDATE show_seasons ss SET status = x.status, updated_at = now()
+       FROM (SELECT m.season_id,
+                    -- Step 2.7: a team's season that grows is completed only once its team is out (team-season.ts: ended_at).
+                    CASE WHEN bool_and(COALESCE(f.state = 'post', false)) AND (m.regular_through IS NULL OR m.ended_at IS NOT NULL) THEN 'completed'
+                         WHEN bool_or(f.state IN ('in', 'post') OR e.starts_at <= $1) THEN 'airing' ELSE 'upcoming' END AS status
+               FROM sports_matchups m JOIN season_events e ON e.season_id = m.season_id
+               LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+              WHERE $2::uuid[] IS NULL OR m.season_id = ANY($2::uuid[])
+              GROUP BY m.season_id, m.regular_through, m.ended_at) x
+      WHERE ss.id = x.season_id AND ss.status IS DISTINCT FROM x.status`,
+    [now, only]
+  );
+}
+
 export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; now?: Date; only?: string[] } = {}): Promise<{ days: number; stored: number; finals: number; corrected: number; errors: string[] }> {
   const now = opts.now ?? new Date();
   const providers = opts.providers ?? sportsProviders();
@@ -317,18 +338,7 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`moved: ${(e as Error).message.slice(0, 160)}`);
   }
-  await pool.query(
-    `UPDATE show_seasons ss SET status = x.status, updated_at = now()
-       FROM (SELECT m.season_id,
-                    -- Step 2.7: a team's season that grows is completed only once its team is out (team-season.ts: ended_at).
-                    CASE WHEN bool_and(COALESCE(f.state = 'post', false)) AND (m.regular_through IS NULL OR m.ended_at IS NOT NULL) THEN 'completed'
-                         WHEN bool_or(f.state IN ('in', 'post') OR e.starts_at <= $1) THEN 'airing' ELSE 'upcoming' END AS status
-               FROM sports_matchups m JOIN season_events e ON e.season_id = m.season_id
-               LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-              GROUP BY m.season_id, m.regular_through, m.ended_at) x
-      WHERE ss.id = x.season_id AND ss.status IS DISTINCT FROM x.status`,
-    [now]
-  );
+  await seasonStatuses(now);
   // L3 parts 1 and 3: the games and events just final, their counts saved with them (finals.ts).
   // Step 1.2: and kept finals read again, a changed one (a correction) kept anew.
   let finals = 0;

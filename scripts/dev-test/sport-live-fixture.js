@@ -10,6 +10,13 @@
 //                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals) or "mlb" (Red Sox at Yankees)
 //                                                    // over: minutes since its last play, in place of into: the game's final
 //                                                    // (ESPN and the stored rows say so), for a game watched after it ended
+//                                                    // seasons: ["matchup", "slate"]: the couch plays the game on these too, as
+//                                                    // production's couch did on 2026-12-03 ("matchup": the game added as a season
+//                                                    // of its own, then a Pick'em on it; "slate": the league's season week by week,
+//                                                    // This week's Pick'em), all before kickoff. world.others has each one's ids.
+//   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
+//   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
+//   "The season's over" from Make a game on the game on now).
 //   world.headers  ({ "x-gys-sports": <stand-in> }: give it to browser.js open() so the app's sports reads go to the stand-in; with
 //                  `reddit: true`, "x-gys-reddit" too: fake-reddit.js, the home team's subreddit's game thread at the recording's times)
 //   world.league, world.event, world.home, world.away, world.couchId, world.replay (fake-espn's: .at(), .set(at), .pause())
@@ -68,7 +75,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", reddit = false, over = null } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", reddit = false, over = null, seasons = [] } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -100,6 +107,19 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
   const alex = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers });
   const started = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: "pickem", tell: false });
   if (started.status !== 200) throw new Error(`couldn't start a Pick'em on the game: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
+  // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
+  const others = {};
+  for (const kind of seasons) {
+    let r;
+    if (kind === "matchup") {
+      const add = await alex.call("POST", "/api/sports/add", { league: LEAGUE, team: teams[0].id, games: [event] });
+      if (add.status !== 200) throw new Error(`couldn't add the game as its own season: ${add.status} ${JSON.stringify(add.body).slice(0, 300)}`);
+      r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { seasonId: add.body.seasonId, game: "pickem", only: true, tell: false });
+    } else if (kind === "slate") r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, slate: {}, game: "pickem", only: true, tell: false });
+    else throw new Error(`seasons: "matchup" or "slate", not ${kind}`);
+    if (r.status !== 200) throw new Error(`couldn't start a game on the ${kind}: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    others[kind] = { seasonId: r.body.seasonId, leagueId: r.body.leagueId };
+  }
   // Now it's on: started `into` minutes before the replay's moment, the stand-in and the stored rows agreeing.
   const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
   const b = bounds(s, sport);
@@ -117,6 +137,9 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
     [LEAGUE, kickoff]
   );
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
+  // Each of its seasons as production's hourly job leaves it once the game's begun (airing; completed once over).
+  const { rows: mine } = await pool.query("SELECT DISTINCT season_id FROM season_events WHERE league = $1", [LEAGUE]);
+  await jiti("../../src/lib/server/sports/matchup.ts").seasonStatuses(new Date(), mine.map((x) => x.season_id));
   const r = espn.replay(s, { speed, from });
   // reddit: the home team's subreddit's game thread (the stand-in league reads as the NFL's or MLB's: subreddits.ts), its comments at
   // the recording's own times (a cheer just after each score, a line every 30 s from kickoff, one buried at -8, one deleted, one that
@@ -166,6 +189,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
     couchId: fx.couchId,
     seasonId: started.body.seasonId ?? null,
     leagueId: started.body.leagueId ?? null,
+    others,
     replay: r,
     reddit: rd,
     // The recording's own moments (a GameClock's `at`): its first and last plays.

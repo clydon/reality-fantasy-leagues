@@ -14,6 +14,7 @@ import { startOptions } from "../start-game";
 import { addGames, addSlate, regularOf, seasonGames, type AddAsk, type SlateAsk } from "./find";
 import { sportsProviders } from "./index";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
+import { teamOfKey } from "./team-season";
 import { fantasySeasonEnd, regularEnd } from "../air-times";
 import type { SportsEvent } from "./types";
 import type { SportsProvider } from "./types";
@@ -64,15 +65,28 @@ async function teamSeasonFor(
   if (!ask || typeof ask !== "object" || ask.whole || typeof ask.team !== "string" || typeof ask.league !== "string" || !Array.isArray(ask.games) || ask.games.length !== 1) return { season: null };
   const id = ask.games[0];
   if (couchId) {
+    // Only a season where the game is an episode of its own (a team's, a matchup's): never a league's slate, whose week is many games,
+    // so a one-game game there would be the whole week's (a Pick'em of every game) or a part of no one game (partOpens reads an
+    // episode). Of those, the asked team's season first, then the other side's, then a matchup's; each the one the couch played on
+    // last. It was the first by id (2026-12-03: a one-game "Chiefs at Rams" season the couch had added, over by the second quarter,
+    // was taken over the Rams' season and refused Make a game there).
     const { rows } = await pool.query(
-      `SELECT se.season_id, se.episode, se.name, COALESCE(ss.name, sh.name) AS season FROM season_events se
+      `SELECT se.season_id, se.episode, se.name, COALESCE(ss.name, sh.name) AS season,
+              (SELECT m.key FROM sports_matchups m WHERE m.season_id = se.season_id LIMIT 1) AS key,
+              (SELECT max(l.created_at) FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.couch_id = $2 AND l.deleted_at IS NULL AND ss.id = se.season_id) AS played
+         FROM season_events se
          JOIN show_seasons ss ON ss.id = se.season_id JOIN shows sh ON sh.id = ss.show_id
-        WHERE se.event_id = $1 AND EXISTS (
-          SELECT 1 FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.couch_id = $2 AND l.deleted_at IS NULL AND ss.id = se.season_id)
-        ORDER BY se.season_id LIMIT 1`,
-      [id, couchId]
+        WHERE se.event_id = $1 AND se.league = $3
+          AND NOT EXISTS (SELECT 1 FROM season_events o WHERE o.season_id = se.season_id AND o.episode = se.episode AND o.event_id <> se.event_id)
+          AND EXISTS (SELECT 1 FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.couch_id = $2 AND l.deleted_at IS NULL AND ss.id = se.season_id)`,
+      [id, couchId, ask.league.toLowerCase()]
     );
-    if (rows[0]) return { season: { seasonId: rows[0].season_id, name: rows[0].season, episode: rows[0].episode, game: rows[0].name ?? null } };
+    const rank = (r: { key: string | null }) => {
+      const team = r.key ? teamOfKey(r.key)?.team : undefined;
+      return team === ask.team ? 0 : team ? 1 : 2;
+    };
+    const best = rows.sort((a, b) => rank(a) - rank(b) || new Date(b.played).getTime() - new Date(a.played).getTime())[0];
+    if (best) return { season: { seasonId: best.season_id, name: best.season, episode: best.episode, game: best.name ?? null } };
   }
   const p = (providers ?? sportsProviders())[0];
   if (!p) return { season: null };
@@ -130,7 +144,6 @@ export async function startSport(
   }
   const o = await startOptions(user, seasonId, couchId, null, now);
   if (!o.sport) throw new HttpError(409, "That isn't a sport's season");
-  if (o.blocked) throw new HttpError(409, o.blocked);
   // Make a game (docs/PLAN-make-a-game.md step 4): the spec from the maker's choice (make-game.ts makeSpec), never one the sheet
   // sends; one game, named and said as the sheet said it.
   const make = game === "make" && isObj(body.make) ? (body.make as unknown as MakeAsk) : null;
@@ -143,6 +156,10 @@ export async function startSport(
   // A part of the game on now (step 1): the game on now, included (startFromSpec's `late`), while its part hasn't begun.
   const onNow = !!make?.part && (teamEpisode !== null ? !listed.includes(teamEpisode) : !listed.length);
   const nowOpts = onNow ? await startOptions(user, seasonId, couchId, null, now, true, teamEpisode ?? undefined) : null;
+  // Checked as the start it is: a one-game season is over once its game has begun, but not to a part of that game still to come (the
+  // user, 2026-12-03: "The season's over: a game here starts with the next game", in the second quarter of the game he was watching).
+  const blocked = nowOpts ? nowOpts.blocked : o.blocked;
+  if (blocked) throw new HttpError(409, blocked);
   if (onNow && !nowOpts?.late) throw new HttpError(409, "That game isn't on now: it's over, or hasn't a part left to start");
   if (!onNow && !listed.length) throw new HttpError(409, "Every game has started: picks closed at the start");
   if (!onNow && teamEpisode !== null && !listed.includes(teamEpisode)) throw new HttpError(409, "That game has started: picks closed at the start");
