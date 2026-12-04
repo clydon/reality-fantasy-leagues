@@ -54,7 +54,26 @@ in"), its state on the right (Open 1:57 / Locked / ✓ / your number), a chevron
 chat doesn't move). An open card's header carries a fold chevron. Several folded lines stack (no swiping for folded cards); open cards
 keep today's anatomy.
 
-## Score it, three placements (the user chooses from the mock)
+## Motion (the user: "folding should also have some delightful animation, especially on when something changed")
+
+Fold and open: the card's height springs (340 ms, cubic-bezier(.2,.8,.2,1)), its body fades in after 80 ms, the chevron turns. A change:
+a light sweeps across the line (900 ms), the number counts up (700 ms, ease-out), "+5" floats off, the new place pops in (a spring), then
+the card opens itself with the change marked and a thin line along its foot drains over the 8 s before it folds back. Reduced motion:
+every one of these switches instantly.
+
+## Mark a moment (the user, 2026-12-04: "we know *what* happened, just not *when*")
+
+Score it means "it just happened" and asks only what the app doesn't know. Live with nothing known, it's today's Score it (what happened
+gives the time too). Behind with research's results in, it asks one thing about the next stage, in its outcome's words ("Seen who won
+Immunity?", "Seen who went home?"), never "start" or "end": what's marked is the moment the outcome was seen. **Hold to reveal**
+(0.8 s, a ring filling; let go early and nothing's shown), since an early tap would spoil it and an Undo can't unsee. The mark is the
+stage's time for the couch, as a live score's is (BACKLOG 332's `at`, 30 s on for others): the result lands for you (the plate with
+Undo, which moves the time; the pin drops; the cards that changed play their change) and reaches everyone behind you at that moment.
+Marking a later stage also reveals an unmarked earlier one there. Late? It's yours at now, with −10 s and "back to the stage's start"
+(332's picker). Open: does a mark time it for others by itself (recommended, as live scores do) or only nudge them; and are marks shared
+between couches (a time, no opinion) so most people never need to mark.
+
+## Score it's place: **A, in the bar** (the user's pick, 2026-12-04)
 
 - **A. In the bar:** a yellow Score it pill where the filters were; the filters move to a small control at the chat pane's top edge.
 - **B. Docked above the seam:** a full-width yellow "Score it · next: Reward" at the bottom of the top pane.
