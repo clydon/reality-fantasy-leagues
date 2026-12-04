@@ -43,6 +43,7 @@ export function SportPick({
   picked,
   onToggle,
   poolName,
+  fallback,
 }: {
   league: string;
   cast: PickCandidate[];
@@ -54,6 +55,8 @@ export function SportPick({
   onToggle: (id: string) => void;
   /** The game's name for the person page's foot ("Touchdown pool · 2nd half"). */
   poolName: string;
+  /** What to show when the league's leaders give no numbers (the provider down): a question's own table (answer-controls.tsx). */
+  fallback?: React.ReactNode;
 }) {
   const { games } = useLeagueWeek(league);
   const held = useHeldFrom(games);
@@ -91,6 +94,7 @@ export function SportPick({
   if (!lead || !placed || !table?.rows.length) {
     // No numbers for this league (a sport not mapped, the provider down): who can be picked, by name.
     if (!lead || q.isError || (table && !table.rows.length) || !held.known) {
+      if (held.known && !q.isFetching && !q.isLoading && fallback) return <>{fallback}</>;
       if (held.known && !q.isFetching && !q.isLoading)
         return (
           <div className="mt-1">

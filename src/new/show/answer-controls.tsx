@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { sportOf } from "@/lib/sports";
+import { SportPick, type PickCandidate } from "../stats/sport-pick";
 import { Check, Minus, Plus } from "lucide-react";
 import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
@@ -156,6 +158,13 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
     if (chosen.length >= pick) return toast.quiet(`${pick} at most: take one off first`);
     onValue([...chosen, id]);
   };
+  // A sport with its season's leaders (the NFL's, the NBA's...): the pick Make a game and the drafts use (sport-pick.tsx), so the
+  // question reads the whole season, photos and each player's games, not only the games this league kept (a one-game pool's none).
+  const leaders = !!sportOf(s.league)?.leaders;
+  const cast = useMemo<PickCandidate[]>(() => faces.map((f) => {
+    const r = s.rows[f.id];
+    return { id: f.id, name: f.name, team: r?.teamName ?? null, position: r?.position ?? null, out: r?.injury && /^(o|out|ir|d)$/i.test(r.injury) ? r.injury : null };
+  }), [faces, s.rows]);
   // docs/PLAN-player-stats.md: the question's stat a game leads (its direction the question's: most or least), the shared table.
   const least = (q.settle as { take?: string } | undefined)?.take === "least";
   const per: TableCol = { id: "per", short: `${s.stat.short}/G`, label: `${s.stat.label} a game`, of: { season: 1 }, per: "game", better: least ? "lower" : "higher", digits: 1 };
@@ -191,7 +200,7 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
   const table: StatsTable = { chips: [chip], rows, through: s.games ? "this season" : "no games yet this season", word: "player", held: null, source: null };
   const named = rows.find((r) => chosen.includes(r.id))?.short ?? null;
   const open = (r: TableRow) => onPlayer?.(r.id, r.name);
-  return (
+  const own = (
     <div data-answer-table={s.stat.key}>
       <PickStatsSwitch view={view} onView={setView} picked={named} />
       {view === "pick" ? (
@@ -215,6 +224,13 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
           />
         </div>
       )}
+      {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
+    </div>
+  );
+  if (!leaders) return own;
+  return (
+    <div data-answer-table={s.stat.key}>
+      <SportPick league={s.league} cast={cast} points={{ [s.stat.key]: 1 }} likely={GROUP_POSITIONS[s.group] ?? []} picked={chosen} onToggle={tap} poolName={q.ask} fallback={own} />
       {pick > 1 && <p className="mt-2 text-[13px] text-muted-foreground" data-answer-count>{`${chosen.length} of ${pick} named`}</p>}
     </div>
   );
@@ -667,27 +683,48 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
 /** A stake on an answer: 0 to its most (the wager, what you have, or the bank's), what a right one pays. */
 function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null }) {
   const most = q.stakeMost ?? (typeof q.wager === "number" ? q.wager : 0);
-  // The chosen stake (Lane B round 2's dials): from None, presets, and the payoff in words that change as it moves.
   const pts = q.points ?? 0;
-  const win = stake * (pays ?? 1);
-  const payoff = q.odds === "pool" ? (stake ? `Right: +${pts} and a share of the wrong stakes · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`) : stake ? `Right: +${pts + win} · wrong: −${stake}` : `Right: +${pts} · wrong: nothing lost`;
-  // None and All (the chosen frame's two: a middle preset wrapped the row at 390).
-  const presets = [...new Set([0, most])];
+  const at = Math.min(stake, most);
+  const win = at * (pays ?? 1);
+  const payoff = q.odds === "pool" ? (at ? `Right: +${pts} and a share of the wrong stakes · wrong: −${at}` : `Right: +${pts} · wrong: nothing lost`) : at ? `Right: +${pts + win} · wrong: −${at}` : `Right: +${pts} · wrong: nothing lost`;
+  // The user, 2026-12-03: one point a tap made 200 of 500 two hundred taps. A slider in steps sized to the bank (fives up to a
+  // bank of 1,000), and a tap each for None, a quarter, half and all of it.
+  const step = most <= 20 ? 1 : most <= 1000 ? 5 : 25;
+  const snap = (n: number) => Math.max(0, Math.min(most, Math.round(n / step) * step));
+  const quick = [...new Set([0, snap(most / 4), snap(most / 2), most])];
+  const pct = most ? (at / most) * 100 : 0;
   return (
     <div className={`mt-3 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
-      <p className="mb-1.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
-        Stake from your bank · up to {most}
-        {pays != null ? ` · pays ×${pays}` : ""}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-12 items-stretch overflow-hidden rounded-[8px] shadow-[inset_0_0_0_1.5px_var(--edge)]">
-          <Step label="Stake less" disabled={disabled || stake <= 0} onClick={() => onStake(stake - 1)} icon="minus" />
-          <b className="type-num grid min-w-[72px] place-items-center border-x border-edge px-2 text-[22px]" aria-live="polite">{stake ? stake : "None"}</b>
-          <Step label="Stake more" disabled={disabled || stake >= most} onClick={() => onStake(stake + 1)} icon="plus" />
-        </span>
-        {presets.map((n) => (
-          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={stake === n} onClick={() => onStake(n)} className={`nd-press h-12 rounded-[8px] px-3.5 text-[15px] font-bold ${stake === n ? "bg-foreground text-background" : "bg-secondary"}`}>
-            {n === 0 ? "None" : `All ${n}`}
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+          Stake · bank {most}
+          {pays != null ? ` · pays ×${pays}` : ""}
+        </p>
+        <b className="type-num text-[28px] leading-none" aria-hidden data-stake-shown>
+          {at ? at : "None"}
+        </b>
+      </div>
+      <div className="relative mt-2 h-9">
+        <span className="absolute inset-x-0 top-[16px] h-1 rounded-[2px] bg-border" />
+        <i className="absolute left-0 top-[16px] h-1 rounded-[2px] bg-foreground" style={{ width: `${pct}%` }} />
+        <input
+          type="range"
+          min={0}
+          max={most}
+          step={step}
+          value={at}
+          disabled={disabled || !most}
+          aria-label="Stake"
+          aria-valuetext={at ? `${at} of ${most}` : "None"}
+          onChange={(e) => onStake(Number(e.target.value))}
+          className="nd-range nd-range-one absolute inset-0 m-0 w-full"
+          data-stake-slider
+        />
+      </div>
+      <div className="mt-1 grid gap-2" style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}>
+        {quick.map((n) => (
+          <button key={n} type="button" data-stake-preset={n} disabled={disabled} aria-pressed={at === n} onClick={() => onStake(n)} className={`nd-press type-num h-11 rounded-[8px] text-[16px] ${at === n ? "bg-foreground text-background" : "bg-secondary"}`}>
+            {n === 0 ? "None" : n === most ? `All ${n}` : n}
           </button>
         ))}
       </div>

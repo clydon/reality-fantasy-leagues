@@ -170,6 +170,8 @@ function worth(q: QuestionView): string {
   if (q.answer === "confidence") return "Your surest scores the most";
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
   if (q.answer === "ticket") return "Pays if every leg hits";
+  // A bet worth nothing of its own (a betting pool's): what it plays for is the stake.
+  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : "Stake to play · right wins what you stake";
   if (q.each) return q.answer === "number" ? `Closest on each gets ${pts(q.points)}` : `${pts(q.points)} for each one right`;
   if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `Name ${q.pick} · ${pts(q.points)} for each one right`;
   if (q.answer === "number") return `Closest gets ${pts(q.points)}`;
@@ -322,7 +324,7 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
     <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : "py-3.5"}`}>
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
-        <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>
+        {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}
       </div>
       <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-[13px]"}`}>
         {worth(q)}

@@ -513,6 +513,14 @@ html[data-nav="right"] .nd-dock {
   box-shadow: 0 0 0 1.5px var(--foreground);
   cursor: grab;
 }
+/* A single slider (a stake): the whole track takes a tap, not only the thumb (the pair above needs the thumbs only). */
+.nd-range.nd-range-one {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.nd-range.nd-range-one:disabled::-webkit-slider-thumb {
+  cursor: default;
+}
 .nd-range:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 3px var(--foreground);
 }

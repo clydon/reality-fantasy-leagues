@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 333.**
+  item takes the next free number: **the next is 343.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -124,6 +124,49 @@ step 7: measure on kept threads first; Reddit's terms first. Waits on the user's
 
 **330. Today's before-the-episode pieces** (Call it, couch polls, the Prediction sheet): whether Make a game replaces them is the
 journey's open question 3; until then they stay. [S · decision]
+
+### Watch along on a show: the next round (the user, 2026-12-03; to hash out later)
+
+Ideas the user listed after Survivor 51 Ep 11's and The Challenge's watch alongs, not yet designed. Design work goes through
+docs/DESIGN-PROCESS.md (Intent, Perception-First Design, Impeccable) at 390 and reaches the user as a screenshot story.
+
+**333. Own pace with results already in: just say what finished.** Watching behind, with the episode's results already in (the
+couch's or research's), the only thing someone needs to tell the app is *that* a part finished: the stage, a competition, a
+challenge ("Reward's done"). The result itself is known, so the watch along can show it at that point; sometimes it's clear
+enough to show without the tap at all (a result research timed, or one everyone ahead of you scored at the same moment). Ties to
+332 (when a moment happened) and Score it after research's results (10ab4acb). [M · UI + engine · shows]
+
+**334. An idle screen in the watch along.** The watch along keeps the screen always on. After a while with no touch it should go
+to an idle screen: mostly black, one gray button to wake it. Saves the battery and doesn't light the room. [S · UI]
+
+**335. Many more watch-along games, aware of the moment.** Today's show calls are thin (The Challenge offers two plus Your own:
+docs/PLAN-show-calls.md). Make much more available: over/unders on anything counted ("How many go into the Gulag?"), who goes in
+or is nominated, head to head ("Who lasts longer tonight?"), Your own with its own choices, and the rest of what the sports sheet
+has. Possibly contextual: offered by what's about to happen at your point (the stage, the segment coming up, who's in danger).
+[L · engine + UI · shows]
+
+**336. The castaway tab's stats in the watch along.** The stats on the show's Cast tab (a castaway's page) are really nice: use
+them in the watch along (the cast card, a face's sheet, a call's answers), at each person's own point. [M · UI · shows]
+
+**337. Redesign the cast sheet.** Informative, but its design isn't cohesive with the rest of the app. [M · UI]
+
+**338. More collapsible parts in the watch along, for a Reddit and chat feed like sports'.** The user wants the show's live view
+to hold a Reddit/couch chat feed as sports' does (memory: live view split), so the rest needs to fold away: more of the view's
+pieces collapsible. [M · UI · shows]
+
+**339. Cast and game cards in the watch along all one height.** Consistent heights, scrolling inside a card when it holds more,
+should feel better than cards of different sizes. [S · UI · shows]
+
+**340. Points and standings that aren't final while someone isn't caught up.** Final points and current standings should show
+when a person isn't caught up yet (gray, dotted, or similar): this isn't final and is likely to go up. [M · UI]
+
+**341. Human walkthrough design sessions: adding a show, creating a game, settings.** Each revisited with
+docs/HUMAN-WALKTHROUGH-DESIGN.md (walk it as a person, mistakes and Back included; design the surprises; walk it again).
+[L · UI · three sessions]
+
+**342. Polish Make a game and the games in the watch along to production quality.** Better graphics and icons, and generally a
+polished, production-ready feel for the sheet, its squares and setups, and the call cards. Includes the For now square whose Yes
+and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 

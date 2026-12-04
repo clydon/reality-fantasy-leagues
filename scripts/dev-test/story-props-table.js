@@ -8,6 +8,7 @@
 //   table    scrolled to "Who throws for the most yards?": the table's first view
 //   picked   its top row tapped (the pick, Save naming it)
 //   sorted   sorted by the last game
+//   stake    a betting pool's stake (--base=sp-bank): the player question's (after picked), half the bank
 //   more     Everyone else opened
 //   position the QB chip: every quarterback in the game, both teams, ranked
 //   wide     the table scrolled sideways (the stat group's other counts)
@@ -21,7 +22,7 @@
 // Needs: the app (BASE, `npm run dev`), the local database and the NFL recording. Brings the fixture up and takes it down after unless
 // --keep. Never beside another check on nfl-slate-fixture.js.
 // Run:   BASE=http://localhost:3000 node scripts/dev-test/story-props-table.js [--team="Buffalo Bills"] [--prefix=after-]
-//          [--out=.ui-atlas/stories/props-table] [--width=390 --height=844] [--only=page,table] [--at=<ISO; default now>] [--keep]
+//          [--base=sp-props|sp-bank] [--out=.ui-atlas/stories/props-table] [--width=390 --height=844] [--only=page,table] [--at=<ISO; default now>] [--keep]
 const fs = require("fs");
 const path = require("path");
 const fx = require("./nfl-slate-fixture");
@@ -35,6 +36,8 @@ const PREFIX = opt("prefix", "after-");
 const W = Number(opt("width", 390));
 const H = Number(opt("height", 844));
 const TEAM = opt("team", "Buffalo Bills");
+// The start gallery's sports base to start (sports.json): sp-props, the Prop sheet; sp-bank, the Betting pool (its stakes).
+const BASE_ID = opt("base", "sp-props");
 const AT = opt("at", new Date().toISOString());
 const ONLY = opt("only", "") ? new Set(opt("only", "").split(",")) : null;
 const KEEP = args.includes("--keep");
@@ -88,10 +91,10 @@ async function frame(page, id) {
     const pickem = await w.start("ann", { game: "pickem", league: fx.LEAGUE, team: team.id, games: [next.id], tell: false });
     await w.settle(pickem.seasonId).catch(() => {});
     const { rows: ep } = await w.pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2", [pickem.seasonId, next.id]);
-    const base = require("../../src/lib/game/start-gallery/sports.json").bases.find((x) => x.id === "sp-props");
+    const base = require("../../src/lib/game/start-gallery/sports.json").bases.find((x) => x.id === BASE_ID);
     const spec = { ...structuredClone(base.by.football.spec), span: { from: ep[0].episode, to: ep[0].episode } };
     const { startFromSpec } = fx.app("../../src/lib/server/start-spec.ts");
-    const started = { ...(await startFromSpec(w.users.ann, pickem.seasonId, w.couchId, { spec, name: "Prop sheet", tell: false }, new Date())), seasonId: pickem.seasonId };
+    const started = { ...(await startFromSpec(w.users.ann, pickem.seasonId, w.couchId, { spec, name: base.name, tell: false }, new Date())), seasonId: pickem.seasonId };
     console.log(`started ${started.name} on ${next.name} (${started.seasonId}, ${started.leagueId})`);
     // The daily job's sports part, so the team's played games have their lines kept (the table's numbers), as production's would.
     const d = await w.daily();
@@ -113,6 +116,9 @@ async function frame(page, id) {
       await p.locator('[data-game-move="questions"]').first().waitFor({ timeout: 90000 });
       await sleep(1500);
       if (want("page")) await frame(p, "page");
+      // The questions load after the page (their numbers are asked of the provider): wait for them before looking.
+      await p.locator("[data-question]").first().waitFor({ timeout: 90000 }).catch(() => {});
+      await sleep(2500);
       const table = p.locator("[data-answer-table]").first();
       const hasTable = (await table.count()) > 0;
       console.log(hasTable ? "the player question is a table (after)" : "the player question is faces (before)");
@@ -124,6 +130,15 @@ async function frame(page, id) {
           await tap(table.locator("[data-answer-face]").first());
           await toView(q);
           await frame(p, "picked");
+        }
+        if (want("stake")) {
+          // A betting pool's stake (--base=sp-bank): on the player question (picked above, so its stake is open), half the bank.
+          const stake = q.locator("[data-answer-stake]").first();
+          if (await stake.count()) {
+            await tap(stake.locator("[data-stake-preset]").nth(2));
+            await toView(stake, "center");
+            await frame(p, "stake");
+          }
         }
         if (want("more")) {
           const rest = table.locator("[data-pick-rest]").first();

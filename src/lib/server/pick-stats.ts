@@ -26,6 +26,8 @@ export interface PickStatCol {
 export interface PickStatRow {
   /** Their team's abbreviation ("CIN"), else its name. */
   team: string | null;
+  /** Their team's name as the game holds it ("Cincinnati Bengals"): what the league's leaders are matched on (sport-pick.tsx). */
+  teamName: string | null;
   position: string | null;
   /** The roster's injury code now ("Q", "O", "IR"), else null. */
   injury: string | null;
@@ -51,6 +53,8 @@ export interface PickStats {
   rows: Record<string, PickStatRow>;
   /** The league's games counted (none yet: the table sorts by position). */
   games: number;
+  /** The sport's league ("football/nfl"): the pick reads its leaders (the whole season, photos, each player's games) when it has them. */
+  league: string;
 }
 
 const MORE = 4;
@@ -118,6 +122,7 @@ export async function pickStats(seasonId: string, state: LeagueState, q: Questio
     const team = c?.tribeId ? (tribes.get(c.tribeId) ?? null) : null;
     rows[id] = {
       team: team ? (abbr.get(team) ?? team) : null,
+      teamName: team,
       position: stamped.castProps?.[id]?.position ?? null,
       injury: stamped.castInjuries?.[id]?.code ?? null,
       inGame: sides.size && team ? sides.has(team) : null,
@@ -174,5 +179,5 @@ export async function pickStats(seasonId: string, state: LeagueState, q: Questio
       }
     }
   }
-  return { stat: col(def), group: def.group, more: more.map(col), rows, games: finals.length };
+  return { stat: col(def), group: def.group, more: more.map(col), rows, games: finals.length, league: here.league as string };
 }

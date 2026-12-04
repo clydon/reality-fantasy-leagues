@@ -116,8 +116,56 @@ function gamesAsOf(events, at) {
 }
 
 /** The stand-in answering as of `at` (its games, and its calendar's "now"), in place. */
+/**
+ * The league's players' seasons as ESPN's by-athlete page (the Players tab, a pick's numbers: docs/PLAN-player-stats.md), added up
+ * from the recording's box scores of the games final by `at`: games played, passing, rushing and receiving, each player's team,
+ * position and headshot from the rosters. The recording has no leaders page of its own.
+ */
+function leadersAsOf(input, at) {
+  const cats = [
+    { name: "general", names: ["gamesPlayed"] },
+    { name: "passing", names: ["completions", "passingAttempts", "passingYards", "passingTouchdowns", "interceptions"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns"] },
+    { name: "receiving", names: ["receptions", "receivingYards", "receivingTouchdowns"] },
+  ];
+  // Each box table's columns, as the by-athlete page's names (C/ATT is completions and attempts).
+  const cols = {
+    passing: (l, v) => { const [c, att] = String(v[l.indexOf("C/ATT")] ?? "0/0").split("/").map(Number); return [c || 0, att || 0, +v[l.indexOf("YDS")] || 0, +v[l.indexOf("TD")] || 0, +v[l.indexOf("INT")] || 0]; },
+    rushing: (l, v) => [+v[l.indexOf("CAR")] || 0, +v[l.indexOf("YDS")] || 0, +v[l.indexOf("TD")] || 0],
+    receiving: (l, v) => [+v[l.indexOf("REC")] || 0, +v[l.indexOf("YDS")] || 0, +v[l.indexOf("TD")] || 0],
+  };
+  const roster = new Map(input.teams.flatMap((t) => (t.roster ?? []).map((p) => [p.id, { p, t }])));
+  const players = new Map();
+  for (const e of gamesAsOf(input.events, at)) {
+    if (!e.box || e.state !== "post" || e.league !== LEAGUE) continue;
+    for (const [teamId, side] of Object.entries(e.box)) {
+      const seen = new Set();
+      for (const table of side.tables || []) {
+        if (!cols[table.name]) continue;
+        for (const r of table.rows || []) {
+          const me = players.get(r.id) ?? { id: r.id, name: r.name, teamId, games: 0, sums: { passing: [0, 0, 0, 0, 0], rushing: [0, 0, 0], receiving: [0, 0, 0] } };
+          me.teamId = teamId;
+          cols[table.name](table.labels, r.stats || []).forEach((x, i) => (me.sums[table.name][i] += x));
+          if (!seen.has(r.id)) (seen.add(r.id), me.games++);
+          players.set(r.id, me);
+        }
+      }
+    }
+  }
+  const athletes = [...players.values()].map((x) => {
+    const on = roster.get(x.id);
+    const team = input.teams.find((t) => t.id === x.teamId) ?? on?.t;
+    return {
+      athlete: { id: x.id, displayName: x.name, shortName: x.name, teamId: team?.id ?? x.teamId, teamShortName: team?.abbreviation ?? null, position: { abbreviation: on?.p.abbr ?? null }, headshot: on?.p.headshot ? { href: on.p.headshot } : undefined },
+      categories: [{ name: "general", values: [x.games] }, ...["passing", "rushing", "receiving"].map((n) => ({ name: n, values: x.sums[n] }))],
+    };
+  });
+  return { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes };
+}
+
 function serveAsOf(espn, input, at) {
   espn.events.splice(0, espn.events.length, ...gamesAsOf(input.events, at));
+  espn.leaders[LEAGUE] = leadersAsOf(input, at);
   const cal = espn.calendars[LEAGUE];
   if (cal) cal.now = new Date(at).toISOString();
 }
