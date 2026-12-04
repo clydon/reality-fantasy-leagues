@@ -105,7 +105,7 @@ const sheet = (p) => p.locator("[data-make-game]");
       await playerSq.first().locator('[data-make-slot="player"]').click();
       await p.locator("[data-make-players]").waitFor({ timeout: 5000 });
       await shot(p, "ou-players", "A player's slot: whose number, the stat's positions first");
-      await p.locator("[data-make-player]").nth(1).click();
+      await p.locator("[data-make-players] [data-ring]").nth(1).click();
       await shot(p, "ou-player", "Another player chosen: the line from their average over the part");
     }
     if (args.includes("--start")) {

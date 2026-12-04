@@ -6,7 +6,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
-  item takes the next free number: **the next is 350.**
+  item takes the next free number: **the next is 351.**
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -206,6 +206,18 @@ the live view, as the strip's card and again in the chat. (f) A call's result ca
 round 19, for the round to decide: the pick's Change (an underlined word beside Done, the sheet kept open after Lock in), Skip to
 live's Undo (a toast; or ask first, as Skip to the end does), a call taken back by a second tap (a toast with Undo; or no take-back on
 the card at all). [M · design · sports]
+
+**350. Every list of sports players in the player picker: faces and the sport's numbers** (the user, 2026-12-04, on round 20's
+story: "We need to make sure we use our player picker with face plates and stats. Make sure wherever players are listed we use that").
+Done in Make a game (round 20): the pool's pick, Whose number, a Most call's answers, the slot and setup faces, and the picker's
+fallback list now draws face plates. A survey of the rest (worst first): answer-controls' sport questions not settled by a stat (a
+face grid, no numbers) and its other answer kinds (Order, Chips, Pairs, EachPerson, Bracket: faces at most); the draft room's list
+(draft.tsx DraftList: faces and a text line, no counted stat, bar or Stats); waivers and free agency on a sports season (waivers.tsx:
+the game's own stats); Your moves' lineup tiles and Lineup · Stats (game points, sport=false) and the pool panel (ShowPick); the
+sports Cast tab (cast.tsx SportCast) and a sport's Players tab by team (roster.tsx): faces and a text line; the game's "Everyone in
+this game" table (game-week.tsx GameTable: no faces). Results views (Your team, the lineup sheet's weeks) keep the game's points, the
+number that game scores, with their faces. A design round (DESIGN-PROCESS.md): which number leads where a game scores its own way.
+[L · UI · sports]
 
 ### Make a game on the game you're watching (2026-11-29; a human walkthrough design session)
 

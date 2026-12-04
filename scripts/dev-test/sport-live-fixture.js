@@ -85,6 +85,70 @@ function rosterOf(s, teamId, which) {
   return [...out.values()];
 }
 
+/**
+ * The teams' players' seasons as ESPN's by-athlete page (fake-espn's `leaders`), added up from the recorded 2026 NFL's box scores
+ * (espn-snapshot.js's file: real names, positions, headshots and lines through its weeks), or null without it. Only the fields the
+ * app reads (football.ts leaders.espn.fields).
+ */
+function seasonLeaders(teamIds) {
+  const snap = path.join(__dirname, "..", "..", ".ui-atlas", "fixtures", "espn", "football-nfl-2026-11-15.json");
+  if (!require("fs").existsSync(snap)) return null;
+  const j = JSON.parse(require("fs").readFileSync(snap, "utf8"));
+  const ours = new Set(teamIds.map(String));
+  const cats = [
+    { name: "general", names: ["gamesPlayed", "fumblesForced", "fumblesRecovered"] },
+    { name: "passing", names: ["completions", "passingAttempts", "passingYards", "passingTouchdowns", "interceptions", "sacks"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns", "rushingFumbles", "rushingFumblesLost"] },
+    { name: "receiving", names: ["receptions", "receivingTargets", "receivingYards", "receivingTouchdowns"] },
+    { name: "defensive", names: ["totalTackles", "soloTackles", "sacks", "tacklesForLoss", "passesDefended"] },
+    { name: "defensiveinterceptions", names: ["interceptions", "interceptionYards", "interceptionTouchdowns"] },
+    { name: "kicking", names: ["fieldGoalsMade", "fieldGoalAttempts", "extraPointsMade", "extraPointAttempts"] },
+  ];
+  // Each box table's columns into a category's values (by the labels ESPN's box scores use).
+  const n = (x) => Number(String(x ?? "0").split(/[/-]/)[0]) || 0;
+  const second = (x) => Number(String(x ?? "0").split(/[/-]/)[1]) || 0;
+  const FROM = {
+    passing: (r, L) => ({ passing: [n(r[L["C/ATT"]]), second(r[L["C/ATT"]]), n(r[L.YDS]), n(r[L.TD]), n(r[L.INT]), n(r[L.SACKS])] }),
+    rushing: (r, L) => ({ rushing: [n(r[L.CAR]), n(r[L.YDS]), n(r[L.TD]), 0, 0] }),
+    receiving: (r, L) => ({ receiving: [n(r[L.REC]), n(r[L.TGTS]), n(r[L.YDS]), n(r[L.TD])] }),
+    fumbles: (r, L) => ({ rushing: [0, 0, 0, n(r[L.FUM]), n(r[L.LOST])], general: [0, 0, n(r[L.REC])] }),
+    defensive: (r, L) => ({ defensive: [n(r[L.TOT]), n(r[L.SOLO]), Number(r[L.SACKS]) || 0, n(r[L.TFL]), n(r[L.PD])] }),
+    interceptions: (r, L) => ({ defensiveinterceptions: [n(r[L.INT]), n(r[L.YDS]), n(r[L.TD])] }),
+    kicking: (r, L) => ({ kicking: [n(r[L.FG]), second(r[L.FG]), n(r[L.XP]), second(r[L.XP])] }),
+  };
+  const people = new Map();
+  for (const t of j.teams ?? []) {
+    if (!ours.has(String(t.id))) continue;
+    for (const p of t.roster ?? []) people.set(String(p.id), { p, team: t, games: new Set(), sums: Object.fromEntries(cats.map((c) => [c.name, c.names.map(() => 0)])) });
+  }
+  for (const ev of j.events ?? []) {
+    for (const [tid, box] of Object.entries(ev.box ?? {})) {
+      if (!ours.has(String(tid))) continue;
+      for (const tb of box.tables ?? []) {
+        const f = FROM[tb.name];
+        if (!f) continue;
+        const L = Object.fromEntries(tb.labels.map((l, i) => [l, i]));
+        for (const r of tb.rows ?? []) {
+          const x = people.get(String(r.id));
+          if (!x) continue;
+          x.games.add(ev.id);
+          for (const [cat, vals] of Object.entries(f(r.stats, L))) vals.forEach((v, i) => (x.sums[cat][i] += v));
+        }
+      }
+    }
+  }
+  const athletes = [...people.values()]
+    .filter((x) => x.games.size)
+    .map(({ p, team, games, sums }) => {
+      sums.general[0] = games.size;
+      return {
+        athlete: { id: String(p.id), displayName: p.name, shortName: p.name.replace(/^(\w)\w* /, "$1. "), teamId: String(team.id), teamShortName: team.abbreviation, position: { abbreviation: p.abbr }, headshot: p.headshot ? { href: p.headshot } : undefined },
+        categories: cats.map((c) => ({ name: c.name, values: sums[c.name] })),
+      };
+    });
+  return { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes };
+}
+
 /** The recording on the stand-in league, its teams' names marked ZT. */
 function recording(LEAGUE, file) {
   const s = structuredClone(require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
@@ -122,7 +186,10 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
   // Football's calendar is weeks; baseball's, game days (every day a month either side).
   const days = Array.from({ length: 61 }, (_, i) => day(Date.now() + (i - 30) * D).slice(0, 10));
   const calendar = which === "mlb" ? { season: 2026, label: "2026", now: 2, days, stages: [{ type: 2, name: "Regular Season", from: day(Date.now() - 30 * D), to: day(Date.now() + 30 * D) }] } : { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] };
-  const espn = await fakeEspn.start({ teams, leagues: [{ league: LEAGUE, name: SP.name, short: SP.short }], events: [ev], calendars: { [LEAGUE]: calendar } });
+  // The two teams' players' seasons, so a pick shows the picker with faces and numbers as production's does (the user, 2026-12-04,
+  // round 20's story: a pool's pick fell back to names alone on the stand-in, which had no numbers).
+  const board = which === "nfl" ? seasonLeaders(teams.map((t) => t.id)) : null;
+  const espn = await fakeEspn.start({ teams, leagues: [{ league: LEAGUE, name: SP.name, short: SP.short }], events: [ev], calendars: { [LEAGUE]: calendar }, ...(board ? { leaders: { [LEAGUE]: board } } : {}) });
   const headers = { "x-gys-sports": espn.url };
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");

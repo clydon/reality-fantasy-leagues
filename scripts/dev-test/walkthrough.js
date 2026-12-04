@@ -1384,8 +1384,25 @@ async function watchWorld(pool) {
           await p.locator("[data-make-start]").click();
           await p.locator("[data-make-after]").waitFor({ timeout: 15000 });
         }, wait: 400, check: async (x, bf, p) => (await p.locator("[data-make-after=pick] [data-ring], [data-make-after=pick] [aria-busy] > span").count()) > 2 },
-        { you: "Undo it; Escape", expect: "Not made; closed", do: async (p) => {
+        { you: "Undo it", expect: "Not made; the setup again", do: async (p) => {
           await fast(p);
+          await undoToast(p).catch(() => {});
+        }, wait: 1500 },
+        { you: "Back; Over/under; tap a player's ▾ (whose number)", expect: "The player picker: faces, the stat's numbers, Pick · Stats", do: async (p) => {
+          await p.locator("[data-sheet-back]").click({ timeout: 6000 });
+          await p.locator('[data-make-chip="ou"]').click();
+          await p.locator('[data-make-square^="ou-"]:not([data-make-square="ou-score"]) [data-make-slot="player"]').first().click({ timeout: 8000 });
+          await p.locator("[data-make-players] [data-ring]").first().waitFor({ timeout: 15000 });
+        }, wait: 1200, check: async (x, bf, p) => (await p.locator("[data-make-players] [data-pick-row]").count()) > 2 },
+        { you: "Pick another player", expect: "Back on the setup with their face and line", do: (p) => p.locator("[data-make-players] [data-ring]").nth(1).click({ timeout: 6000 }), wait: 800, check: async (x, bf, p) => (await view(p)) === "setup" },
+        { you: "Back; Players; Most rushing yards; Start it", expect: "Your call: the same picker, a tap is my call", do: async (p) => {
+          await p.locator("[data-sheet-back]").click({ timeout: 6000 });
+          await p.locator('[data-make-chip="players"]').click();
+          await square(p, "most-RYDS").click({ timeout: 8000 });
+          await p.locator("[data-make-start]").click();
+          await p.locator("[data-make-most] [data-ring]").first().waitFor({ timeout: 20000 });
+        }, wait: 1200, check: async (x, bf, p) => (await p.locator("[data-make-most] [data-pick-row]").count()) > 2 },
+        { you: "Undo it; Escape", expect: "Not made; closed", do: async (p) => {
           await undoToast(p).catch(() => {});
           await p.waitForTimeout(1500);
           await closeSheets(p);

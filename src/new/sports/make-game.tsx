@@ -31,6 +31,7 @@ import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-o
 import { openSports } from "./sheets";
 import { SportPick } from "../stats/sport-pick";
 import { CallFace } from "./call-card";
+import { Face } from "../show/parts";
 
 // Make a game on the game you're watching (docs/PLAN-make-a-game.md step 4; the design: docs/design-round/make-a-game-journey.md,
 // rounds 1 to 7). One sheet, three doors (a game's sheet, the live view's game button, the Games tab's On now), opened at your
@@ -374,7 +375,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
     if (slot === "line") return <span className="type-caption text-[30px] leading-none tabular-nums">{x.line ?? autoLine(x)}</span>;
     if (slot === "player") {
       const p = playerOf(x.of);
-      return <span className="grid size-10 place-items-center rounded-full bg-background text-[14px] font-bold">{initials(p?.name ?? "?")}</span>;
+      return <Face src={p?.headshot ?? null} name={p?.name ?? "?"} className="size-10 rounded-[6px] bg-background" />;
     }
     const counted = x.kind === "pool" ? MG.countedOf(league, x.stat) : null;
     const key = counted ? Object.keys(counted.points)[0] : x.stat;
@@ -650,7 +651,7 @@ function Setup({
           ) : (
             <>
               <button type="button" data-make-who onClick={onPlayer} className="nd-press mt-1 flex min-h-[60px] w-full items-center gap-3 text-left">
-                <span className="grid size-12 flex-none place-items-center rounded-full bg-secondary text-[15px] font-bold">{initials(player?.name ?? "?")}</span>
+                <Face src={player?.headshot ?? null} name={player?.name ?? "?"} className="size-12 flex-none rounded-[8px] bg-secondary" />
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[18px]">{player?.name ?? "Choose a player"}</b>
                   <span className="text-[14px] text-muted-foreground">
@@ -705,15 +706,6 @@ function Setup({
     </div>
   );
 }
-
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w))
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
 function Tile({ on, onClick, label, children, data, radio = true }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode; data: string; radio?: boolean }) {
   return (
@@ -859,44 +851,22 @@ function StatsList({ league, d, midGame, onPick }: { league: string; d: Draft; m
 // ---------------------------------------------------------------------------------------------------------------------------
 // Whose number: a player for an over/under.
 
+/** Whose number an over/under is on: the player picker every list of players uses (faces, the stat's numbers, Pick · Stats and the
+ *  player's sheet: the user, 2026-12-04), the stat's usual positions first. A tap picks them and goes back to the setup. */
 function PlayerList({ league, stat, players, chosen, onPick }: { league: string; stat: string; players: MakePlayer[]; chosen: string | null; onPick: (id: string) => void }) {
-  const [q, setQ] = useState("");
   const a = MG.amountsOf(league).find((x) => x.key === stat);
-  const pos = a?.positions ?? [];
-  const rank = (p: MakePlayer) => (pos.includes(p.position ?? "") ? 0 : 1);
-  const list = players
-    .filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((x, y) => rank(x) - rank(y) || (y.avg[stat] ?? -1) - (x.avg[stat] ?? -1))
-    .slice(0, q ? 40 : 24);
+  const cast = useMemo(() => players.map((p) => ({ id: p.id, name: p.name, team: null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null, photo: p.headshot ?? null })), [players]);
   return (
     <div data-make-players>
-      <label className="flex h-12 items-center gap-2 rounded-[6px] px-3 outline-1 -outline-offset-1 outline-edge">
-        <Search className="size-4 text-muted-foreground" aria-hidden />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a player" className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
-      </label>
-      <ul className="mt-2">
-        {list.map((p) => (
-          <li key={p.id}>
-            <button type="button" data-make-player={p.id} aria-pressed={chosen === p.id} onClick={() => onPick(p.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left">
-              <span className="grid size-10 flex-none place-items-center rounded-full bg-secondary text-[13px] font-bold">{initials(p.name)}</span>
-              <span className="min-w-0 flex-1">
-                <b className="block truncate text-[16px] font-semibold">{p.name}</b>
-                <span className="text-[13px] text-muted-foreground">
-                  {p.position ?? "—"}
-                  {p.injury ? ` · ${p.injury}` : ""}
-                </span>
-              </span>
-              {p.avg[stat] != null && (
-                <span className="text-[13px] text-muted-foreground">
-                  <b className="type-caption text-[18px] text-foreground tabular-nums">{p.avg[stat]}</b> a game
-                </span>
-              )}
-              {chosen === p.id && <Check className="size-5 flex-none" aria-hidden />}
-            </button>
-          </li>
-        ))}
-        {!list.length && <li className="py-4 text-[14px] text-muted-foreground">{players.length ? "Nobody by that name on either team" : "The teams' players are on their way"}</li>}
-      </ul>
+      {!players.length ? (
+        <div aria-busy aria-label="Loading the players" className="mt-1 flex flex-col gap-1.5">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className="h-14 animate-pulse rounded-[6px] bg-secondary" />
+          ))}
+        </div>
+      ) : (
+        <SportPick league={league} cast={cast} points={{ [stat]: 1 }} likely={a?.positions ?? []} picked={chosen ? [chosen] : []} onToggle={onPick} poolName={`Whose ${a?.plural ?? "number"}`} />
+      )}
     </div>
   );
 }
@@ -941,7 +911,7 @@ function After({
     );
   }
   if (d.kind === "pool") return <YourPick league={league} r={r} d={d} said={said} couchId={couchId} players={players} sides={sides} at={at} onDone={onDone} />;
-  return <YourCall league={league} r={r} d={d} ask={ask} said={said} sides={sides} at={at} when={when} onDone={onDone} />;
+  return <YourCall league={league} r={r} d={d} ask={ask} said={said} sides={sides} players={players} at={at} when={when} onDone={onDone} />;
 }
 
 function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: { league: string; r: SportStarted; d: Draft; said: ReturnType<typeof MG.makeWords>; couchId: string | null; players: MakePlayer[]; sides: SideLike[]; at: number | undefined; onDone: () => void }) {
@@ -965,14 +935,14 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
   const cast = useMemo(() => {
     if (!game) {
       // Make a game's players are the two sides' rosters already.
-      return players.map((p) => ({ id: `n:${p.name.toLowerCase()}`, name: p.name, team: null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null }));
+      return players.map((p) => ({ id: `n:${p.name.toLowerCase()}`, name: p.name, team: null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null, photo: p.headshot ?? null }));
     }
     // Only the game's two teams: on either's roster (Make a game's players), else by the team's name (the season holds the league's).
     const ours = (c: { name: string; tribe?: { name: string } | null }) => (players.length ? byName.has(c.name.toLowerCase()) : !sides.length || sides.some((x) => !!c.tribe?.name.endsWith(x.short)));
     return game.cast.filter(ours).map((c) => {
       const p = byName.get(c.name.toLowerCase());
       const inj = p?.injury ?? null;
-      return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null };
+      return { id: c.id, name: c.name, team: c.tribe?.name ?? null, position: p?.position ?? null, out: inj && /^(o|out|ir|d)$/i.test(inj) ? inj : null, photo: p?.headshot ?? null };
     });
   }, [game, players, sides, byName]);
   // Picks closed: the part began and the pool's been revealed (blind-draft.ts revealAtClose). Yours as it went in.
@@ -1038,7 +1008,8 @@ function YourPick({ league, r, d, said, couchId, players, sides, at, onDone }: {
     want.current = next;
     void sync.current();
   };
-  const lastName = (id: string) => cast.find((c) => c.id === id)?.name.split(" ").slice(-1)[0] ?? "";
+  // The last name, past a suffix ("Deebo Samuel Sr." is Samuel: the walk's toast said "Your pick: Sr.").
+  const lastName = (id: string) => (cast.find((c) => c.id === id)?.name ?? "").split(/\s+/).filter((w) => !/^(jr|sr|ii|iii|iv|v)\.?$/i.test(w)).slice(-1)[0] ?? "";
   const mine = closed ? server : team;
   const names = mine.map(lastName).filter(Boolean);
   const full = mine.length === need;
@@ -1130,7 +1101,7 @@ export function CallArt({ kind, sides }: { kind: MG.CallKind; sides: SideLike[] 
   return <TwoSides sides={sides} />;
 }
 
-function YourCall({ league, r, d, ask, said, sides, at, when, onDone }: { league: string; r: SportStarted; d: Draft; ask: MG.MakeAsk; said: ReturnType<typeof MG.makeWords>; sides: SideLike[]; at: number | undefined; when: string; onDone: () => void }) {
+function YourCall({ league, r, d, ask, said, sides, players, at, when, onDone }: { league: string; r: SportStarted; d: Draft; ask: MG.MakeAsk; said: ReturnType<typeof MG.makeWords>; sides: SideLike[]; players: MakePlayer[]; at: number | undefined; when: string; onDone: () => void }) {
   const q = useGameQuestions(r.seasonId, r.leagueId, null);
   const view = q.data?.questions.find((x) => x.id === d.kind || x.id.startsWith(`${d.kind}.`)) ?? q.data?.questions[0] ?? null;
   const [answered, setAnswered] = useState<string | null>(null);
@@ -1181,22 +1152,28 @@ function YourCall({ league, r, d, ask, said, sides, at, when, onDone }: { league
     </button>
   );
   if (d.kind === "most") {
-    // Most of: the players are the question's own faces, so they come with its read (four rows drawn where they'll be meanwhile).
-    const faces = (view?.faces ?? []).slice(0, 30);
+    // Most of: the question's own faces, in the player picker every list of players uses (faces, the stat's numbers, Pick · Stats:
+    // the user, 2026-12-04); rows drawn where they'll be while the question's read comes.
+    const byName = new Map(players.map((p) => [p.name.toLowerCase(), p]));
+    const cast = (view?.faces ?? []).map((f) => {
+      const p = byName.get(f.name.toLowerCase());
+      return { id: f.id, name: f.name, team: null, position: p?.position ?? null, out: null, photo: p?.headshot ?? null };
+    });
     return (
       <div data-make-after="call">
         <p className="type-caption text-[24px] leading-tight">{said.sentence}</p>
         <p className="mt-1 text-[14px] text-muted-foreground">{said.closes}</p>
-        <div role="radiogroup" aria-label="Your call" aria-busy={!view} className="mt-3 flex flex-col">
-          {!view
-            ? [0, 1, 2, 3].map((i) => <span key={i} className="my-1 h-12 animate-pulse rounded-[6px] bg-secondary" />)
-            : faces.map((f) => (
-                <button key={f.id} type="button" role="radio" aria-checked={answered === f.id} data-make-call={f.id} onClick={() => answer(f.id)} className="nd-press flex min-h-[56px] items-center justify-between border-b border-border text-left text-[16px] font-semibold">
-                  {f.name}
-                  {answered === f.id && <Check className="size-5" aria-hidden />}
-                </button>
-              ))}
-        </div>
+        {!view ? (
+          <div aria-busy aria-label="Loading the players" className="mt-3 flex flex-col gap-1.5">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="h-14 animate-pulse rounded-[6px] bg-secondary" />
+            ))}
+          </div>
+        ) : (
+          <div data-make-most>
+            <SportPick league={league} cast={cast} points={{ [d.stat]: 1 }} likely={MG.amountsOf(league).find((x) => x.key === d.stat)?.positions ?? []} picked={answered ? [answered] : []} onToggle={answer} poolName={said.name} />
+          </div>
+        )}
         {back}
       </div>
     );

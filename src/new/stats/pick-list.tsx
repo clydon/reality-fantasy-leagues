@@ -49,7 +49,9 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
     const on = picked(r);
     return (
       <li key={r.id} className={`border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
-        <button type="button" aria-pressed={on} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-14 w-full items-center gap-3 px-4 text-left">
+        <button type="button" aria-pressed={on} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-16 w-full items-center gap-3 px-4 text-left">
+          {/* The face plate, as the numbers' list has it: no list of people is names alone (the user, 2026-12-04). */}
+          <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[16px] font-bold">{r.name}</b>
             {(r.sub || r.out) && <small className="text-[12.5px] text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}

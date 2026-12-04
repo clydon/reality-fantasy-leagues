@@ -31,6 +31,8 @@ export interface PickCandidate {
   out?: string | null;
   /** Their position on the roster ("RB"), when the game's numbers don't say it. */
   position?: string | null;
+  /** Their headshot, when the game's numbers don't bring one: every list of players shows faces (the user, 2026-12-04). */
+  photo?: string | null;
 }
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -242,6 +244,6 @@ function rowsOf(lines: TableRow[], cast: PickCandidate[]): TableRow[] {
   return cast.map((c) => {
     const all = byName.get(plain(c.name)) ?? [];
     const r = all.find((x) => c.team && x.tag?.name && c.team.endsWith(x.tag.name)) ?? all[0];
-    return r ? { ...r, id: c.id, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: c.name, photo: null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
+    return r ? { ...r, id: c.id, photo: r.photo ?? c.photo ?? null, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: c.name, photo: c.photo ?? null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
   }) as TableRow[];
 }
