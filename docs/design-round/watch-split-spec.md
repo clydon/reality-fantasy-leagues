@@ -168,12 +168,40 @@ header's meaning for 3.5 s on a tap nobody knows to make. Mocked, for the user's
 - **C. One column at a time in full words** (the moment as the heading, one number with bars, like the player picker).
 - **D. The user's: full words in the header.** No # column (the order is the rank); each header is the moment's label less the
   chip's own words ("Received votes and survived", "Zero votes", "Voted with the majority"), up to three lines (clamped with "…",
-  a tap shows it whole); every stat column the same width; more columns than fit scroll sideways with the names pinned. On sports it
-  reads "Carries · Yards · Touchdowns". Mocked on Tribal Council, Immunity's five columns, and sports' Rushing; it fits at 390.
+  a tap shows it whole); every stat column the same width; more columns than fit scroll sideways with the names pinned. Mocked on
+  Tribal Council and Immunity's five columns; it fits at 390.
 
-**Where it has to reach** (the plan's checklist): stats-table.tsx StatsTableView (the Cast tab's Stats, the Players tab, Pick · Stats,
+**Decided (the user, 2026-12-04): D, for a show's columns only.** "I don't think we need full words for sports because again, the
+abbreviations should be common knowledge for someone who watches the sport." A sport's stat columns keep their abbreviations (CAR, YDS,
+TD); the rule is for columns made from a show's rulebook, whose words can be anything.
+
+**Where it has to reach** (the plan's checklist; a show's columns only, so the shared table needs to know a show's moment from a
+sport's stat): stats-table.tsx StatsTableView (the Cast tab's Stats, the Players tab, Pick · Stats,
 Lineup · Stats, the watch along's cast card); stat-table.tsx StatTable (ShowPick in Your moves and answers); track-record.tsx; the
 player and cast sheets' per-game lines (player-sheet.tsx names[k].short, show-pick.tsx "what they did"); waivers' Ranked by
 (waivers.tsx); answer-controls' StatPicker columns; and the source: rulebook-moments.js's tables and firstWords, plus the research
 prompt's short-name rule. A check (scripts/dev-test/) that renders every library rulebook's chips and flags shorts that don't read
 alone (abbreviations, cut-off phrases).
+
+## A calm top, and When (Round 8, the user, 2026-12-04: "the top gets busy ... can we improve this as well as allowing time span filtering?")
+
+Applies to every stats table, not only here. The cast card's Stats side had four rows of controls before a number: the header, the
+Faces · Stats switch, the chips, and the filter chips (Still in, the tribes) with a caption. Now three, and quieter:
+- **The header holds the switch** (Faces · Stats; Status · Stats on sports), small, beside the title and the fold.
+- **The chips** (the rulebook's or the sport's categories) stay as they are.
+- **Who and When: two buttons side by side, each saying what's on** ("Savu · still in", "Season so far"), outlined 1 px at the default
+  and 2 px when narrowed or open, as SpanButton is. Each opens its own small panel under them; a tap in it applies at once; the button
+  folds it. **Who**: Still in or Everyone, and the group (a show); the team (sports). **When** is the app's own control, not a new one:
+  a show's is stat-table.tsx's SpanPanel (its words, the quick picks Season so far, Last 5, Last 3, a turning point such as Merged once
+  you've seen it, then a stop per episode: one tap counts that episode, a second makes a range); a sport's is span-range.tsx's (the
+  quick picks, then a two-thumb range over the weeks or days).
+- **Added for the watch along: Tonight** (a show: the episode you're watching as the track's last stop, counted to your moment, in
+  place of Last episode) and **This game** (sports: the default while a game is on; a range ending this week counts this game to your
+  moment). Tonight counts only what you've seen, so a covered result adds nothing until you have.
+- **One pattern everywhere a stats table has filters:** the watch along's cast card, the Cast tab's Stats, the Players tab, Pick ·
+  Stats, Lineup · Stats. Today's stacked rows (ScopeSwitch, the group chips, SpanButton) become the two buttons, and their panels reuse
+  the same parts.
+
+Build notes: the show's SpanPanel needs a live episode (a partial last stop counted to your moment); the sports spans need a `game`
+id (this game) and the live game's numbers inside a range that includes this week; the buttons' words come from spanWords/spanLabel
+and the scope's own words. Mock: the "A calmer top, and when" section of https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq.
