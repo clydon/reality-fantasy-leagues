@@ -61,7 +61,9 @@ them as a doubt for whoever runs it and never score them above the winner (the r
 
 ## Now: small and ready
 
-**332. Important: Score it says when the moment happened, and a new time picker for the episode.** The user, 2026-12-02
+**332. Important: Score it says when the moment happened, and a new time picker for the episode.** (Score it's part designed
+2026-12-04: [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W4, the save's time with a slider in place. The episode's own
+time picker, Set where you are, isn't designed yet.) The user, 2026-12-02
 (Survivor 51 Ep 11): "we need an option within score it to say when a moment you are recording happened ... redoing the time
 picker for the episode, the number entry isnt as easy as i thought it should be". Today every result is stamped with your clock
 the moment you tap (src/new/show/watch-along.tsx scoreAct.add; the write's `at`, src/lib/server/live-results-write.ts). That's
@@ -130,7 +132,8 @@ journey's open question 3; until then they stay. [S · decision]
 Ideas the user listed after Survivor 51 Ep 11's and The Challenge's watch alongs, not yet designed. Design work goes through
 docs/DESIGN-PROCESS.md (Intent, Perception-First Design, Impeccable) at 390 and reaches the user as a screenshot story.
 
-**333. Own pace with results already in: just say what finished.** Watching behind, with the episode's results already in (the
+**333. Own pace with results already in: just say what finished.** (Designed 2026-12-04: [PLAN-watch-along-split.md](PLAN-watch-along-split.md)
+W4 to W6: with results in, Score it shows a covered tag you hold; a result someone timed reaches you covered at its moment.) Watching behind, with the episode's results already in (the
 couch's or research's), the only thing someone needs to tell the app is *that* a part finished: the stage, a competition, a
 challenge ("Reward's done"). The result itself is known, so the watch along can show it at that point; sometimes it's clear
 enough to show without the tap at all (a result research timed, or one everyone ahead of you scored at the same moment). Ties to
@@ -145,16 +148,18 @@ or is nominated, head to head ("Who lasts longer tonight?"), Your own with its o
 has. Possibly contextual: offered by what's about to happen at your point (the stage, the segment coming up, who's in danger).
 [L · engine + UI · shows]
 
-**336. The castaway tab's stats in the watch along.** The stats on the show's Cast tab (a castaway's page) are really nice: use
+**336. The castaway tab's stats in the watch along.** (Designed 2026-12-04: the cast card's stats, [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W3.) The stats on the show's Cast tab (a castaway's page) are really nice: use
 them in the watch along (the cast card, a face's sheet, a call's answers), at each person's own point. [M · UI · shows]
 
 **337. Redesign the cast sheet.** Informative, but its design isn't cohesive with the rest of the app. [M · UI]
 
-**338. More collapsible parts in the watch along, for a Reddit and chat feed like sports'.** The user wants the show's live view
+**338. More collapsible parts in the watch along, for a Reddit and chat feed like sports'.** (Designed 2026-12-04:
+[PLAN-watch-along-split.md](PLAN-watch-along-split.md) W1 and W2.) The user wants the show's live view
 to hold a Reddit/couch chat feed as sports' does (memory: live view split), so the rest needs to fold away: more of the view's
 pieces collapsible. [M · UI · shows]
 
-**339. Cast and game cards in the watch along all one height.** Consistent heights, scrolling inside a card when it holds more,
+**339. Cast and game cards in the watch along all one height.** (Folded, every card is one line since the 2026-12-04 design,
+[PLAN-watch-along-split.md](PLAN-watch-along-split.md) W2; an opened card's height still varies, which is what's left here.) Consistent heights, scrolling inside a card when it holds more,
 should feel better than cards of different sizes. [S · UI · shows]
 
 **340. Points and standings that aren't final while someone isn't caught up.** Final points and current standings should show

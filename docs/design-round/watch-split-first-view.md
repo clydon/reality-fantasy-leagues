@@ -12,7 +12,9 @@ whole first view (a lineup card alone is 620 px), the chat is a sheet away, and 
 
 **Foundation: the TV is the main task.** Glances of 1 to 3 s. Violation: a first view of one tall card means scrolling to learn
 anything else. **R1: the first view holds the header, what's waiting on you, every game as at least one line, and the newest of the
-chat; nothing needs a scroll to know the state of the night.**
+chat; nothing needs a scroll to know the state of the night.** *Amended 2026-12-04 (the build pass): the cast card is pinned
+first (round 6), folded to a one-row rail, so while a call is open the last game's line may sit just under the fold; once the
+call is answered it folds to a line and every game is in view.*
 *Citations:* Wickens (2002) for divided attention across displays; Oulasvirta et al. (2005) for mobile attention in short bursts.
 
 **L1: what's seen first.** The yellow is the screen's one action. Violation: three placements compete for it with the open call's
@@ -51,6 +53,6 @@ Eye: the clock (where am I) → the open call (what's due) → the folded lines 
 | B. Above the seam | ✓ (52 px from the top pane) | ✓ | ✓ state's action with the state | ✓ | ✓ | Mid-screen: a reach, but next to what it scores |
 | C. In the header | ✓ | ✓ | ✗ an action among the header's facts | ✓ | ✓ | Furthest from the thumb; the clock crowded |
 
-PFD leans A or B; the user chooses (their answer: mock all three).
+PFD leaned A or B; the user chose **A, in the bar** (2026-12-04).
 
 *Initial findings. Ralph Loop a requirement, cite further, switch to analyze / evaluate, or ask any follow-up to dig deeper.*

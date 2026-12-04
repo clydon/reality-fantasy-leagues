@@ -1,5 +1,9 @@
 # The show's watch along, split like the sports one; folding cards for both: the page spec
 
+> **Status (2026-12-04): approved for building.** The build's entry page is [PLAN-watch-along-split.md](../PLAN-watch-along-split.md),
+> and the mock (https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq, its latest version) shows only what gets built. The rounds below are the
+> reasoning in order: where a later round changed an earlier one, the later round and the mock win.
+
 Step 1 of docs/DESIGN-PROCESS.md (Intent: journey and organize), 2026-12-04. The user: "I like the design of the sports watch along.
 The split, the chat at the bottom split, the scoring at the top, the chat bar always present. Reddit. Now I want us to audit the show's
 version of the watch along and get the layout similar … we need reddit thread comments … more importantly we need to design
@@ -12,7 +16,7 @@ place is mocked three ways for them to choose. Bingo is left out of the watch al
 | | The show's watch along | The sports watch along |
 | --- | --- | --- |
 | Top | Episode, Live, the clock, an ad-break button; the progress bar with results' pins | The scorebug, the clock's line, the timeline, the sport's strip (the field) |
-| Cards | Stacked full size: an open call ~210 px, the Couch Cup lineup card ~620 px: the first view is cards only | A swiped strip, one card in view |
+| Cards | Full size in a swiped row (live-cards.tsx GameCards: the cast card first, the row opening on your first game) under an open call ~210 px; the Couch Cup lineup card ~620 px: the first view is cards only | A swiped strip, one card in view |
 | The feed | Tonight's results, below the cards (off screen) | Every play (or Just the scores) |
 | Chat | None on screen: the Reactions sheet behind a bubble; the couch's last message and one Reddit comment as single lines | A pane under a draggable seam (60/40): the couch and Reddit together, at your moment |
 | The bar | The bubble, the game button, Score it (yellow, "next: Reward") | Filters, the message box, the game button, send |
@@ -128,7 +132,7 @@ to the moment you started scoring** ("Saves at 41:12 when you started"); **Chang
 your moment, with **−10 s and +10 s** either side; under the track, only the parts you've seen (Reward, Immunity) as landmarks; moved,
 it says "as you set it". **The chat is held after a covered result, whoever timed it** (the user retracted "once timed by more than one
 person the chat doesn't have to reveal it" for the forgotten-pause case): couch and Reddit after the covered moment wait behind one line
-("14 messages after it are held until you've seen it") and come through when you've seen it. Still open: the chat nudge, keep or not.
+("14 messages after it are held until you've seen it") and come through when you've seen it. The chat nudge was still open here; round 6 dropped it.
 
 **Round 6 (the user, 2026-12-04):** the chat nudge is dropped. **The character sheet as a card** ("with shows I found it's very useful
 ... not a bad idea for sports: the active players, real-time injury status questionable/out"): **pinned first in the stack** (who's who,
@@ -205,3 +209,16 @@ Faces · Stats switch, the chips, and the filter chips (Still in, the tribes) wi
 Build notes: the show's SpanPanel needs a live episode (a partial last stop counted to your moment); the sports spans need a `game`
 id (this game) and the live game's numbers inside a range that includes this week; the buttons' words come from spanWords/spanLabel
 and the scope's own words. Mock: the "A calmer top, and when" section of https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq.
+
+## The build pass (2026-12-04, after round 8; the user: "make sure the mocks only have what we intend to build")
+
+The mock was taken down to what gets built (41 phones to 30), and the frames drawn before the cast card was pinned first now
+have it. What the pass changed, besides pruning: **the folded rail lost its header row**, so the first view holds more: one row of
+faces that swipes sideways, fading under a round button at its end that opens the card (the user, the same day: no count on
+it, since "still in" only fits a competition; the opened card says the count in the show's own terms); with a call open, the last game's line can still sit just under the
+fold (R1, amended in the first-view page). **The opened cast card's Who's out toggle is gone:** the header now holds Faces · Stats (both don't fit at
+390), and who's out shows by default after the groups, greyed with each boot episode, most recent first (the user, the same
+day: "people who were voted out can show by default. in descending order of their boot episode"); the rail ends with them too. **Hide after a reveal is dropped** (Not
+yet, before the hold, covers it again; a held result is yours). The first-to-score frame lost the stages row under the header
+(dropped in round 4) and opens from the bar like the rest. Pruned: the stats frames on the old top, the column options A to C,
+the duplicate folded frames, and every builder left from earlier rounds.

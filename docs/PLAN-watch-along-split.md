@@ -1,0 +1,204 @@
+# Plan: the watch along, split (the show's on the sports layout; folding cards on both)
+
+> **Status (2026-12-04): designed and approved for building; nothing built.** The design session ran 2026-12-04 (eight rounds
+> with the user). This page is the build's entry page: what's chosen, what's out, the steps in order, and how each step is
+> checked. Build on branch `watch-split`, made from `show-calls` (pushed, 8ac03c27), in the lane `rfl-watch` (port 3023).
+
+## Where the design is
+
+- **The mock: https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq** (its latest version; version 13 on 2026-12-04). Every
+  phone on it is what gets built; nothing on it is an option or a rejected idea. Its last section, "What we're building", is the
+  decisions in one list. Its files are gitignored: `.ui-atlas/stories/watch-split/` in the main folder
+  (`C:\Users\conor\reality-fantasy-leagues`). Copy that folder into the lane at the same path. Read the phones and the captions
+  together: the captions carry rules the picture can't show. To see every phone at 390 with its caption:
+  `node scripts/dev-test/mock-phones.js --file=.ui-atlas/stories/watch-split/index.html --out=<a folder>` (`--only=<words>` for
+  one section). The interactive phones (Motion, the hold, the slider, Kristin goes home) are worth opening in a browser.
+- **The spec: [design-round/watch-split-spec.md](design-round/watch-split-spec.md)**: the audit of today's watch along, then
+  each round's decisions in the user's words. It's the reasoning, kept as history. Where an earlier round says something a later
+  one changed, the later round and the mock win. Its column-name checklist is W7's scope.
+- **The first-view requirements: [design-round/watch-split-first-view.md](design-round/watch-split-first-view.md)** (R1 to R5).
+  R1 as amended there: while a call is open, the last game's line may sit just under the fold.
+- The memory `show-watch-along-split` holds the same decisions in short.
+
+## What's in, in one breath
+
+The show's watch along takes the sports live view's layout: the night's state on top, the couch and Reddit's episode thread
+together in one chat underneath, held to your moment, and the chat bar always at the bottom with **Score it** at the thumb.
+Every card and call **folds** to one line unless it's waiting on you or just changed (both views, with motion). The **cast card is
+pinned first**: a rail of faces on a show, a Players line with live status on sports, each opening to a card with its **stats**
+(a calm top: the switch in the header, the chips, then Who and When). **Score it opens by stage** (Reward, Immunity, Vote out,
+Other moments), and a result someone else timed reaches you **covered until you say** (tap, then hold), with the chat after it
+held. Marks time results for everyone behind, across couches. A show's stat columns say their moments **in full words**,
+everywhere; sports keep their abbreviations.
+
+## Setting up the lane
+
+`lane.js new` always branches from master, so the lane is made by hand from `show-calls`:
+
+```
+git worktree add ../rfl-watch -b watch-split show-calls
+node scripts/lane.js setup watch --port 3023
+```
+
+`setup` copies the local database into `rfl_watch`, writes `.env.local`, links the Claude memory and runs `npm ci`. Then copy
+`.ui-atlas/stories/watch-split/` from the main folder into the lane at the same path (it's gitignored). `lane.js start` merges
+master first, which is harmless (`show-calls` has all of master). When `show-calls` changes (the user's answers on BACKLOG 348
+and 350), the main session merges it into `watch-split` between the lane's sessions, never during one.
+
+## What's out (decided)
+
+- **Reactions**: the floating quick reactions, their strip and the room sheet. Text and GIFs carry the chat. The screens stop
+  sending them, the chat's read leaves them out, and past rows stay untouched. The end's "How was Episode N?" GIF (react.tsx)
+  stays.
+- **Bingo's door in the watch along.** The user may disable Bingo altogether; that's a separate call, not this build's.
+- **A chat nudge** ("Immunity's usually over by about now").
+- **Hide after a reveal.** "Not yet" before the hold covers a result again; once held, it's yours.
+- **Score it anywhere but the bar** (no header button, no dock over the seam, no stages row under the header).
+- **A live clock in the time picker**, and "your clock"/"live now" choices: the save time defaults to when you started scoring.
+- **Full words on sports columns.** CAR, YDS, TD stay.
+
+## Where it lands in the code (as of 8ac03c27)
+
+- `src/new/show/watch-along.tsx`: the watch along (start, clock, together, the room sheet, the end). `src/new/show/live-view.tsx`:
+  tonight's results, the covered fake blur, Score it (Round 2f's tap-through, 2l's picker as editor). `live-cards.tsx`: the game
+  cards on draft standings. `live-cast-card.tsx`: today's cast card. `show-calls.tsx`: calls and the game button. The quick
+  reactions (icons, floats, strip) and the room sheet (`RoomSheet`) are in `watch-along.tsx` and go; `react.tsx` is the
+  episode's GIF and stays. `bingo.tsx`: Bingo (its door leaves the watch along).
+- `src/new/sports/live-view.tsx`: **the approved split to copy from** (60/40, the chat pane with Reddit's thread between the
+  couch's plates, held to your moment, the bar). `live-strip.tsx`, `call-card.tsx`.
+- Reddit: `src/lib/server/reddit.ts`, `/api/reddit/episode`, `/api/reddit/game`. Community scoring:
+  `src/lib/game/live-results.ts`, `src/lib/server/live-results.ts`, the writes at `/api/seasons/[seasonId]/watch/[n]/results`
+  ([PLAN-community-scoring.md](PLAN-community-scoring.md)). The watch along's clock: `src/lib/game/watch-along.ts`,
+  `src/lib/server/watch-along.ts`.
+- Stats: `src/new/stats/stats-table.tsx`, `stat-table.tsx` (the show's When panel, `SpanPanel`, `presetsOf`, `spanWords`),
+  `span-range.tsx` (the sports range), `src/lib/server/season-stats.ts`, `src/lib/stats/show.ts`,
+  `src/lib/game/formats/rulebook-moments.js` (`shortOf`, `firstWords`).
+
+**Reuse, don't copy:** where the show and sports views need the same part (the split, the chat pane, the bar, the fold line,
+the cast card's shell, the calm top), make it one shared part both use. Where a part exists (the When panels, the stats table,
+the player row, the Reddit reader), extend it.
+
+## The steps
+
+Each step: read `.session-loop/notes.md` first (the main session's review notes, newest last) and do what it asks before
+anything new; build it; run its checks; an impeccable polish and harden pass on what it built (CLAUDE.md: every UI decision
+goes through impeccable); shoot it at 390 beside the mock's phones named in the step (mock-phones.js above; the memory
+`build-to-the-mock`: surfaces, what sits in the picture, slot placement); write a before/after story as an Artifact; commit;
+and end the step with the story's link and the shots' paths. The main session reviews each step against the mock and this
+page before the story goes to the user, and writes what it finds to the lane's `.session-loop/notes.md`. Carry on to the next
+step without waiting for that review unless a note says to wait, or the step raises a design question (then stop and ask:
+name the choice, recommend one).
+
+**W1. The split on the show, Reddit in its chat.** The show's watch along gets the sports one's layout: the top pane (cards,
+then Tonight's results), the seam (draggable, the chat's filter chip "Couch · r/survivor" on its top edge), the chat pane (the
+couch's messages on their plates, Reddit's episode thread between them, tonight's results as dividers, all held to your moment),
+the bar (Score it's pill with "next: Reward" under it, the chat input with its GIF chip that turns into send, the game
+button), and a call's line in the chat ("Who wins Reward? Riley's call · Answer"). The reactions go, and Bingo's door; the
+together and catch-up lines under the progress bar stay. The header keeps today's controls (Pause on your own clock, the TV on
+live; the mock's header icons are stand-ins). Mock: the first phone (the cast rail comes in W3; the folded lines in W2).
+- **The room sheet's jobs, placed:** taking back your message is a small X on your own bubble; the privacy line ("Watching
+  privately…") sits in the chat when it's empty, else under the filter chip; what's past your clock is one line at the chat's
+  foot ("4 more wait past your 22:13"); the room's filters are the sports view's filter panel.
+- **The chat's times:** every line is stamped in the episode's time. Live, a Reddit comment carries your episode clock when it
+  reached you, so it never reads ahead of you, ads and all (today's room said live comments as a time of day); watched later,
+  its place in the episode, as today.
+- **The data:** the pane needs the episode so far, but today's opening read goes back 90 s (`STREAM_BACK_MS`) and the client
+  keeps 6 lines (`STREAM_SHOWN`). Read from the start, keep them all, and have the server leave the reaction kinds out of its
+  300-row read.
+- **Checks:** before any edit, today's shots (`story-live-view.js --phase=before`). Give `check-live-split.js` a show mode;
+  update the checks that select what's removed (`check-new-watch-along.js`, `check-show-reddit.js`, `walkthrough.js`,
+  `story-live-view.js`); the sports checks need an ESPN game on (or the live fixtures).
+
+**W2. Folding, both views.** One fold line for every card and call: its mark, one fact, your place, a chevron. **Smart, with
+your own say:** a call waiting on you opens full and outlined; a card that just changed opens for 8 seconds with the change
+marked and a line draining, then folds; one card opens itself at a time, and **nothing opens itself over a call waiting on
+you** (the change says itself on its line); whatever you open or fold yourself stays so for the night; folding moves only the
+top pane, never the chat. **Motion:** the open springs and the chevron turns; on a change, a light sweeps the line, points
+count up, "+5" floats off, "Now 1st" pops; reduced motion switches instead. The sports view's swiped strip becomes the same
+stacked lines. An opened game card is today's card for that game (`live-cards.tsx`); the mock's opened Lineup League is a
+stand-in. A change's chips ("Just now", "Now 1st") are white, not yellow: Score it is the screen's one yellow. Mock: Motion
+(try it), Folding as things change, the sports phone.
+
+**W3. The cast card, pinned first, with its stats.** First in the stack in every state; a watcher with no games has it open.
+**A show's**, folded: one row of faces with first names and each group's colour (a face opens that person's sheet), swiped
+sideways when the cast is longer than the row, the faces fading under a round button pinned at the row's end that opens the
+card. No count on the rail (the user: "still in" only fits a competition). Opened: Faces · Stats in the header with the count
+in the show's own terms ("12 still in" only where people leave; otherwise just how many), everyone by group, then, where people
+leave, **who's out, shown, greyed, with their boot episode, most recent first** (the user: shown by default, descending by boot
+episode); the rail ends with them too, past a thin divider. Someone goes home: once you've seen it, the card opens itself,
+scrolled so their group and Out are both in view; the face lifts and greys and moves to the head of Out (its episode in red),
+then it folds to the rail. **Sports'**, folded: the Players line
+("ARI 23 · SF 23 active", Q and OUT chips); opened, Status · Stats in the header, status first (who's questionable or out, and
+why), then by team; a change pops its chip and says itself on the line. Check the data for in-game status first (ESPN's
+injury notes, "questionable to return" in the plays). **The stats side:** the switch in the header, the rulebook's chips (the
+sport's on sports), then **Who and When**, two buttons that say what's on, each opening a small panel under them (a tap applies
+at once; the button folds it). Who: Still in or Everyone where people leave, and the group where the show has groups (sports:
+the team); a show with neither has no Who button. When: the app's own panels with
+one addition each, **Tonight** on a show (the episode you're watching as the last stop, counted to your moment) and **This
+game** on sports (the default while it's on). Only what you've seen counts: a covered result adds nothing until you have.
+Columns: a show's in full words (W7's rule, built here first for this card), sports' abbreviations. A row opens the person's
+sheet. Mock: The cast card, Its stats.
+
+**W4. Score it by stage.** The bar's pill opens the episode's stages above it, from the show's rulebook (Survivor's: Reward,
+Immunity, Vote out) and Other moments. **No stage shows a time until you've seen it** (an early Tribal would give itself
+away). **First to score, nothing known yet:** pick who, Score it. **Results in:** a covered name tag (no face, no name, no count)
+with who scored it, **hold to see**, then **That's it** (it times the result for everyone behind you) or **Not quite** (the
+results' pick ticked, add anyone, or Nobody went home; checked against the results, you're told if they differ). **Every save
+shows its time,** "Saves at 41:12 when you started" (the moment you started scoring), and **Change** opens a slider in place
+through the episode to your moment, with −10 s and +10 s either side and only the parts you've seen under the track ("as you
+set it" once moved). The edges: two out at one vote (both tags, "Two went home tonight"); two at different votes (one per
+reveal, in the order they happened; anyone's mark later than your moment stays hidden); nobody out (said in words); Other
+moments are never covered (every kind listed every time; you say who; checked quietly). Mock: Score it by stage (try the hold
+and the slider).
+
+**W5. Covered until you say.** A result someone else timed reaches you at its moment covered: a hollow pin on the progress bar,
+"Tap to reveal" in Tonight (naming nothing), "31:05 · a result · covered" in the chat, and **everything in the chat after it
+held** behind one line ("3 messages after it are held until you've seen it", couch and Reddit), whoever timed it. Your games
+don't move and no points show. **A tap** opens the line's second level, naming the part first ("Immunity's result", "Seen who
+won it yet?"), then who marked it ("Joanna and 2 more"; someone from another couch is "someone"), the hold, and Not yet (covers
+it again). When it's far earlier than that part usually comes in this show, a red **Heads up** says so before the hold (the
+usual time from this couch's marks on the show's earlier episodes; W6 widens it to every couch's). **The hold** reveals it:
+the line, the pin and the chat say it, the held chat comes through, and the games play their change. Tonight's rows keep today's
+anatomy (faces, points, who marked it, the edit tap, the split line when two answers differ; the mock's plain rows are
+stand-ins), with two changes: no Reveal all (one result per reveal), and a covered row says only "Tap to reveal". Mock: Covered
+until you say (try it).
+
+**W6. Marks for everyone behind, across couches.** A mark (That's it, or a first score) times its result for everyone who
+watches later, in every couch: only the time crosses couches, never who marked it. Marks later than your moment stay hidden.
+Research's results nobody timed still arrive at their segment's end or the episode's end (today's rule). The Heads up's usual
+time now comes from every couch's marks on the show's earlier episodes. Probably a migration (additive); local first, then the
+deploy routine (the memory `deploy-rehearsal-routine`) when it merges.
+
+**W7. The calm top and full-word columns everywhere else.** The same top (switch in the header where there is one, the chips,
+Who · When) on the Cast tab's Stats, the Players tab, Pick · Stats and Lineup · Stats; a show's columns in full words in every
+place on the spec's checklist ("Where it has to reach": stats-table.tsx, stat-table.tsx, track-record.tsx, the sheets' lines,
+waivers' Ranked by, answer-controls' StatPicker, rulebook-moments.js and the research prompt's short-name rule) and a dev-test
+check that renders every library rulebook's chips and flags shorts that don't read alone.
+
+## States the mock doesn't draw (settled)
+
+- **A show with no Reddit thread:** the chip says "Couch" and there's no Reddit. **Watching alone:** Reddit and your own lines.
+- **No GIFs set up:** no GIF chip; send only.
+- **A show whose rulebook has no stages** (nothing to score): no Score it; the bar's left is the filter, as on sports.
+- **A show where nobody leaves** (a series, a talk show): no "still in", no Out, and Who offers only the show's groups, or
+  isn't there.
+- **Before it airs, and the end:** today's start panel and "How was Episode N?", unchanged.
+
+## Rules every step keeps
+
+- **Nothing spoils.** No stage time, cover, count, chip or column says more than you've seen. A covered result moves nothing.
+  The chat never shows what comes after a covered result. Turning points in When ("Merged") appear only once you've seen them.
+- **The names go with the faces**, everywhere (the rail, the card, the tags).
+- **The words:** a mark is "marked by" on every screen; the bar's "next:" names a stage as the stages row does ("Vote out").
+- **Human guards:** a double tap does one thing, every tap answers at once, a mis-tap without a question has Undo.
+- **One yellow per screen:** Score it on a show (an open call's answers are outlined, not filled).
+- **Phone first at 390.** Watchers with no games get the same screen with the cast card open.
+- Checks: tsc and eslint (never Prettier); the focused tests for what changed; the dev-test scripts already there
+  (`walkthrough.js --world=watch`, `check-live-split.js`, `check-new-watch-along.js`, `check-sport-live.js`,
+  `check-community-scoring.js`), extended rather than copied, with `zt-` rows that clean up; never real accounts or leagues.
+- No pushes or merges from the lane: the main session and the user do those, never on a Wednesday (episode nights; Survivor
+  51's finale is Wed 2026-12-16).
+
+## Built so far
+
+Nothing yet.

@@ -25,11 +25,12 @@ Newest first. The plan or archive section named holds the detail.
   --world=watch`) and [PLAN-make-a-game.md](PLAN-make-a-game.md), "Round 19's fixes": a pool picked in private reveals at its part's
   start, a call made during a stoppage opens and settles, the Undo toast keeps clear of the answers, Start it and Undo don't wait
   for the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, a failed
-  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907, on `show-calls`, not pushed), and 348's design round, built on `show-calls`, not pushed,
+  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. Then BACKLOG 346, 347 and 349 (cae0c907, on `show-calls`, not merged), and 348's design round, built on `show-calls`, not merged,
   waiting on the user's look at its story (https://claude.ai/artifact/EsGneue1b657dhmtTqWZxE; docs/design-round/make-a-game-r20-*.md;
   WALKTHROUGH.md round 20), then Make a game's player lists in the picker (695edcef) and BACKLOG 350, every sports player list in
-  the player row (built, not pushed; story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
-  `scripts/dev-test/story-player-picker.js`). Next: the user's answers on both stories' choices, then the push; 351 and 352 after.
+  the player row (built, not merged; story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq; docs/design-round/player-picker-350-*.md;
+  `scripts/dev-test/story-player-picker.js`). The branch `show-calls` went to GitHub on 2026-12-04 (8ac03c27, with the watch along's design); it isn't merged into master,
+  so production doesn't have it. Next: the user's answers on both stories' choices, then the merge; 351 and 352 after.
 - **Make a game on the game on now, never "The season's over"** (2026-12-03, 22a93721, pushed on the user's word mid-game; no
   migration). A made game took the first of the couch's seasons with the game by id (production's: a one-game "Chiefs at Rams" season,
   over once its game began); now only a season where the game is an episode of its own, the team's first, and a season isn't over to a
@@ -278,6 +279,11 @@ Newest first. The plan or archive section named holds the detail.
   nothing that isn't on master (BACKLOG 186).
 
 ## Next
+
+**Now (2026-12-04): the watch along, split.** Designed and approved for building: build it from
+[PLAN-watch-along-split.md](PLAN-watch-along-split.md), W1 to W7 in order, in the lane `rfl-watch` (branch `watch-split` from
+`show-calls`, port 3023), the main session reviewing each step against the mock (https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq)
+before its story goes to the user. It answers BACKLOG 333, 336 and 338, and 332's Score it part.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";
