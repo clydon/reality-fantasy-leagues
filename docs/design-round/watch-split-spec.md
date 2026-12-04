@@ -111,3 +111,14 @@ see, then **That's it** (times it for the couch and everyone behind) or **Not qu
 anyone, or Nobody went home; checked against the results, you're told if they differ). Edge cases drawn: two out (the cover never says
 how many), nobody out (said in words: an idol, a tie, no Tribal), and Other moments, which never shows covers (a covered name behind
 "Found an idol" would say one was found): every kind always listed, you say who, checked quietly.
+
+**Round 4 (the user, 2026-12-04):** the stages open **from the bar** (the pill → the row above it; the timeline row is dropped). **No
+stage shows a time until you've seen it** (an early Tribal is a spoiler by its time alone): a stage someone marked that you haven't seen
+shows no ✓ and no time; the cover in Tonight is its only sign. **Only what's timed up to your moment counts:** someone's mark later than
+you is hidden when you score (they scored only the second of two vote-outs). **One result per reveal, in the order they happened**
+(research's boot order when untimed): revealing Vote out at the first vote shows only the first; a later tap shows the next; a double
+at one vote shows both; the cover never says how many. **Every save says its time** ("Saves at 41:12, your clock" with Change: live on
+TV now, your clock, ±10 s, ±1 min: "whoops, I paused the app when I was really watching live"; BACKLOG 332's picker). **The second gate
+(curiosity):** a covered result's second level names the part first ("Immunity's result", then who marked it), so you can stop ("there
+hasn't been an Immunity yet"); when it's far earlier than that part usually comes in this show (from its other episodes' marks), a red
+"Heads up" says so before the hold. Pruned from the mock: the first mark draft, the playhead chip, the slide, the pill hold.
