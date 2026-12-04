@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
@@ -17,6 +17,7 @@ import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
 import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, Seam, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
+import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -274,15 +275,15 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));
   const sp = useSplit();
   const widen = sp.widen;
-  // A call's line in the chat brings its card in the strip into view (348 e: one card to answer, the strip's): the game's pane opened
-  // to at least half if the chat had been dragged up over it, then the card scrolled to.
+  // A call's line in the chat brings its card in the top into view (348 e: one card to answer, the top's; YourGames opens it): the
+  // game's pane opened to at least half if the chat had been dragged up over it, then the card scrolled to.
   useEffect(() => {
     const show = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
       widen(0.5);
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(`[data-strip-call="${CSS.escape(id)}"]`);
-        el?.scrollIntoView({ block: "nearest", inline: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        el?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       });
     };
     window.addEventListener(SHOW_CALL, show);
@@ -1199,104 +1200,104 @@ function YourGames({ league, event, sides, on, held, couchId, moment, beat, stam
     ...callCards.filter((c) => !isOpen(c)).map((c) => ({ key: `c:${c.leagueId}`, call: c })),
   ];
 
-  // Which card you're on (the dots), and keeping it in view when the order changes under it.
-  const strip = useRef<HTMLElement>(null);
-  const [onKey, setOnKey] = useState<string | null>(null);
-  const order = cards.map((c) => c.key).join("|");
-  const onScroll = () => {
-    const el = strip.current;
-    if (!el) return;
-    const left = el.scrollLeft + el.offsetLeft + 16;
-    let best: HTMLElement | null = null;
-    for (const k of el.children as unknown as HTMLElement[]) if (!best || Math.abs(k.offsetLeft - left) < Math.abs(best.offsetLeft - left)) best = k;
-    const key = best?.dataset.stripKey ?? null;
-    if (key !== onKey) setOnKey(key);
-  };
-  // A call just made (yours, or one waiting on you: it closes at the next snap) comes to the front, where it lands; any other change
-  // (a call closing and moving behind your games) keeps you on your card.
-  const seen = useRef<Set<string> | null>(null);
-  useLayoutEffect(() => {
-    const el = strip.current;
-    const now = new Set(callCards.map((c) => `c:${c.leagueId}`));
-    const fresh = seen.current ? [...now].some((k) => !seen.current!.has(k)) : false;
-    seen.current = now;
-    if (!el) return;
-    if (fresh) return void el.scrollTo({ left: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    const kid = onKey ? el.querySelector<HTMLElement>(`[data-strip-key="${CSS.escape(onKey)}"]`) : null;
-    if (kid) el.scrollLeft = kid.offsetLeft - el.offsetLeft - 16;
-    // Only when the order changes: a swipe sets onKey itself.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order]);
+  // Folded (docs/PLAN-watch-along-split.md W2, src/new/ui/fold.tsx): a call waiting on your answer opens, the rest are lines; a
+  // call that's just settled and a game whose place or points just moved open themselves a while, one at a time.
+  const [was, setWas] = useState<Record<string, { key: string; total: number; place: number; change: FoldChange | null }>>({});
+  let nextWas: typeof was | null = null;
+  for (const g of games) {
+    if (!g.you || held) continue;
+    const key = `${g.you.place}|${g.you.total}`;
+    const w = was[g.leagueId];
+    if (w?.key === key) continue;
+    const delta = w ? Math.round((g.you.total - w.total) * 10) / 10 : 0;
+    nextWas ??= { ...was };
+    nextWas[g.leagueId] = {
+      key,
+      total: g.you.total,
+      place: g.you.place,
+      change: w ? { key, line: delta ? `${delta > 0 ? "+" : ""}${String(delta)} on this game` : g.you.place > w.place ? `Down to ${ordinalOf(g.you.place)}` : null, chip: g.you.place < w.place ? `Now ${ordinalOf(g.you.place)}` : null, plus: delta > 0 ? `+${String(delta)}` : null, from: w.total, to: g.you.total } : null,
+    };
+  }
+  if (nextWas) setWas(nextWas);
+  const changes = nextWas ?? was;
+  const folds = useFolds(
+    `${league}:${event}`,
+    cards.map((c) => (c.call ? { id: c.key, waiting: waiting.has(c.key), change: (shown[c.call.leagueId] ?? stateOf(c.call.leagueId)) === "settled" ? { key: "settled" } : null } : { id: c.key, change: changes[c.game!.leagueId]?.change ?? null }))
+  );
+  // The chat's call line: its card opens here and comes into view (SportLive scrolls to it).
+  useEffect(() => {
+    const show = (e: Event) => folds.open(`c:${(e as CustomEvent<string>).detail}`);
+    window.addEventListener(SHOW_CALL, show);
+    return () => window.removeEventListener(SHOW_CALL, show);
+  }, [folds]);
 
   if (!mine.length && !callCards.length) return null;
-  if (!cards.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-36 animate-pulse rounded-[12px] bg-card" />;
-  const active = Math.max(0, cards.findIndex((c) => c.key === onKey));
-  const width = cards.length > 1 ? "w-[calc(100%-28px)]" : "w-full";
+  if (!cards.length) return reads.length && reads.every((r) => r.data) ? null : <div aria-busy className="mx-4 mt-3 h-14 animate-pulse rounded-[12px] bg-card" />;
   return (
-    <>
-    <section ref={strip} onScroll={onScroll} data-sport-cards aria-label="Your games and calls on this game" className="mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 [scrollbar-width:none]">
+    <section data-sport-cards aria-label="Your games and calls on this game" className="mx-4 mt-3 flex flex-col gap-1.5">
       {cards.map((card) => {
         if (card.call) {
           const c = card.call.call!;
           return (
-            <div key={card.key} data-strip-key={card.key} data-strip-call={card.call.leagueId} className={`flex-none snap-start ${width}`}>
-              <CallCard strip league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
-            </div>
+            <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
           );
         }
         const g = card.game!;
         const pick = sides.find((s) => s.id === pickOf(g.leagueId)) ?? null;
         const near = g.you ? g.table.filter((r) => Math.abs(r.place - g.you!.place) <= 1 || r.place === 1).slice(0, 4) : g.table.slice(0, 4);
+        const { letters, color } = gameMark(g.leagueId, g.name);
+        const line: FoldLineProps = {
+          mark: <FoldMark color={color}>{letters}</FoldMark>,
+          name: g.name,
+          fact: held ? `${pick ? `You picked ${pick.abbr ?? pick.short} · ` : ""}its table waits for your moment` : pick ? `You picked ${pick.abbr ?? pick.short}` : `${g.players} playing`,
+          place: g.you && !held ? { big: ordinalOf(g.you.place), small: `of ${g.players}` } : null,
+        };
         return (
-          <article key={card.key} data-strip-key={card.key} data-sport-card={g.leagueId} className={`relative flex-none snap-start rounded-[12px] bg-card p-4 ${width}`}>
-            {seasonOf(g.leagueId) && (
-              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+          <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
+            {(f) => (
+              <article data-sport-card={g.leagueId} className="relative rounded-[12px] bg-card p-4">
+                {seasonOf(g.leagueId) && (
+                  <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+                )}
+                <div className="pointer-events-none relative flex items-center gap-2">
+                  <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
+                  {f.just && <JustNow />}
+                  <span className="ml-auto flex flex-none items-center gap-1">
+                    {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
+                    {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
+                  </span>
+                  <span className="pointer-events-auto">
+                    <FoldButton onFold={f.fold} label={g.name} />
+                  </span>
+                </div>
+                {held ? (
+                  <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">
+                    {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
+                  </p>
+                ) : (
+                  g.you && (
+                    <p className="mt-1 text-[14px] text-muted-foreground">
+                      <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
+                      {pick ? ` · your call: ${pick.short}` : ""}
+                    </p>
+                  )
+                )}
+                <ol className={`mt-2.5 ${held ? "hidden" : ""}`}>
+                  {near.map((r) => (
+                    <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-[15px] ${r.you ? "font-bold" : ""}`}>
+                      <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
+                      <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
+                      <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
+                      <span className="type-num tabular-nums">{fmt(r.total)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </article>
             )}
-            <div className="pointer-events-none relative flex items-baseline justify-between gap-3">
-              <b className="type-caption min-w-0 truncate text-[19px]">{g.name}</b>
-              <span className="flex flex-none items-center gap-1">
-                {on && <small className="text-[12px] font-bold uppercase tracking-[.08em] text-live">Live</small>}
-                {seasonOf(g.leagueId) && <ChevronRight className="size-4 self-center text-muted-foreground" aria-hidden />}
-              </span>
-            </div>
-            {held ? (
-              <p data-sport-card-held className="mt-1 text-[14px] leading-snug text-muted-foreground">
-                {pick ? `Your call: ${pick.short}. ` : ""}Its table waits until the game&rsquo;s reached you.
-              </p>
-            ) : (
-              g.you && (
-                <p className="mt-1 text-[14px] text-muted-foreground">
-                  <b className="text-foreground">{ordinalOf(g.you.place)}</b> of {g.players}
-                  {pick ? ` · your call: ${pick.short}` : ""}
-                </p>
-              )
-            )}
-            <ol className={`mt-2.5 ${held ? "hidden" : ""}`}>
-              {near.map((r) => (
-                <li key={r.playerId} className={`flex items-center gap-2.5 py-1.5 text-[15px] ${r.you ? "font-bold" : ""}`}>
-                  <span className="type-num w-6 text-muted-foreground">{r.rank}</span>
-                  <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-                  <span className="min-w-0 flex-1 truncate">{r.you ? "You" : r.name}</span>
-                  <span className="type-num tabular-nums">{fmt(r.total)}</span>
-                </li>
-              ))}
-            </ol>
-          </article>
+          </FoldCard>
         );
       })}
     </section>
-    {cards.length > 1 && (
-      <div data-strip-dots={`${active + 1}/${cards.length}`} role="img" aria-label={`Card ${active + 1} of ${cards.length}`} className="mt-2 flex h-2 items-center justify-center gap-1.5">
-        {cards.length <= 9 ? (
-          cards.map((c, i) => <i key={c.key} aria-hidden className={`block h-1.5 rounded-full transition-[width,background-color] duration-200 motion-reduce:transition-none ${i === active ? "w-4 bg-foreground" : waiting.has(c.key) ? "w-1.5 bg-chyron-line" : "w-1.5 bg-edge"}`} />)
-        ) : (
-          <small className="type-num text-[12px] leading-none text-muted-foreground">
-            {active + 1} of {cards.length}
-          </small>
-        )}
-      </div>
-    )}
-    </>
   );
 }
 

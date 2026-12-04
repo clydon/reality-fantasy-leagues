@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Info, Users } from "lucide-react";
+import { Info, Users } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
+import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { CastCard, tonightOf } from "./live-cast-card";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
 // table at any size; the bars say how far apart everyone is; a result that moves you runs move, bar, number (the user's order).
-// Every number is a draft of tonight from the results you can see (live-games.ts), marked Draft; your other games are cards you
-// swipe to, with dots.
+// Every number is a draft of tonight from the results you can see (live-games.ts), marked Draft. In the watch along's top they stack
+// as fold lines (docs/PLAN-watch-along-split.md W2, src/new/ui/fold.tsx), each opening to its card.
 
 type Game = LiveGames["games"][number];
 type Row = Game["rows"][number];
@@ -19,6 +20,8 @@ type Picture = NonNullable<Game["picture"]>;
 const ROW = 44;
 const WINDOW = 5;
 const fmt = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${Math.round(n * 10) / 10}`);
+/** A change's number on a line: whole points plain ("+1"), halves as they are ("+2.5"). */
+const num = (n: number) => String(Math.round(n * 10) / 10);
 const ord = (n: number) => (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
 
 /** The rows in view: you held in the middle where the table allows (the Elevator), the leader always first. */
@@ -65,17 +68,16 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc, results, onFace }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void }) {
+function Card({ game, sc, results, onFace, fold }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean } }) {
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
   const max = Math.max(1, ...rows.map((r) => r.total));
   const pic = sc ? game.picture : null;
-  // A lineup's card (Round 2i): the near table, one of them compared with you (tap anyone), and folding. An Outlast team's is
-  // everyone's team at once (docs/design-round/outlast-live-card-journey.md): nothing to compare, nothing to fold.
+  // A lineup's card (Round 2i): the near table, one of them compared with you (tap anyone); the whole card folds in the stack (W2).
+  // An Outlast team's is everyone's team at once (docs/design-round/outlast-live-card-journey.md): nothing to compare.
   const near = pic?.kind === "lineup";
   const team = pic?.kind === "team" ? pic.players : null;
   const [vsId, setVsId] = useState<string | null>(null);
-  const [folded, setFolded] = useState(false);
   const shown = near ? nearOf(rows) : windowOf(rows);
   // Where each row was: a row that moves slides to its new place first, then its bar and number move (move, bar, number).
   const was = useRef(new Map<string, number>());
@@ -106,13 +108,15 @@ function Card({ game, sc, results, onFace }: { game: Game; sc: ScoreIt | null; r
   const standing = mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : gap;
   const line = picks ? `${myStreak} in a row${best && bestName ? ` · ${bestName} has ${best.streak}` : ""}` : team ? standing : gap;
   return (
-    <section data-game-card={game.leagueId} className="w-[calc(100%-26px)] flex-none snap-start rounded-[12px] bg-card p-4">
-      <header className="flex items-center justify-between gap-2">
-        <b className="truncate text-[15.5px]">{game.name}</b>
-        <span className="flex flex-none items-center gap-1 rounded-[4px] px-2 py-[3px] text-[11.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-muted-foreground/60" title="A draft from tonight's results you can see. Research's results replace it.">
+    <section data-game-card={game.leagueId} className="rounded-[12px] bg-card p-4">
+      <header className="flex items-center gap-2">
+        <b className="min-w-0 truncate text-[15.5px]">{game.name}</b>
+        {fold.just && <JustNow />}
+        <span className="ml-auto flex flex-none items-center gap-1 rounded-[4px] px-2 py-[3px] text-[11.5px] font-bold uppercase tracking-[0.12em] text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-muted-foreground/60" title="A draft from tonight's results you can see. Research's results replace it.">
           Draft
           <Info className="size-3.5" aria-hidden />
         </span>
+        <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
       {me && (
         <div className="mt-1.5 flex items-end gap-2">
@@ -122,18 +126,13 @@ function Card({ game, sc, results, onFace }: { game: Game; sc: ScoreIt | null; r
           </span>
           <span className="pb-1 text-[15px] text-muted-foreground">of {rows.length}</span>
           <span className="ml-auto truncate pb-1 text-[14px] text-muted-foreground">{line}</span>
-          {near && (
-            <button type="button" data-fold={folded ? "1" : "0"} onClick={() => setFolded((f) => !f)} aria-label={folded ? "Show the table" : "Fold the table away"} className="mb-0.5 grid size-8 flex-none place-items-center rounded-full bg-secondary">
-              {folded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronUp className="size-4" aria-hidden />}
-            </button>
-          )}
         </div>
       )}
       {picks && sc ? (
         <Picks picks={picks} rows={rows} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
-      ) : folded ? null : (
+      ) : (
       <ol className="relative mt-3" style={{ height: shown.length * ROW }} aria-label={`${game.name} standings`}>
         {shown.map((r, i) => (
           <li
@@ -171,7 +170,7 @@ function Card({ game, sc, results, onFace }: { game: Game; sc: ScoreIt | null; r
         ))}
       </ol>
       )}
-      {near && !folded && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare lineups</p>}
+      {near && <p className="mt-3 text-[14px] text-muted-foreground">Tap anyone to compare lineups</p>}
       {near && me && vs && sc && pic && <Compare pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} />}
     </section>
   );
@@ -354,94 +353,152 @@ function Picks({ picks, rows, sc, onFace }: { picks: Extract<Picture, { kind: "p
   );
 }
 
-/** Your games on this show as cards you swipe, the first in full and the next peeking; the dots say where you are. `cast`: the cast
- *  card (live-cast-card.tsx), first in the row with the row opening on your first game beside it (the user, 2026-12-02: "the games
- *  first shown, so the second card"); its dot is a people mark, and every dot goes to its card. A face on a game card opens them
- *  there: the row slides to the cast card, then it brings the face forward, presses it and opens the sheet (the user: "navigate to
- *  the cast card with the cast member's sheet opened, animate this"). */
-export function GameCards({ games, sc, cast = null }: { games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void } | null }) {
-  const lead = cast && sc ? 1 : 0;
-  const [focus, setFocus] = useState<{ name: string; n: number } | null>(null);
-  const focusN = useRef(0);
-  const [at, setAt] = useState(lead && games.length ? 1 : 0);
-  const track = useRef<HTMLDivElement>(null);
-  const opened = useRef(false);
-  const count = lead + games.length;
-  const cardAt = (i: number) => track.current?.children[i] as HTMLElement | undefined;
-  const go = (i: number, smooth = true) => {
-    const el = track.current;
-    const card = cardAt(i);
-    if (el && card) el.scrollTo({ left: card.offsetLeft - el.offsetLeft - 16, behavior: smooth ? "smooth" : "instant" });
+/** A game's line, folded: what you have in it tonight, and your place with its measure under it. */
+function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps {
+  const me = g.rows.find((r) => r.you) ?? null;
+  const pic = sc ? g.picture : null;
+  const lineup = pic?.kind === "lineup" && me ? pic.players.find((p) => p.playerId === me.playerId) : null;
+  const team = pic?.kind === "team" && me ? pic.players.find((p) => p.playerId === me.playerId) : null;
+  const pick = pic?.kind === "picks" && me ? pic.picks.find((p) => p.playerId === me.playerId) : null;
+  const fact = lineup
+    ? `Your ${lineup.faces.length} starter${lineup.faces.length === 1 ? "" : "s"} · Ep ${n}`
+    : team
+      ? team.in
+        ? `${team.in} of ${team.team.length} still in`
+        : `All ${team.team.length} out`
+      : pick
+        ? pick.castaway
+          ? `You picked ${firstOf(sc!, pick.castaway)} for Ep ${n}`
+          : `No pick for Ep ${n}`
+        : `${g.rows.length} playing`;
+  const { letters, color } = gameMark(g.leagueId, g.name);
+  const streak = g.measure === "in a row";
+  return {
+    mark: <FoldMark color={color}>{letters}</FoldMark>,
+    name: g.name,
+    fact,
+    place: me ? (streak ? { big: String(Math.round(me.total)), small: "in a row" } : { big: `${me.place}${ord(me.place)}`, small: fmt(me.total), fmt: (x) => fmt(Math.round(x * 10) / 10) }) : null,
   };
-  // Open on the first game, once, before it paints: the cast waits one swipe to the left.
-  useLayoutEffect(() => {
-    if (opened.current || !lead || !games.length || !track.current) return;
-    opened.current = true;
-    go(1, false);
-  });
-  const onFace = (name: string) => {
-    if (!cast) return;
-    if (!lead) return cast.onOpen(name);
-    const el = track.current;
-    const bring = () => setFocus({ name, n: ++focusN.current });
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches || el.scrollLeft < 4) {
-      if (el) go(0, false);
-      return bring();
+}
+
+/** What changed for you in a game since its last read: who scored for you and in what ("Linnea +5 · Reward"), your new place
+ *  ("Now 1st"), the points to float off and count. */
+function changeOf(was: Game, now: Game, sc: ScoreIt | null): FoldChange | null {
+  const a = was.rows.find((r) => r.you);
+  const b = now.rows.find((r) => r.you);
+  if (!a || !b) return null;
+  const delta = Math.round((b.total - a.total) * 10) / 10;
+  const chip = b.place < a.place ? `Now ${b.place}${ord(b.place)}` : null;
+  const down = b.place > a.place ? `Down to ${b.place}${ord(b.place)}` : null;
+  const pa = was.picture;
+  const pb = now.picture;
+  let line: string | null = null;
+  if (sc && pa?.kind === "lineup" && pb?.kind === "lineup") {
+    const before = new Map((pa.players.find((p) => p.playerId === a.playerId)?.faces ?? []).map((f) => [f.name, f.points]));
+    const f = (pb.players.find((p) => p.playerId === b.playerId)?.faces ?? []).find((x) => x.points !== (before.get(x.name) ?? 0));
+    if (f) {
+      const d = Math.round((f.points - (before.get(f.name) ?? 0)) * 10) / 10;
+      const part = f.event ? segmentOfEvent(sc, f.event) : null;
+      line = `${firstOf(sc, f.name)} ${d > 0 ? "+" : ""}${num(d)}${part ? ` · ${part}` : ""}`;
     }
-    // After the slide: scrollend where the browser has it, else about when a smooth scroll of one card lands.
-    let done = false;
-    const once = () => {
-      if (done) return;
-      done = true;
-      el.removeEventListener("scrollend", once);
-      bring();
-    };
-    el.addEventListener("scrollend", once);
-    setTimeout(once, 650);
-    go(0);
+  } else if (sc && pa?.kind === "team" && pb?.kind === "team") {
+    const before = new Map((pa.players.find((p) => p.playerId === a.playerId)?.team ?? []).map((f) => [f.name, f]));
+    const team = pb.players.find((p) => p.playerId === b.playerId)?.team ?? [];
+    const gone = team.find((f) => f.outEp != null && before.get(f.name)?.outEp == null);
+    const up = team.find((f) => f.points > (before.get(f.name)?.points ?? 0));
+    if (gone) line = `${firstOf(sc, gone.name)} went home`;
+    else if (up) line = `${firstOf(sc, up.name)} +${num(up.points - (before.get(up.name)?.points ?? 0))}`;
+  } else if (sc && pa?.kind === "picks" && pb?.kind === "picks") {
+    const p = pb.picks.find((x) => x.playerId === b.playerId);
+    if (p?.out && !pa.picks.find((x) => x.playerId === a.playerId)?.out) line = `${p.castaway ? firstOf(sc, p.castaway) : "Your pick"} went home · your streak ends`;
+  }
+  if (!line && !chip && !delta && !down) return null;
+  return {
+    key: `${b.place}|${b.total}`,
+    line: line ?? (delta ? `${delta > 0 ? "+" : ""}${num(delta)} tonight` : down),
+    chip,
+    plus: delta > 0 && now.measure === "pts" ? `+${num(delta)}` : null,
+    from: a.total,
+    to: b.total,
   };
-  if (!count) return null;
+}
+
+/** Each game's last change, kept as its read changes (a change is a new place or total for you). */
+function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, FoldChange | null> {
+  const [was, setWas] = useState<Record<string, { key: string; game: Game; change: FoldChange | null }>>({});
+  let next: typeof was | null = null;
+  for (const g of games) {
+    const me = g.rows.find((r) => r.you);
+    const key = me ? `${me.place}|${me.total}` : "";
+    const w = was[g.leagueId];
+    if (w && w.key === key) continue;
+    next ??= { ...was };
+    next[g.leagueId] = { key, game: g, change: w ? (changeOf(w.game, g, sc) ?? w.change) : null };
+  }
+  if (next) setWas(next);
+  const now = next ?? was;
+  return new Map(games.map((g) => [g.leagueId, now[g.leagueId]?.change ?? null]));
+}
+
+/** A call in the stack, as the watch along hands it over: its line, its card, whether it waits on you, and what changed. */
+export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; change: FoldChange | null; card: (f: { onFold: () => void; just: boolean }) => React.ReactNode };
+
+/**
+ * The watch along's top (docs/PLAN-watch-along-split.md W2): the cast card pinned first, tonight's calls (newest first: they're the
+ * moment's, and folded they're a line each), then your games, each a fold line that opens to its card. `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
+ * `n` each time): it opens and comes into view.
+ */
+export function LiveStack({ night, n, games, sc, cast = null, calls, after, show }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null }) {
+  const changes = useGameChanges(games, sc);
+  const castId = cast && sc ? "cast" : null;
+  const gameItems: FoldItem[] = games.map((g) => ({ id: `g:${g.leagueId}`, change: changes.get(g.leagueId) ?? null }));
+  const callItems: FoldItem[] = calls.map((c) => ({ id: `c:${c.id}`, waiting: c.waiting, change: c.change }));
+  const items: FoldItem[] = [...(castId ? [{ id: castId, first: !games.length }] : []), ...callItems, ...gameItems];
+  const folds = useFolds(night, items);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!show) return;
+    folds.open(`c:${show.id}`);
+    requestAnimationFrame(() =>
+      box.current?.querySelector(`[data-fold="c:${CSS.escape(show.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    );
+    // Only a new ask.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show?.n]);
+  if (!items.length && !after) return null;
+  const callEls = calls.map((c) => (
+    <FoldCard key={c.id} id={`c:${c.id}`} folds={folds} line={c.line} outline={c.waiting} attrs={{ "data-call-line": c.id }}>
+      {(f) => c.card({ onFold: f.fold, just: f.just })}
+    </FoldCard>
+  ));
+  const gameEls = games.map((g) => (
+    <FoldCard key={g.leagueId} id={`g:${g.leagueId}`} folds={folds} line={gameLine(g, sc, n)} attrs={{ "data-game-line": g.leagueId }}>
+      {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
+    </FoldCard>
+  ));
+  const people = sc ? sc.words.people.charAt(0).toUpperCase() + sc.words.people.slice(1) : "";
   return (
-    <div data-game-cards className="mt-3">
-      <div
-        ref={track}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const w = el.firstElementChild ? (el.firstElementChild as HTMLElement).offsetWidth + 10 : el.offsetWidth;
-          setAt(Math.round(el.scrollLeft / w));
-        }}
-        className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto scroll-px-4 px-4 [scrollbar-width:none]"
-      >
-        {lead ? <CastCard sc={sc!} results={cast!.results} onOpen={cast!.onOpen} focus={focus} /> : null}
-        {games.map((g) => (
-          <Card key={g.leagueId} game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? onFace : undefined} />
-        ))}
-      </div>
-      {count > 1 && (
-        <div data-card-dots className="mt-1 flex justify-center">
-          {Array.from({ length: count }, (_, i) => {
-            const isCast = lead && i === 0;
-            const on = i === at;
-            return (
-              <button
-                key={i}
-                type="button"
-                data-card-dot={isCast ? "cast" : i - lead}
-                aria-label={isCast ? `${sc ? sc.words.people : "Cast"}: faces and names` : (games[i - lead]?.name ?? "")}
-                aria-current={on ? "true" : undefined}
-                onClick={() => go(i)}
-                className="grid h-7 min-w-5 place-items-center px-[3px]"
-              >
-                {isCast ? (
-                  <Users className={`size-3.5 ${on ? "text-foreground" : "text-muted-foreground"}`} strokeWidth={2.5} aria-hidden />
-                ) : (
-                  <i className={`block h-1.5 rounded-full transition-[width] ${on ? "w-4 bg-foreground" : "w-1.5 bg-muted-foreground/50"}`} />
-                )}
-              </button>
-            );
-          })}
-        </div>
+    <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
+      {castId && (
+        <FoldCard
+          id={castId}
+          folds={folds}
+          line={{
+            mark: (
+              <FoldMark color="var(--color-secondary)">
+                <Users className="text-foreground" />
+              </FoldMark>
+            ),
+            name: people,
+            fact: sc!.gone?.length ? `${sc!.cast.length} still in` : `${sc!.cast.length}`,
+          }}
+        >
+          {(f) => <CastCard sc={sc!} results={cast!.results} onOpen={cast!.onOpen} onFold={f.fold} />}
+        </FoldCard>
       )}
+      {callEls}
+      {gameEls}
+      {after}
     </div>
   );
 }

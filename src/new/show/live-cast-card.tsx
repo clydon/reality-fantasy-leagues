@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { LiveSeen, ScoreIt } from "../data";
+import { FoldButton } from "../ui/fold";
 import { firstOf, whatOf } from "./live-view";
 
 // The live view's cast card (docs/design-round/live-cast-card-spec.md, -pfd.md; the user, 2026-12-02: "helpful for people who are
@@ -82,7 +83,7 @@ function Tile({ p, sc, did, pressed, onOpen }: { p: Person; sc: ScoreIt; did: st
 }
 
 /** `focus`: a face to bring forward and open (a new `n` each time), after the row has slid here; `onFocused` once it's open. */
-export function CastCard({ sc, results, onOpen, focus = null }: { sc: ScoreIt; results: LiveSeen[]; onOpen: (name: string) => void; focus?: { name: string; n: number } | null }) {
+export function CastCard({ sc, results, onOpen, focus = null, onFold }: { sc: ScoreIt; results: LiveSeen[]; onOpen: (name: string) => void; focus?: { name: string; n: number } | null; onFold?: () => void }) {
   const [showOut, setShowOut] = useState(readOut);
   const [pressed, setPressed] = useState<string | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -151,7 +152,7 @@ export function CastCard({ sc, results, onOpen, focus = null }: { sc: ScoreIt; r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.n]);
   return (
-    <section data-cast-card aria-label={people} className="w-[calc(100%-26px)] flex-none snap-start rounded-[12px] bg-card p-4 pb-0">
+    <section data-cast-card aria-label={people} className="rounded-[12px] bg-card p-4 pb-0">
       <header className="flex min-h-8 items-center justify-between gap-2">
         <span className="flex min-w-0 items-baseline gap-2">
           <b className="truncate text-[15.5px]">{people}</b>
@@ -165,6 +166,7 @@ export function CastCard({ sc, results, onOpen, focus = null }: { sc: ScoreIt; r
             </span>
           </button>
         )}
+        {onFold && <FoldButton onFold={onFold} label={people} />}
       </header>
       <div
         ref={area}

@@ -15,6 +15,11 @@
 // --chat: the split's chat (docs/PLAN-watch-along-split.md W1, the mock's first phone) instead of the rest: alex at 14:00 with the
 // couch's lines (jordan's, riley's), riley's open call on Immunity and a stand-in Reddit thread (fake-reddit.js; r/zt_survivor, put
 // back after) paced in; the call's line tapped, the filter, typing (the GIF chip turns into send), sent, the seam dragged up.
+// --fold: the top folded (docs/PLAN-watch-along-split.md W2, the mock's first phone, Folding as things change and Motion), from
+// --chat's setup: riley's open call opened and outlined with the games as lines; a game's line opened and folded; the call answered
+// (it folds); then jordan scores Immunity for the tribe alex called, alex reaches it and reveals it with motion on: the call opens
+// itself ("Just now") while the game that moved says it on its line, stills along the way, and both fold back after 8 s. Then
+// the seam (the chip in its own room) at the default split and dragged both ways.
 // --cast: the cast card (live-cast-card.tsx) instead of the rest: the row opening on game 1; a face on game 1 tapped (the row
 // sliding to the cast card, the face pressed, its sheet: stills along the way, with motion on); the cast's height with Who's out
 // off and on (it must hold); tonight's marks once revealed; the faces scrolled inside the card; a face's sheet and back. --plain: the season's cast without groups or photos while it runs (any
@@ -43,7 +48,8 @@ const MIN = 60_000;
 // --full: Tonight's stills the whole page long (for an inventory of what it shows), not the first view.
 const FULL = args.includes("--full");
 // --chat: the split's chat (W1), as the mock's first phone has it (the stand-in Reddit, the couch's lines, riley's open call).
-const CHAT = args.includes("--chat");
+const FOLD = args.includes("--fold");
+const CHAT = args.includes("--chat") || FOLD;
 const fakeReddit = require("./fake-reddit");
 let redditStub = null;
 let subWas = null;
@@ -206,6 +212,77 @@ let subWas = null;
     await pg.waitForTimeout(2500);
     await shot("live");
     if (phase === "before") return;
+    if (FOLD) {
+      await pg.locator('[data-watch-nudge="time"]').first().click();
+      await sheet().locator("[data-watch-time]").fill("14:00");
+      await sheet().getByRole("button", { name: "Set" }).click();
+      await pg.waitForTimeout(800);
+      await closeSheet();
+      await pg.evaluate(() => localStorage.removeItem("gys-folds"));
+      await pg.waitForTimeout(8000);
+      // The mock's first phone: the call waiting on alex open and outlined, the games as lines.
+      await shot("fold-first");
+      const top = pg.locator("[data-live-top]");
+      const game = pg.locator("[data-game-line]").first();
+      await game.locator("[data-fold-line]").click();
+      await pg.waitForTimeout(600);
+      await game.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
+      await shot("fold-game-opened");
+      await game.locator("[data-fold-close]").click();
+      await pg.waitForTimeout(600);
+      // Answered, the call folds and every game is in view.
+      const call = pg.locator("[data-call-line]").first();
+      const answer = call.locator("[data-call-answer]").first();
+      const called = await answer.getAttribute("data-call-answer");
+      await answer.click();
+      await pg.waitForTimeout(2500);
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      await shot("fold-answered");
+      // A change: Immunity for the tribe alex called, scored at 14:20 through the real route (alex's own, so it's never covered: covers
+      // are W5's), reaching him as he moves to 14:40 with motion on. What's covered before it (riley's Reward) is revealed first,
+      // still, and its own changes left to fold.
+      for (let k = 0; k < 4 && (await pg.locator("[data-result-cover]").count()); k++) {
+        await pg.locator("[data-result-cover]").first().click();
+        await pg.waitForTimeout(1500);
+      }
+      await pg.waitForTimeout(9500);
+      await add("alex", { entry: "immunityChallengeGroup", group: called, at: 14 * MIN + 20_000 });
+      await pg.emulateMedia({ reducedMotion: "no-preference" });
+      await pg.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("animation-duration:0s!important") && el.remove()));
+      await pg.locator('[data-watch-nudge="time"]').first().click();
+      await sheet().locator("[data-watch-time]").fill("14:40");
+      await sheet().getByRole("button", { name: "Set" }).click();
+      await pg.waitForTimeout(400);
+      await closeSheet();
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      const still = async (name, ms) => {
+        await pg.waitForTimeout(ms);
+        await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+      };
+      // The line plays first (the sweep, the chip), then the card opens itself.
+      await pg.locator("[data-fold-chip], [data-fold] [data-fold-just]").first().waitFor({ timeout: 20_000 });
+      await still("fold-change-line", 0);
+      await still("fold-change-open", 1900);
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      await still("fold-change-folded", 9000);
+      await pg.emulateMedia({ reducedMotion: "reduce" });
+      // The seam: its chip in its own room, at the default split and dragged both ways.
+      await pg.evaluate(() => localStorage.removeItem("gys-live-split"));
+      const seam = await pg.locator("[data-live-split]").boundingBox();
+      await shot("seam-default");
+      for (const [name, dy] of [["seam-up", -170], ["seam-down", 340]]) {
+        const at = await pg.locator("[data-live-split]").boundingBox();
+        await pg.mouse.move(width / 2, at.y + 6);
+        await pg.mouse.down();
+        await pg.mouse.move(width / 2, at.y + 6 + dy, { steps: 8 });
+        await pg.mouse.up();
+        await pg.waitForTimeout(500);
+        await shot(name);
+      }
+      void seam;
+      await pg.evaluate(() => localStorage.removeItem("gys-live-split"));
+      return;
+    }
     if (CHAT) {
       // The mock's first phone (docs/PLAN-watch-along-split.md W1): alex at 14:00 (Reward scored, Immunity not yet), the couch's
       // lines, riley's open call on Immunity, Reddit's thread paced into the chat around his moment.
@@ -248,29 +325,20 @@ let subWas = null;
     }
     if (args.includes("--outlast")) {
       // The Outlast card (the fixture's "Couch Cup": three castaways each, scored by how long they last), walked as a person does:
-      // swipe to it, read it, tap someone (the compare), the fold, Reveal all (tonight's vote lands on it), a face, Back.
+      // open its line (W2: the games stack as fold lines), read it, tap someone (the compare), Reveal all (tonight's vote lands on
+      // it), a face, Back.
+      const line = pg.locator("[data-game-line]", { hasText: "Couch Cup" });
       const card = pg.locator("[data-game-card]", { hasText: "Couch Cup" });
       const toCard = async () => {
-        await card.evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
+        if ((await line.getAttribute("data-fold-open")) !== "1") await line.locator("[data-fold-line]").click();
         await pg.waitForTimeout(700);
+        await card.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
       };
       await toCard();
       await shot("outlast");
       await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await shot("outlast-whole");
-      // Today's card compares on a row's tap; the redesign has no compare (its rows do nothing), so this is skipped there.
-      const other = card.locator("[data-row]:not([data-you]):not([data-vs])").first();
-      if ((await card.locator("[data-fold]").count()) && (await other.count())) {
-        await other.click();
-        await pg.waitForTimeout(500);
-        await shot("outlast-tap-other");
-      }
-      if (await card.locator("[data-fold]").count()) {
-        await card.locator("[data-fold]").click();
-        await pg.waitForTimeout(500);
-        await shot("outlast-folded");
-        await card.locator("[data-fold]").click();
-      }
+      // Outlast's card has no compare and no table fold since 2026-12-02 (the whole card folds now, W2).
       await pg.locator("[data-reveal-all]").click();
       await pg.waitForTimeout(2000);
       await toCard();
@@ -340,27 +408,23 @@ let subWas = null;
       await shot("cast-back");
       return;
     }
-    // The game cards: tap someone to compare, fold, then swipe to each other game.
-    const cards = pg.locator("[data-game-card]");
-    // The first card that compares (a lineup's: Outlast's has no compare since 2026-12-02).
-    const lineup = cards.filter({ has: pg.locator("[data-fold]") }).first();
-    const compare = lineup.locator('[data-row]:not([data-you]):not([data-vs])').first();
-    if (await compare.count()) {
-      await lineup.evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
-      await pg.waitForTimeout(500);
-      await compare.click();
-      await pg.waitForTimeout(500);
-      await shot("card-compare");
-      await lineup.locator("[data-fold]").click();
-      await pg.waitForTimeout(500);
-      await shot("card-folded");
-      await lineup.locator("[data-fold]").click();
-    }
-    for (let i = 1; i < (await cards.count()); i++) {
-      await cards.nth(i).evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
+    // The game lines (W2): each opened in turn (a lineup's: tap someone to compare), then folded by its chevron.
+    const lines = pg.locator("[data-game-line]");
+    for (let i = 0; i < (await lines.count()); i++) {
+      const line = lines.nth(i);
+      await line.locator("[data-fold-line]").click();
       await pg.waitForTimeout(600);
+      await line.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const compare = line.locator('[data-row]:not([data-you]):not([data-vs])').first();
+      if (await line.locator("[data-compare]").count() && (await compare.count())) {
+        await compare.click();
+        await pg.waitForTimeout(500);
+      }
       await shot(`card-${i + 1}`);
+      await line.locator("[data-fold-close]").click();
+      await pg.waitForTimeout(500);
     }
+    await shot("cards-folded");
     await cards.first().evaluate((el) => el.scrollIntoView({ inline: "start", block: "nearest" }));
     await pg.waitForTimeout(400);
 

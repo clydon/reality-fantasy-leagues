@@ -6,6 +6,7 @@ import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, t
 import { toast } from "../ui/toast";
 import { CallTally } from "../sports/call-card";
 import { Avatar } from "../ui/bars";
+import { FoldButton, JustNow } from "../ui/fold";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
 import { shortGroupNames } from "@/lib/game/show-calls";
@@ -363,7 +364,7 @@ export interface CardActs {
  * to settle it: Score it or tomorrow's results, What happened? when nobody's scored it, the couch's say on its own question, Carry
  * it once research says it wasn't shown.
  */
-export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: ScoreIt | null; at: number | null; acts: CardActs; busy?: boolean }) {
+export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc: ScoreIt | null; at: number | null; acts: CardActs; busy?: boolean; fold?: { onFold: () => void; just: boolean } }) {
   const [uncovered, setUncovered] = useState(false);
   const [ending, setEnding] = useState(false);
   const open = v.openness === "open";
@@ -395,12 +396,14 @@ export function ShowCallCard({ v, sc, at, acts, busy }: { v: CallView; sc: Score
       <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
         <Avatar id={v.maker.userId} name={v.maker.name} size={20} />
         <span className="min-w-0 truncate">{v.maker.you ? "Your call" : `${v.maker.name}'s call`}</span>
-        <span className="ml-auto flex-none font-semibold tabular-nums text-muted-foreground">{when}</span>
+        {fold?.just && <JustNow />}
+        <span className="ml-auto flex-none font-semibold tabular-nums text-muted-foreground">{fold?.just ? "" : when}</span>
         {v.maker.you && open && !ending && (
           <button type="button" data-call-more-menu aria-label={canDelete ? "End or delete this call" : "End this call"} onClick={() => setEnding(true)} className="-my-1 -mr-1 grid size-8 place-items-center rounded-full text-muted-foreground">
             <MoreHorizontal className="size-4" />
           </button>
         )}
+        {fold && <FoldButton onFold={fold.onFold} label={v.question} />}
       </div>
       <p className="type-caption text-[20px] leading-tight">{v.question}</p>
       {v.next && <p className="mt-1 text-[13px] text-muted-foreground">The next one after {clockWords(v.madeAtMs)} · not the one before it</p>}

@@ -517,6 +517,15 @@
 .chat-in {
   animation: chat-in var(--dur, 0.22s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
+/* The live views' folding (src/new/ui/fold.tsx, docs/PLAN-watch-along-split.md W2): a change's light sweeps its line, its chip
+   pops, "+5" rises off, the card that opened itself glows once and a line drains its 8 s, and an opened card's chevron turns.
+   Transform and opacity only (the drain a scale); under reduced motion fold.tsx draws none of it. */
+@keyframes fold-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes fold-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes fold-rise { 0% { transform: translateY(8px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
+@keyframes fold-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes fold-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.7); } 100% { box-shadow: 0 0 0 14px rgba(255, 197, 49, 0); } }
+@keyframes fold-turn { from { rotate: 0deg; } to { rotate: 180deg; } }
 @keyframes chat-pop {
   0% { transform: scale(0.6); opacity: 0; }
   70% { transform: scale(1.08); opacity: 1; }

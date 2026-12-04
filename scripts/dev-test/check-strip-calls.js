@@ -1,12 +1,14 @@
-// Dev-only check of the live view's top strip with calls (the user, 2026-11-30: "I did three calls but I don't see how to view them
-// all... the top section is swipable of calls I made (or need to make)"; live-view.tsx YourGames): on sport-live-fixture's replayed
-// 49ers game (on now, replayed --speed times as fast), alex makes two calls from the chat's game button (Next drive: Punt; Next
-// score: the first answer), then jordan makes one alex isn't in. Checks, at --width (390):
-//   the strip   each call alex is in is a card beside his Pick'em; jordan's, just made, leads, outlined (data-call-yours) with its dot
-//               in the chyron's line; one tap on it puts alex in; dots count the cards and follow a swipe
+// Dev-only check of the live view's top with calls (the user, 2026-11-30: "I did three calls but I don't see how to view them all";
+// live-view.tsx YourGames; folded since docs/PLAN-watch-along-split.md W2: the swiped strip became stacked fold lines,
+// src/new/ui/fold.tsx): on sport-live-fixture's replayed 49ers game (on now, replayed --speed times as fast), alex makes two calls
+// from the chat's game button (Next drive: Punt; Next score: the first answer), then jordan makes one alex isn't in. Checks, at
+// --width (390):
+//   the stack   each call alex is in is a line beside his Pick'em's (answered, they're folded); nothing scrolls sideways; jordan's,
+//               just made, leads, open and outlined (data-call-yours): it waits on alex; one tap on it puts alex in and it folds to
+//               a line saying his answer; a game's line opens to its card and its chevron folds it
 //   the order   open calls, then his games, then the closed or settled ones (the replay jumped 15 minutes on; waits up to --settle
 //               seconds for one to close)
-//   the chat    every call's card is still in the chat
+//   the chat    every call's line is still in the chat
 //
 //   node scripts/dev-test/check-strip-calls.js [--width=390] [--speed=2] [--settle=150] [--out=<dir for screenshots>] [--keep]
 // Needs the dev server (BASE, e.g. http://localhost:3013) running this checkout and the local database. Rows: the fixture's
@@ -71,7 +73,10 @@ async function makeCall(p, kind, answer = null) {
   await p.waitForTimeout(12000);
 }
 
-const keys = (p) => p.locator("[data-sport-cards] > [data-strip-key]").evaluateAll((els) => els.map((e) => ({ key: e.getAttribute("data-strip-key"), state: e.querySelector("[data-call-state]")?.getAttribute("data-call-state") ?? null, yours: !!e.querySelector("[data-call-yours]") })));
+const keys = (p) =>
+  p.locator("[data-sport-cards] > [data-fold]").evaluateAll((els) =>
+    els.map((e) => ({ key: e.getAttribute("data-fold"), open: e.getAttribute("data-fold-open") === "1", state: e.getAttribute("data-call-state"), yours: e.hasAttribute("data-call-yours"), status: e.querySelector("[data-fold-status]")?.getAttribute("data-fold-status") ?? null, fact: e.querySelector("[data-fold-fact]")?.textContent ?? "" }))
+  );
 
 async function main() {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
@@ -91,10 +96,10 @@ async function main() {
     await makeCall(p, "next");
     let k = await keys(p);
     for (let t = 0; t < 15 && k.filter((x) => x.key.startsWith("c:")).length < 2; t++) (await p.waitForTimeout(2000), (k = await keys(p)));
-    ok(k[0].key.startsWith("c:") && (await p.locator("[data-sport-cards]").evaluate((e) => e.scrollLeft)) < 8, "a call just made lands at the front, in view", k[0].key.slice(0, 10));
-    ok(k.filter((x) => x.key.startsWith("c:")).length === 2, "alex's two calls are cards in the strip", k.map((x) => x.key.slice(0, 10)).join(" "));
-    ok(k.some((x) => x.key.startsWith("g:")), "...beside his Pick'em");
-    ok((await p.locator("[data-strip-dots]").getAttribute("data-strip-dots")) === `1/${k.length}`, "dots count the cards", await p.locator("[data-strip-dots]").getAttribute("data-strip-dots"));
+    ok(k.filter((x) => x.key.startsWith("c:")).length === 2, "alex's two calls are lines in the top", k.map((x) => x.key.slice(0, 10)).join(" "));
+    ok(k.filter((x) => x.key.startsWith("c:")).every((x) => !x.open), "...folded: he's answered them", k.map((x) => `${x.key.slice(0, 1)}:${x.open ? "open" : "line"}`).join(" "));
+    ok(k.some((x) => x.key.startsWith("g:")), "...beside his Pick'em's");
+    ok(await p.locator("[data-sport-cards]").evaluate((e) => e.scrollWidth <= e.clientWidth + 1), "nothing scrolls sideways (no strip, no dots)", String(await p.locator("[data-strip-dots]").count()));
     await shoot("1-two-calls");
 
     // Jordan's call, which alex isn't in.
@@ -104,23 +109,25 @@ async function main() {
     await makeCall(j.page, "drive", "Touchdown");
     k = await keys(p);
     for (let t = 0; t < 20 && !k[0]?.yours; t++) (await p.waitForTimeout(1500), (k = await keys(p)));
-    ok(k.length >= 4 && k[0].yours && k[0].state === "open", "jordan's call, just made, leads the strip, outlined: it's waiting on alex", JSON.stringify(k[0]));
-    await p.locator("[data-sport-cards]").evaluate((e) => e.scrollTo({ left: 0 }));
-    await p.waitForTimeout(500);
+    ok(k.length >= 4 && k[0].yours && k[0].open && k[0].state === "open", "jordan's call, just made, leads the top, open and outlined: it waits on alex", JSON.stringify(k[0]));
     await shoot("2-waiting-on-you");
-    const first = p.locator("[data-sport-cards] > [data-strip-key]").first();
-    await first.locator("[data-call-option]").first().click({ timeout: 8000 });
+    const jKey = k[0].key;
+    await p.locator(`[data-sport-cards] > [data-fold="${jKey}"] [data-call-option]`).first().click({ timeout: 8000 });
     await p.waitForTimeout(3000);
-    ok((await first.locator('[data-call-option][aria-checked="true"]').count()) === 1, "one tap on it in the strip puts alex in");
+    k = await keys(p);
+    const his = k.find((x) => x.key === jKey);
+    ok(his && !his.open && his.status !== "ask" && /you said/.test(his.fact), "one tap on it puts alex in, and it folds to a line saying his answer", JSON.stringify(his));
     await shoot("3-answered");
 
-    // A swipe: the dots follow.
-    await p.locator("[data-sport-cards]").evaluate((e) => e.scrollTo({ left: e.children[1].offsetLeft - e.offsetLeft - 16 }));
-    await p.waitForTimeout(800);
-    const dots = await p.locator("[data-strip-dots]").getAttribute("data-strip-dots");
-    ok(dots?.startsWith("2/"), "a swipe to the second card: the dots say 2", dots);
-    ok(/bg-foreground/.test((await p.locator("[data-strip-dots] i").nth(1).getAttribute("class")) ?? ""), "...the second dot on");
-    await shoot("4-swiped");
+    // A game's line opens to its card; its chevron folds it.
+    const game = p.locator('[data-sport-cards] > [data-fold^="g:"]').first();
+    await game.locator("[data-fold-line]").click();
+    await p.waitForTimeout(700);
+    ok((await game.getAttribute("data-fold-open")) === "1" && (await game.locator("[data-sport-card]").isVisible()), "a game's line opens to its card");
+    await shoot("4-game-open");
+    await game.locator("[data-fold-close]").click();
+    await p.waitForTimeout(700);
+    ok((await game.getAttribute("data-fold-open")) === "0", "...and its chevron folds it");
 
     // Closing: the replay 15 minutes on (the next drive and score played), a closed or settled call goes after his games.
     w.replay.set(w.replay.at() + 15 * 60_000);
@@ -134,19 +141,23 @@ async function main() {
     const ordered = k.every((x, i) => (x.state === "open" ? i < gi : !x.state || x.key.startsWith("g:") || i > gi));
     ok(closedSeen, "a call closes as the replay plays on", k.map((x) => x.state ?? "game").join(" "));
     ok(ordered, "...open calls, then his games, then the closed ones", k.map((x) => `${x.key.slice(0, 1)}:${x.state ?? "-"}`).join(" "));
-    await p.locator("[data-sport-cards]").evaluate((e) => e.scrollTo({ left: e.scrollWidth }));
+    // A closed call's line opens to its card.
+    const closed = p.locator('[data-sport-cards] > [data-fold][data-call-state]:not([data-call-state="open"])').first();
+    if ((await closed.getAttribute("data-fold-open")) !== "1") await closed.locator("[data-fold-line]").click();
     await p.waitForTimeout(800);
+    await closed.evaluate((e) => e.scrollIntoView({ block: "nearest" }));
     await shoot("5-closed-last");
-    const pills = await p.locator('[data-sport-cards] [data-call-state]:not([data-call-state="open"]) [data-call-option]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const pills = await closed.locator('[data-call-state]:not([data-call-state="open"]) [data-call-option]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     ok(pills.length >= 2 && pills.every((h) => h <= 30), "a closed call's answers are a line of words, every one still there (none a 48 px button)", pills.join(","));
-    const tops = await p.locator('[data-sport-cards] [data-call-state="locked"]').first().locator("[data-call-option]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const tops = await closed.locator('[data-call-state="locked"]').first().locator("[data-call-option]").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     ok(tops.length === 4 && new Set(tops).size === 1, "...a locked drive call's four on one line at this width", tops.join(","));
     // Settled (the replay on again): what happened ticked. A frame, not a check: the recording decides when a drive ends.
     w.replay.set(w.replay.at() + 10 * 60_000);
     for (let t = 0; t < 24; t++) {
-      const settled = p.locator('[data-sport-cards] [data-call-state="settled"]').first();
+      const settled = p.locator('[data-sport-cards] > [data-fold][data-call-state="settled"]').first();
       if (await settled.count()) {
-        await settled.evaluate((e) => e.closest("[data-strip-key]").scrollIntoView({ inline: "start", block: "nearest" }));
+        if ((await settled.getAttribute("data-fold-open")) !== "1") await settled.locator("[data-fold-line]").click();
+        await settled.evaluate((e) => e.scrollIntoView({ block: "nearest" }));
         await p.waitForTimeout(800);
         await shoot("6-settled");
         console.log("  (a settled call's frame: 6-settled)");

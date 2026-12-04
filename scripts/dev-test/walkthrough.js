@@ -1417,23 +1417,26 @@ async function watchWorld(pool) {
         }, wait: 500, check: async (x, bf, p) => !!callId && (await p.locator('[data-make-call="Turnover"]').getAttribute("aria-checked")) === "true" },
         { you: "Tap Punt (meant Touchdown)", expect: "Punt chosen", do: (p) => p.locator('[data-make-call="Punt"]').click(), wait: 1200, check: async (x, bf, p) => (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) === "true" },
         { you: "Tap Touchdown", expect: "Touchdown chosen, Punt not, in one tap", do: (p) => p.locator('[data-make-call="Touchdown"]').click(), wait: 1500, check: async (x, bf, p) => (await p.locator('[data-make-call="Touchdown"]').getAttribute("aria-checked")) === "true" && (await p.locator('[data-make-call="Punt"]').getAttribute("aria-checked")) !== "true" },
-        { you: "Back to the game; wait out the Undo", expect: "The card in the strip: my call, Touchdown marked (the chat has a line, not a second card)", do: async (p) => {
+        { you: "Back to the game; wait out the Undo", expect: "My call in the top, folded to a line saying Touchdown (W2: answered, it waits on nobody; the chat has a line, not a second card)", do: async (p) => {
           await p.getByText("Back to the game").click({ timeout: 4000 }).catch(() => closeSheets(p));
           await p.waitForTimeout(12000);
-        }, wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" && (await p.locator(`[data-call-card="${callId}"]`).count()) === 1 && (await p.locator(`[data-call-chat-line="${callId}"]`).count()) === 1 },
-        { you: "Tap Touchdown on the card again (checking it's in)", expect: "It stays mine; nothing said, nothing taken back", do: async (p) => {
+        }, wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-strip-call="${callId}"]`).getAttribute("data-fold-open")) === "0" && /you said Touchdown/.test((await p.locator(`[data-strip-call="${callId}"] [data-fold-fact]`).textContent()) ?? "") && (await p.locator(`[data-call-chat-line="${callId}"]`).count()) === 1 },
+        { you: "Open its line; tap Touchdown on the card again (checking it's in)", expect: "It stays mine; nothing said, nothing taken back", do: async (p) => {
+          await p.locator(`[data-strip-call="${callId}"] [data-fold-line]`).click({ timeout: 8000 });
+          await p.waitForTimeout(600);
           const opt = p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first();
           await opt.click({ timeout: 8000 });
           await p.waitForTimeout(2500);
           return { note: `said: "${(await toastOf(p)).text}"; then the card: ${(await p.locator(`[data-call-card="${callId}"] [data-call-foot]`).first().textContent()) ?? ""}` };
         }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-call-card="${callId}"] [data-call-option="Touchdown"]`).first().getAttribute("aria-checked")) === "true" && !/taken back/i.test(x.toasts.join(" ")) },
-        { you: "Scroll the strip away, then tap the call's line in the chat", expect: "The strip's card comes back into view", do: async (p) => {
-          await p.locator("[data-sport-cards]").evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+        { you: "Fold it, scroll the top away, then tap the call's line in the chat", expect: "Its card opens in the top and comes into view", do: async (p) => {
+          await p.locator(`[data-strip-call="${callId}"] [data-fold-close]`).click({ timeout: 8000 });
+          await p.locator("[data-sport-top]").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
           await p.waitForTimeout(500);
           await p.locator(`[data-call-chat-line="${callId}"]`).first().click({ timeout: 8000 });
           await p.waitForTimeout(900);
           return { note: `the line said: ${((await p.locator(`[data-call-chat-line="${callId}"]`).first().textContent()) ?? "").replace(/\s+/g, " ")}` };
-        }, wait: 300, check: async (x, bf, p) => p.locator(`[data-strip-call="${callId}"]`).evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= -2 && r.right <= window.innerWidth + 2; }) },
+        }, wait: 300, check: async (x, bf, p) => (await p.locator(`[data-strip-call="${callId}"]`).getAttribute("data-fold-open")) === "1" && p.locator(`[data-strip-call="${callId}"]`).evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.querySelector("[data-sport-top]").getBoundingClientRect(); return r.top >= t.top - 2 && r.top < t.bottom; }) },
       ]);
     }
     s = await as("jordan", w);
@@ -1510,7 +1513,12 @@ async function watchWorld(pool) {
           made = (await madeSince(w, at))[0] ?? null;
           return { note: made ? `made "${made.name}"` : "nothing made" };
         }, wait: 500, check: async () => !!made },
-        { you: "Tap ⋯ on its card", expect: "Delete this call? with Keep it and Delete, asked in place", do: (p) => p.locator(`[data-call-card="${made?.id}"] [data-call-more-menu]`).first().click({ timeout: 8000 }), wait: 600, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask]`).count()) > 0 },
+        { you: "Open its line; tap ⋯ on its card", expect: "Delete this call? with Keep it and Delete, asked in place", do: async (p) => {
+          const line = p.locator(`[data-strip-call="${made?.id}"]`);
+          if ((await line.getAttribute("data-fold-open", { timeout: 8000 })) !== "1") await line.locator("[data-fold-line]").click({ timeout: 8000 });
+          await p.waitForTimeout(600);
+          await p.locator(`[data-call-card="${made?.id}"] [data-call-more-menu]`).first().click({ timeout: 8000 });
+        }, wait: 600, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask]`).count()) > 0 },
         { you: "Keep it (a mis-tap)", expect: "The ask goes; the call's still there", do: (p) => p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask] button`, { hasText: "Keep it" }).first().click({ timeout: 6000 }), wait: 600, check: async (x, bf, p) => (await p.locator(`[data-call-card="${made?.id}"] [data-call-delete-ask]`).count()) === 0 && (await madeSince(w, at)).length === 1 },
         { you: "⋯ › Delete", expect: "Deleted · gone for everyone; its card leaves the strip and the chat", do: async (p) => {
           await p.locator(`[data-call-card="${made?.id}"] [data-call-more-menu]`).first().click({ timeout: 8000 });
@@ -1521,10 +1529,14 @@ async function watchWorld(pool) {
       ]);
     }
 
-    await scenario("w-strip-open", "Tap the pool's card in the live view's strip, then Back", "Conor wants his pool's table, or to change his pick.", a, [
-      { you: "Swipe the strip to the pool's card and tap it", expect: "The pool's own page", do: async (p) => {
+    await scenario("w-strip-open", "Open the pool's line in the live view's top, tap its card, then Back", "Conor wants his pool's table, or to change his pick.", a, [
+      { you: "Open the pool's line and tap its card", expect: "The pool's own page", do: async (p) => {
         await closeSheets(p);
-        const open = p.locator("[data-sport-card-open]").first();
+        const line = p.locator("[data-sport-line]").first();
+        if ((await line.getAttribute("data-fold-open", { timeout: 8000 })) !== "1") await line.locator("[data-fold-line]").click({ timeout: 8000 });
+        await p.waitForTimeout(600);
+        // The opened line's own card (a folded one stays drawn, hidden).
+        const open = line.locator("[data-sport-card-open]");
         await open.scrollIntoViewIfNeeded({ timeout: 8000 });
         await open.click({ timeout: 8000 });
       }, wait: 3000, check: (x) => /\/game\//.test(x.path) },

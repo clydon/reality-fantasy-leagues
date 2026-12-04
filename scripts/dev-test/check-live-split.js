@@ -161,6 +161,25 @@ async function gameNow() {
     // The chat's filter chip on the seam: a tap opens the filter, a tap outside closes it, and the split doesn't move.
     const chip = p.locator("[data-live-split] [data-chat-filter]");
     check((await chip.count()) === 1 && /Couch/.test((await chip.textContent()) ?? ""), "the seam carries the chat's filter chip, Couch first", await chip.textContent().catch(() => null));
+    // The chip has its own room in the seam (the W1 review): no chat line ever sits under it, at 60/40 and dragged either way.
+    const clear = () =>
+      p.evaluate(() => {
+        const c = document.querySelector("[data-live-split] [data-chat-filter]").getBoundingClientRect();
+        const pane = document.querySelector("[data-watch-chat]").getBoundingClientRect();
+        return { chip: Math.round(c.bottom), chat: Math.round(pane.top) };
+      });
+    const room = [];
+    for (const key of [null, "ArrowUp", "ArrowDown"]) {
+      if (key) {
+        await seam.focus();
+        for (let i = 0; i < (key === "ArrowUp" ? 4 : 8); i++) await p.keyboard.press(key);
+        await p.waitForTimeout(300);
+      }
+      room.push(await clear());
+    }
+    check(room.every((r) => r.chip <= r.chat + 1), "the chip sits in the seam's own room: the chat starts under it, at 60/40 and dragged both ways", room);
+    await seam.dblclick();
+    await p.waitForTimeout(300);
     await chip.click();
     const panel = await p.locator("[data-chat-filter-panel]").waitFor({ timeout: 3000 }).then(() => true, () => false);
     await shot("5-filter");

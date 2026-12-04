@@ -75,7 +75,8 @@ import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { GameCards } from "./live-cards";
+import { LiveStack } from "./live-cards";
+import { callLine } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
@@ -1173,12 +1174,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     if (v.yours) return { text: v.yours, mark: "mine" };
     return v.openness === "open" ? { text: "Answer", mark: "ask" } : { text: "See it", mark: null };
   };
-  // A call's line brings its card into view in the top, opened to at least half if the chat had been dragged up over it.
+  // A call's line opens its card and brings it into view in the top, opened to at least half if the chat had been dragged up over it.
+  const [callAsk, setCallAsk] = useState<{ id: string; n: number } | null>(null);
   const showCallCard = (id: string) => {
     sp.widen(0.5);
-    requestAnimationFrame(() =>
-      topRef.current?.querySelector(`[data-show-call="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
-    );
+    // The stack opens it (folded, it's a line) and brings it into view.
+    setCallAsk((x) => ({ id, n: (x?.n ?? 0) + 1 }));
   };
   const filterButton = (place: "seam" | "bar") =>
     place === "seam" ? (
@@ -1321,23 +1322,30 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             )}
           </div>
         )}
-        {/* The calls: above the game cards while one's open or waiting on what happened (it's the moment's), below them after. */}
-        {(() => {
-          // The cast card leads the row (live-cast-card.tsx): a watcher with no games has it alone.
-          const cast = { results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }) };
-          const row = !preAir && (games || sc) ? <GameCards games={games?.games ?? []} sc={sc} cast={cast} /> : null;
-          if (!calls || !calls.calls.length || preAir) return row;
-          const active = calls.calls.some((v) => v.openness === "open" || (v.openness === "closed" && !v.decision));
-          const block = (
-            <div data-show-calls className="mx-4 mt-3 flex flex-col gap-2">
-              {calls.calls.some((v) => v.decision?.answer) && <CallTally rows={calls.tally} />}
-              {[...calls.calls].reverse().map((v) => (
-                <ShowCallCard key={v.id} v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} />
-              ))}
-            </div>
-          );
-          return active ? <>{block}{row}</> : <>{row}{block}</>;
-        })()}
+        {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
+            (live-cards.tsx LiveStack, src/new/ui/fold.tsx). */}
+        {!preAir && (games || sc || calls?.calls.length) ? (
+          <LiveStack
+            night={`${seasonId}:${n}`}
+            n={n}
+            games={games?.games ?? []}
+            sc={sc}
+            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }) }}
+            calls={[...(calls?.calls ?? [])].reverse().map((v) => {
+              const status = callStatus(v);
+              const d = v.decision;
+              return {
+                id: v.id,
+                waiting: v.openness === "open" && !v.yours,
+                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : null,
+                line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
+                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
+              };
+            })}
+            after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
+            show={callAsk}
+          />
+        ) : null}
         {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Tonight</h2>}
         {sc && shown.length ? (
           <ResultFeed
@@ -1369,7 +1377,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               <>
                 {/* Watching privately (and the like): in the chat when it's empty, else under the filter. */}
                 {scopeLine && talk.length > 0 && (
-                  <p data-watch-scope className={`pointer-events-none absolute right-3 rounded-[3px] bg-[#0b0a10]/90 px-1.5 text-[11.5px] text-muted-foreground ${sc ? "top-[18px]" : "top-1"}`}>
+                  <p data-watch-scope className="pointer-events-none absolute right-3 top-1 rounded-[3px] bg-[#0b0a10]/90 px-1.5 text-[11.5px] text-muted-foreground">
                     {scopeLine}
                   </p>
                 )}

@@ -284,7 +284,8 @@ Newest first. The plan or archive section named holds the detail.
 [PLAN-watch-along-split.md](PLAN-watch-along-split.md), W1 to W7 in order, in the lane `rfl-watch` (branch `watch-split` from
 `show-calls`, port 3023), the main session reviewing each step against the mock (https://claude.ai/artifact/GuYddPTJFSGCkqjug6JSZq)
 before its story goes to the user. It answers BACKLOG 333, 336 and 338, and 332's Score it part. **W1 built** 2026-12-04 (the
-plan's "Built so far"; story https://claude.ai/artifact/VGqkSZwZKXbanL1wktGjKH); W2 and W3 next in the lane.
+plan's "Built so far"; story https://claude.ai/artifact/VGqkSZwZKXbanL1wktGjKH); **W2 built** 2026-12-04 (folding, both views; story https://claude.ai/artifact/3LUCdhKW8D2AHYYLbbJ2zf); W3 next in
+the lane.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";

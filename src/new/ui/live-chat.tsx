@@ -65,6 +65,8 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
     if (!el) return;
     let v: number | null = null;
     let pinned = false;
+    // Where on the seam you took hold, from its line (the top's foot): the seam stays under the finger as grabbed.
+    let grab = 0;
     const top = () => el.parentElement?.querySelector<HTMLElement>("[data-live-top]") ?? null;
     const show = (x: number) => {
       const t = top();
@@ -78,6 +80,7 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
       el.setPointerCapture(e.pointerId);
       const l = list.current;
       pinned = !!l && l.scrollHeight - l.scrollTop - l.clientHeight < 40;
+      grab = e.clientY - (top()?.getBoundingClientRect().bottom ?? e.clientY);
       v = -1;
     };
     // The share of the space the two grow into (their padding aside), so the seam sits under the finger.
@@ -93,7 +96,7 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
       const t = tEl.getBoundingClientRect();
       const free = t.height + cEl.getBoundingClientRect().height - pad(tEl) - pad(cEl);
       if (free <= 0) return;
-      v = clampSplit((e.clientY - t.top - pad(tEl)) / free);
+      v = clampSplit((e.clientY - grab - t.top - pad(tEl)) / free);
       show(v);
     };
     const up = () => {
@@ -142,8 +145,9 @@ export function useChatScroll(count: number) {
 
 /**
  * The seam between the night and the talk: a handle to drag, up for more chat, down for more of the night. A 25px band over a 1px
- * line (it takes no height of its own); arrow keys move it, a double tap puts it back to 60/40. `chip` sits on its top edge (the
- * show's chat filter, "Couch · r/survivor").
+ * line (it takes no height of its own); arrow keys move it, a double tap puts it back to 60/40. With a `chip` (the show's chat
+ * filter, "Couch · r/survivor") it's 30px tall, the line and handle on its top edge and the chip inside it, so no chat line ever
+ * sits under the chip (the main session's W1 review; the mock's .seam.tall).
  */
 export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v: number) => void; chat: ReturnType<typeof useChatScroll>; chip?: React.ReactNode }) {
   const seam = useRef<HTMLDivElement>(null);
@@ -171,11 +175,11 @@ export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v:
           onKeep(e.key === "Home" ? 0.2 : 0.8);
         }
       }}
-      className="group relative z-[5] -my-3 flex h-[25px] flex-none cursor-row-resize touch-none select-none items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+      className={`group relative z-[5] flex flex-none cursor-row-resize touch-none select-none justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${chip ? "-mt-3 h-[42px] items-start pt-[10px]" : "-my-3 h-[25px] items-center"}`}
     >
-      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      <span aria-hidden className={`absolute inset-x-0 h-px bg-border ${chip ? "top-3" : "top-1/2"}`} />
       <span aria-hidden className="relative h-[5px] w-10 rounded-full bg-edge transition-colors group-active:bg-muted-foreground" />
-      {chip && <span className="absolute right-3 top-1/2 -translate-y-1/2 cursor-default">{chip}</span>}
+      {chip && <span className="absolute right-3 top-[14px] cursor-default">{chip}</span>}
     </div>
   );
 }

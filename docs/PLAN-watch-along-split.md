@@ -214,3 +214,21 @@ check that renders every library rulebook's chips and flags shorts that don't re
   Checks: `check-live-split.js --show` (the seam on a show, its chip), `check-show-reddit.js` (Reddit in the chat, stamped in your
   clock, the filter), `story-live-view.js --chat` (the mock's first phone), `check-new-watch-along.js` and `walkthrough.js`
   (say-draft, filter-back) moved to the chat.
+- **W2, built (2026-12-04), story https://claude.ai/artifact/3LUCdhKW8D2AHYYLbbJ2zf.** One shared part, `src/new/ui/fold.tsx`: `useFolds(night, items)` (the rules: a
+  waiting call open, a change says itself on its line for 30 s and opens its card for 8 s after the line plays, one at a time,
+  never over a waiting call, your own open or fold kept for the night in localStorage `gys-folds`, a touch inside a card that
+  opened itself makes it yours), `FoldCard` (the line and the opened card swap, springing on the rows' heights; focus follows your
+  open or fold), `FoldButton`, `JustNow`, `FoldMark`, `gameMark` and `callLine` (both views' call line). Motion in globals.css
+  (`fold-sweep`, `fold-pop`, `fold-rise`, `fold-drain`, `fold-glow`, `fold-turn`); reduced motion switches. The show's top is
+  `LiveStack` in `live-cards.tsx` (the cast as a plain line until W3, tonight's calls newest first, then the games; a game's line
+  opens to today's `Card`, whose lineup table fold is gone; what changed for you from its last read: who scored, "Now 1st",
+  "Down to 3rd"). `ShowCallCard` and the sports `CallCard` take a fold (its chevron and Just now in the header); the sports
+  `YourGames` is stacked lines (no strip, no dots); the chat's call line opens its card. The seam with a chip is 30 px with the
+  chip inside it, and a drag keeps where you took hold. Checks: `story-live-view.js --fold` (the first view, a line opened, the
+  call answered, a change with motion in three stills, the seam both ways), `check-live-split.js --show` (the chip's own room at
+  60/40 and dragged both ways), `check-strip-calls.js` (now the stacked lines), `walkthrough.js --world=watch` (its call steps
+  open lines). Decided: calls always above the games; an answered call's line says your answer in its fact and its state on the
+  right. Left: `check-new-watch-along.js` fails at the End panel (it expects "Reveal your scores first"; the panel shows "Your
+  night"), the same before W2 (W1's shot is identical): the check or the panel, for whoever owns the End panel; and walkthrough.js
+  --world=watch's three steps outside the top (the Make a game sheet's player picker twice, This week's sheet's On the couch), as
+  in the run before W2's walk edits. The motion's middle frame was fixed in the polish pass: the line fades as the card fades in.

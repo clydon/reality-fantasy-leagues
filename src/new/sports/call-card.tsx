@@ -6,6 +6,7 @@ import * as MG from "@/lib/sports/make-game";
 import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
+import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
 import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
@@ -42,6 +43,9 @@ export function CallCard(p: {
   /** In the chat: a line, not a second card to answer (348 e). `onShow` brings the strip's card into view (false: none there, so the
    *  line opens the card in place). */
   line?: { onShow: (leagueId: string) => boolean; inStrip: boolean };
+  /** In the live view's top (docs/PLAN-watch-along-split.md W2): folded to its line unless it waits on your answer or just changed
+   *  (src/new/ui/fold.tsx); `id` is its item in `folds`. */
+  fold?: { folds: Folds; id: string };
 }) {
   const ordered = [...p.sides].sort((a, b) => Number(a.home) - Number(b.home));
   const games = useCouchGames(p.couchId, !!p.couchId, { calls: true });
@@ -173,10 +177,9 @@ export function CallCard(p: {
           ? "Calls closed: it's under way"
           : `Locked · ${mine ? `you said ${labelOf(mine)}, ` : ""}waiting for it to play out`;
 
-  // The chat's line: who made it and the question, and on the right what's yours to do or how it went.
-  if (p.line && !expanded) {
-    // What happened first, then how you did ("Field goal · you missed": a cross beside the result read as "not a field goal").
-    const status: CallLineStatus = right
+  // The chat's line and the top's: who made it and the question, and on the right what's yours to do or how it went. What happened
+  // first, then how you did ("Field goal · you missed": a cross beside the result read as "not a field goal").
+  const status: CallLineStatus = right
       ? right.length
         ? { text: mine ? (right.includes(mine) ? labelOf(right[0]) : `${labelOf(right[0])} · you missed`) : labelOf(right[0]), mark: mine && right.includes(mine) ? "won" : null }
         : { text: "No result", mark: null }
@@ -184,9 +187,10 @@ export function CallCard(p: {
         ? { text: "Off", mark: null }
         : mine
           ? { text: labelOf(mine), mark: "mine" }
-          : open && (playing || p.line.inStrip)
+          : open && (playing || p.line?.inStrip || p.fold)
             ? { text: "Answer", mark: "ask" }
             : { text: "See it", mark: null };
+  if (p.line && !expanded) {
     return (
       <ChatCallLine
         by={{ userId: p.by.userId, name: p.by.name, mine: p.by.mine }}
@@ -200,93 +204,113 @@ export function CallCard(p: {
     );
   }
 
-  return (
-    <div
-      data-call-card={p.leagueId}
-      data-call-state={state}
-      data-call-yours={open && !mine ? "" : undefined}
-      className={
-        p.strip
-          ? `flex h-full flex-col rounded-[12px] bg-card p-4 ${open && !mine ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`
-          : "rounded-[10px] bg-card p-3 outline-1 -outline-offset-1 outline-edge"
-      }
-    >
-      {!p.bare && (
-        <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
-          <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
-          <span className="min-w-0 truncate">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
-          <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
-          {p.by.mine && open && !asking && p.couchId && (
-            <button type="button" data-call-more-menu aria-label="Delete this call" onClick={() => setAsking(true)} className="-my-2.5 -mr-2 grid size-11 flex-none place-items-center rounded-full text-muted-foreground">
-              <MoreHorizontal className="size-4" aria-hidden />
-            </button>
-          )}
+  if (p.fold) {
+    const won = status.mark === "won";
+    return (
+      <FoldCard
+        id={p.fold.id}
+        folds={p.fold.folds}
+        outline={open && !mine}
+        line={callLine({ by: p.by, ask: view?.ask ?? p.text, status: won ? { ...status, text: "+1" } : status, said: mine ? labelOf(mine) : null, more: p.when, state: open ? "Open" : "Locked" })}
+        attrs={{ "data-strip-call": p.leagueId, "data-call-state": state, "data-call-yours": open && !mine ? "" : undefined }}
+      >
+        {(f) => card({ onFold: f.fold, just: f.just })}
+      </FoldCard>
+    );
+  }
+  return card(null);
+
+  function card(fold: { onFold: () => void; just: boolean } | null) {
+    return (
+      <div
+        data-call-card={p.leagueId}
+        data-call-state={state}
+        data-call-yours={open && !mine ? "" : undefined}
+        className={
+          p.strip
+            ? `flex h-full flex-col rounded-[12px] bg-card p-4 ${open && !mine && !fold ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`
+            : "rounded-[10px] bg-card p-3 outline-1 -outline-offset-1 outline-edge"
+        }
+      >
+        {!p.bare && (
+          <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
+            <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
+            <span className="min-w-0 truncate">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
+            {fold?.just && <JustNow />}
+            <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
+            {p.by.mine && open && !asking && p.couchId && (
+              <button type="button" data-call-more-menu aria-label="Delete this call" onClick={() => setAsking(true)} className="-my-2.5 -mr-2 grid size-11 flex-none place-items-center rounded-full text-muted-foreground">
+                <MoreHorizontal className="size-4" aria-hidden />
+              </button>
+            )}
+            {fold && <FoldButton onFold={fold.onFold} label={view?.ask ?? p.text} />}
+          </div>
+        )}
+        <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
+        {/* Open, the answers are buttons; once it's closed (locked, settled), a row of pills: every answer still there, yours filled,
+            what happened ticked, but nothing that asks for a tap (the user, 2026-11-30: "once locked... a bit smaller"): a line of words,
+            most often one. */}
+        <div role="radiogroup" aria-label={view?.ask ?? p.text} className={open ? `mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}` : "-ml-2 mt-1.5 flex flex-wrap gap-1"}>
+          {options.map((o) => {
+            const side = ordered.find((s) => s.id === o.value) ?? null;
+            const on = mine === o.value;
+            const won = !!right?.includes(o.value);
+            const lost = on && !!right && !won;
+            // Closed, your own face leaves your answer (its fill says it's yours); everyone else's stays.
+            const faces = (byAnswer.get(o.value) ?? []).filter((f) => open || !f.you);
+            const across = !!side && options.length === 3 && open;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                data-call-option={o.value}
+                disabled={!!busy || (!open && !on)}
+                onClick={() => void answer(o.value)}
+                style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
+                onAnimationEnd={() => setNudge(null)}
+                className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
+                  on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
+                } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
+              >
+                {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
+                {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
+                <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
+                {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
+                {lost && <Cross className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3]`} aria-label="Not this time" />}
+                {faces.length > 0 && !won && !lost && (
+                  <span className="flex flex-none -space-x-1" aria-label={faces.map((f) => (f.you ? "You" : f.name)).join(", ")}>
+                    {faces.slice(0, 3).map((f) => (
+                      <Avatar key={`${f.userId}-${f.name}`} id={f.userId ?? f.name} name={f.name} size={open ? 16 : 14} />
+                    ))}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-      )}
-      <p className="type-caption text-[20px] leading-tight">{view?.ask ?? p.text}</p>
-      {/* Open, the answers are buttons; once it's closed (locked, settled), a row of pills: every answer still there, yours filled,
-          what happened ticked, but nothing that asks for a tap (the user, 2026-11-30: "once locked... a bit smaller"): a line of words,
-          most often one. */}
-      <div role="radiogroup" aria-label={view?.ask ?? p.text} className={open ? `mt-2.5 grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}` : "-ml-2 mt-1.5 flex flex-wrap gap-1"}>
-        {options.map((o) => {
-          const side = ordered.find((s) => s.id === o.value) ?? null;
-          const on = mine === o.value;
-          const won = !!right?.includes(o.value);
-          const lost = on && !!right && !won;
-          // Closed, your own face leaves your answer (its fill says it's yours); everyone else's stays.
-          const faces = (byAnswer.get(o.value) ?? []).filter((f) => open || !f.you);
-          const across = !!side && options.length === 3 && open;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              data-call-option={o.value}
-              disabled={!!busy || (!open && !on)}
-              onClick={() => void answer(o.value)}
-              style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
-              onAnimationEnd={() => setNudge(null)}
-              className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-[15px] font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
-                on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
-              } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
-            >
-              {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
-              {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
-              <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
-              {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
-              {lost && <Cross className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3]`} aria-label="Not this time" />}
-              {faces.length > 0 && !won && !lost && (
-                <span className="flex flex-none -space-x-1" aria-label={faces.map((f) => (f.you ? "You" : f.name)).join(", ")}>
-                  {faces.slice(0, 3).map((f) => (
-                    <Avatar key={`${f.userId}-${f.name}`} id={f.userId ?? f.name} name={f.name} size={open ? 16 : 14} />
-                  ))}
-                </span>
-              )}
+        {asking && open ? (
+          <div ref={askRef} data-call-delete-ask className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} flex flex-wrap items-center gap-2`}>
+            <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
+              <b>Delete this call?</b> {others > 0 ? `${others} ${others === 1 ? "has" : "have"} answered. ` : "Nobody else has answered. "}
+              <span className="text-muted-foreground">It goes for everyone.</span>
+            </span>
+            <button type="button" onClick={() => setAsking(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
+              Keep it
             </button>
-          );
-        })}
+            <button type="button" data-call-delete disabled={deleting} onClick={() => void remove()} className="nd-press h-11 rounded-full bg-live px-4 text-[14px] font-bold text-live-foreground disabled:opacity-60">
+              {deleting ? "Deleting…" : "Delete"}
+            </button>
+          </div>
+        ) : (
+          <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-[13px] ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
+            {foot}
+          </p>
+        )}
       </div>
-      {asking && open ? (
-        <div ref={askRef} data-call-delete-ask className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} flex flex-wrap items-center gap-2`}>
-          <span className="min-w-0 flex-[1_1_100%] text-[13px] leading-snug">
-            <b>Delete this call?</b> {others > 0 ? `${others} ${others === 1 ? "has" : "have"} answered. ` : "Nobody else has answered. "}
-            <span className="text-muted-foreground">It goes for everyone.</span>
-          </span>
-          <button type="button" onClick={() => setAsking(false)} className="nd-press ml-auto h-11 rounded-full bg-secondary px-4 text-[14px] font-bold">
-            Keep it
-          </button>
-          <button type="button" data-call-delete disabled={deleting} onClick={() => void remove()} className="nd-press h-11 rounded-full bg-live px-4 text-[14px] font-bold text-live-foreground disabled:opacity-60">
-            {deleting ? "Deleting…" : "Delete"}
-          </button>
-        </div>
-      ) : (
-        <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-[13px] ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
-          {foot}
-        </p>
-      )}
-    </div>
-  );
+    );
+  }
 }
 
 /**
