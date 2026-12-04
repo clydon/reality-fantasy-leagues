@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { barOf, shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
 import { teamInk } from "@/lib/sports/team-badge";
+import { fullWords } from "@/lib/stats/words";
 import { Face } from "../show/parts";
 
 // The stats table (docs/PLAN-player-stats.md Phase 2; the journey's "One table part"; the mock's .chips, .scope, .thead, .trow):
@@ -27,7 +28,7 @@ export interface TablePick {
 }
 
 /**
- * A column's first sort: at a pick, the server's way (a survival pick's "Had votes" fewest first); browsing (the Players tab, the
+ * A column's first sort: at a pick, the server's way (a survival pick's "Survived votes" fewest first); browsing (the Players tab, the
  * Cast tab), a count most first whichever way is better for the person, so the season reads as it happened; a rate (an ERA, a
  * completion rate) its own way, best first.
  */
@@ -135,27 +136,6 @@ export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]
   );
 }
 
-/** A scope's choices, small (This game · Whole NFL; Still in · Everyone; the mock's .scope). */
-export function ScopeSwitch<T extends string>({ value, options, onPick, label }: { value: T; options: { id: T; label: string }[]; onPick: (v: T) => void; label: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
-      {options.map((o) => (
-        <button
-          key={o.id}
-          type="button"
-          role="radio"
-          aria-checked={value === o.id}
-          data-table-scope={o.id}
-          onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press h-8 rounded-[4px] px-2.5 text-[13px] font-semibold transition-colors ${value === o.id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /**
  * The table: `rows` already scoped by the caller (this game's teams, who's still in), sorted here on `sort` within `chip`.
  * `ground`: the surface it sits on (the sticky name column wears it): bg-background on a page, bg-card in a sheet.
@@ -249,6 +229,7 @@ export function StatsTableView({
                   on={on}
                   lower={on ? lower : c.better === "lower"}
                   first={i === 0}
+                  words={sport ? null : fullWords(c.label, chip.label)}
                   onSort={() => onSort(on ? { col: c.id, flip: !sort.flip } : firstSort(c, !pick))}
                   onExplain={() => setExplain(c)}
                 />
@@ -286,7 +267,7 @@ export function StatsTableView({
   );
 }
 
-function HeadButton({ col, on, lower, first, onSort, onExplain }: { col: TableCol; on: boolean; lower: boolean; first: boolean; onSort: () => void; onExplain: () => void }) {
+function HeadButton({ col, on, lower, first, words, onSort, onExplain }: { col: TableCol; on: boolean; lower: boolean; first: boolean; words: string | null; onSort: () => void; onExplain: () => void }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressed = useRef(false);
   const Arrow = lower ? ChevronUp : ChevronDown;
@@ -314,9 +295,10 @@ function HeadButton({ col, on, lower, first, onSort, onExplain }: { col: TableCo
         if (pressed.current) return;
         onSort();
       }}
-      className={`flex items-center justify-end gap-0.5 pr-1.5 text-right text-[11px] uppercase leading-[1.1] tracking-[0.03em] ${first ? FIRST_COL : NUM_COL} ${on ? "text-foreground" : ""}`}
+      className={`flex items-center justify-end gap-0.5 pr-1.5 text-right ${words ? "text-[11.5px] font-semibold normal-case leading-[1.15] tracking-normal" : "text-[11px] uppercase leading-[1.1] tracking-[0.03em]"} ${first ? FIRST_COL : NUM_COL} ${on ? "text-foreground" : ""}`}
     >
-      <span className="line-clamp-3 [overflow-wrap:normal] [word-break:normal]">{col.short}</span>
+      {/* A sport's abbreviation (a fan knows YDS); a show's column in full words, three lines at most, the sorted one whole. */}
+      <span className={`[overflow-wrap:normal] [word-break:normal] ${on && words ? "" : "line-clamp-3"}`}>{words ?? col.short}</span>
       {on && <Arrow className="size-3 flex-none stroke-[3]" aria-hidden />}
     </button>
   );

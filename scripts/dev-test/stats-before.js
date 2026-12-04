@@ -6,9 +6,11 @@
 //   BASE=http://localhost:3013 node scripts/dev-test/stats-before.js --world=.ui-atlas/glance/world.json --who=conor
 //        --out=.ui-atlas/stories/<round>/before [--pool=pool] [--lineup=lineup]
 // As that person (their zt-gb- sign-in, password zt-pass-12345) at 390 x 844, motion off, it shoots, each with its words (.txt):
-//   cast.faces, cast.stats (+ .full), cast.chip (the second chip), cast.sheet (a castaway's sheet from the table);
+//   cast.faces, cast.stats (+ .full), cast.chip (the second chip), cast.who and cast.when (the calm top's panels, W7; SKIP before it),
+//   cast.head (a head cut at three lines, tapped: sorted, shown whole), cast.sheet (a castaway's sheet from the table);
 //   pick.<pool> and pick.<pool>.stats (Your moves, opened from the game's page on that game's tab: Pick · Stats);
-//   pick.<lineup> and pick.<lineup>.stats (Lineup · Stats).
+//   pick.<lineup> and pick.<lineup>.stats (Lineup · Stats; its editor opened from the game's page), each .who once the calm top's there;
+//   pick.<pool>.person: a row's castaway sheet, its episodes in full words; game.castaways (+ .who): the lineup game's Castaways tab.
 // A frame that can't be reached prints SKIP and the run carries on. Reads only; writes the frames. Take the world down after:
 // node scripts/dev-test/glance-world.js down <key>.
 process.env.BASE = process.env.BASE || "http://localhost:3000";
@@ -52,13 +54,23 @@ const S = w.live.seasonId;
     if (await tap('[data-two-way="faces"]', "cast.faces")) await shot("cast.faces");
     if (await tap('[data-two-way="stats"]', "cast.stats")) {
       await shot("cast.stats", true);
-      const chips = p.locator("[data-table-chip], [data-chip]");
+      const chips = p.locator("[data-table-chip], [data-stat-chip], [data-chip]");
       if ((await chips.count()) > 1) {
         await chips.nth(1).click();
         await p.waitForTimeout(1500);
         await shot("cast.chip", true);
       } else console.log("SKIP cast.chip: one chip");
-      if (await tap("[data-open-row]", "cast.sheet")) await shot("cast.sheet", true);
+      // The calm top (docs/PLAN-watch-along-split.md W7): Who's panel, When's, then a head that's cut tapped (sorted: shown whole).
+      if (await tap('[data-calm-button="who"]', "cast.who")) await shot("cast.who"), await tap('[data-calm-button="who"]', "cast.who");
+      if (await tap('[data-calm-button="when"]', "cast.when")) await shot("cast.when"), await tap('[data-calm-button="when"]', "cast.when");
+      const cut = await p.evaluate(() => {
+        const h = [...document.querySelectorAll("[data-stat-col]:not([data-stat-sorted]) [data-stat-head]")].find((e) => e.scrollHeight > e.clientHeight + 1);
+        if (h) h.closest("button").click();
+        return !!h;
+      });
+      if (cut) await p.waitForTimeout(800), await shot("cast.head");
+      else console.log("SKIP cast.head: no head cut at three lines on this chip");
+      if (await tap("[data-cast-open], [data-open-row]", "cast.sheet")) await shot("cast.sheet", true);
     }
     // A pick's and a lineup's sheet, each with its Stats side: the game's page, its move (Your moves, a tab per game), its tab.
     for (const id of [POOL, LINEUP]) {
@@ -66,14 +78,25 @@ const S = w.live.seasonId;
       if (!league) { console.log(`SKIP pick.${id}: no such game in the world`); continue; }
       await p.goto(`${BASE}/show/${S}/game/${league}`, { waitUntil: "domcontentloaded" });
       await p.waitForTimeout(7000);
-      if (!(await tap("[data-game-strip] button", `pick.${id}`))) continue;
-      const sheet = p.locator('[role="dialog"]').last();
-      const tabBtn = sheet.getByRole("button", { name: w.games[id].name, exact: true }).first();
-      if (await tabBtn.count()) { await tabBtn.click(); await p.waitForTimeout(1500); }
+      // Your moves: a sheet from the game's strip, or (since the moves sit in place on a game's page) the page itself.
+      if (await p.locator("[data-game-strip] button").count()) {
+        await tap("[data-game-strip] button", `pick.${id}`);
+        const sheet = p.locator('[role="dialog"]').last();
+        const tabBtn = sheet.getByRole("button", { name: w.games[id].name, exact: true }).first();
+        if (await tabBtn.count()) { await tabBtn.click(); await p.waitForTimeout(1500); }
+      } else {
+        // A lineup's editor opens from its page ("Edit lineup"); a pick's sits in place.
+        const edit = p.getByRole("button", { name: /^(Edit|Set) (your )?lineup/i }).first();
+        if (!(await p.locator('[data-two-way="stats"]').count()) && (await edit.count())) await edit.click(), await p.waitForTimeout(1800);
+        const sw = p.locator('[data-two-way="stats"]').first();
+        if (!(await sw.count())) { console.log(`SKIP pick.${id}: no moves on the page`); continue; }
+        await sw.scrollIntoViewIfNeeded();
+        await p.evaluate(() => window.scrollBy(0, -120));
+      }
       await shot(`pick.${id}`);
       // The sheet swipes between games, the others' panels inert: click the Stats half of the one in view.
       const stats = await p.evaluate(() => {
-        const b = [...document.querySelectorAll('[role="dialog"] [data-two-way="stats"]')].find((x) => !x.closest("[inert]") && x.getBoundingClientRect().width > 0);
+        const b = [...document.querySelectorAll('[role="dialog"] [data-two-way="stats"]'), ...document.querySelectorAll('[data-two-way="stats"]')].find((x) => !x.closest("[inert]") && x.getBoundingClientRect().width > 0);
         if (b) b.click();
         return !!b;
       });
@@ -81,7 +104,28 @@ const S = w.live.seasonId;
       else {
         await p.waitForTimeout(1500);
         await shot(`pick.${id}.stats`, true);
+        if (await tap('[data-calm-button="who"]', `pick.${id}.who`)) await shot(`pick.${id}.who`), await tap('[data-calm-button="who"]', `pick.${id}.who`);
+        // A row's castaway sheet (show-pick.tsx PersonSheet): each episode a line in the rulebook's full words.
+        if (id === POOL && (await tap("[data-pick-stats] [data-cast-open], [data-pick-stats] [data-open-row]", `pick.${id}.person`))) {
+          await p.locator("[data-person-episodes]").first().scrollIntoViewIfNeeded().catch(() => {});
+          await shot(`pick.${id}.person`);
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(800);
+        }
       }
+    }
+    // A game's Castaways tab (the lineup game's: who has whom, Free where one owner each).
+    const lg = w.live.leagues[LINEUP];
+    if (lg) {
+      await p.goto(`${BASE}/show/${S}/game/${lg}`, { waitUntil: "domcontentloaded" });
+      await p.waitForTimeout(7000);
+      const tab = p.getByRole("button", { name: "Castaways", exact: true }).or(p.getByRole("link", { name: "Castaways", exact: true })).or(p.getByRole("tab", { name: "Castaways", exact: true })).first();
+      if (await tab.count()) {
+        await tab.click();
+        await p.waitForTimeout(2500);
+        await shot("game.castaways", true);
+        if (await tap('[data-calm-button="who"]', "game.castaways.who")) await shot("game.castaways.who");
+      } else console.log("SKIP game.castaways: no Castaways tab");
     }
   } finally {
     await close();

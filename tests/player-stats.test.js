@@ -121,7 +121,7 @@ test("every moment of every rulebook has a short name of a few words; a rulebook
     }
   }
   const survivor = rulebookFor("survivor").blocks;
-  assert.equal(momentsFor(survivor).find((m) => m.id === "tribalCouncilSurvivedVotes").short, "Had votes");
+  assert.equal(momentsFor(survivor).find((m) => m.id === "tribalCouncilSurvivedVotes").short, "Survived votes");
   const own = { ...survivor, momentNotes: { ...survivor.momentNotes, tribalCouncilSurvivedVotes: { short: "Votes against" } } };
   assert.equal(momentsFor(own).find((m) => m.id === "tribalCouncilSurvivedVotes").short, "Votes against");
   const bad = { ...survivor, momentNotes: { tribalCouncilSurvivedVotes: { short: "x".repeat(40) } } };
@@ -136,7 +136,7 @@ test("what leads a pick comes from the spec and the rulebook: danger for who sta
   const ctx = { moments: momentsFor(blocks), keyOf: (id) => aliases[id] ?? id, part };
   const stays = L.leadOfMove({ get: { by: "pick", each: 1, repeat: "never" }, score: { by: "survive", means: "staysIn", points: 1 }, count: null }, ctx);
   assert.equal(stays.kind, "table");
-  assert.equal(stays.col.short, "Had votes");
+  assert.equal(stays.col.short, "Survived votes");
   assert.equal(stays.col.better, "lower", "a survival pick: fewest times in danger first");
   assert.deepEqual(Object.keys(stays.col.of), ["survivedVotes"], "counted under the rulebook's alias");
   const out = L.leadOfQuestion({ answer: "person", settle: { by: "results", take: "out" } }, ctx);
@@ -173,7 +173,7 @@ test("a show's chips are its own parts in its own words; a column only where som
   const chips = S.showChips(blocks, (id) => aliases[id] ?? id, (k) => ["survivedVotes", "zeroVotesSafe", "votedWithMajority", "individualImmunity", "idolFound"].includes(k));
   const tribal = chips.find((c) => c.label === "Tribal Council");
   assert.ok(tribal);
-  assert.equal(tribal.cols[0].short, "Had votes", "the danger moment leads its chip");
+  assert.equal(tribal.cols[0].short, "Survived votes", "the danger moment leads its chip");
   assert.equal(tribal.cols[0].better, "lower");
   assert.ok(!chips.some((c) => c.label === "Reward challenge"), "a chip nobody has a count in isn't shown");
   for (const [name, b] of books()) {

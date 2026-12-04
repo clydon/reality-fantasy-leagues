@@ -1,7 +1,7 @@
 // Dev-only check of picking by the numbers (docs/PLAN-player-stats.md), on the real routes: Phase 1's reads, then (as the screens
 // land) their screens at a phone's width. On new-fixture.js's couch ("ZT Survivor 51": results through Episode 5, sam behind at 3)
 // and the real NFL's public numbers (ESPN's, through the app's cache: nobody's account):
-//   the show   GET /api/seasons/<id>/stats's table: the show's own chips (Tribal Council led by "Had votes", fewest first), the cast
+//   the show   GET /api/seasons/<id>/stats's table: the show's own chips (Tribal Council led by "Survived votes", fewest first), the cast
 //              as rows at alex's mark, "Through Ep 5"; sam's at his, "Through Ep 3, as far as you've watched", never more than alex's
 //   a league   GET /api/sports/league/players: the sport's chips, every player's season, held (no numbers, saying why) for a viewer
 //              hiding a game that began after the numbers were read; one player's games, oldest first, held from a hidden game on
@@ -41,7 +41,7 @@ async function main() {
     ok(t.through === "Through Ep 5", "alex: through Episode 5", t.through);
     const tribal = t.chips.find((c) => /tribal/i.test(c.label));
     ok(!!tribal, "a chip for the vote, in the show's own name", t.chips.map((c) => c.label).join(", "));
-    ok(tribal?.cols[0]?.short === "Had votes" && tribal?.cols[0]?.better === "lower", "led by Had votes, fewest first", tribal?.cols.map((c) => c.short).join(", "));
+    ok(tribal?.cols[0]?.short === "Survived votes" && tribal?.cols[0]?.better === "lower", "led by Survived votes, fewest first", tribal?.cols.map((c) => c.short).join(", "));
     ok(!t.chips.some((c) => c.cols.some((x) => x.of.points)), "no game's points on the show's own table");
     ok(t.rows.every((r) => r.games >= 0 && r.games <= 5), "episodes in counted to the mark");
     const s = await sam.call("GET", `/api/seasons/${f.seasonId}/stats`);

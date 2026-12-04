@@ -11,7 +11,7 @@
 export interface TableCol {
   /** Unique in its chip ("RECYDS/G"); a pick's lead column keeps its own id across chips (R3: the same stat, the same name). */
   id: string;
-  /** Two words at most, the source's own ("YDS/G", "Had votes"): the column's head and the pick's number's name. */
+  /** Two words at most, the source's own ("YDS/G", "Survived votes"): the column's head and the pick's number's name. */
   short: string;
   /** Its full name, on a press ("Receiving yards a game", the rulebook's "Received votes at Tribal Council and survived"). */
   label: string;

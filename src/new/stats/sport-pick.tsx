@@ -10,8 +10,9 @@ import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "./pick-list";
 import { PlayerSheet } from "./player-sheet";
-import { SpanButton, SpanFilling, SpanPanel } from "./span-range";
-import { ScopeSwitch, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
+import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
+import { CalmChoices, CalmTop } from "./stat-table";
+import { StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
 
 // A sports pick with its numbers (docs/PLAN-player-stats.md Phase 4; the journey's paths 1-9 on a sport): Pick · Stats under the
 // sheet's title. Pick lists who can be picked with the one number the game counts (leadOfMove: a touchdown pool's touchdowns a
@@ -64,7 +65,6 @@ export function SportPick({
   const { held, hide, q, table, lead, rows } = usePlayerNumbers(league, cast, points, reveal);
   // Stats' games: the season's table itself until a span is chosen (the same read), then that span's.
   const [span, setSpan] = useState<string | null>(null);
-  const [spanOpen, setSpanOpen] = useState(false);
   const sq = useLeaguePlayers(league, hide, held.known, span);
   const shown = span ? (sq.data ?? table) : table;
   const spanRows = useMemo(() => (shown === table ? rows : rowsOf(shown?.rows ?? [], cast)), [shown, table, rows, cast]);
@@ -149,32 +149,38 @@ export function SportPick({
               setSort(null);
             }}
           />
-          <div className="flex items-center justify-between gap-2 pt-2.5">
-            <ScopeSwitch
-              value={scope}
-              onPick={setScope}
-              label="Whose"
-              options={[
-                { id: "game", label: "This game" },
-                { id: "all", label: `Whole ${leagueWord}` },
-              ]}
-            />
-            {shown!.range && <SpanButton compact span={span} spans={shown!.spans ?? []} open={spanOpen} onToggle={() => setSpanOpen((o) => !o)} />}
-          </div>
-          {shown!.range && spanOpen && (
-            <SpanPanel
-              value={span}
-              spans={shown!.spans ?? []}
-              range={shown!.range}
-              onPick={(v) => {
-                setSpan(v);
-                setSort(null);
-              }}
-            />
-          )}
-          <p className="pb-1.5 pt-2.5 text-right text-[13px] text-muted-foreground" data-through>
-            {[shown!.through, chip.qualify?.words].filter(Boolean).join(" · ")}
-          </p>
+          <CalmTop
+            className="mt-2"
+            who={{
+              words: scope === "game" ? "This game" : `Whole ${leagueWord}`,
+              narrowed: scope !== "game",
+              label: "Whose players",
+              panel: <CalmChoices label="Whose" data="pick-scope" value={scope} options={[{ id: "game", label: "This game" }, { id: "all", label: `Whole ${leagueWord}` }]} onPick={setScope} />,
+            }}
+            when={
+              shown!.range
+                ? {
+                    words: spanLabel(span, shown!.spans ?? []),
+                    narrowed: !!span,
+                    label: "Which games",
+                    bare: true,
+                    panel: (
+                      <SpanPanel
+                        bare
+                        value={span}
+                        spans={shown!.spans ?? []}
+                        range={shown!.range}
+                        onPick={(v) => {
+                          setSpan(v);
+                          setSort(null);
+                        }}
+                      />
+                    ),
+                  }
+                : null
+            }
+          />
+          <div className="pt-2" />
           <SpanFilling filling={shown!.filling} />
           <StatsTableView
             table={shown!}
@@ -188,6 +194,9 @@ export function SportPick({
             restLabel={(n) => `Not enough to rank · ${n}`}
             pick={{ why: (r) => (r.id.startsWith("league:") ? "Not in this game" : why(r)), picked: (r) => mine.has(r.id), onToggle: (r) => onToggle(r.id) }}
           />
+          <p className="pt-2.5 text-[12.5px] text-muted-foreground" data-through>
+            {[shown!.through, chip.qualify?.words].filter(Boolean).join(" · ")}
+          </p>
         </div>
       )}
       <PlayerSheet

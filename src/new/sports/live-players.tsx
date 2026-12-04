@@ -10,7 +10,7 @@ import type { StatsTable, TableChip, TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { FoldMark, type FoldChange, type FoldLineProps } from "../ui/fold";
-import { CalmButton, CalmChoices, CalmPanel } from "../stats/stat-table";
+import { CalmChoices, CalmTop } from "../stats/stat-table";
 import { PlayerSheet } from "../stats/player-sheet";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
@@ -181,8 +181,6 @@ export function PlayersCard({
     setSheet(true);
   };
 
-  // Stats: Who and When, each a button opening its panel.
-  const [panel, setPanel] = useState<"who" | "when" | null>(null);
   const [team, setTeam] = useState("both");
   // When: This game while it's on (the default once anyone's played), else the season or a stretch of it.
   const [when, setWhen] = useState<"game" | "span" | null>(null);
@@ -271,18 +269,15 @@ export function PlayersCard({
               setSort(null);
             }}
           />
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <CalmButton which="who" words={teamWords} narrowed={team !== "both"} open={panel === "who"} label="Whose players" onToggle={() => setPanel(panel === "who" ? null : "who")} />
-            <CalmButton which="when" words={whenWords} narrowed={!onGame} open={panel === "when"} label="Which games" onToggle={() => setPanel(panel === "when" ? null : "when")} />
-          </div>
-          {panel === "who" && (
-            <CalmPanel which="who">
-              <CalmChoices label="Team" data="players-team" value={team} options={[{ id: "both", label: "Both teams" }, ...sides.map((sd) => ({ id: sd.id, label: sd.short }))]} onPick={setTeam} />
-            </CalmPanel>
-          )}
-          {panel === "when" && (
-            <CalmPanel which="when" className="px-3 pb-2 pt-0">
-              {season?.range ? (
+          <CalmTop
+            className="mt-2"
+            who={{ words: teamWords, narrowed: team !== "both", label: "Whose players", panel: <CalmChoices label="Team" data="players-team" value={team} options={[{ id: "both", label: "Both teams" }, ...sides.map((sd) => ({ id: sd.id, label: sd.short }))]} onPick={setTeam} /> }}
+            when={{
+              words: whenWords,
+              narrowed: !onGame,
+              label: "Which games",
+              bare: true,
+              panel: season?.range ? (
                 <SpanPanel
                   bare
                   value={span}
@@ -299,9 +294,9 @@ export function PlayersCard({
                 <div className="pt-3">
                   <CalmChoices label="When" data="players-when" value={onGame ? "game" : "season"} options={[{ id: "game", label: "This game" }, { id: "season", label: "This season" }]} onPick={(v) => (setWhen(v === "game" ? "game" : "span"), setSpan(null), setSort(null))} />
                 </div>
-              )}
-            </CalmPanel>
-          )}
+              ),
+            }}
+          />
           <div className="mt-2">
             {!onGame && spanTable?.held && <p data-held className="mb-2 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">{spanTable.held.line}</p>}
             {!onGame && <SpanFilling filling={spanTable?.filling} />}

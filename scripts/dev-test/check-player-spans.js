@@ -5,7 +5,7 @@
 //               &span=w4 counts Weeks 8-11 from the league's kept finals, read after the first answer (`filling` while they come),
 //               each player's sums equal to the box scores added up by hand; &span=w1 is Week 11 alone; hiding Week 11's game moves
 //               Last week back to Week 10; a span of one's own, &span=w9-11 (the range lists the weeks that are over), by hand too
-//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles; the span panel's Last 4 weeks
+//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles (the calm top's Team panel, W7); When's Last 4 weeks
 //               counts their three games; its From thumb a week on (by keyboard) says Weeks 9-11 and the table follows; All teams
 //               shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team; then a touchdown pool made on
 //               the live Eagles game: its Stats side on Last 4 weeks (this game's players and the whole league's), Pick on the season
@@ -111,20 +111,35 @@ async function main() {
     browsers.push(b);
     const p = b.page;
     const shoot = (name) => (OUT ? p.screenshot({ path: path.join(OUT, `${name}.png`) }) : null);
+    // The calm top (docs/PLAN-watch-along-split.md W7): Team and When are buttons, each opening its panel under them.
+    const panel = async (which, scope = "") => {
+      if ((await p.locator(`${scope} [data-calm-panel="${which}"]`).count()) === 0) await p.locator(`${scope} [data-calm-button="${which}"]`).click();
+      await p.locator(`${scope} [data-calm-panel="${which}"]`).waitFor({ timeout: 6000 });
+    };
+    const pickTeam = async (id) => {
+      await panel("who");
+      await p.locator(`[data-team-filter="${id}"]`).click();
+      await p.locator('[data-calm-button="who"]').click();
+    };
+    const whenSays = (scope = "") => p.locator(`${scope} [data-calm-button="when"]`).innerText();
+    const schedule = '[data-team-schedule]:not([data-team-schedule="true"])';
     if (OUT) fs.mkdirSync(OUT, { recursive: true });
     await p.goto(`${BASE}/league/${FB}/schedule?team=9311`, { waitUntil: "load" });
-    await p.locator("[data-team-schedule]").waitFor({ timeout: 30000 });
+    await p.locator(schedule).first().waitFor({ timeout: 30000 });
     await p.locator('nav[aria-label="League"] a[href*="/players"]').click();
     await p.locator("[data-league-players]").waitFor({ timeout: 30000 });
     await p.waitForTimeout(800);
     ok(/\/players\?team=9311$/.test(p.url()), "from the Eagles' schedule, Players opens on the Eagles", p.url());
-    ok((await p.locator("[data-team-filter]").getAttribute("data-team-filter")) === "9311", "...its team menu says the Eagles");
+    await panel("who");
+    ok((await p.locator('[data-team-filter="9311"][aria-checked="true"]').count()) === 1, "...its Team panel says the Eagles", await p.locator('[data-calm-button="who"]').innerText());
+    await shoot("1a-team-panel");
+    await p.locator('[data-calm-button="who"]').click();
     const tagsOf = () => p.locator("[data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
     const ids = await tagsOf();
     ok(ids.length > 0 && ids.every((id) => id.startsWith("93110")), "...and lists only the Eagles' players", ids.join(","));
     await shoot("1-eagles-season");
 
-    await p.locator("[data-span-filter]").click();
+    await panel("when");
     await p.locator("[data-span-panel]").waitFor({ timeout: 6000 });
     await shoot("1b-span-panel");
     await p.locator('[data-span-chip="w4"]').click();
@@ -140,13 +155,14 @@ async function main() {
     await p.waitForFunction(() => !document.querySelector("[data-filling]"), null, { timeout: 60000 });
     await p.waitForTimeout(800);
     ok((await p.locator("[data-span-words]").innerText()) === "Weeks 9–11", "the From thumb a week on says Weeks 9–11", await p.locator("[data-span-words]").innerText());
-    ok((await p.locator("[data-through]").innerText()).includes("Weeks 9–11") && (await p.locator("[data-span-filter]").innerText()).includes("Weeks 9–11"), "...and the table and its button follow", await p.locator("[data-through]").innerText());
+    ok((await p.locator("[data-through]").innerText()).includes("Weeks 9–11") && (await whenSays()).includes("Weeks 9–11"), "...and the table and its button follow", await p.locator("[data-through]").innerText());
     await shoot("2b-eagles-9-11");
     await p.locator('[data-span-chip="w4"]').click();
     await p.waitForTimeout(1200);
-    ok((await p.locator('[data-span-chip="w4"][aria-checked="true"]').count()) === 1 && (await p.locator("[data-span-filter]").innerText()).includes("Last 4 weeks"), "Last 4 weeks picked stays Last 4 weeks (the thumbs don't rewrite it)", await p.locator("[data-span-filter]").innerText());
+    ok((await p.locator('[data-span-chip="w4"][aria-checked="true"]').count()) === 1 && (await whenSays()).includes("Last 4 weeks"), "Last 4 weeks picked stays Last 4 weeks (the thumbs don't rewrite it)", await whenSays());
+    await p.locator('[data-calm-button="when"]').click();
 
-    await p.locator("[data-team-filter] select").selectOption("");
+    await pickTeam("all");
     await p.waitForURL((u) => !u.search.includes("team="), { timeout: 15000 }).catch(() => {});
     await p.waitForTimeout(800);
     ok(!/team=/.test(p.url()), "All teams takes the team from the link", p.url());
@@ -161,11 +177,11 @@ async function main() {
     await shoot("4-find-giants");
     await p.locator("[data-find-player]").fill("");
 
-    await p.locator("[data-team-filter] select").selectOption("9312");
+    await pickTeam("9312");
     await p.waitForTimeout(600);
     await p.locator('nav[aria-label="League"] a[href*="/schedule"]').click();
-    await p.locator("[data-team-schedule]").waitFor({ timeout: 30000 });
-    ok((await p.locator("[data-team-schedule]").getAttribute("data-team-schedule")) === "9312", "a team picked on Players carries to the Schedule", p.url());
+    await p.locator(schedule).first().waitFor({ timeout: 30000 });
+    ok((await p.locator(schedule).first().getAttribute("data-team-schedule")) === "9312", "a team picked on Players carries to the Schedule", p.url());
 
     // A pick's Stats side: a touchdown pool made on the live Eagles game, its Stats on Last 4 weeks; Pick keeps the season.
     await p.goto(`${BASE}/league/${FB}/week`, { waitUntil: "load" });
@@ -173,13 +189,13 @@ async function main() {
     await p.locator("[data-make-door]").first().click({ timeout: 8000 });
     await p.locator('[data-make-square^="pool-"] button').first().click({ timeout: 15000 });
     await p.locator("[data-make-start]").click();
-    await p.locator("[data-pick-list] [data-pick-row]").first().waitFor({ timeout: 60000 });
+    await p.locator("[data-pick-list] [data-pick-row]:visible").first().waitFor({ timeout: 60000 });
     const pickLine = () => p.locator("[data-pick-list] > p").first().innerText();
     const pickThrough = await pickLine();
     await p.locator('[data-pick-view] [data-two-way="stats"]').first().click();
-    await p.locator("[data-pick-stats] [data-span-filter]").waitFor({ timeout: 8000 });
+    await p.locator('[data-pick-stats] [data-calm-button="when"]').waitFor({ timeout: 8000 });
     await shoot("5-pick-stats");
-    await p.locator("[data-pick-stats] [data-span-filter]").click();
+    await panel("when", "[data-pick-stats]");
     await p.locator('[data-pick-stats] [data-span-chip="w4"]').click();
     await p.waitForTimeout(600);
     await p.waitForFunction(() => !document.querySelector("[data-pick-stats] [data-filling]"), null, { timeout: 60000 });
@@ -188,7 +204,9 @@ async function main() {
     ok(said.includes("Weeks 8–11"), "a pick's Stats counts Last 4 weeks too", said);
     ok((await p.locator("[data-pick-stats] [data-ring]").count()) > 0, "...this game's players still pickable there");
     await shoot("6-pick-stats-4-weeks");
-    await p.locator('[data-pick-stats] [data-table-scope="all"]').click();
+    await panel("who", "[data-pick-stats]");
+    await p.locator('[data-pick-stats] [data-pick-scope="all"]').click();
+    await shoot("7-pick-stats-whole-league");
     await p.waitForTimeout(500);
     const leagueIds = await p.locator("[data-pick-stats] [data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
     ok(new Set(leagueIds.map((id) => id.replace(/^league:/, "").slice(0, 4))).size >= 3, "...and the whole league's over those weeks", `${leagueIds.length} rows`);

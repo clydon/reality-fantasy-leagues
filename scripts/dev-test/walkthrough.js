@@ -252,6 +252,8 @@ async function showWorld(pool, fx) {
     // Round 18 (2026-12-02, a human walkthrough design session: a game made during an episode, the show's version of the sports
     // Make a game; docs/design-round/night-game-journey.md). Walked before anything exists, the nearest ways a person tries today.
     const pageSays = (p) => p.locator("body").textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+    // The topmost sheet's words (the live view is itself a dialog: the last one open is the sheet over it).
+    const sheetSays = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
     const gameDoor = /make a game|call it|start a game|play along|call what/i;
     await scenario("night-live", "22 minutes in: everyone call who wins immunity", "Conor, live with the couch, the challenge about to start: a quick call on the rest of the episode, from where he's watching.", b, [
       { you: "Start watching", expect: "The live view, the episode running", do: watching, wait: 1500 },
@@ -293,6 +295,13 @@ async function showWorld(pool, fx) {
     // calls-before runs first: it needs alex not to have started watching Episode 6.
     const sheetHas = async (p, re) => re.test(await sheetSays(p));
     const callCards = (p) => p.locator("[data-show-call]");
+    // W2: a call is a fold line (data-call-line) until it waits on you; answered, it folds to "Your call · you said …".
+    const callLines = (p) => p.locator("[data-call-line]");
+    const openCall = async (p) => {
+      const line = callLines(p).first();
+      if ((await line.getAttribute("data-fold-open")) !== "1") await line.locator("[data-fold-line]").click({ timeout: 6000 });
+      await p.waitForTimeout(700);
+    };
     // The live view is itself a dialog ("Watch along"): these ask about the sheets over it.
     const makeOpen = (a) => a.dialogs.some((d) => /make a game|who wins|who's|your own/i.test(d));
     const scoreOpenNow = (a) => a.dialogs.some((d) => /what happened/i.test(d));
@@ -317,21 +326,22 @@ async function showWorld(pool, fx) {
       { you: "Tap the game button", expect: "Make a game: For now leads with the next segment's call, drawn as the tribes", do: (p) => p.locator("[data-call-game]").click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => dialogOpen(a) && /Who wins/.test(await p.locator("[data-call-square]").first().textContent().catch(() => "")) },
       { you: "Tap the first square", expect: "Its setup: the answers, 2 min, Start it in view", do: (p) => p.locator("[data-call-square] button").first().click({ timeout: 6000 }), wait: 900, check: async (a, bf, p) => (await p.locator("[data-call-start]").isVisible()) && (await sheetHas(p, /Answers close at/)) },
       { you: "Tap the second answer (mine)", expect: "It fills", do: (p) => p.locator("[data-call-setup] [data-call-answer]").nth(1).click({ timeout: 6000 }), wait: 500, check: async (a, bf, p) => (await p.locator('[data-call-setup] [data-call-answer][aria-checked="true"]').count()) === 1 },
-      { you: "Tap Start it", expect: "The sheet goes; the card in the feed with my call; Made · Undo", do: (p) => p.locator("[data-call-start]").click({ timeout: 6000 }), wait: 2500, check: async (a, bf, p) => !makeOpen(a) && (await callCards(p).count()) === 1 && /Undo/.test(a.toasts.join(" ")) },
-      { you: "Look at the card", expect: "Your call, the time left, the answers with mine filled, how it gets decided", do: async () => {}, wait: 300, check: async (a, bf, p) => /left/.test(await callCards(p).first().textContent()) && /Score it/.test(await callCards(p).first().textContent()) },
+      { you: "Tap Start it", expect: "The sheet goes; my call in the top as one line (answered, so folded); Made · Undo", do: (p) => p.locator("[data-call-start]").click({ timeout: 6000 }), wait: 2500, check: async (a, bf, p) => !makeOpen(a) && (await callLines(p).count()) === 1 && /Undo/.test(a.toasts.join(" ")) },
+      { you: "Look at its line", expect: "Your call, my answer said, and that it's open", do: async () => {}, wait: 300, check: async (a, bf, p) => /Your call/.test(await callLines(p).first().textContent()) && /you said/.test(await callLines(p).first().textContent()) },
+      { you: "Tap the line", expect: "The card: the time left, the answers with mine filled, how it gets decided", do: openCall, wait: 600, check: async (a, bf, p) => /left/.test(await callCards(p).first().textContent().catch(() => "")) && /Score it/.test(await callCards(p).first().textContent().catch(() => "")) },
     ]);
     await scenario("calls-mistap", "Mis-taps: the game button, an answer, Back part-way", "The journey's paths 3 to 6.", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
       { you: "Tap the game button, then the phone's Back", expect: "It closes, nothing made", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1500); await phoneBack(p); }, wait: 1200, check: (a) => !makeOpen(a) && /page=watch/.test(a.path) },
       { you: "Game button › a square › the sheet's Back", expect: "The squares again, the sheet open", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1500); await p.locator("[data-call-square] button").first().click(); await p.waitForTimeout(600); await p.locator("[role=dialog] button", { hasText: /^\s*Back\s*$/ }).first().click().catch(() => p.getByRole("button", { name: "Back" }).first().click()); }, wait: 900, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-square]").count()) > 0 },
       { you: "Escape", expect: "Closed, nothing new", do: (p) => p.keyboard.press("Escape"), wait: 900, check: (a) => !makeOpen(a) },
-      { you: "On the card: tap another answer, then it again", expect: "Mine moves, then I have none; the card stays put", do: async (p) => { const btn = callCards(p).first().locator('[data-call-answer]:not([aria-checked="true"])').first(); await btn.click({ timeout: 6000 }); await p.waitForTimeout(1500); await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').first().click({ timeout: 6000 }); }, wait: 1800, check: async (a, bf, p) => (await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').count()) === 0 },
+      { you: "On the card (its line opened): tap another answer, then it again", expect: "Mine moves, then I have none; the card stays put", do: async (p) => { await openCall(p); const btn = callCards(p).first().locator('[data-call-answer]:not([aria-checked="true"])').first(); await btn.click({ timeout: 6000 }); await p.waitForTimeout(1500); await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').first().click({ timeout: 6000 }); }, wait: 1800, check: async (a, bf, p) => (await callCards(p).first().locator('[data-call-answer][aria-checked="true"]').count()) === 0 },
     ]);
     await scenario("calls-score", "The challenge happens: score it from the call", "Score it's Calls waiting (Round 3).", b, [
       { you: "Start watching", expect: "The live view, my call on the card", do: watching, wait: 1500 },
       { you: "Tap Score it", expect: "The stages, with \"1 call to score\" under them", do: (p) => p.locator("[data-score-it]").first().click({ timeout: 8000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-stages-calls]").count()) === 1 },
       { you: "Tap 1 call to score", expect: "What happened?, with Calls waiting first", do: (p) => p.locator("[data-stages-calls]").click({ timeout: 6000 }), wait: 1500, check: async (a, bf, p) => (await p.locator("[data-calls-waiting]").count()) === 1 },
-      { you: "Tap the first answer in Calls waiting", expect: "It closes; the result lands with Undo; my call is decided", do: (p) => p.locator("[data-calls-waiting] [data-call-answer]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => !scoreOpenNow(a) && /Decided|called it|You had/i.test(await callCards(p).first().textContent().catch(() => "")) },
+      { you: "Tap the first answer in Calls waiting", expect: "It closes; the result lands with Undo; my call is decided", do: (p) => p.locator("[data-calls-waiting] [data-call-answer]").first().click({ timeout: 6000 }), wait: 3000, check: async (a, bf, p) => !scoreOpenNow(a) && /Decided|called it|You had|\+1|you missed/i.test(await callLines(p).first().textContent().catch(() => "")) },
     ]);
     await scenario("calls-delete", "Make a call, then delete it while it's open", "Conor asks the wrong thing; past its 10 s Undo it's gone out, but he wants it gone, not just ended (the user, 2026-12-02).", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },

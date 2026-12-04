@@ -351,3 +351,31 @@ check that renders every library rulebook's chips and flags shorts that don't re
   never cross; "someone" never says how many; Tonight's revealed row still says "Research" (the answer shown is research's). Left:
   BACKLOG 355 (a revealed research result covered again when a later mark splits it) and 356 (a kept time per result at hundreds of
   couches).
+- **W7, built (2026-12-04), story https://claude.ai/artifact/UmDuTiMfTtWiMeW2be9DUC.** One calm top everywhere a stats table has
+  filters: `CalmTop` in `src/new/stats/stat-table.tsx` (two half-width buttons, Who on the left; one panel open at a time; a side with
+  nothing to choose has no button, a lone one keeps the left half; `ground` for the panel's tone on a page). `StatTable`'s calm
+  layout is its only layout now (the old toolbar, caption, # column and bars are gone): Who's options from its home (`who`: Still in
+  · Everyone, Your team · Everyone, Free · Still in · Everyone) and the season's groups (`SeasonStats.groups`, `groupWord`); pick
+  rings in a sticky column at the right; the nameplates, Free, or why a row can't be picked under the name; the Points chip's heads
+  "Per episode", "Total", "Ep N" (`Col.head`); the sorted column's head never cut (a tap on a head past three lines sorts by it,
+  which shows it whole: W3's gap), its arrow kept to the last word. So the Cast tab's Stats, a game's Castaways, Pick · Stats,
+  Lineup · Stats, the waiver claim sheet and the blind draft's stage pick all take it. Sports: the Players tab (the search, the
+  chips, Team with each team's tag, When with span-range.tsx's panel; what's counted moved to the table's foot with the source),
+  sports' Pick · Stats (This game · Whole league, When) and Lineup · Stats (Your team · Everyone), and the live Players card, all on
+  `CalmTop`; `ScopeSwitch` and `SpanButton` are gone. Columns: a show's in full words everywhere (`fullWords`, moved to
+  `src/lib/stats/words.ts`: the chip's words drop only as a whole phrase, after a preposition, as the label's opening, or as the deed's
+  object; else the label stays whole); `StatsTableView` draws a column not a sport's in full words; the pick's caption, the track
+  record, waivers' Ranked by and the group pick's line say the label; the pick's castaway sheet's Each episode is a line an episode
+  in full words (the 68 px tiles couldn't hold them). A sport's keep their abbreviations (the sheets, StatPicker). The source:
+  clearer shorts in rulebook-moments.js (Survived votes, With majority, Against majority, Targeted, survived, Earned advantage,
+  Shared reward, Went home with one), `firstWords` whole up to four words and 24 letters, else the deed before a whole phrase; the
+  research prompt's rule (one to three plain words that read alone, never an abbreviation or a cut phrase); `shortFlags` in words.ts.
+  Checks: `tests/stat-words.test.js` (the head rule, the flags, Survivor's shorts all reading alone); `check-moment-shorts.js` (new:
+  every shipped rulebook's chips drawn at the table's width, shorts and heads flagged; 66 of 251 flagged, BACKLOG 360);
+  `stats-before.js` (now shoots the calm top's panels, a cut head tapped, the pick's castaway sheet, Lineup · Stats from the editor,
+  a game's Castaways); `check-player-spans.js` on Team and When (all ok; its stale schedule and pick-row selectors fixed);
+  `check-strip-calls.js --players` (all ok); `story-player-picker.js --only=lineup-stats,lineup-sport` (pass); `story-live-view.js
+  --cast` (the stats frames as before; its "no lift" is outside W7, BACKLOG 361); `check-player-stats.js` (the show's half passes;
+  one sports held read fails on real ESPN data, BACKLOG 362). The notes' leftover 2: walkthrough.js's call steps are on W2's fold
+  lines (a call's `[data-call-line]`, opened before its answers are tapped) and `sheetSays` is defined. No golden, blind or rehearsal
+  (nothing touches the engine's scoring). Leftovers of the whole build: BACKLOG 355 to 363.

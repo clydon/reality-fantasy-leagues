@@ -308,7 +308,7 @@ function GroupPick({ q, chosen, onTap }: { q: QuestionView; chosen: string[]; on
     <div data-group-pick>
       <p className="flex items-baseline justify-between gap-2 pb-2 text-[13px] text-muted-foreground">
         <span className="min-w-0">
-          <b className="font-bold text-foreground">{col.short}</b>
+          <b className="font-bold text-foreground">{col.label}</b>
           {through ? ` · over ${through} ${through === 1 ? "episode" : "episodes"}` : ""}
         </span>
         <span className="flex-none">most first</span>

@@ -19,7 +19,7 @@ export function TrackRecord({ seasonId, col }: { seasonId: string; col: TableCol
     <div data-track-record className="mb-3 rounded-[6px] bg-secondary px-3 py-2.5">
       <p className="flex items-baseline justify-between gap-2 text-[13px]">
         <span className="min-w-0">
-          <b className="font-bold">{col.short}</b>
+          <b className="font-bold">{col.label}</b>
           <span className="text-muted-foreground">
             {" "}
             · in {hits} of the last {eps.length} {eps.length === 1 ? "episode" : "episodes"}

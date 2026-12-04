@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import { chipsFor } from "@/lib/sports/leaders";
 import { exactOf, type TableCol, type TableRow } from "@/lib/stats/table";
+import { fullWords } from "@/lib/stats/words";
 import { useSeasonStats } from "../data";
 import { Face } from "../show/parts";
 import { FreePlate, Plates } from "../show/people-look";
+
+export { fullWords };
 
 // The stats table, redesigned (docs/design-round/stats-table.md, chosen 2026-12-01; the mock's table3, toolbar, spanPanel): one part in
 // every show home (a game's Castaways tab, a pick's and a question's Stats side, a lineup's Stats side, the show's Cast tab). Sports keep
@@ -43,6 +46,8 @@ export interface StatPick {
 interface Col {
   id: string;
   short: string;
+  /** Its head in full words where the label less the chip's words wouldn't read (the Points chip's own). */
+  head?: string;
   label: string;
   digits: number;
   better: "higher" | "lower";
@@ -97,18 +102,8 @@ function tonightWords(a: number, b: number, top: number): string {
   return a === top ? "Tonight" : `${rangeWords(a, top - 1)} + tonight`;
 }
 
-/** A column's name in full words, less its chip's own (the user's option D, docs/PLAN-watch-along-split.md W3/W7): "Received votes at
- *  Tribal Council and survived" under Tribal Council says "Received votes and survived"; "Won the Immunity challenge", "Won". */
-export function fullWords(label: string, chip: string): string {
-  const esc = chip.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const s = label
-    .replace(new RegExp(`\\s*\\b(?:at|in|of|from|during|on)?\\s*(?:the\\s+|a\\s+)?${esc}\\b`, "i"), "")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : label;
-}
-
-/** The watch along's cast card's calm top (W3): tonight counted to your moment, the show's groups, and whether people leave. */
+/** The watch along's cast card's calm top (W3): tonight counted to your moment, the show's groups, and whether people leave. Every
+ *  other table reads its groups from the season's numbers and who's listed from `who` (W7). */
 export interface Calm {
   tonight: { n: number; at: string; add: Map<string, Record<string, number>>; left: Set<string> } | null;
   groups: { name: string; color: string | null }[];
@@ -122,6 +117,12 @@ export function spanWords(span: Span, seen: number, turns: { label: string; from
   return { narrowed: !(a === 1 && b === seen), label: p && p[0] !== "Season so far" ? `${p[0]} · ${rangeWords(a, b)}` : rangeWords(a, b) };
 }
 
+/**
+ * The stats table on a show (docs/PLAN-watch-along-split.md W3, everywhere since W7): what's counted (the chips), then Who and When as
+ * two buttons each opening a small panel (CalmTop), then the table: full-word heads (less the chip's own words; three lines at most,
+ * the sorted column's whole, so a tap on a head that's cut shows it), every column the same width, no rank column (the order is the
+ * rank), the names pinned while the columns scroll sideways, and a ring at the right where a row can be picked.
+ */
 export function StatTable({
   seasonId,
   couchId,
@@ -137,7 +138,6 @@ export function StatTable({
   latest = null,
   span: spanIn,
   onSpan,
-  wide = false,
   castWord,
   rank = null,
   calm = null,
@@ -146,6 +146,7 @@ export function StatTable({
   couchId: string | null;
   /** The game this table is inside: its Points chip, and who has each castaway. */
   game?: GameView | null;
+  /** Who's listed, the first the default (Still in · Everyone; Your team · Everyone; Free · Still in · Everyone). One: no choice. */
   who: { id: Who; label: string }[];
   /** Your team (the game's castaway ids), for "Your team". */
   team?: string[];
@@ -164,12 +165,12 @@ export function StatTable({
   /** The span, when its home carries it (to the Pick side, the castaway's sheet); else the table keeps its own. */
   span?: Span;
   onSpan?: (s: Span) => void;
+  /** (Kept for its callers: the name column is sized by what it carries now.) */
   wide?: boolean;
   castWord?: string;
   /** Open sorted by this column (a stat's board's foot: the Cast tab's ?rank=). */
   rank?: string | null;
-  /** The calm top (the watch along's cast card, W3; W7 takes it everywhere): chips, then Who and When as buttons opening small
-   *  panels, Tonight counted to your moment, the columns in full words, no rank column. */
+  /** The watch along's cast card (W3): Tonight counted to your moment, its groups, whether people leave. */
   calm?: Calm | null;
 }) {
   const [ownSpan, setOwnSpan] = useState<Span>(null);
@@ -202,10 +203,10 @@ export function StatTable({
   const turns = season.data?.turns ?? [];
   const [chipKey, setChipKey] = useState<string | null>(null);
   const [sort, setSort] = useState<{ col: string; flip: boolean } | null>(null);
+  // Who's listed: the cast card's from whether people leave; every other table's from its home.
+  const whoOpts: { id: Who; label: string }[] = calm ? (calm.leaves ? [{ id: "in", label: "Still in" }, { id: "all", label: "Everyone" }] : []) : who;
   const [whoId, setWho] = useState<Who>(calm && !calm.leaves ? "all" : who[0].id);
   const [grp, setGrp] = useState<string | null>(null);
-  const [panel, setPanel] = useState(false);
-  const [calmPanel, setCalmPanel] = useState<"who" | "when" | null>(null);
   // The table's own width, for the columns' room (the name column fixed per home, so changing who's listed never moves the numbers).
   const box = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(390);
@@ -245,11 +246,11 @@ export function StatTable({
         key: "points",
         label: "Points",
         cols: place
-          ? [{ id: "pts", short: "Pts", label: "Points in this game: 1 + every boot outlasted", digits: 0, better: "higher", get: (r) => (r.id ? pts(r).t : null) }]
+          ? [{ id: "pts", short: "Pts", head: "Total", label: "Points in this game: 1 + every boot outlasted", digits: 0, better: "higher", get: (r) => (r.id ? pts(r).t : null) }]
           : [
-          { id: "ppe", short: "Pts/ep", label: "Points an episode in this game", digits: 1, better: "higher", get: (r) => { const p = pts(r); return p.n ? p.t / p.n : null; } },
-          { id: "pts", short: "Pts", label: "Points in this game", digits: 1, better: "higher", get: (r) => (r.id ? pts(r).t : null) },
-          { id: "last", short: `Ep ${b}`, label: `Points in Ep ${b}`, digits: 1, better: "higher", get: (r) => (r.id ? pts(r).last : null) },
+          { id: "ppe", short: "Pts/ep", head: "Per episode", label: "Points an episode in this game", digits: 1, better: "higher", get: (r) => { const p = pts(r); return p.n ? p.t / p.n : null; } },
+          { id: "pts", short: "Pts", head: "Total", label: "Points in this game", digits: 1, better: "higher", get: (r) => (r.id ? pts(r).t : null) },
+          { id: "last", short: `Ep ${b}`, head: `Ep ${b}`, label: `Points in Ep ${b}`, digits: 1, better: "higher", get: (r) => (r.id ? pts(r).last : null) },
         ],
       });
     }
@@ -291,229 +292,189 @@ export function StatTable({
   const v = (x: Row) => col.get(x);
   const ranked = listed.filter((x) => v(x) != null).sort((p, q) => (desc ? v(q)! - v(p)! : v(p)! - v(q)!) || canPick(q) - canPick(p) || p.r.name.localeCompare(q.r.name));
   const rest = listed.filter((x) => v(x) == null).sort((p, q) => canPick(q) - canPick(p) || p.r.name.localeCompare(q.r.name));
-  const mag = Math.max(0, ...listed.map(v).filter((x): x is number => x != null).map(Math.abs));
-  const others = chip.cols.filter((c) => c.id !== col.id);
   const ring = !!pick;
-  const whoW = wide ? 202 : ring ? 158 : 196;
-  const ringW = ring ? 56 : 16;
-  const room = W - whoW - 62 - ringW;
-  const fit = Math.max(0, Math.min(others.length, Math.floor(room / 58)));
-  const nW = fit ? Math.floor(room / fit) : 58;
-  const cols = `${whoW}px 62px${others.length ? ` repeat(${others.length}, ${nW}px)` : ""} ${ringW}px`;
-  const scrolls = others.length > fit;
-  const ground = surface === "page" ? "var(--background)" : surface === "panel" ? "var(--card)" : "var(--card)";
+  const ground = surface === "page" ? "var(--background)" : "var(--card)";
   const pad = surface === "page" ? 16 : 12;
-  const plateRoom = whoW - 16 - 18 - 8 - 34 - 10 - 8;
-  const sw = spanWords(span, seen, turns);
   const word = castWord ?? (d.table.word ? `${d.table.word.charAt(0).toUpperCase()}${d.table.word.slice(1)}` : "Castaway");
 
-  // Ranks share a place at a tie (1, 2, 2, 4).
-  const ranks: number[] = [];
-  for (let i = 0; i < ranked.length; i++) ranks.push(i > 0 && v(ranked[i]) === v(ranked[i - 1]) ? ranks[i - 1] : i + 1);
-  const line = (x: Row, rk: number | null) => {
-    const val = v(x);
+  // Who and When, in words.
+  const groups = calm ? calm.groups : (season.data?.groups ?? []).map((g) => ({ name: g.name, color: g.colour }));
+  const groupWord = (calm ? calm.groupWord : season.data?.groupWord) || "group";
+  const whoLabel = (whoOpts.find((o) => o.id === whoId) ?? whoOpts[0])?.label ?? null;
+  const whoWords = grp ? `${grp}${whoLabel ? ` · ${whoLabel.toLowerCase()}` : ""}` : (whoLabel ?? `Every ${groupWord}`);
+  const whoNarrowed = !!grp || (whoOpts.length > 1 && whoId !== whoOpts[0].id);
+  const presets = tonightN != null ? calmPresetsOf(top, turns) : presetsOf(seen, turns);
+  const preset = presets.find(([, x, y]) => x === a && y === b);
+  const whenNarrowed = !(a === 1 && b === top);
+  const whenWords = preset ? preset[0] : tonightN != null ? tonightWords(a, b, top) : rangeWords(a, b);
+
+  // The columns: the name's room (more with nameplates or a reason under it), then as many columns as fit whole sharing what's left;
+  // past them the next starts exactly at the edge (it scrolls in, never half shown).
+  const nameW = plates ? 168 : ring ? 150 : 128;
+  const endW = ring ? 52 : pad;
+  const cols2 = chip.cols;
+  const fitC = Math.max(1, Math.min(cols2.length, Math.floor((W - nameW - endW) / 66)));
+  const scrollsC = cols2.length > fitC;
+  const colW = Math.floor((W - nameW - (scrollsC && !ring ? 0 : endW)) / fitC);
+  const grid = `${nameW}px repeat(${cols2.length}, ${colW}px) ${endW}px`;
+  const plateRoom = nameW - pad - 38 - 6;
+  const sortBy = (c: Col) => setSort(c.id === col.id ? { col: c.id, flip: !flip } : { col: c.id, flip: !pick && c.better === "lower" && !c.per });
+  const calmRow = (x: Row) => {
     const can = canPick(x);
     const on = !!pick && pick.chosen.includes(pickKey(x));
     const dim = x.out || (ring && !can);
     const why = ring && !can && !x.out ? (pick!.why(pickKey(x)) ?? null) : null;
     const own = plates && x.id ? (owners.get(x.id) ?? []) : [];
-    const sub = plates && own.length ? <Plates owners={own} room={plateRoom} /> : plates && exclusive && !x.out && x.id && whoId !== "free" ? <FreePlate /> : why ? <span className="truncate text-[13px] text-muted-foreground">{why}</span> : null;
+    const colour = x.r.tag?.colour ?? null;
+    const sub = x.out && x.r.left ? (
+      <small className="type-caption text-[12px] tracking-[0.04em] text-live">{x.r.left.replace(/^Out /, "")}</small>
+    ) : plates && own.length ? (
+      <Plates owners={own} room={plateRoom} />
+    ) : plates && exclusive && x.id && whoId !== "free" ? (
+      <FreePlate />
+    ) : why ? (
+      <small className="max-w-full truncate text-[12.5px] text-muted-foreground">{why}</small>
+    ) : null;
     return (
-      <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-12 w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: cols }}>
-        <span role="cell" className="sticky left-0 z-[1] flex min-w-0 items-center gap-2 self-stretch pr-2" style={{ background: ground, paddingLeft: pad }}>
-          <span className={`type-num w-[18px] flex-none text-right text-[15px] ${dim ? "text-muted-foreground" : "text-muted-foreground"}`}>{rk ?? ""}</span>
-          <button type="button" data-cast-open={x.id ?? x.r.name} onClick={() => onOpen(x.id, x.r.name)} className="nd-press flex min-w-0 flex-1 items-center gap-2.5 self-stretch py-1.5 text-left">
-            <Face src={x.r.photo} name={x.r.name} className={`size-[34px] flex-none rounded-[8px] text-[13px] ${dim ? "opacity-80 grayscale" : ""}`} />
-            <span className="grid min-w-0 gap-1">
-              <b className={`truncate text-[16px] font-semibold ${dim ? "text-muted-foreground" : ""}`}>
-                {x.r.short}
-                {x.out && x.r.left && <span className="type-caption ml-1.5 text-[13px] tracking-[0.04em] text-live">{x.r.left}</span>}
-              </b>
+      <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-[50px] w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: grid }}>
+        <span role="cell" className="sticky left-0 z-[1] flex min-w-0 items-center self-stretch" style={{ background: ground, paddingLeft: pad }}>
+          <button type="button" data-cast-open={x.id ?? x.r.name} onClick={() => onOpen(x.id, x.r.name)} className="nd-press flex min-w-0 flex-1 items-center gap-2 self-stretch py-1.5 pr-1.5 text-left">
+            <Face src={x.r.photo} name={x.r.name} className={`size-[30px] flex-none rounded-[6px] text-[12px] ${dim ? "opacity-70 grayscale" : ""}`} />
+            {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
+            <span className="grid min-w-0 justify-items-start gap-0.5">
+              <b className={`max-w-full truncate text-[15px] font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>{x.r.short}</b>
               {sub}
             </span>
           </button>
         </span>
-        <span role="cell" className="grid justify-items-end gap-1.5 pl-2 pr-0.5">
-          <b className={`type-num text-[24px] leading-[0.9] ${dim ? "text-muted-foreground" : ""}`}>{fmt(col, val)}</b>
-          <i aria-hidden className="block h-1 w-full overflow-hidden rounded-[2px] bg-border">{mag > 0 && val != null && <i className={`block h-full ${val < 0 ? "bg-muted-foreground" : "bg-foreground"}`} style={{ width: `${Math.round((Math.abs(val) / mag) * 100)}%` }} />}</i>
-        </span>
-        {others.map((c) => (
-          <span key={c.id} role="cell" className={`type-num text-right text-[15px] text-muted-foreground ${scrolls ? "pr-4" : "pr-0.5"}`}>
-            {fmt(c, c.get(x))}
+        {cols2.map((c) => {
+          const val = c.get(x);
+          return (
+            <span key={c.id} role="cell" className={`type-num pr-1.5 text-right text-[17px] ${!val || dim ? "text-muted-foreground" : ""}`}>
+              {fmt(c, val)}
+            </span>
+          );
+        })}
+        {ring ? (
+          <span role="cell" className="sticky right-0 grid place-items-center self-stretch" style={{ background: ground }}>
+            {scrollsC && <i aria-hidden className="pointer-events-none absolute inset-y-0 -left-3.5 w-3.5" style={{ background: `linear-gradient(to right, transparent, ${ground})` }} />}
+            {can ? (
+              <button type="button" data-ring={x.r.short} aria-pressed={on} aria-label={`${pick!.verb} ${x.r.short}`} onClick={() => pick!.onToggle(pickKey(x))} className="relative grid size-11 place-items-center">
+                <i aria-hidden className={`absolute inset-[7px] rounded-full transition-[background,box-shadow] duration-[120ms] ${on ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`} />
+                {on && (pick!.order ? <b className="relative text-[12px] font-extrabold text-background">{["1st", "2nd", "3rd"][pick!.chosen.indexOf(pickKey(x))] ?? `${pick!.chosen.indexOf(pickKey(x)) + 1}th`}</b> : <Check className="relative size-[18px] text-background" strokeWidth={3} aria-hidden />)}
+              </button>
+            ) : null}
           </span>
-        ))}
-        <span role="cell" className="sticky right-0 grid place-items-center self-stretch" style={{ background: ground, paddingRight: ring ? pad - 6 : pad }}>
-          {scrolls && <i aria-hidden className="pointer-events-none absolute inset-y-0 -left-3.5 w-3.5" style={{ background: `linear-gradient(to right, transparent, ${ground})` }} />}
-          {can ? (
-            <button type="button" data-ring={x.r.short} aria-pressed={on} aria-label={`${pick!.verb} ${x.r.short}`} onClick={() => pick!.onToggle(pickKey(x))} className="relative grid size-11 place-items-center">
-              <i aria-hidden className={`absolute inset-[7px] rounded-full ${on ? "bg-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`} />
-              {on && (pick!.order ? <b className="relative text-[12px] font-extrabold text-background">{["1st", "2nd", "3rd"][pick!.chosen.indexOf(pickKey(x))] ?? `${pick!.chosen.indexOf(pickKey(x)) + 1}th`}</b> : <Check className="relative size-[18px] text-background" strokeWidth={3} aria-hidden />)}
-            </button>
-          ) : null}
-        </span>
+        ) : (
+          <span aria-hidden />
+        )}
       </div>
     );
   };
-  const body = ranked.map((x, i) => line(x, ranks[i]));
-
-  if (calm) {
-    // The calm top (W3): what's counted, then two buttons saying who and when, each opening a small panel under them (a tap applies
-    // at once; the button folds it). The table: full-word heads (less the chip's own words, three lines at most), every column the
-    // same width, no rank column (the order is the rank), scrolling sideways past what fits with the names pinned.
-    const leaves = calm.leaves;
-    const hasWho = leaves || calm.groups.length > 0;
-    const groupWord = calm.groupWord ?? "group";
-    const whoWords = grp ? `${grp}${leaves ? ` · ${whoId === "in" ? "still in" : "everyone"}` : ""}` : leaves ? (whoId === "in" ? "Still in" : "Everyone") : `Every ${groupWord}`;
-    const whoNarrowed = !!grp || (leaves && whoId === "all");
-    const presets = tonightN != null ? calmPresetsOf(top, turns) : presetsOf(seen, turns);
-    const preset = presets.find(([, x, y]) => x === a && y === b);
-    const whenNarrowed = !(a === 1 && b === top);
-    const whenWords = preset ? preset[0] : tonightN != null ? tonightWords(a, b, top) : rangeWords(a, b);
-    const nameW = 128;
-    const cols2 = chip.cols;
-    // As many columns as fit whole share the room; past them, the next starts exactly at the edge (it scrolls in, never half shown).
-    const fitC = Math.max(1, Math.min(cols2.length, Math.floor((W - nameW - pad) / 66)));
-    const scrollsC = cols2.length > fitC;
-    const colW = Math.floor((W - nameW - (scrollsC ? 0 : pad)) / fitC);
-    const grid = `${nameW}px repeat(${cols2.length}, ${colW}px) ${pad}px`;
-    const sortBy = (c: Col) => setSort(c.id === col.id ? { col: c.id, flip: !flip } : { col: c.id, flip: !pick && c.better === "lower" && !c.per });
-    const calmRow = (x: Row) => {
-      const dim = x.out;
-      const colour = x.r.tag?.colour ?? null;
-      return (
-        <div key={x.key} role="row" data-table-person={x.r.name} data-stat-dim={dim ? "" : undefined} className="grid min-h-[50px] w-max min-w-full items-center border-t border-border" style={{ gridTemplateColumns: grid }}>
-          <span role="cell" className="sticky left-0 z-[1] flex min-w-0 items-center self-stretch" style={{ background: ground, paddingLeft: pad }}>
-            <button type="button" data-cast-open={x.id ?? x.r.name} onClick={() => onOpen(x.id, x.r.name)} className="nd-press flex min-w-0 flex-1 items-center gap-2 self-stretch py-1.5 pr-1.5 text-left">
-              <Face src={x.r.photo} name={x.r.name} className={`size-[30px] flex-none rounded-[6px] text-[12px] ${dim ? "opacity-70 grayscale" : ""}`} />
-              {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
-              <span className="grid min-w-0">
-                <b className={`truncate text-[15px] font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>{x.r.short}</b>
-                {dim && x.r.left && <small className="type-caption text-[12px] tracking-[0.04em] text-live">{x.r.left.replace(/^Out /, "")}</small>}
-              </span>
-            </button>
+  return (
+    <div ref={box} data-stat-table={chip.key} data-calm style={{ ["--pad" as string]: `${pad}px` }}>
+      <ChipRow chips={chips} value={chip.key} pad={pad} onPick={(k) => (setChipKey(k), setSort(null))} />
+      <CalmTop
+        ground={surface === "page" ? "page" : "card"}
+        who={
+          whoOpts.length > 1 || groups.length > 0
+            ? {
+                words: whoWords,
+                narrowed: whoNarrowed,
+                label: "Who's listed",
+                panel: (
+                  <>
+                    {whoOpts.length > 1 && <CalmChoices label="Who" data="stat-who" value={whoId} options={whoOpts} onPick={setWho} />}
+                    {groups.length > 0 && <CalmChoices label={groupWord} data="stat-group" value={grp ?? "all"} options={[{ id: "all", label: "All" }, ...groups.map((g) => ({ id: g.name, label: g.name }))]} onPick={(g) => setGrp(g === "all" ? null : g)} />}
+                  </>
+                ),
+              }
+            : null
+        }
+        when={{
+          words: whenWords,
+          narrowed: whenNarrowed,
+          label: "When",
+          bare: true,
+          panel: <SpanPanel span={[a, b]} seen={top} latest={tonightN ?? latest} turns={turns} pad={12} presets={presets} tonight={tonightN != null && calm?.tonight ? { n: tonightN, at: calm.tonight.at } : null} onPick={(s) => setSpan(s[0] === 1 && s[1] === top ? null : s)} />,
+        }}
+      />
+      <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
+        <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: grid }}>
+          <span role="columnheader" className="sticky left-0 z-[1] self-stretch pb-0.5 pt-5 text-[12.5px] text-muted-foreground" style={{ background: ground, paddingLeft: pad + 38 }}>
+            {word}
           </span>
           {cols2.map((c) => {
-            const val = c.get(x);
-            const zero = !val;
+            const on = c.id === col.id;
+            const words = c.head ?? fullWords(c.label, chip.label);
             return (
-              <span key={c.id} role="cell" className={`type-num pr-1.5 text-right text-[17px] ${zero || dim ? "text-muted-foreground" : ""}`}>
-                {fmt(c, val)}
-              </span>
+              <button
+                key={c.id}
+                type="button"
+                role="columnheader"
+                aria-sort={on ? (desc ? "descending" : "ascending") : "none"}
+                aria-label={`${c.label}${on ? `, ${desc ? "most" : "fewest"} first: tap to flip` : ": tap to sort"}`}
+                title={c.label}
+                data-stat-col={c.id}
+                data-stat-sorted={on ? c.id : undefined}
+                onClick={() => sortBy(c)}
+                className={`flex items-end justify-end self-stretch pl-1 pr-1.5 text-right text-[11.5px] font-semibold leading-[1.15] ${on ? "text-foreground" : "text-muted-foreground"}`}
+              >
+                {/* Three lines at most; the sorted column's whole (a tap on one that's cut shows it). */}
+                <span data-stat-head className={`[overflow-wrap:anywhere] ${on ? "" : "line-clamp-3"}`}>
+                  {on ? words.slice(0, words.lastIndexOf(" ") + 1) : words}
+                  {/* The arrow keeps to the last word, never a line of its own. */}
+                  {on && (
+                    <span className="whitespace-nowrap">
+                      {words.slice(words.lastIndexOf(" ") + 1)}
+                      <ChevronDown className={`ml-0.5 inline size-3 align-[-2px] ${desc ? "" : "rotate-180"}`} strokeWidth={3} aria-hidden />
+                    </span>
+                  )}
+                </span>
+              </button>
             );
           })}
-          <span aria-hidden />
+          <span aria-hidden className={ring ? "sticky right-0 self-stretch" : ""} style={ring ? { background: ground } : undefined} />
         </div>
-      );
-    };
-    return (
-      <div ref={box} data-stat-table={chip.key} data-calm style={{ ["--pad" as string]: `${pad}px` }}>
-        <ChipRow chips={chips} value={chip.key} pad={pad} onPick={(k) => (setChipKey(k), setSort(null))} />
-        <div className={`mt-1.5 grid gap-2 ${hasWho ? "grid-cols-2" : "grid-cols-1"}`}>
-          {hasWho && <CalmButton which="who" words={whoWords} narrowed={whoNarrowed} open={calmPanel === "who"} label="Who's listed" onToggle={() => setCalmPanel(calmPanel === "who" ? null : "who")} />}
-          <CalmButton which="when" words={whenWords} narrowed={whenNarrowed} open={calmPanel === "when"} label="When" onToggle={() => setCalmPanel(calmPanel === "when" ? null : "when")} />
-        </div>
-        {calmPanel === "who" && (
-          <CalmPanel which="who">
-            {leaves && <CalmChoices label="Who" data="stat-who" value={whoId} options={(["in", "all"] as Who[]).map((w) => ({ id: w, label: w === "in" ? "Still in" : "Everyone" }))} onPick={setWho} />}
-            {calm.groups.length > 0 && <CalmChoices label={groupWord} data="stat-group" value={grp ?? "all"} options={[{ id: "all", label: "All" }, ...calm.groups.map((g) => ({ id: g.name, label: g.name }))]} onPick={(g) => setGrp(g === "all" ? null : g)} />}
-          </CalmPanel>
-        )}
-        {calmPanel === "when" && (
-          <CalmPanel which="when" className="px-3 pb-2 pt-0">
-            <SpanPanel span={[a, b]} seen={top} latest={tonightN ?? latest} turns={turns} pad={12} presets={presets} tonight={tonightN != null && calm.tonight ? { n: tonightN, at: calm.tonight.at } : null} onPick={(s) => setSpan(s[0] === 1 && s[1] === top ? null : s)} />
-          </CalmPanel>
-        )}
-        <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
-          <div role="row" className="grid min-h-[46px] w-max min-w-full items-end pb-1.5" style={{ gridTemplateColumns: grid }}>
-            <span role="columnheader" className="sticky left-0 z-[1] self-stretch pb-0.5 pt-5 text-[12.5px] text-muted-foreground" style={{ background: ground, paddingLeft: pad + 38 }}>
-              {word}
-            </span>
-            {cols2.map((c) => {
-              const on = c.id === col.id;
-              const words = fullWords(c.label, chip.label);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="columnheader"
-                  aria-sort={on ? (desc ? "descending" : "ascending") : "none"}
-                  aria-label={`${c.label}${on ? `, ${desc ? "most" : "fewest"} first: tap to flip` : ": tap to sort"}`}
-                  title={c.label}
-                  data-stat-col={c.id}
-                  data-stat-sorted={on ? c.id : undefined}
-                  onClick={() => sortBy(c)}
-                  className={`flex items-end justify-end self-stretch pl-1 pr-1.5 text-right text-[11.5px] font-semibold leading-[1.15] ${on ? "text-foreground" : "text-muted-foreground"}`}
-                >
-                  <span className="line-clamp-3 [overflow-wrap:anywhere]">
-                    {words}
-                    {on && <ChevronDown className={`ml-0.5 inline size-3 align-[-2px] ${desc ? "" : "rotate-180"}`} strokeWidth={3} aria-hidden />}
-                  </span>
-                </button>
-              );
-            })}
-            <span aria-hidden />
-          </div>
-          {ranked.map(calmRow)}
-          {rest.map(calmRow)}
-        </div>
-        {scrollsC && <p className="pt-2 text-[12.5px] text-muted-foreground">{cols2.length - fitC} more {cols2.length - fitC === 1 ? "column" : "columns"}: swipe the table</p>}
-        {!listed.length && <p className="py-4 text-[14px] text-muted-foreground">Nobody here.</p>}
+        {ranked.map(calmRow)}
+        {rest.map(calmRow)}
       </div>
-    );
-  }
-
-  return (
-    <div ref={box} data-stat-table={chip.key} style={{ ["--pad" as string]: `${pad}px` }}>
-      {/* What's counted. */}
-      <ChipRow chips={chips} value={chip.key} pad={pad} onPick={(k) => (setChipKey(k), setSort(null))} />
-      {/* Who's listed, and when. */}
-      <div className="mt-1 flex items-center justify-between gap-2">
-        <div role="radiogroup" aria-label="Who's listed" className={`inline-flex rounded-[6px] p-[3px] ${surface === "page" ? "bg-card" : "bg-background"}`}>
-          {who.map((o) => (
-            <button key={o.id} type="button" role="radio" aria-checked={whoId === o.id} data-stat-who={o.id} onClick={() => setWho(o.id)} className={`relative h-8 rounded-[4px] px-3 text-[15px] font-semibold after:absolute after:inset-x-0 after:-inset-y-[5px] ${whoId === o.id ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <span className={`inline-flex items-stretch rounded-[6px] ${sw.narrowed ? "bg-foreground" : "shadow-[inset_0_0_0_1px_var(--edge)]"}`} data-span={sw.narrowed ? "narrowed" : "season"}>
-          <button type="button" data-span-button aria-expanded={panel} aria-label={`Episodes counted: ${sw.label}`} onClick={() => setPanel((o) => !o)} className={`relative inline-flex h-[38px] items-center gap-1 whitespace-nowrap pl-3 text-[15px] font-bold tabular-nums after:absolute after:inset-x-0 after:-inset-y-[5px] ${sw.narrowed ? "pr-1.5 text-background" : "pr-2 text-foreground"}`}>
-            {sw.label}
-            <ChevronDown className={`size-[18px] transition-transform duration-200 ${panel ? "rotate-180" : ""}`} aria-hidden />
-          </button>
-          {sw.narrowed && (
-            <button type="button" data-span-reset aria-label="Back to the season so far" onClick={() => setSpan(null)} className="grid w-[38px] place-items-center border-l border-background/25 text-background">
-              <X className="size-4" strokeWidth={2.6} aria-hidden />
-            </button>
-          )}
-        </span>
-      </div>
-      {panel && <SpanPanel span={[a, b]} seen={seen} latest={latest} turns={turns} pad={pad} onPick={(s, keep) => (setSpan(s[0] === 1 && s[1] === seen ? null : s), setPanel(keep))} />}
-      <p data-stat-caption className="mt-2.5 truncate text-[13px] text-muted-foreground">
-        <b className="font-bold text-foreground">{col.short}</b>
-        {col.label.toLowerCase() !== col.short.toLowerCase() ? ` · ${col.label.charAt(0).toLowerCase()}${col.label.slice(1)}` : ""} · {desc ? "most" : "fewest"} first
-      </p>
-      <div role="table" aria-label={`${chip.label}, ${col.label}`} className="mt-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ marginLeft: -pad, marginRight: -pad }}>
-        <div role="row" className="grid min-h-[34px] w-max min-w-full items-center text-[10.5px] font-bold uppercase tracking-[0.03em] text-muted-foreground" style={{ gridTemplateColumns: cols }}>
-          <span role="columnheader" className="sticky left-0 z-[1] flex items-center gap-2 self-stretch pr-2" style={{ background: ground, paddingLeft: pad }}>
-            <span className="w-[18px] text-right">#</span>
-            <span>{word}</span>
-          </span>
-          <button type="button" role="columnheader" aria-sort={desc ? "descending" : "ascending"} aria-label={`${col.label}, ${desc ? "most" : "fewest"} first: tap to flip`} data-stat-sorted={col.id} onClick={() => setSort({ col: col.id, flip: !flip })} className="self-stretch py-1 pr-0.5 text-right uppercase leading-[1.15] text-foreground">
-            {col.short}
-            {desc ? <ArrowDown className="ml-px inline size-3 align-[-1px]" strokeWidth={2.6} aria-hidden /> : <ArrowUp className="ml-px inline size-3 align-[-1px]" strokeWidth={2.6} aria-hidden />}
-          </button>
-          {others.map((c) => (
-            <button key={c.id} type="button" role="columnheader" aria-sort="none" aria-label={`Sort by ${c.label}`} data-stat-col={c.id} onClick={() => setSort({ col: c.id, flip: false })} className={`self-stretch py-1 text-right uppercase leading-[1.15] ${scrolls ? "pr-4" : "pr-0.5"}`}>
-              {c.short}
-            </button>
-          ))}
-          <span role="columnheader" className="sticky right-0 self-stretch" style={{ background: ground }} />
-        </div>
-        {body}
-        {rest.map((x) => line(x, null))}
-      </div>
+      {scrollsC && <p className="pt-2 text-[12.5px] text-muted-foreground">{cols2.length - fitC} more {cols2.length - fitC === 1 ? "column" : "columns"}: swipe the table</p>}
       {!listed.length && <p className="py-4 text-[14px] text-muted-foreground">Nobody here{whoId === "free" ? " is on nobody's team" : ""}.</p>}
     </div>
+  );
+}
+
+/** One of the calm top's two buttons and what its panel holds. `bare`: the panel's own padding is the content's (a span's). */
+export interface CalmSide {
+  words: string;
+  narrowed: boolean;
+  label: string;
+  panel: ReactNode;
+  bare?: boolean;
+}
+
+/** The calm top's Who and When, in every stats table with filters (docs/PLAN-watch-along-split.md W3 and W7): two half-width buttons
+ *  saying what's on, Who on the left; one panel open at a time under them (a tap in it applies at once; the button folds it). A side
+ *  with nothing to choose has no button; a lone button keeps the left half. `ground`: the surface it sits on, for the panel's tone. */
+export function CalmTop({ who = null, when = null, ground = "card", className = "mt-1.5" }: { who?: CalmSide | null; when?: CalmSide | null; ground?: "page" | "card"; className?: string }) {
+  const [open, setOpen] = useState<"who" | "when" | null>(null);
+  const sides = ([["who", who], ["when", when]] as const).filter((x): x is ["who" | "when", CalmSide] => !!x[1]);
+  if (!sides.length) return null;
+  const shown = sides.find(([k]) => k === open)?.[1] ?? null;
+  return (
+    <>
+      <div className={`grid grid-cols-2 gap-2 ${className}`}>
+        {sides.map(([k, s]) => (
+          <CalmButton key={k} which={k} words={s.words} narrowed={s.narrowed} open={open === k} label={s.label} onToggle={() => setOpen(open === k ? null : k)} />
+        ))}
+      </div>
+      {shown && open && (
+        <CalmPanel which={open} ground={ground} className={shown.bare ? "px-3 pb-2 pt-0" : undefined}>
+          {shown.panel}
+        </CalmPanel>
+      )}
+    </>
   );
 }
 
@@ -537,9 +498,9 @@ export function CalmButton({ which, words, narrowed, open, label, onToggle }: { 
 }
 
 /** The small panel a calm button opens, under the two. */
-export function CalmPanel({ which, className = "grid gap-2.5 p-3", children }: { which: string; className?: string; children: ReactNode }) {
+export function CalmPanel({ which, className, ground = "card", children }: { which: string; className?: string; ground?: "page" | "card"; children: ReactNode }) {
   return (
-    <div data-calm-panel={which} className={`mt-2 rounded-[8px] bg-background/50 ${className}`}>
+    <div data-calm-panel={which} className={`mt-2 rounded-[8px] ${ground === "page" ? "bg-card" : "bg-background/50"} ${className ?? "grid gap-2.5 p-3"}`}>
       {children}
     </div>
   );

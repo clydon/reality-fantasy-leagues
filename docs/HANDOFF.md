@@ -292,7 +292,7 @@ one answer a vote, two at one vote, Nobody went home; story https://claude.ai/ar
 (covered until you say: Tap to reveal naming nothing, a tap naming the part with a Heads up, the hold, the chat held after it;
 story https://claude.ai/artifact/1MfAV6Dq4SzvrDDRuB59Vb); **W6 built** 2026-12-04 (marks for everyone behind, across couches: another
 couch's mark times research's result for you, "Marked at 31:05 by someone", the Heads up's usual time from every couch; no
-migration; story https://claude.ai/artifact/48j3dWc9ZRMgkpFi4ipbNs); W7 (the calm top and full-word columns everywhere else) next.
+migration; story https://claude.ai/artifact/48j3dWc9ZRMgkpFi4ipbNs); **W7 built** 2026-12-04 (the calm top, chips then Who · When, on every stats table with filters, shows and sports; a show's columns in full words everywhere, sports' abbreviations kept; clearer shorts and a check of every rulebook's column names; story https://claude.ai/artifact/UmDuTiMfTtWiMeW2be9DUC). The build is done: the merge is the main session's, with the user (never on a Wednesday); its leftovers are BACKLOG 355 to 363.
 
 0. **Picking by the numbers (merged: `player-stats` is master at 792320dd, live):** [PLAN-player-stats.md](PLAN-player-stats.md).
    Phases 1-3, Make a game's Your pick, the survival pool's plates and a question naming someone are built (its "Built so far";

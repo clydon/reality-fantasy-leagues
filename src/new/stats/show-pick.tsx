@@ -100,7 +100,7 @@ export function ShowPick({
       {view === "pick" ? (
         <>
           <p className="pb-1 pt-3 text-[13px] text-muted-foreground">
-            <b className="font-bold text-foreground">{lead.short}</b> · {sw.narrowed ? sw.label : `through Ep ${seen}`} · {lead.better === "lower" ? "fewest first" : "most first"}
+            <b className="font-bold text-foreground">{lead.label}</b> · {sw.narrowed ? sw.label : `through Ep ${seen}`} · {lead.better === "lower" ? "fewest first" : "most first"}
           </p>
           <div className="grid grid-cols-3 gap-2.5 pt-2" data-pick-plates>
             {tiles.map((c) => {
@@ -224,17 +224,19 @@ export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick
               <span>Each episode</span>
               <em className="text-[13px] font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
             </h3>
-            <div className="mt-3 grid grid-cols-5 gap-2">
+            {/* An episode a line, what they did in the rulebook's full words (docs/PLAN-watch-along-split.md W7: a show's words are
+                anything, so never its short names). */}
+            <ul className="mt-2" data-person-episodes>
               {eps.slice(-10).map((n) => {
-                const what = c.events.filter((e) => e[0] === n).map((e) => names[e[1]]?.short ?? e[1]);
+                const what = c.events.filter((e) => e[0] === n).map((e) => names[e[1]]?.label ?? e[1]);
                 return (
-                  <div key={n} className="flex min-h-[88px] flex-col gap-1 rounded-[6px] bg-secondary px-1.5 py-2">
-                    <small className="text-[11px] font-bold text-muted-foreground">EP {n}</small>
-                    <span className={`text-[11.5px] leading-[1.25] ${what.length ? "" : "text-muted-foreground"}`}>{what.length ? [...new Set(what)].join(", ") : "Nothing counted"}</span>
-                  </div>
+                  <li key={n} className="grid grid-cols-[44px_1fr] items-baseline gap-2 border-t border-border py-2 first:border-t-0">
+                    <small className="type-num text-[13px] text-muted-foreground">Ep {n}</small>
+                    <span className={`text-[14px] leading-snug ${what.length ? "" : "text-muted-foreground"}`}>{what.length ? [...new Set(what)].join(" · ") : "Nothing counted"}</span>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
           {row && (
             <section className="pt-6">

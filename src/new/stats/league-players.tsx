@@ -1,15 +1,16 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import type { TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { paths } from "../routes";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { PlayerSheet } from "./player-sheet";
-import { SpanButton, SpanFilling, SpanPanel } from "./span-range";
+import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
+import { CalmChoices, CalmTop } from "./stat-table";
 import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
 
 // The league's Players tab (docs/PLAN-player-stats.md Phase 3; the journey's path 9, Conor midweek: "Who are the best receivers this
@@ -30,7 +31,6 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);
-  const [spanOpen, setSpanOpen] = useState(false);
   const q = useLeaguePlayers(league, hide, held.known, span);
   const table = q.data ?? null;
   const router = useRouter();
@@ -96,38 +96,7 @@ export function LeaguePlayers({ league }: { league: string }) {
           </button>
         )}
       </label>
-      <div className="grid grid-cols-2 gap-2 pt-2">
-        <MenuButton
-          label="Team"
-          data="team-filter"
-          on={!!chosenTeam}
-          value={team ?? ""}
-          options={[{ id: "", label: "All teams" }, ...teams.map((t) => ({ id: t.id, label: t.name }))]}
-          onPick={(v) => setTeam(v || null)}
-          shown={
-            chosenTeam ? (
-              <>
-                <RowTag row={chosenTeam.row} sport />
-                <span className="truncate">{chosenTeam.name}</span>
-              </>
-            ) : (
-              "All teams"
-            )
-          }
-        />
-        {table.range && <SpanButton span={span} spans={table.spans ?? []} open={spanOpen} onToggle={() => setSpanOpen((o) => !o)} />}
-      </div>
-      {table.range && spanOpen && (
-        <SpanPanel
-          value={span}
-          spans={table.spans ?? []}
-          range={table.range}
-          onPick={(v) => {
-            setSpan(v);
-            setSort(null);
-          }}
-        />
-      )}
+      {/* The calm top (docs/PLAN-watch-along-split.md W7): the categories, then Team and When as two buttons, each opening its panel. */}
       <div className="pt-3">
         <TableChips
           chips={table.chips}
@@ -139,9 +108,47 @@ export function LeaguePlayers({ league }: { league: string }) {
           }}
         />
       </div>
-      <p className="flex items-baseline justify-end gap-2 pb-1.5 pt-3 text-[13px] text-muted-foreground" data-through>
-        {through}
-      </p>
+      <CalmTop
+        className="mt-2"
+        ground="page"
+        who={{
+          words: chosenTeam?.name ?? "All teams",
+          narrowed: !!chosenTeam,
+          label: "Team",
+          panel: (
+            <CalmChoices
+              label="Team"
+              data="team-filter"
+              value={team ?? "all"}
+              options={[{ id: "all", label: "All teams" }, ...teams.map((t) => ({ id: t.id, label: <TeamPill row={t.row} name={t.name} /> }))]}
+              onPick={(v) => setTeam(v === "all" ? null : v)}
+            />
+          ),
+        }}
+        when={
+          table.range
+            ? {
+                words: spanLabel(span, table.spans ?? []),
+                narrowed: !!span,
+                label: "Which games",
+                bare: true,
+                panel: (
+                  <SpanPanel
+                    bare
+                    value={span}
+                    spans={table.spans ?? []}
+                    range={table.range}
+                    onPick={(v) => {
+                      setSpan(v);
+                      setSort(null);
+                    }}
+                  />
+                ),
+              }
+            : null
+        }
+      />
+      <div className="pt-2" />
       <SpanFilling filling={table.filling} />
       {table.held && (
         <p data-held className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
@@ -167,29 +174,20 @@ export function LeaguePlayers({ league }: { league: string }) {
           setSheet(true);
         }}
       />
-      {table.source && <p className="pt-3 text-[12px] text-muted-foreground">Numbers from {table.source}</p>}
+      <p className="pt-3 text-[12.5px] text-muted-foreground" data-through>
+        {[through, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
+      </p>
       <PlayerSheet league={league} row={open} chip={chip} col={col} hide={hide} names={table.names ?? {}} open={sheet} onOpenChange={setSheet} />
     </div>
   );
 }
 
-/** A menu as a button (the search field's outline; on, the foreground's): the phone's own picker under it, so a long list (32 teams)
- *  is the system's wheel or sheet, never a scroll in a scroll. */
-function MenuButton({ label, data, on, value, options, onPick, shown }: { label: string; data: string; on: boolean; value: string; options: { id: string; label: string }[]; onPick: (v: string) => void; shown: ReactNode }) {
+/** A team in the Team panel: its tag on its colour and its name, so thirty teams read at a glance. */
+function TeamPill({ row, name }: { row: TableRow; name: string }) {
   return (
-    <label
-      {...{ [`data-${data}`]: value || "all" }}
-      className={`relative flex h-11 min-w-0 items-center gap-2 rounded-[6px] px-3 text-[14.5px] font-semibold focus-within:outline-2 focus-within:outline-chyron-line ${on ? "outline-2 -outline-offset-2 outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
-    >
-      <span className={`flex min-w-0 flex-1 items-center gap-2 ${on ? "text-foreground" : ""}`}>{shown}</span>
-      <ChevronDown className="size-4 flex-none" aria-hidden />
-      <select aria-label={label} value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0">
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <RowTag row={row} sport />
+      <span className="sr-only">{name}</span>
+    </>
   );
 }

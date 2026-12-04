@@ -461,11 +461,10 @@ function barsAside(through: number, any: boolean): string {
 }
 
 /** A person on the page: their face and name open their sheet; their line; their weeks; one action at the right. */
-/** A stat as the stats table names it, with the part of the show it's under ("Won · Immunity challenge"); its full name else. */
+/** A stat in the rulebook's full words ("Won the Immunity challenge"; docs/PLAN-watch-along-split.md W7: a show's columns are never
+ *  its short names), else its own name. */
 function statName(d: SeasonStats | undefined, key: string, name: string): string {
-  const short = d?.table.names?.[key]?.short;
-  const chip = d?.table.chips.find((c) => c.cols.some((x) => x.id === key))?.label;
-  return short && chip ? `${short} · ${chip}` : name;
+  return d?.table.names?.[key]?.label ?? name;
 }
 
 function PersonRow({ f, line, bars, action, onOpen }: { f: WaiverFace; line: ReactNode; bars: ReactNode; action?: ReactNode; onOpen: () => void }) {

@@ -316,6 +316,40 @@ every scenario). Round 2 (2026-11-29, branch sports-polish) fixed or closed ever
 
 Grouped so each group is about one session. Take them in any order.
 
+### The watch along split's leftovers (2026-12-04, W1 to W7; one session after the merge)
+
+What the build ([PLAN-watch-along-split.md](PLAN-watch-along-split.md), "Built so far") left, each small. 355 and 356 (W6's) are
+under Small engine and server fixes; 353 and 354 under Docs and tooling.
+
+**357. A show's stat column appears only once someone has a count this season** (W3). `showChips` filters on `has`, so a moment's
+first-ever count tonight (the watch along's Tonight) gets no column until research lands. Offer the column when tonight's seen
+results have it. [S · UI]
+
+**358. Sports: a stretch of weeks doesn't add this game to your moment** (W3's sports half). The mock's "Week 13 is this game":
+a range ending this week should count the live game to your moment, as This game does. And ESPN's in-game status wording
+(questionable, doubtful, ruled out, returned) is matched loosely: look on a live Sunday. [S · sports]
+
+**359. The stage read takes no together session** (W4). A together tap reaches it 30 s late (scoring the same thing still agrees).
+Research's untimed result is offered at any moment you open its stage, so a second vote-out research knows shows as a cover after
+the first: the design's accepted cost; revisit if it reads wrong in use. [S · server]
+
+**360. Research's column names: 66 of 251 flagged** (W7's check, `node scripts/dev-test/check-moment-shorts.js --out=<dir>`). Nearly
+all are the library rulebooks' "Any time" moments: long labels (a head past three lines: the sorted column shows whole, the rest end
+in "…") and shorts cut from them ("Team Makes", "Host breaks"). The research prompt now asks for shorts that read alone; a desk pass
+(or a re-research of the seven library rulebooks) writes them, and labels of five words or so read best as heads. The built-in
+Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. [S · research]
+
+**361. story-live-view.js --cast: "no lift"** (seen running W7's checks; W7 doesn't touch the card). After W5 made a reveal a tap and
+a hold, the frame taken for the lift shows the top still on Tonight: the wait for `[data-cast-going="lift"]` starts after it has
+passed, or the card opens later now. The steps after it pass (the scroll to the group and Out, the leaver heading Out). [S · checks]
+
+**362. check-player-stats.js: "held: no numbers newer than the hidden game" fails** on the real NFL's numbers (seen 2026-12-04 in
+W7's run; W7 doesn't touch the held read). Check whether the real season's dates moved past the check's assumption. [S · checks]
+
+**363. Two older checks the build left as they were.** check-new-watch-along.js stops at the End panel (it expects "Reveal your
+scores first"; the panel says "Your night"): the check or the panel, for whoever owns the End panel (W2). walkthrough.js round 18's
+look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as written: they walk paths the build replaced (W5). [S · checks]
+
 ### Fix the stale and flaky checks
 
 **297. Stale since the sports-polish rounds (noticed 2026-11-29, the league page redo).** check-sports-couch.js: "Settings: Sports

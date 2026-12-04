@@ -5,7 +5,8 @@ import { useSeasonStats } from "../data";
 import { PersonSheet } from "./show-pick";
 import type { CastFace, GameView } from "@/lib/game/game-view";
 import type { StatsTable, TableChip, TableCol, TableRow } from "@/lib/stats/table";
-import { ScopeSwitch, StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
+import { StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
+import { CalmChoices, CalmTop } from "./stat-table";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "./sport-pick";
 
 // A lineup's Stats side (docs/PLAN-player-stats.md Phase 4; the mock's t-lineup): everyone this game counts, by this game's own
@@ -59,20 +60,9 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
   const s = sort && active.cols.some((c) => c.id === sort.col) ? sort : firstSort(onGame ? lead : active.cols[0], false);
   return (
     <div data-lineup-stats className="mt-3">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <ScopeSwitch
-          value={scope}
-          onPick={setScope}
-          label="Whose"
-          options={[
-            { id: "team", label: "Your team" },
-            { id: "all", label: "Everyone" },
-          ]}
-        />
-        <span className="text-right text-[13px] text-muted-foreground">{table.through}</span>
-      </div>
+      {/* The calm top (docs/PLAN-watch-along-split.md W7): this game's points and the sport's chips, then Who. */}
       {sportChips.length > 0 && (
-        <div className="pb-1.5 pt-1" data-lineup-chips>
+        <div className="pb-0.5" data-lineup-chips>
           <TableChips
             chips={[chip, ...sportChips]}
             value={active.key}
@@ -84,6 +74,15 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
           />
         </div>
       )}
+      <CalmTop
+        className="mb-2 mt-1.5"
+        who={{
+          words: scope === "team" ? "Your team" : "Everyone",
+          narrowed: scope !== "team",
+          label: "Who's listed",
+          panel: <CalmChoices label="Who" data="lineup-scope" value={scope} options={[{ id: "team", label: "Your team" }, { id: "all", label: "Everyone" }]} onPick={setScope} />,
+        }}
+      />
       <StatsTableView
         table={table}
         chip={active}
@@ -96,6 +95,9 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
         restLabel={(n) => `Nothing counted yet · ${n}`}
         pick={{ why: (r) => (mine.has(r.id) ? why(r.id) : "Not on your team"), picked: (r) => starters.includes(r.id), onToggle: (r) => onToggle(r.id) }}
       />
+      <p className="pt-2.5 text-[12.5px] text-muted-foreground" data-through>
+        {[table.through, active.qualify?.words, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
+      </p>
       {show && (
         <PersonSheet
           d={show}
