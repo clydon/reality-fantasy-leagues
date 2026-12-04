@@ -26,19 +26,20 @@ export function GameArt({ icon, colors = [], size = 52, soon }: { icon: string; 
 }
 
 /** A game to start in the Games tab's grid: its picture, its name, what you do, how long it runs. `soon`: shown, dashed, not yet. */
-export function GameTile(p: { data: string; icon: string; colors?: (string | null | undefined)[]; name: string; line: string; length: string; soon?: boolean; onClick: () => void }) {
+export function GameTile(p: { data: string; icon: string; colors?: (string | null | undefined)[]; name: string; line: string; length: string; soon?: boolean; busy?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
       data-game-tile={p.data}
-      aria-disabled={p.soon || undefined}
-      onClick={p.onClick}
+      aria-disabled={p.soon || p.busy || undefined}
+      aria-busy={p.busy || undefined}
+      onClick={p.busy ? undefined : p.onClick}
       className={`nd-press flex min-h-[132px] min-w-0 flex-col gap-0.5 rounded-[8px] p-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground ${p.soon ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge" : "bg-card"}`}
     >
       <GameArt icon={p.icon} colors={p.colors} soon={p.soon} />
       <b className={`mt-1.5 text-[14px] leading-tight ${p.soon ? "text-muted-foreground" : ""}`}>{p.name}</b>
       <small className="text-[11.5px] leading-snug text-muted-foreground">{p.line}</small>
-      <em className="mt-auto pt-1.5 text-[11px] font-bold not-italic tracking-[.02em] text-muted-foreground">{p.length}</em>
+      <em className={`mt-auto pt-1.5 text-[11px] font-bold not-italic tracking-[.02em] ${p.busy ? "animate-pulse text-foreground" : "text-muted-foreground"}`}>{p.busy ? "Starting…" : p.length}</em>
     </button>
   );
 }

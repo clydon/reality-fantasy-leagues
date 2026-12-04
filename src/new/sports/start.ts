@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { sportsApi, useAfterReveal, useHome, useCurrentCouch, wizardApi } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -18,12 +18,19 @@ export function useStartSport() {
   const refresh = useAfterReveal();
   const nav = useNav();
   const [busy, setBusy] = useState(false);
+  // One start at a time: a second tap while one is on its way would start a second game (the user, 2026-12-03: five Pick'ems from
+  // five taps on a tile that showed nothing while it started).
+  const going = useRef(false);
   const start = async (ask: SportStartAsk, after?: () => void) => {
     if (!couch) return toast.quiet("Start or join a couch first: a game is played on one");
+    if (going.current) return;
+    going.current = true;
     setBusy(true);
     try {
       const r = await sportsApi.start(couch.id, { tell: true, ...ask });
-      await refresh();
+      // To the game at once; everything else reads again behind it (home alone took 6 to 9 seconds on production, 2026-12-03, and
+      // the page waited for it before moving).
+      void refresh();
       after?.();
       toast(`${r.name} on ${r.game ?? r.season} started${r.told ? " · the couch hears in 10 seconds" : ""}`, {
         ms: r.holdMs,
@@ -41,6 +48,7 @@ export function useStartSport() {
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
+      going.current = false;
       setBusy(false);
     }
   };

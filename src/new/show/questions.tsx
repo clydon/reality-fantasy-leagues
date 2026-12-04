@@ -75,6 +75,19 @@ const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 const epOf = (d: Pick<GameQuestions, "names">, n: number) => d.names?.[n]?.long ?? `Episode ${n}`;
 const isIn = (v: unknown) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** A stake in an answer ({ answer, stake } or a ticket's { legs, stake }), 0 for none. */
+const stakeIn = (v: unknown) => {
+  const n = v && typeof v === "object" ? (v as { stake?: unknown }).stake : 0;
+  return typeof n === "number" && n > 0 ? n : 0;
+};
+/** The question with its stake's most for what's in the sheet now (the user, 2026-12-03: a slider never goes past your balance):
+ *  the server's room (what's left of the bank, its other saved stakes off) less what the sheet's other questions stake beyond what
+ *  they'd saved, then the wager's own cap. */
+function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, unknown>): QuestionView {
+  if (q.stakeRoom == null) return q;
+  const more = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open").reduce((n, o) => n + stakeIn(picked[o.id]) - stakeIn(o.mine), 0);
+  return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, typeof q.wager === "number" ? q.wager : Infinity)) };
+}
 const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === "string" && v ? [v] : []);
 
 
@@ -284,7 +297,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
               <LockLine at={lock} closed={!gOpen.length} />
             </div>
             {g.list.map((q) => (
-              <Question key={q.id} q={q} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} titled={titled} />
+              <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} titled={titled} />
             ))}
           </section>
         );

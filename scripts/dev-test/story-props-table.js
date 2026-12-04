@@ -136,6 +136,10 @@ async function frame(page, id) {
           const stake = q.locator("[data-answer-stake]").first();
           if (await stake.count()) {
             await tap(stake.locator("[data-stake-preset]").nth(2));
+            // Every other stake's slider tops out at what's left of the bank (the user, 2026-12-03: never past your balance).
+            const tops = await p.locator("[data-stake-slider]").evaluateAll((els) => els.map((e) => e.max));
+            const staked = await stake.locator("[data-stake-shown]").textContent();
+            console.log(`staked ${staked} here; each stake's top: ${tops.join(", ")}`);
             await toView(stake, "center");
             await frame(p, "stake");
           }

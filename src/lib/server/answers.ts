@@ -126,6 +126,9 @@ export interface QuestionView {
   shrink: { points: number; per: "episode" | "change" } | null;
   worth: number | null;
   stakeMost: number | null;
+  /** Beside a bank (or a wager of any of your points), what's left of it for this stake before any wager's own cap: the sheet takes
+   *  off the stakes typed into its other questions, not saved yet, so a slider never goes past what you have (the user, 2026-12-03). */
+  stakeRoom?: number | null;
   /** "person": asked about each person still in (A6), answered { castawayId: answer } for any of `faces`. L3 part 2f part 2:
    *  "game", asked of each game of the episode, answered { eventId: answer } for any of `games` (ranked by confidence: each
    *  { answer, confidence }), each pick locking as its own game starts. */
@@ -667,6 +670,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       worth: q.shrink ? Spec.shrunk(q, q.points, mineRow && "late" in mineRow ? mineRow : { late: lateNow, changes: lateNow > 0 ? 1 : 0 }) : null,
       // Step C6: beside a bank, a stake of up to the wager is held to what's left of it too.
       stakeMost: Spec.drawsOnBank(q, bank) ? Math.min(stakeMost(points, held, `${q.id}|${ep}`), typeof q.wager === "number" ? q.wager : Infinity) : null,
+      stakeRoom: Spec.drawsOnBank(q, bank) ? stakeMost(points, held, `${q.id}|${ep}`) : null,
       pairs: q.answer === "pairs" && !behind ? pairsOf(h.state, q).map((p) => ({ key: p.key, faces: [castFace(view, p.ids[0]), castFace(view, p.ids[1])] })) : null,
       each: q.each ?? null,
       confidence: q.confidence === true,

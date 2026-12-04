@@ -38,7 +38,7 @@ const JOIN_SHOWN = 4;
 export function LeagueGames({ league, name, lnow }: { league: string; name: string; lnow: LeagueNow | null }) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
-  const { yours, moveOf } = useLeagueGames(league);
+  const { yours, moveOf, ready } = useLeagueGames(league);
   const { teams, meId } = useTableTeams(league);
   const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games;
   const [joining, setJoining] = useState<JoinGame | null>(null);
@@ -51,6 +51,20 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
   const toJoin = (couchGames ?? []).filter((g) => g.seasonId && (mySeasons.has(g.seasonId) || seasons.has(g.seasonId)) && joinable(g) && !g.you?.playing);
   // Due first, as the show's launcher orders them.
   const rows = [...yours].sort((a, b) => +!!moveOf(b.g.leagueId) - +!!moveOf(a.g.leagueId));
+
+  // Until your couches and games are read, nothing is said about them: the no-couch view ("You don't play a game in NFL yet") showed
+  // for the 6 to 9 seconds home took on production (the user, 2026-12-03, after a reload: "I got this error").
+  if (!ready)
+    return (
+      <div data-league-games-tab data-loading aria-busy className="pb-2">
+        <div className="mb-3 mt-5 h-3.5 w-24 animate-pulse rounded-[3px] bg-secondary" />
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="min-h-[132px] animate-pulse rounded-[8px] bg-card" />
+          ))}
+        </div>
+      </div>
+    );
 
   return (
     <div data-league-games-tab className="pb-2">
@@ -175,7 +189,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   const yourNext = !!mineNext && theGame?.id === mineNext.g.id;
   const next = theGame ? { g: theGame, mine: yourNext ? mineNext!.mine : (theGame.sides.find((x) => teams.some((t) => t.id === x.id && t.followers.some((f) => f.id === meId))) ?? theGame.sides[1]) } : null;
   const { games } = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
-  const { start } = useStartSport();
+  const { start, busy } = useStartSport();
   const sport = league.split("/")[0];
   const left = games.filter((g) => !begun(g, now)).length;
   const team = teams.find((t) => t.followers.some((f) => f.id === meId && f.myTeam)) ?? teams.find((t) => t.followers.some((f) => f.id === meId)) ?? null;
@@ -200,7 +214,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   const weekTiles =
     left > 0
       ? [
-          <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line="Every game this week" length={`${left} ${left === 1 ? "game" : "games"}`} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
+          <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line="Every game this week" length={`${left} ${left === 1 ? "game" : "games"}`} busy={busy} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
           ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence")} />] : []),
           <GameTile key="draft" data="week-draft" icon="fantasy" name="One-week draft" line="3 players for the week" length="This week" onClick={() => slate("sp-week-draft")} />,
         ]
