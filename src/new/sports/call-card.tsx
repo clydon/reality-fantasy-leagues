@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, ChevronUp, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
+import { Check, ChevronRight, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
 import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
+import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
@@ -175,7 +176,7 @@ export function CallCard(p: {
   // The chat's line: who made it and the question, and on the right what's yours to do or how it went.
   if (p.line && !expanded) {
     // What happened first, then how you did ("Field goal · you missed": a cross beside the result read as "not a field goal").
-    const status = right
+    const status: CallLineStatus = right
       ? right.length
         ? { text: mine ? (right.includes(mine) ? labelOf(right[0]) : `${labelOf(right[0])} · you missed`) : labelOf(right[0]), mark: mine && right.includes(mine) ? "won" : null }
         : { text: "No result", mark: null }
@@ -187,28 +188,15 @@ export function CallCard(p: {
             ? { text: "Answer", mark: "ask" }
             : { text: "See it", mark: null };
     return (
-      <button
-        type="button"
-        data-call-chat-line={p.leagueId}
-        data-call-state={state}
+      <ChatCallLine
+        by={{ userId: p.by.userId, name: p.by.name, mine: p.by.mine }}
+        ask={view?.ask ?? p.text}
+        status={status}
+        attrs={{ "data-call-chat-line": p.leagueId, "data-call-state": state }}
         onClick={() => {
           if (!p.line!.onShow(p.leagueId)) setExpanded(true);
         }}
-        className="nd-press flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-secondary/60 px-2.5 py-2 text-left"
-      >
-        <Avatar id={p.by.userId ?? p.by.name} name={p.by.name} size={20} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-semibold text-muted-foreground">{p.by.mine ? "Your call" : `${p.by.name}'s call`}</span>
-          <b className="line-clamp-2 block text-[14.5px] font-semibold leading-snug">{view?.ask ?? p.text}</b>
-        </span>
-        <span
-          className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "text-chyron-line" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
-        >
-          {status.mark === "won" && <Check className="size-3.5 stroke-[3]" aria-label="You called it" />}
-          {status.text}
-          {status.mark === "ask" && <ChevronUp className="size-3.5" aria-hidden />}
-        </span>
-      </button>
+      />
     );
   }
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, ChevronUp, Crown, ExternalLink, Eye, Flame, Grid3x3, Laugh, Lock, Pause, Play, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronRight, Lock, Pause, Play, Send, SlidersHorizontal, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   BEAT_MS,
@@ -19,11 +19,9 @@ import {
   offsetText,
   parseRuntime,
   PAUSED_BEAT_FOR_MS,
-  REACT_KINDS,
   runClock,
   runtimeText,
   START_EARLY_MS,
-  STREAM_BACK_MS,
   stopClock,
   TEXT_MAX,
   TOGETHER_POLL_MS,
@@ -32,7 +30,6 @@ import {
   TOGETHER_STOP_AFTER_MS,
   watcherAt,
   type Clock,
-  type ReactKind,
   type TogetherChange,
   type Watcher,
 } from "@/lib/game/watch-along";
@@ -54,6 +51,10 @@ import {
   scoreApi,
   showCallsApi,
   type CallsRead,
+  type CallView,
+  profileApi,
+  useAfterProfile,
+  useProfile,
   type LiveGames,
   type LiveLock,
   type LiveSeen,
@@ -66,20 +67,20 @@ import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
-import { RedditLine, SportLiveForEpisode, SwearSwitch, useRedditText } from "../sports/live-view";
+import { SportLiveForEpisode, useRedditPacer, useRedditText } from "../sports/live-view";
+import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { openBingo } from "./bingo";
 import { GameCards } from "./live-cards";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
-import { ResultFeed, ScoreItSheet, Thumb, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
+import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -89,10 +90,10 @@ import { buzz } from "./buzz";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
 // for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too): start it when
-// your episode starts (Streaming, or Live on TV with Ad break) and its clock follows the episode; what the couch said there, comments,
-// quick reactions and GIFs, arrives 30 s after its moment as you reach it, never before (the server sends nothing nearer, and
+// your episode starts (Streaming, or Live on TV with Ad break) and its clock follows the episode; what the couch said there, comments
+// and GIFs, arrives 30 s after its moment as you reach it, never before (the server sends nothing nearer, and
 // nothing about an episode past your next one: watch-along.ts). Say something and it's pinned to where your clock is, for whoever
-// watches next. The screen stays on (wake lock). Your bingo card comes with you. At the end, How was Episode N?: React with a GIF (marking
+// watches next. The screen stays on (wake lock). At the end, How was Episode N?: React with a GIF (marking
 // a show you only watch seen), or Reveal your scores first on one you play (the reveal asks for your GIF). Polls only while its clock runs (docs/HOSTING.md).
 // Who's on now (part 2): its clock is kept on the server for the couch (written when it starts, pauses, moves or closes; the running
 // poll is its heartbeat, a paused one beats every 20 s for ten minutes), so who else on the couch is watching this episode along shows
@@ -103,6 +104,9 @@ import { buzz } from "./buzz";
 // their bingo ticks come to your card, and late arrivals join where it is or watch along from the start on their own. It asks
 // whether the session moved every few seconds while it's open (with the reactions while it runs), slower once it's sat still a
 // while (docs/HOSTING.md).
+// The split (docs/PLAN-watch-along-split.md W1, the sports live view's layout): the night on top (calls, your games, Tonight's
+// results), the couch and Reddit's episode thread in one chat under the seam, held to your moment, and the chat bar at the bottom
+// with Score it at the thumb. The quick reactions and the room sheet went with it (text and GIFs carry the chat), and Bingo's door.
 
 /** Opening the watch along from inside the show space: your next episode, or `ep`; `make`, with Make a game open once you're
  *  watching (show calls: Tonight's and the Games tab's door; a call needs your point in the episode, which only the live view has). */
@@ -124,15 +128,9 @@ export function useOpenTogether() {
 
 // From anywhere else (the hub): paths.watch, the show's Tonight with its watch along open.
 
-const KIND: Record<ReactKind, { icon: LucideIcon; colour: string; label: string }> = {
-  fire: { icon: Flame, colour: "#f2804b", label: "Fire" },
-  laugh: { icon: Laugh, colour: "#ffc531", label: "Laughing" },
-  eye: { icon: Eye, colour: "#a76bb0", label: "Side-eye" },
-  crown: { icon: Crown, colour: "#35b5a5", label: "Iconic" },
-};
-
 const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif";
-const STREAM_SHOWN = 6;
+/** A line of the chat as it's kept here: `fresh` once it arrived after the chat opened (it rises in). */
+type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
@@ -313,8 +311,6 @@ function useWakeLock(on: boolean): boolean {
   return held;
 }
 
-type Float = { key: string; kind: ReactKind; userId: string; name: string; me: boolean; left: number; sway: number };
-
 /** A planned night is due: the live airing has started, or a shared start is 15 minutes off (or past). */
 const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
 
@@ -337,13 +333,17 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
   const [ad, setAd] = useState(back?.ad ?? false);
   const [info, setInfo] = useState<WatchRead | null>(null);
-  const [lines, setLines] = useState<Reaction[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
   const [, setPins] = useState<number[]>([]);
-  const [floats, setFloats] = useState<Float[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
-  const [sheet, setSheet] = useState<"gif" | "time" | "room" | null>(null);
+  const [sheet, setSheet] = useState<"gif" | "time" | null>(null);
+  // The split and the chat (W1): the top's share, the chat held at its newest, the filter's panel, Reddit shown or not.
+  const sp = useSplit();
+  const topRef = useRef<HTMLDivElement>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [redditOff, toggleRedditOff] = useRedditOff(`${seasonId}:${n}`);
   // Community scoring (docs/PLAN-community-scoring.md slice 3): the season's Score it, the couch's results as they reach you (the
   // poll's `rv` keeps them: nothing new while their version holds), where Score it is open, and the reactions you haven't seen.
   const [sc, setSc] = useState<ScoreIt | null>(null);
@@ -364,11 +364,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const makeDone = useRef(false);
   // A result scored from a call (its shortcut, its card): its landed plate says the call's decided, not Score it's draft.
   const [fromCall, setFromCall] = useState<string | null>(null);
-  const [readLines, setReadLines] = useState(0);
   // The one you just scored (Round 2g: the line lit, the toast at the thumb with Undo), for a few seconds.
   const [landed, setLanded] = useState<string | null>(null);
-  // Round 2n: after your result lands, the line above the thumb is one-tap reactions to it for a few seconds.
-  const [quick, setQuick] = useState<string | null>(null);
   const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
   const [watchers, setWatchers] = useState<{ list: Watcher[]; at: number }>({ list: [], at: 0 });
@@ -383,7 +380,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const redditWin = redditAir != null && mode !== "live" ? redditWindow(redditAir + pos) : null;
   const reddit = useRedditEpisode(seasonId, n, phase === "on", redditWin).data;
   if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
-  const [redditSaid, setRedditSaid] = useState<RedditComment[]>([]);
+  // Each with the episode's time it's stamped at: live, your clock when it reached you (a comment's own time is the airing's, ads
+  // and all, so it would read ahead of you); watched later, its place in the episode.
+  const [redditSaid, setRedditSaid] = useState<(RedditComment & { stamp: number })[]>([]);
   const held = useWakeLock(phase !== "start");
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -470,17 +469,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     [me, refreshBingo, seasonId, couchId, n]
   );
 
-  const float = useCallback((r: { kind: ReactKind; userId: string; name: string; me: boolean }) => {
-    const f: Float = { ...r, key: `${Date.now()}-${Math.random()}`, left: 55 + Math.random() * 35, sway: Math.random() * 40 - 20 };
-    setFloats((x) => [...x.slice(-12), f]);
-    setTimeout(() => setFloats((x) => x.filter((y) => y.key !== f.key)), 2600);
-  }, []);
-
-  /** Read what's been said up to the clock: from just before it on a jump (`open`), else what's new since the last read. */
+  /** Read what's been said up to the clock: from the start on a jump (`open`: the chat holds the episode so far), else what's new
+   *  since the last read. */
   const load = useCallback(
     async (at: number, open: boolean) => {
       const id = ++loads.current;
-      const from = open ? Math.max(-1, at - STREAM_BACK_MS) : since.current;
+      const from = open ? -1 : since.current;
       try {
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
@@ -498,19 +492,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         setInfo((was) => (open || !was ? r : { ...was, through: r.through, at: r.at }));
         if (open) {
           seen.current = new Set(r.reactions.map((x) => x.id));
-          setLines(r.reactions.filter(isLine).slice(-STREAM_SHOWN));
+          setLines(r.reactions.filter(isLine));
           setPins(r.pins ?? []);
         } else {
-          const fresh = r.reactions.filter((x) => !seen.current.has(x.id));
-          for (const x of fresh) {
-            seen.current.add(x.id);
-            if (isLine(x)) continue;
-            float({ kind: x.kind as ReactKind, userId: x.userId, name: x.name, me: x.mine });
-          }
-          const added = fresh.filter(isLine);
+          // Text and GIFs only: a quick reaction from before they went (W1) stays in its row, unshown.
+          const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
+          for (const x of r.reactions) seen.current.add(x.id);
           if (added.some((x) => !x.mine) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
-            setLines((l) => [...l, ...added].slice(-STREAM_SHOWN));
+            setLines((l) => [...l, ...added.map((x) => ({ ...x, fresh: true }))]);
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
           }
         }
@@ -519,7 +509,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (id === loads.current && open) toast.quiet((e as Error).message);
       }
     },
-    [seasonId, couchId, n, float, seeWatchers, adopt]
+    [seasonId, couchId, n, seeWatchers, adopt]
   );
   useEffect(() => {
     loadRef.current = load;
@@ -888,15 +878,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
 
   const close = () => onClose();
 
-  const say = async (kind: string, extra: { text?: string; gif?: GifHit } = {}) => {
+  const say = async (kind: "text" | "gif", extra: { text?: string; gif?: GifHit } = {}) => {
     const at = clockAt(clock, wallClock());
-    if (kind !== "text" && kind !== "gif") float({ kind: kind as ReactKind, userId: "me", name: "you", me: true });
     try {
       const gif = extra.gif ? { id: extra.gif.id, url: extra.gif.url, w: extra.gif.w, h: extra.gif.h, title: extra.gif.title } : undefined;
       const { reaction } = await watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif });
       seen.current.add(reaction.id);
+      chat.toBottom();
       if (isLine(reaction)) {
-        setLines((l) => [...l, reaction].slice(-STREAM_SHOWN));
+        setLines((l) => [...l, { ...reaction, fresh: true }]);
         setPins((p) => [...p, reaction.runtimeMs]);
       }
       return true;
@@ -922,7 +912,19 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         const i = p.indexOf(r.runtimeMs);
         return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
       });
-      toast("Taken back");
+      // A mis-tap on the X is undone: it goes back at its own moment (human guards).
+      toast("Taken back", {
+        undo: async () => {
+          try {
+            const { reaction } = await watchApi.say(seasonId, couchId, n, { at: r.runtimeMs, kind: r.kind, text: r.text ?? undefined, gif: r.gif ?? undefined });
+            seen.current.add(reaction.id);
+            setLines((l) => [...l, reaction].sort((a, b) => a.runtimeMs - b.runtimeMs));
+            setPins((p) => [...p, reaction.runtimeMs]);
+          } catch (e) {
+            toast.quiet((e as Error).message);
+          }
+        },
+      });
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -1052,12 +1054,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (body.votes != null) return r.id;
         if (landedTimer.current) clearTimeout(landedTimer.current);
         setLanded(r.id);
-        setQuick(null);
-        landedTimer.current = setTimeout(() => {
-          setLanded(null);
-          setQuick(r.id);
-          landedTimer.current = setTimeout(() => setQuick(null), 10_000);
-        }, 3500);
+        landedTimer.current = setTimeout(() => setLanded(null), 3500);
         return r.id;
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1132,17 +1129,83 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const hold = tg?.change && (paused || ad) && (tg.change.what === "pause" || tg.change.what === "ad") ? tg.change : null;
   const holdLine = hold ? changeLine({ what: hold.what, by: hold.by, mine: hold.userId === me, at: pos }) : null;
 
-  const unread = Math.max(0, lines.length - readLines);
-  // The couch's latest at its moment, for the line above the thumb (Round 2n).
-  const lastSaid = [...lines].reverse().find((r) => !r.mine) ?? null;
   // Before it airs (Round 2k): the clock waits for airtime, not a together "3, 2, 1".
   const preAir = counting && !together && clock.since! - now > COUNTDOWN_MS;
   const stateWord = preAir ? "Starts soon" : counting ? "Starting" : ad ? "Ad break" : paused ? "Paused" : together ? "Together" : mode === "live" ? "Live" : "Your clock";
   const shown = results.filter((r) => r.at <= pos);
-  const openRoom = () => {
-    setReadLines(lines.length);
-    setSheet("room");
+
+  // ---- the chat (W1) ----
+  // One timeline in the episode's time, oldest first, newest by the bar, nothing past your moment: what the couch said (yours on
+  // the right), Reddit's episode thread as it's paced in, tonight's results as dividers, and each call where it was made.
+  const redditLive = mode === "live" && !together;
+  const upTo = pos + 1000;
+  type Talk = { at: number; line: Line } | { at: number; reddit: RedditComment } | { at: number; result: LiveSeen } | { at: number; call: CallView };
+  const talk: Talk[] = [
+    ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
+    ...(redditOff ? [] : redditSaid.filter((c) => c.stamp <= upTo).map((c) => ({ at: c.stamp, reddit: c }))),
+    ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
+    ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
+  ].sort((a, b) => a.at - b.at);
+  const chat = useChatScroll(talk.length);
+  const redditText = useRedditText();
+  const subs = [...new Set((reddit?.threads ?? []).map((t) => t.sub))];
+  // Reddit's episode thread a comment at a time, never past your moment (the sports view's pacer).
+  useRedditPacer({
+    pool: !reddit || reddit.airAt == null || redditOff || phase !== "on" ? [] : reddit.comments,
+    live: redditLive,
+    // Live, a comment's time is the airing's (ads and all), so your moment is now (never past the newest read); on your own clock,
+    // the airtime plus where you are in the episode.
+    moment: (pool, wall) => (redditLive ? Math.min(wall, Math.max(...pool.map((x) => x.at), reddit?.airAt ?? 0)) : (reddit?.airAt ?? 0) + clockAt(clockRef.current, wall)),
+    scored: shown.length,
+    said: redditSaid,
+    onSay: (c) => {
+      const stamp = redditLive ? clockAt(clockRef.current, wallClock()) : Math.max(0, c.at - (reddit?.airAt ?? c.at));
+      setRedditSaid((x) => [...x, { ...c, stamp }].slice(-200));
+    },
+  });
+  // The couch's lines still past your clock (they come as you reach them).
+  const waitingPast = couchId ? Math.max(0, (info?.count ?? 0) - lines.filter((r) => !r.mine).length) : 0;
+  const chipWords = [couchId ? "Couch" : "You", ...(redditOff ? [] : subs.map((x) => `r/${x}`))].join(" · ");
+  const callStatus = (v: CallView): CallLineStatus => {
+    const d = v.decision;
+    if (d?.answer && !d.covered) return v.yours === d.answer ? { text: d.answer, mark: "won" } : { text: v.yours ? `${d.answer} · you missed` : d.answer, mark: null };
+    if (d?.covered) return { text: "Decided", mark: null };
+    if (v.yours) return { text: v.yours, mark: "mine" };
+    return v.openness === "open" ? { text: "Answer", mark: "ask" } : { text: "See it", mark: null };
   };
+  // A call's line brings its card into view in the top, opened to at least half if the chat had been dragged up over it.
+  const showCallCard = (id: string) => {
+    sp.widen(0.5);
+    requestAnimationFrame(() =>
+      topRef.current?.querySelector(`[data-show-call="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
+    );
+  };
+  const filterButton = (place: "seam" | "bar") =>
+    place === "seam" ? (
+      <button
+        type="button"
+        data-chat-filter
+        aria-label={`What shows in the chat: ${chipWords}`}
+        aria-expanded={filterOpen}
+        onClick={() => setFilterOpen((x) => !x)}
+        className={`relative flex h-7 max-w-[calc(100vw-120px)] items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-bold before:absolute before:-inset-2 before:content-[''] ${filterOpen ? "bg-foreground text-background" : "bg-card text-muted-foreground"}`}
+      >
+        <SlidersHorizontal className="size-3.5 flex-none" aria-hidden />
+        <span className="min-w-0 truncate">{chipWords}</span>
+        {redditOff && <i data-chat-filtered aria-label="Something's filtered" className="size-1.5 rounded-full bg-chyron-line" />}
+      </button>
+    ) : (
+      <button type="button" data-chat-filter aria-label="What shows in the chat" aria-expanded={filterOpen} onClick={() => setFilterOpen((x) => !x)} className={`relative grid size-11 flex-none place-items-center rounded-[10px] ${filterOpen ? "bg-foreground text-background" : "bg-card"}`}>
+        <SlidersHorizontal className="size-5" aria-hidden />
+        {redditOff && <i data-chat-filtered aria-label="Something's filtered" className="absolute right-[7px] top-[7px] size-2 rounded-full bg-chyron shadow-[0_0_0_2px_var(--card)]" />}
+      </button>
+    );
+  const filterPanel = filterOpen && (
+    <ChatFilterPanel place={sc ? "seam" : "bar"} onClose={() => setFilterOpen(false)}>
+      <SwearFilter />
+      <FilterSwitch data="reddit" label="Reddit's episode thread" line={subs.length ? `r/${subs[0]} · the couch's messages always show` : "None for this episode yet · the couch's always show"} on={!redditOff} onToggle={toggleRedditOff} />
+    </ChatFilterPanel>
+  );
 
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
@@ -1237,8 +1300,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         </div>
       )}
 
-      {/* Tonight's results, newest first (Round 2b): what the couch scored, covered until you tap it. */}
-      <div className="relative mt-2 min-h-0 flex-1 overflow-y-auto">
+      {/* The split (W1): the night on top (the calls and your games, then Tonight's results), the chat under the seam. The top's
+          last line fades at the seam rather than being cut. */}
+      <div
+        ref={topRef}
+        data-live-top
+        data-watch-pane
+        style={phase === "on" ? { flex: `${sp.split} 1 0` } : undefined}
+        className={`relative mt-2 min-h-0 overflow-y-auto ${phase === "on" ? "pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1"}`}
+      >
         {preAir && (
           <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[12px] bg-card px-4 py-7">
             <span className="type-num text-[88px] leading-[.9]">{runtimeText(clock.since! - now)}</span>
@@ -1268,6 +1338,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           );
           return active ? <>{block}{row}</> : <>{row}{block}</>;
         })()}
+        {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">Tonight</h2>}
         {sc && shown.length ? (
           <ResultFeed
             results={shown}
@@ -1280,37 +1351,102 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             onRevealAll={(rs) => void reveal(rs)}
             onSide={(r) => void side(r)}
           />
-        ) : sc && phase === "on" ? (
-          <p data-result-empty className="mx-4 mt-6 text-[14px] leading-snug text-muted-foreground">
+        ) : sc && phase === "on" && !preAir ? (
+          <p data-result-empty className="mx-4 mt-2 text-[14px] leading-snug text-muted-foreground">
             Nothing scored yet tonight. When something happens, Score it: the couch sees it when they reach that moment.
           </p>
         ) : null}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden data-watch-floats>
-          {floats.map((f) => {
-            const k = KIND[f.kind];
-            const Icon = k.icon;
-            return (
-              <span
-                key={f.key}
-                data-float={f.kind}
-                className={`nd-wa-float absolute bottom-0 grid place-items-center rounded-full text-[#121018] shadow-[0_6px_14px_rgba(0,0,0,.4)] ${f.me ? "size-[46px]" : "size-[38px]"}`}
-                style={{ left: `${f.left}%`, background: k.colour, ["--sway" as string]: `${f.sway}px` }}
-              >
-                <Icon className="size-5" strokeWidth={2.4} />
-                {!f.me && (
-                  <i className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-[3px] text-[9px] font-extrabold not-italic shadow-[0_0_0_2px_#0b0a10]">
-                    <Avatar id={f.userId} name={f.name} size={16} />
-                  </i>
-                )}
-              </span>
-            );
-          })}
-        </div>
       </div>
 
-      {/* At the thumb (Round 2b): the room, and Score it naming the next moment. */}
+      {phase === "on" && (
+        <>
+          <Seam split={sp.split} onKeep={sp.keep} chat={chat} chip={sc ? filterButton("seam") : undefined} />
+          <ChatPane
+            chat={chat}
+            split={sp.split}
+            attrs={{ "data-watch-chat": true }}
+            over={
+              <>
+                {/* Watching privately (and the like): in the chat when it's empty, else under the filter. */}
+                {scopeLine && talk.length > 0 && (
+                  <p data-watch-scope className={`pointer-events-none absolute right-3 rounded-[3px] bg-[#0b0a10]/90 px-1.5 text-[11.5px] text-muted-foreground ${sc ? "top-[18px]" : "top-1"}`}>
+                    {scopeLine}
+                  </p>
+                )}
+                {sc && filterPanel}
+              </>
+            }
+          >
+            {!talk.length && (
+              <li data-watch-chat-empty className="px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+                {couchId
+                  ? subs.length && !redditOff
+                    ? `The couch's messages and r/${subs[0]}'s episode thread show here as the episode reaches you.`
+                    : "The couch's messages show here as the episode reaches you."
+                  : subs.length && !redditOff
+                    ? `r/${subs[0]}'s episode thread shows here as the episode reaches you.`
+                    : "Say something: it's kept at its moment in the episode."}
+                {scopeLine && (
+                  <small data-watch-scope className="mt-1 block text-[12.5px]">
+                    {scopeLine}
+                  </small>
+                )}
+              </li>
+            )}
+            {talk.map((t) => {
+              const when = runtimeText(t.at);
+              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh />;
+              if ("result" in t) {
+                const w = whatOf(t.result.result!, sc!);
+                return (
+                  <ChatDivider key={`d:${t.result.id}`} data-chat-result={t.result.id} when={when}>
+                    {t.result.result!.group ? `${w.who} ${w.what}` : w.who}
+                  </ChatDivider>
+                );
+              }
+              if ("call" in t) {
+                return (
+                  <li key={`c:${t.call.id}`} data-chat-call>
+                    <ChatCallLine
+                      by={{ userId: t.call.maker.userId, name: t.call.maker.name, mine: t.call.maker.you }}
+                      ask={t.call.question}
+                      status={callStatus(t.call)}
+                      attrs={{ "data-call-chat-line": t.call.id }}
+                      onClick={() => showCallCard(t.call.id)}
+                    />
+                  </li>
+                );
+              }
+              const r = t.line;
+              const body =
+                r.kind === "gif" && r.gif ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
+                  <img src={r.gif.url} alt={r.gif.title || "GIF"} className="mt-0.5 block max-h-[150px] w-[170px] max-w-full rounded-[6px] object-cover" style={{ aspectRatio: `${r.gif.w} / ${r.gif.h}` }} />
+                ) : (
+                  r.text
+                );
+              return r.mine ? (
+                <MyBubble key={`l:${r.id}`} when={when} fresh={!!r.fresh} onTakeBack={() => void takeBack(r)}>
+                  {body}
+                </MyBubble>
+              ) : (
+                <CouchPlate key={`l:${r.id}`} userId={r.userId} name={r.name} when={when} fresh={!!r.fresh}>
+                  {body}
+                </CouchPlate>
+              );
+            })}
+            {waitingPast > 0 && (
+              <li data-watch-waiting className="pt-1 text-center text-[12px] text-muted-foreground">
+                {waitingPast} more {waitingPast === 1 ? "waits" : "wait"} past your {runtimeText(pos)}
+              </li>
+            )}
+          </ChatPane>
+        </>
+      )}
+
+      {/* Your result, just scored (Round 2g): what landed and Undo, at the thumb for a few seconds. */}
       {sc && landed && shown.find((r) => r.id === landed)?.result && (
-        <div data-landed data-toast-floor className="mx-4 mt-2 flex items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
+        <div data-landed data-toast-floor className="mx-3 mb-2 flex flex-none items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[15.5px]">
               {(() => {
@@ -1336,84 +1472,67 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           </button>
         </div>
       )}
-      {!landed && sc && quick && shown.find((r) => r.id === quick)?.result && (
-        <div data-quick className="mx-4 mt-2 flex items-center gap-1.5 rounded-full bg-card py-1.5 pl-4 pr-1.5">
-          <b className="min-w-0 flex-1 truncate text-[15px]">{whatOf(shown.find((r) => r.id === quick)!.result!, sc).who}</b>
-          {REACT_KINDS.map((k) => {
-            const Icon = KIND[k].icon;
-            return (
-              <button key={k} type="button" data-quick-react={k} aria-label={`React: ${KIND[k].label}`} onClick={() => { setQuick(null); void say(k); }} className="nd-press grid size-11 flex-none place-items-center rounded-full bg-secondary" style={{ color: KIND[k].colour }}>
-                <Icon className="size-5" strokeWidth={2.2} aria-hidden />
-              </button>
-            );
-          })}
-          {info?.gifs && (
-            <button type="button" onClick={() => { setQuick(null); setSheet("gif"); }} className="grid h-11 flex-none place-items-center rounded-full bg-secondary px-3.5 text-[14px] font-extrabold">
+
+      {!sc && filterPanel}
+      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its GIF chip that turns into send as
+          you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
+          the end are panels of their own. */}
+      {phase === "on" && (
+      <form
+        data-toast-floor
+        data-watch-bar
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
+      >
+        {sc || preAir ? (
+          <ScorePill sc={sc} results={shown} opensAt={preAir ? hourOf(clock.since!) : null} onScore={() => setScoreOpen({ k: "what" })} waiting={calls ? waitingOf(calls.calls).length : 0} />
+        ) : (
+          filterButton("bar")
+        )}
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
+          <input
+            data-watch-say
+            value={text}
+            maxLength={TEXT_MAX}
+            onChange={(e) => setText(e.target.value)}
+            disabled={phase !== "on"}
+            placeholder={`Chat at ${runtimeText(pos)}…`}
+            aria-label="Chat at this moment"
+            enterKeyHint="send"
+            className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground disabled:opacity-60"
+          />
+          {info?.gifs && !text.trim() ? (
+            <button type="button" data-gif-button aria-label="Send a GIF" disabled={phase !== "on"} onClick={() => setSheet("gif")} className="nd-press relative grid h-8 flex-none place-items-center rounded-full bg-secondary px-2.5 text-[12.5px] font-extrabold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40">
               GIF
             </button>
+          ) : (
+            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || sending || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+              <Send className="size-4" aria-hidden />
+            </button>
           )}
-        </div>
-      )}
-      {reddit && reddit.airAt != null && phase === "on" && (
-        <div className="mx-4 mt-2">
-          <RedditLine
-            pool={reddit.comments}
-            threads={reddit.threads.map((t) => t.sub)}
-            subs={reddit.subs}
-            live={mode === "live" && !together}
-            // Live, a comment's time is the airing's (ads and all), so your moment is now (never past the newest read); on your own
-            // clock, the airtime plus where you are in the episode.
-            moment={(pool, wall) => (mode === "live" && !together ? Math.min(wall, Math.max(...pool.map((x) => x.at), reddit.airAt!)) : reddit.airAt! + clockAt(clock, wall))}
-            scored={shown.length}
-            said={redditSaid}
-            onSay={(c) => setRedditSaid((x) => [...x, c].slice(-80))}
-            onOpen={openRoom}
-            hidden={
-              landed != null ||
-              quick != null ||
-              (!!lastSaid && (!redditSaid.length || redditSaid[redditSaid.length - 1].at - reddit.airAt < lastSaid.runtimeMs))
-            }
+        </span>
+        {sc && !preAir && (
+          <GameButton
+            bar
+            onClick={() => {
+              setMakeOpen(true);
+              void loadCalls();
+            }}
+            left={(() => {
+              const o = calls?.calls.find((v) => v.openness === "open");
+              return o ? Math.max(0, o.closesAtMs - clockAt(clock, now)) : null;
+            })()}
+            of={(() => {
+              const o = calls?.calls.find((v) => v.openness === "open");
+              return o ? o.closesAtMs - o.madeAtMs : 1;
+            })()}
           />
-        </div>
+        )}
+      </form>
       )}
-      {!landed && !quick && lastSaid && !(reddit?.airAt != null && redditSaid.length && redditSaid[redditSaid.length - 1].at - reddit.airAt >= lastSaid.runtimeMs) && (
-        <button type="button" data-room-line onClick={openRoom} className="mx-4 mt-2 flex items-center gap-2.5 rounded-full bg-card py-2 pl-2.5 pr-2 text-left">
-          <Avatar id={lastSaid.userId} name={lastSaid.name} size={26} />
-          <span className="min-w-0 flex-1 truncate text-[15px]">
-            <b className="mr-1.5">{lastSaid.name}</b>
-            {lastSaid.kind === "gif" ? "sent a GIF" : lastSaid.kind === "text" ? lastSaid.text : KIND[lastSaid.kind as ReactKind]?.label ?? ""}
-          </span>
-          <span className="flex-none text-[13px] tabular-nums text-muted-foreground">{runtimeText(lastSaid.runtimeMs)}</span>
-          {unread > 0 && <i className="grid h-6 min-w-6 flex-none place-items-center rounded-full bg-chyron px-1.5 text-[12.5px] font-extrabold not-italic text-chyron-foreground">{unread}</i>}
-        </button>
-      )}
-      <Thumb
-        sc={sc}
-        results={shown}
-        unread={sheet === "room" ? 0 : unread}
-        opensAt={preAir ? hourOf(clock.since!) : null}
-        onRoom={openRoom}
-        onScore={() => setScoreOpen({ k: "what" })}
-        waiting={calls ? waitingOf(calls.calls).length : 0}
-        game={
-          sc && !preAir ? (
-            <GameButton
-              onClick={() => {
-                setMakeOpen(true);
-                void loadCalls();
-              }}
-              left={(() => {
-                const o = calls?.calls.find((v) => v.openness === "open");
-                return o ? Math.max(0, o.closesAtMs - clockAt(clock, now)) : null;
-              })()}
-              of={(() => {
-                const o = calls?.calls.find((v) => v.openness === "open");
-                return o ? o.closesAtMs - o.madeAtMs : 1;
-              })()}
-            />
-          ) : undefined
-        }
-      />
 
       {sc && (
         <ScoreItSheet
@@ -1474,30 +1593,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       )}
 
       {drill.sheets}
-      <RoomSheet
-        open={sheet === "room"}
-        onOpenChange={(o) => !o && setSheet(null)}
-        lines={lines}
-        pos={pos}
-        sc={sc}
-        results={shown.filter((r) => !r.covered && r.result)}
-        waiting={Math.max(0, (info?.count ?? 0) - lines.length)}
-        on={phase === "on"}
-        gifs={!!info?.gifs}
-        text={text}
-        sending={sending}
-        scopeLine={scopeLine}
-        together={together}
-        bingo={show.ready ? () => openBingo({ seasonId, couchId, episode: n, label, solo: show.solo }) : null}
-        onText={setText}
-        onSend={() => void send()}
-        onReact={(k) => void say(k)}
-        onGif={() => setSheet("gif")}
-        onTakeBack={(r) => void takeBack(r)}
-        reddit={redditSaid}
-        airAt={reddit?.airAt ?? null}
-        live={mode === "live" && !together}
-      />
       <GifSheet
         open={sheet === "gif"}
         subtitle={`At ${runtimeText(pos)} · the couch sees it when they reach this moment`}
@@ -1533,176 +1628,34 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   );
 }
 
-/** An airtime as the live view says it before it starts: "8:00 PM". */
-const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-
-/** The room (Round 2n): tonight's results as dividers, what the couch said at its moments, what waits past your clock, and saying
- *  something here. */
-function RoomSheet(p: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  lines: Reaction[];
-  pos: number;
-  sc: ScoreIt | null;
-  results: LiveSeen[];
-  waiting: number;
-  on: boolean;
-  gifs: boolean;
-  text: string;
-  sending: boolean;
-  scopeLine: string | null;
-  together: boolean;
-  bingo: (() => void) | null;
-  onText: (t: string) => void;
-  onSend: () => void;
-  onReact: (k: ReactKind) => void;
-  onGif: () => void;
-  onTakeBack: (r: Reaction) => void;
-  /** Reddit's line so far (Reddit for shows), each at its place in the episode (its time less `airAt`). */
-  reddit: RedditComment[];
-  airAt: number | null;
-  /** Watching the airing live: a comment's time is the airing's, ads and all, so it's said as a time of day, not a place in the
-   *  episode (which leaves the ads out and would read ahead of you). */
-  live: boolean;
-}) {
-  type Item = { at: number; key: string; divider?: string; r?: Reaction };
-  // The room's layers (Round 2n): the couch's, and Reddit's thread as the line has brought it (never past your place).
-  const [layer, setLayer] = useState<"couch" | "reddit">("couch");
-  const text = useRedditText();
-  const items: Item[] = [
-    ...(p.sc ? p.results.map((r) => { const w = whatOf(r.result!, p.sc!); return { at: r.at, key: `d${r.id}`, divider: r.result!.group ? `${w.who} ${w.what}` : w.who }; }) : []),
-    ...p.lines.map((r) => ({ at: r.runtimeMs, key: r.id, r })),
-  ].sort((a, b) => a.at - b.at);
+/** The chat's swearing switch (Reddit's words), saved to your account: masked by default (BACKLOG 277). */
+function SwearFilter() {
+  const profile = useProfile().data;
+  const after = useAfterProfile();
+  const [busy, setBusy] = useState(false);
+  if (!profile) return null;
+  const shown = profile.redditSwearing === true;
   return (
-    <Sheet
-      open={p.open}
-      onOpenChange={p.onOpenChange}
-      title="Reactions"
-      subtitle={`At your ${runtimeText(p.pos)}${p.waiting ? ` · ${p.waiting} more wait past it` : ""}`}
-      foot={
-        <div className="flex flex-col gap-2.5">
-          <div className="flex gap-2">
-            {REACT_KINDS.map((k) => {
-              const Icon = KIND[k].icon;
-              return (
-                <button key={k} type="button" data-react={k} aria-label={`React: ${KIND[k].label}`} disabled={!p.on} onClick={() => p.onReact(k)} className="nd-press grid size-11 place-items-center rounded-full bg-secondary disabled:opacity-40" style={{ color: KIND[k].colour }}>
-                  <Icon className="size-[22px]" strokeWidth={2.2} aria-hidden />
-                </button>
-              );
-            })}
-            {p.gifs && (
-              <button type="button" data-gif-button aria-label="Send a GIF" disabled={!p.on} onClick={p.onGif} className="h-11 rounded-full bg-secondary px-4 text-[14px] font-extrabold disabled:opacity-40">
-                GIF
-              </button>
-            )}
-          </div>
-          <form
-            className="flex items-center gap-2 rounded-full bg-secondary py-1.5 pl-4 pr-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              p.onSend();
-            }}
-          >
-            <input
-              data-watch-say
-              value={p.text}
-              maxLength={TEXT_MAX}
-              onChange={(e) => p.onText(e.target.value)}
-              placeholder={`Say something at ${runtimeText(p.pos)}…`}
-              aria-label="Comment at this moment"
-              disabled={!p.on}
-              className="h-10 min-w-0 flex-1 bg-transparent text-base outline-0"
-            />
-            <button type="submit" aria-label="Send" disabled={!p.text.trim() || p.sending || !p.on} className="grid size-11 flex-none place-items-center rounded-full bg-chyron text-chyron-foreground disabled:bg-card disabled:text-muted-foreground">
-              <ChevronUp className="size-5" strokeWidth={2.6} aria-hidden />
-            </button>
-          </form>
-        </div>
-      }
-    >
-      {p.scopeLine && (
-        <p data-watch-scope className="mb-2 text-xs text-muted-foreground">
-          {p.scopeLine}
-        </p>
-      )}
-      {p.reddit.length > 0 && p.airAt != null && (
-        <div role="group" aria-label="Who's talking" className="mb-3 flex gap-2">
-          {(["couch", "reddit"] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              data-room-layer={l}
-              aria-pressed={layer === l}
-              onClick={() => setLayer(l)}
-              className={`h-11 rounded-full px-4 text-[14px] font-semibold ${layer === l ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
-            >
-              {l === "couch" ? "The couch" : `Reddit · ${p.reddit.length}`}
-            </button>
-          ))}
-        </div>
-      )}
-      {layer === "reddit" && p.airAt != null && <SwearSwitch />}
-      {layer === "reddit" && p.airAt != null ? (
-        <ol data-room-reddit className="flex flex-col gap-3">
-          {[...p.reddit].reverse().map((c) => (
-            <li key={c.id} className="flex items-start gap-2.5">
-              <span className="mt-0.5 flex-none rounded-[3px] bg-[#ff4500] px-1.5 py-0.5 text-[11px] font-bold text-white">r/{c.sub}</span>
-              <span className="min-w-0 flex-1 text-[15px] leading-snug">{text(c.body)}</span>
-              <span className="flex-none pt-0.5 text-[13px] tabular-nums text-muted-foreground">
-                {p.live ? new Date(c.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : runtimeText(Math.max(0, c.at - p.airAt!))}
-              </span>
-              <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label="The comment on Reddit" className="-my-2 grid size-11 flex-none place-items-center text-muted-foreground">
-                <ExternalLink className="size-4" aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ol>
-      ) : (
-      <ul data-watch-stream className="flex flex-col gap-2.5">
-        {items.length === 0 && <li className="text-[13px] text-muted-foreground">Nothing said yet at this point.</li>}
-        {items.map((it) =>
-          it.divider ? (
-            <li key={it.key} data-room-divider className="mt-1 flex items-center gap-2.5 text-[14px]">
-              <span className="tabular-nums text-muted-foreground">{runtimeText(it.at)}</span>
-              <b className="flex-none">{it.divider}</b>
-              <i className="h-px flex-1 bg-border" />
-            </li>
-          ) : (
-            <li key={it.key} data-reaction={it.r!.kind} data-mine={it.r!.mine ? "1" : "0"} className="flex gap-2.5">
-              <Avatar id={it.r!.userId} name={it.r!.name} size={26} />
-              <div className={`min-w-0 flex-1 rounded-[12px] px-3 py-2 ${it.r!.mine ? "bg-[rgba(255,197,49,.14)]" : "bg-secondary"}`}>
-                <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted-foreground">
-                  <span>{it.r!.mine ? "You" : it.r!.name}</span>
-                  {it.r!.mine && (
-                    <button type="button" data-take-back onClick={() => p.onTakeBack(it.r!)} aria-label="Take it back" className="-my-2 ml-auto grid size-8 place-items-center rounded-[3px] text-muted-foreground hover:bg-card">
-                      <X className="size-3.5" aria-hidden />
-                    </button>
-                  )}
-                </div>
-                {it.r!.kind === "gif" && it.r!.gif ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
-                  <img src={it.r!.gif.url} alt={it.r!.gif.title || "GIF"} className="mt-1 max-h-[150px] w-[170px] rounded-[6px] object-cover" style={{ aspectRatio: `${it.r!.gif.w} / ${it.r!.gif.h}` }} />
-                ) : it.r!.kind === "text" ? (
-                  <p className="mt-0.5 text-[15.5px] leading-snug [overflow-wrap:anywhere]">{it.r!.text}</p>
-                ) : (
-                  <p className="mt-0.5 text-[15.5px]" style={{ color: KIND[it.r!.kind as ReactKind]?.colour }}>{KIND[it.r!.kind as ReactKind]?.label}</p>
-                )}
-              </div>
-              <span className="w-11 flex-none pt-2 text-right text-[13px] tabular-nums text-muted-foreground">{runtimeText(it.at)}</span>
-            </li>
-          )
-        )}
-      </ul>
-      )}
-      {p.bingo && (
-        <button type="button" data-watch-bingo onClick={p.bingo} className="mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-[3px] text-[13px] font-bold outline-1 -outline-offset-1 outline-input">
-          <Grid3x3 className="size-4" aria-hidden />
-          Bingo
-        </button>
-      )}
-    </Sheet>
+    <FilterSwitch
+      data="swearing"
+      label="Swearing"
+      line={shown ? "Shown as written" : "Hidden: f••• for the word"}
+      on={shown}
+      busy={busy}
+      onToggle={async () => {
+        setBusy(true);
+        try {
+          await after(await profileApi.save({ redditSwearing: !shown }));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    />
   );
 }
+
+/** An airtime as the live view says it before it starts: "8:00 PM". */
+const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // ---------- the start ----------
 

@@ -201,4 +201,16 @@ check that renders every library rulebook's chips and flags shorts that don't re
 
 ## Built so far
 
-Nothing yet.
+- **W1, built (2026-12-04), story https://claude.ai/artifact/VGqkSZwZKXbanL1wktGjKH.** The split, its seam, the chat's lines
+  (Reddit's, the couch's plates, yours with the X, a result's divider, a call's line), its filter panel and the call's chat line
+  are one shared module, `src/new/ui/live-chat.tsx`, which the sports live view now uses too (`[data-live-top]` marks the top in
+  both). The show's watch along (`watch-along.tsx`) is on it: the top (calls, the game cards, then "Tonight" and its results), the
+  seam with the filter chip ("Couch · r/<sub>"; with no Score it the filter is at the bar's left and the seam has none), the chat
+  (`[data-watch-chat]`), and the bar (`ScorePill` in `live-view.tsx` in place of `Thumb`; the GIF chip turns into send; the game
+  button's `bar` size). The quick reactions, `RoomSheet`, the floats, the line above the thumb and Bingo's door are gone. Your
+  own message's X takes it back with Undo (it goes back at its moment). The filter panel closes on Back (`useSheetHistory`).
+  Live, a Reddit comment's stamp is your episode clock when it reached you. Data: the open read starts at the episode's start (no
+  `STREAM_BACK_MS`, no 6-line cap), and the server reads and counts text and GIFs only; Tonight's card says "left N messages".
+  Checks: `check-live-split.js --show` (the seam on a show, its chip), `check-show-reddit.js` (Reddit in the chat, stamped in your
+  clock, the filter), `story-live-view.js --chat` (the mock's first phone), `check-new-watch-along.js` and `walkthrough.js`
+  (say-draft, filter-back) moved to the chat.

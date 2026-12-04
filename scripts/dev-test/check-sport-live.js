@@ -304,6 +304,8 @@ const check = (ok, what, detail = "") => {
       await p.locator("[data-sport-sync]").click();
       await p.locator("[data-sport-live]").click({ timeout: 10000 });
     }
+    // From your own clock Skip to live asks in place first (348 g): Go live.
+    if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
     await p.waitForTimeout(500);
     check((await p.locator('[data-sport-clock="live"]').count()) === 1, "sync: Skip to live is live again");
     await p.locator("[data-sport-live-top] button[aria-label='Close']").click();

@@ -1,11 +1,13 @@
 // Dev-only check of Reddit for shows (docs/PLAN-live-view.md, Reddit for shows): a show's subreddit set on the desk (desk-shows.ts
 // setReddit, through deskShowAction as the desk's route calls it), its episode's live discussion thread found (reddit.ts
-// findEpisodeThread: one naming the episode, posted near airtime) and brought into the watch along's line above the thumb a comment at
-// a time, never past your place in the episode. On new-fixture.js's ZT Survivor 51 with Episode --ep on air (--ago minutes in), as
-// alex at --width, with a stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the real one):
+// findEpisodeThread: one naming the episode, posted near airtime) and brought into the watch along's chat a comment at a time (the
+// split, docs/PLAN-watch-along-split.md W1), never past your place in the episode. On new-fixture.js's ZT Survivor 51 with Episode
+// --ep on air (--ago minutes in), as alex at --width, with a stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the
+// real one):
 //   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
-//   line      Join the live airing: the line brings a comment from the episode's thread, from at most where alex is (15 s for votes),
-//             a buried one never, swearing masked
+//   chat      Join the live airing: the chat brings comments from the episode's thread, from at most where alex is (15 s for votes),
+//             each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing masked;
+//             the seam's chip names r/zt_survivor, and the filter's Reddit switch takes them out (the couch's stay)
 // Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.
 //
 //   node scripts/dev-test/check-show-reddit.js [--ep=6] [--ago=30] [--width=390] [--out=<dir>]
@@ -20,6 +22,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeReddit = require("./fake-reddit");
+const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -46,6 +49,8 @@ const check = (ok, what, detail = "") => {
   let reddit = null;
   let b = null;
   try {
+    // Its rulebook, so Score it is on and the chat's filter is the seam's chip.
+    await ensureSeasonRulebook(pool, sid);
     // Episode EP on air, AGO minutes in (the season's weekly slot moved, as check-tonight-motion.js does).
     await pool.query(
       `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - make_interval(mins => $2))::date - 7 * ($3 - 1),
@@ -74,21 +79,31 @@ const check = (ok, what, detail = "") => {
     const p = b.page;
     await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
     await p.locator('[data-start="join-live"]').click({ timeout: 30000 });
-    const lined = await p.locator("[data-reddit-line]").waitFor({ timeout: 25000 }).then(() => true, () => false);
-    check(lined, "line: Join the live airing, and the episode's thread comes a comment at a time");
+    const lines = p.locator("[data-watch-chat] [data-chat-reddit]");
+    const lined = await lines.first().waitFor({ timeout: 25000 }).then(() => true, () => false);
+    check(lined, "chat: Join the live airing, and the episode's thread comes a comment at a time");
     await p.waitForTimeout(14000);
-    const lineAt = Number(await p.locator("[data-reddit-line]").getAttribute("data-reddit-at").catch(() => "NaN"));
-    const ago = Date.now() - lineAt;
-    check(Number.isFinite(lineAt) && ago >= 14_000 && ago <= 4 * 60_000, `line: from the minutes up to where alex is, live (${Math.round(ago / 1000)} s ago)`);
-    const text = (await p.locator("[data-reddit-line]").textContent()) ?? "";
-    check(!/buried|shit/i.test(text), `line: nothing buried, swearing masked (${text.slice(0, 60)})`);
-    await p.screenshot({ path: path.join(OUT, "show-line.png") });
-    // The room's Reddit layer (a tap on the line): what the line's brought, each at its place in the episode.
-    await p.locator("[data-reddit-line] button").first().click();
-    await p.locator('[data-room-layer="reddit"]').click({ timeout: 10000 });
-    const layer = await p.locator("[data-room-reddit] li").count();
-    check(layer >= 1, `room: its Reddit layer lists what the line brought (${layer})`);
-    await p.screenshot({ path: path.join(OUT, "show-room-reddit.png") });
+    const n = await lines.count();
+    check(n >= 2, `chat: more come as the minutes pass (${n})`);
+    const ats = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Date.now() - t);
+    check(ats.every((ago) => ago >= 14_000 && ago <= 4 * 60_000), `chat: from the minutes up to where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    // Live, a comment carries alex's episode clock when it reached him: never ahead of his clock.
+    const clock = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
+    const stamps = await lines.locator("[data-reddit-stamp]").allTextContents();
+    const secs = stamps.map((t) => t.split(":").reduce((a, x) => a * 60 + Number(x), 0));
+    check(secs.length > 0 && secs.every((x) => x <= clock + 1), `chat: stamped in the episode's time, never ahead of alex's ${clock} s (${stamps.join(", ")})`);
+    const text = (await p.locator("[data-watch-chat]").textContent()) ?? "";
+    check(!/buried|shit/i.test(text), `chat: nothing buried, swearing masked`);
+    const chip = (await p.locator("[data-chat-filter]").first().textContent()) ?? "";
+    check(/r\/zt_survivor/.test(chip), `the chat's filter names the thread (${chip})`);
+    await p.screenshot({ path: path.join(OUT, "show-chat.png") });
+    // The filter: Reddit off takes its lines out of the chat.
+    await p.locator("[data-chat-filter]").first().click();
+    await p.locator('[data-chat-switch="reddit"]').click({ timeout: 10000 });
+    await p.waitForTimeout(400);
+    check((await lines.count()) === 0, "filter: Reddit off, and its lines leave the chat");
+    await p.screenshot({ path: path.join(OUT, "show-chat-filter.png") });
+    await p.locator('[data-chat-switch="reddit"]').click();
     // The watch along's Score it read answers 409 for this fixture's episode (community scoring's, not Reddit's: PLAN-live-view.md's
     // Noticed list), so it's left out here.
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

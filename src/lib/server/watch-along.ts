@@ -316,7 +316,7 @@ async function couchCount(seasonId: string, n: number, ctx: Context, me: string)
   const { rows } = await pool.query(
     `SELECT r.user_id, COALESCE(u.username, u.name) AS name, count(*)::int AS n
        FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-      WHERE r.season_id = $1 AND r.episode = $2 AND ${FROM_COUCH("$3", "$4")}
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif') AND ${FROM_COUCH("$3", "$4")}
       GROUP BY r.user_id, u.username, u.name ORDER BY n DESC, name`,
     [seasonId, n, ctx.couch, me]
   );
@@ -403,7 +403,8 @@ export async function watchRead(
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
   const params: unknown[] = [seasonId, n, user.id, ctx.couch, since, mineThrough, through, mate?.id ?? null];
-  const scope = `r.season_id = $1 AND r.episode = $2 AND (
+  // Text and GIFs: the quick reactions went with the split (docs/PLAN-watch-along-split.md W1); their rows stay, unread.
+  const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif') AND (
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
         OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
@@ -419,7 +420,7 @@ export async function watchRead(
     ),
     q.open
       ? pool
-          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} AND r.kind IN ('text', 'gif') ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
+          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
             seasonId,
             n,
             user.id,

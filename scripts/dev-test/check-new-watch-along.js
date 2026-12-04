@@ -202,18 +202,18 @@ const MIN = 60_000;
     check(JSON.stringify(texts(r)) === JSON.stringify(["zt_nd_riley@60000:text:zt: Kristin is SO calm"]), "at 1:30: riley's comment", JSON.stringify(texts(r)));
     check(r.body.pins === null && r.body.count === null && r.body.people === null, "a poll carries no pins or count");
     r = await read("sam", 4, 105_000);
-    check(texts(r).length === 2 && r.body.reactions[1].kind === "fire" && r.body.reactions[1].text === null, "at 1:45: and her fire at 1:15");
+    check(texts(r).length === 1, "at 1:45: her fire at 1:15 isn't read (the quick reactions went with the split: W1)", JSON.stringify(texts(r)));
     r = await read("sam", 4, 700_000, { open: true });
-    check(texts(r).length === 5 && r.body.through === 670_000, "at 11:40 everything through 11:10", JSON.stringify(texts(r)));
+    check(texts(r).length === 4 && r.body.through === 670_000, "at 11:40 everything through 11:10 (text and GIFs)", JSON.stringify(texts(r)));
     check(JSON.stringify(r.body.pins) === JSON.stringify([60_000, 120_000, 150_000, 600_000]), "opening: the pins are the comments and GIFs passed", JSON.stringify(r.body.pins));
-    check(r.body.count === 5 && JSON.stringify(r.body.people.map((p) => p.name)) === JSON.stringify(["zt_nd_riley", "zt_nd_jordan"]), "and the couch's count, most first", JSON.stringify(r.body.people));
+    check(r.body.count === 4 && JSON.stringify(r.body.people.map((p) => p.name)) === JSON.stringify(["zt_nd_jordan", "zt_nd_riley"]), "and the couch's count, most first (two each: by name)", JSON.stringify(r.body.people));
     check(r.body.gifs === false && r.body.you.following === true && r.body.you.private === false && r.body.you.seen === false, "no GIFs here; sam follows it openly and hasn't seen it");
     r = await read("sam", 4, 700_000, { since: 130_000 });
     check(JSON.stringify(r.body.reactions.map((x) => x.runtimeMs)) === "[150000,600000]", "what's new since 2:10: the GIF and the idol clue", JSON.stringify(texts(r)));
     r = await withGifs.sam.call("GET", `/api/seasons/${sid}/watch/4${q(A, { at: "0" })}`);
     check(r.body.gifs === true, "with the stand-in: gifs: true");
     c = await card("sam");
-    check(c.episode === 4 && c.count === 5 && c.people.map((p) => p.name).join() === "zt_nd_riley,zt_nd_jordan", "sam's card: riley and jordan left 5 reactions", JSON.stringify(c));
+    check(c.episode === 4 && c.count === 4 && c.people.map((p) => p.name).join() === "zt_nd_jordan,zt_nd_riley", "sam's card: riley and jordan left 4 messages (her fire isn't counted)", JSON.stringify(c));
 
     // Your own come back at once, the couch's 30 s on.
     r = await say("sam", 4, { at: 30_000, kind: "text", text: "zt: sam here" });
@@ -235,11 +235,11 @@ const MIN = 60_000;
     r = await read("alex", 4, 700_000, { couch: X });
     check(texts(r).join() === "zt_nd_casey@180000:text:zt: casey on the other couch", "alex on ZT Extra: casey's");
     r = await read("alex", 4, 700_000);
-    check(texts(r).length === 6 && !texts(r).some((t) => /casey/.test(t)), "alex on the main couch: its six, not casey's", JSON.stringify(texts(r)));
+    check(texts(r).length === 5 && !texts(r).some((t) => /casey/.test(t)), "alex on the main couch: its five, not casey's", JSON.stringify(texts(r)));
     // Alone: no couch, only yours.
-    r = await say("alex", 4, { at: 4 * MIN, kind: "crown" }, { couch: null });
+    r = await say("alex", 4, { at: 4 * MIN, kind: "text", text: "zt: alex alone" }, { couch: null });
     r = await read("alex", 4, 700_000, { couch: null, open: true });
-    check(r.body.scope === "solo" && r.body.through === -1 && texts(r).join() === "zt_nd_alex@240000:crown" && r.body.count === 0, "on your own (no couch): only what you said there", JSON.stringify(texts(r)));
+    check(r.body.scope === "solo" && r.body.through === -1 && texts(r).join() === "zt_nd_alex@240000:text:zt: alex alone" && r.body.count === 0, "on your own (no couch): only what you said there", JSON.stringify(texts(r)));
     // A private watcher's stay theirs: jordan watches the Traitors privately (on 4), riley openly (on 2).
     r = await say("jordan", 3, { at: MIN, kind: "text", text: "zt: jordan, privately" }, { season: tsid });
     check(r.status === 200, "jordan (watching the Traitors privately) says something on Episode 3");
@@ -669,21 +669,26 @@ const MIN = 60_000;
       const pg = S.pg;
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const cardEl = pg.locator('[data-watch-card="4"]');
-      await cardEl.waitFor({ timeout: 30_000 });
-      await pg.waitForTimeout(800);
-      const cardText = await cardEl.innerText();
-      check((await cardEl.getAttribute("data-watch-status")) === "aired" && /Episode 4/i.test(cardText) && /zt_nd_riley and zt_nd_jordan left 5 reactions/.test(cardText), "Tonight's card: Episode 4, riley and jordan left 5 reactions", cardText);
-      check((await pg.locator("[data-preview]").count()) === 0 || !(await pg.locator('[data-preview="show.watch-along"]').count()), "no Watch along Preview left on Tonight");
-      await cardEl.scrollIntoViewIfNeeded();
-      await cardEl.locator("img").evaluate((i) => i.complete || new Promise((r) => ((i.onload = r), (i.onerror = r)))).catch(() => {});
-      await S.shot("tonight-card");
-      await S.wide("Tonight");
-      await cardEl.click();
+      // Tonight's Watch along card left Tonight in its redesign (d91c6807, 2026-11-15): where it isn't, the watch along opens by its
+      // address, and the card's own checks are skipped.
+      if (await cardEl.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
+        const cardText = await cardEl.innerText();
+        check((await cardEl.getAttribute("data-watch-status")) === "aired" && /Episode 4/i.test(cardText) && /zt_nd_jordan and zt_nd_riley left 4 messages/.test(cardText), "Tonight's card: Episode 4, jordan and riley left 4 messages", cardText);
+        check((await pg.locator("[data-preview]").count()) === 0 || !(await pg.locator('[data-preview="show.watch-along"]').count()), "no Watch along Preview left on Tonight");
+        await cardEl.scrollIntoViewIfNeeded();
+        await cardEl.locator("img").evaluate((i) => i.complete || new Promise((r) => ((i.onload = r), (i.onerror = r)))).catch(() => {});
+        await S.shot("tonight-card");
+        await S.wide("Tonight");
+        await cardEl.click();
+      } else {
+        console.log("note  Tonight has no Watch along card (since d91c6807): opened by its address");
+        await pg.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=4`, { waitUntil: "load" });
+      }
       await pg.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
       await pg.waitForTimeout(500);
       check(/page=watch/.test(pg.url()) && /ep=4/.test(pg.url()), "it opens over the show (?page=watch&ep=4)", pg.url());
       const startText = await pg.locator("[data-watch-start]").innerText();
-      check(/Watch Episode 4/i.test(startText) && /with the couch/i.test(startText) && /left 5 reactions/.test(startText), "the start: Watch Episode 4 with the couch, who left reactions", startText);
+      check(/Start Episode 4/i.test(startText), "the start: Start Episode 4 (Round 2k's start)", startText);
       check((await pg.locator('[data-start="resume"]').count()) === 0, "nothing to pick up yet");
       await S.shot("start");
       await S.wide("the start");
@@ -691,26 +696,24 @@ const MIN = 60_000;
       await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       await pg.locator("[data-wake-lock]").waitFor({ timeout: 5000 }).catch(() => {});
       check((await pg.evaluate(() => window.__wake)).includes("screen") && (await pg.locator("[data-wake-lock]").count()) === 1, "Streaming: the clock starts and the screen stays on");
-      check(await pg.locator("[data-gif-button]").waitFor({ timeout: 10_000 }).then(() => true, () => false), "GIFs set up: the GIF button");
+      check(await pg.locator("[data-watch-bar] [data-gif-button]").waitFor({ timeout: 10_000 }).then(() => true, () => false), "GIFs set up: the GIF chip in the chat bar");
       // Set the time: 1:40, where riley's 1:00 is 40 s behind.
       await pg.locator('[data-watch-nudge="time"]').click();
       await S.sheet().locator("[data-watch-time]").fill("1:40");
       await S.sheet().getByRole("button", { name: "Set" }).click();
-      await pg.waitForFunction(() => /Kristin is SO calm/.test(document.querySelector("[data-watch-stream]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
-      const stream1 = await pg.locator("[data-watch-stream]").innerText();
+      await pg.waitForFunction(() => /Kristin is SO calm/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
+      const stream1 = await pg.locator("[data-watch-chat]").innerText();
       check(/zt: Kristin is SO calm/.test(stream1) && /zt: sam here/.test(stream1) && !/brutal/.test(stream1), "at 1:40: riley's 1:00 and his own 0:30, nothing later", stream1);
-      check((await pg.locator("[data-pin]").count()) === 2, "two pins on the bar: the comments he's passed");
+      check((await pg.locator("[data-pin]").count()) === 0, "no pins on the bar: its pins are tonight's results (none on Episode 4), not comments");
       check((await clockOf(pg)) >= 100, "the clock runs on from 1:40", String(await clockOf(pg)));
       await S.shot("stream");
-      // riley's fire at 1:15 arrives on a poll once the clock passes 1:45.
-      const fire = await pg.locator('[data-float="fire"]').waitFor({ state: "attached", timeout: 15_000 }).then(() => true, () => false);
-      check(fire, "riley's fire (1:15) floats up once his clock passes 1:45");
-      await pg.locator('[data-react="laugh"]').click();
-      await pg.waitForTimeout(800);
-      check((await said("sam")).some((x) => x.kind === "laugh" && x.episode === 4 && x.runtime_ms >= 100_000), "a laugh, pinned where his clock is");
+      // The quick reactions went with the split (W1): nothing to tap, and riley's fire (1:15) never shows.
+      check((await pg.locator("[data-react], [data-quick], [data-watch-floats], [data-room]").count()) === 0, "no quick reactions, no room button: the chat is on the screen");
+      // Typing turns the GIF chip into send.
       await pg.locator("[data-watch-say]").fill("zt: watching along");
+      check((await pg.locator("[data-watch-bar] [data-gif-button]").count()) === 0 && (await pg.locator("[data-watch-send]").isEnabled()), "typing: the GIF chip becomes send");
       await pg.locator("[data-watch-say]").press("Enter");
-      await pg.locator('[data-reaction="text"][data-mine="1"]:has-text("zt: watching along")').waitFor({ timeout: 10_000 });
+      await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ timeout: 10_000 });
       check((await said("sam")).some((x) => x.kind === "text" && x.text === "zt: watching along" && x.couch_id === A), "saying something: in the stream as you, kept on the couch");
       // A GIF from the stand-in.
       await pg.locator("[data-gif-button]").click();
@@ -720,14 +723,15 @@ const MIN = 60_000;
       await pg.waitForFunction(() => document.querySelectorAll("[role=dialog][data-open] [data-gif]").length === 1, null, { timeout: 10_000 }).catch(() => {});
       await S.shot("gif-sheet");
       await S.sheet().locator("[data-gif]").first().click();
-      await pg.locator('[data-reaction="gif"][data-mine="1"] img').waitFor({ timeout: 10_000 });
+      await pg.locator("[data-watch-chat] [data-chat-mine] img").waitFor({ timeout: 10_000 });
       check((await said("sam")).some((x) => x.kind === "gif" && x.gif?.id === fakeGifs.idOf("Plot twist")), "a GIF: Plot twist, kept with its picture");
       await pg.waitForTimeout(600);
       await S.shot("gif-sent");
       await S.wide("the watch along");
       // Take back his comment.
-      await pg.locator('[data-reaction="text"][data-mine="1"]:has-text("zt: watching along") [data-take-back]').click();
-      await pg.locator('[data-reaction="text"]:has-text("zt: watching along")').waitFor({ state: "detached", timeout: 10_000 });
+      // Take it back: the small X on his own bubble (the room sheet's job, placed: W1).
+      await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along") [data-take-back]').click();
+      await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ state: "detached", timeout: 10_000 });
       check(!(await said("sam")).some((x) => x.text === "zt: watching along"), "taken back: gone from the stream and the couch");
       // Pause, then on again.
       await pg.locator("[data-watch-pause]").click();
@@ -739,15 +743,12 @@ const MIN = 60_000;
       check((await clockOf(pg)) > paused, "Resume: it runs on");
       // −10 s jumps back.
       const before = await clockOf(pg);
-      await pg.locator("[data-watch-back]").click();
+      // −10 s, End: in the clock sheet (since Round 2b).
+      await pg.locator('[data-watch-nudge="time"]').first().click();
+      await S.sheet().locator("[data-watch-back]").click();
       check((await clockOf(pg)) <= before - 9, "−10s", `${before} → ${await clockOf(pg)}`);
-      // The bingo card comes with you.
-      await pg.locator("[data-watch-bingo]").click();
-      await S.sheet().waitFor({ timeout: 10_000 });
-      check(/bingo/i.test(await S.sheet().innerText()), "Bingo opens his card over the watch along");
-      await S.shot("bingo");
-      await pg.keyboard.press("Escape");
-      await S.sheet().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      // Bingo has no door in the watch along (W1: the user may disable it altogether).
+      check((await pg.locator("[data-watch-bingo]").count()) === 0, "no Bingo door in the watch along");
       // End: he plays it, so Reveal your scores first.
       await pg.locator('[data-watch-nudge="end"]').click();
       await pg.locator("[data-watch-end]").waitFor({ timeout: 5000 });
@@ -786,7 +787,8 @@ const MIN = 60_000;
       await rp.locator('[data-start="stream"]').click();
       await rp.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       await rp.waitForTimeout(600);
-      check((await rp.locator("[data-gif-button]").count()) === 0, "no GIFs set up: no GIF button");
+      check((await rp.locator("[data-gif-button]").count()) === 0 && (await rp.locator("[data-watch-send]").count()) === 1, "no GIFs set up: no GIF chip, send only");
+      await rp.locator('[data-watch-nudge="time"]').first().click();
       await rp.locator('[data-watch-nudge="end"]').click();
       await rp.locator("[data-watch-end]").waitFor({ timeout: 5000 });
       const endText = await rp.locator("[data-watch-end]").innerText();
@@ -862,7 +864,7 @@ const MIN = 60_000;
       const live = xp.locator('[data-watch-card="6"][data-watch-status="live"]');
       await live.waitFor({ timeout: 30_000 });
       await xp.waitForTimeout(800);
-      check(/On air · Episode 6/i.test(await live.innerText()) && /zt_nd_riley left 1 reaction/.test(await live.innerText()), "Tonight: On air · Episode 6, riley left 1 reaction", await live.innerText());
+      check(/On air · Episode 6/i.test(await live.innerText()) && /zt_nd_riley left 1 message/.test(await live.innerText()), "Tonight: On air · Episode 6, riley left 1 message", await live.innerText());
       const movesAt = await xp.getByText(/^Your moves$/i).first().boundingBox().catch(() => null);
       const liveAt = await live.boundingBox();
       check(!!liveAt && (!movesAt || liveAt.y < movesAt.y) && (await xp.locator("[data-watch-card]").count()) === 1, "on air it leads Tonight (above Your moves), once", `${liveAt?.y} vs ${movesAt?.y}`);
@@ -888,14 +890,14 @@ const MIN = 60_000;
       await xp.locator("[data-watch-ad]").click();
       await xp.locator("[data-watch-say]").fill("zt: live from the couch");
       await xp.locator("[data-watch-say]").press("Enter");
-      await xp.locator('[data-reaction="text"][data-mine="1"]').waitFor({ timeout: 10_000 });
+      await xp.locator("[data-watch-chat] [data-chat-mine]").waitFor({ timeout: 10_000 });
       check((await said("alex")).some((x) => x.episode === 6 && x.text === "zt: live from the couch"), "saying something live: kept on Episode 6");
       // Move the clock to 4:40: riley's 4:00 has reached him.
       await xp.locator('[data-watch-nudge="time"]').click();
       await X1.sheet().locator("[data-watch-time]").fill("4:40");
       await X1.sheet().getByRole("button", { name: "Set" }).click();
-      await xp.waitForFunction(() => /live and loving it/.test(document.querySelector("[data-watch-stream]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
-      check(/live and loving it/.test(await xp.locator("[data-watch-stream]").innerText()), "at 4:40, riley's 4:00");
+      await xp.waitForFunction(() => /live and loving it/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
+      check(/live and loving it/.test(await xp.locator("[data-watch-chat]").innerText()), "at 4:40, riley's 4:00, in the chat");
       await X1.shot("live");
       await X1.wide("the live watch along");
       // riley joins the live airing, in step with alex.
@@ -1086,32 +1088,10 @@ const MIN = 60_000;
       const saidAt = Date.now();
       await rp3.locator("[data-watch-say]").fill("zt: right here with you");
       await rp3.locator("[data-watch-say]").press("Enter");
-      const heard = await pg.waitForFunction(() => /right here with you/.test(document.querySelector("[data-watch-stream]")?.textContent ?? ""), null, { timeout: 20_000 }).then(() => true, () => false);
+      const heard = await pg.waitForFunction(() => /right here with you/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 20_000 }).then(() => true, () => false);
       check(heard && Date.now() - saidAt < 15_000, "riley says something: sam has it within a poll or two", `${Date.now() - saidAt} ms`);
-      check(/What the people here say shows up as you reach it/.test(await pg.locator(layer).innerText()), "and the screen says so");
 
-      // Bingo: sam's tick on riley's card.
-      await rp3.locator("[data-watch-bingo]").click();
-      await RT.sheet().locator("[data-bingo-card]").waitFor({ timeout: 15_000 });
-      await pg.locator("[data-watch-bingo]").click();
-      await S.sheet().locator("[data-bingo-card]").waitFor({ timeout: 15_000 });
-      // Cards are dealt each their own: sam ticks a moment riley's card has too (if any), so his face lands on one of hers.
-      const rileyLabels = await RT.sheet().locator("[data-square]:not([disabled])").allInnerTexts();
-      const samSquaresEl = S.sheet().locator("[data-square]:not([disabled])");
-      const samLabels = await samSquaresEl.allInnerTexts();
-      const shared = samLabels.findIndex((l) => rileyLabels.includes(l));
-      const tickEl = samSquaresEl.nth(Math.max(0, shared));
-      const tickLabel = await tickEl.innerText();
-      await tickEl.click();
-      const onRiley = await until(async () => (await RT.sheet().locator("[data-bingo-together]").count()) === 1, 15_000);
-      check(onRiley && /zt_nd_sam ticked 1/.test(await RT.sheet().locator("[data-bingo-together]").innerText()), "sam ticks a square: riley's open card says so (sam ticked 1)", tickLabel);
-      if (shared >= 0) check((await RT.sheet().locator('[data-square-mates*="zt_nd_sam"]').count()) === 1, "his face on the same moment of her card", tickLabel);
-      await RT.sheet().locator("[data-bingo-card]").scrollIntoViewIfNeeded();
-      await RT.shot("bingo-together");
-      await rp3.keyboard.press("Escape");
-      await pg.keyboard.press("Escape");
-      await RT.sheet().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-      await S.sheet().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+      // Bingo's ticks together were here; Bingo has no door in the watch along since W1 (Bingo keeps its own checks: check-bingo-bank.js, check-desk-bingo.js).
 
       // riley closes it: sam's line says so.
       await rp3.locator(`${layer} button[aria-label="Close"]`).first().click();

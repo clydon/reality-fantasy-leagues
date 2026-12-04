@@ -1,0 +1,375 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, ChevronUp, X } from "lucide-react";
+import type { RedditComment } from "@/lib/server/reddit";
+import { Avatar } from "./bars";
+import { useSheetHistory } from "./sheet-history";
+
+// The live views' split and chat, one set of parts for a show's watch along (src/new/show/watch-along.tsx) and a sport's live view
+// (src/new/sports/live-view.tsx) (docs/PLAN-watch-along-split.md W1: "where the show and sports views need the same part, make it one
+// shared part both use"). The split: the night on top ([data-live-top]), a seam you drag, the chat under it, held to your moment.
+// The chat's lines: Reddit's (its badge), the couch's own on a plate with a face and a name, yours on the right, a result as a
+// divider, a call as a line that brings its card into view. Each view gathers its own lines; these draw them.
+
+// ---- the split ----
+
+/** The split between the night and the chat (the user, 2026-11-29: "we should have the adjustable split"): the top's share of the
+ *  two, 60% unless you've dragged it, kept on this phone for every game and episode. Never below 20% either way. */
+const SPLIT_KEY = "gys-live-split";
+export const SPLIT_DEFAULT = 0.6;
+export const clampSplit = (x: number) => Math.min(0.8, Math.max(0.2, x));
+
+function readSplit(): number {
+  try {
+    const v = Number(localStorage.getItem(SPLIT_KEY));
+    return v > 0 && v < 1 ? clampSplit(v) : SPLIT_DEFAULT;
+  } catch {
+    return SPLIT_DEFAULT;
+  }
+}
+
+function writeSplit(v: number) {
+  try {
+    if (v === SPLIT_DEFAULT) localStorage.removeItem(SPLIT_KEY);
+    else localStorage.setItem(SPLIT_KEY, String(v));
+  } catch {
+    // A private window: the split lasts the visit.
+  }
+}
+
+/** The split's share and a setter that keeps it (rounded, clamped). `widen` opens the top to at least a share (a call's line in the
+ *  chat bringing its card into view), without keeping it. */
+export function useSplit() {
+  const [split, setSplit] = useState(readSplit);
+  const keep = (v: number) => {
+    const x = Math.round(clampSplit(v) * 100) / 100;
+    setSplit(x);
+    writeSplit(x);
+  };
+  const widen = useCallback((min: number) => setSplit((x) => Math.max(x, min)), []);
+  return { split, keep, widen };
+}
+
+/**
+ * Dragging the seam between the night and the chat: the two panes follow the finger directly (no render a frame), and the share is
+ * kept when it lifts. The top is the seam's sibling ([data-live-top]); reading the newest, the chat stays at the newest.
+ */
+function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.RefObject<HTMLDivElement | null>, list: React.RefObject<HTMLOListElement | null>, onDone: (v: number) => void) {
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  });
+  useEffect(() => {
+    const el = seam.current;
+    if (!el) return;
+    let v: number | null = null;
+    let pinned = false;
+    const top = () => el.parentElement?.querySelector<HTMLElement>("[data-live-top]") ?? null;
+    const show = (x: number) => {
+      const t = top();
+      if (t) t.style.flex = `${x} 1 0`;
+      if (pane.current) pane.current.style.flex = `${1 - x} 1 0`;
+      if (pinned && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
+    const down = (e: PointerEvent) => {
+      // The chip on the seam is a button of its own, not a handle.
+      if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+      el.setPointerCapture(e.pointerId);
+      const l = list.current;
+      pinned = !!l && l.scrollHeight - l.scrollTop - l.clientHeight < 40;
+      v = -1;
+    };
+    // The share of the space the two grow into (their padding aside), so the seam sits under the finger.
+    const pad = (x: HTMLElement) => {
+      const cs = getComputedStyle(x);
+      return parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    };
+    const move = (e: PointerEvent) => {
+      if (v == null) return;
+      const tEl = top();
+      const cEl = pane.current;
+      if (!tEl || !cEl) return;
+      const t = tEl.getBoundingClientRect();
+      const free = t.height + cEl.getBoundingClientRect().height - pad(tEl) - pad(cEl);
+      if (free <= 0) return;
+      v = clampSplit((e.clientY - t.top - pad(tEl)) / free);
+      show(v);
+    };
+    const up = () => {
+      if (v != null && v >= 0) done.current(v);
+      v = null;
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+  }, [seam, pane, list]);
+}
+
+/** What the chat holds as you read it: at the newest while you're there; read back and it stays put, with a way down when
+ *  something new comes. */
+export function useChatScroll(count: number) {
+  const list = useRef<HTMLOListElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [leftAt, setLeftAt] = useState(0);
+  const missed = atBottom ? 0 : count - leftAt;
+  useEffect(() => {
+    const el = list.current;
+    if (el && atBottom) el.scrollTop = el.scrollHeight;
+  }, [count, atBottom]);
+  const onScroll = (e: React.UIEvent<HTMLOListElement>) => {
+    const el = e.currentTarget;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (bottom === atBottom) return;
+    setAtBottom(bottom);
+    if (!bottom) setLeftAt(count);
+  };
+  const down = () => {
+    const el = list.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setAtBottom(true);
+  };
+  return { list, pane, missed, onScroll, down, toBottom: () => setAtBottom(true) };
+}
+
+/**
+ * The seam between the night and the talk: a handle to drag, up for more chat, down for more of the night. A 25px band over a 1px
+ * line (it takes no height of its own); arrow keys move it, a double tap puts it back to 60/40. `chip` sits on its top edge (the
+ * show's chat filter, "Couch · r/survivor").
+ */
+export function Seam({ split, onKeep, chat, chip }: { split: number; onKeep: (v: number) => void; chat: ReturnType<typeof useChatScroll>; chip?: React.ReactNode }) {
+  const seam = useRef<HTMLDivElement>(null);
+  useSeamDrag(seam, chat.pane, chat.list, onKeep);
+  return (
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Drag to resize the top and the chat"
+      aria-valuemin={20}
+      aria-valuemax={80}
+      aria-valuenow={Math.round(split * 100)}
+      tabIndex={0}
+      ref={seam}
+      data-live-split={Math.round(split * 100)}
+      onDoubleClick={(e) => !(e.target as HTMLElement).closest("button") && onKeep(SPLIT_DEFAULT)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const step = e.key === "ArrowUp" ? -0.05 : e.key === "ArrowDown" ? 0.05 : null;
+        if (step != null) {
+          e.preventDefault();
+          onKeep(split + step);
+        } else if (e.key === "Home" || e.key === "End") {
+          e.preventDefault();
+          onKeep(e.key === "Home" ? 0.2 : 0.8);
+        }
+      }}
+      className="group relative z-[5] -my-3 flex h-[25px] flex-none cursor-row-resize touch-none select-none items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+    >
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
+      <span aria-hidden className="relative h-[5px] w-10 rounded-full bg-edge transition-colors group-active:bg-muted-foreground" />
+      {chip && <span className="absolute right-3 top-1/2 -translate-y-1/2 cursor-default">{chip}</span>}
+    </div>
+  );
+}
+
+/** The chat's pane: its list, held at the newest, fading in at the top, and New messages when you've read back. The list's own
+ *  data attributes (the checks' handles) come through `attrs`. Setting where you are hides it (it could be ahead of your screen). */
+export function ChatPane({ chat, split, paused, children, over, attrs }: { chat: ReturnType<typeof useChatScroll>; split: number; paused?: boolean; children: React.ReactNode; over?: React.ReactNode; attrs?: Record<string, string | boolean | undefined> }) {
+  const { pane, list, onScroll, missed, down } = chat;
+  return (
+    <div ref={pane} style={{ flex: `${1 - split} 1 0` }} className="relative flex min-h-0 flex-col">
+      <ol ref={list} {...attrs} aria-label="Chat" aria-live="polite" onScroll={onScroll} className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)] ${paused ? "invisible" : ""}`}>
+        {/* Short of a full pane, the newest still sit just above the input. */}
+        <li aria-hidden className="mt-auto" />
+        {children}
+      </ol>
+      {missed > 0 && (
+        <button type="button" data-chat-new onClick={down} className="nd-press absolute bottom-2 left-1/2 h-9 -translate-x-1/2 rounded-full bg-plate px-3.5 text-[13px] font-bold text-plate-foreground shadow-lg">
+          New messages
+        </button>
+      )}
+      {over}
+    </div>
+  );
+}
+
+// ---- the chat's lines ----
+
+/** A line arriving after the chat opened rises in; what was there when it opened doesn't. */
+const rise = (fresh: boolean) => (fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : "");
+const GRID = "grid grid-cols-[50px_1fr] gap-2";
+
+function Stamp({ when }: { when: string }) {
+  return <span className="type-num pt-[3px] text-[12px] text-muted-foreground">{when}</span>;
+}
+
+/** A Reddit comment's words, its GIFs drawn (Reddit writes them "![gif](giphy|ID)"; the user, 2026-11-29: the code showed as text)
+ *  and its other embeds (emotes, pictures by Reddit's own ids) left out. `text` masks swearing as you've chosen. */
+export function RedditBody({ body, text }: { body: string; text: (t: string) => string }) {
+  const parts = body.split(/(!\[[^\]]*\]\([^)]*\))/g);
+  return (
+    <>
+      {parts.map((part, i) => {
+        const embed = /^!\[[^\]]*\]\(([^)]*)\)$/.exec(part);
+        if (!embed) return part ? <span key={i}>{text(part)}</span> : null;
+        const giphy = /^giphy\|([A-Za-z0-9]+)/.exec(embed[1]);
+        return giphy ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Giphy's own GIF, as the comment had it
+          <img key={i} src={`https://i.giphy.com/media/${giphy[1]}/giphy.gif`} alt="GIF" loading="lazy" className="mt-1 block max-h-32 max-w-[70%] rounded-[6px]" />
+        ) : null;
+      })}
+    </>
+  );
+}
+
+/** Reddit's: its badge (a link to the comment) and its words. */
+export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean }) {
+  return (
+    <li data-chat-reddit={c.sub} data-reddit-at={c.at} className={`${GRID} ${rise(fresh)}`}>
+      <span data-reddit-stamp className="contents">
+        <Stamp when={when} />
+      </span>
+      <span className="min-w-0 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">
+        <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`r/${c.sub}, on Reddit`} className="mr-1.5 inline-block rounded-[3px] bg-[#ff4500] px-1.5 py-px align-[1px] text-[10.5px] font-extrabold text-white">
+          r/{c.sub}
+        </a>
+        <RedditBody body={c.body} text={text} />
+      </span>
+    </li>
+  );
+}
+
+/** The couch's own, on a plate: a face and a name, so it never reads as Reddit's. */
+export function CouchPlate({ userId, name, when, fresh, children }: { userId: string; name: string; when: string; fresh: boolean; children: React.ReactNode }) {
+  return (
+    <li data-chat-couch className={`${GRID} ${rise(fresh)}`}>
+      <Stamp when={when} />
+      <span className="min-w-0 rounded-[8px] bg-chyron/[.09] px-2.5 py-1.5 outline-1 -outline-offset-1 outline-chyron/30">
+        <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
+          <Avatar id={userId} name={name} size={20} />
+          {name}
+        </span>
+        <span className="mt-0.5 block text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">{children}</span>
+      </span>
+    </li>
+  );
+}
+
+/** Yours, on the right, stamped where you were; `onTakeBack` puts a small X on it (the room sheet's job, placed: W1). */
+export function MyBubble({ when, fresh, onTakeBack, children }: { when: string; fresh: boolean; onTakeBack?: () => void; children: React.ReactNode }) {
+  return (
+    <li data-chat-couch data-chat-mine className={`flex flex-col items-end gap-0.5 ${rise(fresh)}`}>
+      <span className="flex max-w-[78%] items-start gap-1">
+        {onTakeBack && (
+          <button type="button" data-take-back onClick={onTakeBack} aria-label="Take it back" className="relative -my-1.5 -ml-2 grid size-9 flex-none place-items-center rounded-full text-muted-foreground before:absolute before:-inset-1 before:content-[''] active:bg-card">
+            <X className="size-3.5" aria-hidden />
+          </button>
+        )}
+        <span className="min-w-0 rounded-[10px_10px_2px_10px] bg-card px-2.5 py-1.5 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">{children}</span>
+      </span>
+      <small className="text-[11.5px] text-muted-foreground">You · {when}</small>
+    </li>
+  );
+}
+
+/** A moment of the night (a result) as a divider across the chat: "15:30 · Eric found a clue". */
+export function ChatDivider({ when, children, ...rest }: { when: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <li {...rest} className="flex items-center gap-2 py-0.5 text-[12px] font-bold text-muted-foreground">
+      <i aria-hidden className="h-px flex-1 bg-border" />
+      <span className="max-w-[80%] truncate">
+        <span className="type-num font-semibold">{when}</span> · {children}
+      </span>
+      <i aria-hidden className="h-px flex-1 bg-border" />
+    </li>
+  );
+}
+
+/** How a call's line ends: what's yours to do ("Answer", outlined in the chyron's line), yours ("Savu" on white), how it went (a
+ *  tick when you called it), or a plain word. */
+export type CallLineStatus = { text: string; mark: "ask" | "mine" | "won" | null };
+
+/** A call in the chat: who made it and the question, and on the right what's yours to do or how it went. A tap brings its card into
+ *  view (348 e: one card to answer). */
+export function ChatCallLine({ by, ask, status, onClick, attrs }: { by: { userId: string | null; name: string; mine: boolean }; ask: string; status: CallLineStatus; onClick: () => void; attrs?: Record<string, string | undefined> }) {
+  return (
+    <button type="button" {...attrs} onClick={onClick} className="nd-press flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-secondary/60 px-2.5 py-2 text-left">
+      <Avatar id={by.userId ?? by.name} name={by.name} size={20} />
+      <span className="min-w-0 flex-1">
+        <b className="line-clamp-2 block text-[14.5px] font-semibold leading-snug">{ask}</b>
+        <span className="block truncate text-[12.5px] font-semibold text-muted-foreground">{by.mine ? "Your call" : `${by.name}'s call`}</span>
+      </span>
+      <span
+        className={`flex flex-none items-center gap-1 text-[13px] font-bold ${status.mark === "ask" ? "text-chyron-line" : status.mark === "won" ? "text-good" : status.mark === "mine" ? "rounded-[4px] bg-foreground px-1.5 py-0.5 text-background" : "text-muted-foreground"}`}
+      >
+        {status.mark === "won" && <Check className="size-3.5 stroke-[3]" aria-label="You called it" />}
+        {status.text}
+        {status.mark === "ask" && <ChevronUp className="size-3.5" aria-hidden />}
+      </span>
+    </button>
+  );
+}
+
+// ---- the filter ----
+
+// Reddit's threads shown or not, per game or episode for the visit (the chat's filter; the couch's messages always show).
+const redditOff = new Set<string>();
+const offListeners = new Set<() => void>();
+export function useRedditOff(key: string): [boolean, () => void] {
+  const off = useSyncExternalStore(
+    (l) => {
+      offListeners.add(l);
+      return () => offListeners.delete(l);
+    },
+    () => redditOff.has(key),
+    () => false
+  );
+  const toggle = () => {
+    if (redditOff.has(key)) redditOff.delete(key);
+    else redditOff.add(key);
+    offListeners.forEach((l) => l());
+  };
+  return [off, toggle];
+}
+
+/** A switch row of the chat's filter. */
+export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: string; label: string; line: string; on: boolean; busy?: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} data-chat-switch={data} disabled={busy} onClick={onToggle} className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-border text-left last:border-b-0">
+      <span className="min-w-0">
+        <b className="block text-[15px] font-semibold">{label}</b>
+        <small className="block text-[12.5px] text-muted-foreground">{line}</small>
+      </span>
+      <span aria-hidden className={`relative h-[26px] w-11 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-edge"}`}>
+        <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
+      </span>
+    </button>
+  );
+}
+
+/** What shows in the chat: a panel of switches, over the chat (`place`: where it opens from, the bar or the seam's chip). A tap
+ *  outside it closes it, and so does Back (a sheet's rule: it never leaves the live view). */
+export function ChatFilterPanel({ place, onClose, children }: { place: "bar" | "seam"; onClose: () => void; children: React.ReactNode }) {
+  useSheetHistory(true, onClose);
+  return (
+    <>
+      <button type="button" aria-label="Close" onClick={onClose} className="fixed inset-0 z-10 cursor-default" />
+      <div
+        data-chat-filter-panel
+        role="dialog"
+        aria-label="What shows in the chat"
+        className={`absolute inset-x-3 z-20 rounded-[12px] bg-card px-3 pb-1 pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both] ${place === "bar" ? "bottom-[calc(env(safe-area-inset-bottom,0px)+72px)]" : "top-4"}`}
+      >
+        {children}
+      </div>
+    </>
+  );
+}

@@ -504,10 +504,13 @@ export function CallsWaiting({ calls, sc, onScore }: { calls: CallView[]; sc: Sc
 }
 
 /** The game button at the thumb (the Games tab's own icon), wearing the ring of an open call's time left. */
-export function GameButton({ onClick, left, of }: { onClick: () => void; left: number | null; of: number }) {
-  const c = 2 * Math.PI * 25;
+export function GameButton({ onClick, left, of, bar = false }: { onClick: () => void; left: number | null; of: number; bar?: boolean }) {
+  // In the chat bar (W1) it's the sports bar's round 44 px button; the ring runs just inside its edge.
+  const box = bar ? 44 : 56;
+  const r = box / 2 - 3;
+  const c = 2 * Math.PI * r;
   return (
-    <button type="button" data-call-game onClick={onClick} aria-haspopup="dialog" aria-label={`Make a game on this episode${left != null ? `. A call is open, ${Math.ceil(left / 1000)} seconds left` : ""}`} className="nd-press relative grid h-14 place-items-center rounded-[10px] bg-card">
+    <button type="button" data-call-game onClick={onClick} aria-haspopup="dialog" aria-label={`Make a game on this episode${left != null ? `. A call is open, ${Math.ceil(left / 1000)} seconds left` : ""}`} className={`nd-press relative grid flex-none place-items-center bg-card ${bar ? "size-11 rounded-full" : "h-14 rounded-[10px]"}`}>
       <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <line x1="6" x2="10" y1="11" y2="11" />
         <line x1="8" x2="8" y1="9" y2="13" />
@@ -516,8 +519,8 @@ export function GameButton({ onClick, left, of }: { onClick: () => void; left: n
         <path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" />
       </svg>
       {left != null && (
-        <svg viewBox="0 0 56 56" className="pointer-events-none absolute inset-0 size-14 -rotate-90 motion-reduce:hidden" aria-hidden>
-          <circle cx="28" cy="28" r="25" fill="none" stroke="var(--color-chyron)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, left / of))} />
+        <svg viewBox={`0 0 ${box} ${box}`} className="pointer-events-none absolute inset-0 size-full -rotate-90 motion-reduce:hidden" aria-hidden>
+          <circle cx={box / 2} cy={box / 2} r={r} fill="none" stroke="var(--color-chyron)" strokeWidth="2.5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, left / of))} />
         </svg>
       )}
     </button>

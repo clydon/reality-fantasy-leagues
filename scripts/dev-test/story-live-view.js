@@ -12,6 +12,9 @@
 //
 //   node scripts/dev-test/story-live-view.js <outDir> [--width=390] [--phase=after] [--keep] [--tonight] [--full] [--cast] [--plain]
 //
+// --chat: the split's chat (docs/PLAN-watch-along-split.md W1, the mock's first phone) instead of the rest: alex at 14:00 with the
+// couch's lines (jordan's, riley's), riley's open call on Immunity and a stand-in Reddit thread (fake-reddit.js; r/zt_survivor, put
+// back after) paced in; the call's line tapped, the filter, typing (the GIF chip turns into send), sent, the seam dragged up.
 // --cast: the cast card (live-cast-card.tsx) instead of the rest: the row opening on game 1; a face on game 1 tapped (the row
 // sliding to the cast card, the face pressed, its sheet: stills along the way, with motion on); the cast's height with Who's out
 // off and on (it must hold); tonight's marks once revealed; the faces scrolled inside the card; a face's sheet and back. --plain: the season's cast without groups or photos while it runs (any
@@ -39,6 +42,11 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("story-li
 const MIN = 60_000;
 // --full: Tonight's stills the whole page long (for an inventory of what it shows), not the first view.
 const FULL = args.includes("--full");
+// --chat: the split's chat (W1), as the mock's first phone has it (the stand-in Reddit, the couch's lines, riley's open call).
+const CHAT = args.includes("--chat");
+const fakeReddit = require("./fake-reddit");
+let redditStub = null;
+let subWas = null;
 
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -71,16 +79,41 @@ const FULL = args.includes("--full");
     await add("riley", { entry: "rewardChallenge", group: "Savu", at: 8 * MIN });
     const { rows: savu } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1 AND tribe_name = 'Dina' AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = season_cast.season_id AND d.kind = 'elimination' AND d.castaway_name = season_cast.name) ORDER BY sort_order LIMIT 1", [sid]);
     await add("alex", { entry: "chosenForReward", people: [savu[0].name], at: 9 * MIN });
-    await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
-    await add("alex", { entry: "immunityChallengeGroup", group: "Dina", at: 18 * MIN + 20_000 });
-    const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
-    await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 2, at: 25 * MIN + 15_000, replaces: v1 });
-    await add("jordan", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN });
+    // --chat stops at 14:00, before them: riley's call on Immunity is open.
+    if (!CHAT) {
+      await add("jordan", { entry: "immunityChallengeGroup", group: "Toka", at: 17 * MIN + 40_000 });
+      await add("alex", { entry: "immunityChallengeGroup", group: "Dina", at: 18 * MIN + 20_000 });
+      const v1 = await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 1, at: 25 * MIN });
+      await add("jordan", { entry: "tribalCouncil", people: [out1], votes: 2, at: 25 * MIN + 15_000, replaces: v1 });
+      await add("jordan", { entry: "tribalCouncil", out: true, people: [out1], at: 26 * MIN });
+    }
     // Riley says something at 27:00 (the line above the thumb, Round 2n).
     await as.riley.call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at: 27 * MIN, kind: "text", text: "zt: Savu all the way" });
 
     if (PLAIN) await pool.query("UPDATE season_cast SET tribe_name = NULL, photo_url = NULL WHERE season_id = $1", [sid]);
-    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
+    if (CHAT) {
+      // What the mock's first phone has: the couch's lines before 14:00, riley's call on Immunity (made at her 13:30, open five
+      // minutes, past its Undo), and r/zt_survivor's episode thread on a stand-in Reddit (a line every 40 s from airtime).
+      await as.jordan.call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at: 12 * MIN + 10_000, kind: "text", text: "zt: no way he keeps that a secret" });
+      await as.riley.call("POST", `/api/seasons/${sid}/watch/6?couch=${couch}`, { at: 13 * MIN, kind: "text", text: "zt: Savu has the momentum" });
+      await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
+      const offers = (await as.riley.call("GET", `/api/seasons/${sid}/watch/6/calls?couch=${couch}&at=${13 * MIN + 30_000}`)).body?.offers ?? [];
+      const offer = offers.find((o) => /^wins:/.test(o.id) && /immunity/i.test(o.question)) ?? offers.find((o) => /^wins:/.test(o.id)) ?? offers[0];
+      if (offer) {
+        const made = await as.riley.call("POST", `/api/seasons/${sid}/watch/6/calls?couch=${couch}`, { offer: offer.id, at: 13 * MIN + 30_000, span: 5 });
+        await pool.query("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [made.body?.id]);
+      }
+      const { rows: sub } = await pool.query("SELECT sh.id, sh.subreddit FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [sid]);
+      subWas = sub[0];
+      await pool.query("UPDATE shows SET subreddit = 'zt_survivor' WHERE id = $1", [subWas.id]);
+      const { rows: air } = await pool.query("SELECT date_trunc('minute', now() - interval '30 minutes') AS t");
+      const airAt = new Date(air[0].t).getTime();
+      const said = ["He found it in the bag?? Production really wants him to have it", "Toka cannot lose another one", "Savu eating good tonight", "the edit on Kristin is wild", "Jelly is playing chess", "that clue was NOT hidden", "who is cutting this episode lol"];
+      const comments = [];
+      for (let t = airAt, k = 0; t < Date.now(); t += 40_000, k++) comments.push({ id: `ztsl${k}`, at: t, score: (k % 5) + 2, body: `ZT ${said[k % said.length]}` });
+      redditStub = await fakeReddit.start({ threads: [{ sub: "zt_survivor", id: "ztsplit", title: "ZT Survivor 51 | E6 | Eastern Time Discussion", created: airAt - 15 * 60_000 }], comments: { ztsplit: comments }, upTo: () => Date.now() });
+    }
+    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, motion: "off", ...(redditStub ? { headers: { "x-gys-reddit": redditStub.url } } : {}) });
     closers.push(b.close);
     const pg = b.page;
     await pg.emulateMedia({ reducedMotion: "reduce" });
@@ -173,6 +206,46 @@ const FULL = args.includes("--full");
     await pg.waitForTimeout(2500);
     await shot("live");
     if (phase === "before") return;
+    if (CHAT) {
+      // The mock's first phone (docs/PLAN-watch-along-split.md W1): alex at 14:00 (Reward scored, Immunity not yet), the couch's
+      // lines, riley's open call on Immunity, Reddit's thread paced into the chat around his moment.
+      await pg.locator('[data-watch-nudge="time"]').first().click();
+      await sheet().locator("[data-watch-time]").fill("14:00");
+      await sheet().getByRole("button", { name: "Set" }).click();
+      await pg.waitForTimeout(800);
+      await closeSheet();
+      // Reddit paces a comment every 6 to 10 s from the three minutes up to his moment.
+      await pg.waitForTimeout(26_000);
+      await shot("chat-split");
+      const line = pg.locator("[data-watch-chat] [data-call-chat-line]").first();
+      if (await line.count()) {
+        await line.click();
+        await pg.waitForTimeout(900);
+        await shot("chat-call-line");
+      }
+      await pg.locator("[data-chat-filter]").first().click();
+      await pg.waitForTimeout(500);
+      await shot("chat-filter");
+      await pg.mouse.click(width / 2, 200);
+      await pg.locator("[data-chat-filter-panel]").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+      await pg.locator("[data-watch-say]").fill("zt: Savu has this");
+      await pg.waitForTimeout(300);
+      await shot("chat-typing");
+      await pg.locator("[data-watch-send]").click();
+      await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: Savu has this")').waitFor({ timeout: 5000 }).catch(() => {});
+      await pg.waitForTimeout(600);
+      await shot("chat-sent");
+      // Dragged up: more chat.
+      const seam = await pg.locator("[data-live-split]").boundingBox();
+      await pg.mouse.move(width / 2, seam.y + seam.height / 2);
+      await pg.mouse.down();
+      await pg.mouse.move(width / 2, seam.y - 170, { steps: 8 });
+      await pg.mouse.up();
+      await pg.waitForTimeout(500);
+      await shot("chat-dragged");
+      await pg.evaluate(() => localStorage.removeItem("gys-live-split"));
+      return;
+    }
     if (args.includes("--outlast")) {
       // The Outlast card (the fixture's "Couch Cup": three castaways each, scored by how long they last), walked as a person does:
       // swipe to it, read it, tap someone (the compare), the fold, Reveal all (tonight's vote lands on it), a face, Back.
@@ -314,9 +387,7 @@ const FULL = args.includes("--full");
     // The board moves, then its bars and numbers (about 1.5 s).
     await pg.waitForTimeout(1600);
     await shot("landed");
-    // Then the line is one-tap reactions to it (Round 2n).
-    await pg.locator("[data-quick]").waitFor({ timeout: 6000 });
-    await shot("quick");
+    await pg.locator("[data-landed]").waitFor({ state: "detached", timeout: 6000 }).catch(() => {});
     await pg.locator('[data-result][data-mine="1"] button').first().click();
     await pg.waitForTimeout(700);
     await shot("tap-yours");
@@ -325,26 +396,19 @@ const FULL = args.includes("--full");
     await pg.waitForTimeout(700);
     await shot("tap-theirs");
     await closeSheet();
-    await pg.locator("[data-room]").click();
-    await pg.waitForTimeout(600);
-    await shot("room");
-    await closeSheet();
     await pg.locator('[data-watch-nudge="time"]').first().click();
     await pg.waitForTimeout(600);
     await shot("clock");
-    // The controls the live view moved still work: a comment from the reactions sheet, -10s from the clock sheet, End.
+    // The controls still work: a comment from the chat bar (the room sheet went with the split, W1), -10s from the clock sheet, End.
     await closeSheet();
     let fails = 0;
     const check = (ok, what) => {
       console.log(`${ok ? "PASS" : "FAIL"} ${what}`);
       if (!ok) fails++;
     };
-    await pg.locator("[data-room]").click();
-    await sheet().locator("[data-watch-say]").fill("zt: from the live view");
-    // A sheet's foot sits outside its dialog's element: the page's one Send.
-    await pg.getByRole("button", { name: "Send", exact: true }).click({ timeout: 5000 });
-    check(await sheet().locator('[data-reaction="text"][data-mine="1"]:has-text("zt: from the live view")').waitFor({ timeout: 5000 }).then(() => true, () => false), "a comment from the reactions sheet lands in it");
-    await closeSheet();
+    await pg.locator("[data-watch-say]").fill("zt: from the live view");
+    await pg.locator("[data-watch-send]").click({ timeout: 5000 });
+    check(await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: from the live view")').waitFor({ timeout: 5000 }).then(() => true, () => false), "a comment from the chat bar lands in the chat");
     const clockOf = async () => Number(await pg.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
     const before = await clockOf();
     await pg.locator('[data-watch-nudge="time"]').first().click();
@@ -370,6 +434,13 @@ const FULL = args.includes("--full");
     if (b.errors.length) console.log("page errors:", b.errors.slice(0, 5));
   } finally {
     for (const c of closers) await c().catch(() => {});
+    await redditStub?.close().catch(() => {});
+    if (subWas) await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [subWas.id, subWas.subreddit]);
+    if (CHAT) {
+      await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
+      await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = 6 AND text LIKE 'zt:%'", [sid]);
+      await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
+    }
     for (const who of sessions) await as[who].call("POST", `/api/seasons/${sid}/watch/6/session?couch=${couch}`, { at: 0, leave: true }).catch(() => {});
     if (!args.includes("--keep")) {
       await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);

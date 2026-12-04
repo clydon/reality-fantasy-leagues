@@ -92,9 +92,9 @@ test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) onl
 });
 
 test("the card's line: who left reactions and how many, never what", () => {
-  assert.equal(W.leftLine(["riley", "sam"], 23), "riley and sam left 23 reactions · they show up as you reach them");
-  assert.equal(W.leftLine(["riley"], 1), "riley left 1 reaction · they show up as you reach them");
-  assert.equal(W.leftLine(["riley", "sam", "jordan", "casey"], 9), "riley, sam and 2 more left 9 reactions · they show up as you reach them");
+  assert.equal(W.leftLine(["riley", "sam"], 23), "riley and sam left 23 messages · they show up as you reach them");
+  assert.equal(W.leftLine(["riley"], 1), "riley left 1 message · they show up as you reach them");
+  assert.equal(W.leftLine(["riley", "sam", "jordan", "casey"], 9), "riley, sam and 2 more left 9 messages · they show up as you reach them");
   assert.match(W.leftLine([], 0), /^Be the first/);
 });
 

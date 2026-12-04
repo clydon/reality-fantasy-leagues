@@ -12,8 +12,6 @@ export type ReactionKind = "text" | "gif" | ReactKind;
 export const TEXT_MAX = 200;
 /** No episode runs longer than six hours (the column's check). */
 export const MAX_RUNTIME_MS = 6 * 3600_000;
-/** On a jump (opening, or moving the clock), the stream shows what was said this long before where you are. */
-export const STREAM_BACK_MS = 90_000;
 
 export const isReactKind = (k: unknown): k is ReactKind => typeof k === "string" && (REACT_KINDS as readonly string[]).includes(k);
 
@@ -200,8 +198,8 @@ export function namesLine(names: string[]): string {
 
 /** Tonight's card, and the start screen: who on the couch left reactions on the episode (a count, never what they said). */
 export function leftLine(people: string[], count: number): string {
-  if (!count || !people.length) return "Be the first. Your reactions wait for whoever watches next.";
-  return `${namesLine(people)} left ${count} ${count === 1 ? "reaction" : "reactions"} · they show up as you reach them`;
+  if (!count || !people.length) return "Be the first. What you say waits for whoever watches next.";
+  return `${namesLine(people)} left ${count} ${count === 1 ? "message" : "messages"} · they show up as you reach them`;
 }
 
 /** "riley is watching now", "riley and sam are watching now" (who on the couch has this episode's watch along open). */

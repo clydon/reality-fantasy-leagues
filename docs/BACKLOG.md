@@ -1130,6 +1130,19 @@ src/lib/game/shadow.ts. Drop the tables later, in a deploy of their own, after a
 
 ### Docs and tooling
 
+**353. check-new-watch-along.js's browser half went stale with Tonight's redesign.** Tonight's Watch along card left Tonight in
+d91c6807 (2026-11-15), and the check waited for it. Noticed by the watch along split's W1 (2026-12-04), which opens the watch along
+by its address when the card isn't there, so the chat steps run (184 pass on 2026-12-04; W1 also brought the Start's words, the
+bar's pins and the clock sheet's −10 s and End up to date). Still stale, stopping the run: End's "Reveal your scores first" words,
+"Close: back to Tonight, the screen let go", and a later wait for the Watch along card. Bring them up to today's screens, then let
+the rest of the check run. Likewise check-sport-live.js's first step ("way in: a game you play opens from its season's Tonight"):
+the season's This week page has no Start watching button now; every live-view step after it passes (W1 taught it 348 g's Skip to
+live ask). [S · tooling]
+
+**354. walkthrough.js calls-before: "Tap the first castaway" on Tonight's calls sheet is not as expected.** Seen while W1 of the
+watch along split ran the walkthrough's calls scenarios on 2026-12-04. W1 doesn't touch that sheet (`CallsBeforeSheet`). Is it the
+sheet or the scenario? [S · show calls]
+
 **151. Regenerate CORE-GAME-CATALOG.md from the new gallery.** scripts/core-game-catalog.js reads the retired wizard's library.
 Teach it src/lib/game/start-gallery, then regenerate. In the same pass, fix GAME-PIECES.md's stale lines: a parlay on a split pot
 plays since 8efea239, "Planned: what track C adds" becomes "What track C added", and lineup slots (`count.slots`) get described.
