@@ -129,3 +129,14 @@ your moment, with **−10 s and +10 s** either side; under the track, only the p
 it says "as you set it". **The chat is held after a covered result, whoever timed it** (the user retracted "once timed by more than one
 person the chat doesn't have to reveal it" for the forgotten-pause case): couch and Reddit after the covered moment wait behind one line
 ("14 messages after it are held until you've seen it") and come through when you've seen it. Still open: the chat nudge, keep or not.
+
+**Round 6 (the user, 2026-12-04):** the chat nudge is dropped. **The character sheet as a card** ("with shows I found it's very useful
+... not a bad idea for sports: the active players, real-time injury status questionable/out"): **pinned first in the stack** (who's who,
+not state: it never moves; a watcher with no games has it open). **A show's** folds to a **rail of faces with first names** and each
+group's colour (the name always goes with the face; most "who's that?" needs no tap); opened, it's live-cast-card.tsx's card (everyone
+still in by group, Who's out, a face opens the sheet); someone you've seen go home: it opens itself, their face lifts, greys and drops
+into "Out · Ep 6", then folds to the rail without them. **Sports'** folds to one line, "Players · ARI 23 · SF 23 active", with live
+status chips (Q, OUT); opened, status first (who's questionable or out, and why), then by team; no marks for whose (as the show's card).
+A new folding rule from it: **nothing opens itself over a call waiting on you**: the change says itself on its line ("Purdy
+questionable to return", the chip popping to 3 Q). The data for in-game status (ESPN's injury notes, "questionable to return" in the
+plays) is a build-time check.
