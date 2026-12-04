@@ -122,3 +122,10 @@ TV now, your clock, ±10 s, ±1 min: "whoops, I paused the app when I was really
 (curiosity):** a covered result's second level names the part first ("Immunity's result", then who marked it), so you can stop ("there
 hasn't been an Immunity yet"); when it's far earlier than that part usually comes in this show (from its other episodes' marks), a red
 "Heads up" says so before the hold. Pruned from the mock: the first mark draft, the playhead chip, the slide, the pill hold.
+
+**Round 5 (the user, 2026-12-04):** the time picker was over-engineered: no live clock, no "where your clock is". **The save defaults
+to the moment you started scoring** ("Saves at 41:12 when you started"); **Change opens a slider in place**, through the episode up to
+your moment, with **−10 s and +10 s** either side; under the track, only the parts you've seen (Reward, Immunity) as landmarks; moved,
+it says "as you set it". **The chat is held after a covered result, whoever timed it** (the user retracted "once timed by more than one
+person the chat doesn't have to reveal it" for the forgotten-pause case): couch and Reddit after the covered moment wait behind one line
+("14 messages after it are held until you've seen it") and come through when you've seen it. Still open: the chat nudge, keep or not.
