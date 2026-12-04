@@ -179,7 +179,8 @@ Newest first. The plan or archive section named holds the detail.
   "Round 19's fixes": a pool picked in private reveals at its part's start (its maker locking in first had shut everyone else out), a
   call made during a stoppage now opens and settles, the Undo toast no longer lies over the answers, Start it and Undo don't wait for
   the page's reads, answers show at once, the pool's Change, a call's take-back said with Undo, Skip to live's Undo, the chat's failed
-  Send said. **Waits on the user:** the push; then BACKLOG 346-349 (348 is the design round's list).
+  Send said. Story: https://claude.ai/artifact/Vc7WF5D5qBSUndEqFuRmiP. **Waits on the user:** the push; then BACKLOG 346-349 (348
+  is the design round's list).
 - **Show calls step 7: the episode thread answers the calls** (the user's idea, 2026-12-02; measured, not wired):
   [PLAN-show-calls.md](PLAN-show-calls.md) step 7. A free local model (Gemma 4 E4B, 5 GB: fits the free VM) labels the live
   thread's comments; our rule decides. On 4 CPU cores a read every minute stays under a minute, but it's 3 right, 1 wrong, 2
