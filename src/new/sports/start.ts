@@ -26,6 +26,9 @@ export function useStartSport() {
     if (going.current) return;
     going.current = true;
     setBusy(true);
+    // Said at once, and again if it's slow, so a start on its way never looks stalled; the next toast says how it went.
+    toast.working("Starting your game…");
+    const slow = setTimeout(() => toast.working("Still starting your game…"), 6000);
     try {
       const r = await sportsApi.start(couch.id, { tell: true, ...ask });
       // To the game at once; everything else reads again behind it (home alone took 6 to 9 seconds on production, 2026-12-03, and
@@ -48,6 +51,7 @@ export function useStartSport() {
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
+      clearTimeout(slow);
       going.current = false;
       setBusy(false);
     }

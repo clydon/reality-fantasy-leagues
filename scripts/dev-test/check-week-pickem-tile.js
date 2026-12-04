@@ -5,9 +5,11 @@
 //
 // On nfl-slate-fixture.js (the recorded NFL season through its stand-in ESPN), as zt_nfl_ann, the clock --before minutes ahead of
 // --week's first game: the league's Games tab, the tile tapped, what the start answered and how long it took, the page after, a
-// reload, and /api/me/home's answer; the tile is tapped twice, and one start must go out (five taps made five games on production). Shots and the network lines go to --out.
+// reload, and /api/me/home's answer; the tile is tapped twice, and one start must go out (five taps made five games on production).
+// --slow=<ms> holds the start back that long (production's took up to 21 s that night): the shots then show the working toast and
+// the tile's spinner (2-just-tapped), and "Still starting" after six seconds (2b-still). Shots and the network lines go to --out.
 //
-//   BASE=http://localhost:3013 node scripts/dev-test/check-week-pickem-tile.js [--week=11] [--before=5] [--width=390] [--out=<dir>] [--keep]
+//   BASE=http://localhost:3013 node scripts/dev-test/check-week-pickem-tile.js [--week=11] [--before=5] [--slow=8000] [--width=390] [--out=<dir>] [--keep]
 //
 // Needs the app (BASE), the local database and the NFL recording. Brings the fixture up and takes it down after unless --keep. Never
 // beside another check on nfl-slate-fixture.js.
@@ -24,6 +26,7 @@ const BEFORE = Number(opt("before", 5));
 const W = Number(opt("width", 390));
 const OUT = opt("out", path.join(os.tmpdir(), "week-pickem-tile"));
 const KEEP = args.includes("--keep");
+const SLOW = Number(opt("slow", 0));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
@@ -51,6 +54,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       log.push(`${new Date().toISOString()} ${r.request().method()} ${u.replace(b.BASE, "")} ${r.status()} ${r.status() >= 400 ? body : ""}`);
     });
     p.on("pageerror", (e) => log.push(`PAGEERROR ${e.message}`));
+    if (SLOW) await p.route("**/api/sports/start?*", async (route) => (route.request().method() === "POST" ? (await sleep(SLOW), route.continue()) : route.continue()));
     try {
       await p.goto(`${b.BASE}/league/${fx.LEAGUE}/games`, { waitUntil: "domcontentloaded", timeout: 90000 });
       const tile = p.locator('[data-game-tile="week-pickem"]');
@@ -67,6 +71,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       console.log(`the tile while it starts: ${/Starting/.test(shown || "") ? "says Starting…" : "says nothing new"}`);
       await sleep(1200);
       await p.screenshot({ path: path.join(OUT, `2-just-tapped-${W}.png`) });
+      const said = await p.locator('[data-toast="working"]').textContent().catch(() => null);
+      console.log(`the toast while it starts: ${said ?? "none"}`);
+      if (SLOW > 7000) {
+        await sleep(5500);
+        await p.screenshot({ path: path.join(OUT, `2b-still-${W}.png`) });
+        console.log(`the toast after six seconds: ${(await p.locator('[data-toast="working"]').textContent().catch(() => null)) ?? "none"}`);
+      }
       await p.waitForURL(/\/game\//, { timeout: 120000, waitUntil: "commit" }).catch(() => {});
       console.log(`after the tap: ${p.url().replace(b.BASE, "")} (${Date.now() - t0} ms)`);
       await sleep(1500);

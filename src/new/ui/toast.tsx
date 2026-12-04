@@ -18,6 +18,8 @@ interface Toast {
   /** The end button's word when it isn't Undo ("See it": Start a game's AI wait, ready while you were elsewhere). */
   label?: string;
   quiet?: boolean;
+  /** Something on its way (a game starting): a spinner, up until what it was waiting for replaces it. */
+  working?: boolean;
 }
 
 const useToasts = create<{ current: Toast | null; shown: boolean; lift: number }>(() => ({ current: null, shown: false, lift: 0 }));
@@ -38,6 +40,14 @@ export function toast(text: string, opts: { undo?: () => void; label?: string; q
 /** Why something can't be done, or what went wrong: no tick. */
 toast.quiet = (text: string) => toast(text, { quiet: true });
 
+/** Something on its way (the user, 2026-12-03, of a start that took 20 seconds with nothing on screen: "For all I know it stalled and
+ *  had a js error"): a spinner in the tag, up until the next toast says how it went (a minute at most, should nothing come). */
+toast.working = (text: string) => {
+  clearTimeout(hideTimer);
+  useToasts.setState({ current: { id: ++seq, text, working: true }, shown: true, lift: floorOf() });
+  hideTimer = setTimeout(dismiss, 60_000);
+};
+
 function dismiss() {
   useToasts.setState({ shown: false });
 }
@@ -54,16 +64,22 @@ export function ToastHost() {
       style={{ paddingBottom: lift ? `${lift + 10}px` : "calc(14px + env(safe-area-inset-bottom, 0px))" }}
     >
       <div
-        data-toast={current?.quiet ? "quiet" : "done"}
+        data-toast={current?.working ? "working" : current?.quiet ? "quiet" : "done"}
         className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,visibility] duration-500 ease-[cubic-bezier(.34,1.45,.64,1)] motion-reduce:transition-none ${
           // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4).
           shown && current ? "visible translate-y-0" : "invisible translate-y-[160%]"
         }`}
       >
         <span
-          className={`tag-cut grid place-items-center pl-2.5 pr-4 [--tag-slant:10px] ${current?.quiet ? "bg-quiet-tag text-quiet-tag-foreground" : "bg-good text-good-foreground"}`}
+          className={`tag-cut grid place-items-center pl-2.5 pr-4 [--tag-slant:10px] ${current?.quiet || current?.working ? "bg-quiet-tag text-quiet-tag-foreground" : "bg-good text-good-foreground"}`}
         >
-          {current?.quiet ? <Info className="size-[18px]" strokeWidth={2.6} aria-hidden /> : <Check className="size-[18px]" strokeWidth={3} aria-hidden />}
+          {current?.working ? (
+            <span className="size-[18px] animate-spin rounded-full border-[2.5px] border-current border-t-transparent motion-reduce:animate-none" aria-hidden />
+          ) : current?.quiet ? (
+            <Info className="size-[18px]" strokeWidth={2.6} aria-hidden />
+          ) : (
+            <Check className="size-[18px]" strokeWidth={3} aria-hidden />
+          )}
         </span>
         <span className="tag-tuck flex flex-1 items-center justify-between gap-2 py-3 pl-[18px] pr-3 text-sm font-semibold [--tag-slant:10px]">
           {current?.text}

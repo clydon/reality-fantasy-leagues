@@ -36,7 +36,16 @@ export function GameTile(p: { data: string; icon: string; colors?: (string | nul
       onClick={p.busy ? undefined : p.onClick}
       className={`nd-press flex min-h-[132px] min-w-0 flex-col gap-0.5 rounded-[8px] p-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground ${p.soon ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge" : "bg-card"}`}
     >
-      <GameArt icon={p.icon} colors={p.colors} soon={p.soon} />
+      <span className="relative self-start">
+        <span className={p.busy ? "block opacity-40" : "block"}>
+          <GameArt icon={p.icon} colors={p.colors} soon={p.soon} />
+        </span>
+        {p.busy && (
+          <span className="absolute inset-0 grid place-items-center" aria-hidden>
+            <span className="size-6 animate-spin rounded-full border-[3px] border-border border-t-foreground motion-reduce:animate-none" />
+          </span>
+        )}
+      </span>
       <b className={`mt-1.5 text-[14px] leading-tight ${p.soon ? "text-muted-foreground" : ""}`}>{p.name}</b>
       <small className="text-[11.5px] leading-snug text-muted-foreground">{p.line}</small>
       <em className={`mt-auto pt-1.5 text-[11px] font-bold not-italic tracking-[.02em] ${p.busy ? "animate-pulse text-foreground" : "text-muted-foreground"}`}>{p.busy ? "Starting…" : p.length}</em>
