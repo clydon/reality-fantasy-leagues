@@ -1,30 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { LiveSeen, ScoreIt } from "../data";
-import { FoldButton } from "../ui/fold";
+import { CastShell, type CastSide } from "../ui/cast-card";
+import { StatTable } from "../stats/stat-table";
 import { firstOf, whatOf } from "./live-view";
 
-// The live view's cast card (docs/design-round/live-cast-card-spec.md, -pfd.md; the user, 2026-12-02: "helpful for people who are
-// bad at names"): everyone still in as faces with their names, by the show's groups, first in the swipe row with the games opening
-// beside it. No marks for whose they are (the user: "don't mark players at all"); only the last thing you've revealed someone doing
-// tonight, so a name in the feed finds its face. Who's out adds the people who left before tonight (and anyone you've seen leave
-// tonight) dimmed, with when, in their own group. The card holds its height: the faces scroll inside it, each group's heading
-// pinned as it goes. A face opens the app's cast sheet; a face tapped on a game card comes here first (`focus`: the row slides
-// over, the card scrolls to them, their face is pressed, then the sheet). Any show: its own words, groups or none, photos or none.
+// The watch along's cast card (docs/PLAN-watch-along-split.md W3; first designed in docs/design-round/live-cast-card-spec.md: "helpful
+// for people who are bad at names"), pinned first in the top. Folded, it's a rail: one row of faces with first names and each group's
+// colour, swiped sideways when the cast is longer than the row, the faces fading under a round button at its end that opens the card;
+// who's out ends the rail past a thin divider. No count on the rail (the user: "still in" only fits a competition). Opened (the shared
+// shell, src/new/ui/cast-card.tsx): Faces · Stats, the count in the show's own words ("12 still in" only where people leave), everyone
+// by group, then who's out, greyed, with the episode they went, the most recent first (the user: shown by default). A face anywhere
+// opens that person's sheet. Someone goes home: once you've seen it the card opens itself (src/new/ui/fold.tsx), scrolled so their
+// group and Out are both in view; their face lifts and greys and moves to the head of Out, its episode in red, then it folds to the
+// rail. Its Stats side is the stats table's calm top (stat-table.tsx `calm`), with Tonight counted to your moment. Any show: its own
+// words, groups or none, photos or none, people leaving or not. No marks for whose they are (the user: "don't mark players at all").
 
-type Person = { name: string; photo: string | null; group: string | null; color: string | null; out: string | null };
+type Person = { name: string; photo: string | null; group: string | null; color: string | null; out: number | null };
 
-const OUT_KEY = "gys-live-cast-out";
-/** The faces' window at most (about three and a half rows at 390, so a cut-off row says there's more). */
-const MAX_H = 400;
-const readOut = () => {
-  try {
-    return localStorage.getItem(OUT_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const still = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -49,161 +44,263 @@ export function tonightOf(results: LiveSeen[], sc: ScoreIt): { did: Map<string, 
   return { did, groupDid, left };
 }
 
-function Tile({ p, sc, did, pressed, onOpen }: { p: Person; sc: ScoreIt; did: string | null; pressed: boolean; onOpen: (name: string) => void }) {
+/** Tonight's counts by person and stat key, from the results you've seen (a covered one adds nothing until you have). */
+export function tonightCounts(results: LiveSeen[]): Map<string, Record<string, number>> {
+  const out = new Map<string, Record<string, number>>();
+  const add = (who: string, key: string, n: number) => {
+    const k = who.toLowerCase();
+    const x = out.get(k) ?? {};
+    x[key] = (x[key] ?? 0) + n;
+    out.set(k, x);
+  };
+  for (const r of results) {
+    const x = r.result;
+    if (r.covered || !x || x.kind !== "event" || !x.moment) continue;
+    for (const p of x.people) add(p, x.moment, x.units ?? 1);
+    if (x.onMoment) for (const p of x.on ?? []) add(p, x.onMoment, 1);
+  }
+  return out;
+}
+
+/** Whether people leave this show (a competition): someone has, or its Score it has a way out to record. */
+export function leavesOf(sc: ScoreIt, left: Set<string>): boolean {
+  return (sc.gone ?? []).length > 0 || left.size > 0 || sc.shapes.segments.some((s) => s.entries.some((e) => (e.wayOut ?? []).length > 0));
+}
+
+/** Everyone in their groups (the show's order), then who's out, the most recent first; tonight's leavers at Out's head. */
+function peopleOf(sc: ScoreIt, left: Set<string>, n: number) {
+  const colorOf = (g: string | null) => (g ? (sc.groups.find((x) => x.name === g)?.color ?? null) : null);
+  const inNow: Person[] = sc.cast.filter((c) => !left.has(c.name)).map((c) => ({ ...c, color: colorOf(c.group), out: null }));
+  const tonight: Person[] = sc.cast.filter((c) => left.has(c.name)).map((c) => ({ ...c, color: colorOf(c.group), out: n }));
+  const before: Person[] = [...(sc.gone ?? [])].sort((a, b) => b.episode - a.episode).map((c) => ({ name: c.name, photo: c.photo, group: c.group, color: c.color, out: c.episode }));
+  const order = sc.groups.map((g) => g.name);
+  const groups = [...order.map((g) => ({ name: g as string | null, people: inNow.filter((p) => p.group === g) })), { name: null, people: inNow.filter((p) => !p.group || !order.includes(p.group)) }].filter((s) => s.people.length);
+  return { groups, out: [...tonight, ...before], stillIn: inNow.length };
+}
+
+/** A face with its first name and its group's colour: the rail's and the card's. */
+function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person; sc: ScoreIt; n: number; size: "rail" | "card"; onOpen: (name: string) => void; lift?: boolean; did?: string | null }) {
   const first = firstOf(sc, p.name);
+  const out = p.out != null;
+  const rail = size === "rail";
   return (
-    <li>
-      <button
-        type="button"
-        data-cast-face={p.name}
-        data-out={p.out ? "1" : undefined}
-        data-pressed={pressed ? "1" : undefined}
-        onClick={() => onOpen(p.name)}
-        aria-label={`${p.name}${p.out ? `, ${p.out.toLowerCase()}` : ""}${did ? `, ${did} tonight` : ""}`}
-        className={`nd-press flex w-full flex-col items-stretch gap-1 rounded-[6px] text-center transition-transform duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none ${pressed ? "scale-[.92]" : ""}`}
-      >
-        <span className={`relative block aspect-square w-full overflow-hidden rounded-[6px] bg-secondary transition-shadow duration-150 ${p.out ? "opacity-40 grayscale" : ""} ${pressed ? "ring-2 ring-foreground" : ""}`}>
-          {p.photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
-            <img src={p.photo} alt="" loading="lazy" className="size-full object-cover" />
-          ) : (
-            <b className="type-caption grid size-full place-items-center text-[26px] text-muted-foreground">{first[0]}</b>
-          )}
-          {p.color && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: p.color }} />}
-        </span>
-        <b className={`block truncate text-[14px] leading-tight ${p.out ? "text-muted-foreground" : ""}`}>{first}</b>
-        {p.out ? (
-          <small className="-mt-0.5 block truncate text-[12px] leading-tight text-muted-foreground">{p.out}</small>
-        ) : did ? (
-          <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[3px] bg-foreground px-1.5 text-[11.5px] font-bold leading-[17px] text-background">{did}</small>
-        ) : null}
-      </button>
-    </li>
+    <button
+      type="button"
+      data-cast-face={p.name}
+      data-out={out ? (p.out === n ? "tonight" : "1") : undefined}
+      onClick={() => onOpen(p.name)}
+      aria-label={`${p.name}${out ? (p.out === n ? ", out tonight" : `, out in episode ${p.out}`) : ""}${did ? `, ${did} tonight` : ""}`}
+      className={`nd-press flex w-full flex-col items-stretch gap-1 rounded-[8px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${lift ? "cast-lift" : ""}`}
+    >
+      <span className={`relative block aspect-square w-full overflow-hidden rounded-[8px] bg-secondary ${out ? "opacity-45 grayscale" : ""} ${lift ? "cast-lift-face" : ""}`}>
+        {p.photo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
+          <img src={p.photo} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+        ) : (
+          <b className={`type-caption grid size-full place-items-center text-muted-foreground ${rail ? "text-[20px]" : "text-[26px]"}`}>{first[0]}</b>
+        )}
+      </span>
+      <b className={`block truncate leading-tight ${rail ? "text-[12.5px]" : "text-[14px]"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
+      {rail ? (
+        <i aria-hidden className="mx-auto -mt-0.5 block h-[3px] w-6 rounded-full" style={{ background: out ? "var(--border)" : (p.color ?? "var(--border)") }} />
+      ) : out ? (
+        <small data-cast-ep className={`-mt-0.5 block truncate text-[12px] font-bold leading-tight ${p.out === n ? "text-live" : "text-muted-foreground"}`}>
+          Ep {p.out}
+        </small>
+      ) : did ? (
+        <small className="mx-auto -mt-0.5 block max-w-full truncate rounded-[3px] bg-foreground px-1.5 text-[11.5px] font-bold leading-[17px] text-background">{did}</small>
+      ) : null}
+    </button>
   );
 }
 
-/** `focus`: a face to bring forward and open (a new `n` each time), after the row has slid here; `onFocused` once it's open. */
-export function CastCard({ sc, results, onOpen, focus = null, onFold }: { sc: ScoreIt; results: LiveSeen[]; onOpen: (name: string) => void; focus?: { name: string; n: number } | null; onFold?: () => void }) {
-  const [showOut, setShowOut] = useState(readOut);
-  const [pressed, setPressed] = useState<string | null>(null);
-  const area = useRef<HTMLDivElement>(null);
-  // The window's height while Who's out is on: what it was with it off (the card never grows when the switch turns on).
-  const [held, setHeld] = useState<number | null>(null);
-  const [atEnd, setAtEnd] = useState(true);
-  const { did, groupDid, left } = tonightOf(results, sc);
-  const colorOf = (g: string | null) => (g ? (sc.groups.find((x) => x.name === g)?.color ?? null) : null);
-  const inNow: Person[] = sc.cast.map((c) => ({ ...c, color: colorOf(c.group), out: left.has(c.name) ? "Out tonight" : null }));
-  // Who's left, the most recent first (tonight's leavers, from inNow, come before them all).
-  const before: Person[] = [...(sc.gone ?? [])]
-    .sort((a, b) => b.episode - a.episode)
-    .map((c) => ({ name: c.name, photo: c.photo, group: c.group, color: c.color, out: `Out Ep ${c.episode}` }));
-  const stillIn = inNow.filter((p) => !p.out).length;
-  const anyOut = before.length > 0 || left.size > 0;
-  // Tonight's leavers stay in place (dimmed) until the switch is off; then they go with the rest who've left.
-  const shown = showOut ? [...inNow, ...before] : inNow.filter((p) => !p.out);
-  // The show's groups in its own order, then groups only someone who's left was in (a tribe that's gone), then no group. Once the
-  // groups are over (Survivor's merge: nobody still in has one), one list: never old tribes of the gone over everyone still in.
-  const order = sc.groups.length ? [...sc.groups.map((g) => g.name), ...new Set(before.map((p) => p.group).filter((g): g is string => !!g && !sc.groups.some((x) => x.name === g)))] : [];
-  const sections = [...order.map((g) => ({ name: g as string | null, people: shown.filter((p) => p.group === g) })), { name: null, people: shown.filter((p) => !p.group || !order.includes(p.group)) }]
-    .filter((s) => s.people.length)
-    // Within a group, who's still in comes first, then who's left, the most recent first.
-    .map((s) => ({ ...s, people: [...s.people.filter((p) => !p.out), ...s.people.filter((p) => p.out)] }));
-  const grouped = sections.some((s) => s.name);
+/** Folded: the rail. A face opens that person's sheet; the round button at its end opens the card. */
+export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onCard: () => void }) {
+  const { left } = tonightOf(results, sc);
+  const { groups, out } = peopleOf(sc, left, n);
   const people = cap(sc.words.people);
-  const toggle = () => {
-    const h = area.current?.clientHeight ?? null;
-    setHeld(showOut ? null : h);
-    setShowOut((v) => {
-      try {
-        localStorage.setItem(OUT_KEY, v ? "0" : "1");
-      } catch {}
-      return !v;
-    });
-  };
-  const measure = () => {
-    const el = area.current;
-    if (el) setAtEnd(el.scrollTop + el.clientHeight >= el.scrollHeight - 4);
-  };
-  useEffect(measure, [showOut, sc, results]);
-  // A face tapped on a game card: scroll to it, press it, then open its sheet.
+  return (
+    <div data-cast-rail className="relative rounded-[12px] bg-card">
+      <ul
+        aria-label={people}
+        className="flex gap-2 overflow-x-auto overscroll-x-contain py-2.5 pl-3 pr-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))" }}
+      >
+        {groups.flatMap((g) => g.people).map((p) => (
+          <li key={p.name} className="w-[54px] flex-none">
+            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} />
+          </li>
+        ))}
+        {out.length > 0 && <li aria-hidden data-cast-divider className="mx-1 my-1 w-px flex-none self-stretch bg-border" />}
+        {out.map((p) => (
+          <li key={p.name} className="w-[54px] flex-none">
+            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        data-fold-opener
+        aria-expanded={false}
+        aria-label={`Open the ${sc.words.people} card`}
+        onClick={onCard}
+        className="nd-press absolute right-2.5 top-[22px] grid size-10 place-items-center rounded-full bg-secondary text-foreground shadow-[0_2px_10px_rgba(0,0,0,.45)] outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+      >
+        <ChevronDown className="size-5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/** Someone going home as the card opened itself: who, and a new `n` each time. */
+export type Going = { names: string[]; n: number };
+
+/** Opened: Faces · Stats. `going`: someone you've just seen leave (the card opened itself: `just`), played once. */
+export function CastCard({
+  sc,
+  results,
+  n,
+  at,
+  seasonId,
+  couchId,
+  onOpen,
+  onFold,
+  just = false,
+  going = null,
+}: {
+  sc: ScoreIt;
+  results: LiveSeen[];
+  n: number;
+  /** Your moment, as the clock says it ("22:13"): Tonight's numbers count to it. */
+  at: string;
+  seasonId: string;
+  couchId: string | null;
+  onOpen: (name: string) => void;
+  onFold: () => void;
+  just?: boolean;
+  going?: Going | null;
+}) {
+  const [side, setSide] = useState<CastSide>("faces");
+  const { did, groupDid, left } = tonightOf(results, sc);
+  const leaves = leavesOf(sc, left);
+  const people = cap(sc.words.people);
+  // Someone going home: their face lifts in their group ("lift"), then moves to the head of Out ("move"), then rests.
+  const [play, setPlay] = useState<{ n: number; step: "wait" | "lift" | "move" } | null>(null);
+  const [played, setPlayed] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const from = useRef(new Map<string, DOMRect>());
+  // It opened itself for someone going home: Faces, and (with motion) the lift.
+  if (just && going && played !== going.n) {
+    setPlayed(going.n);
+    setSide("faces");
+    if (!still()) setPlay({ n: going.n, step: "wait" });
+  }
+  const shownLeft = play && play.step !== "move" && going ? new Set([...left].filter((x) => !going.names.includes(x))) : left;
+  const { groups, out, stillIn } = peopleOf(sc, shownLeft, n);
+  const playN = play?.n ?? null;
   useEffect(() => {
-    if (!focus) return;
-    const el = area.current;
-    const face = el?.querySelector<HTMLElement>(`[data-cast-face="${CSS.escape(focus.name)}"]`);
-    if (!el || !face || still()) {
-      onOpen(focus.name);
-      return;
-    }
-    // The window is the faces' offset parent (relative), so a face's offsetTop is its place in it; the pinned heading covers its top.
-    const heading = el.querySelector<HTMLElement>("h3")?.offsetHeight ?? 0;
-    const top = face.offsetTop - heading - 8;
-    const fits = face.offsetTop >= el.scrollTop + heading && face.offsetTop + face.offsetHeight <= el.scrollTop + el.clientHeight;
-    if (!fits) el.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-    const t1 = setTimeout(() => setPressed(focus.name), fits ? 60 : 380);
-    const t2 = setTimeout(() => {
-      setPressed(null);
-      onOpen(focus.name);
-    }, fits ? 260 : 580);
+    if (playN == null || !going) return;
+    // Once the card has sprung open (its height is there to scroll to), their group and Out come into view: the top pane scrolls so
+    // both fit (or their group leads). Then the face lifts and greys, then moves to the head of Out.
+    const t0 = setTimeout(() => {
+      const pane = box.current?.closest<HTMLElement>("[data-live-top]");
+      const face = box.current?.querySelector<HTMLElement>(`[data-cast-face="${CSS.escape(going.names[0])}"]`);
+      const grp = face?.closest<HTMLElement>("[data-cast-group]");
+      const outEl = box.current?.querySelector<HTMLElement>("[data-cast-group='out']");
+      if (!pane || !grp) return;
+      const span = (outEl ?? grp).getBoundingClientRect().bottom - grp.getBoundingClientRect().top + 16;
+      if (span <= pane.clientHeight && outEl) outEl.scrollIntoView({ block: "end", behavior: "smooth" });
+      else grp.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 450);
+    const tl = setTimeout(() => setPlay({ n: playN, step: "lift" }), 850);
+    const t1 = setTimeout(() => {
+      for (const name of going.names) {
+        const el = box.current?.querySelector<HTMLElement>(`[data-cast-face="${CSS.escape(name)}"]`);
+        if (el) from.current.set(name, el.getBoundingClientRect());
+      }
+      setPlay({ n: playN, step: "move" });
+    }, 2050);
+    const t2 = setTimeout(() => setPlay(null), 3200);
     return () => {
+      clearTimeout(t0);
+      clearTimeout(tl);
       clearTimeout(t1);
       clearTimeout(t2);
     };
-    // Only a new focus moves it.
+    // Only a new going plays.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.n]);
+  }, [playN]);
+  // The move: from where the face lifted to the head of Out (its new place, played back from the old).
+  useLayoutEffect(() => {
+    if (play?.step !== "move") return;
+    for (const [name, r] of from.current) {
+      const el = box.current?.querySelector<HTMLElement>(`[data-cast-face="${CSS.escape(name)}"]`);
+      if (!el) continue;
+      const now = el.getBoundingClientRect();
+      el.animate([{ transform: `translate(${r.left - now.left}px, ${r.top - now.top - 8}px) scale(1.06)` }, { transform: "none" }], { duration: 650, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    from.current.clear();
+  }, [play]);
+  const word = sc.words.group ?? "group";
+  const count = leaves ? `${stillIn} still in` : `${sc.cast.length}`;
   return (
-    <section data-cast-card aria-label={people} className="rounded-[12px] bg-card p-4 pb-0">
-      <header className="flex min-h-8 items-center justify-between gap-2">
-        <span className="flex min-w-0 items-baseline gap-2">
-          <b className="truncate text-[15.5px]">{people}</b>
-          {anyOut && <span data-cast-count className="flex-none text-[14px] text-muted-foreground">{stillIn} still in</span>}
-        </span>
-        {anyOut && (
-          <button type="button" role="switch" aria-checked={showOut} data-cast-out-toggle={showOut ? "1" : "0"} onClick={toggle} className="-mr-1 flex flex-none items-center gap-2 rounded-full py-1 pl-2 pr-1 text-[13.5px] text-muted-foreground">
-            Who&apos;s out
-            <span className={`relative h-[22px] w-[38px] rounded-full transition-colors ${showOut ? "bg-foreground" : "bg-secondary outline-1 -outline-offset-1 outline-input"}`}>
-              <i className={`absolute top-[3px] size-4 rounded-full transition-[left] duration-200 ease-out motion-reduce:transition-none ${showOut ? "left-[19px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
-            </span>
-          </button>
-        )}
-        {onFold && <FoldButton onFold={onFold} label={people} />}
-      </header>
-      <div
-        ref={area}
-        data-cast-scroll
-        onScroll={measure}
-        className="relative -mx-1 mt-2 overflow-y-auto overscroll-contain px-1 pb-4 [scrollbar-width:none]"
-        style={{
-          maxHeight: MAX_H,
-          height: held != null ? Math.min(held, MAX_H) : undefined,
-          // Faces running on below say so: the window's foot fades while there's more.
-          maskImage: atEnd ? undefined : "linear-gradient(to bottom, #000 calc(100% - 36px), transparent)",
-          WebkitMaskImage: atEnd ? undefined : "linear-gradient(to bottom, #000 calc(100% - 36px), transparent)",
-        }}
-      >
-        {sections.map((s, i) => (
-          <div key={s.name ?? "-"} data-cast-group={s.name ?? ""} className={grouped && i ? "mt-3" : ""}>
-            {grouped && (
-              <h3 className="type-caption sticky top-0 z-[1] -mx-1 mb-1.5 flex items-center gap-2 bg-card px-1 py-1.5 text-[14px] tracking-[0.06em]">
-                <i aria-hidden className="h-3 w-1 rounded-full" style={{ background: s.name ? (s.people[0]?.color ?? "var(--muted-foreground)") : "var(--muted-foreground)" }} />
-                <span className="truncate">{s.name ? s.name.toUpperCase() : "NO " + (sc.words.group ?? "group").toUpperCase()}</span>
-                <span className="font-sans text-[12.5px] font-normal normal-case tracking-normal text-muted-foreground">{s.people.filter((p) => !p.out).length || ""}</span>
-                {s.name && groupDid.get(s.name) && (
-                  <small data-cast-group-did className="ml-auto flex-none rounded-[3px] bg-foreground px-1.5 font-sans text-[11.5px] font-bold normal-case leading-[17px] tracking-normal text-background">
-                    {groupDid.get(s.name)}
-                  </small>
+    <CastShell title={people} count={count} side={side} first="Faces" onSide={setSide} onFold={onFold} just={just}>
+      <div ref={box} data-cast-going={play?.step}>
+        {side === "faces" ? (
+          <>
+            {groups.map((g, i) => (
+              <div key={g.name ?? "-"} data-cast-group={g.name ?? ""} className={i ? "mt-3" : "mt-1"}>
+                {(groups.length > 1 || g.name) && (
+                  <h3 className="type-caption mb-1.5 flex items-center gap-2 py-1 text-[14px] tracking-[0.06em]">
+                    <i aria-hidden className="size-2.5 rounded-[2px]" style={{ background: sc.groups.find((x) => x.name === g.name)?.color ?? "var(--muted-foreground)" }} />
+                    <span className="truncate">{g.name ? g.name.toUpperCase() : `NO ${word.toUpperCase()}`}</span>
+                    {g.name && groupDid.get(g.name) && (
+                      <small data-cast-group-did className="ml-auto flex-none rounded-[3px] bg-foreground px-1.5 font-sans text-[11.5px] font-bold normal-case leading-[17px] tracking-normal text-background">
+                        {groupDid.get(g.name)}
+                      </small>
+                    )}
+                  </h3>
                 )}
-              </h3>
+                <ul className="grid grid-cols-4 gap-x-2 gap-y-3">
+                  {g.people.map((p) => (
+                    <li key={p.name}>
+                      <Face p={p} sc={sc} n={n} size="card" onOpen={onOpen} did={did.get(p.name) ?? null} lift={play?.step === "lift" && !!going?.names.includes(p.name)} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {out.length > 0 && (
+              <div data-cast-group="out" className="mt-3">
+                <h3 className="type-caption mb-1.5 flex items-center gap-2 py-1 text-[14px] tracking-[0.06em] text-muted-foreground">
+                  <i aria-hidden className="size-2.5 rounded-[2px] bg-muted-foreground" />
+                  OUT
+                </h3>
+                <ul className="grid grid-cols-4 gap-x-2 gap-y-3">
+                  {out.map((p) => (
+                    <li key={p.name}>
+                      <Face p={p} sc={sc} n={n} size="card" onOpen={onOpen} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
-            <ul className={`grid grid-cols-4 gap-x-2 gap-y-3 ${grouped ? "" : "pt-1"}`}>
-              {s.people.map((p) => (
-                <Tile key={p.name} p={p} sc={sc} did={did.get(p.name) ?? null} pressed={pressed === p.name} onOpen={onOpen} />
-              ))}
-            </ul>
+            {!sc.cast.length && !out.length && <p className="pt-2 text-[14px] text-muted-foreground">Nobody&apos;s listed yet.</p>}
+          </>
+        ) : (
+          <div className="pt-1">
+            <StatTable
+              seasonId={seasonId}
+              couchId={couchId}
+              who={[{ id: "in", label: "Still in" }]}
+              surface="panel"
+              castWord={cap(sc.words.person)}
+              onOpen={(_, name) => onOpen(name)}
+              calm={{ tonight: { n, at, add: tonightCounts(results), left }, groups: sc.groups, groupWord: sc.words.group, leaves }}
+            />
           </div>
-        ))}
-        {!shown.length && <p className="text-[14px] text-muted-foreground">Nobody&apos;s listed yet.</p>}
+        )}
       </div>
-    </section>
+    </CastShell>
   );
 }

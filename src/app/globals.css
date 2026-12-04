@@ -526,6 +526,15 @@
 @keyframes fold-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @keyframes fold-glow { 0% { box-shadow: 0 0 0 0 rgba(255, 197, 49, 0.7); } 100% { box-shadow: 0 0 0 14px rgba(255, 197, 49, 0); } }
 @keyframes fold-turn { from { rotate: 0deg; } to { rotate: 180deg; } }
+/* The cast card's someone-goes-home (src/new/show/live-cast-card.tsx, W3): their face lifts off its group, then greys; the move to
+   the head of Out is played by the card itself (the Web Animations API, from where it lifted). Never under reduced motion. */
+@keyframes cast-lift { from { transform: none; } to { transform: translateY(-8px) scale(1.06); } }
+@keyframes cast-grey { 0%, 40% { filter: none; opacity: 1; } 100% { filter: grayscale(1); opacity: 0.45; } }
+.cast-lift { position: relative; z-index: 2; animation: cast-lift 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cast-lift-face { box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55); animation: cast-grey 1.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .cast-lift, .cast-lift-face { animation: none; }
+}
 @keyframes chat-pop {
   0% { transform: scale(0.6); opacity: 0; }
   70% { transform: scale(1.08); opacity: 1; }

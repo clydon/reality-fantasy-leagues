@@ -86,9 +86,9 @@ export function RowTag({ row, sport }: { row: TableRow; sport: boolean }) {
 }
 
 /** Pick · Stats, and the Cast tab's Faces · Stats: two halves, the chosen one bone (the mock's .seg). */
-export function TwoWay<T extends string>({ value, options, onPick, label, data }: { value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void; label: string; data: string }) {
+export function TwoWay<T extends string>({ value, options, onPick, label, data, small = false }: { value: T; options: { id: T; label: ReactNode }[]; onPick: (v: T) => void; label: string; data: string; small?: boolean }) {
   return (
-    <div role="radiogroup" aria-label={label} {...{ [`data-${data}`]: value }} className="grid h-10 grid-cols-2 gap-[3px] rounded-[8px] bg-panel-menu p-[3px]">
+    <div role="radiogroup" aria-label={label} {...{ [`data-${data}`]: value }} className={`grid grid-cols-2 gap-[3px] rounded-[8px] bg-panel-menu p-[3px] ${small ? "h-9 [&>button]:px-2.5 [&>button]:text-[14px]" : "h-10"}`}>
       {options.map((o) => (
         <button
           key={o.id}

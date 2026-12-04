@@ -1330,7 +1330,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             n={n}
             games={games?.games ?? []}
             sc={sc}
-            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }) }}
+            cast={{ results: shown, onOpen: (name: string) => drill.open({ kind: "cast", name }), seasonId, couchId, at: runtimeText(pos) }}
             calls={[...(calls?.calls ?? [])].reverse().map((v) => {
               const status = callStatus(v);
               const d = v.decision;

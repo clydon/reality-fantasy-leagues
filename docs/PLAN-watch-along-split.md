@@ -232,3 +232,23 @@ check that renders every library rulebook's chips and flags shorts that don't re
   night"), the same before W2 (W1's shot is identical): the check or the panel, for whoever owns the End panel; and walkthrough.js
   --world=watch's three steps outside the top (the Make a game sheet's player picker twice, This week's sheet's On the couch), as
   in the run before W2's walk edits. The motion's middle frame was fixed in the polish pass: the line fades as the card fades in.
+- **W3, the show's half, built (2026-12-04), story https://claude.ai/artifact/XqewXezu2eW9NtqHvM41Tu.** One shell for both views'
+  cast card, `src/new/ui/cast-card.tsx` (`CastShell`: the title and its count, or "Just now" in the count's place when it opened
+  itself; the small `TwoWay` switch; the chevron). `FoldCard` takes a `folded` face of its own in place of the line (its opener
+  `data-fold-opener`). The show's card is `live-cast-card.tsx`: `CastRail` (named faces in group order, each group's colour as a
+  short bar under the name, swiped sideways, fading under a round opener; Out past a divider) and `CastCard` (Faces: groups, then
+  Out greyed with "Ep N", tonight's in red, most recent first; the count "12 still in" only where people leave, `leavesOf`). Someone
+  going home is the cast item's change (`useGoing` in live-cards.tsx): the card opens itself, scrolls (once it has sprung open) to
+  their group and Out, the face lifts and greys (`cast-lift` in globals.css), then moves to Out's head (the Web Animations API from
+  where it lifted), and folds after 8 s; reduced motion just switches. Stats is `StatTable`'s new `calm` mode (stat-table.tsx): the
+  chips, Who (Still in / Everyone where people leave; the show's groups) and When buttons each opening a small panel (one at a time,
+  a tap applies, the button folds it), When's `SpanPanel` with Tonight as its last stop and presets (`calmPresetsOf`; `tonightCounts`
+  adds tonight's seen results to the span's, or alone for Tonight), full-word heads (`fullWords`: the label less its chip's words),
+  equal widths, no rank column, the next column starting at the edge with a "swipe the table" line. Checks: `story-live-view.js
+  --cast` (rewritten: the rail, its end, a face's sheet, the vote-out revealed with motion and three stills, opened, Out, Stats with
+  Who, When, Tonight and a wide chip, a row's sheet; it asserts the scroll and Out's head) and `--fold` (still right; `closeSheet`
+  now blurs, so the clock shows no focus box: the W2 review's item 2). The W2 review's item 1 (the waiting call's outline) was
+  already in W2's committed shot; item 3 ("next: Vote out") is W4's, with the stages. **Left for W3's sports half (the next
+  session):** sports' Players line and card. Known gap: a stat column shows only once someone has a count this season (`showChips`
+  filters on `has`), so a moment's first-ever count tonight gets no column until research lands; a head cut at three lines isn't
+  shown whole on a tap yet (W7, with the other tables).

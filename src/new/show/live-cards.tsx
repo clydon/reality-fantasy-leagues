@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Info, Users } from "lucide-react";
+import { Info } from "lucide-react";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
-import { CastCard, tonightOf } from "./live-cast-card";
+import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b), as the chosen design draws them: Round 2c's Elevator with
 // bars (the user, 2026-11-27: "I like B overall, I just wish it had A's bars"). You held on the yellow plate in a window of the
@@ -440,6 +440,18 @@ function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, FoldChan
   return new Map(games.map((g) => [g.leagueId, now[g.leagueId]?.change ?? null]));
 }
 
+/** Someone you've just seen go home (tonight's leavers grew since the first read): who, with a new `n` each time. */
+function useGoing(left: Set<string> | null): Going | null {
+  const key = left ? [...left].sort().join(",") : null;
+  const [was, setWas] = useState<{ key: string | null; going: Going | null }>({ key, going: null });
+  if (was.key !== key) {
+    const before = new Set(was.key ? was.key.split(",") : []);
+    const names = key ? key.split(",").filter((x) => x && !before.has(x)) : [];
+    setWas({ key, going: names.length && was.key !== null ? { names, n: (was.going?.n ?? 0) + 1 } : was.going });
+  }
+  return was.going;
+}
+
 /** A call in the stack, as the watch along hands it over: its line, its card, whether it waits on you, and what changed. */
 export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; change: FoldChange | null; card: (f: { onFold: () => void; just: boolean }) => React.ReactNode };
 
@@ -448,12 +460,15 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
  * moment's, and folded they're a line each), then your games, each a fold line that opens to its card. `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
-export function LiveStack({ night, n, games, sc, cast = null, calls, after, show }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null }) {
+export function LiveStack({ night, n, games, sc, cast = null, calls, after, show }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null }) {
   const changes = useGameChanges(games, sc);
   const castId = cast && sc ? "cast" : null;
+  const going = useGoing(cast && sc ? tonightOf(cast.results, sc).left : null);
   const gameItems: FoldItem[] = games.map((g) => ({ id: `g:${g.leagueId}`, change: changes.get(g.leagueId) ?? null }));
   const callItems: FoldItem[] = calls.map((c) => ({ id: `c:${c.id}`, waiting: c.waiting, change: c.change }));
-  const items: FoldItem[] = [...(castId ? [{ id: castId, first: !games.length }] : []), ...callItems, ...gameItems];
+  // The cast card first, open for a watcher with no games; someone going home (once you've seen it) is its change: it opens itself.
+  const castItem: FoldItem | null = castId ? { id: castId, first: !games.length, change: going ? { key: `out:${going.names.join(",")}` } : null } : null;
+  const items: FoldItem[] = [...(castItem ? [castItem] : []), ...callItems, ...gameItems];
   const folds = useFolds(night, items);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -476,24 +491,11 @@ export function LiveStack({ night, n, games, sc, cast = null, calls, after, show
       {(f) => <Card game={g} sc={sc} results={cast?.results ?? []} onFace={cast ? cast.onOpen : undefined} fold={{ onFold: f.fold, just: f.just }} />}
     </FoldCard>
   ));
-  const people = sc ? sc.words.people.charAt(0).toUpperCase() + sc.words.people.slice(1) : "";
   return (
     <div ref={box} data-live-stack className="mx-4 mt-3 flex flex-col gap-1.5">
       {castId && (
-        <FoldCard
-          id={castId}
-          folds={folds}
-          line={{
-            mark: (
-              <FoldMark color="var(--color-secondary)">
-                <Users className="text-foreground" />
-              </FoldMark>
-            ),
-            name: people,
-            fact: sc!.gone?.length ? `${sc!.cast.length} still in` : `${sc!.cast.length}`,
-          }}
-        >
-          {(f) => <CastCard sc={sc!} results={cast!.results} onOpen={cast!.onOpen} onFold={f.fold} />}
+        <FoldCard id={castId} folds={folds} folded={(open) => <CastRail sc={sc!} results={cast!.results} n={n} onOpen={cast!.onOpen} onCard={open} />} attrs={{ "data-cast-fold": "" }}>
+          {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} />}
         </FoldCard>
       )}
       {callEls}

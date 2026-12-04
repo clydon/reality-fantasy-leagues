@@ -190,9 +190,10 @@ export type FoldLineProps = {
 /**
  * One card or call, folded or open. Folded, its line; open, `children` in its place (the card as it is, its header holding a
  * FoldButton). The two swap with the card springing open (the rows' heights, 340 ms), the opened card's chevron turning. A change
- * plays on the line first. `outline`: a call waiting on you, outlined in the chyron's line.
+ * plays on the line first. `outline`: a call waiting on you, outlined in the chyron's line. `folded`: a folded face of its own in
+ * place of the line (the show's cast rail), its opener marked `data-fold-opener`.
  */
-export function FoldCard({ id, folds, line, outline = false, children, attrs }: { id: string; folds: Folds; line: FoldLineProps; outline?: boolean; children: (f: { fold: () => void; just: boolean }) => React.ReactNode; attrs?: Record<string, string | undefined> }) {
+export function FoldCard({ id, folds, line, folded, outline = false, children, attrs }: { id: string; folds: Folds; line?: FoldLineProps; folded?: (onOpen: () => void) => React.ReactNode; outline?: boolean; children: (f: { fold: () => void; just: boolean }) => React.ReactNode; attrs?: Record<string, string | undefined> }) {
   const open = folds.isOpen(id);
   const said = folds.said(id);
   const just = folds.auto(id);
@@ -202,7 +203,7 @@ export function FoldCard({ id, folds, line, outline = false, children, attrs }: 
   // Your own open or fold carries the keyboard's focus across (the side you left goes inert): to the card's chevron, or the line.
   const toggle = () => {
     folds.toggle(id);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"] ${open ? "[data-fold-line]" : "[data-fold-close]"}`)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-fold="${CSS.escape(id)}"] ${open ? "[data-fold-line], [data-fold-opener]" : "[data-fold-close]"}`)?.focus({ preventScroll: true }));
   };
   return (
     <div
@@ -214,7 +215,7 @@ export function FoldCard({ id, folds, line, outline = false, children, attrs }: 
     >
       {/* The two cross as the rows spring: the line fades as the card fades in, so it reads as one card growing. */}
       <div className={`min-h-0 overflow-hidden transition-opacity duration-200 ease-out motion-reduce:transition-none ${open ? "opacity-0" : "opacity-100"}`} inert={open} aria-hidden={open || undefined}>
-        <FoldLine {...line} said={said} onOpen={toggle} />
+        {folded ? folded(toggle) : line ? <FoldLine {...line} said={said} onOpen={toggle} /> : null}
       </div>
       <div className={`min-h-0 overflow-hidden rounded-[12px] bg-card transition-opacity duration-200 ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`} inert={!open} aria-hidden={!open || undefined}>
         {drawn && (

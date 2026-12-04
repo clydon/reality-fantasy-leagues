@@ -20,10 +20,10 @@
 // (it folds); then jordan scores Immunity for the tribe alex called, alex reaches it and reveals it with motion on: the call opens
 // itself ("Just now") while the game that moved says it on its line, stills along the way, and both fold back after 8 s. Then
 // the seam (the chip in its own room) at the default split and dragged both ways.
-// --cast: the cast card (live-cast-card.tsx) instead of the rest: the row opening on game 1; a face on game 1 tapped (the row
-// sliding to the cast card, the face pressed, its sheet: stills along the way, with motion on); the cast's height with Who's out
-// off and on (it must hold); tonight's marks once revealed; the faces scrolled inside the card; a face's sheet and back. --plain: the season's cast without groups or photos while it runs (any
-// show's case), put back after.
+// --cast: the cast card (live-cast-card.tsx, docs/PLAN-watch-along-split.md W3) instead of the rest: the rail (swiped to its end, a
+// face's sheet); jordan's vote-out revealed with motion on (the card opens itself, the face lifts, greys and heads Out, it folds back:
+// stills along the way); opened by hand (Faces, Out), then Stats' calm top (Tribal Council, Who with a group, When, Tonight, a wide
+// chip) and a row's sheet. --plain: the season's cast without groups or photos while it runs (any show's case), put back after.
 // --outlast: the Outlast card ("Couch Cup") instead of the rest, walked as a person does: swiped to, read whole, someone tapped,
 // folded, Reveal all (tonight's vote on it), a face tapped, Back.
 //
@@ -135,9 +135,11 @@ let subWas = null;
       await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`), fullPage: FULL });
     };
     const sheet = () => pg.locator("[role=dialog][data-open]").last();
+    // Closing a sheet hands focus back to what opened it (the clock): a phone shows no ring for it, so neither do the stills.
     const closeSheet = async () => {
       await pg.keyboard.press("Escape");
       await pg.waitForTimeout(500);
+      await pg.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
     };
     // Tonight, as alex (Episode 6 on air) and as sam (three behind), before the watch along. Riley's watching it live and jordan
     // is 12:40 into it (the Start card's line).
@@ -356,56 +358,87 @@ let subWas = null;
       return;
     }
     if (args.includes("--cast")) {
+      // The cast card (docs/PLAN-watch-along-split.md W3; the mock's ph1, ph17, ph18, ph21 to ph25): the rail first, swiped and a
+      // face tapped; jordan's vote-out revealed with motion on (the card opens itself, the face lifts and greys and moves to the head
+      // of Out, it folds back); then opened by hand, Faces, and Stats with its calm top (Who, When, Tonight, a wide chip).
+      await pg.locator("[data-cast-rail]").waitFor({ timeout: 20_000 });
+      const top = pg.locator("[data-live-top]");
+      const rail = pg.locator("[data-cast-rail] ul");
       const card = pg.locator("[data-cast-card]");
-      const opened = await pg.locator("[data-card-dot][aria-current=true]").getAttribute("data-card-dot");
-      console.log(`[cast] the row opens on dot ${opened} (0 = the first game)`);
-      const whole = async (name) => {
-        await pg.waitForTimeout(500);
-        await card.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
+      const still = async (name, ms = 0) => {
+        await pg.waitForTimeout(ms);
+        await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
       };
-      // A face on game 1: the slide, the press, the sheet (motion on for these, as a phone has it).
-      const face = pg.locator("[data-game-card]").first().locator("[data-compare-face], [data-outlast-face]:not([data-out])").first();
-      if (await face.count()) {
-        await pg.emulateMedia({ reducedMotion: "no-preference" });
-        const still = async (name) => pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
-        await face.click();
-        await pg.waitForTimeout(180);
-        await still("face-sliding");
-        await pg.locator("[data-cast-face][data-pressed]").waitFor({ timeout: 3000 });
-        await still("face-pressed");
-        await pg.waitForTimeout(1200);
-        await still("face-sheet");
-        await pg.emulateMedia({ reducedMotion: "reduce" });
-        await closeSheet();
-        await shot("face-back");
-      } else await pg.locator('[data-card-dot="cast"]').click();
-      await pg.waitForTimeout(800);
-      await whole("cast-whole");
-      const h = async () => Math.round((await card.boundingBox()).height);
-      const off = await h();
-      if (await pg.locator("[data-cast-out-toggle]").count()) {
-        await pg.locator("[data-cast-out-toggle]").click();
-        await pg.waitForTimeout(400);
-        const on = await h();
-        console.log(`[cast] the card is ${off}px with Who's out off, ${on}px on${on === off ? " (held)" : " (MOVED)"}`);
-        await pg.locator("[data-cast-out-toggle]").click();
-      }
-      await pg.locator("[data-reveal-all]").click();
+      await shot("cast-rail");
+      const before = await rail.evaluate((el) => ({ w: el.scrollWidth, c: el.clientWidth }));
+      console.log(`[cast] the rail is ${before.w}px of faces in ${before.c}px (${before.w > before.c ? "swipes" : "fits"})`);
+      await rail.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+      await shot("cast-rail-end");
+      await rail.evaluate((el) => el.scrollTo({ left: 0 }));
+      await pg.locator("[data-cast-rail] [data-cast-face]").nth(1).click();
       await pg.waitForTimeout(1500);
-      await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await shot("cast-tonight");
-      if (await pg.locator("[data-cast-out-toggle]").count()) {
-        await pg.locator("[data-cast-out-toggle]").click();
-        await whole("cast-out");
-        await card.locator("[data-cast-scroll]").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-        await whole("cast-out-scrolled");
-        await card.locator("[data-cast-scroll]").evaluate((el) => el.scrollTo({ top: 0 }));
-      }
-      await card.locator("[data-cast-face]:not([data-out])").nth(1).click();
-      await pg.waitForTimeout(1500);
-      await shot("cast-sheet");
+      await shot("cast-rail-face");
       await closeSheet();
-      await shot("cast-back");
+      // Someone goes home, once seen: jordan's vote-out at 26:00 is covered for alex until he reveals it.
+      await pg.emulateMedia({ reducedMotion: "no-preference" });
+      await pg.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("animation-duration:0s!important") && el.remove()));
+      for (let k = 0; k < 6 && (await pg.locator("[data-result-cover]").count()); k++) {
+        await pg.locator("[data-result-cover]").first().click();
+        await pg.waitForTimeout(400);
+      }
+      // (No scroll of our own here: the card scrolls the top to their group and Out once it opens.)
+      await card.waitFor({ timeout: 8000 }).catch(() => console.log("[cast] FAIL the card didn't open itself"));
+      await pg.locator('[data-cast-going="lift"]').waitFor({ timeout: 4000 }).catch(() => console.log("[cast] FAIL no lift"));
+      await still("cast-going-lift", 650);
+      console.log(`[cast] ${(await top.evaluate((el) => el.scrollTop)) > 0 ? "ok  " : "FAIL"} the top scrolled to their group and Out`);
+      await pg.locator('[data-cast-going="move"]').waitFor({ timeout: 4000 }).catch(() => {});
+      await still("cast-going-move", 200);
+      await still("cast-going-out", 1300);
+      const outFirst = await card.locator("[data-cast-group=out] [data-cast-face]").first().getAttribute("data-out").catch(() => null);
+      console.log(`[cast] ${outFirst === "tonight" ? "ok  " : "FAIL"} tonight's leaver heads Out`);
+      await pg.locator("[data-cast-rail]").waitFor({ timeout: 12_000 }).catch(() => console.log("[cast] FAIL it didn't fold back"));
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      await still("cast-going-folded", 600);
+      await pg.emulateMedia({ reducedMotion: "reduce" });
+      // Opened by hand: Faces (the mock's ph17), then Stats.
+      await pg.locator("[data-cast-rail] [data-fold-opener]").click();
+      await pg.waitForTimeout(700);
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      await shot("cast-open");
+      await card.locator("[data-cast-group=out]").evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await shot("cast-open-out");
+      await card.locator('[data-two-way="stats"]').click();
+      await card.locator("[data-calm]").waitFor({ timeout: 15_000 });
+      await top.evaluate((el) => el.scrollTo({ top: 0 }));
+      await shot("cast-stats");
+      const tribal = card.locator("[data-stat-chip]", { hasText: /tribal/i }).first();
+      if (await tribal.count()) await tribal.click();
+      await card.locator('[data-calm-button="who"]').click();
+      await shot("cast-stats-who");
+      const grp = card.locator("[data-stat-group]:not([data-stat-group=all])").nth(1);
+      if (await grp.count()) await grp.click();
+      await pg.waitForTimeout(300);
+      await card.locator('[data-calm-button="who"]').click();
+      await card.locator('[data-calm-button="when"]').click();
+      await shot("cast-stats-when");
+      await card.locator('[data-span-preset="Tonight"]').click();
+      await pg.waitForTimeout(600);
+      await card.locator('[data-calm-button="when"]').click();
+      await shot("cast-stats-tonight");
+      const imm = card.locator("[data-stat-chip]", { hasText: /immunity/i }).first();
+      if (await imm.count()) await imm.click();
+      await card.locator('[data-calm-button="when"]').click();
+      await card.locator('[data-span-preset="Season so far"]').click();
+      await card.locator('[data-calm-button="when"]').click();
+      await card.locator('[data-calm-button="who"]').click();
+      await card.locator("[data-stat-group=all]").click();
+      await card.locator('[data-calm-button="who"]').click();
+      await pg.waitForTimeout(600);
+      await shot("cast-stats-wide");
+      await card.locator("[data-cast-open]").first().click();
+      await pg.waitForTimeout(1500);
+      await shot("cast-stats-row");
+      await closeSheet();
       return;
     }
     // The game lines (W2): each opened in turn (a lineup's: tap someone to compare), then folded by its chevron.
