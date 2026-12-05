@@ -169,11 +169,6 @@ docs/HUMAN-WALKTHROUGH-DESIGN.md (walk it as a person, mistakes and Back include
 polished, production-ready feel for the sheet, its squares and setups, and the call cards. Includes the For now square whose Yes
 and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
 
-**343. Home takes 6 to 9 seconds on production.** Vercel's logs, 2026-12-03 around 8:10 PM ET: `/api/me/home` ran 5.7 to 9.4 s
-each time (3.3 s before the games started). Everything that waits on it waits that long: a start used to wait for it before
-opening the game, and the Games tab said "You don't play a game in NFL yet" until it came. Both fixed on the page (start.ts opens
-the game first; league-games.tsx waits quietly), and Make a game's Start it and Undo since round 19 (they waited for every read on the page), but the route itself wants profiling and cutting. [M · server · perf]
-
 **344. A second start of the same game offers the one you have.** Five taps on This week's Pick'em started five Pick'ems on the
 couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
 game the couch already has on the same season, kind and span should open that one, or ask. (Make a game's Start it takes one tap at a time too since round 19; the tap, reload, tap case is this item.) [S · server]
@@ -1657,3 +1652,10 @@ One line each: the number, done or dropped, and the commit or the reason.
   <name> go home?" (Backstage's `neverLeft` need: Needs you, the runner line), which opens Something wrong at "Missing from
   Episode N" for the shared check. A pool's pick of them already lost the finale (R1 part 3). tests/finale-places.test.js,
   scripts/dev-test/check-never-left.js; the 2026-12-02 backup: no league moves.
+- **343** done (2026-12-04): /api/me/home was 92 queries in 80 round trips one after another (scripts/dev-test/profile-home.js
+  on new-fixture's couch with 6 more games, a 25 ms stand-in round trip each: 2.7 s; production's 5.7 to 9.4 s is the same chain
+  at Neon's round trip). dueMoves walked your games one at a time, each reading its season's schedule and length and your mark
+  again (about 6 round trips a game); the route then read each show's mark in turn. Now the games go side by side with what they
+  share read once (read-once.ts), each show's mark is read beside the rest, and the route's independent reads overlap: 53
+  queries in 13 round trips, 0.6 s on the same fixture, the same answer (--compare). Production after: not measured yet (Hobby
+  keeps 30 minutes of logs); expect about a sixth of the waits, 1 to 1.5 s.
