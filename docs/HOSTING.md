@@ -35,8 +35,9 @@ games' polling from phones, L2 on the `sports` branch; a live soccer match measu
 ## Alerts (open problems)
 
 - **Our bot's ChatGPT on the VM meets a log-in page** (since 2026-12-05 01:08 UTC): every ChatGPT ask fails "no prompt box"
-  and falls back to Codex after about 3 minutes. Describe your game skips it (below, Changelog 2026-12-05); everything else
-  still waits the 3 minutes. The fix is the bot's, on the VM (BACKLOG 400, waiting on the user's word).
+  and falls back to Codex. Since the bot's fix (live on the VM 2026-12-05) that costs about 10 to 20 s, not 3 minutes. Signed
+  in with the user's session the same day, ChatGPT still shows the VM its log-in screen: it refuses the VM's address or browser,
+  not the account. Everything is answered by Codex meanwhile (BACKLOG 400 has the options).
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
   looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
   model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.

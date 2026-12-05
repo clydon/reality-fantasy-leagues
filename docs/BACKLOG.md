@@ -67,6 +67,15 @@ connection (ai-jobs.ts). Left, **your call** (a change on the VM): **recommended
 to Codex in seconds; or sign the VM's ChatGPT in (an account behind automation, against ChatGPT's terms); or the desk's Which AI
 our bot asks set to Codex until ChatGPT answers again (a production setting). The bot's hourly canary fails whenever ChatGPT
 falls back, so it has likely failed since 01:08 (its healthchecks.io emails not checked). Related: 247 (the PC's ChatGPT). [S · hosting]
+**Later the same day (the user: "let's get the bot working again... logging me in"):** the bot's fast fail went live on the
+VM and the PC (server.py: a log-in page raises SignedOut, so Codex answers after about 10 to 20 s; a plan without the named
+model or effort asks with what it has, which also fixes 247), and the user's ChatGPT session (only chatgpt.com and openai.com
+cookies, never Google's; host-only ones set by url, or the page sends the browser to its log-in page) was put in the VM's
+profile. **It didn't help: ChatGPT shows the VM its log-in screen even signed in** (its own /api/auth/session names the user;
+the same cookies chat on the PC; headless or headed, the temporary chat or the plain page). The VM's address or browser is what
+it refuses, so no sign-in or stored password fixes it. Backups on the VM: server.py.bak-2026-12-05, profiles/chatgpt-signedout-2026-12-05.
+Open, the user's call: Codex for everything on the VM (the desk's Which AI our bot asks; Codex on that account's free plan
+answers with gpt-6-luna), ChatGPT from the PC through a tunnel when it's on, or a new VM address.
 
 ---
 
