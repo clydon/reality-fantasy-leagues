@@ -457,11 +457,6 @@ waiver-view.ts) and say "On hold until you run it, or Episode N airs". Also, the
 with the most points" on every game. Only a game scored by moments fills that way, so elsewhere say "someone who's free". Check
 with `check-explorer-page.js --only="commissioner's waiver window"`. [S · waivers]
 
-**119. League state written outside the league lock.** Some writers update `leagues.state` without `withLeagueLock`:
-end-game.ts, join-league.ts, db/link-season-cast.js, db/game-specs.js, db/rulebooks.js and db/waivers.js. Each should read the
-row `FOR UPDATE` in the same transaction, or go through the lock. Done when each is confirmed or fixed, and check-new-desk's
-"every league renames him" passes ten runs in a row. [S–M · engine]
-
 **26. Four lint errors.** `npx eslint src` fails `react-hooks/immutability` at src/components/ui/use-sheet-swipe.ts:40 (`reset`
 writes the scrim ref's style, in a hook every new-design sheet uses), and the purity rule at game-page.tsx:147 (`Date.now()` in
 render). Write the style through the element, and take `now` from the page's clock. Since then (seen 2026-11-19 on sports-phase0,
@@ -1690,3 +1685,10 @@ One line each: the number, done or dropped, and the commit or the reason.
   refuses, 403 "Only a Commissioner takes this back"); results, a waiver run, the lock, answers sent, rulings, draft picks and
   computer players stay any runner's. check-new-backstage-ii.js: riley (Lineup League's Game admin) refused Undo of Reset to
   recommended and of jordan's Helper role.
+- **119** done (2026-12-04): confirmed, nothing to fix: every writer it named reads the league's row FOR UPDATE in the transaction
+  that writes it (join-league.ts, end-game.ts restoreGame, db/game-specs.js, db/rulebooks.js syncLeagueRulebook, db/waivers.js,
+  db/link-season-cast.js's leaguesOn with --apply; rulebooks.js's other writes set only rulebook_id), and the rest go through
+  withLeagueLock (test-couch.ts copies a real game's state over its shadow, a refresh, not a read-modify-write). The flake was the
+  check's: check-new-desk.js went stale on the Inbox (one split item an episode since results settle on their own, opening the
+  episode's page; the fact's page opened by its address now) and tapped twice before hydration (the profile's Admin row, Find's
+  castaway), and Copy's toast sat over Use this answer (384). Ten runs in a row whole, "every league renames him" in each.
