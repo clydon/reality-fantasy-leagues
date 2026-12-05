@@ -192,6 +192,9 @@ stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `sc
 
 ## More calls (BACKLOG 335, 2026-12-04, branch `calls`; waits on the user's look before it merges)
 
+The story for that look: https://claude.ai/artifact/SKDVRLBq4odxf5HDhQJsJJ (before/after at 390, every show's offers, each new
+kind made, answered and decided).
+
 The user: what's offered is never a fixed list (the rulebook, the stage, this episode, who's in, your point); the UI is the sports
 sheet and call card; a call is decided the moment it's scored and research corrects it quietly; episode only. Everything below is
 worked out in `callOffers` from the season's rulebook (`entryShapes`, `momentsFor`), so a show gets what its format supports and
