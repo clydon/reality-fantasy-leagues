@@ -8050,6 +8050,14 @@ class WaiverLogic {
     const holders = ownerListOf(c);
     return holders.length > 0 && holders.some(id => !WaiverLogic.replacedFor(state, c, id));
   }
+  // BACKLOG 380 (PLAYTEST-REPORT finding 19): the episode a game that's over ended with (its winner's crowning, or its span's last),
+  // else null while it runs. No waiver week opens after it, one opened on it is called off, and nobody's owed a replacement.
+  static endedAt(state){
+    if(!gameOver(state)) return null;
+    const fin = seasonEnded(state) ? finaleEpisodeOf(state) : null;
+    const at = [fin && fin.number, lastEpisode(state)].filter(n => Number.isInteger(n));
+    return at.length ? Math.min(...at) : lastCompletedEpisode(state);
+  }
   static replacementsOwed(state, playerId, period){
     const none = { count: 0, lossIds: [], outIds: [] };
     let rule = WaiverLogic.replaceRule(state);
@@ -8058,7 +8066,7 @@ class WaiverLogic {
     // On: everyone who's out, in this window, whatever the rule (only when short included: the one-off
     // "replace everyone" window, e.g. after the merge).
     if(own === true) rule = 'always';
-    if(rule === 'never' || MidSeasonLogic.seasonOver(state)) return none;
+    if(rule === 'never' || MidSeasonLogic.seasonOver(state) || gameOver(state)) return none;
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return none;
     if(rule === 'windows' && !WaiverLogic.isWindow(period)) return none;
     const losses = state.castaways
@@ -8201,12 +8209,14 @@ class WaiverLogic {
     const cur = WaiverLogic.current(state);
     if(cur){
       if(!WaiverLogic.enabled(state)) return 'close';
+      // BACKLOG 380: a game that's over plays no more days: its period still open is called off, one processed closes.
+      if(gameOver(state)) return cur.phase === 'open' ? 'cancel' : 'close';
       const { processAt, closesAt } = WaiverLogic.schedule(state, cur);
       const closing = !!closesAt && now >= Date.parse(closesAt);
       if(cur.phase === 'open') return closing || (!cur.hold && now >= Date.parse(processAt)) ? 'process' : null;
       return closing ? 'close' : null;
     }
-    if(!WaiverLogic.enabled(state) || MidSeasonLogic.seasonOver(state)) return null;
+    if(!WaiverLogic.enabled(state) || MidSeasonLogic.seasonOver(state) || gameOver(state)) return null;
     const turn = DraftLogic.currentTurn(state);
     if(!turn || !turn.isComplete) return null;
     const day = WaiverLogic.nextGameDay(state, now);
@@ -8225,6 +8235,10 @@ class WaiverLogic {
     const last = lastCompletedEpisode(state);
     if(cur){
       if(!WaiverLogic.enabled(state)) return 'close';
+      // BACKLOG 380: a week on the episode the game ended with (or after it) has nothing left to play for: called off while open (the
+      // week the finale's exits opened: "Replace Carter, Eric and Linnea"), closed once processed.
+      const ended = WaiverLogic.endedAt(state);
+      if(ended !== null && cur.episode >= ended) return cur.phase === 'open' ? 'cancel' : 'close';
       // A later episode's results are in: this week is over, whatever the clock says.
       const later = last !== null && last > cur.episode;
       const { closesAt } = WaiverLogic.schedule(state, cur);
@@ -8237,7 +8251,7 @@ class WaiverLogic {
       }
       return closing ? 'close' : null;
     }
-    if(!WaiverLogic.enabled(state) || last === null || MidSeasonLogic.seasonOver(state)) return null;
+    if(!WaiverLogic.enabled(state) || last === null || MidSeasonLogic.seasonOver(state) || gameOver(state)) return null;
     // A game over a span opens no week after its last episode: nothing's left to play (A11 part 1: nor after a race won or one
     // left).
     const end = lastEpisode(state);

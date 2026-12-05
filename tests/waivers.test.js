@@ -266,6 +266,48 @@ test("when weeks open: every episode for replacements that don't wait; otherwise
   assert.equal(W.nextWindowEpisode(manual, 3), null);
 });
 
+test("BACKLOG 380: a crowned season opens no waiver week, calls off the one its finale opened, and owes nobody a replacement", () => {
+  // The finale (episode 13): Mike wins, Carter (Andrew's) is a finalist, Kim's k2 is someone the results never removed.
+  const crowned = () => {
+    const s = league();
+    for (let n = 3; n <= 12; n++) S.addElimination(s, `ep${n}`, FREE[(n - 3) % FREE.length] === "linnea" ? "a3" : `${FREE[(n - 3) % FREE.length]}`, "Voted Out");
+    S.addElimination(s, "ep13", "carter", "Lost Final Tribal (Jury Vote)");
+    S.addElimination(s, "ep13", "mike", "Sole Survivor");
+    return s;
+  };
+  const s = crowned();
+  assert.equal(W.endedAt(s), 13);
+  assert.equal(W.due(s, T0), null, "no week opens on the finale's exits");
+  assert.equal(W.replacementsOwed(s, "andrew", null).count, 0, "nobody's owed one for a finalist");
+  // The finale's results in parts: Carter's exit first opens a week ('Replace Carter · Due Sat'); the crowning then calls it off.
+  const part = () => {
+    const x = crowned();
+    const mike = x.castaways.find((c) => c.id === "mike");
+    Object.assign(mike, { status: "active", exitMethod: null, exitEpisodeId: null, placementOrder: null });
+    return x;
+  };
+  const open = part();
+  assert.equal(W.due(open, T0), "open");
+  W.open(open, T0);
+  S.addElimination(open, "ep13", "mike", "Sole Survivor");
+  assert.equal(W.due(open, T0), "cancel");
+  W.cancel(open);
+  assert.equal(W.current(open), null);
+  assert.equal(W.due(open, T0), null, "and nothing opens after it");
+  const ran = part();
+  W.open(ran, T0);
+  W.process(ran, {}, { now: T0 });
+  S.addElimination(ran, "ep13", "mike", "Sole Survivor");
+  assert.equal(W.due(ran, T0), "close", "a week already run closes");
+  // The week before the finale, still open as its results come in, is processed as ever (nothing owed by then).
+  const before = league();
+  S.addElimination(before, "ep12", "jelly", "Voted Out");
+  assert.equal(W.due(before, T0), "open");
+  W.open(before, T0);
+  S.addElimination(before, "ep13", "mike", "Sole Survivor");
+  assert.equal(W.due(before, T0), "process");
+});
+
 test("waivers that start when a phase does: none before it, a window replacing everyone out after its first episode, then the usual schedule", () => {
   const G = require("../src/lib/game/game-spec/index.js");
   const PHASES = [{ id: "tribes", from: 1 }, { id: "merged", from: 5 }];

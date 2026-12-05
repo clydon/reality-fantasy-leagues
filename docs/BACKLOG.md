@@ -326,11 +326,6 @@ passed, or the card opens later now. The steps after it pass (the scroll to the 
 scores first"; the panel says "Your night"): the check or the panel, for whoever owns the End panel (W2). walkthrough.js round 18's
 look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as written: they walk paths the build replaced (W5). [S · checks]
 
-**380. A crowned season still runs waivers (PLAYTEST-REPORT finding 19).** After the finale ("Season over") the strip still says
-"Replace Carter, Eric and Linnea · Due Sat" and Needs you lists "Waivers close Sat" for each game: a waiver window opens on the
-finale's exits with nothing left to play. Seen 2026-12-04 by scripts/dev-test/check-never-left.js's bring-up (a 6-episode season
-through its finale). A crowned winner should end waivers and picks (the finding's direction). [S · engine]
-
 **381. A finished season's show page asks for its last episode's watch-along calls and gets a 409** (GET
 /api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
@@ -1674,3 +1669,9 @@ One line each: the number, done or dropped, and the commit or the reason.
   drew the one-game page (one matchup, Thursday's final with "Tap to pick", or nothing at the week's start): sport-game-page.tsx
   sportOneQuestion leaves a question about each game to the game page's own body, which lists the week's games. The tile says
   "The rest of this week" once a game has begun; a game begun with no pick says "Started · no pick". Left: 382, 383.
+- **380** done (2026-12-04): a crowned season (or a game past its span's last episode) runs no more waivers: WaiverLogic.endedAt
+  names the episode it ended with; `due` opens no week after it, calls off a week still open on it (the finale's exits had opened
+  "Replace Carter, Eric and Linnea · Due Sat") and closes one already run; replacementsOwed owes nothing once gameOver; a sport's
+  daily periods the same. tests/waivers.test.js; check-never-left.js now asserts no week after the crowning (before the fix: a week
+  open on Episode 6 in two games). compare-totals.js on prod-2026-12-02-1155 against origin/master: no league's totals move, and no
+  ended game there has a week open. 71's rest (Open a window refused, a finalist never a loss, Backstage) is still 71.

@@ -8,6 +8,7 @@
 //   the screens   at --width (390): Games you run's Needs you row, the runner line under the show's strip, and its Add opening
 //                 Something wrong on them at "Missing from Episode 6", the note begun; sent, it's a flag for the shared check.
 //                 Screenshots to --out
+//   the waivers   (BACKLOG 380) no game on the couch opens a waiver week on the finale's exits
 //
 //   node scripts/dev-test/check-never-left.js [--out=.ui-atlas/stories/never-left] [--width=390] [--keep]
 // Needs the dev server (BASE in .env.local) running this checkout and the local database. zt_nd rows only, never a real account;
@@ -101,6 +102,10 @@ async function main() {
     } finally {
       await b.close();
     }
+    // BACKLOG 380: the pages read (each read syncs waivers), no game opened a waiver week on the finale's exits.
+    const { rows: weeks } = await pool.query("SELECT name, state->'midSeason'->'waivers'->'periods' AS ps FROM leagues WHERE id = ANY($1::uuid[])", [Object.values(f.leagues)]);
+    const late = weeks.flatMap((r) => (r.ps ?? []).filter((x) => x.episode >= 6).map((x) => `${r.name}: after Episode ${x.episode}, ${x.phase}`));
+    ok(!late.length, "no waiver week after the crowning (BACKLOG 380)", late.join(" | "));
   } finally {
     if (!KEEP) await fixture.down(pool);
     await pool.end();
