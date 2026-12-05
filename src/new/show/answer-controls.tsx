@@ -513,7 +513,7 @@ function Sides({ faces, value, onValue, label, disabled }: { faces: QuestionFace
 }
 
 /** One pick for each game of the week (L3 part 2f part 2): each game's sides; ranked by confidence when it says so. A started game's
- *  pick is kept as it was. */
+ *  pick is kept as it was; one with none (it began before you picked, or before the game started: BACKLOG 345) says so. */
 function EachGame({ q, value, onValue }: Props) {
   const v = isObj(value) ? (value as Record<string, unknown>) : {};
   const n = q.games?.length ?? 0;
@@ -536,7 +536,7 @@ function EachGame({ q, value, onValue }: Props) {
         <div key={g.id} className="border-b border-border py-2.5 last:border-b-0" data-answer-game={g.id}>
           <p className="mb-1.5 flex justify-between gap-2 text-[13px] text-muted-foreground">
             <span>{g.name ?? "A game"}</span>
-            <span>{g.called ? (g.called === "postponed" ? "Postponed" : "Called off") : g.started ? "Started · kept as it was" : g.line !== null ? `Line ${g.line}` : ""}</span>
+            <span>{g.called ? (g.called === "postponed" ? "Postponed" : "Called off") : g.started ? (pickOf(v[g.id]) ? "Started · kept as it was" : "Started · no pick") : g.line !== null ? `Line ${g.line}` : ""}</span>
           </p>
           <Sides faces={g.sides} value={pickOf(v[g.id])} onValue={(a) => set(g.id, (a as string) ?? null, confOf(v[g.id]))} label={g.name ?? "A game"} disabled={g.started || !!g.called} />
           {q.confidence && pickOf(v[g.id]) && (

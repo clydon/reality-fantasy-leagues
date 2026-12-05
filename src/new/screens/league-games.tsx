@@ -214,7 +214,7 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   const weekTiles =
     left > 0
       ? [
-          <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line="Every game this week" length={`${left} ${left === 1 ? "game" : "games"}`} busy={busy} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
+          <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line={left < games.length ? "The rest of this week" : "Every game this week"} length={`${left} ${left === 1 ? "game" : "games"}`} busy={busy} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
           ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence")} />] : []),
           <GameTile key="draft" data="week-draft" icon="fantasy" name="One-week draft" line="3 players for the week" length="This week" onClick={() => slate("sp-week-draft")} />,
         ]

@@ -520,6 +520,18 @@ nobody changed it. Read Recommended from the game's own base defaults. [S · bac
 
 ### Small UI fixes (one Impeccable polish pass)
 
+**382. A slate's week under way: the game page's strip names the next week.** On a one-week Pick'em started mid-week (BACKLOG 345;
+scripts/dev-test/story-slate-midweek.js, Week 9's Sunday morning), the page's strip says "G 10 · Airs Thu 8:15 PM" (the show's
+next episode to air) over a game that plays Week 9 alone, whose picks lock through Monday. It should name the week the game plays
+and say it's under way ("Week 9 · under way · last game Mon 8:15 PM"), with the slate's own word, never "G". How it plays on the
+same page says "Game 9 · 1 question" and "Before each episode" where a slate's words are "Week 9" and "each week". [S · UI · sports]
+
+**383. The Start a game sheet doesn't offer the rest of a week under way.** The server takes `late` on a slate's week under way for
+a game whose picks lock game by game since BACKLOG 345 (startOptions `underway`), but the sheet shows Include it only while the
+week's first game is within six hours (bold-sheet's `o.onAir`). So the Games tab's Confidence tile ("This week", sp-confidence,
+each game ranked) still starts next week on a Sunday. Offer "The rest of Week 9 · 14 games" where `underway` is set and the base
+locks game by game; ranks run over the games still to come. Through impeccable first. [S · UI · sports]
+
 **246. Two people on one couch can share a face colour.** In Manage this game's Who's playing on the zt_nd couch, two of the four
 share a colour in most runs (src/lib/people.ts picks a colour by account id, from six; the fixture's ids are new each run). Faces stay told apart by picture and name, but a row of
 plain initials reads as one person. Found in Settings Round 4's ripple check; for a colour pass (keep the hues, deal them per couch
@@ -1658,3 +1670,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   your couch already" and one action, Start another (`another: true`), on the Games tab's tiles, the Start a game sheet and Make a
   game (a call is never the same twice). Left as it was: the older start by kind (start-game.ts startGame, `{ game }`), which
   check-new-start-game.js still uses to make "Weekly Lineup 2" on purpose. scripts/dev-test/check-slate-midweek.js.
+- **345, 344's screens** reviewed (2026-12-04, impeccable clarify and critique at 390 on story-slate-midweek.js): a week's Pick'em
+  drew the one-game page (one matchup, Thursday's final with "Tap to pick", or nothing at the week's start): sport-game-page.tsx
+  sportOneQuestion leaves a question about each game to the game page's own body, which lists the week's games. The tile says
+  "The rest of this week" once a game has begun; a game begun with no pick says "Started · no pick". Left: 382, 383.
