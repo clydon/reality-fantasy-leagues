@@ -481,10 +481,6 @@ end any acting hour and sign out, but never take this phone off `push_subscripti
 says signing out does. On a shared phone the next person gets the last one's pushes. Unsubscribe this phone's endpoint before
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
 
-**234. Game settings' Recommended is hard-coded.** backstage-games.ts `REC` is 3 starters, 2 on the bench and a team of 3 for
-every game, so a game started on other numbers (Salary cap: 4 each, 2 start) shows Changed and Reset to recommended though
-nobody changed it. Read Recommended from the game's own base defaults. [S · backstage]
-
 ### Small UI fixes (one Impeccable polish pass)
 
 **382. A slate's week under way: the game page's strip names the next week.** On a one-week Pick'em started mid-week (BACKLOG 345;
@@ -515,6 +511,10 @@ whose pick waits. Through impeccable (clarify). Noticed by 66's check. [S · UI]
 on a game page logs `/api/seasons/<id>/watch/3|4|5/calls` 409 (Conflict) several times a load: nothing shows, but a page's console
 fills, and checks that count page errors have to filter it (check-reveal-first-link.js does). Ask only an episode you can open, or
 answer it quietly. Noticed by 66's check, 2026-12-04; for the calls lane. [S · calls]
+
+**388. Manage this game's Invite card names the preset, not the game.** A game started from the gallery's Salary cap (named "ZT Salary
+Cap") says "Invite people to Weekly Lineup" (its preset's name) on Manage this game (check-recommended.js's cap-settings shot). Name
+the game as its header does. Through impeccable (clarify). Noticed by 234's check, 2026-12-04. [S · UI]
 
 **246. Two people on one couch can share a face colour.** In Manage this game's Who's playing on the zt_nd couch, two of the four
 share a colour in most runs (src/lib/people.ts picks a colour by account id, from six; the fixture's ids are new each run). Faces stay told apart by picture and name, but a row of
@@ -1692,3 +1692,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   check's: check-new-desk.js went stale on the Inbox (one split item an episode since results settle on their own, opening the
   episode's page; the fact's page opened by its address now) and tapped twice before hydration (the profile's Admin row, Find's
   castaway), and Copy's toast sat over Use this answer (384). Ten runs in a row whole, "every league renames him" in each.
+- **234** done (2026-12-04): Game settings' Recommended is the game's own base's: kept at its start from the gallery base it was
+  started from (settings.recommended: recommended.ts baseSizes, start-spec.ts), else its preset's (Weekly Lineup's 3 and 2,
+  Outlast's 3, as before). A Salary cap game reads 2 playing and 2 on the bench, no Changed, and Reset to recommended puts it back
+  there. tests/recommended.test.js; check-recommended.js (new) at 390. Games started before keep reading their preset's.

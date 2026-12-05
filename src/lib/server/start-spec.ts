@@ -9,6 +9,7 @@ import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import { spanName } from "@/lib/game/spans";
 import { gameFingerprint } from "@/lib/game/game-rules";
+import { baseSizes } from "@/lib/game/recommended";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { couchMembers } from "./couches";
@@ -323,6 +324,9 @@ export async function startFromSpec(
       }
       // Make a game (docs/PLAN-make-a-game.md step 4): what was chosen, for the couch's Again.
       if (made && isObj(made.make)) (s.settings as unknown as { make?: unknown }).make = made.make;
+      // Game settings' Recommended (BACKLOG 234): the sizes of the base it was started from, never one set for every game.
+      const rec = baseSizes(made?.base);
+      if (Object.keys(rec).length) (s.settings as unknown as { recommended?: unknown }).recommended = rec;
       if (bots && !botsPlay(s)) throw new HttpError(409, "Computer players don't play this game");
       if (StateLogic.readsPhases(s) || StateLogic.startPhase(s) || StateLogic.endPhase(s)) {
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);
