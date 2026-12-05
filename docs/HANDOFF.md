@@ -200,8 +200,8 @@ Newest first. The plan or archive section named holds the detail.
   sure). Next: D2, today's GPT on the bank, once the user picks which AI measures it (the plan's Open 2).
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
-  Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400: its fast fail is live; ChatGPT refuses
-  the VM even signed in, so Codex answers; parked by the user 2026-12-05, not worth more effort now), so each ask spent 3 minutes failing before Codex answered, and the phone gave up on the long request while the
+  Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed
+  the bot in by hand on the VM, deploy/remote-login.sh; a question takes 75 to 105 s there, 403), so each ask spent 3 minutes failing before Codex answered, and the phone gave up on the long request while the
   server finished both games. Now: each ask carries an id the server keeps it under and Describe fetches the game by it after a
   dropped connection, a page back from the background, or a reloaded tab (ai-jobs.ts, game-words.ts askState); Describe's asks
   go straight to Codex while ChatGPT fails at the door (ask-bot.ts); the wait's words count down honestly (etaWords) and a bot

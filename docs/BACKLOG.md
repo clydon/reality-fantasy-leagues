@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 402 (2026-12-05), its next 403.
+  main session numbers past the blocks meanwhile: 400 to 403 (2026-12-05), its next 404.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -54,30 +54,10 @@ moved to 248. [M · research]
 web page there seems to have dropped the mode the bot picks. Production's first bot (the VM) answered with ChatGPT at 01:08 the
 same night, so episode nights aren't at risk while the VM is up. The fix is the bot's (its own repo). [S · hosting]
 
-**400. Our bot's ChatGPT on the VM meets a log-in page: every ask spends 3 minutes failing before Codex answers.** *Found
-2026-12-05.* From 01:08 UTC that day every ChatGPT ask on production's bot (bot.gameyourshow.com) fails "no prompt box (signed out,
-or a bot check?)": ChatGPT shows its full "Log in or sign up" page (the VM's last-error-chatgpt.png, copied that morning), not the
-"Sign in to continue" card the bot already fails fast on. The bot's FallbackJob then asks Codex, which answers (the free plan, 3%
-of its month used), but only after about 3 minutes: up to 90 s to load, 60 s waiting for the box, then again in a headed browser.
-So every research ask, write-up and typed game took about 3 minutes longer; the user's Describe your game took 3.5 (its two asks,
-16:40 and 16:44 UTC, both finished on the server after the phone had given up). Fixed in the app the same day: Describe's asks go
-straight to Codex while the bot's /health says ChatGPT is failing at the door (ask-bot.ts), and the wait outlives a dropped
-connection (ai-jobs.ts). Left, **your call** (a change on the VM): **recommended**, the bot fails fast on a log-in page too
-(server.py ask_in: wait for the box or the log-in page, whichever comes first, and raise SignedOut on the page), so every ask falls
-to Codex in seconds; or sign the VM's ChatGPT in (an account behind automation, against ChatGPT's terms); or the desk's Which AI
-our bot asks set to Codex until ChatGPT answers again (a production setting). The bot's hourly canary fails whenever ChatGPT
-falls back, so it has likely failed since 01:08 (its healthchecks.io emails not checked). Related: 247 (the PC's ChatGPT). [S · hosting]
-**Later the same day (the user: "let's get the bot working again... logging me in"):** the bot's fast fail went live on the
-VM and the PC (server.py: a log-in page raises SignedOut, so Codex answers after about 10 to 20 s; a plan without the named
-model or effort asks with what it has, which also fixes 247), and the user's ChatGPT session (only chatgpt.com and openai.com
-cookies, never Google's; host-only ones set by url, or the page sends the browser to its log-in page) was put in the VM's
-profile. **It didn't help: ChatGPT shows the VM its log-in screen even signed in** (its own /api/auth/session names the user;
-the same cookies chat on the PC; headless or headed, the temporary chat or the plain page). The VM's address or browser is what
-it refuses, so no sign-in or stored password fixes it. Backups on the VM: server.py.bak-2026-12-05, profiles/chatgpt-signedout-2026-12-05.
-**Then the real cause:** a plain Chrome started by hand on the VM (no automation) gets ChatGPT's ordinary anonymous chat.
-What ChatGPT walls off is the bot's automated (Playwright-driven) browser, signed in or not. Beating that means disguising the
-automation against OpenAI's bot protection (against its terms, risking the user's Google-linked account): not done, and the
-question parked (the user: not worth more effort). The user's session was taken back off the VM; Codex answers meanwhile.
+**403. Our bot's ChatGPT, signed in, takes 75 to 105 s a question on the micro VM** (2026-12-05: about 42 s to load and
+prepare the page, 24 s before ChatGPT starts writing; signed out it was 40 to 60 s). Ways: keep a loaded page between questions
+instead of opening a new one each time, or the Arm VM. Describe waits on it until the cheaper readers go first
+(PLAN-describe-anything.md). [S · hosting]
 
 ---
 
@@ -1606,6 +1586,9 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **400** done (2026-12-05): ChatGPT walled off the bot's automated browser from 01:08 UTC; a session copied in from the PC didn't take, a
+  sign-in by the user in a plain Chrome on the VM itself did (viewed over noVNC: llm-browser-api/deploy/remote-login.sh start | finish).
+  Google's sign-in was taken back out of that profile (Chrome signed out, its cookies deleted). The fast fail stays. Speed: 403.
 One line each: the number, done or dropped, and the commit or the reason.
 - **346** done (2026-12-04): a sports call's maker deletes it from ⋯ on its card while it's open ("Delete this call? N have answered.",
   Keep it · Delete), its game and its chat line gone for everyone (calls.ts deleteCall, `DELETE /api/sports/calls`); once its drive
