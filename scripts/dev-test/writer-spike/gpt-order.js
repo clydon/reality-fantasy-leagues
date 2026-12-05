@@ -7,7 +7,7 @@
 // quotes and what's missing, and no grammar.
 //
 // Needs: the repo only (no AI here: something else asks). CommonJS.
-//   const G = require("./gpt-order.js");  G.prompt(words, pg) -> string   G.read(answer, pg) -> { fit, order, built, sure, choices, said, cant }
+//   const G = require("./gpt-order.js");  G.prompt(words, pg) -> string   G.read(answer, pg) -> { fit, order, built, spec, sure, choices, said, cant }
 //   node scripts/dev-test/writer-spike/gpt-order.js --size       the prompt's size on each bank page, against today's request
 //   node scripts/dev-test/writer-spike/gpt-order.js --examples   every worked example builds and plays on Survivor 51's page
 //   node scripts/dev-test/writer-spike/gpt-order.js --print      the whole prompt for one request on Survivor 51
@@ -218,7 +218,7 @@ function read(answer, pg) {
   const p = parse(answer);
   const ids = BASE_IDS();
   const choices = [p.base, ...p.or.map((o) => o.base)].filter((x, i, a) => x && ids.has(x) && a.indexOf(x) === i);
-  if (!p.base || !ids.has(p.base)) return { fit: p.fit, order: null, built: null, sure: false, choices, said: p.said, cant: p.cant, why: [p.base ? `not a base: ${p.base}` : "no base in the answer"] };
+  if (!p.base || !ids.has(p.base)) return { fit: p.fit, order: null, built: null, spec: null, sure: false, choices, said: p.said, cant: p.cant, why: [p.base ? `not a base: ${p.base}` : "no base in the answer"] };
   const order = orderOf(p);
   let built;
   try {
@@ -228,7 +228,7 @@ function read(answer, pg) {
   }
   const ok = !!(built && built.ok);
   const sure = p.fit === "yes" && ok;
-  return { fit: p.fit, order, built: built ? { ok, problems: built.problems || [] } : null, sure, choices: sure ? [] : choices, or: p.or, said: p.said, cant: p.cant, why: ok ? [] : (built && built.problems) || ["it doesn't build"] };
+  return { fit: p.fit, order, built: built ? { ok, problems: built.problems || [] } : null, spec: (built && built.spec) || null, sure, choices: sure ? [] : choices, or: p.or, said: p.said, cant: p.cant, why: ok ? [] : (built && built.problems) || ["it doesn't build"] };
 }
 
 module.exports = { prompt, read, parse, orderOf, menuText, pageText, EXAMPLES };

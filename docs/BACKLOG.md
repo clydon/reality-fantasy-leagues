@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 403 (2026-12-05), its next 404.
+  main session numbers past the blocks meanwhile: 400 to 404 (2026-12-05), its next 405.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -826,6 +826,15 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 [L · game page]
 
 ### Start a game
+
+**404. Gallery cards that don't build on some shows' pages.** Found 2026-12-05 by the blind bank (PLAN-describe-anything.md):
+on the bank's pages for Dancing with the Stars 35, The Traitors 5 and The Challenge 42 (built by scripts/engine-capabilities.js
+ctxOf), 9 to 11 cards fail the engine's check. Some are fair (Spread needs groups; Traitors and Bounty need votes; Split needs a
+jury). Others look like Survivor defaults in the card's game (universal-not-curated): Over/under's question names `idolPlayed`;
+Lives and Two halves split at the `merged` phase; Parlay asks for an `imm` question; Objectives, Props and Host draw a card from
+"1 to 40 of the show's moments". To settle: whether these pages match the live app's (or the failures are the bank's pages), whether
+the gallery hides or greys a card that fails (bold-sheet.tsx checks some), and each card's default taken from the page. The bank
+also keys rows to those cards on those pages, so they can't come back right until this is settled.
 
 **326. A call that opens late, in Start a game and the sheet.** The engine has `opens: { last }` (2026-12-02: a one-time call that
 locks at the finale opens only for the season's last episodes; the couch's Outlast asks "Who wins?" once you've seen the episode

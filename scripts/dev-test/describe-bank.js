@@ -10,6 +10,8 @@
 //   right       sure, and the game it means
 //   choice      not sure, and the game it means is among the choices
 //   should-ask  sure on a game the words could fairly mean (alsoCouldBe) when the voice is vague or blind: a choice was better
+//   not-yet     the game it means isn't built yet (its gallery card has no game: coming, or needing another game set up first), and
+//               the reader said it can't make that yet: the honest answer (the GPT readers only: a cant line, or production's cantYet)
 //   wrong       sure on a game it doesn't mean: the worst (the person gets a game they didn't want)
 //   lost        not sure, and the game it means isn't among the choices
 // A change row is "got" when the reader's game (or its edit) has the change, "wrong" when it's sure without it, else "missed".
@@ -121,6 +123,9 @@ async function choicesFor(text, pg, guess) {
 
 // ---------- scoring ----------
 
+/** A base the app can't make yet: its gallery card has no game (coming, or needing another game set up first). */
+const notYet = (id) => !(C.baseById(id) || {}).spec;
+
 function classOf(row, sure, guess, choices) {
   if (sure && guess === row.base) return "right";
   if (sure && (row.alsoCouldBe || []).includes(guess) && (row.voice === "vague" || row.voice === "blind")) return "should-ask";
@@ -189,6 +194,16 @@ async function gptAsk(prompt) {
     return { answer: null, provider: null, detail: e && e.message, seconds: (Date.now() - t0) / 1000 };
   }
 }
+/**
+ * The class of a GPT reader's answer, both requests alike: a sure game is placed on the gallery's nearest bases (and the base it
+ * named, for the small ask); cant is what it said it can't make yet. A game it means that isn't built yet, said so: not-yet, the
+ * honest answer, whatever else came with it.
+ */
+function gptClass(row, sure, nearest, choices, cant) {
+  if (cant.length && notYet(row.base) && !(sure && nearest.includes(row.base)) && !choices.includes(row.base)) return "not-yet";
+  if (sure) return nearest.includes(row.base) ? "right" : (row.voice === "vague" || row.voice === "blind") && nearest.some((b) => (row.alsoCouldBe || []).includes(b)) ? "should-ask" : "wrong";
+  return choices.includes(row.base) ? "choice" : "lost";
+}
 function gptVerdict(row, result) {
   const { K, labelBases } = gptKit();
   const nearest = result && result.spec ? [...K.nearestBases(result.spec)] : [];
@@ -199,10 +214,9 @@ function gptVerdict(row, result) {
   const choices = which ? [...new Set([...nearest, ...(which.options || []).flatMap((l) => labelBases.get(l) || [])])] : [];
   const sure = playable && !which;
   const guess = nearest.includes(row.base) ? row.base : nearest[0] || null;
-  let cls;
-  if (sure) cls = nearest.includes(row.base) ? "right" : (row.voice === "vague" || row.voice === "blind") && nearest.some((b) => (row.alsoCouldBe || []).includes(b)) ? "should-ask" : "wrong";
-  else cls = choices.includes(row.base) ? "choice" : "lost";
-  return { sure, guess, nearest, choices, cls, state: result ? result.state : "no answer", asked: which ? which.options : null };
+  // What it said it can't make yet; the check's own filler for an answer with no game in it isn't the bot saying so.
+  const cant = ((result && result.cantYet) || []).filter((c) => c.why !== "The bot found no game in it").map((c) => `${c.what} | ${c.why}`);
+  return { sure, guess, nearest, choices, cls: gptClass(row, sure, nearest, choices, cant), cant, state: result ? result.state : "no answer", asked: which ? which.options : null };
 }
 // --reader=gpt-order: Describe's small ask (writer-spike/gpt-order.js, PLAN-describe-anything.md D3): GPT picks from the gallery's
 // menu, or offers a choice; its answer is built through the catalog. Same bot, pacing and log as gpt; its own log file.
@@ -216,8 +230,13 @@ function gptCase(row) {
       prompt: gptOrder().prompt(row.words, pg),
       verdict: (answer) => {
         const r = gptOrder().read(answer, pg);
-        const guess = r.order ? r.order.base : null;
-        return { sure: r.sure, guess, nearest: guess ? [guess] : [], choices: r.choices, cls: classOf(row, r.sure, guess, r.choices), state: r.fit || "unreadable", asked: r.or && r.or.length ? r.or.map((o) => o.base) : null };
+        // Placed as today's request's game is: the game it built, on the gallery's nearest bases (a Fantasy league ordered with
+        // teams is the Team battle card's game), and the base it named.
+        const named = r.order ? r.order.base : null;
+        const nearest = [...new Set([...(named ? [named] : []), ...(r.spec ? gptKit().K.nearestBases(r.spec) : [])])];
+        const guess = nearest.includes(row.base) ? row.base : named;
+        const cant = (r.cant || []).map((c) => `${c.what} | ${c.why}`);
+        return { sure: r.sure, guess, nearest, choices: r.choices, cls: gptClass(row, r.sure, nearest, r.choices, cant), cant, state: r.fit || "unreadable", asked: r.or && r.or.length ? r.or.map((o) => o.base) : null };
       },
     };
   }
@@ -317,7 +336,7 @@ async function gptRows(rows) {
   }
 
   // ---------- the report ----------
-  const CLS = ["right", "choice", "should-ask", "wrong", "lost"];
+  const CLS = ["right", "choice", "not-yet", "should-ask", "wrong", "lost"];
   const count = (list) => Object.fromEntries(CLS.map((c) => [c, list.filter((x) => x.cls === c).length]));
   const line = (label, list) => {
     const k = count(list);
@@ -331,10 +350,15 @@ async function gptRows(rows) {
   console.log("");
   for (const cat of [...new Set(C.BASES.map((b) => b.cat))]) console.log(line(`  ${cat}`, results.filter((r) => cats.get(r.base) === cat)));
 
-  // Bases nothing in the bank reaches: no row right or in a choice.
-  const reached = new Set(results.filter((r) => r.cls === "right" || r.cls === "choice").map((r) => r.base));
+  // Bases nothing in the bank reaches: no row right, in a choice, or (a game not built yet) said so.
+  const reached = new Set(results.filter((r) => r.cls === "right" || r.cls === "choice" || r.cls === "not-yet").map((r) => r.base));
   const unreached = [...new Set(results.map((r) => r.base))].filter((b) => !reached.has(b));
-  console.log(`\nBases none of their descriptions reach (right or in a choice): ${unreached.length ? unreached.join(", ") : "none"}`);
+  console.log(`\nBases none of their descriptions reach (right, in a choice, or not yet said so): ${unreached.length ? unreached.join(", ") : "none"}`);
+  const said = results.filter((r) => r.cls === "not-yet");
+  if (said.length) {
+    console.log(`\nSaid not yet (${said.length}): the game they mean isn't built yet, and the reader said it can't make it`);
+    for (const r of said) console.log(`  ${pad(r.base, 12)} ${pad(r.voice, 7)} ${String((r.cant || [])[0] || "").slice(0, 100)}`);
+  }
   const crashed = results.filter((r) => r.crashed);
   if (crashed.length) console.log(`The reader crashed on ${crashed.length}: ${crashed.map((r) => `${r.id} (${r.why[0]})`).join("; ")}`);
   const timed = results.filter((r) => r.ms);
