@@ -23,6 +23,7 @@ import { Pictogram } from "./icons";
 import { BaseSquare, CatHead, ChipRow, ChoiceSquare, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
+import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
 import { baseOfGame, communityOf, costWords, effortOf, epOf, fitWords, inputOf, isSentence, lengthId, lengthsOf, lockOf, lockWords, readyOf, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
@@ -1248,8 +1249,19 @@ function BaseBody(p: {
   const lengths = input.sport ? lengths0.map((l) => ({ ...l, label: l.label.replace(/^The rest of the season$/, "Every game left") })) : lengths0;
   const lid = lengthId(game.span, input);
   const strip0 = stripOf(input, game.span);
-  // A sport's strip says games, not episodes: its last game, Game 7.
-  const strip = input.sport ? { ...strip0, cells: strip0.cells.map((c) => (c.key === "finale" ? { ...c, top: "Last", under: c.under.replace(/^Ep /, "Game ") } : { ...c, under: c.under.replace(/^Ep /, "Game ").replace(/^aired$/, "played") })) } : strip0;
+  // A sport's strip says its own episodes (a team's games, a slate's weeks: BACKLOG 383), not "Ep": its last game, Game 7.
+  const unit = `${input.ep.charAt(0).toUpperCase()}${input.ep.slice(1)} `;
+  const strip = input.sport ? { ...strip0, cells: strip0.cells.map((c) => (c.key === "finale" ? { ...c, top: "Last", under: c.under.replace(/^Ep /, unit) } : { ...c, under: c.under.replace(/^Ep /, unit).replace(/^aired$/, "played") })) } : strip0;
+  // BACKLOG 383: a week under way, and a game whose picks lock game by game, can start on the rest of it (its begun games locked).
+  // This week's tile opens on it, as Pick'em's tile starts there (345): preset once, then the card is the person's to take back.
+  const restOf = !!p.o.underway && !p.o.onAir && !input.ownPace && locksByGame(game.spec);
+  const presetRest = useRef(false);
+  const { length: askedLength, late, setLate } = p.start;
+  useEffect(() => {
+    if (presetRest.current || !restOf || askedLength !== "next") return;
+    presetRest.current = true;
+    if (!late) setLate(true);
+  }, [restOf, askedLength, late, setLate]);
   // The words take the game's own draft size (fitted, changed or saved), and the fitted note shows only while it's still the size.
   const size = sizeFit(gm, game.base, game.spec);
   // Whose players (step 2.8's design round): a sport's game that picks players says whose, and the base's "from the two teams" names
@@ -1368,7 +1380,7 @@ function BaseBody(p: {
             <OptionCard key={l.id} data={`length-${l.id}`} title={l.label} line={l.ok ? lengthLine(l) : undefined} off={l.ok ? null : shortWhy(l.why ?? "")} chosen={l.id === lid} onPick={() => setLength(l.id)} />
           ))}
         </div>
-        <StartsFrom o={p.o} start={p.start} input={input} />
+        <StartsFrom o={p.o} start={p.start} input={input} rest={restOf} />
       </section>
 
       <section data-gallery-lock={lock.value} className="mt-8">
@@ -1868,7 +1880,7 @@ function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; ga
 
 /** Where it starts, when that's a choice: Include the episode on now (its moves open past the start until its results are in), or,
  *  at your own pace, where you are or from the top (the old list's Starts, as option cards). */
-function StartsFrom({ o, start, input }: { o: WizardOptions; start: StartCtx; input: Input }) {
+function StartsFrom({ o, start, input, rest }: { o: WizardOptions; start: StartCtx; input: Input; rest: boolean }) {
   const pace = o.pace;
   const finished = !!pace && o.starts.length === 0;
   const opts: { id: string; title: string; line: string; n: number | null }[] = [];
@@ -1887,6 +1899,21 @@ function StartsFrom({ o, start, input }: { o: WizardOptions; start: StartCtx; in
             data="late"
             title={`Include ${epOf(input, o.onAir.number)} · on now`}
             line={`Moves stay open past its start, on the honor system, until its results are in.`}
+            chosen={start.late}
+            onPick={() => {
+              start.setCatchUp(null);
+              start.setLate(!start.late);
+            }}
+          />
+        </div>
+      )}
+      {rest && o.underway && (
+        // BACKLOG 383: a week under way (its first game begun), for a game whose picks lock at each game's kickoff.
+        <div className="mt-2">
+          <OptionCard
+            data="rest-of-week"
+            title={`The rest of ${epOf(input, o.underway.number)} · ${o.underway.left} ${o.underway.left === 1 ? "game" : "games"}`}
+            line="Games already begun don't count"
             chosen={start.late}
             onPick={() => {
               start.setCatchUp(null);

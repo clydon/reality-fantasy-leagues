@@ -7,7 +7,9 @@ import { gameLine, gamesFor, noFitLine } from "@/lib/game/formats/rulebook-fits.
 import type { GameFit, SeasonGameKey } from "@/lib/game/formats/rulebook-fits";
 import type { RulebookBlocks, RulebookKind } from "@/lib/game/formats/rulebook-schema";
 import { showWords } from "@/lib/game/show-words";
-import { kindOf, nextSpan, spanChoices, spanEnds, spanName, type SpanChoice, type SpanEpisode } from "@/lib/game/spans";
+import { kindOf, locksByGame, nextSpan, spanChoices, spanEnds, spanName, type SpanChoice, type SpanEpisode } from "@/lib/game/spans";
+
+export { locksByGame };
 import type { LeagueState } from "@/lib/game/types";
 import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
 import type { GameSpec, Question, SpecContext } from "@/lib/game/game-spec/index.js";
@@ -250,12 +252,6 @@ const partAt = (o: Pick<StartOptions, "part" | "from">) => `${o.part.singular.re
 /** How long after it starts an episode counts as on now, for Include it (a ballgame runs three hours and more). */
 const ON_AIR_MS = 6 * 3600 * 1000;
 
-/** BACKLOG 345: whether a game's picks lock game by game (a slate's Pick'em: every question asked of each game, nothing drafted),
- *  so it can start on a week under way with the games already begun locked and scoring nothing. */
-export function locksByGame(spec: unknown): boolean {
-  const s = spec as { ask?: { each?: unknown }[]; get?: { by?: unknown } } | null;
-  return !!s && Array.isArray(s.ask) && s.ask.length > 0 && s.ask.every((q) => q?.each === "game") && (s.get?.by ?? "none") === "none";
-}
 
 /**
  * BACKLOG 345: an episode of several games under way at `now` (a league's slate's week whose first game has begun and a game of it

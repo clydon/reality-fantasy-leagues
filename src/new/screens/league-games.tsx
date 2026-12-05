@@ -201,7 +201,8 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
   const toGo = season.filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now)).length;
   const called = team ? own?.seasons.find((x) => x.team === team.id) : undefined;
   const record = { w: season.filter((x) => x.result === "W").length, l: season.filter((x) => x.result === "L").length, t: season.filter((x) => x.result === "T").length };
-  const slate = (base: string) => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, base } });
+  // This week's tiles open on one week (BACKLOG 383: "This week" on the tile, never the regular season in the sheet).
+  const slate = (base: string, week = false) => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, base, ...(week ? { length: "next" as const } : {}) } });
   const onGame = (base: string) => next && openSports({ kind: "start", target: { kind: "team", league, team: next.mine.id, teamName: next.mine.short, when: { kind: "games", games: [next.g.id] }, base } });
   const nextTiles = next
     ? [
@@ -215,8 +216,8 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
     left > 0
       ? [
           <GameTile key="pickem" data="week-pickem" icon="picks" name="Pick'em" line={left < games.length ? "The rest of this week" : "Every game this week"} length={`${left} ${left === 1 ? "game" : "games"}`} busy={busy} onClick={() => void start({ league, slate: {}, game: "pickem", only: true })} />,
-          ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence")} />] : []),
-          <GameTile key="draft" data="week-draft" icon="fantasy" name="One-week draft" line="3 players for the week" length="This week" onClick={() => slate("sp-week-draft")} />,
+          ...(sport === "football" ? [<GameTile key="confidence" data="week-confidence" icon="confidence" name="Confidence" line="Rank how sure you are" length="This week" onClick={() => slate("sp-confidence", true)} />] : []),
+          <GameTile key="draft" data="week-draft" icon="fantasy" name="One-week draft" line="3 players for the week" length="This week" onClick={() => slate("sp-week-draft", true)} />,
         ]
       : [];
   const seasonTiles = [

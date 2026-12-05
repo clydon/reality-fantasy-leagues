@@ -95,3 +95,10 @@ export function nextSpan(eps: SpanEpisode[], from: number, last: { from: number;
 export function spanEnds(eps: SpanEpisode[], from: number): { number: number; title: string | null }[] {
   return eps.filter((e) => e.number > from).sort((a, b) => a.number - b.number).map((e) => ({ number: e.number, title: e.title }));
 }
+
+/** BACKLOG 345: whether a game's picks lock game by game (a slate's Pick'em: every question asked of each game, nothing drafted),
+ *  so it can start on a week under way (start-game.ts underway; Start a game's sheet offers the rest of the week: BACKLOG 383) with the games already begun locked and scoring nothing. */
+export function locksByGame(spec: unknown): boolean {
+  const s = spec as { ask?: { each?: unknown }[]; get?: { by?: unknown } } | null;
+  return !!s && Array.isArray(s.ask) && s.ask.length > 0 && s.ask.every((q) => q?.each === "game") && (s.get?.by ?? "none") === "none";
+}

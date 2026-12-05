@@ -1,4 +1,4 @@
-// Dev-only check of BACKLOG 345 (and 382, the page's week in the slate's words): This week's Pick'em, once the week has begun, starts on the rest of this week. The user's call
+// Dev-only check of BACKLOG 345 (and 382, the page's week in the slate's words; 383, the sheet's rest of the week): This week's Pick'em, once the week has begun, starts on the rest of this week. The user's call
 // (2026-12-03): with Thursday's game kicked off, the Games tab's "Pick'em · Every game this week" starts on this week's games still to
 // come; the ones already begun are locked and score nothing; each game still locks at its own kickoff. (It had started next week.)
 //
@@ -74,6 +74,33 @@ const fact = (s) => console.log(`      ${s}`);
     const said = (view?.rules ?? []).map((r) => inShowWords(r, showWords(terms)));
     check(said.some((r) => r.startsWith("Before each week:")) && !said.some((r) => /episodes?/i.test(r)), "How it plays says each week, never the engine's episode", said);
     check((await gameQuestions(w.users.ann, w.seasonId, started.leagueId)).word === "Week", "its questions name the week in the season's word (Week 9, not Episode 9)");
+
+    // BACKLOG 383: Start a game's sheet (the Confidence tile, "This week") starts a game whose picks lock game by game on the rest of
+    // the week under way, as the sheet sends it (`late`, at the pace it chose); without `late` it starts with the next week.
+    const { startFromSpec } = fx.app("../../src/lib/server/start-spec.ts");
+    const { sportRail } = fx.app("../../src/lib/sports/start-games.ts");
+    const { locksByGame } = fx.app("../../src/lib/game/spans.ts");
+    const pickem = sportRail(fx.LEAGUE, { count: week.games.length, slate: true }).find((x) => x.id === "pickem").spec;
+    const confidence = (from) => ({ ...pickem, span: { from, to: from }, ask: pickem.ask.map((q) => ({ ...q, confidence: true })) });
+    check(locksByGame(confidence(WEEK)), "a confidence pool's picks lock game by game (the sheet offers it the rest of the week)");
+    for (const pace of ["own", "live"]) {
+      const c = await startFromSpec(w.users.ann, w.seasonId, w.couchId, { spec: confidence(WEEK), name: `ZT Confidence ${pace}`, late: true, tell: false, pace });
+      check(c.from === WEEK, `the rest of ${week.label} starts (at ${pace === "own" ? "your own pace" : "the same time"})`, c);
+      const cq = (await gameQuestions(w.users.ann, w.seasonId, c.leagueId)).questions[0];
+      check(cq?.games?.filter((g) => g.started).length === begun.length, `its ${begun.length} begun shown as started`, cq?.games?.map((g) => g.started));
+      let no = null;
+      try {
+        await answerQuestions(w.users.ann, w.seasonId, c.leagueId, { episode: WEEK, answers: { winner: { [begun[0].id]: { answer: begun[0].home, confidence: 1 } } } });
+      } catch (e) {
+        no = e.message;
+      }
+      check(!!no && /has started/.test(no), `a pick for ${begun[0].name} (begun) is refused`, no ?? "taken");
+      const ranked = Object.fromEntries(toCome.map((g, i) => [g.id, { answer: winner(g) ?? g.home, confidence: week.games.length - i }]));
+      const ca = await answerQuestions(w.users.ann, w.seasonId, c.leagueId, { episode: WEEK, answers: { winner: ranked } });
+      check(Object.keys(ca.questions[0].mine ?? {}).length === toCome.length, `the ${toCome.length} to come are ranked and taken`, ca.questions[0].mine);
+    }
+    const nextWeek = await startFromSpec(w.users.bo, w.seasonId, w.couchId, { spec: confidence(WEEK + 1), name: "ZT Confidence next", tell: false, pace: "live" }).catch((e) => ({ error: e.message }));
+    check(!nextWeek.error, `without it, it starts with the next week (${WEEK + 1})`, nextWeek);
 
     // BACKLOG 344: the tile again (a tap, a reload, a tap; by someone else on the couch too) opens this one; Start another makes a second.
     const again = await w.start("bo", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, tell: false });

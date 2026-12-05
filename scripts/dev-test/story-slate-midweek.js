@@ -1,6 +1,7 @@
 // Dev-only: BACKLOG 345 and 344's screens at a phone's size, on nfl-slate-fixture.js mid-week (an hour before the week's first Sunday
 // game: Thursday's begun), as zt_nfl_ann, the app's sports reads pointed at the stand-in ESPN (x-gys-sports):
 //   tile        the league's Games tab: This week's Pick'em tile ("Every game this week", the games still to come)
+//   confidence  its Confidence tile tapped: Start a game's sheet at How long? (BACKLOG 383: the rest of the week under way)
 //   started     the tile tapped: the game's page (the week's games, the begun ones locked)
 //   picks       its picks, scrolled to the first game
 //   again       the tile tapped again: the toast "... is on your couch already" with Start another, on the game's page
@@ -81,6 +82,19 @@ async function frame(page, id) {
       let t = await tile();
       if (await t.count()) await t.scrollIntoViewIfNeeded();
       await frame(b.page, "tile");
+      // BACKLOG 383: the Confidence tile's Start a game sheet, at How long? (the rest of the week under way, offered and chosen).
+      const conf = b.page.locator('[data-game-tile="week-confidence"]').first();
+      if (await conf.count()) {
+        await conf.click();
+        const length = b.page.locator("[data-gallery-length]").first();
+        await length.waitFor({ timeout: 90000 }).catch(() => {});
+        await sleep(1500);
+        if (await length.count()) await length.scrollIntoViewIfNeeded();
+        await frame(b.page, "confidence");
+        await b.page.keyboard.press("Escape");
+        await sleep(800);
+        t = await tile();
+      } else console.log("SKIP confidence: no Confidence tile");
       await t.click();
       await b.page.waitForURL(/\/game\//, { timeout: 60000 });
       await sleep(2500);

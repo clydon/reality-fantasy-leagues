@@ -483,12 +483,6 @@ the session goes (best effort), with a case in check-new-notify.js. Found by the
 
 ### Small UI fixes (one Impeccable polish pass)
 
-**383. The Start a game sheet doesn't offer the rest of a week under way.** The server takes `late` on a slate's week under way for
-a game whose picks lock game by game since BACKLOG 345 (startOptions `underway`), but the sheet shows Include it only while the
-week's first game is within six hours (bold-sheet's `o.onAir`). So the Games tab's Confidence tile ("This week", sp-confidence,
-each game ranked) still starts next week on a Sunday. Offer "The rest of Week 9 · 14 games" where `underway` is set and the base
-locks game by game; ranks run over the games still to come. Through impeccable first. [S · UI · sports]
-
 **384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
 over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at
 once taps the toast. In one run of check-new-desk of seven (2026-12-04) it still covered the button 30 s on, past its 2.6 s, which
@@ -509,6 +503,12 @@ answer it quietly. Noticed by 66's check, 2026-12-04; for the calls lane. [S · 
 **388. Manage this game's Invite card names the preset, not the game.** A game started from the gallery's Salary cap (named "ZT Salary
 Cap") says "Invite people to Weekly Lineup" (its preset's name) on Manage this game (check-recommended.js's cap-settings shot). Name
 the game as its header does. Through impeccable (clarify). Noticed by 234's check, 2026-12-04. [S · UI]
+
+**389. A sport's game played alone says "at your own pace · moves lock as you each watch" over picks that lock at kickoff.** The
+Confidence tile's sheet (story-slate-midweek.js, "confidence"), just you on the couch, recommends own pace (lockOf: runs.alone),
+so its bottom line says moves lock as you each watch, under "The rest of Week 9 · 14 games" where the games already begun are
+refused at either pace (check-slate-midweek.js). Say what own pace means for a game whose picks lock game by game, or don't offer
+it there. Through impeccable (clarify). Noticed by 383, 2026-12-04. [S · UI · sports]
 
 **246. Two people on one couch can share a face colour.** In Manage this game's Who's playing on the zt_nd couch, two of the four
 share a colour in most runs (src/lib/people.ts picks a colour by account id, from six; the fixture's ids are new each run). Faces stay told apart by picture and name, but a row of
@@ -1699,3 +1699,11 @@ One line each: the number, done or dropped, and the commit or the reason.
   `word`). How it plays says the rules in the season's words (game-page model: "Before each week: ... each game of the week").
   Decided: the plate keeps the app's short form, "Wk 9" (as "Ep 4"). tests/game-week.test.js, tests/show-words.test.js;
   check-slate-midweek.js; story-slate-midweek.js at 390.
+- **383** done (2026-12-04): Start a game's sheet offers "The rest of Week 9 · 14 games" (Games already begun don't count) under
+  How long? where startOptions' `underway` is set, nothing's on now, and the game's picks lock game by game (locksByGame, now in
+  spans.ts for the sheet too); it sends `late`. This week's tiles (Confidence, One-week draft) open the sheet on one week
+  (start-handoff's slate `length`), and the Confidence tile's comes with the rest of the week preset, as Pick'em's tile starts
+  (345); the One-week draft still starts with the next week. The timeline shows the week begun as its own cell ("9 · under way",
+  a show's Include it "on now") and a sport's last cell in its own word ("Week 22", was "Game 22"). tests/gallery-strip.test.js;
+  check-slate-midweek.js (the start at either pace, a begun game refused, the 14 to come ranked); story-slate-midweek.js's
+  "confidence" at 390. Left: 389.
