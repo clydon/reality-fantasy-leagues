@@ -169,10 +169,6 @@ docs/HUMAN-WALKTHROUGH-DESIGN.md (walk it as a person, mistakes and Back include
 polished, production-ready feel for the sheet, its squares and setups, and the call cards. Includes the For now square whose Yes
 and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
 
-**344. A second start of the same game offers the one you have.** Five taps on This week's Pick'em started five Pick'ems on the
-couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
-game the couch already has on the same season, kind and span should open that one, or ask. (Make a game's Start it takes one tap at a time too since round 19; the tap, reload, tap case is this item.) [S · server]
-
 ### A watch along's made games and the human guards (2026-12-03; WALKTHROUGH.md round 19)
 
 The user, after "The season's over" on Make a game in the second quarter of Chiefs at Rams: "an expansive walkthrough of a variety of
@@ -1657,3 +1653,8 @@ One line each: the number, done or dropped, and the commit or the reason.
   never opened past its start, so each game still locks at its own kickoff and the ones begun score nothing. A drafted game (the
   One-week draft) still starts with the next week, and Include it past six hours refuses it in words.
   scripts/dev-test/check-slate-midweek.js (nfl-slate-fixture, Week 9's Sunday morning).
+- **344** done (2026-12-04): a start of a game the couch already has on the season (the same rules over the same span, by anyone
+  on the couch: a tap, a reload and a tap) starts nothing and opens that one (startFromSpec's `already`), with a toast "<game> is on
+  your couch already" and one action, Start another (`another: true`), on the Games tab's tiles, the Start a game sheet and Make a
+  game (a call is never the same twice). Left as it was: the older start by kind (start-game.ts startGame, `{ game }`), which
+  check-new-start-game.js still uses to make "Weekly Lineup 2" on purpose. scripts/dev-test/check-slate-midweek.js.

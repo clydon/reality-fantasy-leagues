@@ -140,6 +140,21 @@ export interface SpecStarted {
   told: number;
   /** How long the push is held for Undo. */
   holdMs: number;
+  /** BACKLOG 344: nothing was started: the couch has this game already (`leagueId`), opened instead; `another: true` starts a second. */
+  already?: true;
+}
+
+/** BACKLOG 344: the couch's game here (not archived) with the same rules over the same span as `spec`, or null. */
+async function sameGameOn(here: { leagueId: string; name: string; archived?: boolean }[], spec: Record<string, unknown>): Promise<{ leagueId: string; name: string } | null> {
+  const open = here.filter((g) => !g.archived);
+  if (!open.length) return null;
+  // As a league keeps it (setGame writes it through withSpec; gameOf reads it back with its defaults filled).
+  const full = Spec.fullSpec(spec as never);
+  const kept = Spec.withSpec({}, full);
+  const want = gameFingerprint(kept ? Spec.gameOf(kept) : full);
+  const { rows } = await pool.query("SELECT id, state->'settings' AS settings FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [open.map((g) => g.leagueId)]);
+  const hit = rows.find((r) => r.settings && gameFingerprint(Spec.gameOf(r.settings)) === want);
+  return hit ? { leagueId: hit.id as string, name: open.find((g) => g.leagueId === hit.id)!.name } : null;
 }
 
 /**
@@ -151,7 +166,7 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
@@ -239,6 +254,13 @@ export async function startFromSpec(
   const describe = Spec.describeSpec(spec as never, ctx);
   // C4: your own game (a sport's, on no couch) has no couch's games beside it and tells nobody.
   const here = couch ? await couchGamesOn(user, couch, seasonId) : [];
+  // BACKLOG 344: the same game again on the couch (this season, the same rules over the same span: a tap, a reload and a tap) opens
+  // the one it has, unless `another` asks for a second. A call (Make a game's, made at a moment of the game) is never the same twice.
+  const call = isObj(body.made) && isObj(body.made.make) && body.made.make.kind === "call";
+  if (couch && body.another !== true && !staged && !call) {
+    const same = await sameGameOn(here, spec);
+    if (same) return { leagueId: same.leagueId, name: same.name, from: Spec.spanStart(spec.span as never) ?? null, to: Spec.spanEnd(spec.span as never) ?? null, linked: false, told: 0, holdMs: 0, already: true };
+  }
   const want = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : describe.short.title || "A game";
   const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   // A one-episode game says its episode (start-game.ts gameName: Round 3's archive reads a game's kind from its name).

@@ -7,6 +7,8 @@
 //   the tile's start      POST /api/sports/start's { league, slate: {}, game: "pickem", only: true } (start.ts startSport): starts on
 //                         this week, that week only, without opening the week past its start (no openPastAir)
 //   the locks             a pick for a game already begun is refused ("has started"); one for a game still to come is taken
+//   the same start again  (BACKLOG 344) the tile again, by anyone on the couch, opens the game it has (`already`); `another: true`
+//                         starts a second
 //   a drafted game        the One-week draft's start isn't moved: it still starts with the next week (its picks close at the week's
 //                         first game)
 //   the week played       the clock past its last game, the daily job run: only the picks made score; the games begun before the
@@ -58,6 +60,13 @@ const fact = (s) => console.log(`      ${s}`);
     fact(`its span ${JSON.stringify(span)}`);
     const ep = (st.episodes ?? []).find((e) => e.number === WEEK);
     check(!ep?.openPastAir, `${week.label} isn't opened past its start (each game keeps its own lock)`, ep);
+
+    // BACKLOG 344: the tile again (a tap, a reload, a tap; by someone else on the couch too) opens this one; Start another makes a second.
+    const again = await w.start("bo", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, tell: false });
+    check(again.already === true && again.leagueId === started.leagueId, "the same start again opens the couch's game (already), nothing new", again);
+    const another = await w.start("ann", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, tell: false, another: true });
+    check(!another.already && another.leagueId !== started.leagueId, "Start another starts a second", another);
+    fact(`the second: "${another.name}"`);
 
     // The locks: a game begun refuses a pick; one to come takes it.
     const q = (await gameQuestions(w.users.ann, w.seasonId, started.leagueId)).questions[0];

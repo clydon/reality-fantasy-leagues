@@ -220,6 +220,8 @@ export async function startSport(
     made: said && make ? { sport: game, about: said.sentence, unchanged: true, make } : { sport: game },
     // A part of the game on now, and the maker's moment (behind live: their clock's; step 1b).
     late: onNow || restWeek || undefined,
+    // BACKLOG 344: the couch's same game opens instead of a second, unless this asks for another.
+    another: body.another,
     at: body.at,
   }, now, { providers: opts.providers });
   // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.

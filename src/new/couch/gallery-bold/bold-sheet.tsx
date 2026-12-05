@@ -361,7 +361,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // The tour's practice: Start makes nothing; its finish says so.
   const [practiced, setPracticed] = useState<string | null>(null);
   /** Start: the spec to the server (checked again there), the couch told after the 10-second Undo, then the game's own page. */
-  const startGame = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"]; pace: Pace | null; before?: Record<string, Spec>; own?: unknown[]; bots?: Bots | null }, extra: Record<string, unknown> = {}) => {
+  const startGame = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"]; pace: Pace | null; before?: Record<string, Spec>; own?: unknown[]; bots?: Bots | null }, extra: Record<string, unknown> = {}, another = false) => {
     if (start.practice) return setPracticed(say(g.name, input.nouns, true));
     if (busy) return;
     const lock0 = lockOf(g.spec, g.span, input, g.pace);
@@ -375,6 +375,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         spec: g.spec,
         name: say(g.name, input.nouns, true),
         tell: true,
+        ...(another ? { another: true } : {}),
         ...(start.late ? { late: true } : {}),
         ...(input.ownPace ? {} : { pace }),
         // Step 2.7: on a sport's season that goes on into its playoffs, no end is through the final (the server plays the regular
@@ -387,6 +388,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       });
       await refresh();
       setKept(null);
+      // BACKLOG 344: the couch has this game already: nothing started, it opens; a second is one tap.
+      if (r.already) {
+        toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void startGame(g, extra, true) });
+        onOpenChange(false);
+        nav.push(paths.gamePage(input.seasonId, r.leagueId));
+        return;
+      }
       toast(`${r.name} started${r.told ? " · the couch hears in 10 seconds" : ""}`, {
         ms: r.holdMs,
         undo: () => {
