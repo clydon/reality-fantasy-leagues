@@ -1,6 +1,6 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
-> **Status (2026-12-05): Active, D1 done; D2 waits on which AI measures it (Open 2).** The user's go, 2026-12-05. Takes in the local game writer
+> **Status (2026-12-05): Active. D1 done; D2 running on ChatGPT; D3's first version built, its run next.** The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
 > item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
 
@@ -87,10 +87,17 @@ What it says:
 - **D1. The blind bank and today's coverage** (done 2026-12-05, numbers above): `tests/fixtures/game-words/blind-bank.json`,
   `scripts/dev-test/describe-bank.js` (`--reader=words|meaning|both|model`, `--part=held|tune|all`, `--bank=` for a sealed set).
   Sports' bases follow (D1b).
-- **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. An AI run on the bot (its
-  cost said before it runs).
+- **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. Running since
+  2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
+  `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored
+  afresh from its raw text on each `--report`. A playable game with a detail to settle (its check's state "ask") counts as sure,
+  as Describe's screen shows it; our check's own "Which game?" (five presets only) is its choice.
 - **D3. GPT's small ask:** the catalog in brief, the shortlist in full, the draft to correct, choices allowed; measured against D2.
-  Then live (the bot's asks shrink for everyone).
+  Then live (the bot's asks shrink for everyone). **First version (2026-12-05):** `scripts/dev-test/writer-spike/gpt-order.js`,
+  ported from the writer branch's reader 3: GPT picks from the gallery's menu (an order) and our catalog builds the game; `fit:
+  choice` with `or:` lines is "Did you want this, or that?"; `said:` quotes and `cant:` lines feed What we heard. 31,900
+  characters (about 8,000 tokens) against today's 50,000, every worked example builds and plays; one live answer: 19 s, right.
+  `describe-bank.js --reader=gpt-order`. Trimming the menu further waits on how its accuracy compares.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
   Perception-First Design, then Impeccable, the screenshot story at 390).
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
