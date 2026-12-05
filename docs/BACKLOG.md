@@ -457,10 +457,6 @@ only the show's tabs mount it. On `/show/<season>/game/<league>` the address cha
 `paths.reveal(seasonId, n)`, as the started gate's "I've watched it" is. Check at 390 from a game page with a reveal due.
 [S · reveal]
 
-**118. A still-in Traitor's role can show in a league's views.** The episode view and the reveal's lineup "why" don't filter
-out events that give away a still-in player's secret role; episode-results.ts already does. Apply `secretEvents`
-(cast-stats.ts) in `episode-view.ts scorersIn` and the reveal's "why", with a test on a Traitors fixture. [S · reveal]
-
 **119. League state written outside the league lock.** Some writers update `leagues.state` without `withLeagueLock`:
 end-game.ts, join-league.ts, db/link-season-cast.js, db/game-specs.js, db/rulebooks.js and db/waivers.js. Each should read the
 row `FOR UPDATE` in the same transaction, or go through the lock. Done when each is confirmed or fixed, and check-new-desk's
@@ -1672,3 +1668,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   from another couch split or join it into new ones: a result counts as yours when every person it names was in one you had
   (live-results.ts researchMarked, in the poll and the stage read). tests/score-stages.test.js; check-community-scoring.js's W6
   part (riley opens D's untimed, casey's mark times it: still open).
+- **118** done (2026-12-04): the episode view's top scorers and the reveal's lineup "why" say nothing that tells a still-in
+  player's secret role (cast-stats.ts secretEvents, as episode-results.ts already did): a scorer's points leave it out, the why
+  leaves its line out (the starter's points stay the game's own, as its table counts them), told once they've left.
+  tests/episode-view.test.js's Traitors case.

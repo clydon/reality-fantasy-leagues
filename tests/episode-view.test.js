@@ -127,3 +127,29 @@ test("the reveal's plates: faces and the tribe each was in for the episode, the 
     assert.equal(p.faces[0].fate, /survived/.test(p.title) ? "in" : "out");
   } else assert.equal(p.title, "No pick");
 });
+
+test("the Traitors (BACKLOG 118): nothing that tells a still-in player's secret role, in the episode's scorers or the reveal's why", () => {
+  const traitors = { ...data, showId: "traitors" };
+  const state = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(traitors, "active-roster", CURSOR))));
+  const me = ann(state);
+  const five = ep(state, CURSOR);
+  // One of ann's starters on Episode 5, still in, voted out a fellow Traitor (which says they're one) and stood out on the mission.
+  const stillIn = S.activeRosterLineupFor(state, five.id, me).map((id) => S.getCastaway(state, id)).find((c) => c.status !== "eliminated");
+  assert.ok(stillIn, "a starter still in");
+  S.ActiveRosterLogic.addEvent(state, five.id, "turnedOnTraitor", stillIn.id);
+  S.ActiveRosterLogic.addEvent(state, five.id, "missionStandout", stillIn.id);
+  const label = (id) => S.formatOf(state).events.find((e) => e.id === id).label;
+  const r = revealIn(ref("active-roster"), state, me, CURSOR, userOf);
+  const mine = r.lineup.starters.find((s) => s.name === stillIn.name);
+  assert.ok(!mine.why.includes(label("turnedOnTraitor")), `the why never says it: ${mine.why}`);
+  assert.ok(mine.why.includes(label("missionStandout")), "what isn't secret is still said");
+  // The episode's top scorers count them without it.
+  const scorer = episodesSeen(ref("active-roster"), state, me, CURSOR).find((e) => e.number === CURSOR).scorers.find((s) => s.name === stillIn.name);
+  const all = mine.points;
+  assert.equal(scorer.points, S.roundPoints(all - S.ActiveRosterLogic.pointsFor(state, "turnedOnTraitor")), "a scorer's points leave the secret one out");
+  // Once they've left, it's told.
+  stillIn.status = "eliminated";
+  stillIn.exitEpisodeId = five.id;
+  const told = revealIn(ref("active-roster"), state, me, CURSOR, userOf).lineup.starters.find((s) => s.name === stillIn.name);
+  assert.ok(told.why.includes(label("turnedOnTraitor")), "told once they've left");
+});
