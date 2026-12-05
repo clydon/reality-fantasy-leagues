@@ -353,7 +353,7 @@ test("rule 3: only questions that read alone: no moment the column check flags, 
     const twists = new Map((blocks.twists ?? []).map((t) => [t.id, t.name]));
     const segs = new Map((blocks.segments ?? []).map((s) => [s.id, s.name]));
     for (const o of offers(blocks, { usual: OFTEN(blocks), people: 2, episode: 13, lastEpisode: 13 })) {
-      for (const mid of o.form === "wins" || o.form === "leaves" || o.versus?.by === "votes" || o.versus?.by === "lasts" || o.id === "ou:out" || o.id === `who:${o.segment}` ? [] : [o.scoreMoment ?? o.id.split(":").pop()]) {
+      for (const mid of o.form === "wins" || o.form === "leaves" || o.form === "anyone" || o.versus?.by === "votes" || o.versus?.by === "lasts" || o.id === "ou:out" || o.id === `who:${o.segment}` ? [] : [o.scoreMoment ?? o.id.split(":").pop()]) {
         const m = ms.get(mid);
         if (!m) continue;
         const chip = m.from.segment ? segs.get(m.from.segment) : m.from.twist ? twists.get(m.from.twist) : "Any time";
@@ -366,7 +366,8 @@ test("rule 3: only questions that read alone: no moment the column check flags, 
   assert.ok(!offers(AR, { usual: OFTEN(AR) }).some((o) => /Switches Detour Tasks|Navigation Mistake/.test(o.question)), "flagged shorts wait for BACKLOG 360");
   const SNL = blocksOf(LIB["saturday-night-live"]);
   assert.ok(!offers(SNL, { usual: OFTEN(SNL) }).some((o) => /costume or character transformation/.test(o.question)), "a long label");
-  assert.ok(!ask(SURVIVOR, "anyone:advantagesCancelledVotes"), "48 letters: too long for a question");
+  assert.ok(!ask(SURVIVOR, "ou:advantagesCancelledVotes", { usual: OFTEN(SURVIVOR) }), "48 letters: too long for a new kind's question");
+  assert.ok(ask(SURVIVOR, "anyone:advantagesCancelledVotes"), "an Anyone offered before 335 stays (the user, 2026-12-05)");
 });
 
 test("rule 4: most frequent first within a kind, so a chip's first four are the season's likeliest", () => {
@@ -393,8 +394,29 @@ test("rule 5: a segment in the show's own words: with \"the\" only where its rul
 test("rule 6: only what someone can see happen: never a moment its rulebook says recaps report patchily", () => {
   for (const [id, blocks] of SHOWS) {
     const patchy = new Set(momentsFor(blocks).filter((m) => m.reliability === "patchy").map((m) => m.id));
-    for (const o of offers(blocks, { usual: OFTEN(blocks), people: 2 })) assert.ok(!patchy.has(o.scoreMoment) && !patchy.has(o.id.split(":").pop()), `${id}: ${o.question}`);
+    for (const o of offers(blocks, { usual: OFTEN(blocks), people: 2 }).filter((x) => x.form !== "anyone"))
+      assert.ok(!patchy.has(o.scoreMoment) && !patchy.has(o.id.split(":").pop()), `${id}: ${o.question}`);
   }
   assert.ok(!ask(TRAITORS, "who:consideredForMurder"), "who the Traitors considered: the show may never say");
-  assert.ok(!ask(SURVIVOR, "anyone:learnedOfAdvantage"));
+  assert.ok(ask(SURVIVOR, "anyone:learnedOfAdvantage"), "an Anyone offered before 335 stays (the user, 2026-12-05)");
+});
+
+// Every Anyone question master offered before BACKLOG 335 (baef0a9f, at Episode 6 and the finale), by show. The user's decision
+// (2026-12-05): they come back and stay; the review's rules 3 and 6 hold for the new kinds only.
+const ANYONE_BEFORE_335 = {
+  survivor: [SURVIVOR, ["advantagesGot", "advantagesPlayed", "advantagesCancelledVotes", "advantagesUsedAgainst", "learnedOfAdvantage", "journeysWent", "exileWent"]],
+  traitors: [TRAITORS, ["traitorsTurnedDown", "shieldsGot", "shieldsSavedBy", "gaveShield"]],
+  "big-brother": [BB, ["diamondPowerOfVetoGot", "diamondPowerOfVetoPlayed"]],
+  "the-amazing-race": [blocksOf(LIB["the-amazing-race"]), ["expressPassGot", "expressPassPlayed", "expressPassSkippedTask", "roadsideAssistanceGot", "roadsideAssistancePlayed", "roadsideAssistanceSavedSomeone", "driversSeatAdvantageGot", "driversSeatAdvantagePlayed", "driversSeatAdvantageUsedAgainst"]],
+  rhobh: [blocksOf(LIB["the-real-housewives-of-beverly-hills"]), ["newCastArrivalsArrived"]],
+  belowDeck: [blocksOf(SAMPLES.belowDeck), ["newHireArrived"]],
+  amazingRace: [blocksOf(SAMPLES.amazingRace), ["uTurnGot", "uTurnPlayed", "uTurnUsedAgainst", "expressPassGot", "expressPassPlayed", "expressPassSkippedTask"]],
+};
+
+test("every Anyone question offered before BACKLOG 335 is still offered, whatever the season's numbers", () => {
+  for (const [id, [blocks, moments]] of Object.entries(ANYONE_BEFORE_335))
+    for (const more of [{}, { usual: OFTEN(blocks), people: 2 }, { usual: { moments: {} }, episode: 13, lastEpisode: 13 }]) {
+      const have = new Set(ids(offers(blocks, more)));
+      for (const m of moments) assert.ok(have.has(`anyone:${m}`), `${id}: anyone:${m}`);
+    }
 });

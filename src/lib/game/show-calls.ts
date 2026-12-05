@@ -449,9 +449,10 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
     else if (e.type === "count" || e.type === "tally" || e.type === "tallyWho") countOffer(e, null);
   }
   // Anyone: a twist's moment (an idol, a shield, a journey), yes or no: what can happen any time in an episode. Never a way out
-  // (a who-leaves question) or a moment of the season's end.
+  // (a who-leaves question) or a moment of the season's end. Every one offered before BACKLOG 335 stays offered (the user,
+  // 2026-12-05): they read fine as questions and sit under All calls, so the review's rules 3 and 6 are the new kinds' only.
   const anyone: CallAsk[] = shapes.anyTime
-    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)) && askable(e.moments[0]))
+    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)))
     .map((e: Entry) => ({
       id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
       segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)), usual: usualOf(e.moments[0]),

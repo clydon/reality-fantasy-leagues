@@ -190,7 +190,7 @@ when none is stored, and by a game's Add a team sheet); migration 0469 recolours
 the palette handed out. A call's group answers drop a word every group shares ("Blue", "Gray", "Orange"), wrap to two lines, and
 stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `scripts/dev-test/capture-call-answers.js --names=...`.
 
-## More calls (BACKLOG 335, 2026-12-04, branch `calls`; waits on the user's look before it merges)
+## More calls (BACKLOG 335, 2026-12-04, branch `calls`; approved 2026-12-05 with the main session's picks, decisions.md)
 
 The story for that look: https://claude.ai/artifact/SKDVRLBq4odxf5HDhQJsJJ (before/after at 390, every show's offers, each new
 kind made, answered and decided).
@@ -264,8 +264,8 @@ numbers (tests/show-calls.test.js has a case for each, over every built-in, libr
 2. **Head to head on a count only on someone's deed** (the label reads as one: `phraseOf`), and only where one person's usual (the
    season's an episode over everyone in, `people` from the cast) is half a time an episode or more. Lasts and votes unchanged.
 3. **Only questions that read alone**: no moment whose short the column check flags (`shortFlags`, BACKLOG 360) or whose label is
-   over `LONG_LABEL` (36 letters). This also cuts five Anyones offered before 335 (Survivor's cancelled votes, used against them,
-   learned privately; the Amazing Race's two): they come back when 360 writes their words.
+   over `LONG_LABEL` (36 letters). For the new kinds only (the user, 2026-12-05): every Anyone offered before 335 stays, the five
+   this rule had cut among them (a test pins the list).
 4. **Four squares a chip**, the season's most frequent first (`usual` on each offer; How many go home leads its kind); the rest
    behind **All calls / All over/unders / All head to heads**, the sports sheet's All stats twinned: a tile with the count under the
    grid, a list most likely first with how often, Back from a setup returns to the list (walkthrough `calls-all`).
@@ -273,16 +273,26 @@ numbers (tests/show-calls.test.js has a case for each, over every built-in, libr
    the rulebook's own text says it that way ("at the Round Table"; Survivor's "at Tribal Council"); where it never says,
    "Who wins tonight's Reward challenge?". The usual said plainly ("About 2 an episode", "About every other episode"); a winner's
    square no longer repeats its segment under the question.
-6. **Only what someone can see happen**: never a moment its rulebook rates `patchy` (Who's considered for murder, Anyone learned of
-   an idol privately, a talk show's breaks).
+6. **Only what someone can see happen**: never a moment its rulebook rates `patchy` (Who's considered for murder, a talk show's
+   breaks), in the new kinds; Survivor's "Anyone learned of an idol or advantage privately?" was offered before 335 and stays.
 
 At Episode 6: Survivor (S49's research) 12 → 24 → 13, The Traitors (S5's) 9 → 32 → 14, The Amazing Race 12 → 39 → 12, Big Brother
 8 → 23 → 11, Below Deck, SNL and Scrubs 1 → 20/16/23 → 1 at a season's start (at most 2 once research says what's frequent). The
 story above is updated in place. Checks: tests/show-calls.test.js 24, check-show-calls.js 94 (new-fixture's `oftenIdols` gives the
 test season idols most episodes), walkthrough `calls-main`, `calls-mistap`, `calls-ou`, `calls-h2h`, `calls-own`, `calls-all`.
 
-**Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), once the
-user has looked at 1 to 4.
+**The user's answer (2026-12-05, "approve with your picks"; decisions.md):** the three new pieces, research's asks and the vote's
+over/under as built; every Anyone question offered before 335 back (Survivor's three idol ones, the Amazing Race's two, and three
+more the rules had cut: the Traitors' "Anyone turned down the offer?", Beverly Hills' and Below Deck's "Anyone arrived partway
+through?"; all under All calls, behind the chip's first four). Then BACKLOG 381 and 386 (filed by the fixes lane): the calls' read
+answered 409 ("no rulebook") on a season with none yet (a fixture's, or a show added before its rulebook is made) wherever Tonight,
+a reveal or an episode's page reads it: now it offers nothing and answers 200; making a call still refuses.
+`scripts/dev-test/check-calls-no-409.js` counts the calls route's answers on sam's three game pages and Tonight (behind on 3) and on a
+finished season's Tonight and game page. Checks: show-calls 25, check-show-calls 96, the calls walks (55 steps, 52 as expected, the
+rest to look at), check-calls-no-409 6.
+
+**Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), after the main
+session merges `calls` with `fixes` (one push before Survivor 51's Episode 12, Wednesday 2026-12-09, on the user's OK).
 
 ## Noticed, not done
 
@@ -296,6 +306,8 @@ user has looked at 1 to 4.
   `A guest complains about the service: how many times tonight?`). Each is the rulebook's; step 5's For now picks among them.
 - (335) A head to head's question doesn't name its two (`Who lasts longer tonight?`): the card shows their faces, but the push
   says only the question. Left for the push's next look (BACKLOG 364).
+- (381/386) scripts/dev-test/check-reveal-first-link.js (the fixes lane's) filters the calls route's 409s out of its page errors;
+  once both branches merge, that filter can go (the fixes lane's file, left to it or the main session).
 - (335) Over/unders' wording keeps a moment's past tense where it isn't a common verb (`... that cancelled votes tonight`), and
   segment names take "the" (`at the Tribal Council`): the words are the rulebook's labels turned by a short verb list.
 - (335) The fixture's season has research on every episode, so every "usually" read 0.4: real seasons vary. Since the review pass

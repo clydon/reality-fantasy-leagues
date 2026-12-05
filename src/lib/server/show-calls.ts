@@ -163,10 +163,14 @@ async function callAccess(user: SessionUser, seasonId: string, couchId: string |
   }
 }
 
-/** The offers at a point, as the rules work them out from the season. */
-async function offersAt(seasonId: string, n: number, results: CallResult[], at: number): Promise<{ offers: CallAsk[]; people: string[] }> {
+/**
+ * The offers at a point, as the rules work them out from the season. A season with no rulebook yet has none to offer: making one is
+ * refused (`strict`), reading answers quietly with nothing offered (BACKLOG 381, 386: Tonight and a game page read it on any show).
+ */
+async function offersAt(seasonId: string, n: number, results: CallResult[], at: number, strict = false): Promise<{ offers: CallAsk[]; people: string[] }> {
   const [book, cast, schedules, usual] = await Promise.all([bookOf(seasonId), castAt(seasonId, n), seasonSchedules([seasonId]), usualAt(seasonId, n)]);
-  if (!book) throw new HttpError(409, "This show has no rulebook to make a game on yet");
+  if (!book && strict) throw new HttpError(409, "This show has no rulebook to make a game on yet");
+  if (!book) return { offers: [], people: cast.people };
   const last = schedules.get(seasonId)?.episodeCount ?? null;
   const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length });
   return { offers, people: cast.people };
@@ -362,7 +366,7 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   const spanMin = body.span === undefined ? DEFAULT_SPAN_MIN : Number(body.span);
   if (!(SPANS_MIN as readonly number[]).includes(spanMin)) throw new HttpError(400, `span: ${SPANS_MIN.join(", ")} minutes`);
   const results = await resultsFor(seasonId, n, couch, user.id);
-  const { offers, people } = await offersAt(seasonId, n, results, Math.min(at, aired));
+  const { offers, people } = await offersAt(seasonId, n, results, Math.min(at, aired), true);
   const offer = offers.find((o) => o.id === body.offer);
   if (!offer) throw new HttpError(409, "That's been scored at your point already, or isn't on tonight");
   let ask: CallAsk = offer;

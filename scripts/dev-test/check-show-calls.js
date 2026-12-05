@@ -295,7 +295,9 @@ const MIN = 60_000;
     // The review's rules, on the real read: no line under 1.5, no flagged or long label, the show's own words, how often it happens.
     const counts = r.body.offers.filter((o) => o.form === "ou" && o.count);
     check(counts.length > 0 && counts.every((o) => o.line >= 1.5), "every count's line is 1.5 or more (idols played 1.4 an episode: 1.5)", JSON.stringify(counts.map((o) => [o.id, o.line])));
-    check(!offerIds.some((id) => /advantagesCancelledVotes|learnedOfAdvantage|advantagesUsedAgainst/.test(id)), "no long or patchy moment", JSON.stringify(offerIds));
+    check(!offerIds.some((id) => !id.startsWith("anyone:") && /advantagesCancelledVotes|learnedOfAdvantage|advantagesUsedAgainst/.test(id)), "no long or patchy moment in a new kind", JSON.stringify(offerIds));
+    // The user's decision (2026-12-05): every Anyone offered before BACKLOG 335 stays, Survivor's three idol ones with them.
+    check(["advantagesCancelledVotes", "advantagesUsedAgainst", "learnedOfAdvantage"].every((m) => offerIds.includes(`anyone:${m}`)), "the Anyone questions offered before 335 are back", JSON.stringify(offerIds));
     const vs = r.body.offers.find((o) => o.id === "h2h:votes:tribalCouncil");
     check(vs?.question === "Who gets more votes at Tribal Council?" && vs.segmentAt === "Tribal Council", "Tribal Council, as Survivor says it", vs?.question);
     check(r.body.offers.find((o) => o.id === "ou:advantagesGot")?.usual >= 2, "the read says how often: idols found twice an episode or more", JSON.stringify(r.body.offers.find((o) => o.id === "ou:advantagesGot")));
