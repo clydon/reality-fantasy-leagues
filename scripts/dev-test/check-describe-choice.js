@@ -28,6 +28,7 @@ const fixture = require("./new-fixture");
 const fakeBot = require("./fake-bot");
 const C = require("../../src/lib/game/start-gallery/index.js");
 const G = require("./writer-spike/gpt-order.js");
+const { overlapsIn } = require("./overlaps");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-describe-choice runs against a local database only");
@@ -81,7 +82,14 @@ function answersOf(file) {
     const b = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers });
     browser = b;
     const { page } = b;
-    const shot = (n) => page.screenshot({ path: path.join(out, `${WIDTH}-${n}.png`) });
+    // Every frame, and its words over words (docs/DESIGN-PROCESS.md: the story's frames are checked for them before it's published).
+    const overlaps = [];
+    const shot = async (n) => {
+      await page.screenshot({ path: path.join(out, `${WIDTH}-${n}.png`) });
+      const hits = await overlapsIn(page, 844).catch(() => []);
+      if (hits.length) overlaps.push({ frame: `${WIDTH}-${n}`, hits });
+      for (const h of hits) console.log(`OVERLAP ${WIDTH}-${n}: "${h[0]}" over "${h[1]}"`);
+    };
     const tap = async (sel) => {
       const el = page.locator(sel).first();
       await el.scrollIntoViewIfNeeded().catch(() => {});
@@ -184,6 +192,8 @@ function answersOf(file) {
           await shot(`${id}-after-opened`);
           await page.locator("[data-sheet-back]").first().click();
           await page.locator('[data-gallery-describe="choice"]').waitFor({ timeout: 10000 }).catch(() => {});
+          await page.waitForTimeout(300);
+          await shot(`${id}-after-back`);
           check((await chosen()) === was, `${id}: Back from the game's screen comes back to the choice, ${was} still chosen (${await chosen()})`);
           // Start, then Back twice (Ready to start, the game's screen): the same.
           await tap("[data-gallery-describe-start]");
@@ -225,6 +235,8 @@ function answersOf(file) {
         }
       }
     }
+    fs.writeFileSync(path.join(out, "overlaps.json"), JSON.stringify(overlaps, null, 1));
+    check(!overlaps.length, `no words over words in any frame (${overlaps.length} with some: overlaps.json)`);
     const errs = b.errors.filter((e) => !/Download the React DevTools|Fast Refresh/.test(e));
     check(errs.length === 0, "no errors in the page", errs.slice(0, 3).join(" | "));
   } finally {
