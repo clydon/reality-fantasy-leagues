@@ -148,7 +148,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const week = thisWeek(wg, {
     words: show.words,
     total: (r) => totalWords(wg, r),
-    underWay: wg.lineup?.eachGame && wg.lineup.airsAt && Date.parse(wg.lineup.airsAt) <= openedAt ? `Under way · all locked by ${wg.lineup.eachGame.until ? when(wg.lineup.eachGame.until) : "its last game"}` : null,
+    underWay:
+      wg.lineup?.eachGame && wg.lineup.airsAt && Date.parse(wg.lineup.airsAt) <= openedAt
+        ? `Under way · all locked by ${wg.lineup.eachGame.until ? when(wg.lineup.eachGame.until) : "its last game"}`
+        : wg.sheet?.games
+          ? Date.parse(wg.sheet.games.first) <= openedAt
+            ? `Under way · last game ${when(wg.sheet.games.last)}`
+            : `First game ${when(wg.sheet.games.first)}`
+          : null,
     next: show.upNext ? { number: show.upNext.number, when: show.upNext.airAt ? when(show.upNext.airAt) : null } : null,
     move: wmove ? { kind: wmove.kind, due: wmove.due } : null,
     seen: show.seenThrough,

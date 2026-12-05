@@ -220,6 +220,20 @@ function isWinnerExit(state, method){
   return w != null && method === w;
 }
 function seasonWinner(state){ return (state.castaways || []).find(c => isWinnerExit(state, c.exitMethod)) || null; }
+// BACKLOG 248 (PLAYTEST-REPORT finding 21): once the winner's crowned by mark k (an episode's number, or Infinity: now), anyone still
+// in is someone the results never removed (an exit held, one no answer files): a doubt for whoever runs the game (Results names
+// them), not a finalist. An Outlast's value for them stops where it stood going into the crowning episode, and below the winner's:
+// the most Seq.stillIn gives (the mark's `cap`). Null before a crown, on a show nobody wins, or with the winner's place not recorded.
+// `markAt(n)`: the walk's mark at episode n, without a cap.
+function crownCap(state, k, markAt){
+  const w = seasonWinner(state);
+  if(!w || typeof w.placementOrder !== 'number') return null;
+  const ep = (state.episodes || []).find(e => e.id === w.exitEpisodeId);
+  const n = ep ? ep.number : 0;
+  if(n > k) return null;
+  const before = markAt(n - 1);
+  return Math.max(0, Math.min(Seq.stillIn(before), Seq.placed(w.placementOrder, before) - 1));
+}
 // An episode's night as the games grade it (R1 part 3: the Decisions table's "A pool's finale", only the winner survives the
 // finale): { gone, won }, Sets of castaway ids, the exits its results record as going home and as winning (each winner, on a
 // show with several). On a night with a winner everyone else in it went home, a losing finalist's exit or none; on any other
@@ -512,7 +526,11 @@ class EliminationOrderScoringStrategy {
   /** The season as this copy sees it, for a place (the sequence's mark): the cast's size, the boots so far, the reverse, and the boots a stage doesn't count. */
   static mark(state){
     const out = state.castaways.filter(x=>x.status==='eliminated' && typeof x.placementOrder==='number').length;
-    return { size: state.castaways.length, out, reverse: EliminationOrderScoringStrategy.reversed(state), base: EliminationOrderScoringStrategy.baseOf(state) };
+    const reverse = EliminationOrderScoringStrategy.reversed(state), base = EliminationOrderScoringStrategy.baseOf(state);
+    // The mark going into an episode, for a crowned season's cap (BACKLOG 248): the boots out by its number (none recorded: from the start).
+    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
+    const at = k => ({ size: state.castaways.length, out: state.castaways.filter(x => x.status === 'eliminated' && typeof x.placementOrder === 'number' && (numberOf.has(x.exitEpisodeId) ? numberOf.get(x.exitEpisodeId) : 0) <= k).length, reverse, base });
+    return { size: state.castaways.length, out, reverse, base, cap: crownCap(state, Infinity, at) };
   }
   /** One castaway's Classic points so far, on whatever (spoiler-trimmed) state the viewer sees. */
   static castawayPoints(state, c){
@@ -1099,7 +1117,9 @@ class ScoringLogic {
     const goneBy = (c, k) => c.status === 'eliminated' && (numberOf.has(c.exitEpisodeId) ? numberOf.get(c.exitEpisodeId) : 0) <= k;
     // (BACKLOG 62: a stage's Outlast counts from its own start, EliminationOrderScoringStrategy.baseOf.)
     const base = outlast ? EliminationOrderScoringStrategy.baseOf(state) : 0;
-    const markAt = k => ({ size: cast.length, out: cast.filter(c => goneBy(c, k) && typeof c.placementOrder === 'number').length, reverse, base });
+    const plainAt = k => ({ size: cast.length, out: cast.filter(c => goneBy(c, k) && typeof c.placementOrder === 'number').length, reverse, base });
+    // BACKLOG 248: once the winner's crowned by k, someone still in is worth no more than the cap (crownCap).
+    const markAt = k => ({ ...plainAt(k), cap: outlast ? crownCap(state, k, plainAt) : null });
     // C3: how each seat's holdings joined it, and each one's place as a value at a mark (out by then: their place, or nothing with
     // none recorded; still in, 1 plus the boots so far), for a multiplier on how a holding joined.
     const joined = joinedFactors(state);
@@ -8030,6 +8050,14 @@ class WaiverLogic {
     const holders = ownerListOf(c);
     return holders.length > 0 && holders.some(id => !WaiverLogic.replacedFor(state, c, id));
   }
+  // BACKLOG 380 (PLAYTEST-REPORT finding 19): the episode a game that's over ended with (its winner's crowning, or its span's last),
+  // else null while it runs. No waiver week opens after it, one opened on it is called off, and nobody's owed a replacement.
+  static endedAt(state){
+    if(!gameOver(state)) return null;
+    const fin = seasonEnded(state) ? finaleEpisodeOf(state) : null;
+    const at = [fin && fin.number, lastEpisode(state)].filter(n => Number.isInteger(n));
+    return at.length ? Math.min(...at) : lastCompletedEpisode(state);
+  }
   static replacementsOwed(state, playerId, period){
     const none = { count: 0, lossIds: [], outIds: [] };
     let rule = WaiverLogic.replaceRule(state);
@@ -8038,11 +8066,12 @@ class WaiverLogic {
     // On: everyone who's out, in this window, whatever the rule (only when short included: the one-off
     // "replace everyone" window, e.g. after the merge).
     if(own === true) rule = 'always';
-    if(rule === 'never' || MidSeasonLogic.seasonOver(state)) return none;
+    if(rule === 'never' || MidSeasonLogic.seasonOver(state) || gameOver(state)) return none;
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return none;
     if(rule === 'windows' && !WaiverLogic.isWindow(period)) return none;
     const losses = state.castaways
-      .filter(c => ownerListOf(c).includes(playerId) && c.status === 'eliminated' && !WaiverLogic.replacedFor(state, c, playerId) && !isWinnerExit(state, c.exitMethod))
+      // BACKLOG 71: a loss is someone knocked out, never one of the format's endgame exits (a finalist reached the end).
+      .filter(c => ownerListOf(c).includes(playerId) && c.status === 'eliminated' && !WaiverLogic.replacedFor(state, c, playerId) && !isWinnerExit(state, c.exitMethod) && !(formatOf(state).endgameExitMethods || []).includes(c.exitMethod))
       .sort((a,b) => (a.placementOrder || 0) - (b.placementOrder || 0))
       .map(c => c.id);
     let count = losses.length;
@@ -8181,12 +8210,14 @@ class WaiverLogic {
     const cur = WaiverLogic.current(state);
     if(cur){
       if(!WaiverLogic.enabled(state)) return 'close';
+      // BACKLOG 380: a game that's over plays no more days: its period still open is called off, one processed closes.
+      if(gameOver(state)) return cur.phase === 'open' ? 'cancel' : 'close';
       const { processAt, closesAt } = WaiverLogic.schedule(state, cur);
       const closing = !!closesAt && now >= Date.parse(closesAt);
       if(cur.phase === 'open') return closing || (!cur.hold && now >= Date.parse(processAt)) ? 'process' : null;
       return closing ? 'close' : null;
     }
-    if(!WaiverLogic.enabled(state) || MidSeasonLogic.seasonOver(state)) return null;
+    if(!WaiverLogic.enabled(state) || MidSeasonLogic.seasonOver(state) || gameOver(state)) return null;
     const turn = DraftLogic.currentTurn(state);
     if(!turn || !turn.isComplete) return null;
     const day = WaiverLogic.nextGameDay(state, now);
@@ -8205,6 +8236,10 @@ class WaiverLogic {
     const last = lastCompletedEpisode(state);
     if(cur){
       if(!WaiverLogic.enabled(state)) return 'close';
+      // BACKLOG 380: a week on the episode the game ended with (or after it) has nothing left to play for: called off while open (the
+      // week the finale's exits opened: "Replace Carter, Eric and Linnea"), closed once processed.
+      const ended = WaiverLogic.endedAt(state);
+      if(ended !== null && cur.episode >= ended) return cur.phase === 'open' ? 'cancel' : 'close';
       // A later episode's results are in: this week is over, whatever the clock says.
       const later = last !== null && last > cur.episode;
       const { closesAt } = WaiverLogic.schedule(state, cur);
@@ -8217,7 +8252,7 @@ class WaiverLogic {
       }
       return closing ? 'close' : null;
     }
-    if(!WaiverLogic.enabled(state) || last === null || MidSeasonLogic.seasonOver(state)) return null;
+    if(!WaiverLogic.enabled(state) || last === null || MidSeasonLogic.seasonOver(state) || gameOver(state)) return null;
     // A game over a span opens no week after its last episode: nothing's left to play (A11 part 1: nor after a race won or one
     // left).
     const end = lastEpisode(state);
@@ -8282,6 +8317,8 @@ class WaiverLogic {
   // nothing -- no swaps, replacements off -- is refused.
   static openWindow(state, swaps, now, opts){
     if(!WaiverLogic.supported(state)) return { error: 'This league doesn’t use waivers' };
+    // BACKLOG 71: nothing's left to play once the game's over (a window still open can be turned off).
+    if(swaps !== null && gameOver(state)) return { error: 'This game is over' };
     const R = rosterSize(state);
     if(swaps !== null && !(Number.isInteger(swaps) && swaps >= 0 && swaps <= R)) return { error: `Choose 0 to ${R} swaps` };
     const replace = opts && typeof opts.replace === 'boolean' ? opts.replace : undefined;

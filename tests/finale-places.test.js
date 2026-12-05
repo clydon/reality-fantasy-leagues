@@ -72,3 +72,48 @@ test("the checklist tells research the finale's winner and finalists leave, with
   const nobody = F.formatForRulebook(data, "");
   assert.doesNotMatch(person(nobody).leftTheGame.description, /finale/, "a show nobody wins asks as before");
 });
+
+// BACKLOG 248 (PLAYTEST-REPORT finding 21): once the winner's crowned, someone the results never removed (an exit held, one neither
+// answer files) is a doubt for whoever runs the game, not a finalist: their Outlast value stops where it stood going into the
+// crowning episode, and never reaches the winner's, in the table and in the walk's series.
+test("someone the results never removed doesn't outscore the crowned winner", () => {
+  const s = season();
+  // The finale's results miss one finalist (Castaway 15, the fire's loser): they stay in.
+  applyDecision(s, fact("Castaway 16", "Lost Final Tribal (Jury Vote)"), []);
+  applyDecision(s, fact("Castaway 17", "Sole Survivor"), []);
+  orderPlacementsByEpisode(s);
+  const winner = s.castaways.find((c) => c.name === "Castaway 17");
+  const stillIn = s.castaways.find((c) => c.name === "Castaway 15");
+  assert.equal(S.seasonWinner(s)?.name, "Castaway 17");
+  assert.equal(stillIn.status, "active");
+  const points = (c) => S.EliminationOrderScoringStrategy.castawayPoints(s, c);
+  assert.ok(points(stillIn) < points(winner), `still in ${points(stillIn)}, the winner ${points(winner)}`);
+  // Where they stood going into the finale: 1 plus the 15 boots before it.
+  assert.equal(points(stillIn), 16);
+  assert.equal(points(winner), 17);
+  // Before the crown, still in counts every boot as ever.
+  const before = season();
+  applyDecision(before, fact("Castaway 16", "Lost Final Tribal (Jury Vote)"), []);
+  orderPlacementsByEpisode(before);
+  assert.equal(S.seasonWinner(before), null);
+  assert.equal(S.EliminationOrderScoringStrategy.castawayPoints(before, before.castaways.find((c) => c.name === "Castaway 15")), 17);
+});
+
+test("a crowned winner with two the results never removed: both stop below the winner, and the team holding one doesn't win on it", () => {
+  const s = season();
+  applyDecision(s, fact("Castaway 17", "Sole Survivor"), []);
+  orderPlacementsByEpisode(s);
+  const winner = s.castaways.find((c) => c.name === "Castaway 17");
+  const points = (c) => S.EliminationOrderScoringStrategy.castawayPoints(s, c);
+  // The winner alone on the finale's night: 16 (15 boots before theirs); the two never removed would have had 17 as still in.
+  assert.equal(points(winner), 16);
+  for (const n of ["Castaway 15", "Castaway 16"]) assert.ok(points(s.castaways.find((c) => c.name === n)) < points(winner), n);
+  // Every seat's total agrees with the table's values (the walk's own mark, not only the table's).
+  const hold = (p, names) => names.forEach((n) => S.Core.setOwner(s, s.castaways.find((c) => c.name === n).id, p));
+  s.castaways.forEach((c) => S.Core.setOwner(s, c.id, null));
+  const [ann, bo] = s.players.map((p) => p.id);
+  hold(ann, ["Castaway 17"]);
+  hold(bo, ["Castaway 15"]);
+  const total = (id) => S.computeScores(s).find((r) => r.playerId === id).total;
+  assert.ok(total(ann) > total(bo), `the winner's seat ${total(ann)}, the one never removed ${total(bo)}`);
+});

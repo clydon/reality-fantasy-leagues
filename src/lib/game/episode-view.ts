@@ -2,6 +2,7 @@ import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats } from "./active-roster-rows";
+import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { signed } from "./lineup-view";
@@ -120,10 +121,20 @@ function happenedIn(view: LeagueState, ep: Episode): Happened[] {
   }));
 }
 
+/**
+ * What gives away a secret role (the Traitors' faction: cast-stats.ts secretEvents) for someone still in at your mark (BACKLOG 118):
+ * a result that tells it is told once they've left, as the episode's results and the cast's stats tell it (episode-results.ts).
+ */
+function telling(view: LeagueState): (c: Castaway, type: string) => boolean {
+  const secret = secretEvents(StateLogic.formatOf(view), null);
+  return (c, type) => secret.has(type) && c.status !== "eliminated";
+}
+
 function scorersIn(view: LeagueState, ep: Episode): Scorer[] {
   if (!StateLogic.piecesOf(view).hasActiveRoster) return [];
+  const tells = telling(view);
   return view.castaways
-    .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), points: castawayEpisodeStats(view, ep.id, c.id).total }))
+    .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), points: castawayEpisodeStats(view, ep.id, c.id, (type) => !tells(c, type)).total }))
     .filter((s) => s.points > 0)
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name))
     .slice(0, 5);
@@ -318,9 +329,11 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   let lineup: RevealPart["lineup"] = null;
   if (pieces.hasActiveRoster && StateLogic.inPlay(after, n)) {
     const b = teamEpisodeBreakdown(after, ep.id, me);
+    // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
+    const tells = telling(after);
     lineup = {
       gameName: game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n) })),
+      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n) })),
       total: b.total,
       soFar: stage === "early",
     };

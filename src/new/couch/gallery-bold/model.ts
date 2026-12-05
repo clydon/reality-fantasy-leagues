@@ -272,8 +272,12 @@ export function stripOf(input: Input, span: Span): { cells: Cell[]; stages: { id
     if (t < total) cells.push({ key: "after", top: t + 1 === total ? String(total) : `${t + 1}–${total}`, under: "not in it", in: false, stage: stageOfN(total) });
     return { cells, stages: [] };
   }
-  if (aired > 0) cells.push({ key: "aired", top: aired > 1 ? `1–${aired}` : "1", under: "aired", aired: true, in: false, stage: stageOfN(aired) });
-  const shown = listed.filter((e) => e.number >= from).slice(0, 2);
+  // Starting on the one begun (Include it's episode on now, a slate's week under way: BACKLOG 383): it's its own cell, in the game.
+  const begun = !input.ownPace && aired > 0 && aired === from;
+  const before = begun ? from - 1 : aired;
+  if (before > 0) cells.push({ key: "aired", top: before > 1 ? `1–${before}` : "1", under: "aired", aired: true, in: false, stage: stageOfN(before) });
+  if (begun) cells.push({ key: `e${from}`, top: epOf(input, from, "col"), under: input.sport ? "under way" : "on now", in: inRange(from), stage: stageOfN(from) });
+  const shown = listed.filter((e) => e.number > (begun ? from : from - 1)).slice(0, begun ? 1 : 2);
   for (const e of shown) cells.push({ key: `e${e.number}`, top: epOf(input, e.number, "col"), under: shortDate(e.airAt) ?? "date not out", in: inRange(e.number), stage: stageOfN(e.number) });
   const lastShown = shown.length ? shown[shown.length - 1].number : from - 1;
   const undated = stages.find((s, i) => i > 0 && s.at == null);

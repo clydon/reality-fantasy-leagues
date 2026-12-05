@@ -71,8 +71,9 @@ export function QuestionSheets() {
 
 const first = (name: string) => name.split(" ")[0];
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
-/** An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"), else "Episode 4" (show-words.ts epName). */
-const epOf = (d: Pick<GameQuestions, "names">, n: number) => d.names?.[n]?.long ?? `Episode ${n}`;
+/** An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"), else the season's word ("Episode 4", a slate's
+ *  "Week 9": show-words.ts epName). */
+const epOf = (d: Pick<GameQuestions, "names" | "word">, n: number) => d.names?.[n]?.long ?? `${d.word ?? "Episode"} ${n}`;
 const isIn = (v: unknown) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A stake in an answer ({ answer, stake } or a ticket's { legs, stake }), 0 for none. */
@@ -191,15 +192,16 @@ function worth(q: QuestionView): string {
   return `${pts(q.points)} if you're right`;
 }
 
-/** When a group of questions locks: "Locks Wed 8:05 PM · in 2 days", ticking inside the last day. */
-function LockLine({ at, closed }: { at: string | null; closed: boolean }) {
+/** When a group of questions locks: "Locks Wed 8:05 PM · in 2 days", ticking inside the last day; a question about each game of a
+ *  week locks one game at a time, the last at `at` (BACKLOG 382: "Each locks at its kickoff · the last Mon 8:15 PM"). */
+function LockLine({ at, closed, byGame = false }: { at: string | null; closed: boolean; byGame?: boolean }) {
   const t = at ? Date.parse(at) : null;
   const now = useNow(t != null && ticks(t));
   if (closed) return <span className="text-[13px] font-semibold text-muted-foreground">Locked</span>;
   if (t == null) return null;
   return (
     <span data-sheet-locks className="text-[13px] tabular-nums text-muted-foreground">
-      Locks {lockTime(t, now)} · {calm(t, now)}
+      {byGame ? `Each locks at its kickoff · the last ${lockTime(t, now)}` : `Locks ${lockTime(t, now)} · ${calm(t, now)}`}
     </span>
   );
 }
@@ -294,7 +296,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
           <section key={g.key} data-sheet-group={g.key} className="mt-4 first:mt-1">
             <div className={`flex items-baseline justify-between gap-3 border-b border-border pb-1.5 ${place === "page" && groups.length === 1 ? "sr-only" : ""}`}>
               <b className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{g.label}</b>
-              <LockLine at={lock} closed={!gOpen.length} />
+              <LockLine at={lock} closed={!gOpen.length} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
             </div>
             {g.list.map((q) => (
               <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} titled={titled} />

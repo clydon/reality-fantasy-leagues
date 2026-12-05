@@ -9,6 +9,7 @@ import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import { spanName } from "@/lib/game/spans";
 import { gameFingerprint } from "@/lib/game/game-rules";
+import { baseSizes } from "@/lib/game/recommended";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { couchMembers } from "./couches";
@@ -28,7 +29,7 @@ import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
 import { sportsGameNames } from "./sports/game-names";
-import { applyPace, couchGamesOn, gameName, linkIn, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
+import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
 
 // Start a game, the wizard (docs/PLAN-start-a-game-gpt.md U1; U0's settled board "B, settled"). The sheet rolls, checks and words
 // every game on the phone (the engine's rollSpec, specProblems and describeSpec, bundled for the browser) from the page this reads:
@@ -140,6 +141,21 @@ export interface SpecStarted {
   told: number;
   /** How long the push is held for Undo. */
   holdMs: number;
+  /** BACKLOG 344: nothing was started: the couch has this game already (`leagueId`), opened instead; `another: true` starts a second. */
+  already?: true;
+}
+
+/** BACKLOG 344: the couch's game here (not archived) with the same rules over the same span as `spec`, or null. */
+async function sameGameOn(here: { leagueId: string; name: string; archived?: boolean }[], spec: Record<string, unknown>): Promise<{ leagueId: string; name: string } | null> {
+  const open = here.filter((g) => !g.archived);
+  if (!open.length) return null;
+  // As a league keeps it (setGame writes it through withSpec; gameOf reads it back with its defaults filled).
+  const full = Spec.fullSpec(spec as never);
+  const kept = Spec.withSpec({}, full);
+  const want = gameFingerprint(kept ? Spec.gameOf(kept) : full);
+  const { rows } = await pool.query("SELECT id, state->'settings' AS settings FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [open.map((g) => g.leagueId)]);
+  const hit = rows.find((r) => r.settings && gameFingerprint(Spec.gameOf(r.settings)) === want);
+  return hit ? { leagueId: hit.id as string, name: open.find((g) => g.leagueId === hit.id)!.name } : null;
 }
 
 /**
@@ -151,7 +167,7 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
@@ -165,6 +181,11 @@ export async function startFromSpec(
   const couch = opts.couch.id;
   const { ctx } = await packFor(user, seasonId, couch, now);
   const spec = structuredClone(body.spec) as Record<string, unknown>;
+  // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
+  // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
+  // it's on now (ON_AIR_MS), opened past its start, as ever.
+  const byGame = locksByGame(spec);
+  if (late && !opts.onAir && !byGame) throw new HttpError(409, `${opts.part.singular.replace(/^./, (c) => c.toUpperCase())} ${opts.from} is under way and this game's picks close at its first game: it starts with ${opts.part.singular} ${opts.nextEpisode}`);
   // A game in stages (A12): its game and a league for each stage (engine-lab.ts makeStages, as the lab makes them), on this season.
   const staged = Array.isArray(spec.stages);
   if (staged && opts.ownPace) throw new HttpError(409, "A game in stages can't be played at your own pace yet");
@@ -234,6 +255,13 @@ export async function startFromSpec(
   const describe = Spec.describeSpec(spec as never, ctx);
   // C4: your own game (a sport's, on no couch) has no couch's games beside it and tells nobody.
   const here = couch ? await couchGamesOn(user, couch, seasonId) : [];
+  // BACKLOG 344: the same game again on the couch (this season, the same rules over the same span: a tap, a reload and a tap) opens
+  // the one it has, unless `another` asks for a second. A call (Make a game's, made at a moment of the game) is never the same twice.
+  const call = isObj(body.made) && isObj(body.made.make) && body.made.make.kind === "call";
+  if (couch && body.another !== true && !staged && !call) {
+    const same = await sameGameOn(here, spec);
+    if (same) return { leagueId: same.leagueId, name: same.name, from: Spec.spanStart(spec.span as never) ?? null, to: Spec.spanEnd(spec.span as never) ?? null, linked: false, told: 0, holdMs: 0, already: true };
+  }
   const want = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : describe.short.title || "A game";
   const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   // A one-episode game says its episode (start-game.ts gameName: Round 3's archive reads a game's kind from its name).
@@ -296,6 +324,9 @@ export async function startFromSpec(
       }
       // Make a game (docs/PLAN-make-a-game.md step 4): what was chosen, for the couch's Again.
       if (made && isObj(made.make)) (s.settings as unknown as { make?: unknown }).make = made.make;
+      // Game settings' Recommended (BACKLOG 234): the sizes of the base it was started from, never one set for every game.
+      const rec = baseSizes(made?.base);
+      if (Object.keys(rec).length) (s.settings as unknown as { recommended?: unknown }).recommended = rec;
       if (bots && !botsPlay(s)) throw new HttpError(409, "Computer players don't play this game");
       if (StateLogic.readsPhases(s) || StateLogic.startPhase(s) || StateLogic.endPhase(s)) {
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);
@@ -307,7 +338,7 @@ export async function startFromSpec(
         StateLogic.ensureEpisodeNumber(s, opts.from, false);
         const ep = s.episodes.find((e) => e.number === opts.from);
         if (ep && StateLogic.episodeHasResults(ep)) throw new HttpError(409, `${P} ${opts.from}'s results are in already: start from the next one`);
-        if (ep) ep.openPastAir = true;
+        if (ep && !byGame) ep.openPastAir = true;
       }
       // At your own pace: every seat, the computer players too, catches up from the start, one episode at a time (GhostLogic);
       // its computer players pick their teams now, from who was in before the start (start-game.ts's).

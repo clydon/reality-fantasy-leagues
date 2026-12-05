@@ -21,6 +21,8 @@ type Q = GameQuestions["questions"][number];
 /** Whether this page draws the game: one question, answered by a side, over/under, yes/no or a choice. */
 export function sportOneQuestion(qs: Q[] | undefined): Q | null {
   if (qs?.length !== 1) return null;
+  // A question about each game of a week (a slate's Pick'em) isn't one game's: the game page's own body lists the week's games.
+  if (qs[0].each === "game") return null;
   return ["side", "overUnder", "yesNo", "choice"].includes(qs[0].answer) ? qs[0] : null;
 }
 

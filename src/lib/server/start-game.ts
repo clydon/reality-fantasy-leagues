@@ -7,7 +7,9 @@ import { gameLine, gamesFor, noFitLine } from "@/lib/game/formats/rulebook-fits.
 import type { GameFit, SeasonGameKey } from "@/lib/game/formats/rulebook-fits";
 import type { RulebookBlocks, RulebookKind } from "@/lib/game/formats/rulebook-schema";
 import { showWords } from "@/lib/game/show-words";
-import { kindOf, nextSpan, spanChoices, spanEnds, spanName, type SpanChoice, type SpanEpisode } from "@/lib/game/spans";
+import { kindOf, locksByGame, nextSpan, spanChoices, spanEnds, spanName, type SpanChoice, type SpanEpisode } from "@/lib/game/spans";
+
+export { locksByGame };
 import type { LeagueState } from "@/lib/game/types";
 import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, NO_WAIVERS, waiversFit } from "@/lib/game/game-spec/index.js";
 import type { GameSpec, Question, SpecContext } from "@/lib/game/game-spec/index.js";
@@ -28,7 +30,7 @@ import { copyOf } from "./ours";
 import { leaguePhases, phasesFrom, scheduleOf, seasonBlocks, settleIn } from "./phase-starts";
 import { notifyGameStarted } from "./push-events";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
-import { regularEnd } from "./air-times";
+import { PLAYED, regularEnd } from "./air-times";
 import { sportsGameNames } from "./sports/game-names";
 import { followsOf, games, seasonHeaders, type Game } from "./show-space";
 
@@ -134,6 +136,9 @@ export interface StartOptions {
   phases: { id: string; name: string; summary: string | null; at: number | null }[];
   /** An episode that's started but may still be on (in the last ON_AIR_MS): Include it starts the game there. */
   onAir: { number: number; airAt: string } | null;
+  /** BACKLOG 345: a league's slate's week under way (its first game begun, a game of it still to start, the last at `last`): `late`
+   *  starts a game whose picks lock game by game (locksByGame) there, each game still locking at its own kickoff; `left` to come. */
+  underway: { number: number; left: number; last: string } | null;
   /** These options start with the episode on now (asked with `late`). */
   late: boolean;
   /** How long it can run (spans.ts): the rest of the season first, then just `from`, then this series when there's one. */
@@ -246,6 +251,21 @@ const partAt = (o: Pick<StartOptions, "part" | "from">) => `${o.part.singular.re
 
 /** How long after it starts an episode counts as on now, for Include it (a ballgame runs three hours and more). */
 const ON_AIR_MS = 6 * 3600 * 1000;
+
+
+/**
+ * BACKLOG 345: an episode of several games under way at `now` (a league's slate's week whose first game has begun and a game of it
+ * still to start), or null. Games called off don't count (air-times.ts PLAYED).
+ */
+async function underwayOf(seasonId: string, number: number, now: Date): Promise<StartOptions["underway"]> {
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS games, count(*) FILTER (WHERE e.starts_at > $3)::int AS to_come, max(e.starts_at) AS last
+       FROM season_events e WHERE e.season_id = $1 AND e.episode = $2 AND e.starts_at IS NOT NULL AND ${PLAYED}`,
+    [seasonId, number, now]
+  );
+  const r = rows[0];
+  return r && r.games >= 2 && r.to_come > 0 ? { number, left: r.to_come as number, last: (r.last as Date).toISOString() } : null;
+}
 
 /** The games that play at your own pace (docs/PLAN-own-pace-games.md parts 1 and 3a). */
 const PACED = new Set<StartKey>(["survivalPool", "outlast", "weeklyLineup"]);
@@ -373,6 +393,10 @@ export async function startOptions(
   const eps = schedule?.episodes ?? [];
   const started = eps.filter((e) => e.number < next && e.airAt && Date.parse(e.airAt) <= now.getTime()).at(-1);
   const onAir = started && now.getTime() - Date.parse(started.airAt!) < ON_AIR_MS ? { number: started.number, airAt: started.airAt! } : null;
+  // BACKLOG 345 (the user, 2026-12-03): a slate's week under way starts on its games still to come (`late`), not the next week.
+  const underway = started && sportLeague ? await underwayOf(seasonId, started.number, now) : null;
+  // Include it: the episode on now, or the week under way (the same episode: the latest begun).
+  const lateAt = onAir ?? underway;
   const spanEps = await spanEpisodes(seasonId, schedule, (blocks.kind ?? h.show.kind) === "sport");
   const airAt = new Map(eps.map((e) => [e.number, e.airAt ?? null]));
   const starts = spanEps.filter((e) => e.number >= next).map((e) => ({ number: e.number, title: e.title, airAt: airAt.get(e.number) ?? null }));
@@ -391,8 +415,8 @@ export async function startOptions(
   const keeps = sportLeague ? paceBy(sportLeague) !== null : false;
   const pace = aired >= 1 && !(keeps && over) ? { here: mark + 1 <= aired ? (keeps ? aired : mark + 1) : null, top: keeps ? aired : 1, aired } : null;
   const paced = !late && start !== null && pace && (keeps ? start === aired : start >= 1 && start <= aired) ? start : null;
-  const from = late && onAir ? onAir.number : (later ?? paced ?? (over && pace ? (pace.here ?? pace.top) : next));
-  const ownPace = !(late && onAir) && from <= aired;
+  const from = late && lateAt ? lateAt.number : (later ?? paced ?? (over && pace ? (pace.here ?? pace.top) : next));
+  const ownPace = !(late && lateAt) && from <= aired;
   // The phases still to come (step A3), by the rules its games here play by (the couch's own copy, else the season's): not the
   // first, and either not started yet as far as anyone's said, or starting at an episode still to air.
   const phases = phasesFrom(season, copy)
@@ -401,7 +425,7 @@ export async function startOptions(
   // A season whose every episode has begun is over, except to a start that includes the one still on (`late`: Include it, and Make a
   // game's part of the game on now). A one-game season's game is its last episode the night it's played (the user, 2026-12-03: "The
   // season's over" on the game he was watching, from the live view's game button).
-  const including = late && !!onAir;
+  const including = late && !!lateAt;
   const blocked =
     h.ready === false && !sportLeague
       ? `Make ${show} a game first`
@@ -468,7 +492,8 @@ export async function startOptions(
     seasonId,
     nextSeason,
     onAir,
-    late: late && !!onAir,
+    underway,
+    late: late && !!lateAt,
     label: `${show}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
     show,
     artUrl: h.show.artUrl,

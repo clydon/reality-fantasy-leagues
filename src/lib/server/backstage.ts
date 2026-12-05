@@ -149,7 +149,7 @@ function askedWhen(at: string, now = Date.now()): string {
 }
 
 export interface Need {
-  id: "quick" | "full" | "waiting" | "question" | "draft" | "invite" | "request" | "waivers";
+  id: "quick" | "full" | "waiting" | "question" | "draft" | "invite" | "request" | "waivers" | "neverLeft";
   /** The episode it's about (0 for a game's setup: its draft, its players, someone asking to join). */
   episode: number;
   title: string;
@@ -163,6 +163,9 @@ export interface Need {
    *  close within a day with people still to pick; `short`: a game whose windows open by hand, with teams short of people who left
    *  (only losses you've seen). */
   waivers?: { kind: "closing" | "short"; due: string | null; picked: number; of: number; short: number };
+  /** BACKLOG 248: the winner's crowned and the results never sent these home (an exit held or missed); named only once you've
+   *  seen the crowning episode (`episode`), else a count. Fixed on that episode's Results, by hand. */
+  neverLeft?: { names: string[] | null; count: number };
 }
 
 /** Full scores for an episode: who sent them and how far the sources agree ("filled in by riley · 2 sources agree"). */
@@ -362,6 +365,26 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
       leagueId: r.leagueId,
       request: { id: r.id, userId: r.userId, name: r.name },
     });
+  }
+  // BACKLOG 248 (PLAYTEST-REPORT finding 21): the winner's crowned but the results never sent someone home. Their Outlast value stops
+  // below the winner's until it's in (state-logic crownCap); whoever runs a game here is asked when they went, once for the season.
+  const crowned = loaded.find((l) => (l.game.yourRole === "commissioner" || l.game.yourRole === "admin") && StateLogic.seasonWinner(l.state));
+  if (crowned) {
+    const winner = StateLogic.seasonWinner(crowned.state)!;
+    const left = crowned.state.castaways.filter((c) => c.status !== "eliminated" && c.id !== winner.id);
+    const at = crowned.state.episodes.find((e) => e.id === winner.exitEpisodeId)?.number ?? 0;
+    if (left.length && at) {
+      const names = seen != null && seen >= at ? left.map((c) => c.name) : null;
+      const who = !names ? null : names.length <= 2 ? names.join(" and ") : `${names.length} people`;
+      out.needs.push({
+        id: "neverLeft",
+        episode: at,
+        title: who ? `When did ${who} go home?` : `${left.length === 1 ? "Someone's exit is" : `${left.length} exits are`} missing from Episode ${at}`,
+        detail: `Still in after the finale · ${left.length === 1 ? "scores" : "they score"} below the winner till it's in`,
+        leagueId: crowned.game.leagueId,
+        neverLeft: { names, count: left.length },
+      });
+    }
   }
   // Settings Round 3b: a waiver window that's due, for whoever runs the game (a Helper too), never past what they've seen.
   for (const l of loaded) {

@@ -476,9 +476,10 @@ export function stageKnown(args: {
     const t = timeOf(f);
     return t == null || t + LATE_MS <= viewer.at;
   });
+  const opened = researchMarked(viewer.revealed, research, args.researchId);
   const item = (people: string[], times: (number | null)[] = []): StageItem => {
     const id = args.researchId(stageKey(outcome, people));
-    const covered = !viewer.revealed.has(id);
+    const covered = !opened(id, outcome.kind, (outcome.kind === "event" ? outcome.moment : outcome.method) ?? "", people);
     const timed = times.filter((t): t is number => t != null);
     const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot: outcome.byVote ? outSlot(outcome.entry, vote) : null };
     return { id, research: true, by: [], covered, at: timed.length ? Math.max(...timed) : null, ...(timed.length ? { marked: true as const } : {}), ...(covered ? {} : { result }) };
@@ -498,6 +499,34 @@ export function stageKnown(args: {
 
 /** A research result's key in a stage: what it is and whom it names (its id is hashed from it, so it names nothing). */
 export const stageKey = (o: Outcome, people: string[]) => `stage:${o.kind}:${o.kind === "event" ? o.moment : o.method}:${people.join(",")}`;
+
+/**
+ * Whether one of research's results is one you'd already marked (opened, or hidden: `marked`, by id): its own id, or every person
+ * it names was in one you had (BACKLOG 355). Marks from outside your couch time research's results after you may have opened them,
+ * and a result keyed by whom it names is a new one when they split or join it: "Voted Out: Danny, Kristin" opened untimed at the
+ * episode's end, then Danny marked at 27:41, is Danny's own. The ones you could have had name a person among those research gave
+ * that moment or way out: its untimed one (`kind:what`, taken as naming them all: one timed apart when you opened it is the rare
+ * miss), or a timed or stage one (stageKey) naming them with any others of those (up to eight people a moment; past that, its id).
+ */
+export function researchMarked(marked: Set<string>, facts: ResearchFact[], idOf: (key: string) => string): (id: string, kind: ResearchFact["kind"], what: string, people: string[]) => boolean {
+  const had = new Map<string, Set<string>>();
+  const peopleIn = (kind: ResearchFact["kind"], what: string) => {
+    const k = `${kind}:${what}`;
+    const known = had.get(k);
+    if (known) return known;
+    const got = new Set<string>();
+    const all = [...new Set(facts.filter((f) => f.kind === kind && (kind === "event" ? f.eventType ?? "" : f.method ?? "") === what).map((f) => f.castawayName))].sort();
+    if (marked.has(idOf(k))) for (const p of all) got.add(p);
+    if (all.length <= 8)
+      for (let m = 1; m < 1 << all.length; m++) {
+        const q = all.filter((_, i) => m & (1 << i));
+        if (marked.has(idOf(`stage:${kind}:${what}:${q.join(",")}`))) for (const p of q) got.add(p);
+      }
+    had.set(k, got);
+    return got;
+  };
+  return (id, kind, what, people) => marked.has(id) || (marked.size > 0 && people.length > 0 && people.every((p) => peopleIn(kind, what).has(p)));
+}
 
 /* ---- Research's results nobody scored ---- */
 

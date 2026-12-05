@@ -87,7 +87,12 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     }
   };
   const [rank, setRank] = useState<string | null>(params.get("rank"));
-  const [flagging, setFlagging] = useState<{ episode: number; who: string } | null>(null);
+  // A link's ?flag=<episode>&who=<name> opens Something wrong on them (&missing=1: at "Something's missing", BACKLOG 248's runner job).
+  const [flagging, setFlagging] = useState<{ episode: number; who: string; missing?: boolean } | null>(() => {
+    const episode = Number(params.get("flag"));
+    const who = params.get("who");
+    return episode > 0 && who ? { episode, who, missing: params.get("missing") === "1" } : null;
+  });
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
   const later = (fn: () => void) => setTimeout(fn, 230);
@@ -180,7 +185,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         )}
         <ScoringLink seasonId={seasonId} variant="line" />
       </section>
-      {flagging && couchId && <DisputeSheet seasonId={seasonId} couchId={couchId} episode={flagging.episode} who={flagging.who} onClose={() => setFlagging(null)} />}
+      {flagging && couchId && <DisputeSheet seasonId={seasonId} couchId={couchId} episode={flagging.episode} who={flagging.who} missing={flagging.missing} onClose={() => setFlagging(null)} />}
       {drill.sheets}
     </>
   );

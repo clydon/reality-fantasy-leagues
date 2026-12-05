@@ -5,6 +5,8 @@ import { stampAirTimes } from "./air-times";
 import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { leagueStates } from "./league-states";
 import { watchMark } from "./own-pace-seats";
+import { readOnce } from "./read-once";
+import type { Pool } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 
 /** `late`: a move for an episode that's aired, open to someone playing at their own pace until they've watched it. */
@@ -31,43 +33,52 @@ export async function dueMoves(userId: string, opts: { leagueId?: string } = {})
   const rows = memberships.filter((r) => states.has(r.id)).map((r) => ({ ...r, state: states.get(r.id)! }));
   // One league's unreadable state costs that league's items, not the whole bar. Air times stamped
   // first, so a lineup or pick whose episode has started isn't still listed as due.
-  const items: LeagueMove[] = [];
-  const commish: LeagueJob[] = [];
-  for (const r of rows) {
-    if (!r.player_id) continue;
-    try {
-      await stampAirTimes(pool, r.state, r.id);
-      // A late joiner who hasn't revealed anything yet is at the episode before their start (as in late-join.ts).
-      // Anyone else goes by their mark (results-seen.ts), or sees everything if they've opted out of
-      // spoiler protection; no mark yet counts as nothing revealed, so a waiver pickup (which says one of
-      // theirs left) never shows before they've looked.
-      const late = r.state.players?.find((p: { id: string }) => p.id === r.player_id)?.lateJoin;
-      const seen = late
-        ? (r.results_seen_through ?? (Number.isInteger(late.startEpisode) ? late.startEpisode - 1 : null))
-        : r.immediate
-          ? null
-          : (r.results_seen_through ?? 0);
-      let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner" });
-      // Playing at their own pace (docs/PLAN-own-pace-games.md): the episode that aired while they haven't watched it is still
-      // theirs to set, read from the league as it stood at airtime (nothing of its results), due by the next one's air time. The
-      // next episode's lineup or pick waits behind it, as it would behind a reveal.
-      if (StateLogic.GhostLogic.playsOwnPace(r.state, r.player_id)) {
-        const mark = await watchMark(r.id, r.player_id);
-        const w = StateLogic.GhostLogic.lateWindow(r.state, r.player_id, mark, Date.now());
-        if (w && mark === w.episode - 1) {
-          const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
-          // Only something missing is due: a full lineup carried in from last week is set, as before airtime (the user, 2026-11-19;
-          // the Games tab's card says the same, your-move.ts). A starter short, an empty slot or no pick, the copy lists.
-          const late: ActionItem[] = actionItems(StateLogic.GhostLogic.lateCopy(r.state, w.episode), r.player_id, mark).filter((it) => weekly(it) && it.episode === w.episode);
-          own = [...late.map((it) => ({ ...it, deadline: w.until, late: true })), ...own.filter((it) => !weekly(it))];
+  // BACKLOG 343: the leagues side by side, not one after another (each a few round trips to the database: its air times, a seat's
+  // mark), and what they share (a season's schedule and length, your mark on it) read once (read-once.ts). In order after.
+  const db = readOnce(pool);
+  const each = await Promise.all(
+    rows.map(async (r): Promise<{ items: LeagueMove[]; commish: LeagueJob[] }> => {
+      const items: LeagueMove[] = [];
+      const commish: LeagueJob[] = [];
+      if (!r.player_id) return { items, commish };
+      try {
+        // Only its query is used (stampAirTimes's reads and its few writes, each for this league).
+        await stampAirTimes(db as unknown as Pool, r.state, r.id);
+        // A late joiner who hasn't revealed anything yet is at the episode before their start (as in late-join.ts).
+        // Anyone else goes by their mark (results-seen.ts), or sees everything if they've opted out of
+        // spoiler protection; no mark yet counts as nothing revealed, so a waiver pickup (which says one of
+        // theirs left) never shows before they've looked.
+        const late = r.state.players?.find((p: { id: string }) => p.id === r.player_id)?.lateJoin;
+        const seen = late
+          ? (r.results_seen_through ?? (Number.isInteger(late.startEpisode) ? late.startEpisode - 1 : null))
+          : r.immediate
+            ? null
+            : (r.results_seen_through ?? 0);
+        let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner" });
+        // Playing at their own pace (docs/PLAN-own-pace-games.md): the episode that aired while they haven't watched it is still
+        // theirs to set, read from the league as it stood at airtime (nothing of its results), due by the next one's air time. The
+        // next episode's lineup or pick waits behind it, as it would behind a reveal.
+        if (StateLogic.GhostLogic.playsOwnPace(r.state, r.player_id)) {
+          const mark = await watchMark(r.id, r.player_id, db);
+          const w = StateLogic.GhostLogic.lateWindow(r.state, r.player_id, mark, Date.now());
+          if (w && mark === w.episode - 1) {
+            const weekly = (it: { kind: string }) => it.kind === "lineup" || it.kind === "pick";
+            // Only something missing is due: a full lineup carried in from last week is set, as before airtime (the user, 2026-11-19;
+            // the Games tab's card says the same, your-move.ts). A starter short, an empty slot or no pick, the copy lists.
+            const late: ActionItem[] = actionItems(StateLogic.GhostLogic.lateCopy(r.state, w.episode), r.player_id, mark).filter((it) => weekly(it) && it.episode === w.episode);
+            own = [...late.map((it) => ({ ...it, deadline: w.until, late: true })), ...own.filter((it) => !weekly(it))];
+          }
         }
+        items.push(...own.map((it) => ({ ...it, leagueId: r.id as string, leagueName: r.name as string })));
+        // None of these says anything about results, so the full state is safe to read.
+        if (r.role === "commissioner") commish.push(...commissionerItems(r.state).map((it) => ({ ...it, leagueId: r.id as string, leagueName: r.name as string })));
+      } catch (e) {
+        console.error(`[actions] league ${r.id}:`, e);
       }
-      items.push(...own.map((it) => ({ ...it, leagueId: r.id as string, leagueName: r.name as string })));
-      // None of these says anything about results, so the full state is safe to read.
-      if (r.role === "commissioner") commish.push(...commissionerItems(r.state).map((it) => ({ ...it, leagueId: r.id as string, leagueName: r.name as string })));
-    } catch (e) {
-      console.error(`[actions] league ${r.id}:`, e);
-    }
-  }
+      return { items, commish };
+    })
+  );
+  const items = each.flatMap((e) => e.items);
+  const commish = each.flatMap((e) => e.commish);
   return { items, commish };
 }

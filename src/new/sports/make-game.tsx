@@ -258,7 +258,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   // One start at a time: a second tap while one is on its way would make a second game (the Games tab's tile has the same guard since
   // five taps made five Pick'ems, 2026-12-03; state alone can miss a tap that lands before the button redraws as busy).
   const going = useRef(false);
-  async function start() {
+  async function start(another = false) {
     if (!d || busy || going.current) return;
     if (!couch) return toast.quiet("Start or join a couch first: a game is played on one");
     const home = sides.find((s) => s.home) ?? sides[1] ?? sides[0];
@@ -267,12 +267,17 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
     going.current = true;
     setBusy(true);
     try {
-      const r = await sportsApi.start(couch.id, { game: "make", tell: true, league, team: home.id, games: [event], only: true, make: ask, ...(behind ? { at: Math.round(m) } : {}) });
+      const r = await sportsApi.start(couch.id, { game: "make", tell: true, league, team: home.id, games: [event], only: true, make: ask, ...(behind ? { at: Math.round(m) } : {}), ...(another ? { another: true } : {}) });
       // Shown at once, everything else read again behind it: awaited, Start it said "Starting…" and Undo looked dead for as long as the
       // slowest read on the page took (home alone took 6 to 9 seconds on production, 2026-12-03).
       void refresh();
       setMade({ r, d, ask });
       setView("started");
+      // BACKLOG 344: the couch has this game already (never a call): nothing made, it's the one shown; a second is one tap.
+      if (r.already) {
+        toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void start(true) });
+        return;
+      }
       // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, the couch hears.
       toast(`Made · ${d.kind === "call" ? "in the chat" : "the couch hears"} in ${Math.round((r.holdMs ?? 10_000) / 1000)} s`, {
         ms: r.holdMs,
@@ -338,7 +343,7 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
                 </>
               )}
             </p>
-            <button type="button" data-make-start disabled={busy || at.status === "post" || (d.kind === "call" && !callOf(d))} onClick={start} className="nd-press type-caption h-14 w-full rounded-[4px] bg-chyron text-[24px] text-chyron-foreground disabled:opacity-60">
+            <button type="button" data-make-start disabled={busy || at.status === "post" || (d.kind === "call" && !callOf(d))} onClick={() => void start()} className="nd-press type-caption h-14 w-full rounded-[4px] bg-chyron text-[24px] text-chyron-foreground disabled:opacity-60">
               {busy ? "Starting…" : "Start it"}
             </button>
           </div>

@@ -35,6 +35,12 @@ export function useStartSport() {
       // the page waited for it before moving).
       void refresh();
       after?.();
+      // BACKLOG 344: the couch has this game already (a tap, a reload, a tap): nothing started, it opens; a second is one tap.
+      if (r.already) {
+        toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void start({ ...ask, another: true }, after) });
+        nav.push(paths.gamePage(r.seasonId, r.leagueId));
+        return;
+      }
       toast(`${r.name} on ${r.game ?? r.season} started${r.told ? " · the couch hears in 10 seconds" : ""}`, {
         ms: r.holdMs,
         undo: () => {

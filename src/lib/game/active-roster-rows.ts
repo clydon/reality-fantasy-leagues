@@ -91,10 +91,10 @@ function statsFrom(state: LeagueState, evs: { type: string; units?: number; epis
   return { total, byType };
 }
 
-/** One castaway's events in one episode (exits included). */
-export function castawayEpisodeStats(state: LeagueState, epId: string, castawayId: string) {
+/** One castaway's events in one episode (exits included); `keep`: only those of these types (a still-in Traitor's secret ones left out). */
+export function castawayEpisodeStats(state: LeagueState, epId: string, castawayId: string, keep: (type: string) => boolean = () => true) {
   const ep = state.episodes.find((e) => e.id === epId);
-  return statsFrom(state, ep ? StateLogic.ActiveRosterLogic.episodeEvents(state, ep).filter((s) => s.castawayId === castawayId).map((s) => ({ ...s, episode: ep.number })) : []);
+  return statsFrom(state, ep ? StateLogic.ActiveRosterLogic.episodeEvents(state, ep).filter((s) => s.castawayId === castawayId && keep(s.type)).map((s) => ({ ...s, episode: ep.number })) : []);
 }
 
 /** What one castaway earned for one player all season: only episodes they were in that player's lineup. */

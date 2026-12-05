@@ -47,7 +47,8 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
 }
 import { sportsGameNames } from "./sports/game-names";
 import { sportsProviders } from "./sports/index";
-import type { GameLabel } from "@/lib/game/show-words";
+import { showWords, type GameLabel } from "@/lib/game/show-words";
+import { cadenceWord } from "@/lib/sports/slate";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4; migration 0200 game_answers):
 //   GET  /api/seasons/[id]/answers?league=&episode=   the game's questions as you may see them: this week's (asked each
@@ -234,6 +235,8 @@ export interface GameQuestions {
   coop: CoopWalk | null;
   /** A team's season: each game's name by episode ("Week 11 at Bengals": sports/game-names.ts), else null ("Episode 4"). */
   names: Record<number, GameLabel> | null;
+  /** The season's word for an episode ("Episode", "Game"; a slate's "Week": BACKLOG 382), for a name `names` doesn't give. */
+  word: string;
 }
 
 
@@ -793,7 +796,17 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
     names: (await sportsGameNames([r.seasonId])).get(r.seasonId) ?? null,
+    word: await episodeWord(r.seasonId),
   };
+}
+
+/** The season's word for an episode: a slate's its cadence's ("Week"), else its show's ("Episode", "Game"; show-space.ts the same). */
+async function episodeWord(seasonId: string): Promise<string> {
+  const { rows } = await pool.query(
+    "SELECT s.episode_term, (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS cadence FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    [seasonId]
+  );
+  return cadenceWord(rows[0]?.cadence) ?? showWords({ episode: rows[0]?.episode_term ?? null }).episode;
 }
 
 /** Answer, change or take back your answers before each question locks. */
@@ -1056,6 +1069,10 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
   const first = Math.min(...locks);
+  // A week of games (a question about each one, each locking at its start): when its first starts and its last.
+  const weekOf = open.flatMap((q) => q.games ?? []).filter((x) => !x.called);
+  const starts = weekOf.map((x) => (x.startsAt ? Date.parse(x.startsAt) : NaN)).filter(Number.isFinite);
+  const toCome = weekOf.filter((x) => !x.started && x.startsAt).map((x) => Date.parse(x.startsAt!));
   return {
     episode: g.episode,
     of: open.length,
@@ -1064,6 +1081,7 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
     behind,
     finale,
     ask: open.length === 1 ? open[0].ask : null,
+    ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null } } : {}),
   };
 }
 

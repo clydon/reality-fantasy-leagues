@@ -45,7 +45,9 @@ export async function couchGames(user: SessionUser, seasonId: string, couchId: s
   await requireCouch(user, couchId);
   const here = await games(user.id, { couchIds: [couchId], seasonId });
   const runs = new Set(here.filter((g) => isSuperAdminUser(user) || g.yourRole === "commissioner" || g.yourRole === "admin").map((g) => g.leagueId));
-  return { here, runs };
+  // The games you're Commissioner of (a site admin is everyone's): only they take back a Commissioner's changes (commissionerOnly).
+  const commissions = new Set(here.filter((g) => isSuperAdminUser(user) || g.yourRole === "commissioner").map((g) => g.leagueId));
+  return { here, runs, commissions };
 }
 
 interface ChangeRow {
@@ -91,12 +93,23 @@ const inOrder = (u: ChangeUndo) => u.type === "results" || u.type === "submissio
 const ownUndo = (r: ChangeRow, you: string | null) =>
   !!you && ((r.undo?.type === "submission" && r.user_id === you) || (r.undo?.type === "game" && r.undo.commissioners.includes(you)));
 
-/** Whoever runs every game a change touched may undo it; an answer sent, also whoever sent it; a deleted game, whoever ran it. */
-function canUndo(rows: ChangeRow[], runs: Set<string>, latest: Set<string>, you: string | null = null): boolean {
+/**
+ * What only a Commissioner takes back, as only a Commissioner makes it (BACKLOG 233): the game's settings (how waivers work
+ * included), its rules and questions, roles and who's in it. Results, a waiver run, the lock, answers sent, rulings, the draft's
+ * picks and computer players are any runner's.
+ */
+const COMMISSIONERS: ReadonlySet<string> = new Set(["settings", "settingsSet", "role", "member", "rulebook", "questionList"]);
+const commissionerOnly = (r: Pick<ChangeRow, "undo">) => !!r.undo && COMMISSIONERS.has(r.undo.type);
+
+/**
+ * Whoever runs every game a change touched may undo it (a Commissioner's change, only its Commissioner: `commissions`); an answer
+ * sent, also whoever sent it; a deleted game, whoever ran it.
+ */
+function canUndo(rows: ChangeRow[], runs: Set<string>, latest: Set<string>, you: string | null = null, commissions: Set<string> = runs): boolean {
   const now = Date.now();
   return rows.every(
     (r) =>
-      (runs.has(r.league_id) || ownUndo(r, you)) &&
+      ((runs.has(r.league_id) && (!commissionerOnly(r) || commissions.has(r.league_id))) || ownUndo(r, you)) &&
       r.undo &&
       !r.undone_at &&
       r.undo_until &&
@@ -106,7 +119,7 @@ function canUndo(rows: ChangeRow[], runs: Set<string>, latest: Set<string>, you:
 }
 
 /** One batch as a line; `names` in the couch's order, which its games are listed in. */
-function lineOf(rows: ChangeRow[], names: Map<string, string>, runs: Set<string>, latest: Set<string>, you: string | null = null): ChangeLine {
+function lineOf(rows: ChangeRow[], names: Map<string, string>, runs: Set<string>, latest: Set<string>, you: string | null = null, commissions: Set<string> = runs): ChangeLine {
   const order = [...names.keys()];
   rows = [...rows].sort((a, b) => order.indexOf(a.league_id) - order.indexOf(b.league_id));
   const r = rows[0];
@@ -121,13 +134,13 @@ function lineOf(rows: ChangeRow[], names: Map<string, string>, runs: Set<string>
     games: rows.map((x) => names.get(x.league_id) ?? "a game"),
     undone: r.undone_at ? { at: r.undone_at.toISOString(), by: r.undone_by_name } : null,
     undoUntil: r.undo_until ? r.undo_until.toISOString() : null,
-    undoable: canUndo(rows, runs, latest, you),
+    undoable: canUndo(rows, runs, latest, you, commissions),
   };
 }
 
 /** Recent changes to the couch's games on a season, newest first, as one line per batch: for anyone on the couch. */
 export async function changesFor(user: SessionUser, seasonId: string, couchId: string, limit = 60): Promise<{ lines: ChangeLine[]; runs: boolean }> {
-  const { here, runs } = await couchGames(user, seasonId, couchId);
+  const { here, runs, commissions } = await couchGames(user, seasonId, couchId);
   // A game deleted in the last 30 days keeps its lines here, the deletion's with its Undo (step 10 part 2b).
   const gone = await deletedHere(couchId, seasonId);
   const ids = [...here.map((g) => g.leagueId), ...gone.map((g) => g.leagueId)];
@@ -143,7 +156,7 @@ export async function changesFor(user: SessionUser, seasonId: string, couchId: s
   const latest = await latestResults(ids);
   const batches = new Map<string, ChangeRow[]>();
   for (const r of rows) batches.set(r.batch, [...(batches.get(r.batch) ?? []), r]);
-  return { lines: [...batches.values()].map((b) => lineOf(b, names, runs, latest, user.id)), runs: runs.size > 0 };
+  return { lines: [...batches.values()].map((b) => lineOf(b, names, runs, latest, user.id, commissions)), runs: runs.size > 0 };
 }
 
 /** The newest results batch for an episode in these games (Backstage's quick and full cards), or null. */
@@ -173,7 +186,7 @@ export async function latestBatch(leagueIds: string[], episode: number, kind: st
  * under its own lock, the row marked undone in the same transaction.
  */
 export async function undoBatch(user: SessionUser, seasonId: string, couchId: string, batch: string): Promise<{ undone: number; text: string }> {
-  const { here, runs } = await couchGames(user, seasonId, couchId);
+  const { here, runs, commissions: commissioner } = await couchGames(user, seasonId, couchId);
   const ids = [...here.map((g) => g.leagueId), ...(await deletedHere(couchId, seasonId)).map((g) => g.leagueId)];
   const { rows } = await pool.query<ChangeRow>(
     `SELECT ${ROW_COLUMNS} FROM league_changes c ${ROW_JOINS} WHERE c.batch = $1 AND c.league_id = ANY($2::uuid[])`,
@@ -186,13 +199,12 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
   if (rows.some((r) => r.undone_at)) throw new HttpError(409, "That's already been undone");
   if (rows.some((r) => !r.undo)) throw new HttpError(409, "This one can't be undone here");
   if (rows.some((r) => !r.undo_until || r.undo_until.getTime() <= Date.now())) throw new HttpError(409, "Too late to undo: the next episode has aired");
-  if (!canUndo(rows, runs, await latestResults(ids), user.id)) throw new HttpError(409, "Undo the later change to this episode first");
-  // The rules are a Commissioner's (step 6b part 3): a Game admin runs results and waivers, not the rulebook.
-  const commissioner = new Set(here.filter((g) => isSuperAdminUser(user) || g.yourRole === "commissioner").map((g) => g.leagueId));
-  if (rows.some((r) => r.undo?.type === "rulebook" && !commissioner.has(r.league_id))) throw new HttpError(403, "Only a Commissioner changes the rules");
-  // A game's questions and late moves are its Commissioner's too (Settings Round 3b's typed undos; the lock and computer players are
-  // any runner's).
-  if (rows.some((r) => r.undo?.type === "questionList" && !commissioner.has(r.league_id))) throw new HttpError(403, "Only a Commissioner changes this");
+  // The rules are a Commissioner's (step 6b part 3): a Game admin runs results and waivers, not the rulebook. So are the game's
+  // questions (Settings Round 3b), its settings, roles and who's in it (BACKLOG 233: commissionerOnly).
+  const theirs = (r: ChangeRow) => commissionerOnly(r) && !commissioner.has(r.league_id) && !ownUndo(r, user.id);
+  if (rows.some((r) => theirs(r) && r.undo?.type === "rulebook")) throw new HttpError(403, "Only a Commissioner changes the rules");
+  if (rows.some(theirs)) throw new HttpError(403, "Only a Commissioner takes this back");
+  if (!canUndo(rows, runs, await latestResults(ids), user.id, commissioner)) throw new HttpError(409, "Undo the later change to this episode first");
   // Lock it down (step 15 part 4) freezes the rules for the season, and an undo is a change to them too (Lock it down's own line
   // isn't: it's how it comes off). The couch's rulebook is frozen while any game here is locked, a setting while its own game is.
   const frozen = rows.filter((r) => freezes(r.undo!));

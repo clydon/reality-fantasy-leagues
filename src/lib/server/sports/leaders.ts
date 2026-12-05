@@ -273,7 +273,8 @@ export async function leagueTable(
     games: x.games,
     stats: { ...x.stats, GP: x.games },
   }));
-  return { ...base, chips, rows, through: got.label, held, span: null };
+  // The answer's own season and time: a held game's swap to the one before it reads as that one (362: `at` was the newer read's).
+  return { ...base, season: got.label, at: got.at, chips, rows, through: got.label, held, span: null };
 }
 
 /**

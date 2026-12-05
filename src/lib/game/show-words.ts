@@ -44,6 +44,8 @@ export function epName(words: { episode: string; ep?: string; names?: Record<num
 }
 
 const TAB_ROOM = 11;
+// A sport's episodes, as a tab, are its schedule (a slate's weeks, days or rounds: BACKLOG 382; a team's games, the Games tab's twin).
+const CALENDAR = new Set(["Games", "Weeks", "Days", "Rounds"]);
 // A word for the whole group, not one person (The Traitors' "Cast"): its people are the word, one of them a "Cast member".
 const COLLECTIVE = /^(cast|crew)$/i;
 // Already plural ("Contestants"): leave it. "-ss/-us/-is" endings are singulars (Class, Bus, Iris).
@@ -90,7 +92,7 @@ export function showWords(terms: { castaway?: string | null; people?: string | n
     person,
     people,
     peopleTab: people.length <= TAB_ROOM ? people : "Cast",
-    episodesTab: episodes.length <= TAB_ROOM && episodes !== "Games" ? episodes : "Schedule",
+    episodesTab: episodes.length <= TAB_ROOM && !CALENDAR.has(episodes) ? episodes : "Schedule",
     ...(names && Object.keys(names).length ? { names } : {}),
   };
 }

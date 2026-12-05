@@ -36,6 +36,7 @@ import { finalName } from "@/lib/sports";
 import { regularEnd } from "./air-times";
 import { rescopePool } from "./sports/scope";
 import type { Question } from "@/lib/game/game-spec/index.js";
+import { recommendedOf } from "@/lib/game/recommended";
 
 // Backstage II (docs/PLAN-new-design.md step 6a): the game's own pages for whoever runs it. Waivers (the week running,
 // who has picks in, Run now, a window, the feel and Fine-tune), Game settings (lineup size, who can join, each with
@@ -162,6 +163,8 @@ export interface WaiverAdminGame {
   } | null;
   /** The week's episode you haven't revealed: its run's moves stay hidden from you. */
   revealFirst: number | null;
+  /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
+  over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
   run: {
     periodId: string;
@@ -239,6 +242,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
           }
         : null,
     revealFirst: hidden ? current!.episode : null,
+    over: StateLogic.gameOver(view),
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
       : [],
@@ -495,8 +499,8 @@ export async function waiverWrite(scope: BackstageScope, leagueId: unknown, body
 
 // ---- Game settings ----
 
-// Recommended settings (Who can join's recommended one depends on ownership: GhostLogic.recommendedJoinMode).
-const REC = { activeSlots: 3, benchSlots: 2, teamSize: 3, allowLateJoiners: true };
+// Recommended settings: the game's own base's sizes (recommended.ts recommendedOf, BACKLOG 234); Who can join's depends on
+// ownership (GhostLogic.recommendedJoinMode).
 
 export interface GameSettings {
   leagueId: string;
@@ -877,7 +881,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         draftStarted: StateLogic.DraftLogic.isStarted(s),
         from: next?.number ?? null,
         lineup: type.hasActiveRoster ? lineupOf(s) : null,
-        team: type.hasRoster && !type.hasActiveRoster ? { size: StateLogic.rosterSize(s), rec: REC.teamSize, max: MAX_TEAM } : null,
+        team: type.hasRoster && !type.hasActiveRoster ? { size: StateLogic.rosterSize(s), rec: recommendedOf(s).teamSize, max: MAX_TEAM } : null,
         joining: { mode: StateLogic.GhostLogic.joinMode(s), rec: StateLogic.GhostLogic.recommendedJoinMode(s), fixed: StateLogic.GhostLogic.draftsTogether(s) },
         waivers: c ? `${RULE_WORDS[c.replaceRule]} · ${c.waiverWindows.swaps > 0 ? `${c.waiverWindows.swaps} optional swap${c.waiverWindows.swaps === 1 ? "" : "s"} per window` : "no optional swaps"}` : null,
         lockedDown: StateLogic.GhostLogic.lockedDown(s),
@@ -901,7 +905,7 @@ function lineupOf(s: LeagueState): NonNullable<GameSettings["lineup"]> {
   return {
     starters,
     bench,
-    rec: { starters: REC.activeSlots, bench: REC.benchSlots },
+    rec: { starters: recommendedOf(s).activeSlots, bench: recommendedOf(s).benchSlots },
     max: { starters: Math.min(drafted ? starters + bench : Infinity, Math.max(MAX_STARTERS, starters)), bench: drafted ? bench : Math.max(MAX_BENCH, bench) },
     fill: Number.isInteger(s.settings.benchFill) ? (s.settings.benchFill as number) : null,
   };
@@ -914,11 +918,13 @@ export async function settingsWrite(
   body: { set?: Record<string, unknown>; reset?: "lineup" | "team" | "joining"; text?: string }
 ): Promise<{ batch: string | null }> {
   const game = gameIn(scope, leagueId, { commissioner: true });
+  // Reset reads the game's own Recommended, from its state as it stands.
+  const rec = body.reset === "lineup" || body.reset === "team" ? recommendedOf((await leagueStates([game.leagueId])).get(game.leagueId) as LeagueState) : null;
   const set: Record<string, unknown> =
     body.reset === "lineup"
-      ? { activeSlots: REC.activeSlots, benchSlots: REC.benchSlots }
+      ? { activeSlots: rec!.activeSlots, benchSlots: rec!.benchSlots }
       : body.reset === "team"
-        ? { teamSize: REC.teamSize }
+        ? { teamSize: rec!.teamSize }
         : body.reset === "joining"
           ? { joinMode: "recommended" }
           : (body.set ?? {});

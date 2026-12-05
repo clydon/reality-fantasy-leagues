@@ -308,7 +308,9 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
   const undoBatch = useUndoBatch(seasonId, couchId);
   const p = g.period;
   const now =
-    p?.phase === "open"
+    g.over && !p
+      ? "This game is over: no more waiver windows."
+      : p?.phase === "open"
       ? `${p.window ? "A window is open" : "Waivers are open"}: who's picked is at the top.`
       : p
         ? `Free agency is open, after Episode ${p.episode}${p.until ? `, until ${airTime(Date.parse(p.until))}` : ""}.`
@@ -329,7 +331,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
     <div data-waiver-rule data-bs-plate={p ? p.phase : "none"} className="pb-2">
       <Caption>This week</Caption>
       <p className="text-[15px] leading-snug">{now}</p>
-      {!p && (
+      {!p && !g.over && (
         <Btn data-bs-open wide className="mt-2.5" onClick={() => setOpening(true)}>
           Open a waiver window
         </Btn>

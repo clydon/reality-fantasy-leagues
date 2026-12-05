@@ -240,7 +240,10 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await pool.query(`UPDATE episode_research SET payload = payload || '{"merged": "yes"}' WHERE id = $1`, [jordansAnswer]);
     const inbox = (await as.desk.call("GET", "/api/desk/inbox")).body;
     const item = (kind, re) => inbox.items.find((i) => i.kind === kind && re.test(i.title + i.line));
-    check(!!item("split", /Ori Jean Charles/) && item("split", /Ori/).href === `/desk/fact/${ori}`, "Inbox: Ori's idol, the sources split", JSON.stringify(inbox.items.map((i) => i.title)));
+    // One item an episode since results settle on their own (desk-inbox.ts disputes): the bot's look is off or failed here ("stale")
+    // or still split ("split"), and either opens the episode's page; the fact's own page is Ori's.
+    const split = inbox.items.find((i) => ["split", "stale"].includes(i.kind) && /ZT Survivor 51, Episode 5: .*split/.test(i.title));
+    check(!!split && split.href === `/desk/season/${sid}/e/5`, "Inbox: ZT Survivor 51's Episode 5, a result still split, to its page", JSON.stringify(inbox.items.map((i) => i.title)));
     check(!!item("stranded", /ZT Extra/), "Inbox: ZT Extra has no one running it");
     check(
       !!item("phase", /ZT Survivor 51.*Merged.*Research says it began in Episode 5/) && item("phase", /ZT Survivor 51/).href === `/desk/rulebook/${rb}`,
@@ -256,7 +259,11 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await hideOverlay(d);
     await d.page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: d.BASE });
     await d.page.goto(`${d.BASE}/`);
-    await d.page.getByRole("button", { name: "Your profile" }).click();
+    // A tap before the page has hydrated (a cold dev compile) opens nothing: tap again until the sheet's there.
+    for (let i = 0; i < 6 && !(await d.page.locator("[data-admin-row]").isVisible()); i++) {
+      await d.page.getByRole("button", { name: "Your profile" }).click();
+      await d.page.locator("[data-admin-row]").waitFor({ timeout: 5000 }).catch(() => {});
+    }
     await d.page.locator("[data-admin-row]").waitFor({ timeout: 20000 });
     await d.page.waitForFunction(() => /need/.test(document.querySelector("[data-admin-row]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
     check(new RegExp(`${inbox.items.length} needs? you`).test(await d.page.locator("[data-admin-row]").innerText()), "the profile menu's Admin row says how many need you", await d.page.locator("[data-admin-row]").innerText());
@@ -264,12 +271,12 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await d.page.locator("[data-admin-row]").click();
     await d.page.waitForURL(/\/desk$/);
     await d.page.locator("[data-inbox]").waitFor({ timeout: 20000 });
-    for (const k of ["split", "stranded", "phase", "suggestion"]) check((await d.page.locator(`[data-inbox] [data-desk-item='${k}']`).count()) >= 1, `the Inbox screen lists the ${k}`);
+    for (const k of [split?.kind ?? "split", "stranded", "phase", "suggestion"]) check((await d.page.locator(`[data-inbox] [data-desk-item='${k}']`).count()) >= 1, `the Inbox screen lists the ${k}`);
     await fits(d.page, "the Inbox");
     await shot(d.page, "inbox");
 
     // ---- 4. a fact ----
-    await d.page.locator("[data-desk-item='split']", { hasText: "Ori Jean Charles" }).click();
+    await d.page.goto(`${d.BASE}/desk/fact/${ori}`);
     await d.page.locator("[data-desk-fact='disputed']").waitFor({ timeout: 20000 });
     const factText = await d.page.locator("[data-desk-fact]").innerText();
     check(factText.includes("zt_nd_jordan") && factText.includes("zt_nd_casey"), "the fact: who said it happened (jordan) and who didn't (casey)");
@@ -308,7 +315,11 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await d.page.locator("[data-desk-item='castaway']", { hasText: "Eric Macksoud" }).filter({ hasText: "Cast · ZT" }).first().waitFor({ timeout: 20000 });
     await fits(d.page, "Find");
     await shot(d.page, "find");
-    await d.page.locator("[data-desk-item='castaway']", { hasText: "Eric Macksoud" }).filter({ hasText: "Cast · ZT" }).first().click();
+    // A tap before Find has hydrated, or while the castaway's page compiles, can come to nothing: tap again until it's there.
+    for (let i = 0; i < 4 && !(await d.page.locator("[data-desk-castaway]").isVisible()); i++) {
+      if (/\/desk\/find/.test(d.page.url())) await d.page.locator("[data-desk-item='castaway']", { hasText: "Eric Macksoud" }).filter({ hasText: "Cast · ZT" }).first().click();
+      await d.page.locator("[data-desk-castaway]").waitFor({ timeout: 15000 }).catch(() => {});
+    }
     await d.page.locator("[data-desk-castaway]").waitFor({ timeout: 20000 });
     const castId = d.page.url().split("/").pop();
     await d.page.locator("[data-override='name']").click();
@@ -511,6 +522,8 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await d.page.locator("[data-ai-copy]").first().click();
     await d.page.locator("[data-ai-answer]").waitFor({ timeout: 10000 });
     await d.page.locator("[data-ai-answer]").fill(`Here's the rulebook:\n\`\`\`json\n${JSON.stringify(researched)}\n\`\`\``);
+    // Copy's toast ("Question copied") sits over the sheet's Use this answer while it's up (BACKLOG 384): a person pastes later.
+    await d.page.locator("[data-toast]").waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
     await d.page.locator("[data-ai-use]").click();
     await d.page.locator("[data-research-sheet='check'] [data-research-answer]").waitFor({ timeout: 20000 });
     const reviewed = await d.page.locator("[data-research-answer]").innerText();

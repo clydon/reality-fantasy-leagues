@@ -141,9 +141,14 @@ function heldIn(s, n) {
 function placed(placement, mark) {
   return mark.reverse ? mark.size + 1 - placement : Math.max(0, placement - (mark.base || 0));
 }
-/** Everyone still in has 1 plus the boots so far (from a stage's start: mark.base); in reverse, the cast less them (what they'd have going home next). */
+/**
+ * Everyone still in has 1 plus the boots so far (from a stage's start: mark.base); in reverse, the cast less them (what they'd have
+ * going home next). `mark.cap` (BACKLOG 248): once the winner's crowned by the mark, someone still in is someone the results never
+ * removed, and their value goes no higher than it (where they stood going into the crowning episode, below the winner's).
+ */
 function stillIn(mark) {
-  return mark.reverse ? mark.size - mark.out : Math.max(1, mark.out - (mark.base || 0) + 1);
+  const v = mark.reverse ? mark.size - mark.out : Math.max(1, mark.out - (mark.base || 0) + 1);
+  return typeof mark.cap === "number" ? Math.min(v, mark.cap) : v;
 }
 /**
  * C3: an Outlast's line as what a holding earns while it's yours, in a game with a multiplier on how a holding joined (the user's

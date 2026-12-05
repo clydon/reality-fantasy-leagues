@@ -62,7 +62,8 @@ export interface WeekContext {
   /** A row's total in the game's own measure ("19 pts", "3 weeks won", "4 lines": game-sheets.tsx totalWords); points without it. */
   total?: (r: TableRow) => string;
   /** A week of games locking at each one's start, once its first has begun: "Under way · all locked by Sun 4:25 PM" (BACKLOG 80),
-   *  said in place of an air time already past. */
+   *  said in place of an air time already past; a week's questions, its own when ("First game Thu 8:15 PM", "Under way · last game
+   *  Mon 8:15 PM": BACKLOG 382). */
   underWay?: string | null;
 }
 
@@ -99,7 +100,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const row = (id: string | null | undefined) => (id ? (g.table.find((r) => r.playerId === id) ?? null) : null);
   const champ = g.table.find((r) => r.record?.champion) ?? null;
   const solo = g.players <= 1 || g.solo === "practice";
-  const nextEp = g.lineup?.episode ?? g.pick?.episode ?? c.next?.number ?? null;
+  // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
+  const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
   const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `Airs ${c.next.when}` : null);
   const due = !!c.move?.due;
   const caught = g.catchUp && g.catchUp.latest >= g.catchUp.week ? g.catchUp.week : null;

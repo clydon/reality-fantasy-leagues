@@ -46,8 +46,8 @@ import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 export const GET = apiRoute(async (req) => {
   const session = await requireAuthSession(req);
   const user = session.user;
-  if (!isImpersonating(session)) await keepTimeZone(user.id, new URL(req.url).searchParams.get("tz"));
-  await healCouches(user.id);
+  // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
+  await Promise.all([isImpersonating(session) ? null : keepTimeZone(user.id, new URL(req.url).searchParams.get("tz")), healCouches(user.id)]);
 
   const { rows: couchRows } = await pool.query(
     "SELECT c.id, c.name, cm.role FROM couch_members cm JOIN couches c ON c.id = cm.couch_id WHERE cm.user_id = $1 AND c.deleted_at IS NULL ORDER BY c.name, c.id",
@@ -75,7 +75,13 @@ export const GET = apiRoute(async (req) => {
   const couchGames = couchGamesAll.filter((g) => !g.liveCall);
   const myGames = myGamesAll.filter((g) => !g.liveCall);
   const people = [user.id, ...[...members.values()].flat().map((m) => m.userId)];
-  const follows = await followsOf(user.id, people);
+  const others = people.filter((id) => id !== user.id);
+  const [follows, lastSeen] = await Promise.all([
+    followsOf(user.id, people),
+    others.length
+      ? pool.query<{ user_id: string; at: Date }>("SELECT user_id, last_seen_at AS at FROM user_last_seen WHERE user_id = ANY($1::text[])", [others]).catch(() => ({ rows: [] as { user_id: string; at: Date }[] }))
+      : { rows: [] as { user_id: string; at: Date }[] },
+  ]);
   const open = (userId: string) => follows.filter((f) => f.userId === userId && f.following && !f.private);
   const watching = (userId: string) => open(userId).map((f) => f.seasonId);
   // How far each is in what they watch openly (Where I am: followsOf has left out anyone who doesn't share it).
@@ -84,10 +90,7 @@ export const GET = apiRoute(async (req) => {
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
   // The latest aired episode and its air time come from each season's schedule (read below with the shows').
-  const others = people.filter((id) => id !== user.id);
-  const lastSeen = others.length
-    ? await pool.query<{ user_id: string; at: Date }>("SELECT user_id, last_seen_at AS at FROM user_last_seen WHERE user_id = ANY($1::text[])", [others]).catch(() => ({ rows: [] as { user_id: string; at: Date }[] }))
-    : { rows: [] as { user_id: string; at: Date }[] };
+  // (lastSeen: read beside the follows, above.)
   const seenAt = new Map(lastSeen.rows.map((r) => [r.user_id, new Date(r.at).getTime()]));
   const away = (userId: string) =>
     open(userId)
@@ -116,16 +119,27 @@ export const GET = apiRoute(async (req) => {
     dueMoves(user.id),
     hiddenFor(user.id),
   ]);
+  // Where you are on each show (two round trips a show), started now beside what follows, awaited where the shows are made.
+  const seenOnRead = Promise.all(seasonIds.filter((id) => headers.has(id)).map(async (id) => [id, await seenThrough(user.id, id)] as const));
+  seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are
   // for is in each one's pieces (step R1 part 2 of docs/PLAN-start-a-game-gpt.md), and what its results ask of you further down.
   const states = await leagueStates(myGames.filter((g) => g.seasonId).map((g) => g.leagueId));
   // The couches' planned nights (step 11 part 3), with what's been read already; and Weekly Calls' moves (step 12 part 2), whose
   // calls aren't in a league's state for actionItems to see.
   // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in its state either.
-  const [plans, callMoves, sheetMoves] = await Promise.all([
+  // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
+  const [plans, callMoves, sheetMoves, progress, early, seats, keeping] = await Promise.all([
     plansFor(user.id, couchIds, new Date(), { members, schedules, headers }),
     weeklyCallMoves(user.id, myGames, states),
     questionMoves(user, myGames, states),
+    progressOf(user, myGames),
+    pool.query(
+      "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",
+      [user.id]
+    ),
+    pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
+    pool.query("SELECT season_id, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND keep_up <> 'off'", [user.id]),
   ]);
   // Whoever runs a game's own move (docs/design-round/draft-start-spec.md): a draft with no time set that waits for them to start
   // it (action-items.js runnerItems). The classic bar's control room says it its own way, so it's added here, not in dueMoves.
@@ -137,16 +151,6 @@ export const GET = apiRoute(async (req) => {
     await stampAirTimes(pool, st, g.leagueId).catch(() => {});
     runnerMoves.push(...runnerItems(st).map((it) => ({ ...it, leagueId: g.leagueId, leagueName: g.name })));
   }
-  // Who's set this week in your games with a weekly move, read after the moves so each state costs a hash.
-  const [progress, early, seats, keeping] = await Promise.all([
-    progressOf(user, myGames),
-    pool.query(
-      "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",
-      [user.id]
-    ),
-    pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
-    pool.query("SELECT season_id, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND keep_up <> 'off'", [user.id]),
-  ]);
   const KEEP_OFF = { keepUp: "off" as KeepUp, notYet: null };
   const keepUp = new Map(keeping.rows.map((r) => [r.season_id as string, { keepUp: r.keep_up as KeepUp, notYet: r.not_yet as number | null }]));
   // A game you're catching up in (step 9) reveals from its own strip, not the hub's "Results are in".
@@ -158,12 +162,13 @@ export const GET = apiRoute(async (req) => {
   const earlySeen = new Map(early.rows.filter((r) => r.early_seen != null).map((r) => [r.season_id as string, r.early_seen as number]));
   const nudged = new Set(early.rows.filter((r) => r.nudge_off).map((r) => r.season_id as string));
   const now = new Date();
+  const seenOn = new Map(await seenOnRead);
   const shows = [];
   for (const id of seasonIds) {
     const header = headers.get(id);
     if (!header) continue;
     const follow = mine.find((f) => f.seasonId === id);
-    const seen = await seenThrough(user.id, id);
+    const seen = seenOn.get(id)!;
     // Off on a season you play: where you are moves with your games' reveals.
     const keeps = myGames.some((g) => g.seasonId === id) ? KEEP_OFF : (keepUp.get(id) ?? KEEP_OFF);
     const schedule = schedules.get(id);

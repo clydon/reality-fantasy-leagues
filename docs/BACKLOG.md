@@ -53,11 +53,6 @@ moved to 248. [M · research]
 web page there seems to have dropped the mode the bot picks. Production's first bot (the VM) answered with ChatGPT at 01:08 the
 same night, so episode nights aren't at risk while the VM is up. The fix is the bot's (its own repo). [S · hosting]
 
-**248. Someone the results never removed outranks the crowned winner.** PLAYTEST-REPORT finding 21, left from 116: once a
-winner is crowned, anyone research never filed an exit for (held, missed) is still in, so Outlast scores them above the winner
-and a pool's pick of them survives the finale. The Challenge 41 replay of 2026-11-22 still ends with two in (finding 6's). Hold
-them as a doubt for whoever runs it and never score them above the winner (the report's direction and failing test). [M · engine]
-
 ---
 
 ## Now: small and ready
@@ -173,23 +168,6 @@ docs/HUMAN-WALKTHROUGH-DESIGN.md (walk it as a person, mistakes and Back include
 **342. Polish Make a game and the games in the watch along to production quality.** Better graphics and icons, and generally a
 polished, production-ready feel for the sheet, its squares and setups, and the call cards. Includes the For now square whose Yes
 and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
-
-**343. Home takes 6 to 9 seconds on production.** Vercel's logs, 2026-12-03 around 8:10 PM ET: `/api/me/home` ran 5.7 to 9.4 s
-each time (3.3 s before the games started). Everything that waits on it waits that long: a start used to wait for it before
-opening the game, and the Games tab said "You don't play a game in NFL yet" until it came. Both fixed on the page (start.ts opens
-the game first; league-games.tsx waits quietly), and Make a game's Start it and Undo since round 19 (they waited for every read on the page), but the route itself wants profiling and cutting. [M · server · perf]
-
-**344. A second start of the same game offers the one you have.** Five taps on This week's Pick'em started five Pick'ems on the
-couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
-game the couch already has on the same season, kind and span should open that one, or ask. (Make a game's Start it takes one tap at a time too since round 19; the tap, reload, tap case is this item.) [S · server]
-
-**345. This week's Pick'em, once the week has begun, starts on the rest of this week.** 2026-12-03, 8:30 PM: Thursday's game had
-kicked off, so the slate's Week 13 counted as begun (start-game.ts startOptions: `starts` is the episodes not yet started) and the
-tile "Pick'em · Every game this week · 13 games" started Week 14 ("Pick'em · Game 14"). The user's call: start on this week's
-games still to come; the ones already begun are locked and score nothing. `late` (Include it) only covers 6 hours after the
-week's first game (ON_AIR_MS) and opens the whole episode past its start (openPastAir), so a slate's week needs its own late start
-in which each game still locks at its own kickoff. Check it on nfl-slate-fixture mid-week (a Sunday after Thursday's game), then
-review the screens it reaches (docs/UI-REVIEW-MAP.md). [M · engine + server · sports]
 
 ### A watch along's made games and the human guards (2026-12-03; WALKTHROUGH.md round 19)
 
@@ -344,12 +322,13 @@ Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. [S · re
 a hold, the frame taken for the lift shows the top still on Tonight: the wait for `[data-cast-going="lift"]` starts after it has
 passed, or the card opens later now. The steps after it pass (the scroll to the group and Out, the leaver heading Out). [S · checks]
 
-**362. check-player-stats.js: "held: no numbers newer than the hidden game" fails** on the real NFL's numbers (seen 2026-12-04 in
-W7's run; W7 doesn't touch the held read). Check whether the real season's dates moved past the check's assumption. [S · checks]
-
 **363. Two older checks the build left as they were.** check-new-watch-along.js stops at the End panel (it expects "Reveal your
 scores first"; the panel says "Your night"): the check or the panel, for whoever owns the End panel (W2). walkthrough.js round 18's
 look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as written: they walk paths the build replaced (W5). [S · checks]
+
+**381. A finished season's show page asks for its last episode's watch-along calls and gets a 409** (GET
+/api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
+(show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
 
 ### Fix the stale and flaky checks
 
@@ -450,18 +429,16 @@ case expects what the read never did. [S · sports]
 `waiverFeel === "balanced"` for up to about 8 s instead. If it still fails, look at `backstage.undo` for a feel. Done when five
 runs pass. [S · checks]
 
+**387. check-new-backstage-ii.js: the strip on Episodes doesn't open Waivers at Outlast.** "The strip opens Waivers at Outlast, as
+Tonight's card does" failed on fixes (2026-12-04, 233's run): the strip's first button said Replace Carter · Due, but the tap left
+the page on /episodes. Nothing on this branch touches the strip; find whether the tap opens Your moves now, or the check's wait
+is short. (91's feel Undo failed in the same run.) [S · checks]
+
 **117. Run the two checks that were never run.** check-new-watching.js (the season picker, add by number) and
 check-backstage-remind.js (the Reminders card, the four-hour limit) came from cloud sessions and have no record of a run,
 though their features are live. Run each once on the dev server, fix what fails, and record it. [S · checks]
 
 ### Small engine and server fixes
-
-**355. A research result revealed, then split by a later mark, covers again** (noticed by the watch along split's W6, 2026-12-04).
-Research's results someone outside your couch marked are one result a mark time, keyed by whom they name; the ones nobody timed are
-one a moment (`live-results.ts researchItems`). If you'd revealed "Voted Out: Danny, Kristin" (untimed, at the episode's end) and
-another couch then marks Danny at 27:41, Danny's is a new result, covered again; the same when marks first give two people one time
-and later ones split them. Rare (you'd have to be past the episode's end before anyone marks it). Fix: on the read, treat a timed
-item as revealed when every person it names was in one you'd revealed. [S · server]
 
 **356. Marks from every couch: a kept time per research result, when couches grow** (W6's harden pass, 2026-12-04). Today each
 version move reads every couch's results on the episode (`markResults`; the poll's version counts them too): nothing at a few
@@ -474,31 +451,11 @@ episode, updated by the writes, and read that. Also worth weighing then: one ear
 `.ui-atlas/campaigns/parlays-probe/repro-6.json` agrees, `known:hits-grid-plain` is zero, and compare-totals.js on a fresh
 backup moves no league. Part of [PLAN-sports-ready.md](PLAN-sports-ready.md), step 1.6. [S · engine]
 
-**71. Waivers keep going after a game is over.** `WaiverLogic.openWindow` refuses after the season ends, but not after the
-game does (a first stage that ends at the merge, a span that has ended). `replacementsOwed` still owes replacements then, and
-counts an endgame exit (a finalist) as a loss to replace. Refuse ("This game is over"), owe nothing once `gameOver`, and hide
-Backstage's Open a window. Check with `.ui-atlas/repro-late-week.json`, and add the Traitors 4 quick-exits replay to
-tests/waivers.test.js. (Takes in PLAYTEST-REPORT finding 15.) [S · waivers]
-
 **59. A held waiver week still shows its old time.** After Undo, a week is held until Run now or the next episode airs, but
 Backstage and the players' waivers screen still show its old `due`. Send no `due` for a held week (backstage-games.ts,
 waiver-view.ts) and say "On hold until you run it, or Episode N airs". Also, the "forget to pick" line promises "whoever's free
 with the most points" on every game. Only a game scored by moments fills that way, so elsewhere say "someone who's free". Check
 with `check-explorer-page.js --only="commissioner's waiver window"`. [S · waivers]
-
-**66. Your moves' "Reveal Episode N" does nothing on a game's page.** `RevealFirst` (dock.tsx) opens the reveal in place, but
-only the show's tabs mount it. On `/show/<season>/game/<league>` the address changes and nothing shows. Make it a link to
-`paths.reveal(seasonId, n)`, as the started gate's "I've watched it" is. Check at 390 from a game page with a reveal due.
-[S · reveal]
-
-**118. A still-in Traitor's role can show in a league's views.** The episode view and the reveal's lineup "why" don't filter
-out events that give away a still-in player's secret role; episode-results.ts already does. Apply `secretEvents`
-(cast-stats.ts) in `episode-view.ts scorersIn` and the reveal's "why", with a test on a Traitors fixture. [S · reveal]
-
-**119. League state written outside the league lock.** Some writers update `leagues.state` without `withLeagueLock`:
-end-game.ts, join-league.ts, db/link-season-cast.js, db/game-specs.js, db/rulebooks.js and db/waivers.js. Each should read the
-row `FOR UPDATE` in the same transaction, or go through the lock. Done when each is confirmed or fixed, and check-new-desk's
-"every league renames him" passes ten runs in a row. [S–M · engine]
 
 **26. Four lint errors.** `npx eslint src` fails `react-hooks/immutability` at src/components/ui/use-sheet-swipe.ts:40 (`reset`
 writes the scrim ref's style, in a hook every new-design sheet uses), and the purity rule at game-page.tsx:147 (`Date.now()` in
@@ -524,17 +481,34 @@ end any acting hour and sign out, but never take this phone off `push_subscripti
 says signing out does. On a shared phone the next person gets the last one's pushes. Unsubscribe this phone's endpoint before
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
 
-**233. A Game admin can undo a Commissioner's changes.** league-changes.ts `canUndo` lets whoever runs every game a change
-touched take it back, and only a rulebook line checks for a Commissioner. So a Game admin can undo a Commissioner's starters,
-join rule or role change from Recent changes, while Game settings tells them "Only a Commissioner changes these". Check the role
-for each kind of undo (settings, roles and members: a Commissioner; results, waivers and the lock: either), with a case in
-check-new-backstage-ii.js. [S · backstage]
-
-**234. Game settings' Recommended is hard-coded.** backstage-games.ts `REC` is 3 starters, 2 on the bench and a team of 3 for
-every game, so a game started on other numbers (Salary cap: 4 each, 2 start) shows Changed and Reset to recommended though
-nobody changed it. Read Recommended from the game's own base defaults. [S · backstage]
-
 ### Small UI fixes (one Impeccable polish pass)
+
+**384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
+over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at
+once taps the toast. In one run of check-new-desk of seven (2026-12-04) it still covered the button 30 s on, past its 2.6 s, which
+nothing explains yet (a ToastHost remount clears the hide timer: worth a look). Lift a toast above an open sheet's bottom bar too,
+and find why one stayed. The check now waits for it to go. Noticed by 119's runs. [S · UI]
+
+**385. A game's page asks for one reveal twice, and its pick says Locked over Reveal first.** On a game page while you're behind
+(check-reveal-first-link.js, sam on new-fixture's pool), the page's "Ep 4 and 5 are out · Reveal Ep 4" card and the in-place
+moves' "Reveal Episode 4 first · Reveal Episode 4" are one action shown twice, and the moves' header says "Ep 4 · your pick ·
+Locked" while asking you to reveal Ep 4 before you pick (the pick it means is Ep 5's). One reveal on the page; the moves say
+whose pick waits. Through impeccable (clarify). Noticed by 66's check. [S · UI]
+
+**386. Watch along's calls ask an episode you're behind on and get 409s** (the calls lane's: show-calls). Sam (new-fixture, seen 3)
+on a game page logs `/api/seasons/<id>/watch/3|4|5/calls` 409 (Conflict) several times a load: nothing shows, but a page's console
+fills, and checks that count page errors have to filter it (check-reveal-first-link.js does). Ask only an episode you can open, or
+answer it quietly. Noticed by 66's check, 2026-12-04; for the calls lane. [S · calls]
+
+**388. Manage this game's Invite card names the preset, not the game.** A game started from the gallery's Salary cap (named "ZT Salary
+Cap") says "Invite people to Weekly Lineup" (its preset's name) on Manage this game (check-recommended.js's cap-settings shot). Name
+the game as its header does. Through impeccable (clarify). Noticed by 234's check, 2026-12-04. [S · UI]
+
+**389. A sport's game played alone says "at your own pace · moves lock as you each watch" over picks that lock at kickoff.** The
+Confidence tile's sheet (story-slate-midweek.js, "confidence"), just you on the couch, recommends own pace (lockOf: runs.alone),
+so its bottom line says moves lock as you each watch, under "The rest of Week 9 · 14 games" where the games already begun are
+refused at either pace (check-slate-midweek.js). Say what own pace means for a game whose picks lock game by game, or don't offer
+it there. Through impeccable (clarify). Noticed by 383, 2026-12-04. [S · UI · sports]
 
 **246. Two people on one couch can share a face colour.** In Manage this game's Who's playing on the zt_nd couch, two of the four
 share a colour in most runs (src/lib/people.ts picks a colour by account id, from six; the fixture's ids are new each run). Faces stay told apart by picture and name, but a row of
@@ -1648,3 +1622,88 @@ One line each: the number, done or dropped, and the commit or the reason.
   Cowboys at Eagles", "Pick'em · Every Eagles game" (game-title.ts sportsOn; show-space.ts games' `gameName` and `on`). All games,
   Join a game (under "Cowboys at Eagles · Week 12"), the league's Games tab, the hub's feed ("Riley started Squares") and the started
   push ("Cowboys at Eagles, Week 12. Join from its page.") say it so; none says the team season. Walk: WALKTHROUGH.md round 14.
+- **362** done (2026-12-04): not a spoiler. A league's players table for someone hiding a game swapped to the numbers read before
+  it, but kept the newer read's `at` and season label (leaders.ts leagueTable), so the check saw a time after the hidden game. The
+  numbers themselves were always from before it; the answer now carries their own time. check-player-stats.js all ok.
+- **248** done (2026-12-04): once the winner's crowned, someone the results never sent home stops where they stood going into the
+  crowning episode, below the winner (state-logic crownCap, the sequence mark's `cap`); whoever runs a game is asked "When did
+  <name> go home?" (Backstage's `neverLeft` need: Needs you, the runner line), which opens Something wrong at "Missing from
+  Episode N" for the shared check. A pool's pick of them already lost the finale (R1 part 3). tests/finale-places.test.js,
+  scripts/dev-test/check-never-left.js; the 2026-12-02 backup: no league moves.
+- **343** done (2026-12-04): /api/me/home was 92 queries in 80 round trips one after another (scripts/dev-test/profile-home.js
+  on new-fixture's couch with 6 more games, a 25 ms stand-in round trip each: 2.7 s; production's 5.7 to 9.4 s is the same chain
+  at Neon's round trip). dueMoves walked your games one at a time, each reading its season's schedule and length and your mark
+  again (about 6 round trips a game); the route then read each show's mark in turn. Now the games go side by side with what they
+  share read once (read-once.ts), each show's mark is read beside the rest, and the route's independent reads overlap: 53
+  queries in 13 round trips, 0.6 s on the same fixture, the same answer (--compare). Production after: not measured yet (Hobby
+  keeps 30 minutes of logs); expect about a sixth of the waits, 1 to 1.5 s.
+- **345** done (2026-12-04): This week's Pick'em, once the week has begun (Thursday's game kicked off), starts on that week's games
+  still to come instead of the next week. startOptions sees a slate's week under way (`underway`: begun, a game still to start);
+  a game whose picks lock game by game (`locksByGame`: every question about each game, nothing drafted) starts there (`late`),
+  never opened past its start, so each game still locks at its own kickoff and the ones begun score nothing. A drafted game (the
+  One-week draft) still starts with the next week, and Include it past six hours refuses it in words.
+  scripts/dev-test/check-slate-midweek.js (nfl-slate-fixture, Week 9's Sunday morning).
+- **344** done (2026-12-04): a start of a game the couch already has on the season (the same rules over the same span, by anyone
+  on the couch: a tap, a reload and a tap) starts nothing and opens that one (startFromSpec's `already`), with a toast "<game> is on
+  your couch already" and one action, Start another (`another: true`), on the Games tab's tiles, the Start a game sheet and Make a
+  game (a call is never the same twice). Left as it was: the older start by kind (start-game.ts startGame, `{ game }`), which
+  check-new-start-game.js still uses to make "Weekly Lineup 2" on purpose. scripts/dev-test/check-slate-midweek.js.
+- **345, 344's screens** reviewed (2026-12-04, impeccable clarify and critique at 390 on story-slate-midweek.js): a week's Pick'em
+  drew the one-game page (one matchup, Thursday's final with "Tap to pick", or nothing at the week's start): sport-game-page.tsx
+  sportOneQuestion leaves a question about each game to the game page's own body, which lists the week's games. The tile says
+  "The rest of this week" once a game has begun; a game begun with no pick says "Started · no pick". Left: 382, 383.
+- **380** done (2026-12-04): a crowned season (or a game past its span's last episode) runs no more waivers: WaiverLogic.endedAt
+  names the episode it ended with; `due` opens no week after it, calls off a week still open on it (the finale's exits had opened
+  "Replace Carter, Eric and Linnea · Due Sat") and closes one already run; replacementsOwed owes nothing once gameOver; a sport's
+  daily periods the same. tests/waivers.test.js; check-never-left.js now asserts no week after the crowning (before the fix: a week
+  open on Episode 6 in two games). compare-totals.js on prod-2026-12-02-1155 against origin/master: no league's totals move, and no
+  ended game there has a week open. 71's rest (Open a window refused, a finalist never a loss, Backstage) is still 71.
+- **71** done (2026-12-04, with 380 before it): Open a waiver window is refused once the game's over ("This game is over"; a window
+  still open can be turned off), a loss to replace is someone knocked out, never one of the format's endgame exits (a finalist), and
+  Manage this game's waivers says "This game is over: no more waiver windows." with no Open button once you've seen the end
+  (`over`, on your spoiler view). tests/waivers.test.js. Not done as the item asked: .ui-atlas/repro-late-week.json is a lineup
+  reproducer (carried-lineup-rewritten), not a waiver one; the Traitors 4 quick-exits replay wasn't added (the unit cases cover a
+  finalist logged before the crowning). Backstage's line wasn't rendered at 390.
+- **355** done (2026-12-04): one of research's results you'd opened stays open (and one you'd hidden stays hidden) when later marks
+  from another couch split or join it into new ones: a result counts as yours when every person it names was in one you had
+  (live-results.ts researchMarked, in the poll and the stage read). tests/score-stages.test.js; check-community-scoring.js's W6
+  part (riley opens D's untimed, casey's mark times it: still open).
+- **118** done (2026-12-04): the episode view's top scorers and the reveal's lineup "why" say nothing that tells a still-in
+  player's secret role (cast-stats.ts secretEvents, as episode-results.ts already did): a scorer's points leave it out, the why
+  leaves its line out (the starter's points stay the game's own, as its table counts them), told once they've left.
+  tests/episode-view.test.js's Traitors case.
+- **66** done (2026-12-04): Your moves' Reveal Episode N first on a game's own page is a link to the reveal (paths.reveal), as the
+  started gate's Yes is, so it opens there; the page's own Reveal card already did. check-reveal-first-link.js at 390 (new).
+- **233** done (2026-12-04): Recent changes' Undo of a game's settings (how waivers work included), its rules and questions, a role
+  or who's in it is a Commissioner's (league-changes.ts commissionerOnly: the line shows no Undo to a Game admin, and the server
+  refuses, 403 "Only a Commissioner takes this back"); results, a waiver run, the lock, answers sent, rulings, draft picks and
+  computer players stay any runner's. check-new-backstage-ii.js: riley (Lineup League's Game admin) refused Undo of Reset to
+  recommended and of jordan's Helper role.
+- **119** done (2026-12-04): confirmed, nothing to fix: every writer it named reads the league's row FOR UPDATE in the transaction
+  that writes it (join-league.ts, end-game.ts restoreGame, db/game-specs.js, db/rulebooks.js syncLeagueRulebook, db/waivers.js,
+  db/link-season-cast.js's leaguesOn with --apply; rulebooks.js's other writes set only rulebook_id), and the rest go through
+  withLeagueLock (test-couch.ts copies a real game's state over its shadow, a refresh, not a read-modify-write). The flake was the
+  check's: check-new-desk.js went stale on the Inbox (one split item an episode since results settle on their own, opening the
+  episode's page; the fact's page opened by its address now) and tapped twice before hydration (the profile's Admin row, Find's
+  castaway), and Copy's toast sat over Use this answer (384). Ten runs in a row whole, "every league renames him" in each.
+- **234** done (2026-12-04): Game settings' Recommended is the game's own base's: kept at its start from the gallery base it was
+  started from (settings.recommended: recommended.ts baseSizes, start-spec.ts), else its preset's (Weekly Lineup's 3 and 2,
+  Outlast's 3, as before). A Salary cap game reads 2 playing and 2 on the bench, no Changed, and Reset to recommended puts it back
+  there. tests/recommended.test.js; check-recommended.js (new) at 390. Games started before keep reading their preset's.
+- **382** done (2026-12-04): a slate's week under way on the game's page. A slate's season calls an episode by its cadence's word
+  (show-space.ts seasonHeaders, slate.ts cadenceWord: "Week", "Round", "Day"; its tab stays Schedule), so every screen on it says
+  Week where it said Game. The strip names the week the game plays (a game of questions is on its sheet's episode: this-week.ts),
+  "Wk 9 · Under way · last game Mon 8:15 PM" once its first game has begun ("First game Thu 8:15 PM" before; SheetMove.games,
+  answers.ts), never the show's next ("G 10 · Airs Thu 8:15 PM"). Its answer card says the soonest lock ("Next game locks Sun 9:30
+  AM", not the last); the sheet's group "Each locks at its kickoff · the last Mon 8:15 PM"; questions.tsx names "Week 9" (the read's
+  `word`). How it plays says the rules in the season's words (game-page model: "Before each week: ... each game of the week").
+  Decided: the plate keeps the app's short form, "Wk 9" (as "Ep 4"). tests/game-week.test.js, tests/show-words.test.js;
+  check-slate-midweek.js; story-slate-midweek.js at 390.
+- **383** done (2026-12-04): Start a game's sheet offers "The rest of Week 9 · 14 games" (Games already begun don't count) under
+  How long? where startOptions' `underway` is set, nothing's on now, and the game's picks lock game by game (locksByGame, now in
+  spans.ts for the sheet too); it sends `late`. This week's tiles (Confidence, One-week draft) open the sheet on one week
+  (start-handoff's slate `length`), and the Confidence tile's comes with the rest of the week preset, as Pick'em's tile starts
+  (345); the One-week draft still starts with the next week. The timeline shows the week begun as its own cell ("9 · under way",
+  a show's Include it "on now") and a sport's last cell in its own word ("Week 22", was "Game 22"). tests/gallery-strip.test.js;
+  check-slate-midweek.js (the start at either pace, a begun game refused, the 14 to come ranked); story-slate-midweek.js's
+  "confidence" at 390. Left: 389.
