@@ -8070,7 +8070,8 @@ class WaiverLogic {
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return none;
     if(rule === 'windows' && !WaiverLogic.isWindow(period)) return none;
     const losses = state.castaways
-      .filter(c => ownerListOf(c).includes(playerId) && c.status === 'eliminated' && !WaiverLogic.replacedFor(state, c, playerId) && !isWinnerExit(state, c.exitMethod))
+      // BACKLOG 71: a loss is someone knocked out, never one of the format's endgame exits (a finalist reached the end).
+      .filter(c => ownerListOf(c).includes(playerId) && c.status === 'eliminated' && !WaiverLogic.replacedFor(state, c, playerId) && !isWinnerExit(state, c.exitMethod) && !(formatOf(state).endgameExitMethods || []).includes(c.exitMethod))
       .sort((a,b) => (a.placementOrder || 0) - (b.placementOrder || 0))
       .map(c => c.id);
     let count = losses.length;
@@ -8316,6 +8317,8 @@ class WaiverLogic {
   // nothing -- no swaps, replacements off -- is refused.
   static openWindow(state, swaps, now, opts){
     if(!WaiverLogic.supported(state)) return { error: 'This league doesn’t use waivers' };
+    // BACKLOG 71: nothing's left to play once the game's over (a window still open can be turned off).
+    if(swaps !== null && gameOver(state)) return { error: 'This game is over' };
     const R = rosterSize(state);
     if(swaps !== null && !(Number.isInteger(swaps) && swaps >= 0 && swaps <= R)) return { error: `Choose 0 to ${R} swaps` };
     const replace = opts && typeof opts.replace === 'boolean' ? opts.replace : undefined;

@@ -299,6 +299,15 @@ test("BACKLOG 380: a crowned season opens no waiver week, calls off the one its 
   W.process(ran, {}, { now: T0 });
   S.addElimination(ran, "ep13", "mike", "Sole Survivor");
   assert.equal(W.due(ran, T0), "close", "a week already run closes");
+  // BACKLOG 71: whoever runs it can't open a window once it's over; and a finalist's exit, logged before the crowning, owes nothing.
+  assert.deepEqual(W.openWindow(crowned(), 1, T0), { error: "This game is over" });
+  const finalOnly = part();
+  const owed = W.replacementsOwed(finalOnly, "andrew", W.current(finalOnly));
+  assert.ok(!owed.outIds.includes("carter") && !owed.lossIds.includes("carter"), "a finalist reached the end: no loss (a3, voted out, still is)");
+  assert.deepEqual(owed.outIds, ["a3"]);
+  const spanOver = league({ settings: { endEpisode: 4 } });
+  S.addElimination(spanOver, "ep4", "jelly", "Voted Out");
+  assert.equal(W.openWindow(spanOver, 1, T0).error, "This game is over", "nor past a span's last episode");
   // The week before the finale, still open as its results come in, is processed as ever (nothing owed by then).
   const before = league();
   S.addElimination(before, "ep12", "jelly", "Voted Out");

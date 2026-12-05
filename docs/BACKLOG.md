@@ -453,12 +453,6 @@ episode, updated by the writes, and read that. Also worth weighing then: one ear
 `.ui-atlas/campaigns/parlays-probe/repro-6.json` agrees, `known:hits-grid-plain` is zero, and compare-totals.js on a fresh
 backup moves no league. Part of [PLAN-sports-ready.md](PLAN-sports-ready.md), step 1.6. [S · engine]
 
-**71. Waivers keep going after a game is over.** `WaiverLogic.openWindow` refuses after the season ends, but not after the
-game does (a first stage that ends at the merge, a span that has ended). `replacementsOwed` still owes replacements then, and
-counts an endgame exit (a finalist) as a loss to replace. Refuse ("This game is over"), owe nothing once `gameOver`, and hide
-Backstage's Open a window. Check with `.ui-atlas/repro-late-week.json`, and add the Traitors 4 quick-exits replay to
-tests/waivers.test.js. (Takes in PLAYTEST-REPORT finding 15.) [S · waivers]
-
 **59. A held waiver week still shows its old time.** After Undo, a week is held until Run now or the next episode airs, but
 Backstage and the players' waivers screen still show its old `due`. Send no `due` for a held week (backstage-games.ts,
 waiver-view.ts) and say "On hold until you run it, or Episode N airs". Also, the "forget to pick" line promises "whoever's free
@@ -1675,3 +1669,9 @@ One line each: the number, done or dropped, and the commit or the reason.
   daily periods the same. tests/waivers.test.js; check-never-left.js now asserts no week after the crowning (before the fix: a week
   open on Episode 6 in two games). compare-totals.js on prod-2026-12-02-1155 against origin/master: no league's totals move, and no
   ended game there has a week open. 71's rest (Open a window refused, a finalist never a loss, Backstage) is still 71.
+- **71** done (2026-12-04, with 380 before it): Open a waiver window is refused once the game's over ("This game is over"; a window
+  still open can be turned off), a loss to replace is someone knocked out, never one of the format's endgame exits (a finalist), and
+  Manage this game's waivers says "This game is over: no more waiver windows." with no Open button once you've seen the end
+  (`over`, on your spoiler view). tests/waivers.test.js. Not done as the item asked: .ui-atlas/repro-late-week.json is a lineup
+  reproducer (carried-lineup-rewritten), not a waiver one; the Traitors 4 quick-exits replay wasn't added (the unit cases cover a
+  finalist logged before the crowning). Backstage's line wasn't rendered at 390.

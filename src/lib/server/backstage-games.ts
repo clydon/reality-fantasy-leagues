@@ -162,6 +162,8 @@ export interface WaiverAdminGame {
   } | null;
   /** The week's episode you haven't revealed: its run's moves stay hidden from you. */
   revealFirst: number | null;
+  /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
+  over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
   run: {
     periodId: string;
@@ -239,6 +241,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
           }
         : null,
     revealFirst: hidden ? current!.episode : null,
+    over: StateLogic.gameOver(view),
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
       : [],
