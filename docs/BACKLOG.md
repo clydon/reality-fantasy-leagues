@@ -74,8 +74,10 @@ cookies, never Google's; host-only ones set by url, or the page sends the browse
 profile. **It didn't help: ChatGPT shows the VM its log-in screen even signed in** (its own /api/auth/session names the user;
 the same cookies chat on the PC; headless or headed, the temporary chat or the plain page). The VM's address or browser is what
 it refuses, so no sign-in or stored password fixes it. Backups on the VM: server.py.bak-2026-12-05, profiles/chatgpt-signedout-2026-12-05.
-Open, the user's call: Codex for everything on the VM (the desk's Which AI our bot asks; Codex on that account's free plan
-answers with gpt-6-luna), ChatGPT from the PC through a tunnel when it's on, or a new VM address.
+**Then the real cause:** a plain Chrome started by hand on the VM (no automation) gets ChatGPT's ordinary anonymous chat.
+What ChatGPT walls off is the bot's automated (Playwright-driven) browser, signed in or not. Beating that means disguising the
+automation against OpenAI's bot protection (against its terms, risking the user's Google-linked account): not done, and the
+question parked (the user: not worth more effort). The user's session was taken back off the VM; Codex answers meanwhile.
 
 ---
 
