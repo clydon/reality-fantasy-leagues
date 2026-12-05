@@ -57,10 +57,48 @@ test("one key per question and occurrence: the same offer on two couches is aske
   assert.equal(R.keyOf({ id: "44444444-dddd", ask: own.ask }), "own_44444444");
 });
 
-test("an over/under is asked as the count against whoever left, answered with its own words", () => {
+test("an over/under is asked as a number (each couch's line is its own): the votes against whoever left, or the count", () => {
   const ou = { key: "ou_tribalCouncil_1", ask: { id: "ou:tribalCouncil", form: "ou", question: "Votes against whoever's voted out: over or under 3.5?", segmentName: "Tribal Council", answers: "choices", options: ["Under 3.5", "Over 3.5"] }, anchor: { nth: 1 } };
-  assert.match(R.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 6, calls: [ou] }), /count every vote cast against the person who left\) Answer with exactly one of: Under 3\.5, Over 3\.5\./);
-  assert.deepEqual(R.parseCallsAnswer(JSON.stringify({ calls: { ou_tribalCouncil_1: { answer: "over 3.5", shown: "yes", sure: "high" } } }), [ou], []).words.ou_tribalCouncil_1, { answer: "Over 3.5", source: null });
+  const p = R.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 6, calls: [ou] });
+  assert.match(p, /ou_tribalCouncil_1: In this episode's vote at the Tribal Council, how many votes were cast against the person who left\? Answer with the number, as "count"\./);
+  assert.match(p, /"ou_tribalCouncil_1": \{"count": null, /);
+  assert.deepEqual(R.parseCallsAnswer(JSON.stringify({ calls: { ou_tribalCouncil_1: { count: 5, shown: "yes", sure: "high" } } }), [ou], []).words.ou_tribalCouncil_1, { count: 5, source: null });
+  assert.deepEqual(R.parseCallsAnswer(JSON.stringify({ calls: { ou_tribalCouncil_1: { count: "lots", shown: "yes", sure: "high" } } }), [ou], []).words.ou_tribalCouncil_1, { unsure: true });
+});
+
+// BACKLOG 335's kinds: a count, who did a moment (everyone it was), a head to head (its two, or Even). The words wait on the user's look.
+test("the new calls' plain words: a count as a number, everyone who did it, the two of a head to head", () => {
+  const idols = { key: "ou_advantagesPlayed_1", ask: { id: "ou:advantagesPlayed", form: "ou", question: "How many play an idol or advantage tonight?", answers: "choices", options: ["Under 1.5", "Over 1.5"], line: 1.5, count: { of: "moment", ids: ["advantagesPlayed"], eachTime: false } }, anchor: { nth: 1 } };
+  const home = { key: "ou_out_1", ask: { id: "ou:out", form: "ou", question: "How many go home tonight?", answers: "choices", options: ["Under 1.5", "Over 1.5"], line: 1.5, count: { of: "out", ids: ["murdered"], eachTime: false } }, anchor: { nth: 1 } };
+  const noms = { key: "who_nominationCeremonyPicked_1", ask: { id: "who:nominationCeremonyPicked", form: "who", question: "Who's picked at the Nomination Ceremony?", answers: "people", options: [], many: true }, anchor: { nth: 1 } };
+  const lasts = { key: "h2h_55555555", ask: { id: "h2h:lasts", form: "h2h", question: "Who lasts longer tonight?", answers: "two", options: ["Kim Daily", "Shane Beatty"], versus: { by: "lasts" } }, anchor: { nth: 1 } };
+  const votes = { key: "h2h_66666666", ask: { id: "h2h:votes:roundTable", form: "h2h", question: "Who gets more votes at the Round Table?", segmentName: "Round Table", answers: "two", options: ["Kim Daily", "Abby Lee"], versus: { by: "votes" } }, anchor: { nth: 1 } };
+  const p = R.buildCallsPrompt({ showName: "The Traitors", season: 5, episode: 4, cast, calls: [idols, home, noms, lasts, votes] });
+  assert.match(p, /ou_advantagesPlayed_1: In this episode, how many play an idol or advantage\? Count each one\. Answer with the number, as "count" \(0 if none\)\./);
+  assert.match(p, /ou_out_1: How many people left the game in this episode, by any way out/);
+  assert.match(p, /who_nominationCeremonyPicked_1: In this episode, who's picked at the Nomination Ceremony\? Name everyone it was, from the list, as "answers"\./);
+  assert.match(p, /h2h_55555555: Of Kim Daily and Shane Beatty, who stayed in the game longer in this episode\? If neither left, or both left at the same time, answer "Even"\./);
+  assert.match(p, /h2h_66666666: At the Round Table in this episode, who got more votes against them, Kim Daily or Abby Lee\?/);
+  assert.match(p, /"who_nominationCeremonyPicked_1": \{"answers": \[\], /);
+  assert.match(p, /- answers: every name it was/);
+  const r = R.parseCallsAnswer(
+    JSON.stringify({
+      calls: {
+        ou_advantagesPlayed_1: { count: 2, shown: "yes", sure: "high" },
+        who_nominationCeremonyPicked_1: { answers: ["kim daily", "Abby Lee"], shown: "yes", sure: "high" },
+        h2h_55555555: { answer: "even", shown: "yes", sure: "high" },
+        h2h_66666666: { answer: "Shane Beatty", shown: "yes", sure: "high" },
+      },
+    }),
+    [idols, noms, lasts, votes],
+    cast
+  );
+  assert.deepEqual(r.words.ou_advantagesPlayed_1, { count: 2, source: null });
+  assert.deepEqual(r.words.who_nominationCeremonyPicked_1, { answers: ["Kim Daily", "Abby Lee"], source: null });
+  assert.deepEqual(r.words.h2h_55555555, { answer: "Even", source: null });
+  assert.deepEqual(r.words.h2h_66666666, { unsure: true }, "not one of its two");
+  assert.equal(R.keyOf({ id: "55555555-eeee", ask: lasts.ask }), "h2h_55555555", "each couch's two are its own");
+  assert.equal(R.callsLine(r.words), "Calls: 3 answered, 1 still not sure");
 });
 
 test("a leaves question reads as one question however it's worded", () => {

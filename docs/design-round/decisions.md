@@ -2590,3 +2590,15 @@
   every sports player list (story https://claude.ai/artifact/PTQGAnPf8Bgkh2VmbTuHLq) ship as built, with the recommendations their
   stories made; their open choices are closed that way.
 - Rests on: docs/design-round/make-a-game-r20-*.md, docs/design-round/player-picker-350-*.md; docs/PLAN-watch-along-split.md.
+
+## 2026-12-05 · More calls on a show (BACKLOG 335 steps 1 to 4) approved with the main session's picks
+- Decided by: the user ("approve with your picks"), on the story https://claude.ai/artifact/SKDVRLBq4odxf5HDhQJsJJ after the review
+  pass (613aad41).
+- What: (1) the three pieces with no sports twin ship as built: the head to head's square and its "The two" picker, Your own's
+  "Answered with", the card's count line. (2) Research's new plain-words asks (db/show-call-research.js) are approved. (3) The vote's
+  over/under stays dropped where the cast doesn't vote (the Traitors' murder, a viewers' vote). (4) Every Anyone question offered
+  before 335 comes back and stays (Survivor's three idol ones, the Amazing Race's two, and the three others the review's rules had
+  cut: the Traitors' "Turned down the offer", a housewife's and a new hire's "Arrived partway through"): they read fine as questions
+  and sit under All calls, so they don't crowd the first view. The review's rules 3 (words that read alone, 36 letters) and 6 (never
+  a patchy moment) hold for the new kinds only; a test pins every Anyone master offered before 335.
+- Rests on: docs/PLAN-show-calls.md "More calls"; tests/show-calls.test.js; commit after 613aad41 on `calls`.

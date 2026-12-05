@@ -138,11 +138,18 @@ enough to show without the tap at all (a result research timed, or one everyone 
 **334. An idle screen in the watch along.** The watch along keeps the screen always on. After a while with no touch it should go
 to an idle screen: mostly black, one gray button to wake it. Saves the battery and doesn't light the room. [S · UI]
 
-**335. Many more watch-along games, aware of the moment.** Today's show calls are thin (The Challenge offers two plus Your own:
+**335. Many more watch-along games, aware of the moment.** (Steps 1 to 4 built 2026-12-04 on branch `calls`, approved 2026-12-05,
+with 381 and 386 fixed there; waiting on the main session's merge with `fixes`: over/unders on anything the rulebook counts, who does a moment at a segment, your own answers, head to head
+where the format makes it mean something; docs/PLAN-show-calls.md "More calls". Step 5 is 364.) Today's show calls are thin (The Challenge offers two plus Your own:
 docs/PLAN-show-calls.md). Make much more available: over/unders on anything counted ("How many go into the Gulag?"), who goes in
 or is nominated, head to head ("Who lasts longer tonight?"), Your own with its own choices, and the rest of what the sports sheet
 has. Possibly contextual: offered by what's about to happen at your point (the stage, the segment coming up, who's in danger).
 [L · engine + UI · shows]
+
+**364. Calls fitted to what's next at your point** (335's step 5; starts after the main session merges `calls` with `fixes`). For now picks from the many offers
+by the segment coming up at your point and who's in danger (named at a segment, votes read), not the rulebook's order; and the
+screens 335 reaches that weren't walked with the new kinds: the push's words for a head to head (it doesn't name the two), the
+episode page's calls, the calls-before sheet. [M · engine + UI · shows]
 
 **336. The castaway tab's stats in the watch along.** (Designed 2026-12-04: the cast card's stats, [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W3.) The stats on the show's Cast tab (a castaway's page) are really nice: use
 them in the watch along (the cast card, a face's sheet, a call's answers), at each person's own point. [M · UI · shows]
@@ -316,7 +323,9 @@ the first: the design's accepted cost; revisit if it reads wrong in use. [S · s
 all are the library rulebooks' "Any time" moments: long labels (a head past three lines: the sorted column shows whole, the rest end
 in "…") and shorts cut from them ("Team Makes", "Host breaks"). The research prompt now asks for shorts that read alone; a desk pass
 (or a re-research of the seven library rulebooks) writes them, and labels of five words or so read best as heads. The built-in
-Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. [S · research]
+Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. Show calls don't offer a flagged moment until its words are
+written (335's review, rule 3): that holds back five Anyones offered before 335 (Survivor's cancelled votes, used against them,
+learned privately; the Amazing Race's two "used" ones) and the Traitors' "Turned down the offer". [S · research]
 
 **361. story-live-view.js --cast: "no lift"** (seen running W7's checks; W7 doesn't touch the card). After W5 made a reveal a tap and
 a hold, the frame taken for the lift shows the top still on Tonight: the wait for `[data-cast-going="lift"]` starts after it has

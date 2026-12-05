@@ -140,6 +140,9 @@ async function showWorld(pool, fx) {
   const couch = fx.couchId;
   const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
   const alexId = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [fixture.username("alex")])).rows[0].id;
+  // Idols turn up most episodes (research's results), so calls-ou's over/under on them is offered at 1.5 (BACKLOG 335's review,
+  // rule 1). Before any read: the server keeps a season's usual numbers a minute. fixture.down takes them with the season.
+  await fixture.oftenIdols(pool, sid);
   const clean = async () => {
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
     await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND user_id = $2", [sid, alexId]).catch(() => {});
@@ -303,7 +306,7 @@ async function showWorld(pool, fx) {
       await p.waitForTimeout(700);
     };
     // The live view is itself a dialog ("Watch along"): these ask about the sheets over it.
-    const makeOpen = (a) => a.dialogs.some((d) => /make a game|who wins|who's|your own/i.test(d));
+    const makeOpen = (a) => a.dialogs.some((d) => /make a game|who |how many|votes against|: how many|your own/i.test(d));
     const scoreOpenNow = (a) => a.dialogs.some((d) => /what happened/i.test(d));
     {
       // A friend's call on Episode 6, made through the real route (riley at her 21:30), past its Undo.
@@ -361,6 +364,45 @@ async function showWorld(pool, fx) {
       { you: "The Games tab's For Ep 6 row", expect: "Make a game on Ep 6 (it's on), not Start a one-episode game", do: async (p) => { await p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" }); await p.locator("[data-start-row]").first().waitFor({ timeout: 20000 }).catch(() => {}); }, wait: 1500, check: async (a, bf, p) => (await p.locator('[data-start-row="make"]').count()) === 1 },
       { you: "Tap it", expect: "The live view with Make a game, Every kind of game at its foot", do: async (p) => { await p.locator('[data-start-row="make"]').click({ timeout: 8000 }); await p.waitForTimeout(2500); if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click(); }, wait: 5000, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-every]").count()) === 1 },
       { you: "Tap Every kind of game", expect: "Start a game (the gallery)", do: (p) => p.locator("[data-call-every]").click({ timeout: 6000 }), wait: 2500, check: (a) => a.dialogs.some((d) => /choose a game|start a game/i.test(d)) },
+    ]);
+    // Round 20 (2026-12-04, BACKLOG 335: over/unders on anything counted, who does a moment, head to head, your own answers).
+    const openMake = async (p, chip) => {
+      await p.locator("[data-call-game]").click({ timeout: 8000 });
+      await p.waitForTimeout(1500);
+      if (chip) await p.locator(`[data-call-chip="${chip}"]`).click({ timeout: 6000 });
+      await p.waitForTimeout(500);
+    };
+    const lineNow = async (p) => Number(await p.locator("[data-call-setup] [data-call-line] .type-caption").textContent().catch(() => "NaN"));
+    await scenario("calls-ou", "How many idols tonight? An over/under on a count", "Conor wants a number to argue about, not a name.", b, [
+      { you: "Start watching, game button, Over/under", expect: "Squares drawn as their line: votes against whoever leaves, idols played, and more", do: async (p) => { await watching(p); await openMake(p, "ou"); }, wait: 800, check: async (a, bf, p) => (await p.locator('[data-call-square^="ou:"]').count()) >= 2 },
+      { you: "Tap the idols played square", expect: "Its setup: the line (the sports control), what's counted so far, Start it", do: (p) => p.locator('[data-call-square="ou:advantagesPlayed"] button').first().click({ timeout: 6000 }), wait: 800, check: async (a, bf, p) => (await p.locator("[data-call-setup] [data-call-line]").count()) === 1 && /so far|None yet/.test(await p.locator("[data-call-line-note]").textContent()) },
+      { you: "Tap − (a mis-tap at the lowest line)", expect: "It starts at 1.5 (the season's usual, 1.4) and can't go lower: nothing changes", do: (p) => p.locator('[aria-label="Lower the line"]').click({ timeout: 4000, force: true }).catch(() => {}), wait: 400, check: async (a, bf, p) => (await lineNow(p)) === 1.5 },
+      { you: "Tap +", expect: "2.5; the answers say Under 2.5 and Over 2.5", do: (p) => p.locator('[aria-label="Raise the line"]').click(), wait: 400, check: async (a, bf, p) => (await lineNow(p)) === 2.5 && (await p.locator('[data-call-setup] [data-call-answer="Over 2.5"]').count()) === 1 },
+      { you: "Back, then the same square again", expect: "The squares; then my 2.5 kept", do: async (p) => { await p.getByRole("button", { name: "Back" }).first().click(); await p.waitForTimeout(500); await p.locator('[data-call-square="ou:advantagesPlayed"] button').first().click(); }, wait: 700, check: async (a, bf, p) => (await lineNow(p)) === 2.5 },
+      { you: "Tap Over 2.5, Start it", expect: "My card: open, \"None yet · Over once it passes 2.5\"", do: async (p) => { await p.locator('[data-call-setup] [data-call-answer="Over 2.5"]').click(); await p.locator("[data-call-start]").click({ timeout: 6000 }); }, wait: 2500, check: async (a, bf, p) => { await openCall(p).catch(() => {}); return /Over once it passes 2\.5/.test(await p.locator("[data-call-count]").first().textContent().catch(() => "")); } },
+    ]);
+    await scenario("calls-h2h", "Who gets more votes, of two", "Riley thinks Tribal is between two people; a head to head says so.", b, [
+      { you: "Start watching, game button, Head to head", expect: "Who gets more votes at the Tribal Council?, two faces with \"or\"", do: async (p) => { await watching(p); await openMake(p, "h2h"); }, wait: 800, check: async (a, bf, p) => (await p.locator('[data-call-square^="h2h:"]').count()) >= 1 },
+      { you: "Tap it", expect: "The two: the cast's faces, tap two; Start it waits", do: (p) => p.locator('[data-call-square^="h2h:"] button').first().click({ timeout: 6000 }), wait: 800, check: async (a, bf, p) => (await p.locator("[data-call-pick-two] [data-call-pick]").count()) > 2 && (await p.locator("[data-call-start]").isDisabled()) },
+      { you: "Tap three faces (the third a mis-tap)", expect: "Only two on: the first one dropped", do: async (p) => { for (const i of [0, 1, 2]) await p.locator("[data-call-pick-two] [data-call-pick]").nth(i).click(); }, wait: 400, check: async (a, bf, p) => (await p.locator('[data-call-pick-two] [aria-pressed="true"]').count()) === 2 && (await p.locator('[data-call-pick-two] [data-call-pick]').nth(0).getAttribute("aria-pressed")) === "false" },
+      { you: "Tap one of them again", expect: "It's off: one left, Start it waits", do: (p) => p.locator('[data-call-pick-two] [aria-pressed="true"]').first().click(), wait: 400, check: async (a, bf, p) => (await p.locator('[data-call-pick-two] [aria-pressed="true"]').count()) === 1 && (await p.locator("[data-call-start]").isDisabled()) },
+      { you: "Tap the first face, then my answer, Start it", expect: "The answers are the two, big; my card with the two", do: async (p) => { await p.locator("[data-call-pick-two] [data-call-pick]").nth(0).click(); await p.waitForTimeout(300); await p.locator("[data-call-setup] [data-call-answer]").first().click(); await p.locator("[data-call-start]").click({ timeout: 6000 }); }, wait: 2500, check: (a) => !makeOpen(a) && /Undo/.test(a.toasts.join(" ")) },
+    ]);
+    // BACKLOG 335's review, rule 4: four squares a chip at first view, the rest behind its All (the sports sheet's All stats, twinned).
+    await scenario("calls-all", "Call it has more than four: All calls", "Andrew scrolls for the idol question; it's in All.", b, [
+      { you: "Start watching, game button, Call it", expect: "Four squares, then \"All calls\" with how many", do: async (p) => { await watching(p); await openMake(p, "calls"); }, wait: 800, check: async (a, bf, p) => (await p.locator("[data-call-square]").count()) === 4 && (await p.locator('[data-call-all-open="calls"]').count()) === 1 },
+      { you: "Tap All calls", expect: "The list, most likely first, each saying how often; the title All calls, a Back", do: (p) => p.locator('[data-call-all-open="calls"]').click({ timeout: 6000 }), wait: 700, check: async (a, bf, p) => (await p.locator("[data-call-all] [data-call-row]").count()) > 4 && a.dialogs.some((d) => /All calls/.test(d)) },
+      { you: "Tap the last row", expect: "Its setup", do: (p) => p.locator("[data-call-all] [data-call-row]").last().click({ timeout: 6000 }), wait: 700, check: async (a, bf, p) => (await p.locator("[data-call-setup]").count()) === 1 },
+      { you: "Back", expect: "The list again, not the squares", do: (p) => p.getByRole("button", { name: "Back" }).first().click(), wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-all]").count()) === 1 },
+      { you: "Back again", expect: "Call it's four squares", do: (p) => p.getByRole("button", { name: "Back" }).first().click(), wait: 600, check: async (a, bf, p) => (await p.locator("[data-call-square]").count()) === 4 },
+      { you: "Escape, then the game button", expect: "Make a game from its start, not the list", do: async (p) => { await p.keyboard.press("Escape"); await p.waitForTimeout(600); await p.locator("[data-call-game]").click({ timeout: 8000 }); }, wait: 1200, check: async (a, bf, p) => (await p.locator("[data-call-all]").count()) === 0 && (await p.locator("[data-call-squares]").count()) === 1 },
+    ]);
+    await scenario("calls-own", "Your own question, your own answers", "Joanna asks \"Who cries first?\" with names she types.", b, [
+      { you: "Start watching, game button, Your own, the square", expect: "The question box and Answered with: Yes or No, Your answers, the cast", do: async (p) => { await watching(p); await openMake(p, "own"); await p.locator('[data-call-square="own"] button').click({ timeout: 6000 }); }, wait: 800, check: async (a, bf, p) => (await p.locator("[data-call-own-kind]").count()) === 3 },
+      { you: "Type the question, tap Your answers", expect: "Two answer boxes and + An answer; Start it waits for two", do: async (p) => { await p.locator("[data-call-question]").fill("Who cries first"); await p.locator('[data-call-own-kind="choices"]').click(); }, wait: 400, check: async (a, bf, p) => (await p.locator("[data-call-choice]").count()) === 2 && (await p.locator("[data-call-start]").isDisabled()) },
+      { you: "Type Kim and Andy, + An answer, then remove it", expect: "Back to two; the answers below are Kim and Andy", do: async (p) => { await p.locator('[data-call-choice="0"]').fill("Kim"); await p.locator('[data-call-choice="1"]').fill("Andy"); await p.locator("[data-call-add-choice]").click(); await p.waitForTimeout(200); await p.getByRole("button", { name: "Remove answer 3" }).click(); }, wait: 400, check: async (a, bf, p) => (await p.locator("[data-call-choice]").count()) === 2 && (await p.locator('[data-call-setup] [data-call-answer="Andy"]').count()) === 1 && !(await p.locator("[data-call-start]").isDisabled()) },
+      { you: "Tap the cast instead, then back to Your answers", expect: "Faces; then my two typed answers still there", do: async (p) => { await p.locator('[data-call-own-kind="people"]').click(); await p.waitForTimeout(300); await p.locator('[data-call-own-kind="choices"]').click(); }, wait: 400, check: async (a, bf, p) => (await p.locator('[data-call-choice="1"]').inputValue()) === "Andy" },
+      { you: "Start it", expect: "My card: Who cries first?, Kim and Andy", do: (p) => p.locator("[data-call-start]").click({ timeout: 6000 }), wait: 2500, check: (a) => !makeOpen(a) && /Undo/.test(a.toasts.join(" ")) },
     ]);
     {
       // calls-after: alex has seen Episode 6 (marked for the scenario, put back after); Tonight's chapter lists its calls.

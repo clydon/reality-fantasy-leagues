@@ -49,12 +49,44 @@ function questionOf(q) {
     return `In this episode, who was ${what}?${which} Answer with one name from the list. If the episode ended before it was shown, say it wasn't shown.`;
   }
   if (ask.form === "anyone") return `${ask.question} (in this episode) Answer Yes or No.`;
-  if (ask.form === "ou") return `${ask.question} (in this episode's vote${ask.segmentName ? `, at the ${ask.segmentName}` : ""}: count every vote cast against the person who left)${which} Answer with exactly one of: ${(ask.options || []).join(", ")}.`;
-  return `A viewer's own question about this episode: "${ask.question}" Answer with exactly one of: ${(ask.options || []).join(", ")}.`;
+  // BACKLOG 335: a count is asked as a number (each couch's line is its own), who did a moment as everyone it was, a head to head by
+  // its two names.
+  if (ask.form === "ou" && ask.count && ask.count.of === "out") return "How many people left the game in this episode, by any way out (voted out, eliminated, quit, removed)? Answer with the number, as \"count\".";
+  if (ask.form === "ou" && ask.count) return `${tonight(ask.question)} Count each one${ask.count.eachTime ? ", every time it happens" : ""}. Answer with the number, as "count" (0 if none).`;
+  // The segment in the show's own words where the call carries them ("at Tribal Council", "at the Round Table").
+  const at = ask.segmentAt || (ask.segmentName ? `the ${ask.segmentName}` : null);
+  if (ask.form === "ou") return `In this episode's vote${at ? ` at ${at}` : ""}, how many votes were cast against the person who left?${which} Answer with the number, as "count".`;
+  if (ask.form === "who") return `${tonight(ask.question)} Name everyone it was, from the list, as "answers".`;
+  if (ask.form === "h2h") {
+    const [a, b] = ask.options || [];
+    const v = ask.versus || {};
+    const same = 'If it\'s level (the same, or neither), answer "Even".';
+    if (v.by === "lasts") return `Of ${a} and ${b}, who stayed in the game longer in this episode? If neither left, or both left at the same time, answer "Even". Otherwise answer ${a} or ${b}.`;
+    if (v.by === "votes") return `At ${at || "the vote"} in this episode, who got more votes against them, ${a} or ${b}? ${same}`;
+    if (v.by === "score") return `${ask.question.replace(/: who's higher tonight\?$/, "")}: who got the higher one in this episode, ${a} or ${b}? ${same}`;
+    return `${ask.question.replace(/: who does it more tonight\?$/, "")}: who did it more times in this episode, ${a} or ${b}? ${same}`;
+  }
+  return `A viewer's own question about this episode: "${ask.question}" Answer with exactly one of: ${ask.answers === "people" ? "one name from the list" : (ask.options || []).join(", ")}.`;
 }
 
-/** What an answer can be for a call: its groups, its choices, Yes or No, or the cast. */
-const optionsOf = (q, cast) => ((q.ask || {}).answers === "people" ? cast : (q.ask || {}).options || []);
+/** A call's question about tonight, asked of the episode: "How many play an idol tonight?" → "In this episode, how many play an idol?" */
+const tonight = (q) => `In this episode, ${String(q || "").replace(/\s+tonight\?$/, "?").replace(/^./, (c) => c.toLowerCase())}`;
+
+/** How a call's answer comes back: a number (a count), everyone it was (who did a moment), or one answer. */
+const shapeOf = (q) => {
+  const ask = q.ask || {};
+  if (ask.form === "ou") return "count";
+  if (ask.form === "who" && ask.many) return "answers";
+  return "answer";
+};
+
+/** What an answer can be for a call: its groups, its choices, Yes or No, a head to head's two (or Even), or the cast. */
+const optionsOf = (q, cast) => {
+  const ask = q.ask || {};
+  if (ask.answers === "people") return cast;
+  if (ask.form === "h2h") return [...(ask.options || []), "Even"];
+  return ask.options || [];
+};
 
 /**
  * The run's prompt: the episode, each call by its key with its question, the names research may answer with, and the JSON to answer
@@ -74,8 +106,10 @@ function buildCallsPrompt({ showName, season, episode, title = null, cast = [], 
     ...cast.map((name, i) => `${i + 1}. ${name}`),
     "",
     "Reply with only this JSON, in a ```json code block, one entry for each question by its key:",
-    `{"episodeTitle": "", "calls": {${calls.map((q) => `"${q.key}": {"answer": null, "shown": "unknown", "sure": "low", "source": null}`).join(", ")}}}`,
+    `{"episodeTitle": "", "calls": {${calls.map((q) => `"${q.key}": {${{ count: '"count": null', answers: '"answers": []', answer: '"answer": null' }[shapeOf(q)]}, "shown": "unknown", "sure": "low", "source": null}`).join(", ")}}}`,
     "- answer: the answer exactly as the question asks for it (a name from the list, one of the options), or null if you can't tell.",
+    ...(calls.some((q) => shapeOf(q) === "answers") ? ["- answers: every name it was, each exactly as on the list; [] if you can't tell."] : []),
+    ...(calls.some((q) => shapeOf(q) === "count") ? ["- count: how many, a whole number; null if you can't tell."] : []),
     "- shown: \"yes\" if the recaps show it happening in this episode; \"no\" only if they plainly say the episode ended before it",
     "  happened or it was left for the next episode; \"unknown\" otherwise.",
     "- sure: \"high\" only if a source you read says it plainly; \"low\" if you're piecing it together or going from memory.",
@@ -102,9 +136,23 @@ function parseCallsAnswer(text, calls = [], cast = []) {
       words[q.key] = { notShown: true, source: str(a.source) };
       continue;
     }
-    const said = str(a.answer);
     const options = optionsOf(q, cast);
-    const match = said && options.find((o) => o.toLowerCase() === said.toLowerCase());
+    const find = (x) => options.find((o) => o.toLowerCase() === String(x).trim().toLowerCase());
+    if (shapeOf(q) === "count") {
+      const n = typeof a.count === "number" ? a.count : typeof a.count === "string" && /^\d+$/.test(a.count.trim()) ? Number(a.count) : null;
+      if (a.count != null && (n == null || !Number.isInteger(n) || n < 0)) repairs.push(`${q.key}: "${a.count}" isn't a count`);
+      words[q.key] = n != null && Number.isInteger(n) && n >= 0 && sure ? { count: n, source: str(a.source) } : { unsure: true };
+      continue;
+    }
+    if (shapeOf(q) === "answers") {
+      const named = Array.isArray(a.answers) ? a.answers.filter((x) => typeof x === "string" && x.trim()) : [];
+      const matched = named.map(find);
+      if (matched.some((m) => !m)) repairs.push(`${q.key}: ${named.filter((_, i) => !matched[i]).map((x) => `"${x}"`).join(", ")} isn't on the list`);
+      words[q.key] = named.length && matched.every(Boolean) && sure ? { answers: [...new Set(matched)], source: str(a.source) } : { unsure: true };
+      continue;
+    }
+    const said = str(a.answer);
+    const match = said && find(said);
     if (said && !match) repairs.push(`${q.key}: "${said}" isn't one of its answers`);
     words[q.key] = match && sure ? { answer: match, source: str(a.source) } : { unsure: true };
   }
@@ -117,11 +165,14 @@ function callsLine(words) {
   const ws = Object.values(isObj(words) ? words : {});
   if (!ws.length) return "Calls: none in the answer";
   const n = (f) => ws.filter(f).length;
-  return `Calls: ${[[n((w) => w.answer), "answered"], [n((w) => w.notShown), "not shown"], [n((w) => w.unsure), "still not sure"]].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(", ")}`;
+  return `Calls: ${[[n((w) => w.answer || w.answers || w.count != null), "answered"], [n((w) => w.notShown), "not shown"], [n((w) => w.unsure), "still not sure"]].filter(([k]) => k).map(([k, w]) => `${k} ${w}`).join(", ")}`;
 }
 
 /** The key a call is asked by: one per question and occurrence (the same offer on two couches is one), the couch's own each. */
-const keyOf = (row) => (row.ask && row.ask.form === "own" ? `own_${row.id.slice(0, 8)}` : `${String(row.ask.id).replace(/[^a-zA-Z0-9]+/g, "_")}_${(row.anchor && row.anchor.nth) || 1}`);
+const keyOf = (row) =>
+  row.ask && (row.ask.form === "own" || row.ask.form === "h2h")
+    ? `${row.ask.form}_${row.id.slice(0, 8)}`
+    : `${String(row.ask.id).replace(/[^a-zA-Z0-9]+/g, "_")}_${(row.anchor && row.anchor.nth) || 1}`;
 
 /**
  * What a calls run about episode `n` of a season reads: its show and season, whether research has stored its answer (`stored`),

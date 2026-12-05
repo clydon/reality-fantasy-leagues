@@ -190,6 +190,110 @@ when none is stored, and by a game's Add a team sheet); migration 0469 recolours
 the palette handed out. A call's group answers drop a word every group shares ("Blue", "Gray", "Orange"), wrap to two lines, and
 stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `scripts/dev-test/capture-call-answers.js --names=...`.
 
+## More calls (BACKLOG 335, 2026-12-04, branch `calls`; approved 2026-12-05 with the main session's picks, decisions.md)
+
+The story for that look: https://claude.ai/artifact/SKDVRLBq4odxf5HDhQJsJJ (before/after at 390, every show's offers, each new
+kind made, answered and decided).
+
+The user: what's offered is never a fixed list (the rulebook, the stage, this episode, who's in, your point); the UI is the sports
+sheet and call card; a call is decided the moment it's scored and research corrects it quietly; episode only. Everything below is
+worked out in `callOffers` from the season's rulebook (`entryShapes`, `momentsFor`), so a show gets what its format supports and
+nothing it doesn't (tests/show-calls.test.js over the built-ins, the library and the samples).
+
+1. **An over/under on anything counted** (`form: "ou"` with `count`): every moment the rulebook counts in an episode (an `any`
+   entry: each person who does it; `count`, `tally`, `tallyWho`: each time) at a segment still to come or any time (a twist's,
+   each time someone cries; never a season's-end moment), and **How many go home tonight?** where two segments can send someone
+   home this episode (The Traitors; Survivor's finale). Over the whole episode, so research's results settle it too: the line starts
+   at the season's usual number to the half (`lineFor`, from research's results on the episodes before; `usualAt`, kept a minute),
+   always above what's been counted at your point (the server refuses a line below it). **Over** the moment the couch's count passes
+   the line (that result's moment, covered until each person reaches it), **Under** once your clock reaches the episode's end
+   (its runtime) without it; research's count corrects either, early only confirming. The card says `1 so far · Over once it passes
+   1.5`. The vote's over/under (the couch says) is now only where the cast votes (not the Traitors' secret murder, not a viewers'
+   vote) and research is asked its count, so each couch's own line is judged.
+2. **Who does a moment at a segment** (`form: "who"`): any person-moment an entry names at a segment still to come (picked,
+   saved, named, chosen, sat out, blamed: `any`, `exactly`, `one`, `save`), in the rulebook's own words turned to tonight
+   ("Who's picked at the Nomination Ceremony?", "Who's chosen to join a reward?", "Who sits out a challenge?"), and **Who goes into
+   the Elimination?** for a head-to-head segment only some take part in (its winner and whoever goes home from it). Several can be
+   right (`many`): decided at the first scored, every one scored up to your clock right (never a name scored past it); anchored as
+   the who-leaves calls are; Score it's shortcut and the card score it where one tap can (`any`, `one`).
+3. **Your own question with its own answers**: the setup's **Answered with** (Yes or No, Your answers: 2 to 4 typed, or the
+   show's people as faces); the couch says what happened, research is asked.
+4. **Head to head** (`form: "h2h"`, two people the maker picks from who's still in at their point): **Who lasts longer tonight?**
+   only where two or more can leave (decided the moment the first of the two leaves; neither, or both at once: Even, no points),
+   **Who gets more votes at the Tribal Council?** at a vote of the cast (decided when that vote's out is scored, from the votes
+   read), **X: who does it more tonight?** on a moment counted each time for someone (at the episode's end), **X: who's higher
+   tonight?** on an amount (once both have one). Nowhere else: The Challenge, SNL and a show with nothing counted for two get none.
+
+Each kind: computer players answer it (a seeded pick among its answers), the tally counts a right answer among several, research's
+ask (below) and its parse (a number for a count, every name for a who, one of the two or Even). `decisionOf` takes the episode's end
+and your clock (`DecideOpts`); the read gives `line`, `sofar`, `many`, `says`, `versus` and `out` (who's left at your point).
+
+**Research's new words, for the user's look** (db/show-call-research.js `questionOf`; the prompt asks for `count` or `answers` in
+the JSON where a call needs one):
+- a count: `In this episode, how many play an idol or advantage? Count each one. Answer with the number, as "count" (0 if none).`
+  (each time: `Count each one, every time it happens.`)
+- going home: `How many people left the game in this episode, by any way out (voted out, eliminated, quit, removed)? Answer with
+  the number, as "count".`
+- the vote's over/under (was: answer Under 3.5 or Over 3.5): `In this episode's vote at the Tribal Council, how many votes were
+  cast against the person who left? Answer with the number, as "count".`
+- who: `In this episode, who's picked at the Nomination Ceremony? Name everyone it was, from the list, as "answers".`
+- who lasts longer: `Of Kim and Shane, who stayed in the game longer in this episode? If neither left, or both left at the same
+  time, answer "Even". Otherwise answer Kim or Shane.`
+- more votes: `At the Round Table in this episode, who got more votes against them, Kim or Abby? If it's level (the same, or
+  neither), answer "Even".` (more: `Cries on camera: who did it more times in this episode, ...`; higher: `Judges' scores: who got
+  the higher one in this episode, ...`)
+- your own answered with faces: `... Answer with exactly one of: one name from the list.`
+
+**The screens** (src/new/show/show-calls.tsx; impeccable shape, then a critique of the shots): the sheet's chips are now the sports
+sheet's (For now, Call it, Over/under, Head to head, Your own; a chip only where the show has one); the over/under's line is the
+sports control (− the number +) with `1 so far, at your point · usually 0.8 an episode`; a head to head's square is two empty face
+frames with "or" and its setup **The two** (the cast still in, tap two, a third swaps the first out); Your own's **Answered with**;
+the card's count line, several right answers ticked, Even's `Both still in · no points either way` / `Level · no points either
+way`. New with no sports twin, so choices for the user, not approved: the head to head's picker and square, Answered with, the
+count line. Checks: tests/show-calls.test.js 18, tests/show-call-research.test.js 6, check-show-calls.js 90 over the real routes
+(made, answered, decided by a Score it result, covered until your clock reaches it, Under at the end, corrected by research's count),
+walkthrough.js `calls-ou`, `calls-h2h`, `calls-own` (mis-taps and Back) beside `calls-main` and `calls-mistap`; shots:
+`scripts/dev-test/capture-show-calls.js` (`--only=before` on a checkout from before).
+
+**The review pass** (the main session's note, 2026-12-04, before the user's look: what was offered was too much, Survivor 12 to 24,
+The Amazing Race 12 to 39). The engine work stays; `callOffers` now cuts by six rules read from the rulebook and the season's
+numbers (tests/show-calls.test.js has a case for each, over every built-in, library and sample show):
+1. **No over/under twin of an Anyone call**: a count is offered only where the season's usual (research's results) makes a line of
+   1.5 or more, and only on someone's deed where it counts people; its line never goes under 1.5 (`OU_LINE.count`; the sheet's −
+   and the server both hold it). A season with no research yet offers no counts; How many go home keeps 1.5 at least.
+2. **Head to head on a count only on someone's deed** (the label reads as one: `phraseOf`), and only where one person's usual (the
+   season's an episode over everyone in, `people` from the cast) is half a time an episode or more. Lasts and votes unchanged.
+3. **Only questions that read alone**: no moment whose short the column check flags (`shortFlags`, BACKLOG 360) or whose label is
+   over `LONG_LABEL` (36 letters). For the new kinds only (the user, 2026-12-05): every Anyone offered before 335 stays, the five
+   this rule had cut among them (a test pins the list).
+4. **Four squares a chip**, the season's most frequent first (`usual` on each offer; How many go home leads its kind); the rest
+   behind **All calls / All over/unders / All head to heads**, the sports sheet's All stats twinned: a tile with the count under the
+   grid, a list most likely first with how often, Back from a setup returns to the list (walkthrough `calls-all`).
+5. **The show's own words** (`segmentWords`, `segmentAt` on the offer, research's asks use it): "the" before a segment only where
+   the rulebook's own text says it that way ("at the Round Table"; Survivor's "at Tribal Council"); where it never says,
+   "Who wins tonight's Reward challenge?". The usual said plainly ("About 2 an episode", "About every other episode"); a winner's
+   square no longer repeats its segment under the question.
+6. **Only what someone can see happen**: never a moment its rulebook rates `patchy` (Who's considered for murder, a talk show's
+   breaks), in the new kinds; Survivor's "Anyone learned of an idol or advantage privately?" was offered before 335 and stays.
+
+At Episode 6: Survivor (S49's research) 12 → 24 → 13, The Traitors (S5's) 9 → 32 → 14, The Amazing Race 12 → 39 → 12, Big Brother
+8 → 23 → 11, Below Deck, SNL and Scrubs 1 → 20/16/23 → 1 at a season's start (at most 2 once research says what's frequent). The
+story above is updated in place. Checks: tests/show-calls.test.js 24, check-show-calls.js 94 (new-fixture's `oftenIdols` gives the
+test season idols most episodes), walkthrough `calls-main`, `calls-mistap`, `calls-ou`, `calls-h2h`, `calls-own`, `calls-all`.
+
+**The user's answer (2026-12-05, "approve with your picks"; decisions.md):** the three new pieces, research's asks and the vote's
+over/under as built; every Anyone question offered before 335 back (Survivor's three idol ones, the Amazing Race's two, and three
+more the rules had cut: the Traitors' "Anyone turned down the offer?", Beverly Hills' and Below Deck's "Anyone arrived partway
+through?"; all under All calls, behind the chip's first four). Then BACKLOG 381 and 386 (filed by the fixes lane): the calls' read
+answered 409 ("no rulebook") on a season with none yet (a fixture's, or a show added before its rulebook is made) wherever Tonight,
+a reveal or an episode's page reads it: now it offers nothing and answers 200; making a call still refuses.
+`scripts/dev-test/check-calls-no-409.js` counts the calls route's answers on sam's three game pages and Tonight (behind on 3) and on a
+finished season's Tonight and game page. Checks: show-calls 25, check-show-calls 96, the calls walks (55 steps, 52 as expected, the
+rest to look at), check-calls-no-409 6.
+
+**Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), after the main
+session merges `calls` with `fixes` (one push before Survivor 51's Episode 12, Wednesday 2026-12-09, on the user's OK).
+
 ## Noticed, not done
 
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
@@ -198,3 +302,22 @@ stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `sc
   and locally): its art wants to be smaller. Left for the next look at the sheet.
 - A palette colour picked for a group with no colour in its name can sit next to a named one (a "Golden" team beside the
   palette's gold). Rare; group-colour.js could skip a palette colour already used.
+- (335) Some shows get many over/unders (The Amazing Race 39 offers, mostly Over/under; a library series' sentence moments read
+  `A guest complains about the service: how many times tonight?`). Each is the rulebook's; step 5's For now picks among them.
+- (335) A head to head's question doesn't name its two (`Who lasts longer tonight?`): the card shows their faces, but the push
+  says only the question. Left for the push's next look (BACKLOG 364).
+- (381/386) scripts/dev-test/check-reveal-first-link.js (the fixes lane's) filters the calls route's 409s out of its page errors;
+  once both branches merge, that filter can go (the fixes lane's file, left to it or the main session).
+- (335) Over/unders' wording keeps a moment's past tense where it isn't a common verb (`... that cancelled votes tonight`), and
+  segment names take "the" (`at the Tribal Council`): the words are the rulebook's labels turned by a short verb list.
+- (335) The fixture's season has research on every episode, so every "usually" read 0.4: real seasons vary. Since the review pass
+  a moment research never answers has no usual and isn't offered as a count; checks use new-fixture's `oftenIdols`.
+- (335 review) The server keeps a season's usual numbers a minute: a check that adds research's results must add them before its
+  first read (walkthrough.js seeds at the show world's start).
+- (335 review) Built labels that read oddly stay the rulebook's: "Who's targeted at Murder and survives?" (the Traitors' "at
+  Murder"); a count counted each time keeps its label form ("Formed an alliance: how many times tonight?").
+- (335 review) A judges'-score style head to head on an amount every crew member gets the same of (Below Deck's tip share) would
+  always be Even; it's cut today by rule 3's words, but nothing reads whether an amount varies. Left for 364.
+- (335 review) The push for a winner now says "Who wins tonight's Reward challenge?" after "Episode 6:"; the push wasn't re-walked
+  (BACKLOG 364 has the push).
+- (335) An order's head to head (who finishes ahead in a race) isn't offered: Score it records only first and last of an order.

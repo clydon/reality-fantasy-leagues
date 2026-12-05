@@ -198,6 +198,8 @@ Newest first. The plan or archive section named holds the detail.
   .session-loop/seed-calls.md): more watch-along games on a show, BACKLOG 335 (over/unders on any counted moment, who does a
   moment next, your own answers, head to head where it means something), built on the sports sheet and call card; it stops at a
   screenshot story for the user's look, and could be live for Survivor 51's Ep 12 (Wed 2026-12-09) if approved by Tuesday.
+  Approved 2026-12-05 ("approve with your picks"; decisions.md); the pre-335 Anyone questions back and the fixes lane's 381 and 386
+  (the calls' 409s) fixed on `calls`: ready for the main session's merge with `fixes`. Step 5 (BACKLOG 364) starts after it.
   **`fixes`** (../rfl-fixes, port 3025, seed .session-loop/seed-fixes.md): 362, 248 (the finale: before Wed 2026-12-16), 343,
   345, 344, then the small server fixes. BACKLOG numbers: calls 364-379, fixes 380-399. Neither pushes or merges.
 
