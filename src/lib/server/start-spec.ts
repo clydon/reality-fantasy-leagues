@@ -28,7 +28,7 @@ import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
 import { sportsGameNames } from "./sports/game-names";
-import { applyPace, couchGamesOn, gameName, linkIn, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
+import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
 
 // Start a game, the wizard (docs/PLAN-start-a-game-gpt.md U1; U0's settled board "B, settled"). The sheet rolls, checks and words
 // every game on the phone (the engine's rollSpec, specProblems and describeSpec, bundled for the browser) from the page this reads:
@@ -165,6 +165,11 @@ export async function startFromSpec(
   const couch = opts.couch.id;
   const { ctx } = await packFor(user, seasonId, couch, now);
   const spec = structuredClone(body.spec) as Record<string, unknown>;
+  // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
+  // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
+  // it's on now (ON_AIR_MS), opened past its start, as ever.
+  const byGame = locksByGame(spec);
+  if (late && !opts.onAir && !byGame) throw new HttpError(409, `${opts.part.singular.replace(/^./, (c) => c.toUpperCase())} ${opts.from} is under way and this game's picks close at its first game: it starts with ${opts.part.singular} ${opts.nextEpisode}`);
   // A game in stages (A12): its game and a league for each stage (engine-lab.ts makeStages, as the lab makes them), on this season.
   const staged = Array.isArray(spec.stages);
   if (staged && opts.ownPace) throw new HttpError(409, "A game in stages can't be played at your own pace yet");
@@ -307,7 +312,7 @@ export async function startFromSpec(
         StateLogic.ensureEpisodeNumber(s, opts.from, false);
         const ep = s.episodes.find((e) => e.number === opts.from);
         if (ep && StateLogic.episodeHasResults(ep)) throw new HttpError(409, `${P} ${opts.from}'s results are in already: start from the next one`);
-        if (ep) ep.openPastAir = true;
+        if (ep && !byGame) ep.openPastAir = true;
       }
       // At your own pace: every seat, the computer players too, catches up from the start, one episode at a time (GhostLogic);
       // its computer players pick their teams now, from who was in before the start (start-game.ts's).

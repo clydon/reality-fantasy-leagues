@@ -1,0 +1,97 @@
+// Dev-only check of BACKLOG 345: This week's Pick'em, once the week has begun, starts on the rest of this week. The user's call
+// (2026-12-03): with Thursday's game kicked off, the Games tab's "Pick'em · Every game this week" starts on this week's games still to
+// come; the ones already begun are locked and score nothing; each game still locks at its own kickoff. (It had started next week.)
+//
+// On nfl-slate-fixture.js (the recorded NFL season through the stand-in ESPN), the process clock an hour before the week's first
+// Sunday game (Thursday's begun, and any before Sunday), as zt-nfl-ann:
+//   the tile's start      POST /api/sports/start's { league, slate: {}, game: "pickem", only: true } (start.ts startSport): starts on
+//                         this week, that week only, without opening the week past its start (no openPastAir)
+//   the locks             a pick for a game already begun is refused ("has started"); one for a game still to come is taken
+//   a drafted game        the One-week draft's start isn't moved: it still starts with the next week (its picks close at the week's
+//                         first game)
+//   the week played       the clock past its last game, the daily job run: only the picks made score; the games begun before the
+//                         start score nothing
+//
+//   node scripts/dev-test/check-slate-midweek.js [--week=9] [--keep]
+//
+// --week: a week the recording has played, with games before Sunday (the 2026-11-15 recording's are 1 to 9).
+// Needs the local database and the NFL recording (see nfl-slate-fixture.js); no app server, no browser, never the real ESPN. Its rows
+// are the fixture's (--keep leaves them; the next run removes them first). Don't run it beside another check on nfl-slate-fixture.js.
+const fx = require("./nfl-slate-fixture");
+
+const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const keep = process.argv.includes("--keep");
+const WEEK = Number(arg("week", "9"));
+let failures = 0;
+function check(ok, what, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail ? `  (${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 400)})` : ""}`);
+  if (!ok) failures++;
+  return ok;
+}
+const fact = (s) => console.log(`      ${s}`);
+
+(async () => {
+  const week = fx.weeksOf(fx.recording().input).find((w) => w.n === WEEK);
+  if (!week || !week.games.length || week.games.some((g) => g.state !== "post" || !g.box)) throw new Error(`--week=${WEEK} isn't a week the recording has played`);
+  // Sunday's first game (in the East): the games before it have begun by an hour before it.
+  const sunday = week.games.find((g) => new Date(Date.parse(g.at) - 5 * 3600_000).getUTCDay() === 0);
+  if (!sunday || sunday === week.games[0]) throw new Error(`${week.label} has no game before Sunday's`);
+  const at = new Date(Date.parse(sunday.at) - 3600_000);
+  const begun = week.games.filter((g) => Date.parse(g.at) <= at.getTime());
+  const toCome = week.games.filter((g) => Date.parse(g.at) > at.getTime());
+  const winner = (g) => (g.score[0] > g.score[1] ? g.home : g.score[1] > g.score[0] ? g.away : null);
+  const w = await fx.up({ at: at.toISOString() });
+  try {
+    const { gameQuestions, answerQuestions } = fx.app("../../src/lib/server/answers.ts");
+    const { startOptions } = fx.app("../../src/lib/server/start-game.ts");
+    fact(`${week.label}: ${week.games.length} games, ${begun.length} begun (${begun.map((g) => g.name).join(", ")}); the clock at ${new Date().toISOString()}`);
+
+    const o = await startOptions(w.users.ann, w.seasonId, w.couchId, null, new Date());
+    check(o.underway?.number === WEEK && o.underway.left === toCome.length, `the options see ${week.label} under way with ${toCome.length} games to come`, { underway: o.underway, next: o.nextEpisode });
+
+    // The tile's start.
+    const started = await w.start("ann", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, tell: false });
+    check(started.from === WEEK, `This week's Pick'em starts on ${week.label}, not the next week`, { from: started.from, name: started.name });
+    fact(`started "${started.name}"`);
+    const st = w.league(started.leagueId) instanceof Promise ? await w.league(started.leagueId) : w.league(started.leagueId);
+    const span = st.settings?.game?.span ?? st.settings?.spec?.span ?? null;
+    fact(`its span ${JSON.stringify(span)}`);
+    const ep = (st.episodes ?? []).find((e) => e.number === WEEK);
+    check(!ep?.openPastAir, `${week.label} isn't opened past its start (each game keeps its own lock)`, ep);
+
+    // The locks: a game begun refuses a pick; one to come takes it.
+    const q = (await gameQuestions(w.users.ann, w.seasonId, started.leagueId)).questions[0];
+    check(q.each === "game" && q.games?.length === week.games.length, `it asks about each of the week's ${week.games.length} games`, { each: q.each, games: q.games?.length });
+    check(!q.closed, "the week's question is open", q.closed);
+    const lockedThere = q.games?.filter((g) => g.started).map((g) => g.id) ?? [];
+    check(lockedThere.length === begun.length, `the games begun show as started (${lockedThere.length} of ${begun.length})`, lockedThere);
+    let refused = null;
+    try {
+      await answerQuestions(w.users.ann, w.seasonId, started.leagueId, { episode: WEEK, answers: { winner: { [begun[0].id]: winner(begun[0]) ?? begun[0].home } } });
+    } catch (e) {
+      refused = `${e.status ?? ""} ${e.message}`;
+    }
+    check(!!refused && /has started/.test(refused), `a pick for ${begun[0].name} (begun) is refused`, refused ?? "taken");
+    const picks = Object.fromEntries(toCome.map((g) => [g.id, winner(g) ?? g.home]));
+    const a = await answerQuestions(w.users.ann, w.seasonId, started.leagueId, { episode: WEEK, answers: { winner: picks } });
+    check(Object.keys(a.questions[0].mine ?? {}).length === toCome.length, `picks for the ${toCome.length} games to come are taken`, a.questions[0].mine);
+
+    // A drafted game's start isn't moved: its picks close at the week's first game.
+    const draft = await w.start("bo", { league: fx.LEAGUE, slate: {}, game: "short", only: true, tell: false }).catch((e) => ({ error: e.message }));
+    check(draft.error || draft.from === WEEK + 1, `the One-week draft still starts with the next week`, draft);
+
+    // The week played.
+    const errors = await w.days(new Date(Date.parse(week.last) + 8 * 3600_000).toISOString());
+    fact(`the week played (${errors.length} errors from the daily job)`);
+    const g = await gameQuestions(w.users.ann, w.seasonId, started.leagueId, WEEK);
+    const right = toCome.filter((x) => winner(x) !== null).length;
+    check(g.points === right, `graded: ${g.points} points, one for each right pick of the ${toCome.length} games to come (${right}); the ${begun.length} begun score nothing`, { points: g.points, verdict: g.questions[0]?.verdict });
+  } finally {
+    await fx.finish(w, { keep });
+  }
+  console.log(failures ? `${failures} FAILED` : "ALL PASS");
+  process.exitCode = failures ? 1 : 0;
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

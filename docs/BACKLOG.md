@@ -173,14 +173,6 @@ and No run past its edge (docs/PLAN-show-calls.md, Noticed). [M · UI · shows]
 couch (2026-12-03, production): the tile now takes one tap at a time, but a tap, a reload and a tap still make two. Starting a
 game the couch already has on the same season, kind and span should open that one, or ask. (Make a game's Start it takes one tap at a time too since round 19; the tap, reload, tap case is this item.) [S · server]
 
-**345. This week's Pick'em, once the week has begun, starts on the rest of this week.** 2026-12-03, 8:30 PM: Thursday's game had
-kicked off, so the slate's Week 13 counted as begun (start-game.ts startOptions: `starts` is the episodes not yet started) and the
-tile "Pick'em · Every game this week · 13 games" started Week 14 ("Pick'em · Game 14"). The user's call: start on this week's
-games still to come; the ones already begun are locked and score nothing. `late` (Include it) only covers 6 hours after the
-week's first game (ON_AIR_MS) and opens the whole episode past its start (openPastAir), so a slate's week needs its own late start
-in which each game still locks at its own kickoff. Check it on nfl-slate-fixture mid-week (a Sunday after Thursday's game), then
-review the screens it reaches (docs/UI-REVIEW-MAP.md). [M · engine + server · sports]
-
 ### A watch along's made games and the human guards (2026-12-03; WALKTHROUGH.md round 19)
 
 The user, after "The season's over" on Make a game in the second quarter of Chiefs at Rams: "an expansive walkthrough of a variety of
@@ -1659,3 +1651,9 @@ One line each: the number, done or dropped, and the commit or the reason.
   share read once (read-once.ts), each show's mark is read beside the rest, and the route's independent reads overlap: 53
   queries in 13 round trips, 0.6 s on the same fixture, the same answer (--compare). Production after: not measured yet (Hobby
   keeps 30 minutes of logs); expect about a sixth of the waits, 1 to 1.5 s.
+- **345** done (2026-12-04): This week's Pick'em, once the week has begun (Thursday's game kicked off), starts on that week's games
+  still to come instead of the next week. startOptions sees a slate's week under way (`underway`: begun, a game still to start);
+  a game whose picks lock game by game (`locksByGame`: every question about each game, nothing drafted) starts there (`late`),
+  never opened past its start, so each game still locks at its own kickoff and the ones begun score nothing. A drafted game (the
+  One-week draft) still starts with the next week, and Include it past six hours refuses it in words.
+  scripts/dev-test/check-slate-midweek.js (nfl-slate-fixture, Week 9's Sunday morning).

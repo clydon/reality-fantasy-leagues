@@ -245,7 +245,7 @@ async function stampPlaying(db: Pool | PoolClient, state: LeagueState, seasonId:
 /** L3 part 3b: a linked game the provider says is over without being played (postponed, cancelled: sports_events' state 'post', not
  *  final) locks nothing: its start never comes, so a holding of its team stays free to move (until the lineup's own lock) and a
  *  day's or a week's lock is its first game played. A suspended game is still being played (state 'in'): it locks as it started. */
-const PLAYED = `NOT EXISTS (SELECT 1 FROM sports_events f WHERE f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id AND f.state = 'post' AND NOT f.final)`;
+export const PLAYED = `NOT EXISTS (SELECT 1 FROM sports_events f WHERE f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id AND f.state = 'post' AND NOT f.final)`;
 
 /**
  * L8 part 1's engine items: a lineup locking at each game's start, each episode's games in the game's span (their starts, and the end

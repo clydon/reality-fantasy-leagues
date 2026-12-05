@@ -10,7 +10,7 @@ import { startFromSpec, TELL_HOLD_MS, type SpecStarted } from "../start-spec";
 import { authorName } from "../chat";
 import { postCall } from "../league-chat";
 import { pushLiveCall } from "../push-events";
-import { startOptions } from "../start-game";
+import { locksByGame, startOptions } from "../start-game";
 import { addGames, addSlate, regularOf, seasonGames, type AddAsk, type SlateAsk } from "./find";
 import { sportsProviders } from "./index";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
@@ -155,17 +155,22 @@ export async function startSport(
   const listed = o.starts.map((e) => e.number);
   // A part of the game on now (step 1): the game on now, included (startFromSpec's `late`), while its part hasn't begun.
   const onNow = !!make?.part && (teamEpisode !== null ? !listed.includes(teamEpisode) : !listed.length);
-  const nowOpts = onNow ? await startOptions(user, seasonId, couchId, null, now, true, teamEpisode ?? undefined) : null;
+  const { rows: slates } = await pool.query("SELECT 1 FROM sports_slates WHERE season_id = $1", [seasonId]);
+  // BACKLOG 345 (the user, 2026-12-03): a slate's week under way (Thursday's game begun) starts a game whose picks lock game by game
+  // (This week's Pick'em) on its games still to come, the ones begun locked and scoring nothing; never the next week instead. Only
+  // where no start was asked for.
+  const railGame = (count: number) => sportRail(o.sport!.league, { count, slate: slates.length > 0 }).find((g) => g.id === game);
+  const restWeek = !onNow && !make && teamEpisode === null && typeof body.from !== "number" && o.underway !== null && locksByGame(railGame(Math.max(o.underway.number, ...listed))?.spec);
+  const nowOpts = onNow || restWeek ? await startOptions(user, seasonId, couchId, null, now, true, teamEpisode ?? undefined) : null;
   // Checked as the start it is: a one-game season is over once its game has begun, but not to a part of that game still to come (the
   // user, 2026-12-03: "The season's over: a game here starts with the next game", in the second quarter of the game he was watching).
   const blocked = nowOpts ? nowOpts.blocked : o.blocked;
   if (blocked) throw new HttpError(409, blocked);
   if (onNow && !nowOpts?.late) throw new HttpError(409, "That game isn't on now: it's over, or hasn't a part left to start");
-  if (!onNow && !listed.length) throw new HttpError(409, "Every game has started: picks closed at the start");
+  if (!onNow && !restWeek && !listed.length) throw new HttpError(409, "Every game has started: picks closed at the start");
   if (!onNow && teamEpisode !== null && !listed.includes(teamEpisode)) throw new HttpError(409, "That game has started: picks closed at the start");
   const from = nowOpts ? nowOpts.from : (teamEpisode ?? (typeof body.from === "number" && listed.includes(body.from) ? body.from : o.from));
   const last = Math.max(from, ...listed);
-  const { rows: slates } = await pool.query("SELECT 1 FROM sports_slates WHERE season_id = $1", [seasonId]);
   const rail = sportRail(o.sport.league, { count: last, slate: slates.length > 0 });
   // C1: a rivalry's game (Winner and margin with public sides) is never on the rail; only rivalry.ts starts it, on one game.
   // C2: a fan's call (Pick'em on one game with public picks) likewise, only from calls.ts.
@@ -214,7 +219,7 @@ export async function startSport(
     // A made game: its sentence for the game page's title card, and what was chosen (its Again).
     made: said && make ? { sport: game, about: said.sentence, unchanged: true, make } : { sport: game },
     // A part of the game on now, and the maker's moment (behind live: their clock's; step 1b).
-    late: onNow || undefined,
+    late: onNow || restWeek || undefined,
     at: body.at,
   }, now, { providers: opts.providers });
   // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.
