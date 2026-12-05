@@ -13,7 +13,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
 2. **The quick sessions** (BACKLOG's "Now"): stale checks, small engine fixes, a UI polish pass, the Designs-needed words batch
    and the production check-ups. Any session can take one.
 3. **The two branches in flight:** game preview (BACKLOG 155) and the local game writer (156). Each waits on the user, then
-   merges.
+   merges. The writer's way on is decided (2026-12-05): [PLAN-describe-anything.md](PLAN-describe-anything.md), started that day.
 4. **Sports in good shape** ([PLAN-sports-ready.md](PLAN-sports-ready.md)), a lane of its own beside Start a game: first the
    data you can trust and the rules a season game needs (its Phases 0–2), then a whole recorded NFL season replayed as the gate
    (Phase 3), then the design round's step 10, Sports in full (Phase 4), then live points (Phase 5). Its words pass (4.0) can
@@ -47,7 +47,8 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 |---|---|---|
 | [PLAN-start-a-game-redo.md](PLAN-start-a-game-redo.md) | Active | Rounds 1–5, B1–B4, E1, E2 and E3's first slice live 2026-11-19. Next: C8, the rest of E3, then E5–E10. |
 | [PLAN-game-preview.md](PLAN-game-preview.md) | Active, on branch `preview` | Round 5's review (BACKLOG 155), the rebase and merge, then P1 ("See it play" in Start a game), then A or B for the drill-ins. |
-| [PLAN-local-game-writer.md](PLAN-local-game-writer.md) | Active, on branch `writer` | Merge, and the user picks the way on (BACKLOG 156). |
+| [PLAN-describe-anything.md](PLAN-describe-anything.md) | Active (2026-12-05, the user's go), D1 in progress | Any game from anyone's words, cheapest and accurate: the blind bank (D1), today's GPT baseline (D2), GPT's small ask (D3), "Did you want this, or that?" (D4), our model hardened (D5), hosted (D6), learning from GPT (D7). |
+| [PLAN-local-game-writer.md](PLAN-local-game-writer.md) | Active, on branch `writer`; taken in by PLAN-describe-anything.md (D5) | Merge (BACKLOG 156) as D5's first step; the way on is decided: our model first, GPT as the backup. |
 | [PLAN-sports-ready.md](PLAN-sports-ready.md) | Active (Phases 0 and 1 but 1.1's screens, and Phase 2's 2.1 to 2.8, merged and live: 2026-11-20 and 2026-11-21, 1484417a) | 4.1 (what the design round needs: each family's data in the game view, provisional and live points' small read, event sports reachable, fixtures), then Phase 3 (a real season replayed). 1.1's part 4, the live screens, is the design round's page 2. BACKLOG 175 still waits. |
 | [PLAN-sports-couch.md](PLAN-sports-couch.md) | Settled (2026-11-22), not started | A1, the hub's scores strip under the guide bar (round 3's design), in a lane of its own; E1 (March Madness) must work by 2027-02-26. |
 | [PLAN-sports-lines.md](PLAN-sports-lines.md) | Settled (2026-11-22), not started: Phase D of PLAN-sports-couch.md | ESPN only, no paid API. D1 (reading the whole line) can go any time. |

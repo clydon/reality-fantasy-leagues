@@ -723,7 +723,7 @@ function read(text, pg, opt = {}) {
     if (id === "spread" && base === "spread" && !Object.keys(ch.controls).length) continue;
     if (id === "toptwist" && base === "twist") continue;
     if (!offered(id)) {
-      why.push(`${M.changeOf(id).name} isn't offered on ${bm.name}`);
+      why.push(`${(M.changeOf(id) || { name: id }).name} isn't offered on ${bm.name}`);
       continue;
     }
     const entry = { id };

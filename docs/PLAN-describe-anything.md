@@ -1,0 +1,106 @@
+# Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
+
+> **Status (2026-12-05): Active, D1 done; D2 waits on which AI measures it (Open 2).** The user's go, 2026-12-05. Takes in the local game writer
+> ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
+> item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
+
+## The user's direction (2026-12-05)
+
+> "End goal is cheapest and accurate."
+
+> "Remember we have to consider the casual disjointed blind nature some people will describe games they want to build (blind
+> meaning they don't know the apps possible games, capabilities, or the inner workings) we want to be able to build the game they
+> want as best as we can. If it makes better sense, tell them "did you want this, or that", because if the game we generate isn't
+> what they want it'll discourage them, and there's also a chance or suggestion makes them think "hmmm, actually this other option
+> sounds better". We need to make sure all our capabilities and game types can resolve from a human-like description, even if
+> it's vague."
+
+## Decided
+
+1. **Cheapest first, GPT last.** Each request goes through readers cheapest first: the words reader (plain code in the app, about
+   1 ms), then our own model (a fine-tuned small model on an always-on free server, about 1 s), then GPT through our bot. A reader
+   passes the request on whenever it isn't sure. GPT first was considered and refused: it pays for the big ask every time.
+2. **A reader's "sure" must be trustworthy, not just often right.** A game that isn't what they wanted discourages them more than a
+   question does. So our model keeps a game only when it passes every guard: every number they typed is in the game, no
+   question doubled, the words reader doesn't contradict it, its confidence is over a tuned line, and our check passes it.
+   Anything less goes to the next reader or becomes a choice.
+3. **Three answers, not two.** Every reader answers with one of: a game (sure), **a choice of two or three real games** ("Did you
+   want this, or that?", each said in their own words' terms, one tap to build it), or not a game we can make yet. A choice is the
+   right answer when the words fit more than one game, and a good one also shows them a game they didn't know to ask for.
+4. **GPT's ask gets small.** Today every ask sends about 50,000 characters (about 12,500 tokens), 43,175 of them (86%) the whole
+   engine manual (measured 2026-12-05 on Survivor 51). GPT gets: every game in brief (so vague words still find any game and it
+   can offer choices), the full detail only for the games the cheaper readers shortlisted, and their draft to correct. The full
+   manual only when our check rejects the small ask's answer.
+5. **Every game type and capability must resolve from casual words.** Measured by the blind bank (D1): every base and every change
+   has descriptions written as people who don't know the app would type them, and each must come back right or inside a fair
+   choice.
+6. **It learns from GPT.** Each GPT answer someone goes on to start becomes a training example for our model, so GPT is asked less
+   over time.
+
+## The blind bank (how it's measured)
+
+`tests/fixtures/game-words/blind-bank.json`: for every gallery base, four descriptions in four voices, and for every change, its
+own requests, each keyed by hand.
+
+| Voice | Who types it |
+|---|---|
+| **plain** | Says how it plays, in their own words, not the app's |
+| **casual** | Short and sloppy, as texted |
+| **vague** | The gist or the feeling, almost no mechanics |
+| **blind** | Rambling, out of order, other apps' words (fantasy football, office pools), maybe a wrong term |
+
+Each is keyed with the game it means (`base`) and the other games a fair reader could take it for (`alsoCouldBe`). Scored per
+reader (`scripts/dev-test/describe-bank.js`):
+
+- **right**: sure, and the right game. **choice**: a choice that includes the right game (right for vague and blind words; for
+  plain words it's a miss the reader should learn).
+- **asked when it could tell**: a choice on plain words with one obvious game.
+- **wrong and sure**: the worst. Target: none on plain and casual words, at most 2% overall.
+- **lost**: unsure with no useful choice.
+
+A quarter of the bank (one description of each base, its voice rotating) is held out: never used to tune a prompt, a guard or the
+model, only to measure them. Descriptions people typed on the live site join it as a sealed set kept outside the repo (real data).
+
+## D1's numbers (2026-12-05)
+
+The bank: 224 descriptions (four voices for each of the 56 show bases; 56 held out) and 140 change requests (a new game and an
+edit for each of the 70 changes; 35 held out), written by four writers told to avoid each game's own words (none of the vague or
+blind rows says its game's name), keyed by them and spot-checked. Built by `scripts/dev-test/blind-bank-build.js`.
+
+| Reader | Sure | Right when sure | Wrong and sure | Right game reached (sure, or in a choice of 3) | Changes got |
+|---|---|---|---|---|---|
+| Words, then the meaning ranking's top 3 as the choice (no AI) | 4 of 224 | 2 of 4 | 2 (1%) | 137 (61%): plain 80%, casual 73%, vague 41%, blind 50% | 31% |
+| Our model, round 4 (tuned 0.8B; its own top 3 as the choice) | 146 of 224 | 53 (36%) | 78 (35%) | 82 (37%) | 38% (45% wrong and sure) |
+
+What it says:
+- **No reader we have can serve someone who doesn't know the app yet.** The words reader is safe but almost never sure on words
+  that aren't the app's; the meaning ranking's three choices miss the game they mean 4 times in 10.
+- **Our model must not go first as it is.** It's sure two times in three and wrong on most of those, pulled toward Fantasy league
+  (20 wrong) and Solo (20): it learned the catalog's phrasing, not people's. The guards (Decided 2) are required, and its
+  training data needs people's phrasing (the bank's tuning rows, and paraphrases in the four voices).
+- **The word matcher's menu lags the catalog** (a change added since November crashed it: guarded 2026-12-05); D5 rebuilds it.
+- The model answered in about 0.2 s an ask on the GPU (about 0.7 s on 4 CPU threads, measured the same day).
+- GPT's numbers on the bank (D2) set the bar the cheaper readers must reach before they go first.
+
+## Steps
+
+- **D1. The blind bank and today's coverage** (done 2026-12-05, numbers above): `tests/fixtures/game-words/blind-bank.json`,
+  `scripts/dev-test/describe-bank.js` (`--reader=words|meaning|both|model`, `--part=held|tune|all`, `--bank=` for a sealed set).
+  Sports' bases follow (D1b).
+- **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. An AI run on the bot (its
+  cost said before it runs).
+- **D3. GPT's small ask:** the catalog in brief, the shortlist in full, the draft to correct, choices allowed; measured against D2.
+  Then live (the bot's asks shrink for everyone).
+- **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
+  Perception-First Design, then Impeccable, the screenshot story at 390).
+- **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
+  training round on the bank's tuning part, measured on the held-out part.
+- **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's
+  route asking words, then the model, then GPT.
+- **D7. The learning loop:** started games' words and games into the model's training.
+
+## Open (the user's)
+
+1. **The real descriptions** typed on the live site (`game_word_asks.words`): production's database URL, or the backup
+   (scripts/backup-leagues.js) taking that table too.
+2. **Which AI measures D2 and D3,** and its cost, when D2 is ready to run.

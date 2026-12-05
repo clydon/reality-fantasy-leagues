@@ -1,0 +1,5867 @@
+{
+ "about": "The blind bank (docs/PLAN-describe-anything.md D1): game descriptions written as people who don't know the app would type them, four voices for every gallery base and requests for every change, each keyed by hand. 'held' rows are for measuring only: never tune a prompt, a guard or a model on them. Built by scripts/dev-test/blind-bank-build.js; scored by scripts/dev-test/describe-bank.js.",
+ "voices": {
+  "plain": "how it plays, in their own words",
+  "casual": "short and sloppy, as texted",
+  "vague": "the gist, almost no mechanics",
+  "blind": "rambling, other apps' words, maybe a wrong term"
+ },
+ "rows": [
+  {
+   "base": "fantasy",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We each put together a squad of five castaways, then before every episode we decide which three of them go on the active roster. Those three get points for what they do on screen: winning immunity, finding idols, surviving tribal council.",
+   "alsoCouldBe": [],
+   "note": "Squad of five with three active per episode, scored on actions: the classic weekly-lineup game.",
+   "id": "bb-fantasy-plain",
+   "held": true
+  },
+  {
+   "base": "fantasy",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "fantasy but for dwts, me n my sisters each own a few couples and start the best ones every week",
+   "alsoCouldBe": [
+    "bestball"
+   ],
+   "note": "Own several, start some each week points to the fantasy lineup game; bestball is the no-setting variant.",
+   "id": "bb-fantasy-casual",
+   "held": false
+  },
+  {
+   "base": "fantasy",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I just want us each to have our people to cheer for and have it matter when they do stuff. Nothing too complicated.",
+   "alsoCouldBe": [
+    "bestball",
+    "outlast"
+   ],
+   "note": "Root for a few people, scored on what they do; could be the low-effort best ball or the watch-only outlast.",
+   "id": "bb-fantasy-vague",
+   "held": false
+  },
+  {
+   "base": "fantasy",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like ESPN football with the roster stuff but for survivor. each person has some players, and you set who starts and who sits every week, and they get numbers for winning challenges and finding idols and not going home.",
+   "alsoCouldBe": [
+    "bestball"
+   ],
+   "note": "Start/sit each week and scoring on actions is the fantasy lineup; bestball is a nearby fantasy variant if the start/sit is dropped.",
+   "id": "bb-fantasy-blind",
+   "held": false
+  },
+  {
+   "base": "h2h",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Everyone builds a roster of castaways, but instead of adding up everybody's scores, each episode I play against one of my friends. Higher score takes the episode, and at the end the two people with the most wins play each other in a final.",
+   "alsoCouldBe": [],
+   "note": "One opponent per episode, wins counted, top two final.",
+   "id": "bb-h2h-plain",
+   "held": false
+  },
+  {
+   "base": "h2h",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like fantasy football where u play one friend each wk and the top 2 records meet in the finals",
+   "alsoCouldBe": [],
+   "note": "Football-league analogy of weekly opponent and top-two final.",
+   "id": "bb-h2h-casual",
+   "held": true
+  },
+  {
+   "base": "h2h",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want it to feel like a sports season, me against a different friend each time, building up to a big showdown at the end.",
+   "alsoCouldBe": [
+    "h2hpicks"
+   ],
+   "note": "Weekly opponent and a showdown final; h2hpicks is the lighter one-pick version of the same duel.",
+   "id": "bb-h2h-vague",
+   "held": false
+  },
+  {
+   "base": "h2h",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "march madness-ish but every week? each of us has some faithfuls and whoever gets banished or murdered sucks for us, and you get paired off with one other person in the group, whoever's people did better that night wins. then the top two winners have a playoff. idk if that makes sense",
+   "alsoCouldBe": [
+    "fantasy",
+    "h2hpicks"
+   ],
+   "note": "Paired against one friend per episode with a final between the two best records; fantasy or h2hpicks if the team part is misread.",
+   "id": "bb-h2h-blind",
+   "held": false
+  },
+  {
+   "base": "outlast",
+   "voice": "plain",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "We take turns choosing three players each, and then there's nothing else to do. A player earns a point for every person who gets banished or murdered before they do, so whoever's players last longest do best for you.",
+   "alsoCouldBe": [],
+   "note": "Pick three by turns, then watch; a point for each one who leaves before yours.",
+   "id": "bb-outlast-plain",
+   "held": false
+  },
+  {
+   "base": "outlast",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we each grab 3 people then just sit back, whoever's guys last longest wins",
+   "alsoCouldBe": [],
+   "note": "Three each, watch only, last longest wins.",
+   "id": "bb-outlast-casual",
+   "held": false
+  },
+  {
+   "base": "outlast",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'd like to just back a few people and see who makes it the furthest. No homework.",
+   "alsoCouldBe": [
+    "hat",
+    "spread"
+   ],
+   "note": "Back a few and watch who lasts; hat if the picking is skipped, spread if there is a constraint.",
+   "id": "bb-outlast-vague",
+   "held": true
+  },
+  {
+   "base": "outlast",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "kind of like those tribal bracket things... you choose a few castaways, not just one, and you don't have to do anything after that, it's all about who's still there at the end. the more people leave before yours, the better you're doing. like a long-game hold.",
+   "alsoCouldBe": [
+    "spread",
+    "bestball"
+   ],
+   "note": "A few picks, no weekly action, scored on staying longest; spread and bestball are neighbours with no weekly work.",
+   "id": "bb-outlast-blind",
+   "held": false
+  },
+  {
+   "base": "bestball",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each of us gets five castaways and that's it, there's nothing to set before an episode. Afterwards only your three highest scorers count, automatically.",
+   "alsoCouldBe": [],
+   "note": "Five each, nothing to set, best three count automatically.",
+   "id": "bb-bestball-plain",
+   "held": false
+  },
+  {
+   "base": "bestball",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "5 ppl each n ur 3 highest scorers auto count, nothing to do wkly",
+   "alsoCouldBe": [],
+   "note": "Five per person, best three auto-counted, no weekly action.",
+   "id": "bb-bestball-casual",
+   "held": false
+  },
+  {
+   "base": "bestball",
+   "voice": "vague",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "Something low effort for my friends who never log in. We pick people once and that's it.",
+   "alsoCouldBe": [
+    "fantasy",
+    "outlast"
+   ],
+   "note": "Pick once and never come back; could be the plain weekly fantasy or watch-only outlast.",
+   "id": "bb-bestball-vague",
+   "held": false
+  },
+  {
+   "base": "bestball",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my group chat flakes on everything so I want the kind where you choose your people once at the start and the system sorts out whose scores count each time, like the best ones get picked for you. ive seen this with football leagues, they call it something with a ball.",
+   "alsoCouldBe": [
+    "fantasy",
+    "outlast"
+   ],
+   "note": "Choose once, the best scorers count automatically; fantasy or outlast if the auto-count is missed.",
+   "id": "bb-bestball-blind",
+   "held": true
+  },
+  {
+   "base": "auction",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each of us has a hundred bucks of pretend money. In private we write down what we'd pay for each castaway, and the highest number gets that person. Then we set three to play every episode.",
+   "alsoCouldBe": [],
+   "note": "Private money offers, highest wins each castaway, then three play per episode.",
+   "id": "bb-auction-plain",
+   "held": true
+  },
+  {
+   "base": "auction",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone gets 100 fake dollars to put on castaways, highest offer gets em, then 3 play each ep",
+   "alsoCouldBe": [],
+   "note": "Fake money offers, highest takes the castaway.",
+   "id": "bb-auction-casual",
+   "held": false
+  },
+  {
+   "base": "auction",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want it so wanting someone costs you. If we all want the same person, someone's gotta pay more for them.",
+   "alsoCouldBe": [
+    "cap",
+    "market"
+   ],
+   "note": "Costs for wanting someone; cap or market if the price is set by the app, not by the group.",
+   "id": "bb-auction-vague",
+   "held": false
+  },
+  {
+   "base": "auction",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like those NBA video game things where u have a budget and fight over players, except the other people can't see what you offered?? Everyone has a pot of money, you throw some at the ones you like, and the biggest amount gets them. then use them.",
+   "alsoCouldBe": [
+    "cap",
+    "fantasy"
+   ],
+   "note": "Budget with secret offers and the highest amount wins; cap if a budget is read as app prices.",
+   "id": "bb-auction-blind",
+   "held": false
+  },
+  {
+   "base": "cap",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Every competitor gets a price tag, and it goes up when they're doing well. We each have a budget of 100 and pick four, so you can't just take all the stars. Two of your four play each episode.",
+   "alsoCouldBe": [],
+   "note": "Prices that move, a budget of 100, four picked and two play.",
+   "id": "bb-cap-plain",
+   "held": false
+  },
+  {
+   "base": "cap",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "price tags on each castaway, 4 under 100 total, 2 play each wk",
+   "alsoCouldBe": [
+    "auction"
+   ],
+   "note": "Price tags and a total limit; auction if the prices are misread as bids.",
+   "id": "bb-cap-casual",
+   "held": true
+  },
+  {
+   "base": "cap",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Make it so you can't just stack all the best people, there should be a limit on how good your group can be.",
+   "alsoCouldBe": [
+    "auction",
+    "spread"
+   ],
+   "note": "A limit on how strong a group can be; auction (budget) or spread (a different kind of limit).",
+   "id": "bb-cap-vague",
+   "held": false
+  },
+  {
+   "base": "cap",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "each castaway has a number next to them that moves depending on how well they're doing, like a bargain bin. you've got a fixed amount to spend and you can only afford so many stars. then not all of the ones you own play.",
+   "alsoCouldBe": [
+    "market",
+    "auction"
+   ],
+   "note": "Moving prices and a fixed budget with only some playing; market (prices move) and auction (spending) are the neighbours.",
+   "id": "bb-cap-blind",
+   "held": false
+  },
+  {
+   "base": "market",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each castaway has a price that moves with how they're playing. After each episode you can trade, cashing out some and taking on others. Your score is how much money you have plus what your castaways are worth.",
+   "alsoCouldBe": [],
+   "note": "Moving prices, trading after each episode, cash plus worth as the score.",
+   "id": "bb-market-plain",
+   "held": false
+  },
+  {
+   "base": "market",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "like robinhood but the couples are the companies, sell the ones getting low judges scores",
+   "alsoCouldBe": [],
+   "note": "Trading app analogy: couples as shares, sell the losers.",
+   "id": "bb-market-casual",
+   "held": false
+  },
+  {
+   "base": "market",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want something where being good at timing matters, like knowing when to jump on someone before everyone else does.",
+   "alsoCouldBe": [
+    "cap"
+   ],
+   "note": "Timing and moving on a player early; cap has prices too, but without the trading.",
+   "id": "bb-market-vague",
+   "held": true
+  },
+  {
+   "base": "market",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "ok so my brother is into those investing apps. could we do that with the cast? like everyone starts with some cash, each person on the show is worth an amount that goes up or down depending on their episode, and you move your money around between episodes. whoever's richest in the end wins",
+   "alsoCouldBe": [
+    "cap",
+    "bank"
+   ],
+   "note": "Investing-app wording for trading; cap (prices), bank (starting with points to bet).",
+   "id": "bb-market-blind",
+   "held": false
+  },
+  {
+   "base": "guillotine",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "We each pick four people, and after every episode whoever scored the lowest among us is knocked out of our game, and their people go back into the pool for the rest of us. We keep going until only one of us is left.",
+   "alsoCouldBe": [],
+   "note": "Four each, lowest scorer out weekly, their players released, last left wins.",
+   "id": "bb-guillotine-plain",
+   "held": false
+  },
+  {
+   "base": "guillotine",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "survivor but we get cut each wk, lowest scorer gets booted from the game, last friend alive wins",
+   "alsoCouldBe": [],
+   "note": "A weekly cut of the lowest scorer.",
+   "id": "bb-guillotine-casual",
+   "held": false
+  },
+  {
+   "base": "guillotine",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want everyone nervous every week. Like someone in our group is always on thin ice.",
+   "alsoCouldBe": [
+    "norepeat",
+    "lives"
+   ],
+   "note": "A weekly elimination of players; norepeat and lives are the other survive-the-weeks games.",
+   "id": "bb-guillotine-vague",
+   "held": false
+  },
+  {
+   "base": "guillotine",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we do a thing with football where the worst score of the week gets dropped from the whole league and their players are free to be picked up, and it keeps going until one dude is left. can we do that with castaways? four each i guess.",
+   "alsoCouldBe": [
+    "lives"
+   ],
+   "note": "The lowest weekly score is out and their players are freed, last one standing; lives is the nearest survive-the-weeks game.",
+   "id": "bb-guillotine-blind",
+   "held": true
+  },
+  {
+   "base": "reverse",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We take turns choosing three castaways we think are going home soonest. The earlier your pick gets voted out, the more points you get, so you want the weak ones.",
+   "alsoCouldBe": [],
+   "note": "Pick three expected to leave early, earlier leaving scores more.",
+   "id": "bb-reverse-plain",
+   "held": true
+  },
+  {
+   "base": "reverse",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick 3 ppl u think get voted out first. earlier = more pts",
+   "alsoCouldBe": [
+    "bootorder"
+   ],
+   "note": "Early exits score most; bootorder is the pre-season order game.",
+   "id": "bb-reverse-casual",
+   "held": false
+  },
+  {
+   "base": "reverse",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I like betting against people. Can I win by being right that someone's about to get the axe?",
+   "alsoCouldBe": [
+    "bootorder",
+    "confidence"
+   ],
+   "note": "Backing someone to leave; bootorder and confidence also reward calling who goes.",
+   "id": "bb-reverse-vague",
+   "held": false
+  },
+  {
+   "base": "reverse",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "Everyone's always saying who's going to get banished first. Could we do a version where you collect the folks you think are doomed? The more of a goner they are the better, so you want faithfuls who'll go early. sort of the opposite of normal picking.",
+   "alsoCouldBe": [
+    "bootorder",
+    "confidence"
+   ],
+   "note": "Collect people expected to leave early; bootorder and confidence reward calling who goes.",
+   "id": "bb-reverse-blind",
+   "held": false
+  },
+  {
+   "base": "hat",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Everyone just gets given a castaway by lucky dip. No picking, no setting anything up. Whichever person's castaway outlasts the rest wins.",
+   "alsoCouldBe": [],
+   "note": "Random assignment, no choices, longest lasting wins.",
+   "id": "bb-hat-plain",
+   "held": false
+  },
+  {
+   "base": "hat",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "just give us each a random player and whoever's lasts longest wins lol",
+   "alsoCouldBe": [],
+   "note": "Random player each, last longest.",
+   "id": "bb-hat-casual",
+   "held": true
+  },
+  {
+   "base": "hat",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Something super easy where I don't have to know anything about the show. Pure luck.",
+   "alsoCouldBe": [
+    "outlast"
+   ],
+   "note": "No knowledge needed and luck only; outlast is the same watch-only play with real picks.",
+   "id": "bb-hat-vague",
+   "held": false
+  },
+  {
+   "base": "hat",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like when we'd draw names for secret santa but for castaways. one name each, no strategy, nobody's good at it, and you just see whose person goes the furthest. my mom wants in and she's never seen the show.",
+   "alsoCouldBe": [
+    "outlast"
+   ],
+   "note": "Drawing names, one castaway each, furthest wins; outlast if the picking is assumed.",
+   "id": "bb-hat-blind",
+   "held": false
+  },
+  {
+   "base": "spread",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We take turns picking three castaways, but they have to come from different tribes so you can't stack up one tribe. Then we just watch, and the longer your people last, the more you score.",
+   "alsoCouldBe": [],
+   "note": "Three picks across different tribes, then watch; longer lasting scores more.",
+   "id": "bb-spread-plain",
+   "held": false
+  },
+  {
+   "base": "spread",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick 3 castaways but not from the same tribe, longer they last the more pts",
+   "alsoCouldBe": [],
+   "note": "Three picks from different tribes; lasting longer scores.",
+   "id": "bb-spread-casual",
+   "held": false
+  },
+  {
+   "base": "spread",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Make sure everyone ends up with a mix, not all their eggs in one basket.",
+   "alsoCouldBe": [
+    "outlast"
+   ],
+   "note": "A mix across groups; outlast is the same play without the mixing rule.",
+   "id": "bb-spread-vague",
+   "held": true
+  },
+  {
+   "base": "spread",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "its like diversifying, you can't take all the good ones from one side. i want a few people each but split between the different camps, and then after that it's just whoever stays on the island longest. similar to a seed from every region thing in a bracket.",
+   "alsoCouldBe": [
+    "outlast"
+   ],
+   "note": "Several picks, one per camp, then longest staying; outlast is the unconstrained version.",
+   "id": "bb-spread-blind",
+   "held": false
+  },
+  {
+   "base": "keeper",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Some of the same people keep coming back to The Challenge, so I want us to carry a couple of our favorites over from last time before we choose the others.",
+   "alsoCouldBe": [],
+   "note": "Carry a few from last season's roster into the new one; a returning cast.",
+   "id": "bb-keeper-plain",
+   "held": false
+  },
+  {
+   "base": "keeper",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "challenge vets come back so can we hold onto 2 from our last squad n fill the rest",
+   "alsoCouldBe": [],
+   "note": "Hold onto some from the last squad and fill the rest.",
+   "id": "bb-keeper-casual",
+   "held": false
+  },
+  {
+   "base": "keeper",
+   "voice": "vague",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "I don't want to start from nothing every season. What we did last time should matter.",
+   "alsoCouldBe": [
+    "fantasy",
+    "twoshows"
+   ],
+   "note": "Carrying last time into this one; twoshows also carries on, fantasy is the base most would assume.",
+   "id": "bb-keeper-vague",
+   "held": false
+  },
+  {
+   "base": "keeper",
+   "voice": "blind",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "like how in football some of my friends have the same players year after year, they protect a few and then pick up the rest. The Challenge has the same vets all the time so it'd work.",
+   "alsoCouldBe": [
+    "fantasy",
+    "twoshows"
+   ],
+   "note": "Protect a few players year to year then fill the rest; twoshows also carries over, fantasy is the underlying game.",
+   "id": "bb-keeper-blind",
+   "held": true
+  },
+  {
+   "base": "onemoment",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Each of us picks three people, but only one thing counts for scoring and we get to choose what it is, like who gets in the biggest fights or who talks to the camera most. Whoever's people do it the most wins.",
+   "alsoCouldBe": [],
+   "note": "Three picks and one chosen moment that scores.",
+   "id": "bb-onemoment-plain",
+   "held": true
+  },
+  {
+   "base": "onemoment",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we each get 3 ppl but only count how many times they cry lol",
+   "alsoCouldBe": [
+    "most"
+   ],
+   "note": "Three each and one counted moment; most is the guess-who-does-it-most game.",
+   "id": "bb-onemoment-casual",
+   "held": false
+  },
+  {
+   "base": "onemoment",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "What if we only cared about one little thing instead of the whole game? Like a funny thing the show does.",
+   "alsoCouldBe": [
+    "most"
+   ],
+   "note": "Only one little thing scores; most is the single guess version.",
+   "id": "bb-onemoment-vague",
+   "held": false
+  },
+  {
+   "base": "onemoment",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "i don't actually care who wins, i care who's the biggest drama. We choose a few castaways each and then scoring is just one single thing, we vote beforehand on what, like blindsides or tears, and the group with the most of that wins. not the usual immunity stuff.",
+   "alsoCouldBe": [
+    "most",
+    "fantasy"
+   ],
+   "note": "A few picks each with one chosen moment scoring; most (single guess), fantasy (picked castaways).",
+   "id": "bb-onemoment-blind",
+   "held": false
+  },
+  {
+   "base": "pool",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Every week before the episode each of us picks one castaway we think won't get voted out. Get it right and your run keeps going, get it wrong and it starts over, and whoever has the longest run of right picks wins.",
+   "alsoCouldBe": [],
+   "note": "One safe pick a week, scored by a run of right picks: pool.",
+   "id": "bb-pool-plain",
+   "held": false
+  },
+  {
+   "base": "pool",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "each round pick 1 person who doesnt get banished. longest streak of right ones wins",
+   "alsoCouldBe": [],
+   "note": "One pick a round to stay, longest streak: pool.",
+   "id": "bb-pool-casual",
+   "held": true
+  },
+  {
+   "base": "pool",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "something super low effort where all you do is name one person a week and whoever stays right the longest wins",
+   "alsoCouldBe": [
+    "lives",
+    "norepeat"
+   ],
+   "note": "One name a week and a longest run; the neighbours are the pick-who-stays games with strikes or no repeats.",
+   "id": "bb-pool-vague",
+   "held": false
+  },
+  {
+   "base": "pool",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "ok so its like the NFL knockout thing my brother-in-law runs where you take one team a week to win, except here its one person to make it through tribal. how many weeks in a row you were right, thats your score. nobody drafts anything",
+   "alsoCouldBe": [
+    "lives",
+    "norepeat"
+   ],
+   "note": "Borrows an NFL knockout pool; one safe pick per week with a streak. Lives and norepeat are the same family.",
+   "id": "bb-pool-blind",
+   "held": false
+  },
+  {
+   "base": "lives",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each week you choose one castaway you think survives the vote. A wrong guess costs you a strike, two strikes and you're out, except you can buy your way back in one time if it's before the merge.",
+   "alsoCouldBe": [],
+   "note": "Strikes plus one buy-back before the merge: lives.",
+   "id": "bb-lives-plain",
+   "held": false
+  },
+  {
+   "base": "lives",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick someone safe every wk, u get 2 strikes b4 ur out, one comeback allowed b4 merge",
+   "alsoCouldBe": [],
+   "note": "Two strikes and a comeback: lives.",
+   "id": "bb-lives-casual",
+   "held": false
+  },
+  {
+   "base": "lives",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like a survive-the-week thing but forgiving, you dont get kicked out the first time youre wrong",
+   "alsoCouldBe": [
+    "pool",
+    "norepeat"
+   ],
+   "note": "Forgiving version of one safe pick a week; pool or norepeat if the forgiveness is missed.",
+   "id": "bb-lives-vague",
+   "held": true
+  },
+  {
+   "base": "lives",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my cousins march madness group does this thing where one miss isnt the end, its like a second chance round. so each tribal we'd say one person whos gonna make it, and if you whiff you've got a spare, and I think you can pay to get back in early on",
+   "alsoCouldBe": [
+    "pool",
+    "norepeat"
+   ],
+   "note": "Spare chances and a re-entry point at lives; pool or norepeat if the spare is read as a reset or a one-and-done.",
+   "id": "bb-lives-blind",
+   "held": false
+  },
+  {
+   "base": "norepeat",
+   "voice": "plain",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "Every week we each choose one couple that won't be eliminated, but you can never choose the same couple again. If your couple goes home you're out, and the last one still in wins.",
+   "alsoCouldBe": [],
+   "note": "Safe pick, never the same twice, one miss out: norepeat.",
+   "id": "bb-norepeat-plain",
+   "held": false
+  },
+  {
+   "base": "norepeat",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick someone safe each week but cant pick the same person again. wrong = out",
+   "alsoCouldBe": [],
+   "note": "Safe pick, no reuse, one miss out: norepeat.",
+   "id": "bb-norepeat-casual",
+   "held": false
+  },
+  {
+   "base": "norepeat",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "one pick a week and you slowly run out of good options, last person left wins",
+   "alsoCouldBe": [
+    "pool",
+    "lives"
+   ],
+   "note": "Running out of options hints at no reuse; last one left could be pool or lives.",
+   "id": "bb-norepeat-vague",
+   "held": false
+  },
+  {
+   "base": "norepeat",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "its like the knockout pick'em at my office, one pick a week, you burn them as you go so by the merge youre picking from scraps. get one wrong and your eliminated, no rebuys",
+   "alsoCouldBe": [
+    "pool",
+    "lives"
+   ],
+   "note": "Burning picks and one-and-done is norepeat; the office knockout framing could also land on pool or lives.",
+   "id": "bb-norepeat-blind",
+   "held": true
+  },
+  {
+   "base": "picks",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Before each episode I choose one castaway and get whatever points they score in that episode, for things like winning immunity or finding an idol. You can pick the same person every week if they're any good.",
+   "alsoCouldBe": [],
+   "note": "One castaway scored on what they do, repeats allowed: picks.",
+   "id": "bb-picks-plain",
+   "held": true
+  },
+  {
+   "base": "picks",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "each week pick one couple and get whatever score they get that night",
+   "alsoCouldBe": [],
+   "note": "One couple a week, their points: picks.",
+   "id": "bb-picks-casual",
+   "held": false
+  },
+  {
+   "base": "picks",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just pick somebody to root for each week and see how they do",
+   "alsoCouldBe": [
+    "fantasy",
+    "bestball"
+   ],
+   "note": "One person a week to root for; fantasy-like but with no team.",
+   "id": "bb-picks-vague",
+   "held": false
+  },
+  {
+   "base": "picks",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Basically fantasy football but only one slot and you can swap it every week. Like picking your starting QB, except its whoever you think does the most on Wednesday. Nothing to draft, nothing to hold on to",
+   "alsoCouldBe": [
+    "fantasy",
+    "bestball"
+   ],
+   "note": "One swappable slot scored on performance is picks; fantasy football wording points to fantasy-style games too.",
+   "id": "bb-picks-blind",
+   "held": false
+  },
+  {
+   "base": "objectives",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Each episode has a list of things that could happen, like who wins the daily or who gets an elimination win. We each choose three people and get a point every time one of them hits one of those things.",
+   "alsoCouldBe": [],
+   "note": "A set list of goals per episode, three people, a point per goal hit: objectives.",
+   "id": "bb-objectives-plain",
+   "held": false
+  },
+  {
+   "base": "objectives",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "each ep has a checklist (win immunity, find idol etc), i pick 3 castaways & get pts for each thing they tick off",
+   "alsoCouldBe": [],
+   "note": "Checklist of goals, three picks: objectives.",
+   "id": "bb-objectives-casual",
+   "held": true
+  },
+  {
+   "base": "objectives",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a game where the show hands you things to look out for and you pick people who might do them",
+   "alsoCouldBe": [
+    "fantasy",
+    "bingo"
+   ],
+   "note": "Things to look out for with people picked; fantasy-style scoring or bingo-like ticking.",
+   "id": "bb-objectives-vague",
+   "held": false
+  },
+  {
+   "base": "objectives",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Kind of like a scavenger hunt, or those quest lists in video games? every episode has a to do list, win the immunity, find an idol, that sort of thing, and you choose who you think will pull them off. Three people I think. You get credit for what they get done",
+   "alsoCouldBe": [
+    "fantasy",
+    "bingo"
+   ],
+   "note": "To-do list per episode with three picks is objectives; ticking items could be bingo, people-scoring could be fantasy.",
+   "id": "bb-objectives-blind",
+   "held": false
+  },
+  {
+   "base": "confidence",
+   "voice": "plain",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "Before each show, line up every couple from the one you're surest will be eliminated down to the least likely. The higher you put the couple who actually leaves, the more points you get.",
+   "alsoCouldBe": [],
+   "note": "Ranking all of them by sureness, points by rank: confidence.",
+   "id": "bb-confidence-plain",
+   "held": false
+  },
+  {
+   "base": "confidence",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "rank everyone by who's most likely to get voted out, higher on ur list = more pts if ur right",
+   "alsoCouldBe": [],
+   "note": "Ranking by likelihood: confidence.",
+   "id": "bb-confidence-casual",
+   "held": false
+  },
+  {
+   "base": "confidence",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "you dont just pick one person, you say how sure you are about everybody",
+   "alsoCouldBe": [
+    "sheet",
+    "bootorder"
+   ],
+   "note": "Sureness across everyone suggests ranking; sheet or bootorder if read as just several guesses or an order.",
+   "id": "bb-confidence-vague",
+   "held": true
+  },
+  {
+   "base": "confidence",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "Like that NFL thing where you rank every game by how sure you are, 16 for your best one down to 1. But with the round table. So you stack all the players from most likely banished to least, and if the banished one is up near the top of your stack you get loads, down at the bottom barely anything",
+   "alsoCouldBe": [
+    "bootorder",
+    "sheet"
+   ],
+   "note": "Ranking every option by sureness for one outcome is confidence; bootorder is the whole-season order version.",
+   "id": "bb-confidence-blind",
+   "held": false
+  },
+  {
+   "base": "sheet",
+   "voice": "plain",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "Before each episode we fill out three questions: who gets banished at the round table, who wins the shield, and whether a new Traitor gets recruited. A point for each right answer.",
+   "alsoCouldBe": [],
+   "note": "A fixed few questions each episode: sheet.",
+   "id": "bb-sheet-plain",
+   "held": false
+  },
+  {
+   "base": "sheet",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "3 q's before every ep, like who gets voted out, who wins immunity, any idol found. pts for each right",
+   "alsoCouldBe": [],
+   "note": "Three questions per episode: sheet.",
+   "id": "bb-sheet-casual",
+   "held": false
+  },
+  {
+   "base": "sheet",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a short quiz-ish thing before each episode on what's going to happen",
+   "alsoCouldBe": [
+    "calls",
+    "trivia"
+   ],
+   "note": "Quiz-ish before the episode on what will happen; calls if the questions are free-form, trivia if about the past.",
+   "id": "bb-sheet-vague",
+   "held": false
+  },
+  {
+   "base": "sheet",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "something like a bracket but weekly? same questions for everyone, we all answer before it airs, like whos on the chopping block, who gets the necklace, does anybody dig up an idol. points just for being right",
+   "alsoCouldBe": [
+    "calls",
+    "parlay"
+   ],
+   "note": "Same questions for all, answered before airing: sheet; calls if the questions vary, parlay if the questions are combined.",
+   "id": "bb-sheet-blind",
+   "held": true
+  },
+  {
+   "base": "seasonpred",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Before the season gets going, everyone picks who they think will win, plus the two others who'll sit next to them at the end. 5 points for getting the winner, 1 for each of the other two you got right.",
+   "alsoCouldBe": [],
+   "note": "Winner and the last three before it starts: seasonpred.",
+   "id": "bb-seasonpred-plain",
+   "held": true
+  },
+  {
+   "base": "seasonpred",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick who makes it to the end b4 ep 1, winner worth most",
+   "alsoCouldBe": [],
+   "note": "Before the start, winner worth most: seasonpred.",
+   "id": "bb-seasonpred-casual",
+   "held": false
+  },
+  {
+   "base": "seasonpred",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "predictions made right at the start that we dont find out about for months",
+   "alsoCouldBe": [
+    "seal",
+    "bootorder"
+   ],
+   "note": "Early picks resolved at the end: seasonpred; seal if timing matters, bootorder if the whole cast is placed.",
+   "id": "bb-seasonpred-vague",
+   "held": false
+  },
+  {
+   "base": "seasonpred",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "I want something like a futures bet you place in week one, whos gonna be standing at the end and who takes the money. Everyone locks it in before the first banishment and then we wait. More for the champ, a bit for the people who just got there",
+   "alsoCouldBe": [
+    "seal",
+    "bootorder"
+   ],
+   "note": "Futures-style picks made before it starts: seasonpred; seal is a similar winner-timing game.",
+   "id": "bb-seasonpred-blind",
+   "held": false
+  },
+  {
+   "base": "bootorder",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Before the season starts, everyone lists all the castaways in the order they think they'll be voted out, first gone to last. You score 2 for each person you placed within two spots of where they actually went.",
+   "alsoCouldBe": [],
+   "note": "Whole cast ordered before the start, scored by nearness: bootorder.",
+   "id": "bb-bootorder-plain",
+   "held": false
+  },
+  {
+   "base": "bootorder",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "rank the whole cast by when theyll get voted out b4 the season, pts if ur close",
+   "alsoCouldBe": [
+    "confidence"
+   ],
+   "note": "Whole-cast order before the season: bootorder; confidence is a per-episode ranking.",
+   "id": "bb-bootorder-casual",
+   "held": true
+  },
+  {
+   "base": "bootorder",
+   "voice": "vague",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "guessing how the whole thing plays out, in order, before it even starts",
+   "alsoCouldBe": [
+    "confidence",
+    "seasonpred"
+   ],
+   "note": "A whole-season ordering; confidence ranks per episode, seasonpred only the end.",
+   "id": "bb-bootorder-vague",
+   "held": false
+  },
+  {
+   "base": "bootorder",
+   "voice": "blind",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "Like a draft order or a bracket but backwards? Before the first dance you write down all the couples in the order you think theyll get sent packing, the first to leave at the top. If youre off by only a spot or two you still get something",
+   "alsoCouldBe": [
+    "confidence",
+    "seasonpred"
+   ],
+   "note": "Listing every couple in leaving order with credit for being close: bootorder; confidence and seasonpred are neighbours.",
+   "id": "bb-bootorder-blind",
+   "held": false
+  },
+  {
+   "base": "most",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Pick any moment you like, say crying or hunting for idols, and name the person you think will do it the most from start to finish. If you're right when the finale comes you get 5 points.",
+   "alsoCouldBe": [],
+   "note": "Any moment, who does it most by the end: most.",
+   "id": "bb-most-plain",
+   "held": false
+  },
+  {
+   "base": "most",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "who wins the most dailies by the end? pick someone, 5 pts if ur right",
+   "alsoCouldBe": [],
+   "note": "One person who does a thing the most: most.",
+   "id": "bb-most-casual",
+   "held": false
+  },
+  {
+   "base": "most",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a season long bet on who's the most something",
+   "alsoCouldBe": [
+    "seasonpred",
+    "overunder"
+   ],
+   "note": "Who is the most of something, over the season: most; seasonpred or overunder as other season-long guesses.",
+   "id": "bb-most-vague",
+   "held": true
+  },
+  {
+   "base": "most",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "ok so its a bit like those side bets on the Super Bowl, who gets the first TD, but for the whole show. somebodys gonna cry the most, somebodys gonna find the most idols, I just want to say who and get points at the end if Im right. doesnt have to be something the game actually counts",
+   "alsoCouldBe": [
+    "overunder",
+    "seasonpred"
+   ],
+   "note": "Naming a person for any moment across the season is most; the sports-bet framing nudges toward overunder.",
+   "id": "bb-most-blind",
+   "held": false
+  },
+  {
+   "base": "calls",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Before each episode everyone makes a couple of guesses about something that'll happen in it, like someone crying or a challenge ending in a tie, and while we watch we judge them. Most right wins.",
+   "alsoCouldBe": [],
+   "note": "Free-form guesses judged by the couch: calls.",
+   "id": "bb-calls-plain",
+   "held": false
+  },
+  {
+   "base": "calls",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "couple guesses before each ep on what happens, we judge em live on the couch, most right wins",
+   "alsoCouldBe": [],
+   "note": "Own guesses settled by the couch: calls.",
+   "id": "bb-calls-casual",
+   "held": false
+  },
+  {
+   "base": "calls",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just guessing things that happen in the episode and arguing about whether it counted",
+   "alsoCouldBe": [
+    "livecalls",
+    "sheet"
+   ],
+   "note": "Guessing things in the episode and arguing: calls; livecalls if during, sheet if fixed questions.",
+   "id": "bb-calls-vague",
+   "held": false
+  },
+  {
+   "base": "calls",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "its like those bar trivia bets but for the show. we each throw out a couple things we think will happen tonight, like Jeff says dig deep or somebody cries, and then whoever is watching decides if it happened. I guess whoever hit the most is the winner",
+   "alsoCouldBe": [
+    "sheet",
+    "bingo"
+   ],
+   "note": "Own guesses decided by the watchers: calls; sheet and bingo are the neighbours.",
+   "id": "bb-calls-blind",
+   "held": true
+  },
+  {
+   "base": "livecalls",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "While the episode is playing, you make guesses about what's going to happen next, like who's about to find an idol, and the sooner you say it before it happens the more it's worth.",
+   "alsoCouldBe": [],
+   "note": "Guessing during the episode, earlier pays more: livecalls.",
+   "id": "bb-livecalls-plain",
+   "held": true
+  },
+  {
+   "base": "livecalls",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess stuff as the ep plays, sooner u say it the more pts",
+   "alsoCouldBe": [],
+   "note": "Guessing while it plays, early pays: livecalls.",
+   "id": "bb-livecalls-casual",
+   "held": false
+  },
+  {
+   "base": "livecalls",
+   "voice": "vague",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "calling things as they happen, like a sports game",
+   "alsoCouldBe": [
+    "calls",
+    "sheet"
+   ],
+   "note": "Calling things as they happen: livecalls; calls if before the episode.",
+   "id": "bb-livecalls-vague",
+   "held": false
+  },
+  {
+   "base": "livecalls",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "More like in-game betting on a sportsbook app but with no money. While tribal is on you hit a button for who you think is getting voted, and if youre early you get a bigger payout. Late is basically nothing",
+   "alsoCouldBe": [
+    "calls",
+    "sheet"
+   ],
+   "note": "Early live guessing with a larger payout: livecalls; calls or sheet if read as plain guessing.",
+   "id": "bb-livecalls-blind",
+   "held": false
+  },
+  {
+   "base": "overunder",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "There's a number for the season and a line, will there be more or fewer than 8 eliminations before the final? We each say higher or lower and whoever's right gets the point.",
+   "alsoCouldBe": [],
+   "note": "A line to be beaten or not: overunder.",
+   "id": "bb-overunder-plain",
+   "held": false
+  },
+  {
+   "base": "overunder",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "will anyone get a perfect 40 this season? more or less than 3 perfect scores?",
+   "alsoCouldBe": [],
+   "note": "More or less than a number: overunder.",
+   "id": "bb-overunder-casual",
+   "held": true
+  },
+  {
+   "base": "overunder",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess whether something will happen a lot or not much this season",
+   "alsoCouldBe": [
+    "most",
+    "seasonpred"
+   ],
+   "note": "A lot or a little of something over the season: overunder; most or seasonpred for season guesses.",
+   "id": "bb-overunder-vague",
+   "held": false
+  },
+  {
+   "base": "overunder",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like a sportsbook line, the book says 6.5 and you take the high side or the low side. except its idols found this season and nobodys paying anybody",
+   "alsoCouldBe": [
+    "most",
+    "calls"
+   ],
+   "note": "A line with a high or low side on a count: overunder; most for count-based season guesses.",
+   "id": "bb-overunder-blind",
+   "held": false
+  },
+  {
+   "base": "pairs",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "There's a list of ten pairs of castaways, same ones for everyone, and for each pair you say which one stays in the game longer than the other. A point for each you get right.",
+   "alsoCouldBe": [],
+   "note": "Fixed pairs, pick the one who stays longer: pairs.",
+   "id": "bb-pairs-plain",
+   "held": false
+  },
+  {
+   "base": "pairs",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "two ppl, which one stays in longer, 10 of them, point each",
+   "alsoCouldBe": [],
+   "note": "Pairs with one to stay longer: pairs.",
+   "id": "bb-pairs-casual",
+   "held": false
+  },
+  {
+   "base": "pairs",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a bunch of little coin flips before the season starts",
+   "alsoCouldBe": [
+    "bootorder",
+    "confidence"
+   ],
+   "note": "Many small two-way choices: pairs; bootorder or confidence for ordering.",
+   "id": "bb-pairs-vague",
+   "held": true
+  },
+  {
+   "base": "pairs",
+   "voice": "blind",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Remember those tournament bracket things where you choose between two seeds? Like that, we each get the same list of matchups of two competitors and you say who makes it further in the season, one at a time, and tally how many you nailed",
+   "alsoCouldBe": [
+    "bootorder",
+    "confidence"
+   ],
+   "note": "Two-way picks on who goes further: pairs; bootorder or confidence for placing everyone.",
+   "id": "bb-pairs-blind",
+   "held": false
+  },
+  {
+   "base": "split",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "At the finale the jurors vote for who should win. We each guess how those votes will break down between the finalists, like 5 to 3 to 0, and the exact split gets 5 points.",
+   "alsoCouldBe": [],
+   "note": "Guess how the votes divide: split.",
+   "id": "bb-split-plain",
+   "held": false
+  },
+  {
+   "base": "split",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess the final tally, like 7-1-0 or whatever. exact = 5 pts",
+   "alsoCouldBe": [],
+   "note": "Tally at the end, exact for points: split.",
+   "id": "bb-split-casual",
+   "held": false
+  },
+  {
+   "base": "split",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a guess about how close the ending will be",
+   "alsoCouldBe": [
+    "seasonpred",
+    "seal"
+   ],
+   "note": "How close the end is: split; seasonpred or seal for end guesses.",
+   "id": "bb-split-vague",
+   "held": false
+  },
+  {
+   "base": "split",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Think of it as the spread but for the ending. I want everybody to guess the score of the finale, three people, a bunch of votes from the folks voted out earlier, and the exact numbers matter. Closer the better maybe? Or only exact",
+   "alsoCouldBe": [
+    "seasonpred",
+    "seal"
+   ],
+   "note": "Guessing the numbers of votes at the finale: split; seasonpred or seal if read as winner guessing.",
+   "id": "bb-split-blind",
+   "held": true
+  },
+  {
+   "base": "quote",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Every episode of Survivor has a title that's something someone says in it. Before it airs, name the castaway you think will say it; a point if you're right.",
+   "alsoCouldBe": [],
+   "note": "Guess which castaway said the title line: quote.",
+   "id": "bb-quote-plain",
+   "held": true
+  },
+  {
+   "base": "quote",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "ep titles r quotes right? guess which castaway said it, 1 pt each",
+   "alsoCouldBe": [],
+   "note": "Titles are quotes, guess the speaker: quote.",
+   "id": "bb-quote-casual",
+   "held": false
+  },
+  {
+   "base": "quote",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "something about the names of the episodes",
+   "alsoCouldBe": [
+    "calls",
+    "sheet"
+   ],
+   "note": "Episode names as the game: quote; calls or sheet for general guessing.",
+   "id": "bb-quote-vague",
+   "held": false
+  },
+  {
+   "base": "quote",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a guessing game like name that tune but with the episode names, where every week has a headline phrase in quote marks and someone on the island said it, you've got to say which person. Do it before we watch, point for each",
+   "alsoCouldBe": [
+    "calls",
+    "sheet"
+   ],
+   "note": "Phrase from the title and a person: quote; calls or sheet if read as general guessing.",
+   "id": "bb-quote-blind",
+   "held": false
+  },
+  {
+   "base": "seal",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "You guess who will win the season, and you can do it any time you like, but the sooner you say it the more it's worth. If you're right you get the points, and if several of us are right we split them.",
+   "alsoCouldBe": [],
+   "note": "Guess the winner any time, earlier worth more, shared: seal.",
+   "id": "bb-seal-plain",
+   "held": false
+  },
+  {
+   "base": "seal",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "call the winner whenever ur ready, earlier = more pts, if more than one person right they split",
+   "alsoCouldBe": [],
+   "note": "Winner whenever ready, earlier pays more: seal.",
+   "id": "bb-seal-casual",
+   "held": true
+  },
+  {
+   "base": "seal",
+   "voice": "vague",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "a game of nerve where you decide when to say who you think is going to win",
+   "alsoCouldBe": [
+    "seasonpred",
+    "livecalls"
+   ],
+   "note": "Timing of a winner call: seal; seasonpred for the winner, livecalls for timing.",
+   "id": "bb-seal-vague",
+   "held": false
+  },
+  {
+   "base": "seal",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Sort of like buying shares in the eventual champ: you put your name next to the winner, early on its cheap but pays big if youre right, and by the final tribal its no use. If a few of us pick the same person we all share it",
+   "alsoCouldBe": [
+    "seasonpred",
+    "market"
+   ],
+   "note": "Winner picks that pay more the earlier you commit: seal; seasonpred or market from the shares wording.",
+   "id": "bb-seal-blind",
+   "held": false
+  },
+  {
+   "base": "bank",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Everybody starts with 500 points and before each episode we put some of them on three guesses, like who gets voted out. Right guesses win points, wrong ones lose what we put on them. Points only, no real money.",
+   "alsoCouldBe": [],
+   "note": "States the 500 points, three guesses and win/lose stakes directly.",
+   "id": "bb-bank-plain",
+   "held": false
+  },
+  {
+   "base": "bank",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone gets 500 pts, put some on 3 guesses each ep, win or lose it. points not cash lol",
+   "alsoCouldBe": [],
+   "note": "500 points plus 3 guesses per episode.",
+   "id": "bb-bank-casual",
+   "held": false
+  },
+  {
+   "base": "bank",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want everyone to have something on the line every episode, like a pile of chips they can lose.",
+   "alsoCouldBe": [
+    "props",
+    "double"
+   ],
+   "note": "Only a stakes feeling (chips to lose); could be a sheet of things to bet on or a stake on one guess.",
+   "id": "bb-bank-vague",
+   "held": true
+  },
+  {
+   "base": "bank",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "you know how sports apps let you build a slip and spread your cash around a few picks? that but for tribal, with pretend points. you start with a stack, put chunks on a few guesses, hits pay and misses eat your stack. same starting stack for everybody obviously",
+   "alsoCouldBe": [
+    "parlay",
+    "props"
+   ],
+   "note": "Starting stack spread across several guesses; borrowed betting-slip words could also mean a parlay or a sheet of bets.",
+   "id": "bb-bank-blind",
+   "held": false
+  },
+  {
+   "base": "props",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Every episode comes with a list of five things that could happen, like who goes home or whether anyone finds an idol, and we each put points from our 500 on the ones we like.",
+   "alsoCouldBe": [],
+   "note": "A fresh list of five things to put points on each episode.",
+   "id": "bb-props-plain",
+   "held": false
+  },
+  {
+   "base": "props",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "menu of 5 things to bet on each ep (who's eliminated, who wins the daily etc), everyone starts w 500 pts",
+   "alsoCouldBe": [],
+   "note": "A menu of five bets per episode from a 500 bank.",
+   "id": "bb-props-casual",
+   "held": false
+  },
+  {
+   "base": "props",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'd love a fun little menu of stuff to put points on each episode, so there's always something to have an opinion about.",
+   "alsoCouldBe": [
+    "bank",
+    "sheet"
+   ],
+   "note": "A menu of things per episode; the betting bank or a prediction sheet could fit.",
+   "id": "bb-props-vague",
+   "held": false
+  },
+  {
+   "base": "props",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "kind of like the halftime stuff at the super bowl, will the coin toss be heads, how long is the anthem. a bunch of little odds and ends each week for the show and you stick fake points on whichever you fancy. everyone starts with the same amount",
+   "alsoCouldBe": [
+    "bank",
+    "sheet",
+    "calls"
+   ],
+   "note": "Halftime-style side wagers on a fixed list each week; close neighbours are the general bank, a prediction sheet and the calls.",
+   "id": "bb-props-blind",
+   "held": true
+  },
+  {
+   "base": "parlay",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Before each episode guess who gets voted out and who wins immunity. If you get both right your points are tripled.",
+   "alsoCouldBe": [],
+   "note": "Two guesses, both right pays triple.",
+   "id": "bb-parlay-plain",
+   "held": true
+  },
+  {
+   "base": "parlay",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "guess who gets eliminated and who tops the judges' scores, both right = triple pts",
+   "alsoCouldBe": [],
+   "note": "Two guesses and a triple for both right, on a dancing show.",
+   "id": "bb-parlay-casual",
+   "held": false
+  },
+  {
+   "base": "parlay",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want that all-or-nothing feeling where nailing two things at once feels huge.",
+   "alsoCouldBe": [
+    "bank",
+    "sheet"
+   ],
+   "note": "Two things at once paying big; a general bank or a plain two-question sheet are the neighbours.",
+   "id": "bb-parlay-vague",
+   "held": false
+  },
+  {
+   "base": "parlay",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like a football accumulator but for tribal council. two legs, who goes home and who wins the necklace, and only if both land do you get a way bigger payout than either would alone. fake points obviously",
+   "alsoCouldBe": [
+    "bank",
+    "sheet"
+   ],
+   "note": "Accumulator with two legs paying bigger when both land; neighbours are the bank and the prediction sheet.",
+   "id": "bb-parlay-blind",
+   "held": false
+  },
+  {
+   "base": "pot",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each episode there are 10 points up for grabs for whoever guesses who gets voted out. If a few of us get it right we share them, so being right alone is worth the most.",
+   "alsoCouldBe": [],
+   "note": "Fixed 10 points shared among everyone right.",
+   "id": "bb-pot-plain",
+   "held": false
+  },
+  {
+   "base": "pot",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "10 pts up for grabs each ep for guessing who gets banished, if 3 of us are right we cut it 3 ways",
+   "alsoCouldBe": [],
+   "note": "10 points shared between the right guessers.",
+   "id": "bb-pot-casual",
+   "held": true
+  },
+  {
+   "base": "pot",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want a reason to go against the crowd. being right should feel better when nobody else is.",
+   "alsoCouldBe": [
+    "jackpot",
+    "sheet"
+   ],
+   "note": "Rewarding lone rightness points to a shared prize; jackpot or a plain sheet could also fit.",
+   "id": "bb-pot-vague",
+   "held": false
+  },
+  {
+   "base": "pot",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "office lottery energy, the prize gets divided by however many people had the winning ticket. every episode there's a prize and you pick who goes home, more people picking right means smaller slices",
+   "alsoCouldBe": [
+    "jackpot",
+    "sheet"
+   ],
+   "note": "Prize divided among winners; jackpot also has a prize, a sheet also guesses who goes home.",
+   "id": "bb-pot-blind",
+   "held": false
+  },
+  {
+   "base": "double",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Guess who goes home each episode and say how many of your points you're willing to risk on it. If you're right you win that many again, if you're wrong you lose them.",
+   "alsoCouldBe": [],
+   "note": "Free-sized stake, right wins the same again, wrong loses it.",
+   "id": "bb-double-plain",
+   "held": false
+  },
+  {
+   "base": "double",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "guess who's eliminated and put as many points as u want on it, right = double, wrong = gone",
+   "alsoCouldBe": [],
+   "note": "Chosen stake, doubled or lost.",
+   "id": "bb-double-casual",
+   "held": false
+  },
+  {
+   "base": "double",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "something where you can go big when you feel sure and play it safe when you don't.",
+   "alsoCouldBe": [
+    "bank",
+    "confidence"
+   ],
+   "note": "Sizing your risk by certainty; the bank also has stakes and confidence picks reward surer calls.",
+   "id": "bb-double-vague",
+   "held": true
+  },
+  {
+   "base": "double",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like betting on a horse where you decide the amount, not the odds. so you name the person you think is gone, then push however much of your score forward, a lot if you're certain, little if not. lose it and it's gone, hit it and it comes back doubled",
+   "alsoCouldBe": [
+    "bank",
+    "confidence"
+   ],
+   "note": "One guess with a size you choose, doubled or lost; the bank and confidence picks are neighbours.",
+   "id": "bb-double-blind",
+   "held": false
+  },
+  {
+   "base": "jackpot",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Guess who gets voted out each episode. If nobody gets it right the prize points get added to next episode's, so it keeps growing until somebody nails it.",
+   "alsoCouldBe": [],
+   "note": "Prize grows when nobody is right.",
+   "id": "bb-jackpot-plain",
+   "held": false
+  },
+  {
+   "base": "jackpot",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess the boot, if nobody gets it the prize stacks onto next weeks",
+   "alsoCouldBe": [],
+   "note": "Prize stacks up when nobody is right.",
+   "id": "bb-jackpot-casual",
+   "held": false
+  },
+  {
+   "base": "jackpot",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want the stakes to build when everyone's wrong, so a hard week makes the next one huge.",
+   "alsoCouldBe": [
+    "pot",
+    "sheet"
+   ],
+   "note": "Stakes that grow after misses; pot also has a prize and sheet also guesses who goes home.",
+   "id": "bb-jackpot-vague",
+   "held": false
+  },
+  {
+   "base": "jackpot",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "like the lottery when nobody has the numbers and the prize just sits there and gets bigger. we do that with who gets banished each round, and then whoever finally gets it takes the lot",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "Lottery rollover on the banishment guess; pot is the other prize-per-episode game.",
+   "id": "bb-jackpot-blind",
+   "held": true
+  },
+  {
+   "base": "h2hpicks",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Before each elimination, everybody picks one person they think survives. Then you're paired against someone in our group and whoever's pick makes it through wins that round. Most rounds won takes it.",
+   "alsoCouldBe": [],
+   "note": "Survivor picks plus a weekly one-on-one with a friend.",
+   "id": "bb-h2hpicks-plain",
+   "held": true
+  },
+  {
+   "base": "h2hpicks",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick one who stays each week then face a friend, if yours stays and theirs goes u win the week",
+   "alsoCouldBe": [],
+   "note": "Pick who stays, paired with a friend.",
+   "id": "bb-h2hpicks-casual",
+   "held": false
+  },
+  {
+   "base": "h2hpicks",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "something like a weekly one-on-one with my brother in law but with the show.",
+   "alsoCouldBe": [
+    "h2h",
+    "pool"
+   ],
+   "note": "Weekly one-on-one; the fantasy head-to-head league is the other duel game, and the pool is the pick-who-stays game.",
+   "id": "bb-h2hpicks-vague",
+   "held": false
+  },
+  {
+   "base": "h2hpicks",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "you know the fantasy football thing where you only play one person a week? same idea but the thing you pick is just someone who makes it through tribal. I choose one, you choose one, if mine's gone and yours isn't you take the week",
+   "alsoCouldBe": [
+    "h2h",
+    "pool"
+   ],
+   "note": "Weekly matchups with a single pick who stays; h2h is the team version, pool the solo version.",
+   "id": "bb-h2hpicks-blind",
+   "held": false
+  },
+  {
+   "base": "teams",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Split our group into two sides at random. Everybody drafts their own set of competitors, and each side's score is the average of its members' scores.",
+   "alsoCouldBe": [],
+   "note": "Random two sides, averaged scores.",
+   "id": "bb-teams-plain",
+   "held": false
+  },
+  {
+   "base": "teams",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "split us randomly into 2 squads, everyone has own fantasy roster, squad score = avg",
+   "alsoCouldBe": [],
+   "note": "Two squads, averaged.",
+   "id": "bb-teams-casual",
+   "held": true
+  },
+  {
+   "base": "teams",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'd like us to be on sides, like it's us against them, but still everyone playing their own thing.",
+   "alsoCouldBe": [
+    "h2h"
+   ],
+   "note": "Sides with individual play; h2h also pits people against each other.",
+   "id": "bb-teams-vague",
+   "held": false
+  },
+  {
+   "base": "teams",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we always do red vs blue for game nights, can we do that for this? everyone still picks their own people and gets their own points but those get lumped in with the rest of your side, averaged so the side with more people isn't unfair",
+   "alsoCouldBe": [
+    "fantasy",
+    "h2h"
+   ],
+   "note": "Two sides averaged over individual rosters; plain fantasy and h2h are neighbours.",
+   "id": "bb-teams-blind",
+   "held": false
+  },
+  {
+   "base": "race",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "It's a normal fantasy league, but with a finish line at 50 points. Whoever gets there first wins and the game ends right there, even if the season keeps going.",
+   "alsoCouldBe": [],
+   "note": "Fantasy with a points finish line.",
+   "id": "bb-race-plain",
+   "held": false
+  },
+  {
+   "base": "race",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "fantasy league but hit 50 pts and ur done, game over, winner",
+   "alsoCouldBe": [],
+   "note": "Fantasy to 50 points.",
+   "id": "bb-race-casual",
+   "held": false
+  },
+  {
+   "base": "race",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I don't want it to drag on all season, just end once someone's clearly won.",
+   "alsoCouldBe": [
+    "fantasy",
+    "bestball"
+   ],
+   "note": "Ending early; ordinary fantasy or best ball could be what they mean with a shorter run.",
+   "id": "bb-race-vague",
+   "held": true
+  },
+  {
+   "base": "race",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like playing to 21 in a card game or the target score in darts. keep a running total of whatever your castaways do and the moment one of us crosses the line, that's it, nobody else gets to catch up.",
+   "alsoCouldBe": [
+    "fantasy"
+   ],
+   "note": "Target score on a running total of castaway scoring; fantasy is the base.",
+   "id": "bb-race-blind",
+   "held": false
+  },
+  {
+   "base": "coop",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "All of us guess who goes home each episode as one group against the show. We have three misses between us to spend, and every episode where nobody gets it right costs one. Run out and we lose.",
+   "alsoCouldBe": [],
+   "note": "Group against the show with shared lives.",
+   "id": "bb-coop-plain",
+   "held": false
+  },
+  {
+   "base": "coop",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "no competing, we all guess the boot, bad week for all of us = lose a shared life",
+   "alsoCouldBe": [],
+   "note": "Shared lives against the show.",
+   "id": "bb-coop-casual",
+   "held": false
+  },
+  {
+   "base": "coop",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want the group to be on the same side for once instead of fighting each other.",
+   "alsoCouldBe": [
+    "lives",
+    "majority"
+   ],
+   "note": "Group on one side; lives also has lives, majority has group-guessing.",
+   "id": "bb-coop-vague",
+   "held": false
+  },
+  {
+   "base": "coop",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "like those escape room things or Pandemic where you're all on one side against the game. we throw our guesses at who gets banished, if the whole table misses it's a strike against all of us and after enough strikes game over",
+   "alsoCouldBe": [
+    "lives"
+   ],
+   "note": "Shared strikes on the banishment guess; lives has strikes too.",
+   "id": "bb-coop-blind",
+   "held": true
+  },
+  {
+   "base": "twovone",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "There's only three of us. Each episode two of us team up against the third, and we take turns being the odd one out.",
+   "alsoCouldBe": [],
+   "note": "Three people, two against one, rotating.",
+   "id": "bb-twovone-plain",
+   "held": true
+  },
+  {
+   "base": "twovone",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "theres 3 of us, 2 team up vs the 3rd each ep, rotate who's alone",
+   "alsoCouldBe": [],
+   "note": "Three people, two vs one.",
+   "id": "bb-twovone-casual",
+   "held": false
+  },
+  {
+   "base": "twovone",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we're a trio and I want something fair for three people so nobody gets left out all the time.",
+   "alsoCouldBe": [
+    "teams",
+    "h2h"
+   ],
+   "note": "A three-person group wanting fairness; teams and h2h are other ways to pair up.",
+   "id": "bb-twovone-vague",
+   "held": false
+  },
+  {
+   "base": "twovone",
+   "voice": "blind",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "me and my two roommates watch every week and one of us always wins. can we make it like a mario kart thing where two are allied and one is the underdog, but it changes every week so it's not the same person as the odd one",
+   "alsoCouldBe": [
+    "teams",
+    "bounty"
+   ],
+   "note": "Three players, allied pair against an underdog that rotates; teams and bounty are other group-pressure games.",
+   "id": "bb-twovone-blind",
+   "held": false
+  },
+  {
+   "base": "bingo",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "A bingo card for every episode with things that might happen, like someone crying or an idol being played. We mark them off as we watch and three in a row counts.",
+   "alsoCouldBe": [],
+   "note": "A card per episode with lines.",
+   "id": "bb-bingo-plain",
+   "held": false
+  },
+  {
+   "base": "bingo",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "bingo card each ep w/ stuff like crying, idol, blindside. 3 in a row = line",
+   "alsoCouldBe": [],
+   "note": "Bingo card with lines.",
+   "id": "bb-bingo-casual",
+   "held": true
+  },
+  {
+   "base": "bingo",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want something that keeps us paying attention to the little moments while we watch instead of on our phones.",
+   "alsoCouldBe": [
+    "livecalls",
+    "calls",
+    "bingotrivia"
+   ],
+   "note": "Attention to small moments during the show; live calls and calls are watch-along games, bingotrivia adds questions.",
+   "id": "bb-bingo-vague",
+   "held": false
+  },
+  {
+   "base": "bingo",
+   "voice": "blind",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "the kind of grid you'd print out for a baby shower, 3x3, with squares for things that might happen on the show, like a costume malfunction or a judge saying darling, and you cross them off live and the first to get a row yells. new sheet each week",
+   "alsoCouldBe": [
+    "bingotrivia",
+    "livecalls"
+   ],
+   "note": "A printed grid crossed off live; bingotrivia adds questions and live calls is the live-guess game.",
+   "id": "bb-bingo-blind",
+   "held": false
+  },
+  {
+   "base": "trivia",
+   "voice": "plain",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "Before each new episode we get a few questions about the last one, same for everybody, one point for every right answer.",
+   "alsoCouldBe": [],
+   "note": "Questions about the last episode.",
+   "id": "bb-trivia-plain",
+   "held": false
+  },
+  {
+   "base": "trivia",
+   "voice": "casual",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "trivia on last weeks dance night before each new show, 1 pt each",
+   "alsoCouldBe": [],
+   "note": "Trivia before the next show.",
+   "id": "bb-trivia-casual",
+   "held": false
+  },
+  {
+   "base": "trivia",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to find out who's actually paying attention, not just guessing.",
+   "alsoCouldBe": [
+    "bingotrivia",
+    "host"
+   ],
+   "note": "Testing attention; bingotrivia includes questions; host also makes questions.",
+   "id": "bb-trivia-vague",
+   "held": true
+  },
+  {
+   "base": "trivia",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like when a teacher starts class with questions on the last lesson. somebody has the list, like which tribe lost the reward challenge, and whoever remembers most gets a point per answer.",
+   "alsoCouldBe": [
+    "bingotrivia",
+    "host"
+   ],
+   "note": "Recap questions about the previous episode; neighbours include the combined game and the host game.",
+   "id": "bb-trivia-blind",
+   "held": false
+  },
+  {
+   "base": "bingotrivia",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "While we watch each episode we tick things off a card, and before the next one we answer a few questions about what just happened. Lines on the card and right answers both earn points.",
+   "alsoCouldBe": [],
+   "note": "A card during and questions between.",
+   "id": "bb-bingotrivia-plain",
+   "held": false
+  },
+  {
+   "base": "bingotrivia",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "card to tick off while watching + few recap qs next week, 5 for a line 1 per answer",
+   "alsoCouldBe": [
+    "bingo",
+    "trivia"
+   ],
+   "note": "Card plus questions; also each half alone.",
+   "id": "bb-bingotrivia-casual",
+   "held": false
+  },
+  {
+   "base": "bingotrivia",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "two things going on, something during the episode and something between episodes, so there's no dead time.",
+   "alsoCouldBe": [
+    "bingo",
+    "trivia"
+   ],
+   "note": "Two activities; each alone is a neighbour.",
+   "id": "bb-bingotrivia-vague",
+   "held": false
+  },
+  {
+   "base": "bingotrivia",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like a night with a printed grid for the show plus a round of questions after, a double feature at a game night. squares while it airs, questions before the next one, both score, the grid ones worth more",
+   "alsoCouldBe": [
+    "bingo",
+    "trivia"
+   ],
+   "note": "Grid plus questions, scored different; each alone is a neighbour.",
+   "id": "bb-bingotrivia-blind",
+   "held": true
+  },
+  {
+   "base": "traitors",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We take turns picking three castaways each. But two of us are secretly working against the rest and get points when somebody else's picks go home. Nobody finds out who until the end.",
+   "alsoCouldBe": [],
+   "note": "Hidden saboteurs among the players.",
+   "id": "bb-traitors-plain",
+   "held": true
+  },
+  {
+   "base": "traitors",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we draft 3 each but 2 of us are secretly the bad guys scoring off everyone elses boots",
+   "alsoCouldBe": [],
+   "note": "Two secret bad guys among the drafters.",
+   "id": "bb-traitors-casual",
+   "held": false
+  },
+  {
+   "base": "traitors",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want some secrecy and suspicion in the group chat, like not everyone is who they say.",
+   "alsoCouldBe": [
+    "bounty"
+   ],
+   "note": "Secrecy and suspicion; bounty also has players gaining against each other.",
+   "id": "bb-traitors-vague",
+   "held": false
+  },
+  {
+   "base": "traitors",
+   "voice": "blind",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "you know that party game where everyone gets a hidden card and a couple of you are the bad guys and you accuse people over drinks? like that but your picks are the cards. two of us are the sneaky ones who score when somebody else's pick gets banished, and the rest try to work out which two",
+   "alsoCouldBe": [
+    "bounty"
+   ],
+   "note": "Hidden-role party game on the picks; bounty also takes from others.",
+   "id": "bb-traitors-blind",
+   "held": false
+  },
+  {
+   "base": "host",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Each week it's a different person's turn to come up with three things that might happen in the episode. Everyone else guesses on them, and the person who made them plays too.",
+   "alsoCouldBe": [],
+   "note": "A different person sets three moments each week.",
+   "id": "bb-host-plain",
+   "held": false
+  },
+  {
+   "base": "host",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "someone different writes 3 things to guess on each ep, rotating, they play too",
+   "alsoCouldBe": [],
+   "note": "Rotating person writes three guesses.",
+   "id": "bb-host-casual",
+   "held": true
+  },
+  {
+   "base": "host",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want everyone to get a turn being in charge, not just me setting everything up.",
+   "alsoCouldBe": [
+    "calls",
+    "twist"
+   ],
+   "note": "Everyone gets a turn in charge; calls are guesses about the episode and twist gives power to a player.",
+   "id": "bb-host-vague",
+   "held": false
+  },
+  {
+   "base": "host",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like in Cards Against Humanity where the judge changes every round. one of us each week thinks up the stuff to predict, the others answer, then next week it's somebody else's turn to write them.",
+   "alsoCouldBe": [
+    "calls",
+    "twist"
+   ],
+   "note": "Rotating judge writing the predictions; calls and twist are neighbours.",
+   "id": "bb-host-blind",
+   "held": false
+  },
+  {
+   "base": "majority",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Everyone guesses who gets voted out, but you don't score for being right about the show, you score for picking the same person most of the rest of us pick.",
+   "alsoCouldBe": [],
+   "note": "Scoring by matching the group.",
+   "id": "bb-majority-plain",
+   "held": false
+  },
+  {
+   "base": "majority",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "guess who gets banished but pts are for agreeing w most of the group not the actual result",
+   "alsoCouldBe": [],
+   "note": "Match the group.",
+   "id": "bb-majority-casual",
+   "held": false
+  },
+  {
+   "base": "majority",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'd rather test how well we know each other than how well we know the show.",
+   "alsoCouldBe": [
+    "coop"
+   ],
+   "note": "Knowing each other; coop is the other group-minded game.",
+   "id": "bb-majority-vague",
+   "held": true
+  },
+  {
+   "base": "majority",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like that game where a panel are asked a thing and you try to say what the most common answer was, the survey ones on tv. except the survey is just us and the question is who's going home. you win points by thinking like everybody else",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "Surveys-says style; pot also guesses who goes home with the crowd mattering.",
+   "id": "bb-majority-blind",
+   "held": false
+  },
+  {
+   "base": "bounty",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We take turns drafting three castaways. When one of your people votes out one of somebody else's, you take two points off that person.",
+   "alsoCouldBe": [],
+   "note": "Steal points when your castaway votes out theirs.",
+   "id": "bb-bounty-plain",
+   "held": false
+  },
+  {
+   "base": "bounty",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "draft 3 each, if my guy votes out yours i take 2 of ur pts",
+   "alsoCouldBe": [],
+   "note": "Draft 3, steal 2 points on a vote.",
+   "id": "bb-bounty-casual",
+   "held": false
+  },
+  {
+   "base": "bounty",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want there to be beef, like alliances actually matter to our scores and we can get back at each other.",
+   "alsoCouldBe": [
+    "traitors",
+    "fantasy"
+   ],
+   "note": "Conflict between players; traitors also has players against each other.",
+   "id": "bb-bounty-vague",
+   "held": false
+  },
+  {
+   "base": "bounty",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "think of Catan when someone robs you. you pick three people and if one of mine gets yours sent home at tribal, it takes a couple of points off your total and puts them on mine. so you want your picks sitting next to your friend's enemies",
+   "alsoCouldBe": [
+    "traitors",
+    "fantasy"
+   ],
+   "note": "Robbery on a vote; traitors and fantasy are neighbours.",
+   "id": "bb-bounty-blind",
+   "held": true
+  },
+  {
+   "base": "twist",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "A fantasy league, but the person who scored the most last episode gets to decide a rule for the next one, either everything counts double or everything counts half.",
+   "alsoCouldBe": [],
+   "note": "Top scorer picks double or half.",
+   "id": "bb-twist-plain",
+   "held": true
+  },
+  {
+   "base": "twist",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "fantasy but last weeks winner chooses next week: double pts or half pts",
+   "alsoCouldBe": [],
+   "note": "Last winner picks double or half.",
+   "id": "bb-twist-casual",
+   "held": false
+  },
+  {
+   "base": "twist",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want the leader to have some power over what happens, so the game keeps changing.",
+   "alsoCouldBe": [
+    "fantasy",
+    "host"
+   ],
+   "note": "The leader's power; fantasy is the base and host gives someone control.",
+   "id": "bb-twist-vague",
+   "held": false
+  },
+  {
+   "base": "twist",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like the Mario Kart blue shell but the opposite, the winner gets to pick whether the next round is double or half, like a dealer calling a wild card. everything else is just normal scoring with five picks each",
+   "alsoCouldBe": [
+    "fantasy",
+    "host"
+   ],
+   "note": "Winner sets next round's rule; fantasy and host are neighbours.",
+   "id": "bb-twist-blind",
+   "held": false
+  },
+  {
+   "base": "solo",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Nobody else is watching this with me, so I just want to guess who goes home each episode and see at the end how many I got right.",
+   "alsoCouldBe": [],
+   "note": "Alone, guessing the boot all season.",
+   "id": "bb-solo-plain",
+   "held": false
+  },
+  {
+   "base": "solo",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "watching alone, wanna track my boot guesses all season",
+   "alsoCouldBe": [],
+   "note": "Alone tracking guesses.",
+   "id": "bb-solo-casual",
+   "held": true
+  },
+  {
+   "base": "solo",
+   "voice": "vague",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "something to make watching alone feel more like a game. maybe a scoreboard against myself.",
+   "alsoCouldBe": [
+    "beatbot",
+    "vsbot"
+   ],
+   "note": "Alone, scoreboard; a bot opponent is the neighbour.",
+   "id": "bb-solo-vague",
+   "held": false
+  },
+  {
+   "base": "solo",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my wife and kids don't watch so it's only me on the sofa. like a golf scorecard I keep going, each episode I put down who I think is going, and tally up my hits over the season. no one to play against",
+   "alsoCouldBe": [
+    "vsbot",
+    "beatbot"
+   ],
+   "note": "Alone with a running scorecard; bot games are neighbours.",
+   "id": "bb-solo-blind",
+   "held": false
+  },
+  {
+   "base": "beatbot",
+   "voice": "plain",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "I guess who gets eliminated each week and the app guesses too. I only get a point when I'm right and it's wrong.",
+   "alsoCouldBe": [],
+   "note": "Score only when right and the bot wrong.",
+   "id": "bb-beatbot-plain",
+   "held": false
+  },
+  {
+   "base": "beatbot",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "me vs the app's guess, i get points only when i'm right and it's wrong",
+   "alsoCouldBe": [],
+   "note": "Points only when the bot is wrong.",
+   "id": "bb-beatbot-casual",
+   "held": false
+  },
+  {
+   "base": "beatbot",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to find out if I'm smarter than a machine at this show.",
+   "alsoCouldBe": [
+    "vsbot",
+    "solo"
+   ],
+   "note": "Man against a machine; vsbot also bot; solo is alone.",
+   "id": "bb-beatbot-vague",
+   "held": true
+  },
+  {
+   "base": "beatbot",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like those man vs machine chess matches. nobody else watches with me. each week I name who's out, the algorithm names someone, and I only get something if I nailed it and it didn't.",
+   "alsoCouldBe": [
+    "vsbot",
+    "solo"
+   ],
+   "note": "Alone against a machine; neighbours are vsbot and solo.",
+   "id": "bb-beatbot-blind",
+   "held": false
+  },
+  {
+   "base": "vsbot",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'm playing alone but I want an opponent, so have a robot play one of the other games against me, like the usual fantasy one.",
+   "alsoCouldBe": [],
+   "note": "Bot as the other player in any game.",
+   "id": "bb-vsbot-plain",
+   "held": false
+  },
+  {
+   "base": "vsbot",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "need a rival, friends dont watch the challenge. can a robot play fantasy w me",
+   "alsoCouldBe": [],
+   "note": "A robot as the other player.",
+   "id": "bb-vsbot-casual",
+   "held": false
+  },
+  {
+   "base": "vsbot",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just want someone across from me in whatever game, even if it's not a real person.",
+   "alsoCouldBe": [
+    "beatbot",
+    "solo"
+   ],
+   "note": "An opponent that is not a person; neighbours.",
+   "id": "bb-vsbot-vague",
+   "held": false
+  },
+  {
+   "base": "vsbot",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my friends dropped out of the group chat, so I want a fake friend to play against. any of the normal games, doesn't matter which, just so there's a second name on the leaderboard that picks stuff by itself",
+   "alsoCouldBe": [
+    "beatbot",
+    "solo"
+   ],
+   "note": "A fake opponent in any game; neighbours are beatbot and solo.",
+   "id": "bb-vsbot-blind",
+   "held": true
+  },
+  {
+   "base": "minis",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'd like it to be a bunch of different games, not just one. First few weeks we play bingo, then we pick our people for a while, then we guess who's going home. Everyone's scores add up at the end.",
+   "alsoCouldBe": [],
+   "note": "Different games for different stretches, scores added up.",
+   "id": "bb-minis-plain",
+   "held": true
+  },
+  {
+   "base": "minis",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we do bingo first then picks then guessing, switch it up as the season goes",
+   "alsoCouldBe": [],
+   "note": "A sequence of different games across the season.",
+   "id": "bb-minis-casual",
+   "held": false
+  },
+  {
+   "base": "minis",
+   "voice": "vague",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "I get bored easily so I don't want the same thing every week.",
+   "alsoCouldBe": [
+    "halves"
+   ],
+   "note": "Not the same all season; halves changes only once, in the middle.",
+   "id": "bb-minis-vague",
+   "held": false
+  },
+  {
+   "base": "minis",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "so like a sampler? we start with something where you tick stuff off, then switch to picking, then maybe trivia or whatever, and the winner is whoever did best across the whole season. Think of those party game nights where each round is a different game, Mario Party style.",
+   "alsoCouldBe": [
+    "halves",
+    "bingotrivia"
+   ],
+   "note": "Round-by-round different games with a season total; halves (two stages), bingotrivia (two games together).",
+   "id": "bb-minis-blind",
+   "held": false
+  },
+  {
+   "base": "halves",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Let's split the season at the merge. The first part is one game, the second part is a fresh start with its own winner, and whoever wins the most parts is the overall champion.",
+   "alsoCouldBe": [],
+   "note": "A game until the merge and a fresh one after, most parts wins.",
+   "id": "bb-halves-plain",
+   "held": false
+  },
+  {
+   "base": "halves",
+   "voice": "casual",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "winner of before the merge n winner after, 2 mini seasons basically, most wins takes it",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "A winner before and after the merge; redraft also restarts at the merge but keeps one running score.",
+   "id": "bb-halves-casual",
+   "held": true
+  },
+  {
+   "base": "halves",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want a second chance in the middle. Like a reset when the show changes.",
+   "alsoCouldBe": [
+    "redraft",
+    "minis"
+   ],
+   "note": "A reset mid-season; redraft keeps one total, minis changes games.",
+   "id": "bb-halves-vague",
+   "held": false
+  },
+  {
+   "base": "halves",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "kind of like a baseball season where there's a first half champion and a second half champion, and if different people win you get a playoff? We'd do it when the tribes combine. everybody's squad is separate for each part and clears after.",
+   "alsoCouldBe": [
+    "redraft",
+    "minis"
+   ],
+   "note": "A first-half and a second-half champion split at the tribes combining; redraft (new squads on change), minis (different stretches).",
+   "id": "bb-halves-blind",
+   "held": false
+  },
+  {
+   "base": "redraft",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We pick teams at the start, but every time the show changes things up, like a tribe swap or the merge, we all pick new ones. Everything you scored across all of your teams adds up.",
+   "alsoCouldBe": [],
+   "note": "New teams at each shake-up with one running total.",
+   "id": "bb-redraft-plain",
+   "held": false
+  },
+  {
+   "base": "redraft",
+   "voice": "casual",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "every time theres a swap or big twist we all pick fresh castaways, pts carry thru",
+   "alsoCouldBe": [
+    "halves"
+   ],
+   "note": "Fresh picks on a swap, points carried; halves is the two-part version with separate winners.",
+   "id": "bb-redraft-casual",
+   "held": false
+  },
+  {
+   "base": "redraft",
+   "voice": "vague",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "I don't want to be stuck with my picks if the show flips on its head.",
+   "alsoCouldBe": [
+    "halves",
+    "fantasy"
+   ],
+   "note": "Not stuck when the show changes; halves (a reset in the middle), fantasy (the underlying game).",
+   "id": "bb-redraft-vague",
+   "held": true
+  },
+  {
+   "base": "redraft",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "trade deadline vibes but for the whole group. when the tribes get shuffled our old people might be on different sides or whatever so everyone starts over and gets new people, but our totals keep running. nobody's stuck.",
+   "alsoCouldBe": [
+    "halves",
+    "fantasy"
+   ],
+   "note": "New people at a shuffle with running totals; halves (a reset), fantasy (the base game).",
+   "id": "bb-redraft-blind",
+   "held": false
+  },
+  {
+   "base": "twoshows",
+   "voice": "plain",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "We watch Survivor, then The Traitors right after, with the same group. You make a team for each, and they all go into one scoreboard that carries between them.",
+   "alsoCouldBe": [],
+   "note": "A team per show with one scoreboard across two shows.",
+   "id": "bb-twoshows-plain",
+   "held": false
+  },
+  {
+   "base": "twoshows",
+   "voice": "casual",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "can we keep our scores going from survivor into traitors after",
+   "alsoCouldBe": [],
+   "note": "Scores continue from one show into the next.",
+   "id": "bb-twoshows-casual",
+   "held": false
+  },
+  {
+   "base": "twoshows",
+   "voice": "vague",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I don't want the game to end when the show does. We'll move to another show and keep going.",
+   "alsoCouldBe": [
+    "keeper"
+   ],
+   "note": "Carrying on into another show; keeper also carries on, into the next season.",
+   "id": "bb-twoshows-vague",
+   "held": false
+  },
+  {
+   "base": "twoshows",
+   "voice": "blind",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "our group watches survivor and then traitors back to back every fall so it'd be nice if it was like a conference tournament that runs the whole TV season and not one show. scores stay with you when you switch.",
+   "alsoCouldBe": [
+    "keeper",
+    "minis"
+   ],
+   "note": "A single run across two shows, scores kept; keeper (carry over), minis (a sequence of different parts).",
+   "id": "bb-twoshows-blind",
+   "held": true
+  }
+ ],
+ "changes": [
+  {
+   "change": "couch",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just a normal free for all, each of us has our own team of castaways and it's everybody against everybody, no partners or sides",
+   "alsoCouldBe": [
+    "teams",
+    "solo"
+   ],
+   "note": "each person plays for themselves",
+   "id": "bc-couch-new",
+   "held": false
+  },
+  {
+   "change": "couch",
+   "voice": "edit",
+   "current": "outlast",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we're six people and nobody's teaming up, every person for themselves right? just make sure it stays that way",
+   "alsoCouldBe": [
+    "solo"
+   ],
+   "note": "keep everyone separate",
+   "id": "bc-couch-edit",
+   "held": false
+  },
+  {
+   "change": "teams",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "split our group into two tribes and the tribe with more points combined wins, even though we each still draft our own castaways",
+   "alsoCouldBe": [
+    "share"
+   ],
+   "note": "groups that score together",
+   "id": "bc-teams-new",
+   "held": false
+  },
+  {
+   "change": "teams",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we put us into two squads that add up together instead of all playing separate?",
+   "alsoCouldBe": [
+    "share"
+   ],
+   "note": "squads add up",
+   "id": "bc-teams-edit",
+   "held": true
+  },
+  {
+   "change": "share",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "me and my wife want to run one team together, we pick the castaways as a pair and play against the other couples",
+   "alsoCouldBe": [
+    "teams"
+   ],
+   "note": "two people hold one team",
+   "id": "bc-share-new",
+   "held": false
+  },
+  {
+   "change": "share",
+   "voice": "edit",
+   "current": "auction",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my brother and I want to share one roster, can two of us be on the same team and bid together?",
+   "alsoCouldBe": [
+    "teams"
+   ],
+   "note": "two on one roster",
+   "id": "bc-share-edit",
+   "held": false
+  },
+  {
+   "change": "solo",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I'm doing this on my own, none of my friends watch it. I just want to guess who stays each week and see how I did over the whole season",
+   "alsoCouldBe": [
+    "bot"
+   ],
+   "note": "only me, no one else",
+   "id": "bc-solo-new",
+   "held": false
+  },
+  {
+   "change": "solo",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make it only me. nobody else is playing this one, just track my own score",
+   "alsoCouldBe": [
+    "bot"
+   ],
+   "note": "only one player",
+   "id": "bc-solo-edit",
+   "held": true
+  },
+  {
+   "change": "bot",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "a fantasy game for The Traitors but there's only three of us, so toss a couple of fake players from the app in so it feels like a real league",
+   "alsoCouldBe": [
+    "beatbot",
+    "solo"
+   ],
+   "note": "app-seated players beside us",
+   "id": "bc-bot-new",
+   "held": false
+  },
+  {
+   "change": "bot",
+   "voice": "edit",
+   "current": "h2h",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "there's an odd number of us so can you add a computer person to even out the matchups?",
+   "alsoCouldBe": [
+    "beatbot"
+   ],
+   "note": "computer fills the seat",
+   "id": "bc-bot-edit",
+   "held": false
+  },
+  {
+   "change": "handicap",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my girlfriend only just started watching and is joining late, so she should get a few free points every episode to catch up with us",
+   "alsoCouldBe": [],
+   "note": "free points for the late joiner",
+   "id": "bc-handicap-new",
+   "held": false
+  },
+  {
+   "change": "handicap",
+   "voice": "edit",
+   "current": "outlast",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "Dan joined four episodes in. can he get a little bonus each episode so it's fair?",
+   "alsoCouldBe": [],
+   "note": "bonus for new player",
+   "id": "bc-handicap-edit",
+   "held": true
+  },
+  {
+   "change": "total",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick castaways and whoever has the most points when the season ends wins. keep it simple, no brackets or weekly stuff",
+   "alsoCouldBe": [
+    "weeks"
+   ],
+   "note": "plain highest total",
+   "id": "bc-total-new",
+   "held": false
+  },
+  {
+   "change": "total",
+   "voice": "edit",
+   "current": "h2h",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "forget the weekly face-offs, just add everything up and highest total wins",
+   "alsoCouldBe": [
+    "weeks"
+   ],
+   "note": "most points overall",
+   "id": "bc-total-edit",
+   "held": false
+  },
+  {
+   "change": "matchups",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "each week I play one of my friends, my team against theirs, and whoever scores more takes that week",
+   "alsoCouldBe": [
+    "weeks"
+   ],
+   "note": "one-on-one each week",
+   "id": "bc-matchups-new",
+   "held": false
+  },
+  {
+   "change": "matchups",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we do it so each episode I'm up against one person instead of everyone at once?",
+   "alsoCouldBe": [
+    "weeks"
+   ],
+   "note": "paired opponent per episode",
+   "id": "bc-matchups-edit",
+   "held": true
+  },
+  {
+   "change": "weeks",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "every episode the highest scorer of us wins that week, and at the end whoever won the most weeks takes it all",
+   "alsoCouldBe": [
+    "total",
+    "matchups"
+   ],
+   "note": "week winners counted",
+   "id": "bc-weeks-new",
+   "held": false
+  },
+  {
+   "change": "weeks",
+   "voice": "edit",
+   "current": "picks",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "instead of adding it all up, whoever wins the most individual episodes should win overall",
+   "alsoCouldBe": [
+    "total",
+    "matchups"
+   ],
+   "note": "count weeks won",
+   "id": "bc-weeks-edit",
+   "held": false
+  },
+  {
+   "change": "knockouts",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "like our own tribal council: every week whoever scored the lowest is kicked out of our game until only one of us is left",
+   "alsoCouldBe": [
+    "standing"
+   ],
+   "note": "lowest gets eliminated",
+   "id": "bc-knockouts-new",
+   "held": false
+  },
+  {
+   "change": "knockouts",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "bottom scorer gets voted out of our league each episode, last one left wins",
+   "alsoCouldBe": [
+    "standing",
+    "race"
+   ],
+   "note": "low score is out",
+   "id": "bc-knockouts-edit",
+   "held": true
+  },
+  {
+   "change": "race",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "first one to 100 points wins and the game just stops there, no matter how many episodes are left to watch",
+   "alsoCouldBe": [
+    "total"
+   ],
+   "note": "a finish line",
+   "id": "bc-race-new",
+   "held": false
+  },
+  {
+   "change": "race",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "end it as soon as somebody hits 75 points instead of playing the whole season out",
+   "alsoCouldBe": [
+    "total"
+   ],
+   "note": "stop at a number",
+   "id": "bc-race-edit",
+   "held": false
+  },
+  {
+   "change": "standing",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick who stays each week, you get 3 lives, a wrong pick takes one away and when they're gone you're done",
+   "alsoCouldBe": [
+    "streak",
+    "knockouts"
+   ],
+   "note": "lives lost on wrong picks",
+   "id": "bc-standing-new",
+   "held": false
+  },
+  {
+   "change": "standing",
+   "voice": "edit",
+   "current": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we have a couple of strikes before somebody's out of the game? one miss feels harsh",
+   "alsoCouldBe": [
+    "streak",
+    "knockouts"
+   ],
+   "note": "a few misses allowed",
+   "id": "bc-standing-edit",
+   "held": true
+  },
+  {
+   "change": "coop",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "none of us against each other, all of us versus the show. we guess who goes home together and share 3 lives between us",
+   "alsoCouldBe": [
+    "standing"
+   ],
+   "note": "everyone on one side vs the show",
+   "id": "bc-coop-new",
+   "held": false
+  },
+  {
+   "change": "coop",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we all be on the same side and lose together if we all blow it, instead of fighting each other?",
+   "alsoCouldBe": [
+    "teams",
+    "share"
+   ],
+   "note": "shared fate",
+   "id": "bc-coop-edit",
+   "held": false
+  },
+  {
+   "change": "streak",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "whoever gets the most right picks in a row wins, one miss and you drop back to zero",
+   "alsoCouldBe": [
+    "standing"
+   ],
+   "note": "run of correct picks",
+   "id": "bc-streak-new",
+   "held": false
+  },
+  {
+   "change": "streak",
+   "voice": "edit",
+   "current": "picks",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to track who has the longest run of correct guesses instead of adding up points",
+   "alsoCouldBe": [
+    "total"
+   ],
+   "note": "longest run",
+   "id": "bc-streak-edit",
+   "held": true
+  },
+  {
+   "change": "worth",
+   "voice": "new",
+   "base": "market",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to buy and sell castaways like shares, and my score is the cash I've got plus what my team is worth at the end",
+   "alsoCouldBe": [
+    "market"
+   ],
+   "note": "cash plus team value",
+   "id": "bc-worth-new",
+   "held": false
+  },
+  {
+   "change": "worth",
+   "voice": "edit",
+   "current": "cap",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can the winner be whoever has the biggest pile of money plus team value at the end?",
+   "alsoCouldBe": [
+    "market",
+    "cap"
+   ],
+   "note": "net worth scoring",
+   "id": "bc-worth-edit",
+   "held": false
+  },
+  {
+   "change": "categories",
+   "voice": "new",
+   "base": "h2h",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "each week me against a friend, but instead of total points we compare stat by stat, who won more eliminations, more daily wins, more final spots. most categories takes the week",
+   "alsoCouldBe": [
+    "matchups",
+    "roto"
+   ],
+   "note": "win more stats",
+   "id": "bc-categories-new",
+   "held": false
+  },
+  {
+   "change": "categories",
+   "voice": "edit",
+   "current": "h2h",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "count who wins more separate stats rather than the overall score, like who's better at challenges, who's better at idols",
+   "alsoCouldBe": [
+    "roto",
+    "matchups"
+   ],
+   "note": "stat by stat comparison",
+   "id": "bc-categories-edit",
+   "held": true
+  },
+  {
+   "change": "roto",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "rank everyone in each stat, like challenge wins, idols and confessionals, add your places up and the lowest total wins",
+   "alsoCouldBe": [
+    "categories"
+   ],
+   "note": "sum of ranks per stat",
+   "id": "bc-roto-new",
+   "held": false
+  },
+  {
+   "change": "roto",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "score us by where each of us ranks in every stat and then add the ranks together",
+   "alsoCouldBe": [
+    "categories"
+   ],
+   "note": "place in each stat added",
+   "id": "bc-roto-edit",
+   "held": false
+  },
+  {
+   "change": "nobets",
+   "voice": "new",
+   "base": "bank",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just guess who goes home each episode, no wagering, no points on the line, the plain game",
+   "alsoCouldBe": [
+    "side",
+    "stake"
+   ],
+   "note": "turn off betting",
+   "id": "bc-nobets-new",
+   "held": false
+  },
+  {
+   "change": "nobets",
+   "voice": "edit",
+   "current": "bank",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "turn the betting off, we're just playing for fun, no wagers",
+   "alsoCouldBe": [
+    "side",
+    "stake"
+   ],
+   "note": "no wagers",
+   "id": "bc-nobets-edit",
+   "held": true
+  },
+  {
+   "change": "side",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "regular fantasy team, but we can also put some points on little side guesses like who finds an idol this week",
+   "alsoCouldBe": [
+    "stake",
+    "bank"
+   ],
+   "note": "bets on the side",
+   "id": "bc-side-new",
+   "held": false
+  },
+  {
+   "change": "side",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let us put points on little side guesses next to our team, like will anyone play an idol",
+   "alsoCouldBe": [
+    "stake",
+    "bank"
+   ],
+   "note": "side wagers",
+   "id": "bc-side-edit",
+   "held": false
+  },
+  {
+   "change": "stake",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess who goes home and put some points behind it. right and I win what I put in, wrong and I lose it",
+   "alsoCouldBe": [
+    "double",
+    "side"
+   ],
+   "note": "stake won or lost",
+   "id": "bc-stake-new",
+   "held": false
+  },
+  {
+   "change": "stake",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to put some of my points on my guess, win it if I'm right, lose it if wrong",
+   "alsoCouldBe": [
+    "double"
+   ],
+   "note": "points riding on a guess",
+   "id": "bc-stake-edit",
+   "held": true
+  },
+  {
+   "change": "double",
+   "voice": "new",
+   "base": "double",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess who's out and bet as many of my points as I want. if I'm right I get as much again, wrong and it's gone",
+   "alsoCouldBe": [
+    "stake"
+   ],
+   "note": "any amount, doubled or lost",
+   "id": "bc-double-new",
+   "held": false
+  },
+  {
+   "change": "double",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can I throw a pile of points on one guess and either double up or lose the lot?",
+   "alsoCouldBe": [
+    "stake"
+   ],
+   "note": "bet any amount",
+   "id": "bc-double-edit",
+   "held": false
+  },
+  {
+   "change": "bank",
+   "voice": "new",
+   "base": "props",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone starts with 500 points and bets from that pile each episode, and when you run out you're done",
+   "alsoCouldBe": [
+    "stake",
+    "side"
+   ],
+   "note": "starting pile to bet from",
+   "id": "bc-bank-new",
+   "held": false
+  },
+  {
+   "change": "bank",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "give each of us a starting bunch of points to bet with before the first episode",
+   "alsoCouldBe": [
+    "stake"
+   ],
+   "note": "starting points",
+   "id": "bc-bank-edit",
+   "held": true
+  },
+  {
+   "change": "pot",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "10 points are up for grabs every episode and everyone who guesses the boot right splits it, so if only you got it, you take the lot",
+   "alsoCouldBe": [
+    "lone"
+   ],
+   "note": "correct guessers share",
+   "id": "bc-pot-new",
+   "held": false
+  },
+  {
+   "change": "pot",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if a few of us are right they should share the points instead of each getting the full amount",
+   "alsoCouldBe": [
+    "lone"
+   ],
+   "note": "sharing points",
+   "id": "bc-pot-edit",
+   "held": false
+  },
+  {
+   "change": "lone",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "you only get points if you're the only one who got it right. if two of us guessed the boot, nobody scores",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "only a lone right pick scores",
+   "id": "bc-lone-new",
+   "held": false
+  },
+  {
+   "change": "lone",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "no points when other people got it too, only count it when I'm the only one who's right",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "nobody else right",
+   "id": "bc-lone-edit",
+   "held": true
+  },
+  {
+   "change": "parlay",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I guess who goes home and who wins immunity, and if I get both right I get triple",
+   "alsoCouldBe": [
+    "ticket"
+   ],
+   "note": "all right together pays more",
+   "id": "bc-parlay-new",
+   "held": false
+  },
+  {
+   "change": "parlay",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if I get all my guesses right in one episode, pay me more for it",
+   "alsoCouldBe": [
+    "ticket"
+   ],
+   "note": "bonus for all correct",
+   "id": "bc-parlay-edit",
+   "held": false
+  },
+  {
+   "change": "ticket",
+   "voice": "new",
+   "base": "bank",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let me bet on a bunch of guesses together in one go, all on one wager, like a combo card",
+   "alsoCouldBe": [
+    "parlay"
+   ],
+   "note": "several guesses one stake",
+   "id": "bc-ticket-new",
+   "held": false
+  },
+  {
+   "change": "ticket",
+   "voice": "edit",
+   "current": "bank",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let me stick a few guesses onto a single bet instead of betting on each separately",
+   "alsoCouldBe": [
+    "parlay"
+   ],
+   "note": "one bet many guesses",
+   "id": "bc-ticket-edit",
+   "held": true
+  },
+  {
+   "change": "jackpot",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if nobody guesses who goes home the points carry over to next week so the pot just keeps getting bigger",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "points roll over",
+   "id": "bc-jackpot-new",
+   "held": false
+  },
+  {
+   "change": "jackpot",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "when nobody's right the points shouldn't vanish, roll them on to the next episode",
+   "alsoCouldBe": [
+    "pot"
+   ],
+   "note": "rolls over",
+   "id": "bc-jackpot-edit",
+   "held": false
+  },
+  {
+   "change": "size",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone drafts a roster of 6 castaways and starts 4 of them each week",
+   "alsoCouldBe": [],
+   "note": "how many on a team",
+   "id": "bc-size-new",
+   "held": false
+  },
+  {
+   "change": "size",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we have bigger teams? like 7 people on a team and play 4 each episode",
+   "alsoCouldBe": [],
+   "note": "team and play counts",
+   "id": "bc-size-edit",
+   "held": true
+  },
+  {
+   "change": "draft",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everybody picks in secret at the same time and then we reveal, no taking turns where you can see what the others took",
+   "alsoCouldBe": [
+    "room"
+   ],
+   "note": "how the draft runs",
+   "id": "bc-draft-new",
+   "held": false
+  },
+  {
+   "change": "draft",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we just deal castaways out of a hat instead of picking them ourselves?",
+   "alsoCouldBe": [],
+   "note": "random deal",
+   "id": "bc-draft-edit",
+   "held": false
+  },
+  {
+   "change": "cap",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "every castaway has a price, we all get 100 to spend, and the favorites cost more so you can't just take them all",
+   "alsoCouldBe": [
+    "draft",
+    "market"
+   ],
+   "note": "price plus a limit",
+   "id": "bc-cap-new",
+   "held": false
+  },
+  {
+   "change": "cap",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "put prices on the castaways with a spending limit so nobody can just grab all the big names",
+   "alsoCouldBe": [
+    "draft"
+   ],
+   "note": "price and cap",
+   "id": "bc-cap-edit",
+   "held": true
+  },
+  {
+   "change": "market",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "trade castaways every week like stocks, buy the ones on the rise and sell the ones going cold",
+   "alsoCouldBe": [
+    "cap",
+    "worth"
+   ],
+   "note": "weekly trading",
+   "id": "bc-market-new",
+   "held": false
+  },
+  {
+   "change": "market",
+   "voice": "edit",
+   "current": "cap",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let us swap players in and out each week as their prices go up and down",
+   "alsoCouldBe": [
+    "cap"
+   ],
+   "note": "buy and sell",
+   "id": "bc-market-edit",
+   "held": false
+  },
+  {
+   "change": "spread",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone has to take at least one from each tribe so nobody can stack the whole team from Toka",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "one from each group",
+   "id": "bc-spread-new",
+   "held": false
+  },
+  {
+   "change": "spread",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make us each pick one person per tribe, no stacking",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "spread across tribes",
+   "id": "bc-spread-edit",
+   "held": true
+  },
+  {
+   "change": "slots",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "pick a team and also get one extra spot for whichever duo the show puts together that season",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "extra slot for a pair",
+   "id": "bc-slots-new",
+   "held": false
+  },
+  {
+   "change": "slots",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "can we have an extra slot for a partnership, like the pairs they make each season?",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "pair slot",
+   "id": "bc-slots-edit",
+   "held": false
+  },
+  {
+   "change": "keepers",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "we keep two of our people from last season's team and then pick the rest fresh",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "keep some from last time",
+   "id": "bc-keepers-new",
+   "held": false
+  },
+  {
+   "change": "keepers",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let us hold on to a couple of our castaways from last season before the draft",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "carry from last season",
+   "id": "bc-keepers-edit",
+   "held": true
+  },
+  {
+   "change": "replacements",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "when one of my castaways goes home I get to pick someone new to take their place",
+   "alsoCouldBe": [
+    "waivers"
+   ],
+   "note": "pick again when yours is out",
+   "id": "bc-replacements-new",
+   "held": false
+  },
+  {
+   "change": "replacements",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if mine gets voted out, let me choose someone else so I'm not stuck with an empty spot",
+   "alsoCouldBe": [
+    "waivers"
+   ],
+   "note": "fill the gap",
+   "id": "bc-replacements-edit",
+   "held": false
+  },
+  {
+   "change": "pool",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "choose who stays each week, but only from the tribe that's going to tribal that week, not the safe people",
+   "alsoCouldBe": [
+    "spread"
+   ],
+   "note": "only some are pickable",
+   "id": "bc-pool-new",
+   "held": false
+  },
+  {
+   "change": "pool",
+   "voice": "edit",
+   "current": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make it so we can only choose from folks who are on the bottom, not everybody left",
+   "alsoCouldBe": [],
+   "note": "restrict the options",
+   "id": "bc-pool-edit",
+   "held": true
+  },
+  {
+   "change": "pickmeans",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my picks are people I think will do well and score, not just people who stay in the game",
+   "alsoCouldBe": [
+    "what"
+   ],
+   "note": "scores vs stays",
+   "id": "bc-pickmeans-new",
+   "held": false
+  },
+  {
+   "change": "pickmeans",
+   "voice": "edit",
+   "current": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a pick should mean someone who racks up points that week, not just someone who doesn't get voted out",
+   "alsoCouldBe": [
+    "what"
+   ],
+   "note": "pick = scorer",
+   "id": "bc-pickmeans-edit",
+   "held": false
+  },
+  {
+   "change": "repeat",
+   "voice": "new",
+   "base": "picks",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick one castaway each week, but you can never pick the same person twice",
+   "alsoCouldBe": [
+    "pool"
+   ],
+   "note": "can't reuse a pick",
+   "id": "bc-repeat-new",
+   "held": false
+  },
+  {
+   "change": "repeat",
+   "voice": "edit",
+   "current": "norepeat",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let people pick the same castaway again and again after everybody's had a turn",
+   "alsoCouldBe": [],
+   "note": "reuse allowed",
+   "id": "bc-repeat-edit",
+   "held": true
+  },
+  {
+   "change": "second",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "pick who stays, and on nights when two people go home you get to pick a second one as well",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "two on double nights",
+   "id": "bc-second-new",
+   "held": false
+  },
+  {
+   "change": "second",
+   "voice": "edit",
+   "current": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "on double elimination nights let us pick two people instead of one",
+   "alsoCouldBe": [
+    "size"
+   ],
+   "note": "extra pick on double boot",
+   "id": "bc-second-edit",
+   "held": false
+  },
+  {
+   "change": "addq",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "also add another question each episode like how many idols get played or what order people go in",
+   "alsoCouldBe": [],
+   "note": "extra question",
+   "id": "bc-addq-new",
+   "held": false
+  },
+  {
+   "change": "addq",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we add one more question to the weekly sheet, like who cries first?",
+   "alsoCouldBe": [],
+   "note": "more question",
+   "id": "bc-addq-edit",
+   "held": true
+  },
+  {
+   "change": "card",
+   "voice": "new",
+   "base": "bingo",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a new bingo card each episode, made up from the sorts of things that tend to happen in the show",
+   "alsoCouldBe": [
+    "what",
+    "only"
+   ],
+   "note": "fresh card",
+   "id": "bc-card-new",
+   "held": false
+  },
+  {
+   "change": "card",
+   "voice": "edit",
+   "current": "bingo",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "could the app's bot pick the squares for the card each week instead of us?",
+   "alsoCouldBe": [],
+   "note": "bot picks the card",
+   "id": "bc-card-edit",
+   "held": false
+  },
+  {
+   "change": "what",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want points for how long my castaways last in the game, not for the stuff they do",
+   "alsoCouldBe": [
+    "reverse"
+   ],
+   "note": "lasting vs doing",
+   "id": "bc-what-new",
+   "held": false
+  },
+  {
+   "change": "what",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "score on what they actually do, like finding idols and winning challenges, not on how long they last",
+   "alsoCouldBe": [
+    "pickmeans"
+   ],
+   "note": "what they do",
+   "id": "bc-what-edit",
+   "held": true
+  },
+  {
+   "change": "shows",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "I want every single thing the judges and the show count to be worth points, at whatever the standard scoring says",
+   "alsoCouldBe": [
+    "only",
+    "what"
+   ],
+   "note": "all the show's points",
+   "id": "bc-shows-new",
+   "held": false
+  },
+  {
+   "change": "shows",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
+   },
+   "words": "turn on the normal show points for everything, I don't want to pick which count",
+   "alsoCouldBe": [
+    "only"
+   ],
+   "note": "every moment at rulebook points",
+   "id": "bc-shows-edit",
+   "held": false
+  },
+  {
+   "change": "only",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "only count challenge wins and idols, nothing else matters in our scoring",
+   "alsoCouldBe": [
+    "shows",
+    "what"
+   ],
+   "note": "pick which count",
+   "id": "bc-only-new",
+   "held": false
+  },
+  {
+   "change": "only",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make only crying and confessionals count for points, nothing else",
+   "alsoCouldBe": [
+    "shows",
+    "what"
+   ],
+   "note": "restrict counted moments",
+   "id": "bc-only-edit",
+   "held": true
+  },
+  {
+   "change": "captain",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to pick one star from my team each week and his points get doubled",
+   "alsoCouldBe": [
+    "times"
+   ],
+   "note": "one scores double",
+   "id": "bc-captain-new",
+   "held": false
+  },
+  {
+   "change": "captain",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can I name one player each week as my star and score extra off him?",
+   "alsoCouldBe": [
+    "times"
+   ],
+   "note": "star player",
+   "id": "bc-captain-edit",
+   "held": false
+  },
+  {
+   "change": "times",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everything in the finale is worth triple, so the last night can still flip the whole game",
+   "alsoCouldBe": [
+    "captain"
+   ],
+   "note": "a stage counts more",
+   "id": "bc-times-new",
+   "held": false
+  },
+  {
+   "change": "times",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make the merge episode count for 2x, big episode should matter more",
+   "alsoCouldBe": [
+    "captain"
+   ],
+   "note": "episode counts more",
+   "id": "bc-times-edit",
+   "held": true
+  },
+  {
+   "change": "reverse",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "the first person voted out scores the most and whoever lasts longest scores the least",
+   "alsoCouldBe": [
+    "what"
+   ],
+   "note": "early out scores most",
+   "id": "bc-reverse-new",
+   "held": false
+  },
+  {
+   "change": "reverse",
+   "voice": "edit",
+   "current": "outlast",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "flip it so going home early is the good thing for us",
+   "alsoCouldBe": [
+    "what"
+   ],
+   "note": "flip the scoring",
+   "id": "bc-reverse-edit",
+   "held": false
+  },
+  {
+   "change": "joined",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if somebody picks up a replacement castaway midseason, that new guy's points should count half",
+   "alsoCouldBe": [
+    "replacements"
+   ],
+   "note": "later arrivals score differently",
+   "id": "bc-joined-new",
+   "held": false
+  },
+  {
+   "change": "joined",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "people we grab midseason should score a bit more than the originals, they're riskier",
+   "alsoCouldBe": [
+    "waivers"
+   ],
+   "note": "pickup score adjusted",
+   "id": "bc-joined-edit",
+   "held": true
+  },
+  {
+   "change": "bounty",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if one of my castaways votes out one of yours I steal 2 of your points",
+   "alsoCouldBe": [
+    "traitors"
+   ],
+   "note": "steal on a vote",
+   "id": "bc-bounty-new",
+   "held": false
+  },
+  {
+   "change": "bounty",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "when one of mine votes off a friend's castaway I want their points",
+   "alsoCouldBe": [
+    "traitors"
+   ],
+   "note": "take points when voted out",
+   "id": "bc-bounty-edit",
+   "held": false
+  },
+  {
+   "change": "streakx",
+   "voice": "new",
+   "base": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "each right pick in a row is worth more than the last, so a long run pays out big",
+   "alsoCouldBe": [
+    "streak"
+   ],
+   "note": "streak growth",
+   "id": "bc-streakx-new",
+   "held": false
+  },
+  {
+   "change": "streakx",
+   "voice": "edit",
+   "current": "pool",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "the longer my run of right guesses, the more each new one should be worth",
+   "alsoCouldBe": [
+    "streak"
+   ],
+   "note": "increasing value",
+   "id": "bc-streakx-edit",
+   "held": true
+  },
+  {
+   "change": "pickedx",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "if I draft someone late and they end up scoring, reward me with extra points for finding them",
+   "alsoCouldBe": [
+    "early"
+   ],
+   "note": "late draft bonus",
+   "id": "bc-pickedx-new",
+   "held": false
+  },
+  {
+   "change": "pickedx",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "late picks that pay off should be worth extra, that's the skill",
+   "alsoCouldBe": [
+    "early"
+   ],
+   "note": "late draft counts more",
+   "id": "bc-pickedx-edit",
+   "held": false
+  },
+  {
+   "change": "traitors",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "two of us are secretly traitors and score when the others' players get banished, and nobody finds out until the end",
+   "alsoCouldBe": [
+    "bounty"
+   ],
+   "note": "secret roles",
+   "id": "bc-traitors-new",
+   "held": false
+  },
+  {
+   "change": "traitors",
+   "voice": "edit",
+   "current": "outlast",
+   "page": {
+    "show": "The Traitors (US)",
+    "season": 5,
+    "rulebook": "traitors"
+   },
+   "words": "can some of us secretly be traitors and nobody knows who until the finale?",
+   "alsoCouldBe": [
+    "bounty"
+   ],
+   "note": "hidden roles",
+   "id": "bc-traitors-edit",
+   "held": true
+  },
+  {
+   "change": "host",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "take turns, each episode one person is the host and writes three things to guess, and they play too",
+   "alsoCouldBe": [
+    "addq"
+   ],
+   "note": "rotating question setter",
+   "id": "bc-host-new",
+   "held": false
+  },
+  {
+   "change": "host",
+   "voice": "edit",
+   "current": "trivia",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let us rotate who sets the questions instead of the app doing it all",
+   "alsoCouldBe": [],
+   "note": "turns to set questions",
+   "id": "bc-host-edit",
+   "held": false
+  },
+  {
+   "change": "toptwist",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "whoever scored highest last episode gets to pick a twist for the next one, either double points or half",
+   "alsoCouldBe": [
+    "captain",
+    "times"
+   ],
+   "note": "winner picks a rule",
+   "id": "bc-toptwist-new",
+   "held": false
+  },
+  {
+   "change": "toptwist",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "the winner of the week should choose a rule change for next week",
+   "alsoCouldBe": [
+    "times"
+   ],
+   "note": "top scorer sets a twist",
+   "id": "bc-toptwist-edit",
+   "held": true
+  },
+  {
+   "change": "majority",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess who goes home but you score if your guess matches what most of our friends say",
+   "alsoCouldBe": [],
+   "note": "match the group",
+   "id": "bc-majority-new",
+   "held": false
+  },
+  {
+   "change": "majority",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "give points for agreeing with the group, not for matching the show",
+   "alsoCouldBe": [],
+   "note": "agree with most",
+   "id": "bc-majority-edit",
+   "held": false
+  },
+  {
+   "change": "beatbot",
+   "voice": "new",
+   "base": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "the app guesses too, and I get points when I'm right and it's wrong",
+   "alsoCouldBe": [
+    "bot"
+   ],
+   "note": "score off the bot's miss",
+   "id": "bc-beatbot-new",
+   "held": false
+  },
+  {
+   "change": "beatbot",
+   "voice": "edit",
+   "current": "sheet",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "I want to beat the computer, only score when it gets it wrong",
+   "alsoCouldBe": [
+    "bot"
+   ],
+   "note": "win when bot is wrong",
+   "id": "bc-beatbot-edit",
+   "held": true
+  },
+  {
+   "change": "early",
+   "voice": "new",
+   "base": "seasonpred",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "guess the winner now, the earlier you say it the more it pays",
+   "alsoCouldBe": [
+    "pickedx"
+   ],
+   "note": "sooner pays more",
+   "id": "bc-early-new",
+   "held": false
+  },
+  {
+   "change": "early",
+   "voice": "edit",
+   "current": "livecalls",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "reward the quick guessers, if you call it earlier it should count for more",
+   "alsoCouldBe": [
+    "pickedx"
+   ],
+   "note": "earlier is worth more",
+   "id": "bc-early-edit",
+   "held": false
+  },
+  {
+   "change": "bootcall",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "my team, and also each episode I guess who gets voted out as a little extra on top",
+   "alsoCouldBe": [
+    "addq",
+    "pickmeans"
+   ],
+   "note": "a guess beside the team",
+   "id": "bc-bootcall-new",
+   "held": false
+  },
+  {
+   "change": "bootcall",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "add a who's going home guess on top of the team picks",
+   "alsoCouldBe": [
+    "addq"
+   ],
+   "note": "extra boot guess",
+   "id": "bc-bootcall-edit",
+   "held": true
+  },
+  {
+   "change": "finalepicks",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a normal fantasy team but also before it starts I guess the winner and the final three for bonus points",
+   "alsoCouldBe": [
+    "bootcall",
+    "early"
+   ],
+   "note": "finalists and winner guess",
+   "id": "bc-finalepicks-new",
+   "held": false
+  },
+  {
+   "change": "finalepicks",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "put in a guess for who wins and who makes the final three at the start",
+   "alsoCouldBe": [
+    "bootcall"
+   ],
+   "note": "winner and final three",
+   "id": "bc-finalepicks-edit",
+   "held": false
+  },
+  {
+   "change": "onegame",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "one game start to finish, no switching things up halfway through the season",
+   "alsoCouldBe": [
+    "halves",
+    "minis"
+   ],
+   "note": "same game all the way",
+   "id": "bc-onegame-new",
+   "held": false
+  },
+  {
+   "change": "onegame",
+   "voice": "edit",
+   "current": "minis",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "just keep the same game the whole season, the changing is confusing",
+   "alsoCouldBe": [
+    "halves"
+   ],
+   "note": "no switching",
+   "id": "bc-onegame-edit",
+   "held": true
+  },
+  {
+   "change": "redraft",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everyone drafts a fresh team once the tribes merge, old team's done",
+   "alsoCouldBe": [
+    "shakeup",
+    "halves"
+   ],
+   "note": "pick again at a stage",
+   "id": "bc-redraft-new",
+   "held": false
+  },
+  {
+   "change": "redraft",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "everybody should get to draft again once we hit the merge",
+   "alsoCouldBe": [
+    "shakeup",
+    "halves"
+   ],
+   "note": "redraft at merge",
+   "id": "bc-redraft-edit",
+   "held": false
+  },
+  {
+   "change": "shakeup",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "whenever the show does a swap or a big twist, we all pick new teams but keep our points",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "redraft on twist",
+   "id": "bc-shakeup-new",
+   "held": false
+  },
+  {
+   "change": "shakeup",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "every time they shuffle the tribes let us pick new teams, points carry on",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "new teams per shake-up",
+   "id": "bc-shakeup-edit",
+   "held": true
+  },
+  {
+   "change": "halves",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "two games in one: a team up until the merge and another team after it, and whoever wins more halves wins",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "two parts",
+   "id": "bc-halves-new",
+   "held": false
+  },
+  {
+   "change": "halves",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "make it one game until the merge and a fresh game after, win both to win it",
+   "alsoCouldBe": [
+    "redraft"
+   ],
+   "note": "split by stage",
+   "id": "bc-halves-edit",
+   "held": false
+  },
+  {
+   "change": "minis",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a different game for every few weeks, bingo for a bit, then a draft, then guessing games",
+   "alsoCouldBe": [
+    "halves"
+   ],
+   "note": "variety by stretch",
+   "id": "bc-minis-new",
+   "held": false
+  },
+  {
+   "change": "minis",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can the season be a bunch of different small games one after the other instead of one thing",
+   "alsoCouldBe": [
+    "halves"
+   ],
+   "note": "different game per stretch",
+   "id": "bc-minis-edit",
+   "held": true
+  },
+  {
+   "change": "alongside",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "a normal fantasy league and also a trivia quiz running next to it every week",
+   "alsoCouldBe": [
+    "sidegame"
+   ],
+   "note": "second game beside",
+   "id": "bc-alongside-new",
+   "held": false
+  },
+  {
+   "change": "alongside",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can we also play a trivia quiz alongside it each episode?",
+   "alsoCouldBe": [
+    "sidegame"
+   ],
+   "note": "extra game at the same time",
+   "id": "bc-alongside-edit",
+   "held": false
+  },
+  {
+   "change": "sidegame",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "while The Challenge is in pairs, run another little game for just that stretch of the season",
+   "alsoCouldBe": [
+    "alongside",
+    "slots"
+   ],
+   "note": "only while the show is in pairs",
+   "id": "bc-sidegame-new",
+   "held": false
+  },
+  {
+   "change": "sidegame",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "when they do the partner episodes can we have a second game going just for those weeks?",
+   "alsoCouldBe": [
+    "alongside"
+   ],
+   "note": "during pairs stretch",
+   "id": "bc-sidegame-edit",
+   "held": true
+  },
+  {
+   "change": "nextshow",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "after this Survivor season ends we carry on into The Traitors with the same league and same standings",
+   "alsoCouldBe": [
+    "onegame"
+   ],
+   "note": "continue into next show",
+   "id": "bc-nextshow-new",
+   "held": false
+  },
+  {
+   "change": "nextshow",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "can the league carry on into another show once this one's done?",
+   "alsoCouldBe": [
+    "onegame"
+   ],
+   "note": "carry on into another show",
+   "id": "bc-nextshow-edit",
+   "held": false
+  },
+  {
+   "change": "waivers",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "during the season you can swap one of your castaways for someone nobody has picked",
+   "alsoCouldBe": [
+    "replacements"
+   ],
+   "note": "free swaps",
+   "id": "bc-waivers-new",
+   "held": false
+  },
+  {
+   "change": "waivers",
+   "voice": "edit",
+   "current": "bestball",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let us drop a castaway during the season and grab someone free instead",
+   "alsoCouldBe": [
+    "replacements"
+   ],
+   "note": "swap for a free one",
+   "id": "bc-waivers-edit",
+   "held": true
+  },
+  {
+   "change": "room",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "the draft opens Sunday night at 8 and everyone gets 2 minutes for each pick",
+   "alsoCouldBe": [
+    "draft"
+   ],
+   "note": "draft timing and clock",
+   "id": "bc-room-new",
+   "held": false
+  },
+  {
+   "change": "room",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "give everyone 2 minutes per pick in the draft and have it start on Saturday",
+   "alsoCouldBe": [
+    "draft"
+   ],
+   "note": "timer per pick",
+   "id": "bc-room-edit",
+   "held": false
+  },
+  {
+   "change": "join",
+   "voice": "new",
+   "base": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "only people already on our couch can join, nobody random off a link",
+   "alsoCouldBe": [
+    "couch"
+   ],
+   "note": "who can join",
+   "id": "bc-join-new",
+   "held": false
+  },
+  {
+   "change": "join",
+   "voice": "edit",
+   "current": "fantasy",
+   "page": {
+    "show": "Survivor",
+    "season": 51,
+    "rulebook": "survivor"
+   },
+   "words": "let people ask first and I'll say yes or no, so strangers can't just hop in",
+   "alsoCouldBe": [],
+   "note": "approval to join",
+   "id": "bc-join-edit",
+   "held": true
+  }
+ ]
+}

@@ -193,6 +193,11 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
+  and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. D1
+  done: the blind bank (224 descriptions of the 56 bases in four voices, 140 change requests) and its scorer. Neither cheap
+  reader can serve blind describers yet (the words reader is almost never sure; our round-4 model is wrong on 78 of 224 while
+  sure). Next: D2, today's GPT on the bank, once the user picks which AI measures it (the plan's Open 2).
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, its fix waiting on
