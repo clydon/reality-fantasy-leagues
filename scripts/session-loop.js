@@ -104,7 +104,10 @@ They can pause you at any moment and resume this same session later.
   piece of logic has changed (the user, 2026-11-06: "we want efficient development"). Run each of them once, as the last
   work before you hand off, while there's still room in the context to fix what they find. Don't run them after every
   part, don't run one twice where one comparison answers the question, and don't run them again after a change that only
-  touches docs or tests. Say in your final message which long checks ran, on which commit.
+  touches docs or tests. Run them only for a step that touches what they test: the engine's scoring, a rulebook, or the
+  results and reads a game is scored from (the user, 2026-12-04: "hoping we dont over-test in areas we didnt touch"); a
+  step of screens, words, the chat, the live views or community scoring's draft layer skips all three. Say in your final
+  message which long checks ran, on which commit, or why none did.
 - Put every UI decision through the impeccable skill (the user, 2026-11-06: "use impeccable skill for UI decisions"): a
   screen, a layout, a component, the words on a screen, a mock. Use shape for something new, critique to review, and
   polish, harden or clarify to finish. Do it before you build or recommend anything, phone first at 390. Name in your
