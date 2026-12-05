@@ -1,4 +1,4 @@
-// Dev-only check of BACKLOG 345: This week's Pick'em, once the week has begun, starts on the rest of this week. The user's call
+// Dev-only check of BACKLOG 345 (and 382, the page's week in the slate's words): This week's Pick'em, once the week has begun, starts on the rest of this week. The user's call
 // (2026-12-03): with Thursday's game kicked off, the Games tab's "Pick'em · Every game this week" starts on this week's games still to
 // come; the ones already begun are locked and score nothing; each game still locks at its own kickoff. (It had started next week.)
 //
@@ -60,6 +60,20 @@ const fact = (s) => console.log(`      ${s}`);
     fact(`its span ${JSON.stringify(span)}`);
     const ep = (st.episodes ?? []).find((e) => e.number === WEEK);
     check(!ep?.openPastAir, `${week.label} isn't opened past its start (each game keeps its own lock)`, ep);
+
+    // BACKLOG 382: the game's page says the week it plays in the slate's word, under way, never the show's next (G 10's air time).
+    const { seasonHeaders } = fx.app("../../src/lib/server/show-space.ts");
+    const { seasonGames } = fx.app("../../src/lib/server/season-games.ts");
+    const terms = (await seasonHeaders([w.seasonId])).get(w.seasonId)?.show.terms;
+    check(terms?.episode === "Week", "the slate's season calls an episode a Week (its cadence's word), not a Game", terms);
+    const view = (await seasonGames(w.users.ann, w.seasonId, w.couchId, null, { only: new Set([started.leagueId]) })).games.find((x) => x.leagueId === started.leagueId);
+    const sh = view?.sheet;
+    check(sh?.episode === WEEK, `its sheet is on ${week.label} (the strip's week)`, sh);
+    check(!!sh?.games && Date.parse(sh.games.first) <= at.getTime() && sh.games.last === new Date(Date.parse(week.last)).toISOString(), "the sheet knows the week began and when its last game starts (Under way · last game ...)", { games: sh?.games, last: week.last });
+    const { inShowWords, showWords } = fx.app("../../src/lib/game/show-words.ts");
+    const said = (view?.rules ?? []).map((r) => inShowWords(r, showWords(terms)));
+    check(said.some((r) => r.startsWith("Before each week:")) && !said.some((r) => /episodes?/i.test(r)), "How it plays says each week, never the engine's episode", said);
+    check((await gameQuestions(w.users.ann, w.seasonId, started.leagueId)).word === "Week", "its questions name the week in the season's word (Week 9, not Episode 9)");
 
     // BACKLOG 344: the tile again (a tap, a reload, a tap; by someone else on the couch too) opens this one; Start another makes a second.
     const again = await w.start("bo", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, tell: false });

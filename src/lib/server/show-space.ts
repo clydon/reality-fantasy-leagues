@@ -6,6 +6,7 @@ import type { LeagueRole } from "./roles";
 import { viewAsFor } from "./view-as";
 import { sportsGameNames } from "./sports/game-names";
 import { artOf } from "@/lib/sports/league-art";
+import { cadenceWord } from "@/lib/sports/slate";
 import type { GameLabel } from "@/lib/game/show-words";
 import { kindOf } from "@/lib/game/spans";
 import { sportsOn, type SportsOn } from "@/lib/sports/game-title";
@@ -74,7 +75,7 @@ export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, Se
             END AS filling,
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.sports_league,
-            EXISTS (SELECT 1 FROM sports_slates x WHERE x.season_id = ss.id) AS slate
+            (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]
@@ -106,7 +107,9 @@ export async function seasonHeaders(seasonIds: string[]): Promise<Map<string, Se
         kind: r.kind,
         artUrl: framedCard(r.art_url, r.art_style, r.own_art) ?? leagueArt?.src ?? null,
         backdropUrl: framedHeader(r.backdrop_url, r.backdrop_style) ?? leagueArt?.src ?? null,
-        terms: { castaway: r.castaway_term, people: r.castaway_plural ?? null, tribe: r.tribe_term, episode: r.episode_term },
+        // A slate's episode is its cadence's (a week of games, a round's, a day's: BACKLOG 382), never one game: the league's show
+        // says "Game" for its matchups' seasons (game-words.ts sportPart reads it the same way).
+        terms: { castaway: r.castaway_term, people: r.castaway_plural ?? null, tribe: r.tribe_term, episode: cadenceWord(r.slate) ?? r.episode_term },
         tvmazeId: r.tvmaze_id ?? null,
         network: r.network ?? null,
       },

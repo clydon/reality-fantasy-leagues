@@ -204,6 +204,9 @@ export interface SheetMove {
   finale: boolean;
   /** U1 step 2: the question's own words when exactly one is open ("Who goes home?"), for the game page's strip; else null. */
   ask?: string | null;
+  /** A question about each game of the episode (a slate's week): its first game's start and its last's, for the strip ("Under way ·
+   *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. */
+  games?: { first: string; last: string; next: string | null } | null;
 }
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines

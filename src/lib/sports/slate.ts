@@ -204,6 +204,11 @@ export function slateEpisodes(calendar: LeagueCalendar, stage: SlateStage, caden
   return eps;
 }
 
+/** A slate's word for one of its episodes, by its cadence ("Week"; episodeLabel's), else null: never "Game" (BACKLOG 382). */
+export function cadenceWord(cadence: unknown): string | null {
+  return cadence === "week" ? "Week" : cadence === "round" ? "Round" : cadence === "day" ? "Day" : null;
+}
+
 /** An episode's name by its cadence: "Sun, Nov 8", "Week 9", "Round 12" (football's weeks are ESPN's own). */
 export function episodeLabel(cadence: Cadence, n: number, from: string): string {
   return cadence === "day" ? `${weekday(from)}, ${md(from)}` : cadence === "round" ? `Round ${n}` : `Week ${n}`;

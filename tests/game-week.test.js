@@ -143,6 +143,15 @@ test("solo: your own season, no opponent and no place", () => {
   assert.doesNotMatch(w.state, /of 1\b/);
 });
 
+test("a week's questions on a slate (BACKLOG 382): the week the game plays in the slate's word, under way, never the show's next", () => {
+  const { g } = card("show-solo");
+  const asks = { ...g, matchups: null, lineup: null, pick: null, sheet: { episode: 9, of: 1, answered: 0, closesAt: null, behind: null, finale: false } };
+  const at = (underWay) => thisWeek(asks, { words: { episode: "Week", ep: "Wk" }, next: { number: 10, when: "Thu 8:15 PM" }, move: null, seen: g.through, locked: null, reveal: null, aired: g.through, underWay }).label;
+  assert.equal(at("Under way · last game Mon 8:15 PM"), "Wk 9 · Under way · last game Mon 8:15 PM");
+  assert.equal(at("First game Thu 8:15 PM"), "Wk 9 · First game Thu 8:15 PM");
+  assert.equal(at(null), "Wk 9", "never the next week's air time");
+});
+
 test("a score with a negative reads with 'to'", () => {
   assert.equal(scoreWords(6, 2), "6–2");
   assert.equal(scoreWords(-3, 0), "−3 to 0");

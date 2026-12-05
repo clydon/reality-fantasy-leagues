@@ -483,12 +483,6 @@ the session goes (best effort), with a case in check-new-notify.js. Found by the
 
 ### Small UI fixes (one Impeccable polish pass)
 
-**382. A slate's week under way: the game page's strip names the next week.** On a one-week Pick'em started mid-week (BACKLOG 345;
-scripts/dev-test/story-slate-midweek.js, Week 9's Sunday morning), the page's strip says "G 10 · Airs Thu 8:15 PM" (the show's
-next episode to air) over a game that plays Week 9 alone, whose picks lock through Monday. It should name the week the game plays
-and say it's under way ("Week 9 · under way · last game Mon 8:15 PM"), with the slate's own word, never "G". How it plays on the
-same page says "Game 9 · 1 question" and "Before each episode" where a slate's words are "Week 9" and "each week". [S · UI · sports]
-
 **383. The Start a game sheet doesn't offer the rest of a week under way.** The server takes `late` on a slate's week under way for
 a game whose picks lock game by game since BACKLOG 345 (startOptions `underway`), but the sheet shows Include it only while the
 week's first game is within six hours (bold-sheet's `o.onAir`). So the Games tab's Confidence tile ("This week", sp-confidence,
@@ -1696,3 +1690,12 @@ One line each: the number, done or dropped, and the commit or the reason.
   started from (settings.recommended: recommended.ts baseSizes, start-spec.ts), else its preset's (Weekly Lineup's 3 and 2,
   Outlast's 3, as before). A Salary cap game reads 2 playing and 2 on the bench, no Changed, and Reset to recommended puts it back
   there. tests/recommended.test.js; check-recommended.js (new) at 390. Games started before keep reading their preset's.
+- **382** done (2026-12-04): a slate's week under way on the game's page. A slate's season calls an episode by its cadence's word
+  (show-space.ts seasonHeaders, slate.ts cadenceWord: "Week", "Round", "Day"; its tab stays Schedule), so every screen on it says
+  Week where it said Game. The strip names the week the game plays (a game of questions is on its sheet's episode: this-week.ts),
+  "Wk 9 · Under way · last game Mon 8:15 PM" once its first game has begun ("First game Thu 8:15 PM" before; SheetMove.games,
+  answers.ts), never the show's next ("G 10 · Airs Thu 8:15 PM"). Its answer card says the soonest lock ("Next game locks Sun 9:30
+  AM", not the last); the sheet's group "Each locks at its kickoff · the last Mon 8:15 PM"; questions.tsx names "Week 9" (the read's
+  `word`). How it plays says the rules in the season's words (game-page model: "Before each week: ... each game of the week").
+  Decided: the plate keeps the app's short form, "Wk 9" (as "Ep 4"). tests/game-week.test.js, tests/show-words.test.js;
+  check-slate-midweek.js; story-slate-midweek.js at 390.

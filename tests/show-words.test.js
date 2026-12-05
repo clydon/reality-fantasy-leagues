@@ -22,6 +22,13 @@ test("a baseball series: Game (G for short), Players, and Schedule for its tab (
   assert.deepEqual([w.episode, w.ep, w.episodes, w.episodesTab, w.peopleTab], ["Game", "G", "Games", "Schedule", "Players"]);
 });
 
+test("a slate's weeks, days or rounds are its Schedule as a tab (BACKLOG 382), Wk for short", () => {
+  const w = showWords({ castaway: "Player", episode: "Week" });
+  assert.deepEqual([w.episode, w.ep, w.episodes, w.episodesTab], ["Week", "Wk", "Weeks", "Schedule"]);
+  assert.deepEqual(["Day", "Round"].map((e) => showWords({ episode: e }).episodesTab), ["Schedule", "Schedule"]);
+  assert.equal(epName(w, 9, "tag"), "Wk 9");
+});
+
 test("F1: Races and Drivers; a long word falls back", () => {
   const w = showWords({ castaway: "driver", episode: "race" });
   assert.deepEqual([w.episode, w.episodesTab, w.peopleTab], ["Race", "Races", "Drivers"]);
