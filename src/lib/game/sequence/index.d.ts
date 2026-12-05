@@ -14,6 +14,9 @@ export interface PlaceMark {
   size: number;
   out: number;
   reverse: boolean;
+  base?: number;
+  /** Once the winner's crowned by the mark: the most someone still in (never removed by the results) can be worth (BACKLOG 248). */
+  cap?: number | null;
 }
 /** One moment at the game's points. */
 export interface ScoredEvent {

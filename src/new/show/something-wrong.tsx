@@ -114,14 +114,15 @@ export function SomethingWrong({ seasonId, couchId, episode }: { seasonId: strin
   );
 }
 
-/** The flag, three steps in one sheet: who → which result (or something missing) → why. `who`: start on someone. */
-export function DisputeSheet({ seasonId, couchId, episode, who: start = null, onClose }: { seasonId: string; couchId: string; episode: number; who?: string | null; onClose: () => void }) {
+/** The flag, three steps in one sheet: who → which result (or something missing) → why. `who`: start on someone. `missing`: start at
+ *  "Something's missing" about them, the note begun (BACKLOG 248: someone the results never sent home, from a runner's job). */
+export function DisputeSheet({ seasonId, couchId, episode, who: start = null, missing: startMissing = false, onClose }: { seasonId: string; couchId: string; episode: number; who?: string | null; missing?: boolean; onClose: () => void }) {
   const q = useEpisodeResults(seasonId, couchId, episode);
   const refresh = useAfterResults();
   const [who, setWho] = useState<string | null>(start);
-  const [what, setWhat] = useState<string | null>(null);
+  const [what, setWhat] = useState<string | null>(startMissing && start ? "+" : null);
   const [reason, setReason] = useState<Reason | null>(null);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(startMissing && start ? `${start} went home in Episode ${episode}: ` : "");
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

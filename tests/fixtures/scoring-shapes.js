@@ -56,7 +56,11 @@
 // marks that see cy's pickup after Episode 6 (-, 6, 7), cy's carried weeks keep c8, whom he let go after them (a line of 0 points
 // there: no total moves); and on the stock market (market, market-total, from mark 3 on), ann's Episode 2 and 3 keep c1, whom she
 // traded away after Episode 3, so her 2.6 points for Episode 2 stay hers (18.1 where the trade had made it 15.5, and first place
-// on market-total at mark 5). Proven by hand in tests/active-roster-lineups.test.js; `--diff --ref=a59ca606` lists them:
+// on market-total at mark 5). Proven by hand in tests/active-roster-lineups.test.js; `--diff --ref=a59ca606` lists them. BACKLOG 248
+// (2026-12-04: once the winner's crowned, someone still in is someone the results never removed, worth no more than where they
+// stood going into the crowning episode, below the winner) moved 396 reads, every shape's at the marks that see the season's
+// crown (7 and -), as nobody and as each seat: the still-in points only (16 to 10). Nobody's still in there, so no place, row,
+// series or total moves; proven by hand in tests/finale-places.test.js; `--diff --ref=dd3ecdf2` lists them:
 //   node tests/fixtures/scoring-shapes.js --write [--ref=<git ref>]      the record, from this tree's engine (or the ref's)
 //   node tests/fixtures/scoring-shapes.js --print <shape> <seat|-> <mark|-|all> [--ref=<git ref>]   one read, in full
 //   node tests/fixtures/scoring-shapes.js --diff [<shape>] [--ref=d5222e68]   where this tree's reads part from the ref's (the

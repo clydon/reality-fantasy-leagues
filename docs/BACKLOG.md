@@ -53,11 +53,6 @@ moved to 248. [M · research]
 web page there seems to have dropped the mode the bot picks. Production's first bot (the VM) answered with ChatGPT at 01:08 the
 same night, so episode nights aren't at risk while the VM is up. The fix is the bot's (its own repo). [S · hosting]
 
-**248. Someone the results never removed outranks the crowned winner.** PLAYTEST-REPORT finding 21, left from 116: once a
-winner is crowned, anyone research never filed an exit for (held, missed) is still in, so Outlast scores them above the winner
-and a pool's pick of them survives the finale. The Challenge 41 replay of 2026-11-22 still ends with two in (finding 6's). Hold
-them as a doubt for whoever runs it and never score them above the winner (the report's direction and failing test). [M · engine]
-
 ---
 
 ## Now: small and ready
@@ -347,6 +342,15 @@ passed, or the card opens later now. The steps after it pass (the scroll to the 
 **363. Two older checks the build left as they were.** check-new-watch-along.js stops at the End panel (it expects "Reveal your
 scores first"; the panel says "Your night"): the check or the panel, for whoever owns the End panel (W2). walkthrough.js round 18's
 look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as written: they walk paths the build replaced (W5). [S · checks]
+
+**380. A crowned season still runs waivers (PLAYTEST-REPORT finding 19).** After the finale ("Season over") the strip still says
+"Replace Carter, Eric and Linnea · Due Sat" and Needs you lists "Waivers close Sat" for each game: a waiver window opens on the
+finale's exits with nothing left to play. Seen 2026-12-04 by scripts/dev-test/check-never-left.js's bring-up (a 6-episode season
+through its finale). A crowned winner should end waivers and picks (the finding's direction). [S · engine]
+
+**381. A finished season's show page asks for its last episode's watch-along calls and gets a 409** (GET
+/api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
+(show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
 
 ### Fix the stale and flaky checks
 
@@ -1648,3 +1652,8 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **362** done (2026-12-04): not a spoiler. A league's players table for someone hiding a game swapped to the numbers read before
   it, but kept the newer read's `at` and season label (leaders.ts leagueTable), so the check saw a time after the hidden game. The
   numbers themselves were always from before it; the answer now carries their own time. check-player-stats.js all ok.
+- **248** done (2026-12-04): once the winner's crowned, someone the results never sent home stops where they stood going into the
+  crowning episode, below the winner (state-logic crownCap, the sequence mark's `cap`); whoever runs a game is asked "When did
+  <name> go home?" (Backstage's `neverLeft` need: Needs you, the runner line), which opens Something wrong at "Missing from
+  Episode N" for the shared check. A pool's pick of them already lost the finale (R1 part 3). tests/finale-places.test.js,
+  scripts/dev-test/check-never-left.js; the 2026-12-02 backup: no league moves.

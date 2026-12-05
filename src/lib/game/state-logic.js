@@ -220,6 +220,20 @@ function isWinnerExit(state, method){
   return w != null && method === w;
 }
 function seasonWinner(state){ return (state.castaways || []).find(c => isWinnerExit(state, c.exitMethod)) || null; }
+// BACKLOG 248 (PLAYTEST-REPORT finding 21): once the winner's crowned by mark k (an episode's number, or Infinity: now), anyone still
+// in is someone the results never removed (an exit held, one no answer files): a doubt for whoever runs the game (Results names
+// them), not a finalist. An Outlast's value for them stops where it stood going into the crowning episode, and below the winner's:
+// the most Seq.stillIn gives (the mark's `cap`). Null before a crown, on a show nobody wins, or with the winner's place not recorded.
+// `markAt(n)`: the walk's mark at episode n, without a cap.
+function crownCap(state, k, markAt){
+  const w = seasonWinner(state);
+  if(!w || typeof w.placementOrder !== 'number') return null;
+  const ep = (state.episodes || []).find(e => e.id === w.exitEpisodeId);
+  const n = ep ? ep.number : 0;
+  if(n > k) return null;
+  const before = markAt(n - 1);
+  return Math.max(0, Math.min(Seq.stillIn(before), Seq.placed(w.placementOrder, before) - 1));
+}
 // An episode's night as the games grade it (R1 part 3: the Decisions table's "A pool's finale", only the winner survives the
 // finale): { gone, won }, Sets of castaway ids, the exits its results record as going home and as winning (each winner, on a
 // show with several). On a night with a winner everyone else in it went home, a losing finalist's exit or none; on any other
@@ -512,7 +526,11 @@ class EliminationOrderScoringStrategy {
   /** The season as this copy sees it, for a place (the sequence's mark): the cast's size, the boots so far, the reverse, and the boots a stage doesn't count. */
   static mark(state){
     const out = state.castaways.filter(x=>x.status==='eliminated' && typeof x.placementOrder==='number').length;
-    return { size: state.castaways.length, out, reverse: EliminationOrderScoringStrategy.reversed(state), base: EliminationOrderScoringStrategy.baseOf(state) };
+    const reverse = EliminationOrderScoringStrategy.reversed(state), base = EliminationOrderScoringStrategy.baseOf(state);
+    // The mark going into an episode, for a crowned season's cap (BACKLOG 248): the boots out by its number (none recorded: from the start).
+    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
+    const at = k => ({ size: state.castaways.length, out: state.castaways.filter(x => x.status === 'eliminated' && typeof x.placementOrder === 'number' && (numberOf.has(x.exitEpisodeId) ? numberOf.get(x.exitEpisodeId) : 0) <= k).length, reverse, base });
+    return { size: state.castaways.length, out, reverse, base, cap: crownCap(state, Infinity, at) };
   }
   /** One castaway's Classic points so far, on whatever (spoiler-trimmed) state the viewer sees. */
   static castawayPoints(state, c){
@@ -1099,7 +1117,9 @@ class ScoringLogic {
     const goneBy = (c, k) => c.status === 'eliminated' && (numberOf.has(c.exitEpisodeId) ? numberOf.get(c.exitEpisodeId) : 0) <= k;
     // (BACKLOG 62: a stage's Outlast counts from its own start, EliminationOrderScoringStrategy.baseOf.)
     const base = outlast ? EliminationOrderScoringStrategy.baseOf(state) : 0;
-    const markAt = k => ({ size: cast.length, out: cast.filter(c => goneBy(c, k) && typeof c.placementOrder === 'number').length, reverse, base });
+    const plainAt = k => ({ size: cast.length, out: cast.filter(c => goneBy(c, k) && typeof c.placementOrder === 'number').length, reverse, base });
+    // BACKLOG 248: once the winner's crowned by k, someone still in is worth no more than the cap (crownCap).
+    const markAt = k => ({ ...plainAt(k), cap: outlast ? crownCap(state, k, plainAt) : null });
     // C3: how each seat's holdings joined it, and each one's place as a value at a mark (out by then: their place, or nothing with
     // none recorded; still in, 1 plus the boots so far), for a multiplier on how a holding joined.
     const joined = joinedFactors(state);
