@@ -344,9 +344,6 @@ Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. [S · re
 a hold, the frame taken for the lift shows the top still on Tonight: the wait for `[data-cast-going="lift"]` starts after it has
 passed, or the card opens later now. The steps after it pass (the scroll to the group and Out, the leaver heading Out). [S · checks]
 
-**362. check-player-stats.js: "held: no numbers newer than the hidden game" fails** on the real NFL's numbers (seen 2026-12-04 in
-W7's run; W7 doesn't touch the held read). Check whether the real season's dates moved past the check's assumption. [S · checks]
-
 **363. Two older checks the build left as they were.** check-new-watch-along.js stops at the End panel (it expects "Reveal your
 scores first"; the panel says "Your night"): the check or the panel, for whoever owns the End panel (W2). walkthrough.js round 18's
 look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as written: they walk paths the build replaced (W5). [S · checks]
@@ -1648,3 +1645,6 @@ One line each: the number, done or dropped, and the commit or the reason.
   Cowboys at Eagles", "Pick'em · Every Eagles game" (game-title.ts sportsOn; show-space.ts games' `gameName` and `on`). All games,
   Join a game (under "Cowboys at Eagles · Week 12"), the league's Games tab, the hub's feed ("Riley started Squares") and the started
   push ("Cowboys at Eagles, Week 12. Join from its page.") say it so; none says the team season. Walk: WALKTHROUGH.md round 14.
+- **362** done (2026-12-04): not a spoiler. A league's players table for someone hiding a game swapped to the numbers read before
+  it, but kept the newer read's `at` and season label (leaders.ts leagueTable), so the check saw a time after the hidden game. The
+  numbers themselves were always from before it; the answer now carries their own time. check-player-stats.js all ok.
