@@ -193,7 +193,13 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-
+- **Two lanes started 2026-12-04, evening, while the user was away** (the main session's call: the user asked what could run
+  without them, "no intense design session"; the week at 19%). **`calls`** (../rfl-calls, port 3024, seed
+  .session-loop/seed-calls.md): more watch-along games on a show, BACKLOG 335 (over/unders on any counted moment, who does a
+  moment next, your own answers, head to head where it means something), built on the sports sheet and call card; it stops at a
+  screenshot story for the user's look, and could be live for Survivor 51's Ep 12 (Wed 2026-12-09) if approved by Tuesday.
+  **`fixes`** (../rfl-fixes, port 3025, seed .session-loop/seed-fixes.md): 362, 248 (the finale: before Wed 2026-12-16), 343,
+  345, 344, then the small server fixes. BACKLOG numbers: calls 364-379, fixes 380-399. Neither pushes or merges.
 
 - **The live view for sports and Reddit's thread** (2026-11-29, [PLAN-live-view.md](PLAN-live-view.md), branch `casual-backend`,
   pushed bf544832 2026-11-29, see Live): one live view with two clocks (a show's, a game's), Rounds 2m and 2n as drawn; Reddit's reader shared like the
