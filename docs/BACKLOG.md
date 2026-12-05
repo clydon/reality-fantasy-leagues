@@ -452,11 +452,6 @@ waiver-view.ts) and say "On hold until you run it, or Episode N airs". Also, the
 with the most points" on every game. Only a game scored by moments fills that way, so elsewhere say "someone who's free". Check
 with `check-explorer-page.js --only="commissioner's waiver window"`. [S · waivers]
 
-**66. Your moves' "Reveal Episode N" does nothing on a game's page.** `RevealFirst` (dock.tsx) opens the reveal in place, but
-only the show's tabs mount it. On `/show/<season>/game/<league>` the address changes and nothing shows. Make it a link to
-`paths.reveal(seasonId, n)`, as the started gate's "I've watched it" is. Check at 390 from a game page with a reveal due.
-[S · reveal]
-
 **119. League state written outside the league lock.** Some writers update `leagues.state` without `withLeagueLock`:
 end-game.ts, join-league.ts, db/link-season-cast.js, db/game-specs.js, db/rulebooks.js and db/waivers.js. Each should read the
 row `FOR UPDATE` in the same transaction, or go through the lock. Done when each is confirmed or fixed, and check-new-desk's
@@ -509,6 +504,23 @@ a game whose picks lock game by game since BACKLOG 345 (startOptions `underway`)
 week's first game is within six hours (bold-sheet's `o.onAir`). So the Games tab's Confidence tile ("This week", sp-confidence,
 each game ranked) still starts next week on a Sunday. Offer "The rest of Week 9 · 14 games" where `underway` is set and the base
 locks game by game; ranks run over the games still to come. Through impeccable first. [S · UI · sports]
+
+**384. A toast covers a sheet's bottom button while it's up.** Ask an AI's Copy says "Question copied. Paste it into any AI chat…"
+over the sheet's own Use this answer (the toast's floor is read outside a sheet: toast.tsx floorOf), so pasting a ready answer at
+once taps the toast. In one run of check-new-desk of seven (2026-12-04) it still covered the button 30 s on, past its 2.6 s, which
+nothing explains yet (a ToastHost remount clears the hide timer: worth a look). Lift a toast above an open sheet's bottom bar too,
+and find why one stayed. The check now waits for it to go. Noticed by 119's runs. [S · UI]
+
+**385. A game's page asks for one reveal twice, and its pick says Locked over Reveal first.** On a game page while you're behind
+(check-reveal-first-link.js, sam on new-fixture's pool), the page's "Ep 4 and 5 are out · Reveal Ep 4" card and the in-place
+moves' "Reveal Episode 4 first · Reveal Episode 4" are one action shown twice, and the moves' header says "Ep 4 · your pick ·
+Locked" while asking you to reveal Ep 4 before you pick (the pick it means is Ep 5's). One reveal on the page; the moves say
+whose pick waits. Through impeccable (clarify). Noticed by 66's check. [S · UI]
+
+**386. Watch along's calls ask an episode you're behind on and get 409s** (the calls lane's: show-calls). Sam (new-fixture, seen 3)
+on a game page logs `/api/seasons/<id>/watch/3|4|5/calls` 409 (Conflict) several times a load: nothing shows, but a page's console
+fills, and checks that count page errors have to filter it (check-reveal-first-link.js does). Ask only an episode you can open, or
+answer it quietly. Noticed by 66's check, 2026-12-04; for the calls lane. [S · calls]
 
 **246. Two people on one couch can share a face colour.** In Manage this game's Who's playing on the zt_nd couch, two of the four
 share a colour in most runs (src/lib/people.ts picks a colour by account id, from six; the fixture's ids are new each run). Faces stay told apart by picture and name, but a row of
@@ -1672,3 +1684,5 @@ One line each: the number, done or dropped, and the commit or the reason.
   player's secret role (cast-stats.ts secretEvents, as episode-results.ts already did): a scorer's points leave it out, the why
   leaves its line out (the starter's points stay the game's own, as its table counts them), told once they've left.
   tests/episode-view.test.js's Traitors case.
+- **66** done (2026-12-04): Your moves' Reveal Episode N first on a game's own page is a link to the reveal (paths.reveal), as the
+  started gate's Yes is, so it opens there; the page's own Reveal card already did. check-reveal-first-link.js at 390 (new).

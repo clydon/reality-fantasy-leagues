@@ -22,7 +22,6 @@ import { LineupStats } from "../stats/lineup-stats";
 import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
 import { Spark } from "./people-look";
-import { useOpenReveal } from "./reveal";
 import { askAfterSave } from "./remind";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
@@ -535,23 +534,18 @@ function StartedGate({ seasonId, episode, resultsIn, onNotYet, onWatching }: { s
   );
 }
 
-/** Results you haven't revealed stand in the way: who went home decides what you can choose. */
-function RevealFirst({ episode, what }: { episode: number; what: string }) {
-  const openReveal = useOpenReveal();
+/**
+ * Results you haven't revealed stand in the way: who went home decides what you can choose. A link to the reveal (BACKLOG 66), as
+ * the started gate's Yes is: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing.
+ */
+function RevealFirst({ seasonId, episode, what }: { seasonId: string; episode: number; what: string }) {
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
       <b className="type-caption block text-[22px] leading-none">Reveal Episode {episode} first</b>
       <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home decides {what}.</small>
-      <Btn
-        wide
-        className="mt-3"
-        onClick={() => {
-          closeMoves();
-          openReveal(episode);
-        }}
-      >
+      <BtnLink href={paths.reveal(seasonId, episode)} data-reveal-first={episode} wide className="mt-3" onClick={() => closeMoves()}>
         Reveal Episode {episode}
-      </Btn>
+      </BtnLink>
     </div>
   );
 }
@@ -595,7 +589,7 @@ function LineupPanel({
   // A name on the Stats side opens the person (their episodes, their number), Start or Bench at the foot; Back returns here.
   const [openedName, setOpenedName] = useState<string | null>(null);
   const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
-  if (g.revealFirst) return <RevealFirst episode={g.revealFirst} what="who you can start" />;
+  if (g.revealFirst) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can start" />;
   if (!l) return <Note>{g.blocked ? `${g.blocked}: nothing to set.` : "No episode to set a lineup for yet."}</Note>;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   // The captain (score.captain): the twists' for this episode, one source.
@@ -1057,7 +1051,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
-  if (g.revealFirst) return <RevealFirst episode={g.revealFirst} what="who you can pick" />;
+  if (g.revealFirst) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can pick" />;
   if (!p) return <Note>{g.blocked ? `${g.blocked}: nothing to pick.` : "No episode to pick for yet."}</Note>;
   if (!p.open) {
     const names = (p.picks.length ? p.picks : p.pick ? [p.pick] : []).map((id) => faceIn(g, id)?.name).filter((n): n is string => !!n).map(first);
