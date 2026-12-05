@@ -5,6 +5,8 @@
 // second is scored), one on idols found (Under at the end, then research's count corrects it), who's chosen to join the reward
 // (two right), who gets more votes at Tribal of two (decided when the out is scored), your own question with typed answers (the
 // couch says) and one answered with faces. Everything put back after (calls, results, watch rows, alex's mark, the air time).
+// Research's results on Episodes 1 to 5 get idols found twice an episode and played 1.4 times (new-fixture's oftenIdols), so
+// those counts clear the review's rule 1 (a line of 1.5 or more) the way a real season's do; the shots include Call it's All list.
 //
 //   node scripts/dev-test/capture-show-calls.js [--width=390] [--out=<dir>] [--only=menu,cards | --only=before]
 // (before: only the sheet's For now and Call it, named before-*, for a checkout from before BACKLOG 335.)
@@ -64,6 +66,8 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
     const act = (who, id, body) => as[who].call("POST", `${base}/${id}?couch=${couch}`, body);
     const score = (who, body) => as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
     const age = (id) => pool.query("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [id]);
+    // A season where idols turn up most episodes (research's results, before Episode 6).
+    await fixture.oftenIdols(pool, sid);
     const ppl = (await as.alex.call("GET", `${base}?couch=${couch}&at=${25 * MIN}`)).body.people;
 
     if (ONLY.includes("menu") || ONLY.includes("before")) {
@@ -83,6 +87,19 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
           await p.locator(`[data-call-chip="${chip}"]`).click({ timeout: 6000 });
           await p.waitForTimeout(600);
           await snap(p, `${ONLY.includes("before") ? "before" : "menu"}-${chip}`);
+        }
+        // A chip with more than four: its All list (the review's rule 4), then back.
+        if (!ONLY.includes("before")) {
+          await p.locator('[data-call-chip="calls"]').click();
+          const all = p.locator('[data-call-all-open="calls"]');
+          if (await all.isVisible().catch(() => false)) {
+            await all.scrollIntoViewIfNeeded();
+            await snap(p, "menu-calls-tile");
+            await all.click();
+            await p.waitForTimeout(600);
+            await snap(p, "menu-calls-all");
+            await p.getByRole("button", { name: "Back" }).first().click();
+          }
         }
         if (!ONLY.includes("before")) {
         await p.locator('[data-call-chip="ou"]').click();
@@ -124,13 +141,13 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
     if (ONLY.includes("cards")) {
       // Made, answered (alex, riley, jordan and a computer player), decided by what the couch scores; research's count on one.
       const idols = await make("alex", { offer: "ou:advantagesPlayed", at: 33 * MIN, line: 1.5, answer: "Over 1.5", bots: 1 });
-      const found = await make("riley", { offer: "ou:advantagesGot", at: 33 * MIN, line: 0.5, answer: "Over 0.5" });
+      const found = await make("riley", { offer: "ou:advantagesGot", at: 33 * MIN, line: 1.5, answer: "Over 1.5" });
       const chosen = await make("riley", { offer: "who:chosenForReward", at: 25 * MIN, answer: ppl[4] });
       const votes = await make("jordan", { offer: "h2h:votes:tribalCouncil", at: 25 * MIN, pair: [ppl[0], ppl[1]], answer: ppl[1] });
       const own = await make("riley", { offer: "own", at: 26 * MIN, question: "Who cries first", choices: [ppl[3].split(" ")[0], ppl[8].split(" ")[0], "Nobody"], answer: "Nobody" });
       for (const id of [idols, found, chosen, votes, own]) await age(id);
       await act("riley", idols, { answer: "Under 1.5", at: 33 * MIN + 20_000 });
-      await act("alex", found, { answer: "Under 0.5", at: 33 * MIN + 20_000 });
+      await act("alex", found, { answer: "Under 1.5", at: 33 * MIN + 20_000 });
       await act("alex", chosen, { answer: ppl[5], at: 25 * MIN + 20_000 });
       await act("jordan", chosen, { answer: ppl[6], at: 25 * MIN + 20_000 });
       await act("alex", votes, { answer: ppl[0], at: 25 * MIN + 20_000 });
@@ -143,10 +160,10 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
       await score("alex", { entry: "advantagesPlayed", people: [ppl[2]], at: 35 * MIN });
       await score("jordan", { entry: "advantagesPlayed", people: [ppl[3]], at: 37 * MIN });
       await act("riley", own, { said: ppl[3].split(" ")[0], at: 42 * MIN });
-      // Research's count on the idols found (nobody scored one): 1, so Over 0.5, quietly.
+      // Research's count on the idols found (nobody scored one): 2, so Over 1.5, quietly.
       const asked = await CallRun.aboutCalls(pool, sid, 6);
       const q = asked.calls.find((x) => x.ids.includes(found));
-      if (q) await CallRun.storeCalls(pool, asked.calls, CallRun.parseCallsAnswer(JSON.stringify({ calls: { [q.key]: { count: 1, shown: "yes", sure: "high" } } }), asked.calls, asked.cast).words);
+      if (q) await CallRun.storeCalls(pool, asked.calls, CallRun.parseCallsAnswer(JSON.stringify({ calls: { [q.key]: { count: 2, shown: "yes", sure: "high" } } }), asked.calls, asked.cast).words);
       await pool.query("UPDATE show_follows SET seen_through = 6 WHERE user_id = $1 AND season_id = $2", [alexId, sid]);
       const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
       try {
@@ -160,7 +177,8 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
         for (let i = 0; i < (await cards.count()); i++) {
           const el = cards.nth(i);
           const id = await el.getAttribute("data-show-call");
-          if (ids[id]) await snap(p, ids[id], el);
+          // Centred first: the tab bar sits over the page's foot.
+          if (ids[id]) await el.evaluate((e) => e.scrollIntoView({ block: "center" })).then(() => p.waitForTimeout(300)).then(() => snap(p, ids[id], el));
         }
         await snap(p, "calls-after-tally", p.locator("[data-calls-after]"));
       } finally {
@@ -169,6 +187,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("capture-
     }
   } finally {
     await tidy();
+    await fixture.oftenIdols.undo(pool, sid);
     await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [alexId, sid, mark[0]?.seen_through ?? null]);
     if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
     await fixture.down(pool);

@@ -168,7 +168,7 @@ async function offersAt(seasonId: string, n: number, results: CallResult[], at: 
   const [book, cast, schedules, usual] = await Promise.all([bookOf(seasonId), castAt(seasonId, n), seasonSchedules([seasonId]), usualAt(seasonId, n)]);
   if (!book) throw new HttpError(409, "This show has no rulebook to make a game on yet");
   const last = schedules.get(seasonId)?.episodeCount ?? null;
-  const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual });
+  const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length });
   return { offers, people: cast.people };
 }
 
@@ -369,6 +369,7 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
   if (offer.form === "ou") {
     const line = body.line === undefined ? lineOf(offer) : Number(body.line);
     if (!Number.isFinite(line) || line < OU_LINE.min || line > OU_LINE.max || (line * 2) % 2 !== 1) throw new HttpError(400, `line: a half, ${OU_LINE.min} to ${OU_LINE.max}`);
+    if (offer.count && line < OU_LINE.count) throw new HttpError(400, `line: ${OU_LINE.count} or more on a count`);
     if (offer.count && line < offer.count.sofar) throw new HttpError(409, `${offer.count.sofar} already, at your point: the line goes above that`);
     // The vote's question says its line; a count's doesn't (its answers do).
     ask = { ...offer, question: offer.count ? offer.question : offer.question.replace(/[\d.]+\?$/, `${line}?`), options: ouOptions(line), line };

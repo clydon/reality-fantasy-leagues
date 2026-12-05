@@ -345,7 +345,9 @@ the first: the design's accepted cost; revisit if it reads wrong in use. [S · s
 all are the library rulebooks' "Any time" moments: long labels (a head past three lines: the sorted column shows whole, the rest end
 in "…") and shorts cut from them ("Team Makes", "Host breaks"). The research prompt now asks for shorts that read alone; a desk pass
 (or a re-research of the seven library rulebooks) writes them, and labels of five words or so read best as heads. The built-in
-Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. [S · research]
+Traitors' Round Table shorts ("As a Traitor, voted") are ours to write. Show calls don't offer a flagged moment until its words are
+written (335's review, rule 3): that holds back five Anyones offered before 335 (Survivor's cancelled votes, used against them,
+learned privately; the Amazing Race's two "used" ones) and the Traitors' "Turned down the offer". [S · research]
 
 **361. story-live-view.js --cast: "no lift"** (seen running W7's checks; W7 doesn't touch the card). After W5 made a reveal a tap and
 a hold, the frame taken for the lift shows the top still on Tonight: the wait for `[data-cast-going="lift"]` starts after it has

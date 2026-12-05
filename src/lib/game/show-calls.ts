@@ -11,6 +11,7 @@ import { phaseRanges } from "./formats/rulebook-compile.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import type { RulebookBlocks } from "./formats/rulebook-schema";
 import { confirmedOf, counting, momentOf, standing as stands, type LiveResult } from "./live-results";
+import { shortFlags } from "../stats/words";
 
 /** How long a call stays open by default, and the choices: minutes of each person's own clock. */
 export const SPANS_MIN = [1, 2, 5] as const;
@@ -25,8 +26,9 @@ export type AnswersKind = "groups" | "people" | "yesNo" | "choices" | "two";
  */
 export type CallForm = "wins" | "leaves" | "who" | "anyone" | "ou" | "h2h" | "own";
 
-/** An over/under's line: a half, so there's no push; its default and its range. */
-export const OU_LINE = { def: 2.5, min: 0.5, max: 19.5 };
+/** An over/under's line: a half, so there's no push; its default and its range. A count's is never under 1.5: 0.5 asks what
+ *  "Anyone ...?" asks (BACKLOG 335's review, rule 1). */
+export const OU_LINE = { def: 2.5, min: 0.5, max: 19.5, count: 1.5 };
 /** An over/under's answers for a line. */
 export const ouOptions = (line: number) => [`Under ${line}`, `Over ${line}`];
 /** A head to head nobody wins (both stayed, the same count): no points either way. Never one of its answers to tap. */
@@ -107,6 +109,11 @@ export interface CallAsk {
   versus?: Versus | null;
   /** Who does a moment: more than one can be right (everyone picked at the Nomination Ceremony). */
   many?: boolean;
+  /** The segment in the show's own words, with "the" where its rulebook says it so ("Tribal Council", "the Round Table"). */
+  segmentAt?: string | null;
+  /** How many times an episode it usually happens this season (research's results), for the most frequent first; null: unknown,
+   *  or every episode (a segment's winner, who leaves). */
+  usual?: number | null;
 }
 
 /** Which occurrence a call means: the first matching one after the maker's point; `nth` is its place in the episode for research. */
@@ -145,6 +152,8 @@ export interface OffersCtx {
   aliases?: { events?: Record<string, string>; exits?: Record<string, string> } | null;
   /** The season's usual numbers an episode so far (research's results): by the season's moment id, and people leaving. */
   usual?: { moments?: Record<string, number>; out?: number | null } | null;
+  /** How many are in the game as the episode began (a head to head on a count compares two of them). */
+  people?: number | null;
 }
 
 const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
@@ -217,7 +226,23 @@ function phraseOf(label: string, question?: string | null): { one: string; many:
   return null;
 }
 const whoAsks = (p: { one: string }) => `Who${p.one.startsWith("'") ? "" : " "}${p.one}?`;
-const theOf = (name: string) => `the ${name.replace(/^the\s+/i, "")}`;
+
+/** A label longer than this doesn't go in a question (BACKLOG 335's review: "never put a long label in a question"). */
+export const LONG_LABEL = 36;
+
+/**
+ * A segment in its show's own words (the review's rule 5: data, never a show's own rule in code): "the Round Table" where the
+ * rulebook's text says it with "the", "Tribal Council" where it says it without ("at Tribal Council", "goes to Tribal Council"), and
+ * `said: false` where it never says it after a word that would show which ("Reward challenge"), so the question doesn't need one.
+ */
+export function segmentWords(text: string, name: string): { words: string; said: boolean } {
+  const n = name.replace(/^the\s+/i, "");
+  if (/^the\s/i.test(name)) return { words: `the ${n}`, said: true };
+  const re = n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const withThe = (text.match(new RegExp(`\\bthe\\s+${re}\\b`, "gi")) ?? []).length;
+  const bare = (text.match(new RegExp(`\\b(?:at|to|in|into|from|for|before|after|during|skips?|wins?|won|lose|loses|lost)\\s+${re}\\b`, "gi")) ?? []).length;
+  return { words: withThe > bare ? `the ${n}` : n, said: withThe + bare > 0 };
+}
 
 /* ---- Counting, for an over/under and a head to head ---- */
 
@@ -278,24 +303,47 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   const whos: CallAsk[] = [];
   const counts: CallAsk[] = [];
   const versus: CallAsk[] = [];
+  const text = JSON.stringify(blocks);
+  const at = (seg: Seg) => segmentWords(text, seg.name);
+  const twistName = new Map(list(blocks.twists as { id: string; name: string }[] | undefined).filter(isObj).map((t) => [t.id, t.name]));
+  const usualOf = (m: string): number | null => ctx.usual?.moments?.[ev(m)] ?? null;
+  // A moment a call can ask about (the review of BACKLOG 335): one someone can see happen (never one its rulebook says recaps report
+  // patchily, rule 6) whose words read alone (its short name not flagged by the column check, BACKLOG 360, and its label not too long
+  // for a question, rule 3).
+  const askable = (m: string): boolean => {
+    const mo = momentOn.get(m) as (ReturnType<typeof momentsFor>[number] & { reliability?: string; short?: string }) | undefined;
+    if (!mo || mo.off || mo.reliability === "patchy") return false;
+    const chip = mo.from.segment ? (segs.get(mo.from.segment)?.name ?? "") : mo.from.twist ? (twistName.get(mo.from.twist) ?? "") : "Any time";
+    return mo.label.length <= LONG_LABEL && !shortFlags(mo.short ?? mo.label, mo.label, chip).length;
+  };
   // An over/under on what an entry counts (a moment each person does, or each time), and a head to head on one counted for two.
   const countOffer = (e: Entry, seg: Seg | null) => {
     const m = e.moments[0];
+    if (!askable(m)) return;
     const eachTime = e.type === "count" || e.type === "tally" || e.type === "tallyWho";
     const label = momentOn.get(m)?.label ?? e.label;
-    const p = eachTime ? null : phraseOf(label, momentOn.get(m)?.ask?.question);
-    const c: Counted = { of: "moment", ids: [ev(m)], eachTime, sofar: 0, usual: ctx.usual?.moments?.[ev(m)] ?? null };
-    c.sofar = countSoFar(c, ctx.scored);
-    const line = lineFor(c.sofar, c.usual, 0.5);
-    counts.push({
-      ...base, id: `ou:${m}`, form: "ou", question: p ? `How many ${p.many} tonight?` : `${label}: how many times tonight?`, answers: "choices", options: ouOptions(line),
-      segment: seg?.id ?? null, segmentName: seg?.name ?? null, moments: c.ids, settler: settlerOf(blocks, [m]), line, count: c,
-    });
-    // Who does it more, of two (a moment counted each time for someone; never one no one's named in).
-    if (e.type === "count" || e.type === "tallyWho")
+    // Someone's deed ("Played an idol or advantage"), not the episode's ("The charter gratuity amount is revealed").
+    const deed = phraseOf(label, momentOn.get(m)?.ask?.question);
+    const usual = usualOf(m);
+    // Rule 1: only where the season's usual makes a line of 1.5 or more; below that it asks what "Anyone ...?" asks. People are
+    // counted only for someone's deed (how many do it), never a moment of the episode's.
+    if (usual != null && Math.floor(usual) >= 1 && (eachTime || deed)) {
+      const c: Counted = { of: "moment", ids: [ev(m)], eachTime, sofar: 0, usual };
+      c.sofar = countSoFar(c, ctx.scored);
+      const line = lineFor(c.sofar, c.usual, 1.5);
+      counts.push({
+        ...base, id: `ou:${m}`, form: "ou", question: !eachTime && deed ? `How many ${deed.many} tonight?` : `${label}: how many times tonight?`, answers: "choices", options: ouOptions(line),
+        segment: seg?.id ?? null, segmentName: seg?.name ?? null, moments: c.ids, settler: settlerOf(blocks, [m]), line, count: c, usual,
+      });
+    }
+    // Rule 2: who does it more, of two, only on someone's deed counted each time for them, and only where one person's usual (the
+    // season's an episode over everyone in) makes "more" likely to have a winner: half a time an episode or more each, so two of
+    // them are level (mostly at none) under half the time.
+    const each = usual != null && ctx.people ? usual / ctx.people : null;
+    if ((e.type === "count" || e.type === "tallyWho") && deed && each != null && each >= 0.5)
       versus.push({
         ...base, id: `h2h:more:${m}`, form: "h2h", question: `${label}: who does it more tonight?`, answers: "two",
-        segment: seg?.id ?? null, segmentName: seg?.name ?? null, moments: [ev(m)], settler: settlerOf(blocks, [m]), versus: { by: "more", ids: [ev(m)], segment: seg?.id ?? null, ways: [] },
+        segment: seg?.id ?? null, segmentName: seg?.name ?? null, moments: [ev(m)], settler: settlerOf(blocks, [m]), versus: { by: "more", ids: [ev(m)], segment: seg?.id ?? null, ways: [] }, usual,
       });
   };
   let leaving = 0;
@@ -316,9 +364,12 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
         const asGroups = grouped && e.type === "group";
         const own = e.moments.filter((m) => [`${seg.id}Won`, `${seg.id}GroupWon`, `${seg.id}First`].includes(m));
         const moments = own.map(ev);
+        // In the show's words (rule 5): "Who wins the Daily challenge?"; where its rulebook never says which, no article to guess:
+        // "Who wins tonight's Reward challenge?".
+        const w = at(seg);
         wins.push({
-          id: `wins:${seg.id}`, form: "wins", question: `Who wins ${seg.name.replace(/^The /, "the ")}?`, answers: asGroups ? "groups" : "people", options: asGroups ? [...ctx.groups] : [],
-          segment: seg.id, segmentName: seg.name, entry: e.key, scoreMoment: own[0] ?? null, moments, ways: [], next: false, settler: settlerOf(blocks, e.moments),
+          id: `wins:${seg.id}`, form: "wins", question: `Who wins ${w.said ? w.words : `tonight's ${seg.name}`}?`, answers: asGroups ? "groups" : "people", options: asGroups ? [...ctx.groups] : [],
+          segment: seg.id, segmentName: seg.name, entry: e.key, scoreMoment: own[0] ?? null, moments, ways: [], next: false, settler: settlerOf(blocks, e.moments), segmentAt: w.words,
         });
       }
     }
@@ -332,11 +383,11 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
       if (seg.decidedBy === "vote" && !scoredHere && shape.entries.some((x: Entry) => x.type === "votes"))
         ous.push({
           id: `ou:${seg.id}`, form: "ou", question: `Votes against whoever's ${words}: over or under ${OU_LINE.def}?`, answers: "choices", options: ouOptions(OU_LINE.def),
-          segment: seg.id, segmentName: seg.name, entry: null, scoreMoment: null, moments: [], ways, next: false, settler: "couch", line: OU_LINE.def,
+          segment: seg.id, segmentName: seg.name, entry: null, scoreMoment: null, moments: [], ways, next: false, settler: "couch", line: OU_LINE.def, segmentAt: at(seg).words,
         });
       leaves.push({
         id: `leaves:${seg.id}`, form: "leaves", question: `Who's ${words}${scoredHere ? " next" : ""}?`, answers: "people", options: [],
-        segment: seg.id, segmentName: seg.name, entry: e?.key ?? null, scoreMoment: null, moments: [], ways, next: scoredHere > 0, settler: "research",
+        segment: seg.id, segmentName: seg.name, entry: e?.key ?? null, scoreMoment: null, moments: [], ways, next: scoredHere > 0, settler: "research", segmentAt: at(seg).words,
       });
     }
     if (scoredHere) continue;
@@ -346,35 +397,35 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
     for (const e of shape.entries) {
       const named = e.type === "save" ? e.moments : e.type === "any" || e.type === "exactly" || e.type === "one" ? e.moments.slice(0, 1) : [];
       for (const m of named) {
-        if (winIds.has(m) || /Votes$|Majority$/.test(m)) continue;
+        if (winIds.has(m) || /Votes$|Majority$/.test(m) || !askable(m)) continue;
         const mo = momentOn.get(m);
         const p = phraseOf(mo?.label ?? e.label, mo?.ask?.question);
         if (!p) continue;
         const scoreable = e.type === "any" || e.type === "one";
         whos.push({
           ...base, id: `who:${m}`, form: "who", question: whoAsks(p), segment: seg.id, segmentName: seg.name, entry: scoreable ? e.key : null, scoreMoment: scoreable ? m : null,
-          moments: [ev(m)], settler: settlerOf(blocks, [m]), many: e.type !== "one",
+          moments: [ev(m)], settler: settlerOf(blocks, [m]), many: e.type !== "one", segmentAt: at(seg).words, usual: usualOf(m),
         });
       }
       if (e.type === "faceOff" && (seg as { takesPart?: string }).takesPart === "atRisk") {
         const ms = e.moments.filter((m) => m === `${seg.id}Won` || m === `${seg.id}Lost`);
-        whos.push({ ...base, id: `who:${seg.id}`, form: "who", question: `Who goes into ${theOf(seg.name)}?`, segment: seg.id, segmentName: seg.name, moments: ms.map(ev), ways, settler: settlerOf(blocks, ms), many: true });
+        whos.push({ ...base, id: `who:${seg.id}`, form: "who", question: `Who goes into ${at(seg).words}?`, segment: seg.id, segmentName: seg.name, moments: ms.map(ev), ways, settler: settlerOf(blocks, ms), many: true, segmentAt: at(seg).words });
       }
       if (e.type === "any" || e.type === "count" || e.type === "tally" || e.type === "tallyWho") countOffer(e, seg);
       // Who gets more votes, of two: a vote of the cast, read vote by vote (Score it's), decided once it's said who's out.
       if (e.type === "votes") {
         const read = e.moments.find((m) => m.endsWith("SurvivedVotes")) ?? `${e.key}SurvivedVotes`;
         versus.push({
-          ...base, id: `h2h:votes:${seg.id}`, form: "h2h", question: `Who gets more votes at ${theOf(seg.name)}?`, answers: "two", segment: seg.id, segmentName: seg.name,
-          moments: [ev(read)], ways, settler: "research", versus: { by: "votes", ids: [ev(read)], segment: seg.id, ways },
+          ...base, id: `h2h:votes:${seg.id}`, form: "h2h", question: `Who gets more votes at ${at(seg).words}?`, answers: "two", segment: seg.id, segmentName: seg.name,
+          moments: [ev(read)], ways, settler: "research", versus: { by: "votes", ids: [ev(read)], segment: seg.id, ways }, segmentAt: at(seg).words,
         });
       }
       // Who gets the higher number (a judges' score), of two.
-      if (e.type === "amount" && e.moments.length) {
+      if (e.type === "amount" && e.moments.length && askable(e.moments[0])) {
         const m = e.moments[0];
         versus.push({
           ...base, id: `h2h:score:${m}`, form: "h2h", question: `${e.label.replace(/^Each\s+(\w)/i, (_: string, c: string) => c.toUpperCase())}: who's higher tonight?`, answers: "two", segment: seg.id, segmentName: seg.name,
-          moments: [ev(m)], settler: settlerOf(blocks, [m]), versus: { by: "score", ids: [ev(m)], segment: seg.id, ways: [] },
+          moments: [ev(m)], settler: settlerOf(blocks, [m]), versus: { by: "score", ids: [ev(m)], segment: seg.id, ways: [] }, segmentAt: at(seg).words,
         });
       }
     }
@@ -385,8 +436,9 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   if (leaving >= 2 && out.length) {
     const c: Counted = { of: "out", ids: out, eachTime: false, sofar: 0, usual: ctx.usual?.out ?? null };
     c.sofar = countSoFar(c, ctx.scored);
-    const line = lineFor(c.sofar, c.usual, 1.5);
-    counts.unshift({ ...base, id: "ou:out", form: "ou", question: "How many go home tonight?", answers: "choices", options: ouOptions(line), segment: null, segmentName: null, ways: out, settler: "research", line, count: c });
+    // Never under 1.5 (rule 1): two segments can send someone home, so "over 0.5" would only ask whether anyone goes.
+    const line = Math.max(1.5, lineFor(c.sofar, c.usual, 1.5));
+    counts.unshift({ ...base, id: "ou:out", form: "ou", question: "How many go home tonight?", answers: "choices", options: ouOptions(line), segment: null, segmentName: null, ways: out, settler: "research", line, count: c, usual: c.usual });
     versus.unshift({ ...base, id: "h2h:lasts", form: "h2h", question: "Who lasts longer tonight?", answers: "two", segment: null, segmentName: null, ways: out, settler: "research", versus: { by: "lasts", ids: out, segment: null, ways: out } });
   }
   // Any time: the counted moments no segment holds (a twist's, each time someone cries).
@@ -399,12 +451,16 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   // Anyone: a twist's moment (an idol, a shield, a journey), yes or no: what can happen any time in an episode. Never a way out
   // (a who-leaves question) or a moment of the season's end.
   const anyone: CallAsk[] = shapes.anyTime
-    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)))
+    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)) && askable(e.moments[0]))
     .map((e: Entry) => ({
       id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
-      segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)),
+      segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)), usual: usualOf(e.moments[0]),
     }));
-  return [...wins, ...leaves, ...ous, ...whos, ...counts, ...versus, ...anyone, own];
+  // The season's most frequent first within each kind (rule 4: a chip shows its first four), the rulebook's order among equals.
+  // How many go home leads its kind: two segments send someone home every episode it's offered on.
+  const key = (x: CallAsk) => (x.id === "ou:out" ? Infinity : (x.usual ?? -1));
+  const often = (xs: CallAsk[]) => xs.map((x, i) => [x, i] as const).sort(([a, i], [b, j]) => key(b) - key(a) || i - j).map(([x]) => x);
+  return [...wins, ...leaves, ...ous, ...often(whos), ...often(counts), ...versus, ...often(anyone), own];
 }
 
 /** The occurrence a call made at `atMs` means: the first after it, the (n+1)th of the episode when it happened n times by then. */

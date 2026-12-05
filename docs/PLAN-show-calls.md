@@ -255,6 +255,32 @@ count line. Checks: tests/show-calls.test.js 18, tests/show-call-research.test.j
 walkthrough.js `calls-ou`, `calls-h2h`, `calls-own` (mis-taps and Back) beside `calls-main` and `calls-mistap`; shots:
 `scripts/dev-test/capture-show-calls.js` (`--only=before` on a checkout from before).
 
+**The review pass** (the main session's note, 2026-12-04, before the user's look: what was offered was too much, Survivor 12 to 24,
+The Amazing Race 12 to 39). The engine work stays; `callOffers` now cuts by six rules read from the rulebook and the season's
+numbers (tests/show-calls.test.js has a case for each, over every built-in, library and sample show):
+1. **No over/under twin of an Anyone call**: a count is offered only where the season's usual (research's results) makes a line of
+   1.5 or more, and only on someone's deed where it counts people; its line never goes under 1.5 (`OU_LINE.count`; the sheet's −
+   and the server both hold it). A season with no research yet offers no counts; How many go home keeps 1.5 at least.
+2. **Head to head on a count only on someone's deed** (the label reads as one: `phraseOf`), and only where one person's usual (the
+   season's an episode over everyone in, `people` from the cast) is half a time an episode or more. Lasts and votes unchanged.
+3. **Only questions that read alone**: no moment whose short the column check flags (`shortFlags`, BACKLOG 360) or whose label is
+   over `LONG_LABEL` (36 letters). This also cuts five Anyones offered before 335 (Survivor's cancelled votes, used against them,
+   learned privately; the Amazing Race's two): they come back when 360 writes their words.
+4. **Four squares a chip**, the season's most frequent first (`usual` on each offer; How many go home leads its kind); the rest
+   behind **All calls / All over/unders / All head to heads**, the sports sheet's All stats twinned: a tile with the count under the
+   grid, a list most likely first with how often, Back from a setup returns to the list (walkthrough `calls-all`).
+5. **The show's own words** (`segmentWords`, `segmentAt` on the offer, research's asks use it): "the" before a segment only where
+   the rulebook's own text says it that way ("at the Round Table"; Survivor's "at Tribal Council"); where it never says,
+   "Who wins tonight's Reward challenge?". The usual said plainly ("About 2 an episode", "About every other episode"); a winner's
+   square no longer repeats its segment under the question.
+6. **Only what someone can see happen**: never a moment its rulebook rates `patchy` (Who's considered for murder, Anyone learned of
+   an idol privately, a talk show's breaks).
+
+At Episode 6: Survivor (S49's research) 12 → 24 → 13, The Traitors (S5's) 9 → 32 → 14, The Amazing Race 12 → 39 → 12, Big Brother
+8 → 23 → 11, Below Deck, SNL and Scrubs 1 → 20/16/23 → 1 at a season's start (at most 2 once research says what's frequent). The
+story above is updated in place. Checks: tests/show-calls.test.js 24, check-show-calls.js 94 (new-fixture's `oftenIdols` gives the
+test season idols most episodes), walkthrough `calls-main`, `calls-mistap`, `calls-ou`, `calls-h2h`, `calls-own`, `calls-all`.
+
 **Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), once the
 user has looked at 1 to 4.
 
@@ -272,6 +298,14 @@ user has looked at 1 to 4.
   says only the question. Left for the push's next look (BACKLOG 364).
 - (335) Over/unders' wording keeps a moment's past tense where it isn't a common verb (`... that cancelled votes tonight`), and
   segment names take "the" (`at the Tribal Council`): the words are the rulebook's labels turned by a short verb list.
-- (335) The fixture's season has research on every episode, so every "usually" read 0.4: real seasons vary; a moment research
-  never answers has no usual and starts at 0.5.
+- (335) The fixture's season has research on every episode, so every "usually" read 0.4: real seasons vary. Since the review pass
+  a moment research never answers has no usual and isn't offered as a count; checks use new-fixture's `oftenIdols`.
+- (335 review) The server keeps a season's usual numbers a minute: a check that adds research's results must add them before its
+  first read (walkthrough.js seeds at the show world's start).
+- (335 review) Built labels that read oddly stay the rulebook's: "Who's targeted at Murder and survives?" (the Traitors' "at
+  Murder"); a count counted each time keeps its label form ("Formed an alliance: how many times tonight?").
+- (335 review) A judges'-score style head to head on an amount every crew member gets the same of (Below Deck's tip share) would
+  always be Even; it's cut today by rule 3's words, but nothing reads whether an amount varies. Left for 364.
+- (335 review) The push for a winner now says "Who wins tonight's Reward challenge?" after "Episode 6:"; the push wasn't re-walked
+  (BACKLOG 364 has the push).
 - (335) An order's head to head (who finishes ahead in a race) isn't offered: Score it records only first and last of an order.

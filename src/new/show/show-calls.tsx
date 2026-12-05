@@ -28,8 +28,12 @@ const CHIPS: { id: Chip; label: string }[] = [
   { id: "own", label: "Your own" },
 ];
 const chipOf = (o: Offer): Chip => (o.form === "own" ? "own" : o.form === "ou" ? "ou" : o.form === "h2h" ? "h2h" : "calls");
-/** A number as a line says it: "0.8", "2". */
-const usualWords = (n: number) => (Math.round(n * 10) / 10).toString();
+/** A chip's squares at first view (the busy test: BACKLOG 335's review, rule 4); the rest behind its All, the sports sheet's twin. */
+const FIRST = 4;
+const ALL_WORDS: Partial<Record<Chip, string>> = { calls: "All calls", ou: "All over/unders", h2h: "All head to heads" };
+/** How often something happens, said plainly: "About 2 an episode" (a count is only offered from once an episode up). */
+const usualWords = (n: number) => (n >= 0.75 ? `about ${Math.round(n)} an episode` : n >= 0.3 ? "about every other episode" : "now and then");
+const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const SPANS = [1, 2, 5];
 
 /** mm:ss of an episode moment. */
@@ -91,7 +95,7 @@ function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[]
   );
 }
 
-/** A square's one line under its question: the segment, or what settles it. */
+/** A square's one line under its question: the segment (unless the question already names it), or what settles it. */
 const subOf = (o: Offer) =>
   o.form === "own"
     ? "You and the couch say what happened"
@@ -99,7 +103,7 @@ const subOf = (o: Offer) =>
       ? o.count.sofar
         ? `${o.count.sofar} so far tonight`
         : o.count.usual != null
-          ? `Usually ${usualWords(o.count.usual)} an episode`
+          ? upFirst(usualWords(o.count.usual))
           : "All episode, as it's scored"
       : o.form === "ou"
         ? "The couch says, research checks it"
@@ -107,7 +111,11 @@ const subOf = (o: Offer) =>
           ? "Pick the two"
           : o.next
             ? "The next one, from your point"
-            : o.segmentName ?? (o.form === "anyone" ? "Any time tonight" : "");
+            : o.segmentName && !o.question.includes(o.segmentName)
+              ? o.segmentName
+              : o.form === "anyone"
+                ? "Any time tonight"
+                : "";
 
 export interface MakeCallBody {
   offer: string;
@@ -132,6 +140,8 @@ type OwnKind = "yesNo" | "choices" | "people";
 export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean }) {
   const [chip, setChip] = useState<Chip>("now");
   const [picked, setPicked] = useState<string | null>(null);
+  // The chip's All list is open (Back from a setup picked there comes back to it).
+  const [listing, setListing] = useState(false);
   const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; own: OwnKind; choices: string[]; bots: number; line: number; pair: string[] }>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -142,6 +152,9 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const own = offers.find((o) => o.form === "own") ?? null;
   const chips = CHIPS.filter((c) => c.id === "now" || c.id === "own" || offers.some((o) => chipOf(o) === c.id));
   const list = chip === "now" ? [...calls.slice(0, 3), ...(own ? [own] : [])] : offers.filter((o) => chipOf(o) === chip);
+  // At most four at first view, most frequent first (the server's order); the rest behind All.
+  const shown = chip === "now" || chip === "own" ? list : list.slice(0, FIRST);
+  const most = Math.max(1, ...list.map((x) => x.usual ?? 0));
   const offer = offers.find((o) => o.id === picked) ?? null;
   // The square chosen was scored at your point while the sheet was open: the next one instead, said once.
   const moved = picked && !offer && picked !== "own" ? calls[0] ?? null : null;
@@ -150,8 +163,8 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", own: "yesNo", choices: ["", ""], bots: solo ? 2 : 0, line: o.line ?? 2.5, pair: [] }) : null;
   const set = (patch: Partial<NonNullable<typeof k>>) => o && k && setKept((x) => ({ ...x, [o.id]: { ...k, ...patch } }));
   const line = k?.line ?? 2.5;
-  // An over/under on a count starts above what's been counted at your point.
-  const floor = (o?.count?.sofar ?? 0) + 0.5;
+  // An over/under on a count starts above what's been counted at your point, and never under 1.5 (0.5 asks what Anyone asks).
+  const floor = o?.count ? Math.max(1.5, o.count.sofar + 0.5) : 0.5;
   const typed = (k?.choices ?? []).map((c) => c.trim()).filter(Boolean);
   const ownOptions = k?.own === "people" ? people : k?.own === "choices" ? typed : ["Yes", "No"];
   const options = o
@@ -169,6 +182,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const closes = at + (k?.span ?? 2) * 60_000;
   const close = () => {
     setPicked(null);
+    setListing(false);
     setFailed(false);
     onClose();
   };
@@ -205,9 +219,9 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
       open={open}
       tall
       onOpenChange={(x) => !x && close()}
-      title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question) : "Make a game"}
+      title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question) : listing ? (ALL_WORDS[chip] ?? "Make a game") : "Make a game"}
       subtitle={<span data-call-sub>Episode {episode} · at your {clockWords(at)}</span>}
-      back={o ? { label: "Back", onClick: () => { setPicked(null); setFailed(false); } } : undefined}
+      back={o ? { label: "Back", onClick: () => { setPicked(null); setFailed(false); } } : listing ? { label: "Back", onClick: () => setListing(false) } : undefined}
       foot={
         o ? (
           <div data-call-foot-setup>
@@ -226,7 +240,27 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
         ) : undefined
       }
     >
-      {!o ? (
+      {!o && listing ? (
+        // All of a chip (the sports sheet's All stats, its twin): most likely first, how often each happens this season.
+        <ul data-call-all={chip}>
+          {list.map((x) => (
+            <li key={x.id}>
+              <button type="button" data-call-row={x.id} onClick={() => setPicked(x.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2.5 text-left">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[16px] font-semibold leading-snug">{x.question}</b>
+                  {x.usual != null && (
+                    <span aria-hidden className="mt-1.5 block h-1 rounded-full bg-secondary">
+                      <span className="block h-1 rounded-full bg-muted-foreground" style={{ width: `${Math.max(3, Math.round((Math.log10(x.usual + 1) / Math.log10(most + 1)) * 100))}%` }} />
+                    </span>
+                  )}
+                </span>
+                <span className="w-[92px] flex-none text-right text-[13px] leading-snug text-muted-foreground">{x.usual != null ? upFirst(usualWords(x.usual)) : subOf(x)}</span>
+                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : !o ? (
         <>
           <div role="tablist" aria-label="Kinds of game" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
             {chips.map((c) => (
@@ -247,7 +281,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
             </div>
           ) : (
             <ul data-call-squares className="mt-3 grid grid-cols-2 gap-2.5">
-              {list.map((x) => (
+              {shown.map((x) => (
                 <li key={x.id} data-call-square={x.id} className="relative flex min-h-[176px] flex-col rounded-[12px] bg-secondary p-3">
                   <button type="button" aria-label={`${x.form === "own" ? "Your own question" : x.question}: set it up`} onClick={() => setPicked(x.id)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
                   <div className="pointer-events-none flex min-h-[60px] items-center">
@@ -258,6 +292,13 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                 </li>
               ))}
             </ul>
+          )}
+          {read && list.length > shown.length && (
+            <button type="button" data-call-all-open={chip} onClick={() => setListing(true)} className="nd-press mt-2.5 flex h-14 w-full items-center gap-3 rounded-[12px] px-4 text-left outline-1 -outline-offset-1 outline-edge">
+              <span className="type-caption text-[26px] leading-none tabular-nums">{list.length}</span>
+              <span className="flex-1 text-[15px] font-bold">{ALL_WORDS[chip]}</span>
+              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+            </button>
           )}
           {onEvery && (
             <button type="button" data-call-every onClick={onEvery} className="nd-press mt-3 flex h-12 w-full items-center justify-center gap-1 text-[15px] font-bold text-muted-foreground">
@@ -343,7 +384,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
               </div>
               <p data-call-line-note className="mt-2 text-[14px] text-muted-foreground">
                 {o.count
-                  ? [o.count.sofar ? `${o.count.sofar} so far, at your point` : "None yet, at your point", o.count.usual != null ? `usually ${usualWords(o.count.usual)} an episode` : null].filter(Boolean).join(" · ")
+                  ? [o.count.sofar ? `${o.count.sofar} so far, at your point` : "None yet, at your point", o.count.usual != null ? usualWords(o.count.usual) : null].filter(Boolean).join(" · ")
                   : "Votes against whoever leaves"}
               </p>
             </>

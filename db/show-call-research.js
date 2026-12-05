@@ -53,14 +53,16 @@ function questionOf(q) {
   // its two names.
   if (ask.form === "ou" && ask.count && ask.count.of === "out") return "How many people left the game in this episode, by any way out (voted out, eliminated, quit, removed)? Answer with the number, as \"count\".";
   if (ask.form === "ou" && ask.count) return `${tonight(ask.question)} Count each one${ask.count.eachTime ? ", every time it happens" : ""}. Answer with the number, as "count" (0 if none).`;
-  if (ask.form === "ou") return `In this episode's vote${ask.segmentName ? ` at the ${ask.segmentName}` : ""}, how many votes were cast against the person who left?${which} Answer with the number, as "count".`;
+  // The segment in the show's own words where the call carries them ("at Tribal Council", "at the Round Table").
+  const at = ask.segmentAt || (ask.segmentName ? `the ${ask.segmentName}` : null);
+  if (ask.form === "ou") return `In this episode's vote${at ? ` at ${at}` : ""}, how many votes were cast against the person who left?${which} Answer with the number, as "count".`;
   if (ask.form === "who") return `${tonight(ask.question)} Name everyone it was, from the list, as "answers".`;
   if (ask.form === "h2h") {
     const [a, b] = ask.options || [];
     const v = ask.versus || {};
     const same = 'If it\'s level (the same, or neither), answer "Even".';
     if (v.by === "lasts") return `Of ${a} and ${b}, who stayed in the game longer in this episode? If neither left, or both left at the same time, answer "Even". Otherwise answer ${a} or ${b}.`;
-    if (v.by === "votes") return `At the ${ask.segmentName || "vote"} in this episode, who got more votes against them, ${a} or ${b}? ${same}`;
+    if (v.by === "votes") return `At ${at || "the vote"} in this episode, who got more votes against them, ${a} or ${b}? ${same}`;
     if (v.by === "score") return `${ask.question.replace(/: who's higher tonight\?$/, "")}: who got the higher one in this episode, ${a} or ${b}? ${same}`;
     return `${ask.question.replace(/: who does it more tonight\?$/, "")}: who did it more times in this episode, ${a} or ${b}? ${same}`;
   }

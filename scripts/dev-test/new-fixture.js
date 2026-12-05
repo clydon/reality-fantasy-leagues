@@ -389,7 +389,25 @@ async function sideGame(pool, on = true) {
 /** The season's shape as the last up() made it (short-games-fixture.js builds its games on it). */
 const shape = () => ({ episodes: EPISODES, through: CURSOR, seen: { ...SEEN }, data: dataOf(), SHOW });
 
-module.exports = { up, down, sideGame, moreGames, shape, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
+/**
+ * Research's results that have idols turn up most episodes on the season (found twice an episode, played 1.4 times, Episodes 1 to
+ * 5), for a check of what a season's numbers offer: show calls' over/unders need a usual of one an episode or more (BACKLOG 335's
+ * review, rule 1). Rows marked zt-often in `sources`; `oftenIdols.undo` removes them (`down` does too, with the season).
+ */
+async function oftenIdols(pool, seasonId) {
+  await oftenIdols.undo(pool, seasonId);
+  const { rows } = await pool.query("SELECT DISTINCT castaway_name FROM season_decisions WHERE season_id = $1 AND kind = 'event' ORDER BY 1 LIMIT 4", [seasonId]);
+  for (const n of [1, 2, 3, 4, 5])
+    for (const [type, times] of [["idolFound", 2], ["idolPlayed", n % 2 ? 1 : 2]])
+      for (let i = 0; i < times; i++)
+        await pool.query(
+          `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, event_type, status, from_research, decided_at, sources) VALUES ($1, $2, 'event', $3, $4, 'accepted', true, now(), '{zt-often}')`,
+          [seasonId, n, rows[(n + i) % rows.length].castaway_name, type]
+        );
+}
+oftenIdols.undo = (pool, seasonId) => pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND 'zt-often' = ANY(sources)", [seasonId]);
+
+module.exports = { up, down, sideGame, moreGames, shape, oftenIdols, PEOPLE, PASSWORD, username, CHAT, TRAITORS_CHAT };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("new-fixture runs against a local database only");

@@ -52,6 +52,8 @@ const MIN = 60_000;
   };
   try {
     await clean();
+    // Idols turn up most episodes this season (research's results), so their over/unders are offered (BACKLOG 335's review, rule 1).
+    await fixture.oftenIdols(pool, sid);
     await ensureSeasonRulebook(pool, sid);
     const book = await seasonRulebook(pool, sid);
     const reward = entryShapes(book.blocks).segments.find((s) => s.id === "rewardChallenge")?.entries.find((e) => e.key === "rewardChallenge");
@@ -119,7 +121,7 @@ const MIN = 60_000;
     // ---------- the push, once its Undo has passed ----------
     await new Promise((res) => setTimeout(res, 12_000));
     const told = await bellOf("jordan", `show-call:${call}`);
-    check(told.length === 1 && /call/.test(told[0].title) && /Who wins Reward challenge\?/.test(told[0].body), "after its 10 s Undo, jordan has the call in his bell (the question, nothing more)", JSON.stringify(told));
+    check(told.length === 1 && /call/.test(told[0].title) && /Who wins tonight's Reward challenge\?/.test(told[0].body), "after its 10 s Undo, jordan has the call in his bell (the question, nothing more)", JSON.stringify(told));
     check((await bellOf("alex", `show-call:${call}`)).length === 0, "alex, who made it, isn't told");
     check((await bellOf("jordan", `show-call:${spare}`)).length === 0, "the call undone within 10 s never reached anyone");
 
@@ -290,6 +292,13 @@ const MIN = 60_000;
     const offerIds = r.body.offers.map((o) => o.id);
     check(["ou:advantagesPlayed", "who:chosenForReward", "h2h:votes:tribalCouncil"].every((id) => offerIds.includes(id)), "at 25:00: an over/under on idols played, who's chosen for the reward, who gets more votes", JSON.stringify(offerIds));
     check(!offerIds.includes("h2h:lasts") && !offerIds.includes("ou:out"), "one Tribal a night: no 'who lasts longer', no count of who goes home", JSON.stringify(offerIds));
+    // The review's rules, on the real read: no line under 1.5, no flagged or long label, the show's own words, how often it happens.
+    const counts = r.body.offers.filter((o) => o.form === "ou" && o.count);
+    check(counts.length > 0 && counts.every((o) => o.line >= 1.5), "every count's line is 1.5 or more (idols played 1.4 an episode: 1.5)", JSON.stringify(counts.map((o) => [o.id, o.line])));
+    check(!offerIds.some((id) => /advantagesCancelledVotes|learnedOfAdvantage|advantagesUsedAgainst/.test(id)), "no long or patchy moment", JSON.stringify(offerIds));
+    const vs = r.body.offers.find((o) => o.id === "h2h:votes:tribalCouncil");
+    check(vs?.question === "Who gets more votes at Tribal Council?" && vs.segmentAt === "Tribal Council", "Tribal Council, as Survivor says it", vs?.question);
+    check(r.body.offers.find((o) => o.id === "ou:advantagesGot")?.usual >= 2, "the read says how often: idols found twice an episode or more", JSON.stringify(r.body.offers.find((o) => o.id === "ou:advantagesGot")));
 
     // An over/under on a count: Over the moment it passes the line (covered until your clock reaches it), Under at the episode's end.
     r = await make("alex", { offer: "ou:advantagesPlayed", at: 33 * MIN, line: 1 });
@@ -304,19 +313,21 @@ const MIN = 60_000;
     let iv = await view("alex", 36 * MIN, idols);
     check(!iv?.decision && iv?.sofar === 1 && iv.line === 1.5, "at 36:00: undecided, 1 so far against 1.5", JSON.stringify(iv));
     r = await make("alex", { offer: "ou:advantagesPlayed", at: 36 * MIN, line: 0.5 });
-    check(r.status === 409, "a new line below what's been counted at your point (1): refused", JSON.stringify(r.body));
+    check(r.status === 400, "a count's line under 1.5 (it asks what Anyone asks): refused", JSON.stringify(r.body));
     await score("jordan", { entry: "advantagesPlayed", people: [ppl[3]], at: 37 * MIN });
+    r = await make("alex", { offer: "ou:advantagesPlayed", at: 38 * MIN, line: 1.5 });
+    check(r.status === 409, "a new line below what's been counted at your point (2): refused", JSON.stringify(r.body));
     iv = await view("riley", 36 * MIN + 30_000, idols);
     check(iv?.decision?.covered === true && iv.decision.answer === null, "riley at 36:30: decided ahead of her, covered", JSON.stringify(iv?.decision));
     r = await read("riley", 37 * MIN + 40_000);
     iv = r.body.calls.find((c) => c.id === idols);
     check(iv?.decision?.answer === "Over 1.5" && iv.decision.source === "score" && iv.decision.atMs === 37 * MIN, "at 37:40: Over 1.5, the moment the second was scored", JSON.stringify(iv?.decision));
-    r = await make("alex", { offer: "ou:advantagesGot", at: 33 * MIN, line: 0.5 });
+    r = await make("alex", { offer: "ou:advantagesGot", at: 33 * MIN, line: 1.5 });
     const got = r.body.id;
     await age(got);
     check(!(await view("alex", 40 * MIN, got))?.decision, "nobody's scored one: undecided while the episode's on", "");
     const endView = await view("alex", 300 * MIN, got);
-    check(endView?.decision?.answer === "Under 0.5" && endView.decision.source === "score", "past the episode's end on his clock: Under 0.5", JSON.stringify(endView?.decision));
+    check(endView?.decision?.answer === "Under 1.5" && endView.decision.source === "score", "past the episode's end on his clock: Under 1.5", JSON.stringify(endView?.decision));
 
     // Research's ask for them (the run's words and parse, filed as the run files them): a number, against each call's own line.
     const asked = await CallRun.aboutCalls(pool, sid, 6);
@@ -325,7 +336,7 @@ const MIN = 60_000;
     const words = CallRun.parseCallsAnswer(JSON.stringify({ calls: { [idolQ.key]: { count: 2, shown: "yes", sure: "high" } } }), asked.calls, asked.cast).words;
     await CallRun.storeCalls(pool, asked.calls, words);
     const fixed = await view("alex", 300 * MIN, got);
-    check(fixed?.decision?.answer === "Over 0.5" && fixed.decision.source === "research" && fixed.decision.corrected?.was === "Under 0.5", "research's count (2) corrects Under to Over, quietly", JSON.stringify(fixed?.decision));
+    check(fixed?.decision?.answer === "Over 1.5" && fixed.decision.source === "research" && fixed.decision.corrected?.was === "Under 1.5", "research's count (2) corrects Under to Over, quietly", JSON.stringify(fixed?.decision));
 
     // Who does a moment: several can be right; never a name scored past your clock.
     r = await make("alex", { offer: "who:chosenForReward", at: 25 * MIN, answer: ppl[4] });
