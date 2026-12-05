@@ -11,6 +11,7 @@ import { useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { Face } from "./parts";
 import { epName } from "@/lib/game/show-words";
 
@@ -407,6 +408,7 @@ export function useFillPaste(f: FillState | undefined) {
 export function GettingReadySheet({ seasonId }: { seasonId: string }) {
   const open = useOpenSeason() === seasonId;
   const f = useFill(seasonId).data;
+  useWakeLock(open && f?.status === "going");
   const paste = useFillPaste(f);
   return (
     <>

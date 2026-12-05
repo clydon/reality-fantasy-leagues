@@ -8,6 +8,7 @@ import { roster as rosterApi, useRoster, type Roster as RosterData, type StatIte
 import type { ShowData } from "../screens/show-space";
 import { Btn, EmptyState } from "../ui/parts";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { PasteSheet } from "./recaps";
 import { useGameDrill } from "./game-sheets";
 import { openSports } from "../sports/sheets";
@@ -37,6 +38,7 @@ export function Roster({ seasonId, show }: { seasonId: string; show: ShowData })
   const [paste, setPaste] = useState(false);
   const r = read.data;
   const asking = !!r?.asking;
+  useWakeLock(busy || asking);
   const was = useRef(asking);
   useEffect(() => {
     if (was.current && !asking) {

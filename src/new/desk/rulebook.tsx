@@ -15,6 +15,7 @@ import { HowItWorksBody } from "../show/how-it-works";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { deskGet, deskSend, useAfterDesk, useDesk, type DeskRulebook, type ResearchKind, type RulebookAnswerCard, type ScoringPlay } from "./data";
 import { Choice, DeskHeader, DeskRow, History, IconLead, LockRow, Multi, Section, Stepper, Tag, Text, agoOf } from "./parts";
 
@@ -532,6 +533,7 @@ function ResearchSheet({
 }) {
   const st = page.research[kind];
   const a = st.answer;
+  useWakeLock(!!st.asking);
   const [busy, setBusy] = useState(false);
   // What scores: the rows declined (by moment id), reset with each answer. Check for changes goes in whole.
   const [declined, setDeclined] = useState<{ answer: string; ids: string[] }>({ answer: "", ids: [] });

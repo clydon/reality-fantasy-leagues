@@ -9,7 +9,7 @@ import { PracticeStrip, shake } from "../tour/practice";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { setReopen } from "./gallery-bold/ai-jobs";
+import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
 import { BoldSheet } from "./gallery-bold/bold-sheet";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
@@ -84,9 +84,11 @@ export function StartGameSheets() {
     close();
     practice?.onClose();
   };
-  // Describe's See it reopens the sheet on Describe (ai-jobs.ts).
+  // Describe's See it reopens the sheet on Describe (ai-jobs.ts), and a wait this tab had going before the phone reloaded it
+  // carries on.
   useEffect(() => {
     setReopen((seasonId, couchId) => openStartGame({ seasonId, couchId, screen: "describe" }));
+    resumeJobs();
     return () => setReopen(null);
   }, []);
   return (

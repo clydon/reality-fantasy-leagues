@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { GameWordsResult } from "@/lib/server/game-words";
+import { etaWords } from "@/lib/season-fill";
 import { wizardApi } from "../../data";
+import { useNow } from "../../ui/bars";
 import { toast } from "../../ui/toast";
 import { jobKey, runJob, setLooking, useJobs, type Job } from "./ai-jobs";
 import { searchBases, type Input } from "./model";
@@ -18,6 +20,9 @@ import { BaseSquare, FOCUS, Label } from "./parts";
 type Result = Extract<GameWordsResult["result"], { spec: unknown }>;
 /** E1d: the computer players their words asked for (our check's offer), for Who's playing. */
 type BotsHeard = NonNullable<Result["offers"]["bots"]>;
+
+/** What the wait expects (the bot's ask with search off, ahead of its queue): the wait's words count down from it (etaWords). */
+const EXPECT_MS = 40_000;
 
 const EXAMPLES = ["Each episode, pick who goes home; a bonus for calling the winner", "Draft 3 each, no negative points, most points wins", "Head to head every week, only the challenges count"];
 
@@ -53,13 +58,17 @@ export function DescribeBody({
     const w = text.trim();
     if (!w) return toast.quiet("Say the game in your words first");
     setEditing(false);
-    runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: w }, () => wizardApi.words(input.seasonId, input.couch.id, w));
+    runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: w }, (ask) => wizardApi.words(input.seasonId, input.couch.id, w, ask));
   };
   const err = job?.state === "error" ? job.error ?? null : null;
   const r = job?.state === "done" ? job.result?.result ?? null : null;
   const nothing = !!r && (r.state === "unreadable" || r.state === "none");
-  const which = err?.status === 503 ? "away" : err?.status === 429 ? "used" : nothing ? "none" : err ? "other" : null;
+  // Our bot down (503) or failing (502: its message is the bot's own internals) reads as away; neither counts against the day.
+  const which = err?.status === 503 || err?.status === 502 ? "away" : err?.status === 429 ? "used" : nothing ? "none" : err ? "other" : null;
+  // The same words again can work: our AI away, a lost connection, a server's failure (not a refusal of the words: a 4xx).
+  const retry = which === "away" || (which === "other" && !(err!.status >= 400 && err!.status < 500));
   const closest = searchBases(words, bases).slice(0, 2);
+  const now = useNow(job?.state === "wait");
 
   if (!job || editing || which) {
     return (
@@ -97,7 +106,7 @@ export function DescribeBody({
           </div>
         ) : (
           <button type="button" data-gallery-describe-build onClick={() => build(words)} className={`nd-press type-caption flex h-[52px] w-full items-center justify-center rounded-[3px] text-[20px] ${words.trim() ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"} ${FOCUS}`}>
-            {which === "away" ? "Try again" : "Build it"}
+            {retry ? "Try again" : "Build it"}
           </button>
         )}
         <p className="text-[13px] leading-snug text-muted-foreground">
@@ -136,7 +145,9 @@ export function DescribeBody({
           <div className="relative mt-3 h-1.5 overflow-hidden rounded-full bg-background">
             <i className="roll-sweep absolute inset-y-0 left-0 w-1/3 rounded-full bg-foreground/70" />
           </div>
-          <p className="mt-2 text-[13px] text-muted-foreground">About 40 seconds. Leave if you like: we&rsquo;ll tell you when it&rsquo;s in.</p>
+          <p data-gallery-describe-eta className="mt-2 text-[13px] text-muted-foreground">
+            {etaWords(Math.max(0, now - job.started), EXPECT_MS)}. Leave if you like: we&rsquo;ll tell you when it&rsquo;s in.
+          </p>
         </div>
       </div>
     );
@@ -151,7 +162,7 @@ function Heard({ input, job, r, onOpen, onStart, onAdded, onWords }: { input: In
   const segs = segments(job.words, r.said.map((s) => s.quote), r.cantYet.map((x) => x.what));
   const name = r.describe?.short.title ?? "Your game";
   const change = (text: string) =>
-    runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, () => wizardApi.change(input.seasonId, input.couch.id, { from: askId, words: text }));
+    runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, (ask) => wizardApi.change(input.seasonId, input.couch.id, { from: askId, words: text }, ask));
   return (
     <div data-gallery-describe="result" className="flex flex-col gap-4">
       <div>
@@ -209,7 +220,7 @@ function Heard({ input, job, r, onOpen, onStart, onAdded, onWords }: { input: In
                   );
                 })}
               </div>
-              {a.part === "newMoment" && a.moment && <NewMoment input={input} askId={askId} index={r.offers.moments?.findIndex((m) => m.label === a.moment!.label) ?? 0} moment={a.moment} onAgain={() => runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, () => wizardApi.words(input.seasonId, input.couch.id, job.words))} onAdded={onAdded} />}
+              {a.part === "newMoment" && a.moment && <NewMoment input={input} askId={askId} index={r.offers.moments?.findIndex((m) => m.label === a.moment!.label) ?? 0} moment={a.moment} onAgain={() => runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, (ask) => wizardApi.words(input.seasonId, input.couch.id, job.words, ask))} onAdded={onAdded} />}
             </div>
           ))}
         </div>

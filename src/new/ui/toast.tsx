@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
 import { Check, Info } from "lucide-react";
+import { useWakeLock } from "./keep-awake";
 
 // The toast (the mock's .toast): a white caption plate that rises in from the bottom, a lower third, with a teal check tag,
 // says what just happened, and goes after a few seconds. It sits just above whatever holds the bottom of the screen (a tab bar,
@@ -55,6 +56,8 @@ function dismiss() {
 /** Mounted once, in the new design's layout. */
 export function ToastHost() {
   const { current, shown, lift } = useToasts();
+  // A working toast ("Starting your game…") is a wait too: the screen stays on while it's up (keep-awake.ts).
+  useWakeLock(shown && !!current?.working);
   useEffect(() => () => clearTimeout(hideTimer), []);
   // Its floor, kept as it changes while it's up: a toast said as a view changes was read against the view going (2026-12-03, round 19:
   // Make a game's "Made · Undo" stayed where Start it had been, over the call's Punt and Turnover, its Undo on Turnover for 10 s).

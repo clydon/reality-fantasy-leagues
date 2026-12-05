@@ -236,18 +236,19 @@ export const manualFor = (ctx: SpecContext, kind: "show" | "sport", show: string
  * A new ask's row (G3 part 2: a season's, or a team's page's: `league` and `team`), counted against the day's cap with itself in it, so
  * asks sent at once can't all slip under it; one over it is taken back with a 429. Its id, and the asks left.
  */
-export async function openAsk(user: SessionUser, row: { seasonId: string | null; league?: string; team?: string; couchId: string | null; from: string | null; words: string; change: string | null }): Promise<{ id: string; left: number | null }> {
-  const { rows } = await pool.query("INSERT INTO game_word_asks (user_id, season_id, league, team, couch_id, change_of, words, change) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id", [
-    user.id,
-    row.seasonId,
-    row.league ?? null,
-    row.team ?? null,
-    row.couchId,
-    row.from,
-    row.words,
-    row.change,
-  ]);
-  const id = rows[0].id as string;
+export async function openAsk(user: SessionUser, row: { id?: string | null; seasonId: string | null; league?: string; team?: string; couchId: string | null; from: string | null; words: string; change: string | null }): Promise<{ id: string; left: number | null }> {
+  let id: string;
+  try {
+    const { rows } = await pool.query(
+      "INSERT INTO game_word_asks (id, user_id, season_id, league, team, couch_id, change_of, words, change) VALUES (COALESCE($9::uuid, gen_random_uuid()), $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+      [user.id, row.seasonId, row.league ?? null, row.team ?? null, row.couchId, row.from, row.words, row.change, row.id ?? null]
+    );
+    id = rows[0].id as string;
+  } catch (e) {
+    // The id Describe gave this ask (askState finds it by it) taken already: the same ask sent twice.
+    if ((e as { code?: string }).code === "23505") throw new HttpError(409, "That ask is already in");
+    throw e;
+  }
   const { left } = await asksToday(user);
   if (left !== null && left < 0) {
     await pool.query("DELETE FROM game_word_asks WHERE id = $1", [id]);
@@ -301,8 +302,9 @@ export async function rateMoments(result: CheckResult, pack: Pack, o: { bot?: st
  * can be to a game the wizard holds instead of an ask (`change: { spec, game: its name and line, words, button? }`), the quick
  * changes' Creative moments among them (`button: 'creative'`, BUTTONS' words).
  */
-export async function gameWords(user: SessionUser, seasonId: string, body: { words?: unknown; couch?: unknown; change?: unknown }, bot?: string, now = new Date()): Promise<GameWordsResult> {
+export async function gameWords(user: SessionUser, seasonId: string, body: { words?: unknown; couch?: unknown; change?: unknown; ask?: unknown }, bot?: string, now = new Date()): Promise<GameWordsResult> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  if (body.ask != null && !(typeof body.ask === "string" && isUuid(body.ask))) throw new HttpError(400, "ask");
   const couchId = await couchFor(user, body.couch);
   const change = body.change && typeof body.change === "object" ? (body.change as { from?: unknown; words?: unknown }) : null;
   let words = typeof body.words === "string" ? body.words.trim() : "";
@@ -340,7 +342,7 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
   if (!(await askBotStatus({ bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Start a game's taps work.");
   const manual = manualFor(ctx, kind, show, standard);
   const prompt = change ? Words.changePrompt({ pack, manual, words, spec, change: changeWords!, button }) : Words.gamePrompt({ pack, manual, words });
-  const { id, left } = await openAsk(user, { seasonId, couchId, from, words, change: changeWords });
+  const { id, left } = await openAsk(user, { id: (body.ask as string | undefined) ?? null, seasonId, couchId, from, words, change: changeWords });
   const deadline = Date.now() + BUDGET_MS;
   try {
     const asked = await askBot(prompt, { bot, budgetMs: BUDGET_MS, search: false, priority: "now" });
@@ -381,4 +383,29 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
     await pool.query("UPDATE game_word_asks SET error = $2 WHERE id = $1", [id, e instanceof Error ? e.message.slice(0, 500) : "failed"]);
     throw e;
   }
+}
+
+/** An ask that has neither its game nor an error by now never will: the route stops at 300 s (its maxDuration). */
+const ASK_GIVES_UP_MS = 330_000;
+
+/**
+ * An ask by the id the phone gave it (GET /api/seasons/[seasonId]/game-words?ask=): the way back to a game someone was waiting for
+ * when the phone's connection dropped (it slept, a network change). On 2026-12-05 two of the user's asks finished on the server
+ * after the phone had given up with "Failed to fetch". The game once it's in (as the POST answers), `{ asking: true }` while the
+ * bot is still at it, the ask's error (502, as the bot's failures are), 504 once it can't still be asking, 404 when no ask of
+ * theirs has that id (it never got here).
+ */
+export async function askState(user: SessionUser, seasonId: string, id: string, now = Date.now()): Promise<GameWordsResult | { id: string; asking: true }> {
+  if (!isUuid(seasonId) || !isUuid(id)) throw new HttpError(404, "That ask isn't here");
+  const { rows } = await pool.query("SELECT result, seconds, error, created_at FROM game_word_asks WHERE id = $1 AND user_id = $2 AND season_id = $3", [id, user.id, seasonId]);
+  const row = rows[0] as { result: AnswerResult | null; seconds: number | null; error: string | null; created_at: Date } | undefined;
+  if (!row) throw new HttpError(404, "That ask isn't here");
+  if (row.result) return { id, result: row.result, seconds: row.seconds ?? 0, left: (await asksToday(user)).left };
+  if (row.error) throw new HttpError(502, row.error);
+  if (now - new Date(row.created_at).getTime() > ASK_GIVES_UP_MS) {
+    // The route was stopped mid-ask (nothing saved): kept as an error, so it doesn't count against their day (asksToday).
+    await pool.query("UPDATE game_word_asks SET error = $2 WHERE id = $1 AND result IS NULL AND error IS NULL", [id, "stopped at the route's time limit"]);
+    throw new HttpError(504, "Our AI ran out of time, so it didn't count. Your words are kept: try again.");
+  }
+  return { id, asking: true };
 }

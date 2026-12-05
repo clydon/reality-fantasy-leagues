@@ -12,6 +12,7 @@ import { usePushedPage } from "../ui/page";
 import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { Stepper } from "./waivers";
 
 // This season's rules (Backstage › Scoring rules until settings Round 3a; the mock's backstage.js bsRules with rulebook.js's rbBsHead, docs/PLAN-new-design.md steps 6a
@@ -675,6 +676,7 @@ type Choice = { kind: "accept" | "adjust" | "decline"; points: number };
  * it shows up as you get there.
  */
 function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { seasonId: string; couchId: string; state: OurScores; onClose: () => void; onPaste: () => void; done: Done }) {
+  useWakeLock(!!state.asking);
   const a = state.answer;
   const after = useAfterResults();
   const [busy, setBusy] = useState(false);

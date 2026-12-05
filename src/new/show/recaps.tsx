@@ -9,6 +9,7 @@ import { epName } from "@/lib/game/show-words";
 import { Btn, CaptionPlate } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 
 // Fill in what happened (episode-recaps.ts, db/migrations/0143) on a show's Episodes tab: when episodes you've seen only say when
 // they aired, one card asks ChatGPT what happened in each (our bot, else copy and paste the same prompt). The recaps are the
@@ -66,6 +67,7 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
 
   const resultsToAsk = missing.length + failed.length;
   const busyNow = asking || going.length > 0;
+  useWakeLock(busy || busyNow);
   if (!blank.length && !busyNow && !resultsToAsk) return null;
   const w = show.words;
   const ep = w.episode.toLowerCase();

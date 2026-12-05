@@ -1779,11 +1779,21 @@ export const wizardApi = {
     post<SpecStarted>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), body),
   /** Take back a game you just started (inside the hold, nobody hears). */
   undo: (seasonId: string, couchId: string | null, leagueId: string) => post<{ undone: true }>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), { undo: leagueId }),
-  /** Your words to a game (G1, game-words.ts): our bot drafts it, our check decides. About 40 seconds on the free bot. */
-  words: (seasonId: string, couchId: string | null, words: string) => post<GameWordsResult>(seasonUrl(seasonId, "/game-words", {}), { words, ...(couchId ? { couch: couchId } : {}) }),
+  /** Your words to a game (G1, game-words.ts): our bot drafts it, our check decides. About 40 seconds on the free bot. `ask`: the
+   *  id the ask is kept under (ai-jobs.ts makes one), so `asked` can fetch the game if the connection drops during the wait. */
+  words: (seasonId: string, couchId: string | null, words: string, ask?: string) =>
+    post<GameWordsResult>(seasonUrl(seasonId, "/game-words", {}), { words, ...(couchId ? { couch: couchId } : {}), ...(ask ? { ask } : {}) }),
   /** A typed change: to an ask (`from`), or to a game the sheet holds (`spec` and its words), maybe a quick change's button. */
-  change: (seasonId: string, couchId: string | null, change: { from?: string; spec?: unknown; game?: string; words: string; button?: string }) =>
-    post<GameWordsResult>(seasonUrl(seasonId, "/game-words", {}), { change, ...(couchId ? { couch: couchId } : {}) }),
+  change: (seasonId: string, couchId: string | null, change: { from?: string; spec?: unknown; game?: string; words: string; button?: string }, ask?: string) =>
+    post<GameWordsResult>(seasonUrl(seasonId, "/game-words", {}), { change, ...(couchId ? { couch: couchId } : {}), ...(ask ? { ask } : {}) }),
+  /** An ask by its id (game-words.ts askState): the game once it's in, `asking` while our bot is still at it; an error's status
+   *  as the POST's (404: it never got there). */
+  asked: async (seasonId: string, ask: string): Promise<GameWordsResult | { id: string; asking: true }> => {
+    const res = await fetch(seasonUrl(seasonId, "/game-words", { ask }), { cache: "no-store" });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't read it (${res.status})`), { status: res.status });
+    return out;
+  },
   /** A moment our check offered in an ask, added to the season for research to ask from the next episode. */
   addMoment: (seasonId: string, ask: string, moment: number) =>
     post<{ moment: { id: string; label: string; question: string; from: number; reliability: string }; existing: boolean; words: string }>(seasonUrl(seasonId, "/added-moments", {}), { ask, moment }),

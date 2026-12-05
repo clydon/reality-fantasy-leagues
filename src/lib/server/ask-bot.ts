@@ -213,12 +213,31 @@ const BUDGET_MS = 285_000;
 // Cloudflare sits in front of the bot and blocks some default user agents (error 1010), so name ours.
 const UA = { "User-Agent": "GameYourShow/1.0 (+https://gameyourshow.com)" };
 
-async function health(url: string): Promise<{ busy: boolean } | null> {
+/** A failure at ChatGPT's door, as llm-browser-api's FallbackJob tells one (its FALLBACK_ON): signed out, no prompt box, no reply. */
+const DOOR = /signed out|no prompt box|No reply after|launch_persistent_context|has been closed|Timeout \d+ms exceeded/i;
+/** How long a door failure stands for, unanswered: the bot's hourly canary asks ChatGPT again well inside it. */
+const DOOR_STANDS_MS = 3 * 3600_000;
+
+type Health = {
+  busy?: string[];
+  last?: Record<string, { ok_at?: string | null; error_at?: string | null; error?: string | null } | undefined>;
+  parallel?: { codex?: unknown };
+  limits?: { codex?: { reached?: string | null } };
+};
+
+/**
+ * A bot's /health: whether it's busy; whether its ChatGPT is failing at the door now (its last ask there failed signed out, met no
+ * prompt box or got no reply, and none has worked since); and whether its Codex can take a question.
+ */
+async function health(url: string): Promise<{ busy: boolean; chatgptDown: boolean; codex: boolean } | null> {
   try {
     const res = await fetch(`${url}/health`, { headers: UA, signal: AbortSignal.timeout(2500), cache: "no-store" });
     if (!res.ok) return null;
-    const body = (await res.json()) as { busy?: string[] };
-    return { busy: !!body.busy?.length };
+    const body = (await res.json()) as Health;
+    const last = body.last?.chatgpt;
+    const failed = last?.error_at ? Date.parse(last.error_at) : NaN;
+    const chatgptDown = failed > (last?.ok_at ? Date.parse(last.ok_at) : 0) && Date.now() - failed < DOOR_STANDS_MS && DOOR.test(last?.error ?? "");
+    return { busy: !!body.busy?.length, chatgptDown, codex: !!body.parallel?.codex && !body.limits?.codex?.reached };
   } catch {
     return null;
   }
@@ -241,10 +260,16 @@ export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answe
     const left = deadline - Date.now();
     // A fallback that can't finish in time isn't worth starting.
     if (left < 60_000) break;
-    if (!(await health(url))) {
+    const h = await health(url);
+    if (!h) {
       failures.push(`${new URL(url).host}: not answering`);
       continue;
     }
+    // An ask someone is waiting on, where this bot's ChatGPT is failing at the door: straight to Codex, the bot's own fallback for
+    // a door failure, rather than three minutes of ChatGPT's tries first (2026-12-05: the VM's ChatGPT met a log-in page from
+    // 01:08 UTC, and each Describe your game took 3.5 minutes). Its canary keeps asking ChatGPT, so the first good answer there
+    // sends these back.
+    const asking = provider === "chatgpt" && o.priority === "now" && h.chatgptDown && h.codex ? "codex" : provider;
     try {
       const res = await fetch(`${url}/ask`, {
         method: "POST",
@@ -253,7 +278,7 @@ export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answe
         // Cloudflare's tunnel doesn't cut off an answer that takes over 100 s (error 524): a full episode's research does.
         // stream "progress" keeps the line open the same way, with how far it's got on each line.
         body: JSON.stringify({
-          provider,
+          provider: asking,
           prompt,
           search: o.search ?? true,
           ...(o.priority ? { priority: o.priority } : {}),

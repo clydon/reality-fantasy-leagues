@@ -15,6 +15,7 @@ import { useMe } from "../session";
 import { openStartGame } from "../couch/start-game";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { HowItWorksBody } from "./how-it-works";
 import { Face } from "./parts";
 
@@ -74,6 +75,7 @@ export function MakeGamePage({ show }: { show: ShowData }) {
   const m = state.data;
   const asking = !!m?.setup?.asking;
   const poll = useMakePoll(seasonId, page.open && asking);
+  useWakeLock(page.open && asking);
   const refresh = useAfterWatching();
   const [mode, setMode] = useState<"auto" | "paste" | "review">("auto");
   const [problem, setProblem] = useState<string | null>(null);

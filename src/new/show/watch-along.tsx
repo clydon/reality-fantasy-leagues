@@ -75,6 +75,7 @@ import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
 import { callLine } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
@@ -280,40 +281,8 @@ function writeSaved(seasonId: string, n: number, v: Saved | null) {
   }
 }
 
-/** Keeps the screen on while `on` (and takes it again when the tab comes back). Says whether it's held. */
-function useWakeLock(on: boolean): boolean {
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (!on || typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const take = async () => {
-      if (gone || document.visibilityState !== "visible" || (lock && !lock.released)) return;
-      try {
-        const l = await navigator.wakeLock.request("screen");
-        if (gone) {
-          void l.release();
-          return;
-        }
-        lock = l;
-        setHeld(true);
-        l.addEventListener("release", () => setHeld(false));
-      } catch {
-        setHeld(false);
-      }
-    };
-    void take();
-    const onVisible = () => void take();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", onVisible);
-      if (lock && !lock.released) void lock.release().catch(() => {});
-      setHeld(false);
-    };
-  }, [on]);
-  return held;
-}
+/** The watch along keeps the screen on for as long as it's open (ui/keep-awake.ts; no wait's cap: an episode runs for hours). */
+const WATCHING = { maxMs: Infinity };
 
 /** A planned night is due: the live airing has started, or a shared start is 15 minutes off (or past). */
 const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
@@ -394,7 +363,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Each with the episode's time it's stamped at: live, your clock when it reached you (a comment's own time is the airing's, ads
   // and all, so it would read ahead of you); watched later, its place in the episode.
   const [redditSaid, setRedditSaid] = useState<(RedditComment & { stamp: number })[]>([]);
-  const held = useWakeLock(phase !== "start");
+  const held = useWakeLock(phase !== "start", WATCHING);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
   const loads = useRef(0);

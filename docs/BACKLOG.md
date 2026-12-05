@@ -7,7 +7,8 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 **How this file works**
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
-  never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge.
+  never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
+  main session numbers past the blocks meanwhile: 400 to 402 (2026-12-05), its next 403.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -52,6 +53,20 @@ moved to 248. [M · research]
 127.0.0.1:8765, production's fallback) with ChatGPT on 2026-11-22 failed in 21 s with that message; its Codex answered. ChatGPT's
 web page there seems to have dropped the mode the bot picks. Production's first bot (the VM) answered with ChatGPT at 01:08 the
 same night, so episode nights aren't at risk while the VM is up. The fix is the bot's (its own repo). [S · hosting]
+
+**400. Our bot's ChatGPT on the VM meets a log-in page: every ask spends 3 minutes failing before Codex answers.** *Found
+2026-12-05.* From 01:08 UTC that day every ChatGPT ask on production's bot (bot.gameyourshow.com) fails "no prompt box (signed out,
+or a bot check?)": ChatGPT shows its full "Log in or sign up" page (the VM's last-error-chatgpt.png, copied that morning), not the
+"Sign in to continue" card the bot already fails fast on. The bot's FallbackJob then asks Codex, which answers (the free plan, 3%
+of its month used), but only after about 3 minutes: up to 90 s to load, 60 s waiting for the box, then again in a headed browser.
+So every research ask, write-up and typed game took about 3 minutes longer; the user's Describe your game took 3.5 (its two asks,
+16:40 and 16:44 UTC, both finished on the server after the phone had given up). Fixed in the app the same day: Describe's asks go
+straight to Codex while the bot's /health says ChatGPT is failing at the door (ask-bot.ts), and the wait outlives a dropped
+connection (ai-jobs.ts). Left, **your call** (a change on the VM): **recommended**, the bot fails fast on a log-in page too
+(server.py ask_in: wait for the box or the log-in page, whichever comes first, and raise SignedOut on the page), so every ask falls
+to Codex in seconds; or sign the VM's ChatGPT in (an account behind automation, against ChatGPT's terms); or the desk's Which AI
+our bot asks set to Codex until ChatGPT answers again (a production setting). The bot's hourly canary fails whenever ChatGPT
+falls back, so it has likely failed since 01:08 (its healthchecks.io emails not checked). Related: 247 (the PC's ChatGPT). [S · hosting]
 
 ---
 
@@ -340,6 +355,18 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
 
 ### Fix the stale and flaky checks
+
+**402. Five steps stale on master (found 2026-12-05, run while checking Describe's wait).** check-new-watch-along.js: Tonight has
+no Watch along card since d91c6807, so the check opens it by its address (a page load); Close then goes back to a page loaded
+fresh, which resets the stand-in's record, so "Close: back to Tonight, the screen let go" fails whatever the lock does, and the
+next step's click on `[data-watch-card="4"]` times out. Its End step expects no GIF button before the reveal, but the watch along
+split (W1 to W7) shows "How was it?" beside "Reveal Episode 4" when results are in. check-start-a-game.js: "Try it, Ask the
+couch first and your own moments held back" now finds the base screen's Try it and Ask buttons, and "Include it" (Episode 6
+moved to half an hour ago) never opens the gallery in 60 s since 383's week under way, so the browser half stops before
+Describe. With Include it skipped, Describe's own steps all pass; then "Make it a game, chained" fails: the check loads
+`?page=make&then=start` by address right after the season's Games page, so the hand-off's close goes back to that earlier page
+(usePushedPage stepsTo, BACKLOG 283) and the gallery opens on the page being left (a fresh tab opens it in 3 s). Fix the checks
+(or the screens, if a step names a real regression). [S · checks]
 
 **297. Stale since the sports-polish rounds (noticed 2026-11-29, the league page redo).** check-sports-couch.js: "Settings: Sports
 scores too, on" fails, and a 400 from /api/me/league-art counts as a page error. story-league-page.js's midweek-start clicks the
@@ -829,6 +856,11 @@ first result, and the week block's seven type sizes come onto DESIGN.md's ramp. 
 **144. Made-for games: what's left.** Check each hook against its spec at make time (lives, length, what scores), and drop or
 rewrite one that disagrees. Make a season's library by itself after its setup research (one queued desk run), not only from the
 desk's button. Then a sport's season. Done when a newly set-up season has a library without a tap. [M · wizard]
+
+**401. A sport's Describe, when it gets a screen: the same way back after a dropped connection.** `/api/sports/game-words`
+(team-words.ts) has no screen yet. When one reads it, give it what the season route got on 2026-12-05: the `ask` id from the
+client (ai-jobs.ts runJob makes one), openAsk keeping the ask under it, and a GET by that id (game-words.ts askState), so a phone
+that slept through the wait still gets its game; check with scripts/dev-test/check-describe-wait.js's steps. [S · wizard]
 
 ### Sports
 

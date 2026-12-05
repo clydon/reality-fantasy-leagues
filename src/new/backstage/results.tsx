@@ -11,6 +11,7 @@ import { GuardSheet } from "../ui/guards";
 import { Btn, Chip, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 import { AskAiSheet, BetaChip, checkFull, checkQuick, priceOf } from "./ask-ai";
 import { Corrections, CouchFlags, FillState, QuestionCard } from "./community";
 
@@ -498,6 +499,7 @@ function FullCard({
 
 /** One tap is asking ChatGPT right now (the sheet was closed while it runs): a line on the card. */
 function Asking() {
+  useWakeLock(true);
   return (
     <p data-asking className="mt-3 flex items-center gap-2.5 text-[13px] font-semibold">
       <span className="size-4 flex-none animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" aria-hidden />

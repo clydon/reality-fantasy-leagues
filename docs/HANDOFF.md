@@ -193,6 +193,17 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
+  with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
+  Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, its fix waiting on
+  the user), so each ask spent 3 minutes failing before Codex answered, and the phone gave up on the long request while the
+  server finished both games. Now: each ask carries an id the server keeps it under and Describe fetches the game by it after a
+  dropped connection, a page back from the background, or a reloaded tab (ai-jobs.ts, game-words.ts askState); Describe's asks
+  go straight to Codex while ChatGPT fails at the door (ask-bot.ts); the wait's words count down honestly (etaWords) and a bot
+  failure reads as away, never its own message. The user's rule: any visual loading keeps the screen on (src/new/ui/keep-awake.ts,
+  one shared lock: Describe, Ask ChatGPT for me, the results and rules lookups, Make it a game, write-ups, who's playing, Getting it
+  ready, a working toast, the watch along). Check: scripts/dev-test/check-describe-wait.js (all pass at 390). Next: 401 when a
+  sport's Describe gets a screen.
 - **Two lanes, started 2026-12-04 in the evening while the user was away, merged into local master 2026-12-05** (the main
   session's call: the user asked what could run without them, "no intense design session"). Not pushed: the push waits on the
   user's word. No migration on either. compare-totals on the 12-02 backup against origin/master: 15 leagues, no league moves.

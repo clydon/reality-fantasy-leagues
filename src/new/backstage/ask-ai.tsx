@@ -8,6 +8,7 @@ import { backstage, useAfterResults, useAskRun, useWays, type AskRun, type Paste
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useWakeLock } from "../ui/keep-awake";
 
 // Ask an AI (the mock's askai.js, docs/PLAN-new-design.md step 5): one sheet wherever a question needs answering by a
 // chat that can search the web. A three-step track (Open · It answers · Paste it back); one big Open in ChatGPT, and Another
@@ -99,6 +100,8 @@ function OneTap({ ways, locked, onPaste, ...props }: AskAiProps & { ways: Ways; 
   const ended = useRef<string | null>(null);
   const r: AskRun | null = run.data ?? (going && going.id === runId ? going : null);
   const shown = problem ?? (r?.status === "failed" ? (r.message ?? "ChatGPT didn't answer. Copy and paste works.") : null);
+  // Someone watching it look the episode up: the screen stays on (ui/keep-awake.ts).
+  useWakeLock(asking || r?.status === "running");
 
   // Done: what it did goes to the caller (the sheet closes); another couch's run just brings the results in.
   useEffect(() => {

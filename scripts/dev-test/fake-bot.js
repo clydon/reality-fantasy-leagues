@@ -8,6 +8,8 @@
 //   const bot = await require("./fake-bot").start({ answer: (prompt) => "...", delayMs: 1500 });
 //   // point the dev server at it for a request or a browser: header  x-gys-bot: bot.url   (next dev only, loopback only)
 //   bot.answer = (prompt) => ...;  bot.delayMs = 0;  bot.down = true (health and asks fail);  bot.asked;  await bot.close();
+//   bot.chatgptDown = true: /health says its ChatGPT is failing at the door (a log-in page) and its Codex can answer, as the
+//   real bot's did on 2026-12-05 (ask-bot.ts sends an ask someone waits for straight to Codex then).
 //
 // No database, no server of the app's own: it's only the bot's side. The app reads the header in botFor (ask-bot.ts).
 const http = require("http");
@@ -38,7 +40,7 @@ function kindOf(prompt) {
 }
 
 async function start(opts = {}) {
-  const bot = { answer: opts.answer || (() => "{}"), delayMs: opts.delayMs ?? 0, down: false, asked: [], url: null, busy: 0 };
+  const bot = { answer: opts.answer || (() => "{}"), delayMs: opts.delayMs ?? 0, down: false, chatgptDown: false, asked: [], url: null, busy: 0 };
   const server = http.createServer((req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -46,7 +48,10 @@ async function start(opts = {}) {
     };
     if (req.method === "GET" && req.url === "/health") {
       if (bot.down) return send(503, { status: "down" });
-      return send(200, { status: "ok", busy: bot.busy ? ["chatgpt"] : [] });
+      const door = bot.chatgptDown
+        ? { last: { chatgpt: { ok_at: new Date(Date.now() - 3600_000).toISOString(), error_at: new Date().toISOString(), error: "chatgpt: no prompt box (signed out, or a bot check?). See last-error-chatgpt.png" } }, parallel: { codex: { slots: 3, taking: 3, held: null } } }
+        : {};
+      return send(200, { status: "ok", busy: bot.busy ? ["chatgpt"] : [], ...door });
     }
     if (req.method === "POST" && req.url === "/ask") {
       let raw = "";

@@ -34,6 +34,9 @@ games' polling from phones, L2 on the `sports` branch; a live soccer match measu
 
 ## Alerts (open problems)
 
+- **Our bot's ChatGPT on the VM meets a log-in page** (since 2026-12-05 01:08 UTC): every ChatGPT ask fails "no prompt box"
+  and falls back to Codex after about 3 minutes. Describe your game skips it (below, Changelog 2026-12-05); everything else
+  still waits the 3 minutes. The fix is the bot's, on the VM (BACKLOG 400, waiting on the user's word).
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
   looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
   model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
@@ -908,6 +911,14 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **2026-12-05 (no migration; with the push after the calls and fixes lanes): Describe your game's wait.** **Reads:** a
+  wait whose request died (a phone asleep, a network change), or whose page comes back from the background, asks for its game by
+  id: GET `/api/seasons/[id]/game-words?ask=` every 3 s while the page shows, one indexed row by its primary key, until the
+  game is in (at most the route's 300 s, then one row's update marks it stopped). Nothing else changes. **The bot:** an ask a
+  person waits on (priority "now": Describe's) goes straight to Codex while a bot's /health says its ChatGPT is failing at the
+  door (signed out, no prompt box, no reply; for 3 hours at most without a newer answer), instead of three minutes of ChatGPT's
+  tries before the bot's own fallback asks Codex anyway. Codex's free plan: 3% of its month used that day. BACKLOG 400.
 
 - **2026-11-16, on branch `cast-props` (not pushed; migrations 0439, 0440, 0441: renumber at merge if taken).** Cast properties,
   bios, holdings and **the catch-up** (docs/PLAN-cast-properties.md 6c, `src/lib/server/catch-up.ts`). New tables, all small:
