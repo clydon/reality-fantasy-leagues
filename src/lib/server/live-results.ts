@@ -6,6 +6,7 @@ import {
   placesOf,
   reaching,
   researchItems,
+  researchMarked,
   researchReaching,
   type Judging,
   type LiveResult,
@@ -289,11 +290,13 @@ async function researchSeen(
     "SELECT item, revealed_at, hidden_at FROM live_research_marks WHERE season_id = $1 AND episode = $2 AND user_id = $3",
     [seasonId, n, userId]
   );
-  return researchReaching(items, {
-    at: view.at,
-    revealed: new Set(rows.filter((m) => m.revealed_at).map((m) => m.item)),
-    hidden: new Set(rows.filter((m) => m.hidden_at).map((m) => m.item)),
-  });
+  // One you'd opened or hidden, by its id or (BACKLOG 355) by whom it names, as later marks split or join it.
+  const idOf = (key: string) => researchItemId(seasonId, n, key);
+  const was = (col: "revealed_at" | "hidden_at") => {
+    const marked = researchMarked(new Set(rows.filter((m) => m[col]).map((m) => m.item)), research, idOf);
+    return new Set(items.filter((it) => marked(it.id, it.kind, it.kind === "event" ? it.moment : it.method ?? "", it.people)).map((it) => it.id));
+  };
+  return researchReaching(items, { at: view.at, revealed: was("revealed_at"), hidden: was("hidden_at") });
 }
 
 /**

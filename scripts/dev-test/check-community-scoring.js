@@ -35,6 +35,8 @@
 //   - Covered until you say (W5): a covered result's tap (GET .../results/[id]?at=) says nothing until it has reached you (404),
 //     then its part and who marked it, never what it is, and when that part usually comes by this couch's marks (41:00 from
 //     Episodes 4 and 5); sam, behind, 403; research's covered one says it's research's.
+//   - Marks across couches (W6), and BACKLOG 355: one riley opened untimed past the episode's end stays open once casey's mark
+//     times it (a new id).
 // Puts everything back: the results scored here, the made-up results and Episode 6's air time.
 //
 //   node scripts/dev-test/check-community-scoring.js            (the dev server on BASE, http://localhost:3000 by default)
@@ -449,7 +451,20 @@ const MIN = 60_000;
       await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
       got = (await rileyAt(12 * MIN + 30_000)).filter((s) => s.research && s.at === 12 * MIN);
       check(!got.length, "casey watching privately: his mark times nothing for anyone", JSON.stringify(got));
+      // BACKLOG 355: one riley opened untimed (past the episode's end) that a mark later times is the same one, still open.
+      const LATE = 3 * 60 * MIN;
+      const untimed = (await rileyAt(LATE)).filter((s) => s.research);
       await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
+      const timed = (await rileyAt(LATE)).filter((s) => s.research);
+      const dUntimed = untimed.find((s) => !timed.some((t) => t.id === s.id));
+      const dTimed = timed.find((s) => !untimed.some((t) => t.id === s.id));
+      check(!!dUntimed && !!dTimed && dTimed.at === 12 * MIN && dTimed.covered, "D's untimed result and its timed one are two ids: the mark makes a new one", JSON.stringify({ untimed, timed }));
+      await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
+      r = await as.riley.call("POST", `/api/seasons/${sid}/watch/6/results/${dUntimed?.id}?couch=${couch}`, { action: "reveal" });
+      check(r.status === 200, "riley opens D's at the episode's end, before anyone marks it", JSON.stringify(r.body));
+      await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [fx.users.casey, sid]);
+      got = (await rileyAt(LATE)).filter((s) => s.id === dTimed?.id);
+      check(got.length === 1 && !got[0].covered && got[0].result?.people?.includes(D), "casey's mark times it at 12:00: still open for riley, never covered again", JSON.stringify(got));
     }
   } finally {
     if (decisionIds.length) await pool.query("DELETE FROM season_decisions WHERE id = ANY($1::uuid[])", [decisionIds]);

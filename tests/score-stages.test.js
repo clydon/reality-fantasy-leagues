@@ -232,6 +232,40 @@ test("research's results someone outside the couch marked: one a mark, at the ma
   assert.deepEqual(L.researchItems(research, [ours], placeOf, END, new Set(), {}, timeOf).map((i) => i.people), [["Jelly"], ["Eva"]]);
 });
 
+test("one you'd opened stays open when later marks split or join it (BACKLOG 355); one you hadn't stays covered", () => {
+  const placeOf = L.placesOf(entryShapes(SURVIVOR.blocks), SURVIVOR.aliases, SURVIVOR.blocks.waysOut);
+  const END = 60 * MIN;
+  const research = [VOTED("Danny"), VOTED("Kristin"), { kind: "elimination", castawayName: "Eva", method: "Quit" }];
+  const idOf = (k) => `rs_${k}`;
+  const ids = (marks) => L.researchItems(research, [], placeOf, END, new Set(), {}, L.markTimes(marks, research, new Set())).map((i) => ({ ...i, id: idOf(i.key) }));
+  const opened = (revealed, items) => {
+    const was = L.researchMarked(new Set(revealed), research, idOf);
+    return items.filter((i) => was(i.id, i.kind, i.kind === "event" ? i.moment : i.method, i.people)).map((i) => i.people.join(","));
+  };
+  // Untimed at the episode's end: "Voted Out: Danny, Kristin", opened. Then another couch marks Danny at 27:41.
+  const before = ids([]).filter((i) => i.method === "Voted Out");
+  assert.deepEqual(before.map((i) => i.people), [["Danny", "Kristin"]]);
+  const after = ids([THEIRS("d", ["Danny"], 1, 27 * MIN + 41_000)]);
+  assert.deepEqual(after.map((i) => i.people), [["Danny"], ["Eva"], ["Kristin"]], "Danny's is a result of its own now");
+  assert.deepEqual(opened([before[0].id], after), ["Danny", "Kristin"], "both still open: you'd seen them; Eva's quit, never opened, stays covered");
+  // Marks first give two people one time, then later ones split them.
+  const joined = ids([THEIRS("d", ["Danny", "Kristin"], 1, 27 * MIN)]);
+  assert.deepEqual(joined[0].people, ["Danny", "Kristin"]);
+  const split = ids([THEIRS("d", ["Danny", "Kristin"], 1, 27 * MIN), THEIRS("k", ["Kristin"], 2, 41 * MIN), THEIRS("k2", ["Kristin"], 2, 41 * MIN)]);
+  assert.deepEqual(split.map((i) => i.people), [["Danny"], ["Kristin"], ["Eva"]], "Kristin's at 41:00, Eva's quit untimed at the end");
+  assert.deepEqual(opened([joined[0].id], split), ["Danny", "Kristin"]);
+  // Opened one alone: only that person's stays open when they join.
+  assert.deepEqual(opened([split[0].id], joined), [], "Danny, Kristin names Kristin, whom you hadn't opened: covered");
+  assert.deepEqual(opened([split[0].id, split[1].id], joined), ["Danny,Kristin"], "both opened apart: open together");
+  // Hidden works the same way, and nothing marked marks nothing.
+  assert.deepEqual(opened([], after), []);
+  // The stage read: Danny's own, once marked, is open there too.
+  const k = (revealed, marks) => L.stageKnown({ outcome: VOTE, results: [], viewer: viewer(END, { revealed: new Set(revealed) }), research: research.slice(0, 2), answered: new Set(), researchId: idOf, timeOf: L.markTimes(marks, research, new Set()) });
+  assert.equal(k([], [THEIRS("d", ["Danny"], 1, 27 * MIN + 41_000)]).next.covered, true);
+  const stage = k([before[0].id], [THEIRS("d", ["Danny"], 1, 27 * MIN + 41_000)]).next;
+  assert.deepEqual([stage.covered, stage.result.people], [false, ["Danny"]], "opened in the poll, open on the stage");
+});
+
 test("Score it by stage with marks from other couches: a later one stays hidden, one per reveal in the marks' order, a double at one vote both", () => {
   const research = [VOTED("Jelly"), VOTED("Kristin")]; // research's order has Jelly first; the marks say Kristin went first
   const marks = [THEIRS("k", ["Kristin"], 1, 27 * MIN + 41_000), THEIRS("j", ["Jelly"], 2, 41 * MIN)];
