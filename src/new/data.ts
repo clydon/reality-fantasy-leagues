@@ -2246,7 +2246,7 @@ export const scoreApi = {
 export const showCallsApi = {
   read: (seasonId: string, couchId: string | null, episode: number, at: number | null) =>
     get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) })),
-  make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; answer?: string | null; bots?: number }) =>
+  make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; people?: boolean; pair?: string[]; line?: number; answer?: string | null; bots?: number }) =>
     post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
     post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),

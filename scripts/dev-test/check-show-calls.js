@@ -282,6 +282,100 @@ const MIN = 60_000;
     const botRows = r.body.tally.filter((t) => /^Computer/.test(t.name));
     check(botRows.length === 2, "they're in the tally", JSON.stringify(r.body.tally));
 
+    // ---------- BACKLOG 335: more calls, every one from the rulebook ----------
+    const score = (who, body) => as[who].call("POST", `/api/seasons/${sid}/watch/6/results?couch=${couch}`, { mode: "stream", ...body });
+    const view = async (who, at, id) => (await read(who, at)).body.calls.find((c) => c.id === id);
+    r = await read("alex", 25 * MIN);
+    const ppl = r.body.people;
+    const offerIds = r.body.offers.map((o) => o.id);
+    check(["ou:advantagesPlayed", "who:chosenForReward", "h2h:votes:tribalCouncil"].every((id) => offerIds.includes(id)), "at 25:00: an over/under on idols played, who's chosen for the reward, who gets more votes", JSON.stringify(offerIds));
+    check(!offerIds.includes("h2h:lasts") && !offerIds.includes("ou:out"), "one Tribal a night: no 'who lasts longer', no count of who goes home", JSON.stringify(offerIds));
+
+    // An over/under on a count: Over the moment it passes the line (covered until your clock reaches it), Under at the episode's end.
+    r = await make("alex", { offer: "ou:advantagesPlayed", at: 33 * MIN, line: 1 });
+    check(r.status === 400, "a count's line is a half too (1: 400)", JSON.stringify(r.body));
+    r = await make("alex", { offer: "ou:advantagesPlayed", at: 33 * MIN, line: 1.5, answer: "Under 1.5" });
+    const idols = r.body.id;
+    await age(idols);
+    r = await act("riley", idols, { answer: "Over 1.5", at: 33 * MIN + 30_000 });
+    check(r.status === 200, "riley calls Over 1.5", JSON.stringify(r.body));
+    r = await score("alex", { entry: "advantagesPlayed", people: [ppl[2]], at: 35 * MIN });
+    check(r.status === 200, "alex scores an idol played at 35:00", JSON.stringify(r.body));
+    let iv = await view("alex", 36 * MIN, idols);
+    check(!iv?.decision && iv?.sofar === 1 && iv.line === 1.5, "at 36:00: undecided, 1 so far against 1.5", JSON.stringify(iv));
+    r = await make("alex", { offer: "ou:advantagesPlayed", at: 36 * MIN, line: 0.5 });
+    check(r.status === 409, "a new line below what's been counted at your point (1): refused", JSON.stringify(r.body));
+    await score("jordan", { entry: "advantagesPlayed", people: [ppl[3]], at: 37 * MIN });
+    iv = await view("riley", 36 * MIN + 30_000, idols);
+    check(iv?.decision?.covered === true && iv.decision.answer === null, "riley at 36:30: decided ahead of her, covered", JSON.stringify(iv?.decision));
+    r = await read("riley", 37 * MIN + 40_000);
+    iv = r.body.calls.find((c) => c.id === idols);
+    check(iv?.decision?.answer === "Over 1.5" && iv.decision.source === "score" && iv.decision.atMs === 37 * MIN, "at 37:40: Over 1.5, the moment the second was scored", JSON.stringify(iv?.decision));
+    r = await make("alex", { offer: "ou:advantagesGot", at: 33 * MIN, line: 0.5 });
+    const got = r.body.id;
+    await age(got);
+    check(!(await view("alex", 40 * MIN, got))?.decision, "nobody's scored one: undecided while the episode's on", "");
+    const endView = await view("alex", 300 * MIN, got);
+    check(endView?.decision?.answer === "Under 0.5" && endView.decision.source === "score", "past the episode's end on his clock: Under 0.5", JSON.stringify(endView?.decision));
+
+    // Research's ask for them (the run's words and parse, filed as the run files them): a number, against each call's own line.
+    const asked = await CallRun.aboutCalls(pool, sid, 6);
+    const idolQ = asked.calls.find((q) => q.ids.includes(got));
+    check(!!idolQ && /how many get an idol or advantage\? Count each one\. Answer with the number/.test(CallRun.buildCallsPrompt({ ...asked })), "research is asked how many, in plain words", idolQ?.key);
+    const words = CallRun.parseCallsAnswer(JSON.stringify({ calls: { [idolQ.key]: { count: 2, shown: "yes", sure: "high" } } }), asked.calls, asked.cast).words;
+    await CallRun.storeCalls(pool, asked.calls, words);
+    const fixed = await view("alex", 300 * MIN, got);
+    check(fixed?.decision?.answer === "Over 0.5" && fixed.decision.source === "research" && fixed.decision.corrected?.was === "Under 0.5", "research's count (2) corrects Under to Over, quietly", JSON.stringify(fixed?.decision));
+
+    // Who does a moment: several can be right; never a name scored past your clock.
+    r = await make("alex", { offer: "who:chosenForReward", at: 25 * MIN, answer: ppl[4] });
+    const chosen = r.body.id;
+    await age(chosen);
+    await act("jordan", chosen, { answer: ppl[5], at: 25 * MIN + 30_000 });
+    await score("riley", { entry: "chosenForReward", people: [ppl[4]], at: 31 * MIN });
+    await score("riley", { entry: "chosenForReward", people: [ppl[5]], at: 33 * MIN });
+    let cv = await view("jordan", 32 * MIN, chosen);
+    check(cv?.decision?.answers?.join() === ppl[4] && !cv.decision.answers.includes(ppl[5]), "jordan at 32:00: decided, only who'd been scored by then", JSON.stringify(cv?.decision));
+    r = await read("jordan", 34 * MIN);
+    cv = r.body.calls.find((c) => c.id === chosen);
+    check(cv?.decision?.answers?.length === 2 && cv.many === true, "at 34:00: both of them", JSON.stringify(cv?.decision));
+    r = await make("alex", { offer: "who:satOut", at: 26 * MIN, answer: ppl[6] });
+    const sat = r.body.id;
+    await age(sat);
+    r = await score("riley", { entry: "satOut", people: [ppl[6]], at: 34 * MIN, call: sat });
+    check(r.status === 200, "riley scores who sat out from the call itself", JSON.stringify(r.body));
+    cv = await view("alex", 35 * MIN, sat);
+    check(cv?.decision?.answer === ppl[6] && cv.decision.source === "score", "decided by it: alex called it", JSON.stringify(cv?.decision));
+
+    // Head to head: more votes at Tribal, decided once it's said who's out; never someone already gone.
+    r = await make("alex", { offer: "h2h:votes:tribalCouncil", at: 25 * MIN, pair: [ppl[0]] });
+    check(r.status === 400, "a head to head needs two", JSON.stringify(r.body));
+    r = await make("alex", { offer: "h2h:votes:tribalCouncil", at: 25 * MIN, pair: [ppl[0], ppl[1]], answer: ppl[1] });
+    const h2h = r.body.id;
+    await age(h2h);
+    let hv = await view("alex", 25 * MIN + 10_000, h2h);
+    check(hv?.answers === "two" && hv.options.join() === [ppl[0], ppl[1]].join(), "its answers are the two", JSON.stringify(hv));
+    await score("riley", { entry: "tribalCouncil", people: [ppl[1]], votes: 2, at: 29 * MIN });
+    await score("riley", { entry: "tribalCouncil", people: [ppl[0]], votes: 5, at: 29 * MIN + 30_000 });
+    hv = await view("alex", 31 * MIN, h2h);
+    check(hv?.decision?.answer === ppl[0] && hv.decision.source === "score", "decided at 30:00 when Tribal's out was scored: 5 votes to 2", JSON.stringify(hv?.decision));
+    r = await make("alex", { offer: "h2h:votes:tribalCouncil", at: 28 * MIN, pair: [ppl[0], ppl[2]] });
+    check(r.status === 200, "at 28:00 (before the votes are read), both still in: made", JSON.stringify(r.body));
+    if (r.body.id) await undo("alex", r.body.id);
+
+    // Your own question with its own answers, or the cast's faces.
+    r = await make("riley", { offer: "own", at: 41 * MIN, question: "Who cries first", choices: ["Andy", "Kim", "Nobody"], answer: "Kim" });
+    const typed = r.body.id;
+    check(r.status === 200 && (await view("riley", 41 * MIN, typed))?.options?.join() === "Andy,Kim,Nobody", "your own question with three answers typed", JSON.stringify(r.body));
+    r = await make("riley", { offer: "own", at: 41 * MIN, question: "Too many", choices: ["a", "b", "c", "d", "e"] });
+    check(r.status === 400, "five answers: 400", JSON.stringify(r.body));
+    r = await make("riley", { offer: "own", at: 41 * MIN, question: "Who gets the best edit", people: true, answer: ppl[3] });
+    const faces = r.body.id;
+    const fv = await view("riley", 41 * MIN, faces);
+    check(fv?.answers === "people" && fv.options.length === ppl.length && fv.yours === ppl[3], "or answered with the cast's faces", JSON.stringify(fv));
+    r = await act("riley", faces, { said: ppl[3], at: 44 * MIN });
+    check(r.status === 200 && (await view("riley", 44 * MIN + 5000, faces))?.decision?.answer === ppl[3], "the couch says one of them: decided", JSON.stringify(r.body));
+
     // ---------- ending ----------
     r = await act("riley", call, { end: true });
     check(r.status === 403, "only the maker ends it", JSON.stringify(r.body));

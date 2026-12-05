@@ -190,6 +190,71 @@ when none is stored, and by a game's Add a team sheet); migration 0469 recolours
 the palette handed out. A call's group answers drop a word every group shares ("Blue", "Gray", "Orange"), wrap to two lines, and
 stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `scripts/dev-test/capture-call-answers.js --names=...`.
 
+## More calls (BACKLOG 335, 2026-12-04, branch `calls`; waits on the user's look before it merges)
+
+The user: what's offered is never a fixed list (the rulebook, the stage, this episode, who's in, your point); the UI is the sports
+sheet and call card; a call is decided the moment it's scored and research corrects it quietly; episode only. Everything below is
+worked out in `callOffers` from the season's rulebook (`entryShapes`, `momentsFor`), so a show gets what its format supports and
+nothing it doesn't (tests/show-calls.test.js over the built-ins, the library and the samples).
+
+1. **An over/under on anything counted** (`form: "ou"` with `count`): every moment the rulebook counts in an episode (an `any`
+   entry: each person who does it; `count`, `tally`, `tallyWho`: each time) at a segment still to come or any time (a twist's,
+   each time someone cries; never a season's-end moment), and **How many go home tonight?** where two segments can send someone
+   home this episode (The Traitors; Survivor's finale). Over the whole episode, so research's results settle it too: the line starts
+   at the season's usual number to the half (`lineFor`, from research's results on the episodes before; `usualAt`, kept a minute),
+   always above what's been counted at your point (the server refuses a line below it). **Over** the moment the couch's count passes
+   the line (that result's moment, covered until each person reaches it), **Under** once your clock reaches the episode's end
+   (its runtime) without it; research's count corrects either, early only confirming. The card says `1 so far · Over once it passes
+   1.5`. The vote's over/under (the couch says) is now only where the cast votes (not the Traitors' secret murder, not a viewers'
+   vote) and research is asked its count, so each couch's own line is judged.
+2. **Who does a moment at a segment** (`form: "who"`): any person-moment an entry names at a segment still to come (picked,
+   saved, named, chosen, sat out, blamed: `any`, `exactly`, `one`, `save`), in the rulebook's own words turned to tonight
+   ("Who's picked at the Nomination Ceremony?", "Who's chosen to join a reward?", "Who sits out a challenge?"), and **Who goes into
+   the Elimination?** for a head-to-head segment only some take part in (its winner and whoever goes home from it). Several can be
+   right (`many`): decided at the first scored, every one scored up to your clock right (never a name scored past it); anchored as
+   the who-leaves calls are; Score it's shortcut and the card score it where one tap can (`any`, `one`).
+3. **Your own question with its own answers**: the setup's **Answered with** (Yes or No, Your answers: 2 to 4 typed, or the
+   show's people as faces); the couch says what happened, research is asked.
+4. **Head to head** (`form: "h2h"`, two people the maker picks from who's still in at their point): **Who lasts longer tonight?**
+   only where two or more can leave (decided the moment the first of the two leaves; neither, or both at once: Even, no points),
+   **Who gets more votes at the Tribal Council?** at a vote of the cast (decided when that vote's out is scored, from the votes
+   read), **X: who does it more tonight?** on a moment counted each time for someone (at the episode's end), **X: who's higher
+   tonight?** on an amount (once both have one). Nowhere else: The Challenge, SNL and a show with nothing counted for two get none.
+
+Each kind: computer players answer it (a seeded pick among its answers), the tally counts a right answer among several, research's
+ask (below) and its parse (a number for a count, every name for a who, one of the two or Even). `decisionOf` takes the episode's end
+and your clock (`DecideOpts`); the read gives `line`, `sofar`, `many`, `says`, `versus` and `out` (who's left at your point).
+
+**Research's new words, for the user's look** (db/show-call-research.js `questionOf`; the prompt asks for `count` or `answers` in
+the JSON where a call needs one):
+- a count: `In this episode, how many play an idol or advantage? Count each one. Answer with the number, as "count" (0 if none).`
+  (each time: `Count each one, every time it happens.`)
+- going home: `How many people left the game in this episode, by any way out (voted out, eliminated, quit, removed)? Answer with
+  the number, as "count".`
+- the vote's over/under (was: answer Under 3.5 or Over 3.5): `In this episode's vote at the Tribal Council, how many votes were
+  cast against the person who left? Answer with the number, as "count".`
+- who: `In this episode, who's picked at the Nomination Ceremony? Name everyone it was, from the list, as "answers".`
+- who lasts longer: `Of Kim and Shane, who stayed in the game longer in this episode? If neither left, or both left at the same
+  time, answer "Even". Otherwise answer Kim or Shane.`
+- more votes: `At the Round Table in this episode, who got more votes against them, Kim or Abby? If it's level (the same, or
+  neither), answer "Even".` (more: `Cries on camera: who did it more times in this episode, ...`; higher: `Judges' scores: who got
+  the higher one in this episode, ...`)
+- your own answered with faces: `... Answer with exactly one of: one name from the list.`
+
+**The screens** (src/new/show/show-calls.tsx; impeccable shape, then a critique of the shots): the sheet's chips are now the sports
+sheet's (For now, Call it, Over/under, Head to head, Your own; a chip only where the show has one); the over/under's line is the
+sports control (− the number +) with `1 so far, at your point · usually 0.8 an episode`; a head to head's square is two empty face
+frames with "or" and its setup **The two** (the cast still in, tap two, a third swaps the first out); Your own's **Answered with**;
+the card's count line, several right answers ticked, Even's `Both still in · no points either way` / `Level · no points either
+way`. New with no sports twin, so choices for the user, not approved: the head to head's picker and square, Answered with, the
+count line. Checks: tests/show-calls.test.js 18, tests/show-call-research.test.js 6, check-show-calls.js 90 over the real routes
+(made, answered, decided by a Score it result, covered until your clock reaches it, Under at the end, corrected by research's count),
+walkthrough.js `calls-ou`, `calls-h2h`, `calls-own` (mis-taps and Back) beside `calls-main` and `calls-mistap`; shots:
+`scripts/dev-test/capture-show-calls.js` (`--only=before` on a checkout from before).
+
+**Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), once the
+user has looked at 1 to 4.
+
 ## Noticed, not done
 
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
@@ -198,3 +263,12 @@ stack as rows when a word won't fit three across (`shortGroupNames`). Shots: `sc
   and locally): its art wants to be smaller. Left for the next look at the sheet.
 - A palette colour picked for a group with no colour in its name can sit next to a named one (a "Golden" team beside the
   palette's gold). Rare; group-colour.js could skip a palette colour already used.
+- (335) Some shows get many over/unders (The Amazing Race 39 offers, mostly Over/under; a library series' sentence moments read
+  `A guest complains about the service: how many times tonight?`). Each is the rulebook's; step 5's For now picks among them.
+- (335) A head to head's question doesn't name its two (`Who lasts longer tonight?`): the card shows their faces, but the push
+  says only the question. Left for the push's next look (BACKLOG 364).
+- (335) Over/unders' wording keeps a moment's past tense where it isn't a common verb (`... that cancelled votes tonight`), and
+  segment names take "the" (`at the Tribal Council`): the words are the rulebook's labels turned by a short verb list.
+- (335) The fixture's season has research on every episode, so every "usually" read 0.4: real seasons vary; a moment research
+  never answers has no usual and starts at 0.5.
+- (335) An order's head to head (who finishes ahead in a race) isn't offered: Score it records only first and last of an order.
