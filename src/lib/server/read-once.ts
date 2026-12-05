@@ -1,6 +1,11 @@
-import { pool } from "./db";
+import { pool } from "./pool";
 
 type Queryable = { query: typeof pool.query };
+
+// A SELECT that does something isn't a read: one that locks rows (FOR UPDATE / NO KEY UPDATE / SHARE / KEY SHARE), takes an
+// advisory lock, moves a sequence (nextval, setval) or sets a setting (set_config). It goes through as a write does.
+const ACTS = /\bFOR\s+(?:NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b|\bpg_(?:try_)?advisory_(?:xact_)?lock(?:_shared)?\s*\(|\b(?:nextval|setval|set_config)\s*\(/i;
+export const isPlainRead = (sql: string) => /^\s*SELECT\b/i.test(sql) && !ACTS.test(sql);
 
 /**
  * One read of many games (BACKLOG 343: Home's moves read each of your games' season, schedule and marks again for every game, one
@@ -13,7 +18,7 @@ export function readOnce(db: Queryable = pool): Queryable {
   const query = (text: unknown, values?: unknown) => {
     const sql = typeof text === "string" ? text : (text as { text?: string })?.text;
     const args = typeof text === "string" ? values : ((text as { values?: unknown })?.values ?? values);
-    if (typeof sql !== "string" || !/^\s*SELECT\b/i.test(sql)) {
+    if (typeof sql !== "string" || !isPlainRead(sql)) {
       reads.clear();
       return (db.query as (t: unknown, v?: unknown) => Promise<unknown>)(text, values);
     }
