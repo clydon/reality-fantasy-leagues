@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 404 (2026-12-05), its next 405.
+  main session numbers past the blocks meanwhile: 400 to 406 (2026-12-05), its next 407.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -826,6 +826,18 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 [L · game page]
 
 ### Start a game
+
+**405. A card whose fit takes away its point still plays under its name.** Found 2026-12-05 by Describe's choice round
+(docs/design-round/describe-choice-check.md): on a page with few castaways left for the couch (13 for 4), the gallery fits Auction
+draft to a blind shared draft (start-gallery fitCouch: no bidding left), and its square still says Auction draft with its own
+line. Describe's choice now shows such a game dashed with why (writer-spike/gpt-order.js toResult); the gallery's square and
+the game's screen want the same (dashed with why, or the fit said on the square), and the rule for other points a fit can take
+away (an exclusive draft made shared, where sharing is the point) settled with it.
+
+**406. The engine's words for a game disagree with themselves.** Found 2026-12-05 by the same round: Betting pool's summary line
+says "4 questions" while its sentence says three questions and a ticket, and the sentence names one call twice ("who wins
+immunity and is an idol found" in two places). describeSpec (src/lib/game/game-spec/describe.js): the short line's count and
+the sentence's want one source, and a ticket's calls named once.
 
 **404. Gallery cards that don't build on some shows' pages.** Found 2026-12-05 by the blind bank (PLAN-describe-anything.md):
 on the bank's pages for Dancing with the Stars 35, The Traitors 5 and The Challenge 42 (built by scripts/engine-capabilities.js

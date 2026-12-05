@@ -1,7 +1,7 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
 > **Status (2026-12-05): Active. D1 done; D2 and D3 measured on the held rows (D3's small ask is far safer: numbers below);
-> both now running on the tuning rows; D4 next.** The user's go, 2026-12-05. Takes in the local game writer
+> both now running on the tuning rows; D4 built and checked, its story waiting on the user.** The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
 > item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
 
@@ -128,7 +128,11 @@ What it says:
   for it, tuned on the tuning rows (running 2026-12-05, after today's request on them): build what an order can and say what it
   couldn't (a change that doesn't build, `fit: no` over a detail), read a bare change name as an add, then trim the menu.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
-  Perception-First Design, then Impeccable, the screenshot story at 390).
+  Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05, waiting on the user's
+  review:** the round's papers are docs/design-round/describe-choice-spec.md, -first-view.md, -shape.md and -check.md; the screen
+  is describe.tsx Choosing; `scripts/dev-test/check-describe-choice.js` renders real answers from the ChatGPT runs (the small ask's
+  answer made Describe's result by writer-spike/gpt-order.js toResult, handed to the page in the route's place). The server side,
+  the small ask live behind Describe's route, comes after the review.
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
   training round on the bank's tuning part, measured on the held-out part.
 - **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's

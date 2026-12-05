@@ -123,8 +123,31 @@ export interface WizardAsk {
 
 export type Reliability = "high" | "medium" | "low";
 
+/**
+ * D4 (docs/design-round/describe-choice-spec.md): a game our AI offered, built by our catalog before the answer arrives, so
+ * choosing it needs no second ask.
+ */
+export interface WordsOption {
+  /** The gallery card's id and name. */
+  base: string;
+  name: string;
+  /** Why it fits their words: the closest's own phrase from them (`quote`), or the AI's line in their terms; null: the card's line. */
+  why: string | null;
+  quote?: boolean;
+  /** plays: a ready game (spec, describe); needs: a setup of its own first (`needs` says what); coming: not built yet; off: this
+   *  page takes away its point (`off` says why: an auction with too few left to bid on). */
+  state: "plays" | "needs" | "coming" | "off";
+  needs?: string | null;
+  off?: string | null;
+  spec: Record<string, unknown> | null;
+  describe: SpecDescription | null;
+  /** How the page fitted its draft to who's left (its note, as the game's screen says it). */
+  fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null;
+}
+
 export interface CheckResult {
-  state: "game" | "ask" | "cantYet" | "none";
+  /** "choice" (D4): the words fit more than one game: `choices`, the closest first. */
+  state: "game" | "ask" | "cantYet" | "none" | "choice";
   spec: Record<string, unknown> | null;
   describe: SpecDescription | null;
   said: { part: string | null; quote: string }[];
@@ -138,6 +161,10 @@ export interface CheckResult {
   offers: { otherShow?: { show: string; season?: number }; second?: { summary: string }; moments?: { label: string; question: string; reliable: Reliability; why: string }[]; bots?: { n: number; level: "easy" | "normal" | "sharp" } };
   problems: { at: string; problem: string }[];
   waits: { at: string; step: string; problem: string }[];
+  /** D4: the games their words fit, the closest first (state "choice"); with `meant`, the closest that play now. */
+  choices?: WordsOption[];
+  /** D4: the game they mean, when it isn't built yet (coming, or needing a setup first). */
+  meant?: WordsOption | null;
 }
 
 export type AnswerResult = (CheckResult & { notes: string[]; botSummary: string; matchup?: Record<string, unknown> }) | { state: "unreadable"; why: string; notes: string[] };

@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Check } from "lucide-react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { GameWordsResult } from "@/lib/server/game-words";
 import { etaWords } from "@/lib/season-fill";
 import { wizardApi } from "../../data";
 import { useNow } from "../../ui/bars";
 import { toast } from "../../ui/toast";
-import { jobKey, runJob, setLooking, useJobs, type Job } from "./ai-jobs";
-import { searchBases, type Input } from "./model";
-import { BaseSquare, FOCUS, Label } from "./parts";
+import { jobKey, pickIn, runJob, setLooking, useJobs, type Job } from "./ai-jobs";
+import { Pictogram } from "./icons";
+import { say, searchBases, type Input } from "./model";
+import { BaseSquare, CHOSEN, FOCUS, Label } from "./parts";
 
 // Describe your game (docs/PLAN-start-a-game-redo.md B1; the bold pass's Describe, Round 2's fixture made real): your words, our AI's
 // one turn (the wait, about 40 seconds, kept past the sheet: ai-jobs.ts), its errors (away, today's asks used, no game in the words),
@@ -20,6 +22,8 @@ import { BaseSquare, FOCUS, Label } from "./parts";
 type Result = Extract<GameWordsResult["result"], { spec: unknown }>;
 /** E1d: the computer players their words asked for (our check's offer), for Who's playing. */
 type BotsHeard = NonNullable<Result["offers"]["bots"]>;
+/** D4: a game the answer offers, built already. */
+type Option = NonNullable<Result["choices"]>[number];
 
 /** What the wait expects (the bot's ask with search off, ahead of its queue): the wait's words count down from it (etaWords). */
 const EXPECT_MS = 40_000;
@@ -70,6 +74,8 @@ export function DescribeBody({
   const closest = searchBases(words, bases).slice(0, 2);
   const now = useNow(job?.state === "wait");
 
+  // Change the words from an answer: the answer is kept until a new one comes (Back to the answer: a mis-tap costs nothing).
+  const answered = editing && !which && job?.state === "done";
   if (!job || editing || which) {
     return (
       <div data-gallery-describe={which ?? "compose"} className="flex flex-col gap-3">
@@ -107,6 +113,11 @@ export function DescribeBody({
         ) : (
           <button type="button" data-gallery-describe-build onClick={() => build(words)} className={`nd-press type-caption flex h-[52px] w-full items-center justify-center rounded-[3px] text-[20px] ${words.trim() ? "bg-chyron text-chyron-foreground" : "bg-secondary text-muted-foreground"} ${FOCUS}`}>
             {retry ? "Try again" : "Build it"}
+          </button>
+        )}
+        {answered && (
+          <button type="button" data-gallery-describe-back onClick={() => setEditing(false)} className={`nd-press h-12 w-full rounded-[3px] text-[15px] font-bold outline-1 -outline-offset-1 outline-input ${FOCUS}`}>
+            Back to the answer
           </button>
         )}
         <p className="text-[13px] leading-snug text-muted-foreground">
@@ -151,7 +162,188 @@ export function DescribeBody({
         </div>
       </div>
     );
-  return <Heard input={input} job={job} r={r as Result} onOpen={onOpen} onStart={onStart} onAdded={onAdded} onWords={() => { setWords(job.words); setEditing(true); }} />;
+  const again = () => {
+    setWords(job.words);
+    setEditing(true);
+  };
+  const res = r as Result;
+  if (res.state === "choice" || res.meant) return <Choosing input={input} job={job} r={res} bases={bases} onOpen={onOpen} onStart={onStart} onBase={onBase} onWords={again} />;
+  return <Heard input={input} job={job} r={res} onOpen={onOpen} onStart={onStart} onAdded={onAdded} onWords={again} />;
+}
+
+/**
+ * D4 (docs/design-round/describe-choice-shape.md, after its check: describe-choice-check.md): the words fit more than one game.
+ * The games as rows that never move (a tap can't slide the next one under the finger), the closest chosen to begin with; the
+ * chosen one's rules in one card under them; Start, naming it, kept on screen at the sheet's foot. With `meant`, the game they mean
+ * isn't built yet: named, and the closest that play now are the same choice. Every option was built before the answer came, so
+ * choosing asks nothing; the choice is kept on the answer's job, so Back from the game's screen comes back to it as it was.
+ */
+function Choosing({ input, job, r, bases, onOpen, onStart, onBase, onWords }: { input: Input; job: Job; r: Result; bases: Base[]; onOpen: (spec: Spec, name: string) => void; onStart: (spec: Spec, name: string, askId: string) => void; onBase: (b: Base) => void; onWords: () => void }) {
+  const k = jobKey(input.seasonId);
+  const options = r.choices ?? [];
+  const can = (o: Option | undefined): o is Option => !!o && o.state === "plays" && !!o.spec;
+  const first = options.findIndex((o) => can(o));
+  const pick = job.pick != null && can(options[job.pick]) ? job.pick : first;
+  const chosen = pick >= 0 ? options[pick] : null;
+  const meant = r.meant ?? null;
+  const askId = job.result!.id;
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const head = useLandFocus<HTMLHeadingElement>();
+  const n = (t: string) => say(t, input.nouns, true);
+  // The name they chose it by (the gallery's), not the engine's kind of game ("Predictions" for a Betting pool).
+  const nameOf = (o: Option) => n(o.name);
+  const held = (o: Option) => (o.state === "coming" ? `${nameOf(o)} is coming: it isn't ready yet` : o.state === "needs" ? `${nameOf(o)} needs ${o.needs ?? "its own setup"} first` : `${nameOf(o)}: ${n(o.off ?? "it doesn't play here")}`);
+  // A radiogroup: the arrows move along every game, and the choice with them onto the ones that play.
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const by = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+    if (!by || !options.length) return;
+    e.preventDefault();
+    const j = (((i + by) % options.length) + options.length) % options.length;
+    if (can(options[j])) pickIn(k, j);
+    refs.current[j]?.focus();
+  };
+  // Nothing offered that plays now (the server finds the nearest when our AI didn't): the closest by tapping.
+  const closest = options.some((o) => can(o)) ? [] : searchBases(job.words, bases).slice(0, 2);
+  const heard = meant?.quote && meant.why ? meant.why : job.words;
+  const rules = chosen?.describe ? plainRules(chosen.describe.sentence) : null;
+  return (
+    <div data-gallery-describe={meant ? "not-yet" : "choice"} className="flex flex-col gap-4">
+      <div>
+        <h4 ref={head} tabIndex={-1} data-describe-question className="type-caption text-[22px] leading-[1] outline-none [text-wrap:balance]">
+          {meant ? `${nameOf(meant)} ${meant.state === "coming" ? "isn't ready yet" : meant.state === "needs" ? "needs a setup first" : "doesn't play here"}` : `Your words fit ${options.length === 2 ? "two" : options.length === 3 ? "three" : "a few"} games`}
+        </h4>
+        <p data-describe-words className="mt-2 line-clamp-3 text-[15px] leading-snug text-muted-foreground">&ldquo;{heard}&rdquo;</p>
+        {meant && <p className="mt-2 text-[15px] leading-snug">{meant.state === "coming" ? "We're still building it." : meant.state === "needs" ? `It needs ${meant.needs ?? "its own setup"} first: words can't set that up yet.` : n(meant.off ?? "")}</p>}
+      </div>
+      {options.length > 0 && (
+        <div>
+          <Label>{meant ? "Closest you can play now" : "Which did you mean?"}</Label>
+          <div role="radiogroup" aria-label={meant ? "Closest you can play now" : "Which did you mean?"} className="flex flex-col gap-2">
+            {options.map((o, i) => (
+              <GameOption
+                key={o.base}
+                o={o}
+                name={nameOf(o)}
+                line={o.state === "off" ? n(o.off ?? "") : o.state === "needs" ? `Needs ${o.needs ?? "its own setup"}` : n(bases.find((b) => b.id === o.base)?.plain ?? (o.quote ? "" : o.why ?? ""))}
+                said={o.quote && o.why ? o.why : null}
+                chosen={i === pick}
+                tag={!meant && i === 0 && can(o) ? "Closest" : null}
+                tabIndex={i === pick || (pick < 0 && i === 0) ? 0 : -1}
+                ref={(el) => {
+                  refs.current[i] = el;
+                }}
+                onPick={() => (can(o) ? pickIn(k, i) : toast.quiet(held(o)))}
+                onKey={(e) => onKey(e, i)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      {chosen && (
+        <div data-describe-rules>
+          <Label>How {nameOf(chosen)} plays</Label>
+          <div key={chosen.base} className="describe-open rounded-[4px] bg-secondary p-3">
+            {chosen.describe?.short.line ? <p className="text-[15px] font-semibold leading-snug">{chosen.describe.short.line}</p> : null}
+            {rules ? <p className="mt-1 line-clamp-3 text-[14px] leading-snug text-muted-foreground">{rules}</p> : null}
+            {chosen.fitted ? <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{fitNote(chosen.fitted, input.nouns.people)}</p> : null}
+          </div>
+        </div>
+      )}
+      {chosen && (
+        <div data-describe-foot className="sticky bottom-0 z-[1] -mx-4 flex flex-col gap-2 bg-card px-4 pb-1 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
+          <button type="button" data-gallery-describe-start onClick={() => onStart(chosen.spec as Spec, nameOf(chosen), askId)} className={`nd-press type-caption flex min-h-[52px] w-full items-center justify-center rounded-[3px] bg-chyron px-3 text-center text-[20px] leading-none text-chyron-foreground ${FOCUS}`}>
+            Start {nameOf(chosen)}
+          </button>
+          <button type="button" data-gallery-describe-open onClick={() => onOpen(chosen.spec as Spec, nameOf(chosen))} className={`nd-press h-12 w-full rounded-[3px] text-[15px] font-bold outline-1 -outline-offset-1 outline-input ${FOCUS}`}>
+            Open it to change more
+          </button>
+        </div>
+      )}
+      {closest.length > 0 && (
+        <div>
+          <Label>Closest you can play now</Label>
+          <div className="grid grid-cols-2 gap-3">
+            {closest.map(({ base }) => (
+              <BaseSquare key={base.id} base={{ ...base, name: n(base.name) }} state="plays" line={n(base.plain)} onOpen={() => onBase(base)} />
+            ))}
+          </div>
+        </div>
+      )}
+      <button type="button" data-gallery-describe-words-again onClick={onWords} className="h-11 text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
+        Change the words
+      </button>
+    </div>
+  );
+}
+
+/** The engine's sentence without its opener ("A Weekly Lineup for Survivor 51: "): what you do, first. */
+function plainRules(sentence: string) {
+  const s = sentence.replace(/^An? [^:]{1,60}? for [^:]{1,80}?:\s*/, "");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** A draft fitted to who's left, as the game's screen says it (bold-sheet.tsx fitNote). */
+function fitNote(f: { each: number; to: number | "shared"; pool: number; people: number }, people: string) {
+  return f.to === "shared" ? `Two of you can have the same one: ${f.pool} left for ${f.people}` : `${f.to} each: ${f.pool} ${people} left for ${f.people} of you`;
+}
+
+/** Focus on what just landed (the answer after the wait), so a screen reader starts there. */
+function useLandFocus<T extends HTMLElement>() {
+  const el = useRef<T>(null);
+  useEffect(() => {
+    el.current?.focus({ preventScroll: true });
+  }, []);
+  return el;
+}
+
+/** One game in the choice, a row that never changes size: the gallery's pictogram and name, what you do in it, and for the closest
+ *  their own words; chosen, the flow's white plate and a tick; can't be had, dashed with why (a tap says it). */
+function GameOption({ o, name, line, said, chosen, tag, tabIndex, ref, onPick, onKey }: { o: Option; name: string; line: string; said: string | null; chosen: boolean; tag: string | null; tabIndex: number; ref: (el: HTMLButtonElement | null) => void; onPick: () => void; onKey: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
+  const off = o.state !== "plays" || !o.spec;
+  const id = useId();
+  return (
+    <button
+      ref={ref}
+      type="button"
+      role="radio"
+      aria-checked={chosen}
+      aria-disabled={off || undefined}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={`${id}-line${said ? ` ${id}-said` : ""}`}
+      tabIndex={tabIndex}
+      data-describe-option={o.base}
+      data-state={o.state}
+      data-chosen={chosen ? "" : undefined}
+      onClick={() => !chosen && onPick()}
+      onKeyDown={onKey}
+      className={`nd-press flex w-full items-start gap-3 rounded-[4px] p-3 text-left ${FOCUS} ${chosen ? CHOSEN : off ? "border border-dashed border-edge" : "bg-secondary outline-1 -outline-offset-1 outline-border"}`}
+    >
+      <Pictogram id={o.base} className={`mt-0.5 size-9 flex-none ${chosen ? "text-plate-foreground" : off ? "text-muted-foreground opacity-60" : "text-foreground"}`} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-start justify-between gap-2">
+          <b id={`${id}-name`} className={`type-caption text-[21px] leading-[1] ${off ? "text-muted-foreground" : ""}`}>
+            {name}
+          </b>
+          <span className="flex flex-none items-center gap-1.5">
+            {o.state === "coming" ? (
+              <span className="type-caption rounded-[2px] border border-edge px-1.5 py-[2px] text-[11px] tracking-[0.05em] text-muted-foreground">Coming</span>
+            ) : tag ? (
+              <span className={`type-caption text-[12px] tracking-[0.05em] ${chosen ? "text-plate-muted" : "text-muted-foreground"}`}>{tag}</span>
+            ) : null}
+            {chosen ? <Check className="size-5" strokeWidth={3} aria-hidden /> : !off ? <span aria-hidden className="size-5 rounded-full border-2 border-edge" /> : null}
+          </span>
+        </span>
+        <span id={`${id}-line`} className={`mt-1 block text-[15px] leading-snug ${chosen ? "text-plate-foreground" : off ? "text-muted-foreground" : "text-foreground"}`}>
+          {line}
+        </span>
+        {said && (
+          <span id={`${id}-said`} className={`mt-0.5 block text-[14px] leading-snug ${chosen ? "text-plate-muted" : "text-muted-foreground"}`}>
+            You said &ldquo;{said}&rdquo;
+          </span>
+        )}
+      </span>
+    </button>
+  );
 }
 
 /** The result: what we heard, what's left to settle, and the game. */
@@ -163,9 +355,10 @@ function Heard({ input, job, r, onOpen, onStart, onAdded, onWords }: { input: In
   const name = r.describe?.short.title ?? "Your game";
   const change = (text: string) =>
     runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, (ask) => wizardApi.change(input.seasonId, input.couch.id, { from: askId, words: text }, ask));
+  const land = useLandFocus<HTMLDivElement>();
   return (
     <div data-gallery-describe="result" className="flex flex-col gap-4">
-      <div>
+      <div ref={land} tabIndex={-1} className="outline-none">
         <Label>What we heard</Label>
         <p data-gallery-heard className="text-[15px] leading-snug">
           {segs.map((s, i) =>

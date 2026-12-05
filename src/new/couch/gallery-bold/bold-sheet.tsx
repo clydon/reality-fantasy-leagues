@@ -389,6 +389,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       });
       await refresh();
       setKept(null);
+      // A game from Describe's answer: the answer's done with (D4 keeps it until now, for Back).
+      if (g.from === "describe") setJob(jobKey(input.seasonId), null);
       // BACKLOG 344: the couch has this game already: nothing started, it opens; a second is one tap.
       if (r.already) {
         toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void startGame(g, extra, true) });
@@ -771,16 +773,16 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         words={q}
         bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")}
         onBase={(b) => openBase(b)}
+        // The answer stays (its chosen game with it) until its game starts, so Back from the game's screen or Ready to start
+        // comes to it as it was (D4, docs/design-round/describe-choice-spec.md); startGame clears it.
         onOpen={(spec, name, bots) => {
           const b = baseOfGame(spec, bases, gm);
           if (!b) return toast.quiet("That game isn't one the gallery can open: start it as it is");
-          setJob(jobKey(input.seasonId), null);
           openBase(b, spec, (spec.span as Span | undefined) ?? undefined, "describe", name, bots ?? null);
         }}
         onStart={(spec, name, _askId, bots) => {
           const b = baseOfGame(spec, bases, gm);
           if (!b) return toast.quiet("That game isn't one the gallery can open");
-          setJob(jobKey(input.seasonId), null);
           // E1d: the computer players their words asked for go in as Who's playing would have them.
           openBase(b, spec, (spec.span as Span | undefined) ?? undefined, "describe", name, bots ?? null);
           push({ k: "done" });

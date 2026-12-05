@@ -18,6 +18,7 @@ const ROOT = path.join(__dirname, "..", "..", "..");
 const C = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "index.js"));
 const M = require("./menu.js");
 const O = require("./order.js");
+const { describeSpec } = require(path.join(ROOT, "src", "lib", "game", "game-spec", "describe.js"));
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const showBases = () => M.menu().bases.filter((b) => !b.sport);
@@ -231,7 +232,100 @@ function read(answer, pg) {
   return { fit: p.fit, order, built: built ? { ok, problems: built.problems || [] } : null, spec: (built && built.spec) || null, sure, choices: sure ? [] : choices, or: p.or, said: p.said, cant: p.cant, why: ok ? [] : (built && built.problems) || ["it doesn't build"] };
 }
 
-module.exports = { prompt, read, parse, orderOf, menuText, pageText, EXAMPLES };
+/**
+ * An answer as Describe's result (D4: CheckResult in src/lib/game/game-words/index.d.ts; docs/design-round/describe-choice-spec.md):
+ * a game when it's sure (its can't lines as can't-yets); a choice of the games it offers, each built on this page before it's shown
+ * and left out if it doesn't build here (never shown broken); one game it wasn't sure of, as that game with what it couldn't do; or
+ * the game they mean, not built yet, and the closest that play now. An order that doesn't build is tried without its changes (what
+ * it can, and what it couldn't as can't-yets). `words` are what they typed (a quote is theirs only if it's in them).
+ */
+function toResult(answer, pg, words) {
+  const r = read(answer, pg);
+  const base = { spec: null, describe: null, said: [], assumed: [], ask: [], cantYet: [], newMoments: [], fixed: [], dropped: [], offers: {}, problems: [], waits: [], notes: [], botSummary: "" };
+  const said = (r.said || []).map((s) => ({ part: s.part, quote: s.quote }));
+  const cantYet = (r.cant || []).map((c) => ({ what: c.what, why: c.why, nearest: null }));
+  const ctx = { ...((pg && pg.ctx) || {}), show: (pg && pg.ctx && pg.ctx.show) || (pg && pg.show) || "this show" };
+  const describe = (spec) => {
+    try {
+      return describeSpec(spec, ctx);
+    } catch {
+      return null;
+    }
+  };
+  const lw = String(words || "").toLowerCase();
+  const theirs = (q) => !!q && lw.includes(String(q).toLowerCase().trim().replace(/[.]$/, ""));
+  const build = (order) => {
+    try {
+      const b = O.build(order, pg);
+      return b && b.ok ? b : null;
+    } catch {
+      return null;
+    }
+  };
+  const option = (id, order, why) => {
+    const b = C.baseById(id);
+    if (!b) return null;
+    const head = { base: id, name: b.name, why: why || null, ...(why && theirs(why) ? { quote: true } : {}) };
+    if (b.coming) return { ...head, state: "coming", spec: null, describe: null };
+    if (!b.spec) return { ...head, state: "needs", needs: b.needs || null, spec: null, describe: null };
+    let built = build(order || { base: id });
+    const lost = [];
+    if (!built && order && (order.changes || []).length) {
+      built = build({ ...order, changes: [] });
+      if (built) for (const c of order.changes) lost.push({ what: (C.changeById(c.id) || { name: c.id }).name, why: "Our engine couldn't add it to this game", nearest: null });
+    }
+    if (!built) return null;
+    // How the page fitted its draft to who's left (the card's note on the game's screen), kept where JSON keeps it.
+    const fitted = built.spec.__fitted || null;
+    // A fit that takes away the game's point is no longer that game: an auction with too few left to bid on is a blind draft.
+    const was = ((C.expand(b.spec) || {}).get || {}).order;
+    if (was === "auction" && (built.spec.get || {}).order !== "auction")
+      return { ...head, state: "off", off: `Needs more castaways still in to bid on${fitted ? `: ${fitted.pool} left for ${fitted.people} of you` : ""}`, spec: null, describe: null };
+    return { ...head, state: "plays", spec: built.spec, describe: describe(built.spec), ...(fitted ? { fitted } : {}), lost };
+  };
+  // The games nearest their words that play on this page (the gallery search's scoring: a word in the name, the line, the about), for
+  // a game they mean that isn't built when the AI offered nothing that plays.
+  const nearest = (skip) => {
+    const ws = [...new Set(lw.split(/[^a-z0-9']+/).filter((w) => w.length > 3))];
+    const plays = new Set(C.galleryFor(pg).filter((v) => v.state === "plays").map((v) => v.id));
+    const wordsOf = (t) => String(t || "").toLowerCase().split(/[^a-z0-9']+/);
+    return C.BASES.filter((x) => plays.has(x.id) && !skip.includes(x.id))
+      .map((x) => {
+        const [n, l, a] = [wordsOf(x.name), wordsOf(x.plain), wordsOf(x.about)];
+        let s = 0;
+        for (const w of ws) s += (n.some((y) => y.startsWith(w)) ? 5 : 0) + (l.some((y) => y.startsWith(w)) ? 2 : 0) + (a.some((y) => y.startsWith(w)) ? 1 : 0);
+        return { id: x.id, s };
+      })
+      .filter((x) => x.s > 0)
+      .sort((p, q) => q.s - p.s)
+      .slice(0, 2)
+      .map((x) => x.id);
+  };
+  const strip = (o) => {
+    if (!o) return o;
+    const { lost, ...rest } = o;
+    void lost;
+    return rest;
+  };
+  const leadWhy = ((r.said || []).find((s) => r.order && s.part === r.order.base) || (r.said || [])[0] || {}).quote || null;
+  const lead = r.order ? option(r.order.base, r.order, leadWhy) : null;
+  // Sure, or the one game it found: that game, with what it couldn't do.
+  const others = (r.or || []).map((o) => option(o.base, null, o.why)).filter(Boolean).filter((o) => !lead || o.base !== lead.base);
+  if (lead && lead.state === "plays" && (r.sure || !others.length)) {
+    const cant = [...cantYet, ...lead.lost];
+    return { ...base, state: cant.length ? "ask" : "game", spec: lead.spec, describe: lead.describe, said, cantYet: cant };
+  }
+  // The game they mean isn't built yet: it, and the closest that play now (the AI's, else the nearest on the gallery).
+  if (lead && lead.state !== "plays") {
+    const now = others.some((o) => o.state === "plays") ? others : nearest([lead.base]).map((id) => option(id, null, null)).filter(Boolean);
+    return { ...base, state: "cantYet", meant: strip(lead), choices: now.map(strip), said, cantYet };
+  }
+  const choices = [lead, ...others].filter(Boolean).map(strip);
+  if (!choices.length) return { ...base, state: "none", said, cantYet };
+  return { ...base, state: "choice", choices, said, cantYet };
+}
+
+module.exports = { prompt, read, parse, orderOf, menuText, pageText, toResult, EXAMPLES };
 
 // ---------- the command line ----------
 

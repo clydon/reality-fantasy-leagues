@@ -539,6 +539,13 @@
    lifts; the save time's slider (bone, never yellow: That's it is the sheet's one yellow), its track filled to the thumb. */
 @keyframes tag-pop { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 .tag-pop { animation: tag-pop 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Describe's choice (docs/design-round/describe-choice-shape.md): the chosen game's rules come in under it; its plate and the
+   Start button change at once, only the rules move. */
+@keyframes describe-open { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
+.describe-open { animation: describe-open 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .describe-open { animation: none; }
+}
 .save-scrub { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; touch-action: pan-y; }
 .save-scrub::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--foreground) var(--p, 100%), var(--input) var(--p, 100%)); }
 .save-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: var(--foreground); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); }

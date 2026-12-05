@@ -26,6 +26,8 @@ export type Job = {
   state: "wait" | "done" | "error";
   result?: GameWordsResult;
   error?: { status: number; message: string };
+  /** D4: which of an answer's games is chosen (its choices' index), kept with the answer so Back comes to it as it was. */
+  pick?: number;
 };
 
 /** How often a job whose request died asks after its game, while the page shows. */
@@ -80,6 +82,12 @@ export function setJob(k: string, j: Job | null) {
   else delete jobs[k];
   keep(k, j);
   listeners.forEach((l) => l());
+}
+
+/** An answer's game chosen (D4), kept on its job. */
+export function pickIn(k: string, pick: number) {
+  const j = jobs[k];
+  if (j && j.pick !== pick) setJob(k, { ...j, pick });
 }
 
 export function useJobs(): Record<string, Job> {
@@ -157,7 +165,10 @@ function follow(job: Job, request: Promise<GameWordsResult> | null) {
     if (!mine()) return;
     setJob(k, { ...job, ...next });
     if (looking === job.seasonId) return;
-    if (next.state === "done") toast("Your game is ready", { label: "See it", undo: () => reopen?.(job.seasonId, job.couchId), ms: 10_000 });
+    // D4: a choice is a question waiting, not a game ready.
+    const said = next.result?.result as { state?: string; meant?: unknown } | undefined;
+    const ready = said?.state === "choice" ? "Your words fit a few games: pick yours" : said?.meant ? "Your answer is in" : "Your game is ready";
+    if (next.state === "done") toast(ready, { label: "See it", undo: () => reopen?.(job.seasonId, job.couchId), ms: 10_000 });
     else toast.quiet(next.error?.status === 503 || next.error?.status === 502 ? "Our AI isn't answering: that one didn't count" : (next.error?.message ?? "That one didn't build"));
   };
   const check = async () => {
