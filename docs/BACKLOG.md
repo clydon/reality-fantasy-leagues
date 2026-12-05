@@ -429,6 +429,11 @@ case expects what the read never did. [S · sports]
 `waiverFeel === "balanced"` for up to about 8 s instead. If it still fails, look at `backstage.undo` for a feel. Done when five
 runs pass. [S · checks]
 
+**387. check-new-backstage-ii.js: the strip on Episodes doesn't open Waivers at Outlast.** "The strip opens Waivers at Outlast, as
+Tonight's card does" failed on fixes (2026-12-04, 233's run): the strip's first button said Replace Carter · Due, but the tap left
+the page on /episodes. Nothing on this branch touches the strip; find whether the tap opens Your moves now, or the check's wait
+is short. (91's feel Undo failed in the same run.) [S · checks]
+
 **117. Run the two checks that were never run.** check-new-watching.js (the season picker, add by number) and
 check-backstage-remind.js (the Reminders card, the four-hour limit) came from cloud sessions and have no record of a run,
 though their features are live. Run each once on the dev server, fix what fails, and record it. [S · checks]
@@ -480,12 +485,6 @@ and `AskSheet` if they're used), with check-tonight-up-next.js retired or repoin
 end any acting hour and sign out, but never take this phone off `push_subscriptions`, though DELETE /api/me/push-subscriptions
 says signing out does. On a shared phone the next person gets the last one's pushes. Unsubscribe this phone's endpoint before
 the session goes (best effort), with a case in check-new-notify.js. Found by the settings audit (2026-11-20). [S · notifications]
-
-**233. A Game admin can undo a Commissioner's changes.** league-changes.ts `canUndo` lets whoever runs every game a change
-touched take it back, and only a rulebook line checks for a Commissioner. So a Game admin can undo a Commissioner's starters,
-join rule or role change from Recent changes, while Game settings tells them "Only a Commissioner changes these". Check the role
-for each kind of undo (settings, roles and members: a Commissioner; results, waivers and the lock: either), with a case in
-check-new-backstage-ii.js. [S · backstage]
 
 **234. Game settings' Recommended is hard-coded.** backstage-games.ts `REC` is 3 starters, 2 on the bench and a team of 3 for
 every game, so a game started on other numbers (Salary cap: 4 each, 2 start) shows Changed and Reset to recommended though
@@ -1686,3 +1685,8 @@ One line each: the number, done or dropped, and the commit or the reason.
   tests/episode-view.test.js's Traitors case.
 - **66** done (2026-12-04): Your moves' Reveal Episode N first on a game's own page is a link to the reveal (paths.reveal), as the
   started gate's Yes is, so it opens there; the page's own Reveal card already did. check-reveal-first-link.js at 390 (new).
+- **233** done (2026-12-04): Recent changes' Undo of a game's settings (how waivers work included), its rules and questions, a role
+  or who's in it is a Commissioner's (league-changes.ts commissionerOnly: the line shows no Undo to a Game admin, and the server
+  refuses, 403 "Only a Commissioner takes this back"); results, a waiver run, the lock, answers sent, rulings, draft picks and
+  computer players stay any runner's. check-new-backstage-ii.js: riley (Lineup League's Game admin) refused Undo of Reset to
+  recommended and of jordan's Helper role.

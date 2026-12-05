@@ -13,7 +13,7 @@
 //   4. The run plays like an episode: Tonight's "Waivers ran" plate and its reveal, Episodes' row into its page, the
 //      Waivers page after the run, a shared game's swap through the picker, free agency.
 //   5. Game settings (starters with the bench following after the draft, Reset to recommended, who can join with Undo,
-//      the end-a-game Preview, a Game admin refused), Freeze rules and joining (was Lock it down; on each game's Manage this game since settings Round 3a: all three games in
+//      the end-a-game Preview, a Game admin refused, and refused Undo of a Commissioner's settings or role line: BACKLOG 233), Freeze rules and joining (was Lock it down; on each game's Manage this game since settings Round 3a: all three games in
 //      one batch with Undo, nobody new, the settings and the rules frozen and refused while it's on, Recent changes' Undo of a
 //      settings or points line from before refused too and said in the quiet toast, a Game admin refused),
 //      Scoring rules' read side (the rulebook, How it works, the points, Make it ours opens its sheet: check-new-ours.js
@@ -458,6 +458,10 @@ const first = (name) => name.split(" ")[0];
     const refusedReset = await undoLine(resetBatch);
     check(refusedReset.status === 409 && /Frozen for the season/.test(refusedReset.body?.error ?? ""), "Undo of Reset to recommended is refused while locked down (409)", `${refusedReset.status} ${refusedReset.body?.error}`);
     check((await state("lineup")).settings.activeSlots === 3, "and 3 still score each week");
+    // BACKLOG 233: a Game admin never takes back a Commissioner's settings (riley runs Lineup League): no Undo, and refused first.
+    const rileysReset = (await as.riley.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines?.find((l) => l.batch === resetBatch);
+    const rileyUndoes = await as.riley.call("POST", `/api/seasons/${sid}/changes/${resetBatch}/undo${q}`);
+    check(!!rileysReset && !rileysReset.undoable && rileyUndoes.status === 403, "riley (a Game admin) sees Reset to recommended with no Undo, and is refused (403)", `${JSON.stringify(rileysReset)} ${rileyUndoes.status}`);
     const refusedPts = await undoLine(ptsBatch);
     check(refusedPts.status === 409 && (await pointsNow()) === pts0 + 1, "so is Undo of the points change, and the points stay", `${refusedPts.status}`);
     await page.goto(`${BASE}/show/${sid}/backstage/history`);
@@ -525,6 +529,11 @@ const first = (name) => name.split(" ")[0];
     check(jm.find((m) => m.league_id === L.lineup)?.role === "admin" && jm.filter((m) => m.league_id !== L.lineup).every((m) => m.role === "member"), "in Lineup League only: his other games keep him a player", JSON.stringify(jm.map((m) => m.role)));
     const roleLine = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];
     check(roleLine.kind === "role" && roleLine.games.length === 1 && roleLine.undoable, "one line in Recent changes, for the one game", JSON.stringify(roleLine));
+    // BACKLOG 233: a role is a Commissioner's to take back: riley, Lineup League's Game admin, sees no Undo and is refused.
+    const rileysRole = (await as.riley.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines?.find((l) => l.batch === roleLine.batch);
+    const rileyRole = await as.riley.call("POST", `/api/seasons/${sid}/changes/${roleLine.batch}/undo${q}`);
+    check(!!rileysRole && !rileysRole.undoable && rileyRole.status === 403, "riley (a Game admin) can't undo it: no Undo, refused (403)", `${JSON.stringify(rileysRole)} ${rileyRole.status}`);
+    check((await memberships("jordan")).find((m) => m.league_id === L.lineup)?.role === "admin", "so jordan's still a Helper");
     await as.alex.call("POST", `/api/seasons/${sid}/changes/${roleLine.batch}/undo${q}`);
     check((await memberships("jordan")).every((m) => m.role === "member"), "undone from Recent changes");
     await sheetGone();
