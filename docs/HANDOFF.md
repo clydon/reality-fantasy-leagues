@@ -32,6 +32,8 @@ Newest first. The plan or archive section named holds the detail.
   - **Picks at kickoff:** each game's picks show when it starts (answers.ts), on the picks, This week's cards and How it plays.
   - **The gate:** tsc, npm test (2,909), eslint src only BACKLOG 26's three. No local production build (the dev server on :3013 was
     up): Vercel's build is the build. Leftovers: BACKLOG 422, 423.
+  - **After the deploy** (3f58045b, dpl_3Rb51MpSXKztPKco7UqtTtP8aBY6, ready 18:48 UTC): no errors in its logs (only the usual pg
+    SSL notice); `/api/sports/matchup` on a real NFL game in 0.6 s with the line, records, last five and injuries with headshots.
 - **Describe's small request, and Describe on a sport's page fixed** (2026-12-06, 824e8064). Pushed on the user's word: "I'm
   okay with pushing to prod early too if all we are doing is measuring ... if we have something that could be considered a
   'base' feature". No migration.

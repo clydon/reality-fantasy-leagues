@@ -1163,7 +1163,10 @@ meeting, held for anyone hiding scores. Left:
   week's card (each side's pickers beside its score) and the game's sheet. How it plays says so. Not yet reviewed for it: the hub's
   scores strip, the live view (watch along) and a push at kickoff ("You and Riley split on Eagles at Jets").
 - **On real data:** ESPN's injury statuses beyond Out, Doubtful, Questionable and IR (the NBA's day-to-day shows as ESPN words it),
-  long names at 390 (a long short name steps down a size), and a week of 14 to 16 games (the busy test).
+  long names at 390 (a long short name steps down a size), and a week of 14 to 16 games (the busy test). Production's first read
+  (2026-12-06, Dolphins at Broncos): 17 Dolphins listed, most on season-long IR, which ranks with Out, so the three shown are IR
+  players ahead of this week's Out and Questionable. Worth ranking this week's statuses (Out, Doubtful, Questionable) ahead of IR,
+  or IR in its own fold.
 - **The Players tab** has no injuries (Conor looked there first in 21a).
 - **A tap on a team's name picks it** (21b's one "not as expected", kept on purpose as the established apps do).
 - **Player name plates** (the user, 2026-12-06: "I don't see player name plates"): Who's hurt is now the reveal's plate (ui/plate-parts.tsx
