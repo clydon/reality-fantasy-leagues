@@ -216,8 +216,9 @@ Newest first. The plan or archive section named holds the detail.
     (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
     - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
-    - **D3 live in progress (2026-12-06):** the small request moving into the route behind Describe, a show's first ask, with
-      today's request as the fallback. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
+    - **D3 live, built and checked 2026-12-06 (not pushed):** the small request behind Describe's route for a show's first
+      ask, today's request its fallback (the plan's D3). Before the push: a new-moment line in the small request, so moments
+      the show doesn't track can still be made up and offered for research. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
     Pending: the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".

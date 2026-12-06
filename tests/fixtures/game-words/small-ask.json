@@ -1,0 +1,864 @@
+{
+ "about": "Describe's small ask, live (docs/PLAN-describe-anything.md D3; src/lib/game/game-words/order): answers ChatGPT gave on 2026-12-05 to the blind bank's descriptions (synthetic words, tuning rows only, never the held-out ones), copied from describe-bank.js's logs (.ui-atlas/describe-bank/, `from`), for tests/game-words-small-ask.test.js. `case`: what the route does with it. `page`: s51 is Survivor 51's page as Start a game serves it (GET /start?wizard=1's wizard.page, packFor's { ctx, pack }: .impeccable/mocks/wizard-r1/pages/s51.json, kept out of the repo), else the bank's page (its rulebook's ctx).",
+ "pages": {
+  "s51": {
+   "ctx": {
+    "moments": [
+     {
+      "id": "rewardWin",
+      "label": "Won the Reward challenge",
+      "defaultPoints": {
+       "shared": 2,
+       "exclusive": 2
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "chosenForReward",
+      "label": "Chosen to join a reward",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "individualImmunity",
+      "label": "Won the Immunity challenge",
+      "defaultPoints": {
+       "shared": 3,
+       "exclusive": 3
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "challengeRunnerUp",
+      "label": "2nd in the Immunity challenge",
+      "defaultPoints": {
+       "shared": 1,
+       "exclusive": 1
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "challengeThird",
+      "label": "3rd in the Immunity challenge",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "tribeImmunity",
+      "label": "Tribe won the Immunity challenge",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "satOut",
+      "label": "Sat out a challenge",
+      "defaultPoints": -0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "zeroVotesSafe",
+      "label": "Zero votes at Tribal Council",
+      "defaultPoints": {
+       "shared": 1,
+       "exclusive": 1
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "survivedVotes",
+      "label": "Received votes at Tribal Council and survived",
+      "defaultPoints": 2,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "votedWithMajority",
+      "label": "Voted with the majority",
+      "defaultPoints": {
+       "shared": 0.5,
+       "exclusive": 0.5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "votedAgainstMajority",
+      "label": "Voted against the majority",
+      "defaultPoints": -0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "shotInTheDarkPlayed",
+      "label": "Played their Shot in the Dark",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "shotInTheDarkSafe",
+      "label": "Was safe from their Shot in the Dark",
+      "defaultPoints": {
+       "shared": 4,
+       "exclusive": 3
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "survivedRockDraw",
+      "label": "Survived a rock draw",
+      "defaultPoints": {
+       "shared": 4,
+       "exclusive": 3
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "attendedTribalCouncil",
+      "label": "Attended Tribal Council",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "survivedBeingTarget",
+      "label": "Survived being the primary target",
+      "defaultPoints": {
+       "shared": 3,
+       "exclusive": 2.5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "wonFireMaking",
+      "label": "Won the Fire-making",
+      "defaultPoints": {
+       "shared": 6,
+       "exclusive": 5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "idolFound",
+      "label": "Got an idol or advantage",
+      "defaultPoints": {
+       "shared": 3,
+       "exclusive": 2.5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "idolPlayed",
+      "label": "Played an idol or advantage",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "votesNegated",
+      "label": "Played an idol or advantage that cancelled votes",
+      "defaultPoints": {
+       "shared": 5,
+       "exclusive": 4
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "advantageTargeted",
+      "label": "Had an idol or advantage used against them",
+      "defaultPoints": -1,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "receivedExtraVote",
+      "label": "Received an extra vote",
+      "defaultPoints": {
+       "shared": 3,
+       "exclusive": 2.5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "lostVote",
+      "label": "Lost their vote",
+      "defaultPoints": -0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "wentOnJourney",
+      "label": "Went on a journey",
+      "defaultPoints": 0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "wentToExile",
+      "label": "Sent to Exile",
+      "defaultPoints": 0,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "votedOut",
+      "label": "Voted out",
+      "defaultPoints": -2,
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "medevac",
+      "label": "Medically evacuated",
+      "defaultPoints": 0,
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "quit",
+      "label": "Quit",
+      "defaultPoints": -3,
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "lostFireMaking",
+      "label": "Lost fire-making",
+      "defaultPoints": -1,
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "finalist",
+      "label": "Finalist",
+      "defaultPoints": {
+       "shared": 5,
+       "exclusive": 4
+      },
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "soleSurvivor",
+      "label": "Sole Survivor",
+      "defaultPoints": {
+       "shared": 3,
+       "exclusive": 3
+      },
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "juryVote",
+      "label": "Each jury vote received",
+      "defaultPoints": {
+       "shared": 1,
+       "exclusive": 1
+      },
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "zeroJuryVotes",
+      "label": "Finalist with no jury votes",
+      "defaultPoints": {
+       "shared": -1,
+       "exclusive": -1
+      },
+      "auto": true,
+      "off": false
+     },
+     {
+      "id": "wonHeadToHeadChallenge",
+      "label": "Won a head-to-head challenge",
+      "defaultPoints": {
+       "shared": 5,
+       "exclusive": 4.5
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "lostHeadToHeadChallenge",
+      "label": "Lost a head-to-head challenge",
+      "defaultPoints": -1,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "pickedLast",
+      "label": "Picked last for a challenge or team",
+      "defaultPoints": -0.5,
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     },
+     {
+      "id": "madeMerge",
+      "label": "Made the merge",
+      "defaultPoints": {
+       "shared": 4,
+       "exclusive": 3
+      },
+      "answeredBy": "research",
+      "auto": false,
+      "off": false
+     }
+    ],
+    "results": true,
+    "winner": true,
+    "calls": "results",
+    "phases": [
+     {
+      "id": "tribes",
+      "name": "Tribes"
+     },
+     {
+      "id": "merged",
+      "name": "Merged"
+     }
+    ],
+    "roles": [],
+    "grouped": true,
+    "group": "tribe",
+    "jury": true,
+    "votes": true,
+    "properties": [
+     {
+      "key": "gender",
+      "name": "Gender",
+      "values": [
+       "Man",
+       "Woman",
+       "Nonbinary"
+      ],
+      "flex": {
+       "Nonbinary": [
+        "Man",
+        "Woman"
+       ]
+      },
+      "plurals": {
+       "Man": "Men",
+       "Woman": "Women",
+       "Nonbinary": "Nonbinary"
+      }
+     }
+    ],
+    "trivia": true,
+    "facts": {
+     "titleQuote": {
+      "asked": 18,
+      "settled": 17
+     }
+    },
+    "tvmaze": false,
+    "show": "Survivor 51",
+    "couch": 4,
+    "pool": 21
+   },
+   "pack": {
+    "page": "Survivor 51",
+    "show": "Survivor",
+    "season": 51,
+    "kind": "show",
+    "status": "airing",
+    "today": "2026-11-17",
+    "episodes": {
+     "aired": 8,
+     "next": {
+      "number": 9,
+      "airs": "2026-11-19T01:00:00.000Z"
+     }
+    },
+    "phases": [
+     {
+      "id": "tribes",
+      "name": "Tribes"
+     },
+     {
+      "id": "merged",
+      "name": "Merged"
+     }
+    ],
+    "words": {
+     "person": "person",
+     "people": "people",
+     "group": "tribe"
+    },
+    "cast": [
+     {
+      "id": "1f6849c0-5050-40f7-b816-e0624e6bbf9d",
+      "name": "Aaliyah Puglia",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "06397f18-dedc-4ffa-8a98-1e8405b42f8a",
+      "name": "Brady Booker",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "dfe7498c-a2e9-4f69-ad2e-286e9b958c90",
+      "name": "Danny Kilby",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "4828d844-c16f-4347-88f8-62c550803991",
+      "name": "Devin Way",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "a0a504e0-7f56-4433-9fd4-4390fc30d386",
+      "name": "Jelly Loblack",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "0b663fe0-e972-4eae-b0dd-94e4d85fd4b4",
+      "name": "Jenna Doore",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "c0148dc6-c234-4aa5-9814-4cc8ee51cf8d",
+      "name": "Lewis Kelly",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "3565fa21-efd5-4afc-9f66-4a0a0c056733",
+      "name": "Maggie Nestor",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "4020e8bd-5b2e-47b9-b296-d75dd071786d",
+      "name": "Mike Pinsky",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "73ca02bc-4ba2-4042-85b3-6ab78459cf55",
+      "name": "Patt Cannaday",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "f304deac-7004-4711-977b-afba032ad3ff",
+      "name": "Thien An Nguyen",
+      "in": true,
+      "group": "Toka"
+     },
+     {
+      "id": "fd1ad4bb-2208-4ed8-99cc-15bd1cb22e2f",
+      "name": "Alexis Levine",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "6f521b14-c3ee-4a65-80d1-2ca9fb382de0",
+      "name": "Ana Sani",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "49ec9099-8890-4f81-904a-1b899c8b1382",
+      "name": "Carter Krull",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "013bf34f-edbe-4abd-aba4-d5566aa93fd2",
+      "name": "Cristian Chavez",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "df140245-a9d8-49c3-a98a-1ac5d9e1580f",
+      "name": "Eric Macksoud",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "6ad61bcb-f486-4132-9d1d-440b7af3b0b2",
+      "name": "Kristin Flickinger",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "98202825-9fb7-4391-8357-15e99eeaa6ed",
+      "name": "Linnea Capobianco",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "b87aaa82-8f14-4c95-9809-2053442e719c",
+      "name": "Ori Jean-Charles",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "3783ece2-5c39-4e5a-9293-ed39e870c26d",
+      "name": "Rob Antonson",
+      "in": true,
+      "group": "Savu"
+     },
+     {
+      "id": "bc2ba838-2a12-41d5-b15b-e121f6639645",
+      "name": "Sharonda Cox",
+      "in": true,
+      "group": "Savu"
+     }
+    ],
+    "stillIn": 21,
+    "moments": [
+     {
+      "id": "rewardWin",
+      "says": "Won the Reward challenge",
+      "points": 2
+     },
+     {
+      "id": "chosenForReward",
+      "says": "Chosen to join a reward",
+      "points": 0.5
+     },
+     {
+      "id": "individualImmunity",
+      "says": "Won the Immunity challenge",
+      "points": 3
+     },
+     {
+      "id": "challengeRunnerUp",
+      "says": "2nd in the Immunity challenge",
+      "points": 1
+     },
+     {
+      "id": "challengeThird",
+      "says": "3rd in the Immunity challenge",
+      "points": 0.5
+     },
+     {
+      "id": "tribeImmunity",
+      "says": "Tribe won the Immunity challenge",
+      "points": 0.5
+     },
+     {
+      "id": "satOut",
+      "says": "Sat out a challenge",
+      "points": -0.5
+     },
+     {
+      "id": "zeroVotesSafe",
+      "says": "Zero votes at Tribal Council",
+      "points": 1
+     },
+     {
+      "id": "survivedVotes",
+      "says": "Received votes at Tribal Council and survived",
+      "points": 2
+     },
+     {
+      "id": "votedWithMajority",
+      "says": "Voted with the majority",
+      "points": 0.5
+     },
+     {
+      "id": "votedAgainstMajority",
+      "says": "Voted against the majority",
+      "points": -0.5
+     },
+     {
+      "id": "shotInTheDarkPlayed",
+      "says": "Played their Shot in the Dark",
+      "points": 0.5
+     },
+     {
+      "id": "shotInTheDarkSafe",
+      "says": "Was safe from their Shot in the Dark",
+      "points": {
+       "exclusive": 3,
+       "shared": 4
+      }
+     },
+     {
+      "id": "survivedRockDraw",
+      "says": "Survived a rock draw",
+      "points": {
+       "exclusive": 3,
+       "shared": 4
+      }
+     },
+     {
+      "id": "attendedTribalCouncil",
+      "says": "Attended Tribal Council",
+      "points": 0.5
+     },
+     {
+      "id": "survivedBeingTarget",
+      "says": "Survived being the primary target",
+      "points": {
+       "exclusive": 2.5,
+       "shared": 3
+      }
+     },
+     {
+      "id": "wonFireMaking",
+      "says": "Won the Fire-making",
+      "points": {
+       "exclusive": 5,
+       "shared": 6
+      }
+     },
+     {
+      "id": "idolFound",
+      "says": "Got an idol or advantage",
+      "points": {
+       "exclusive": 2.5,
+       "shared": 3
+      }
+     },
+     {
+      "id": "idolPlayed",
+      "says": "Played an idol or advantage",
+      "points": 0.5
+     },
+     {
+      "id": "votesNegated",
+      "says": "Played an idol or advantage that cancelled votes",
+      "points": {
+       "exclusive": 4,
+       "shared": 5
+      }
+     },
+     {
+      "id": "advantageTargeted",
+      "says": "Had an idol or advantage used against them",
+      "points": -1
+     },
+     {
+      "id": "receivedExtraVote",
+      "says": "Received an extra vote",
+      "points": {
+       "exclusive": 2.5,
+       "shared": 3
+      }
+     },
+     {
+      "id": "lostVote",
+      "says": "Lost their vote",
+      "points": -0.5
+     },
+     {
+      "id": "wentOnJourney",
+      "says": "Went on a journey",
+      "points": 0.5
+     },
+     {
+      "id": "wentToExile",
+      "says": "Sent to Exile",
+      "points": 0
+     },
+     {
+      "id": "votedOut",
+      "says": "Voted out",
+      "points": -2
+     },
+     {
+      "id": "medevac",
+      "says": "Medically evacuated",
+      "points": 0
+     },
+     {
+      "id": "quit",
+      "says": "Quit",
+      "points": -3
+     },
+     {
+      "id": "lostFireMaking",
+      "says": "Lost fire-making",
+      "points": -1
+     },
+     {
+      "id": "finalist",
+      "says": "Finalist",
+      "points": {
+       "exclusive": 4,
+       "shared": 5
+      }
+     },
+     {
+      "id": "soleSurvivor",
+      "says": "Sole Survivor",
+      "points": 3
+     },
+     {
+      "id": "juryVote",
+      "says": "Each jury vote received",
+      "points": 1
+     },
+     {
+      "id": "zeroJuryVotes",
+      "says": "Finalist with no jury votes",
+      "points": -1
+     },
+     {
+      "id": "wonHeadToHeadChallenge",
+      "says": "Won a head-to-head challenge",
+      "points": {
+       "exclusive": 4.5,
+       "shared": 5
+      }
+     },
+     {
+      "id": "lostHeadToHeadChallenge",
+      "says": "Lost a head-to-head challenge",
+      "points": -1
+     },
+     {
+      "id": "pickedLast",
+      "says": "Picked last for a challenge or team",
+      "points": -0.5
+     },
+     {
+      "id": "madeMerge",
+      "says": "Made the merge",
+      "points": {
+       "exclusive": 3,
+       "shared": 4
+      }
+     }
+    ],
+    "roles": [],
+    "knows": {
+     "whoGoesHome": true,
+     "whoWins": true,
+     "groups": true,
+     "juryVote": true,
+     "whoVotedForWhom": true,
+     "trivia": true
+    },
+    "couch": {
+     "people": 4,
+     "games": []
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "case": "a sure game",
+   "id": "bb-bestball-casual",
+   "from": "gpt-order-chatgpt.jsonl",
+   "base": "bestball",
+   "voice": "casual",
+   "page": "s51",
+   "words": "5 ppl each n ur 3 highest scorers auto count, nothing to do wkly",
+   "answer": "fit: yes\nbase: bestball\n\n+ size each=5 plays=best n=3\nsaid: bestball | 5 ppl each n ur 3 highest scorers auto count, nothing to do wkly\nend"
+  },
+  {
+   "case": "a choice",
+   "id": "bb-fantasy-vague",
+   "from": "gpt-order-chatgpt.jsonl",
+   "base": "fantasy",
+   "voice": "vague",
+   "page": "s51",
+   "words": "I just want us each to have our people to cheer for and have it matter when they do stuff. Nothing too complicated.",
+   "answer": "fit: choice\nbase: fantasy\nor: bestball | no weekly choices; your best three score automatically\nor: outlast | pick three each, then just watch who lasts longest\nsaid: fantasy | each have our people to cheer for\nsaid: fantasy | have it matter when they do stuff\nend"
+  },
+  {
+   "case": "not built yet, said so",
+   "id": "bb-keeper-plain",
+   "from": "gpt-order-chatgpt.jsonl",
+   "base": "keeper",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "Some of the same people keep coming back to The Challenge, so I want us to carry a couple of our favorites over from last time before we choose the others.",
+   "answer": "fit: no\nbase: keeper\n\n+ keepers each=2\nsaid: keeper | carry a couple of our favorites over from last time\ncant: before we choose the others | Keeper leagues can't be made here yet\nend"
+  },
+  {
+   "case": "a game made in part, what it couldn't add said",
+   "id": "bb-objectives-blind",
+   "from": "gpt-order-chatgpt.jsonl",
+   "base": "objectives",
+   "voice": "blind",
+   "page": "s51",
+   "words": "Kind of like a scavenger hunt, or those quest lists in video games? every episode has a to do list, win the immunity, find an idol, that sort of thing, and you choose who you think will pull them off. Three people I think. You get credit for what they get done",
+   "answer": "fit: yes\nbase: objectives\n\n+ size each=3\nsaid: objectives | every episode has a to do list\nsaid: objectives | win the immunity, find an idol\nsaid: objectives | choose who you think will pull them off\nsaid: objectives | Three people\nsaid: objectives | You get credit for what they get done\nend"
+  },
+  {
+   "case": "a game our check refuses on its page",
+   "id": "bb-overunder-plain",
+   "from": "gpt-order-chatgpt.jsonl",
+   "base": "overunder",
+   "voice": "plain",
+   "page": {
+    "show": "The Challenge",
+    "season": 42,
+    "rulebook": "challenge"
+   },
+   "words": "There's a number for the season and a line, will there be more or fewer than 8 eliminations before the final? We each say higher or lower and whoever's right gets the point.",
+   "answer": "fit: yes\nbase: overunder\n= idols line=8\nsaid: overunder | higher or lower than 8 eliminations\nsaid: overunder | whoever's right gets the point\nend"
+  },
+  {
+   "case": "an answer the small reader can't read",
+   "id": "bb-bestball-casual",
+   "from": "gpt-chatgpt.jsonl",
+   "base": "bestball",
+   "voice": "casual",
+   "page": "s51",
+   "words": "5 ppl each n ur 3 highest scorers auto count, nothing to do wkly",
+   "answer": "{\n\"draft\": 1,\n\"game\": {\n\"preset\": \"weekly-lineup\",\n\"get\": {\n\"by\": \"draft\",\n\"each\": 5\n},\n\"count\": {\n\"best\": 3\n}\n},\n\"said\": [\n{\n\"part\": \"get.by\",\n\"quote\": \"5 ppl each\"\n},\n{\n\"part\": \"get.each\",\n\"quote\": \"5 ppl each\"\n},\n{\n\"part\": \"count.best\",\n\"quote\": \"3 highest scorers auto count\"\n}\n],\n\"assumed\": [\n{\n\"part\": \"preset\",\n\"value\": \"weekly-lineup\",\n\"why\": \"The request describes a weekly-scoring fantasy draft with automatic best-ball scoring, but doesn't explicitly name a game format.\"\n}\n],\n\"ask\": [],\n\"cantYet\": [],\n\"about\": null,\n\"also\": null,\n\"bots\": null,\n\"invent\": 0,\n\"summary\": \"Everyone drafts 5 castaways for Survivor 51. Each episode, their 3 highest-scoring castaways automatically count, so there's no weekly lineup management.\"\n}",
+   "note": "today's request's answer (D2) to the same words: the full manual's JSON, not an order"
+  }
+ ]
+}

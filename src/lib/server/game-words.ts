@@ -1,5 +1,7 @@
 import * as Words from "@/lib/game/game-words/index.js";
 import type { AnswerResult, CheckResult, MomentRating, Pack, PackInput } from "@/lib/game/game-words/index.js";
+import * as Small from "@/lib/game/game-words/order/index.js";
+import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import * as Capabilities from "@/lib/game/game-spec/capabilities.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import tracker from "../../../tests/fixtures/engine-capabilities.json";
@@ -27,6 +29,10 @@ import { sportGames, sportPageContext, sportStandard, statWords } from "@/lib/sp
 // answering). Every ask is a row of game_word_asks (0214): the daily cap's count and the record to measure the prompt on. The
 // pack shows the cast as the asker has seen it (their mark: guard.ts seenThrough), so nothing the wizard says can spoil an exit.
 // No UI in G1: the route answers JSON for the wizard to come.
+//
+// D3 live (docs/PLAN-describe-anything.md): a show's first ask goes to Describe's small ask first (src/lib/game/game-words/order:
+// GPT picks from the Start-a-game gallery's menu, our catalog builds the game and our check judges it, or it offers "Did you want
+// this, or that?"), and today's request is its fallback, only when our check refuses the small answer (Decided 4).
 
 /** Asks one person can make in a day: a first ask or a typed change each (the desk aside). Make it a game's is 5 shows. */
 export const GAME_ASKS_A_DAY = 10;
@@ -46,10 +52,21 @@ const BUDGET_MS = 270_000;
 /** Don't start a reliability ask with less than this left. */
 const MOMENT_NEEDS_MS = 60_000;
 
+/**
+ * D3 live: on a show's first ask, the request that made its game, kept with its result (game_word_asks.result) to count: "small"
+ * (the small ask's answer), or "fallback" (today's request, asked after our check refused the small ask's answer: `refused` says why
+ * and keeps that answer, to tune the small ask on). Absent: today's request alone (a typed change, a held game, a sport's page, and
+ * every ask from before D3 went live).
+ */
+export interface AskedBy {
+  request?: "small" | "fallback";
+  refused?: { why: string; answer: string };
+}
+
 export interface GameWordsResult {
   /** The ask's id: a typed change names it (`change.from`). */
   id: string;
-  result: AnswerResult;
+  result: AnswerResult & AskedBy;
   /** How long the bot took, every ask together. */
   seconds: number;
   /** Asks left today (null: no cap, the desk). */
@@ -296,6 +313,18 @@ export async function rateMoments(result: CheckResult, pack: Pack, o: { bot?: st
   return { result: Object.keys(ratings).length ? Words.withMoments(result, ratings, { pack }) : result, seconds };
 }
 
+/** The small ask's page and its prompt for their words (D3 live), or null when our catalog can't lay its menu out (a bug: logged, and
+ *  the ask goes to today's request, as before D3). */
+function smallAsk(words: string, ctx: SpecContext, pack: Pack): { pg: PageFacts; prompt: string } | null {
+  try {
+    const pg = Small.pageFor({ ctx, pack });
+    return { pg, prompt: Small.prompt(words, pg) };
+  } catch (e) {
+    console.error("[game-words] the small ask's prompt, so today's request instead:", e);
+    return null;
+  }
+}
+
 /**
  * Their words to a game (`body`: { words, couch?, change?: { from: an ask's id, words } }): the pack, the manual and the prompt to our
  * bot, then our check, then the reliability ask for each new moment. Capped per person a day; the bot must be answering. U1: a change
@@ -340,21 +369,44 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
   // The season (a 404) before the bot (a 503) before the cap (a 429, counted once this ask is a row).
   const { pack, ctx, kind, show, games: standard } = await packFor(user, seasonId, couchId, now);
   if (!(await askBotStatus({ bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Start a game's taps work.");
-  const manual = manualFor(ctx, kind, show, standard);
-  const prompt = change ? Words.changePrompt({ pack, manual, words, spec, change: changeWords!, button }) : Words.gamePrompt({ pack, manual, words });
+  // Today's request: the pack and the engine's manual, for a typed change, a held game and a sport's page, and the small ask's fallback.
+  const todays = () => {
+    const manual = manualFor(ctx, kind, show, standard);
+    return change ? Words.changePrompt({ pack, manual, words, spec, change: changeWords!, button }) : Words.gamePrompt({ pack, manual, words });
+  };
+  // D3 live: a show's first ask goes to the small ask (about 31,900 characters against today's 50,000), on the page Start a game reads.
+  const first = !change && kind !== "sport" ? smallAsk(words, ctx, pack) : null;
+  const prompt = first ? first.prompt : todays();
   const { id, left } = await openAsk(user, { id: (body.ask as string | undefined) ?? null, seasonId, couchId, from, words, change: changeWords });
   const deadline = Date.now() + BUDGET_MS;
+  let request: AskedBy = {};
   try {
-    const asked = await askBot(prompt, { bot, budgetMs: BUDGET_MS, search: false, priority: "now" });
-    // A change's quotes come from what they typed now or first; what the first ask said and assumed comes with it (carry).
-    let result: AnswerResult = Words.checkAnswer(asked.answer, { ctx, pack, words: change ? `${words}\n${changeWords}` : words, kind, carry: carry as never, games: standard });
+    let asked = await askBot(prompt, { bot, budgetMs: BUDGET_MS, search: false, priority: "now" });
     let seconds = asked.seconds;
+    let result: AnswerResult;
+    // The small answer kept: a game that plays, a choice of games that play, or the game they mean said not built yet (checkOrder).
+    const small = first ? Small.checkOrder(asked.answer, first.pg, words) : null;
+    if (small?.result && !small.refused) {
+      result = small.result;
+      request = { request: "small" };
+    } else {
+      if (small) {
+        // Decided 4: our check refused it (it can't be read, or no game in it plays here), so today's request, in what's left of the
+        // same budget: still one ask against their day. A bot that fails either ask is the error below, as before.
+        request = { request: "fallback", refused: { why: small.refused ?? "it can't be read", answer: String(asked.answer).slice(0, 4000) } };
+        asked = await askBot(todays(), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now" });
+        seconds += asked.seconds;
+      }
+      // A change's quotes come from what they typed now or first; what the first ask said and assumed comes with it (carry).
+      result = Words.checkAnswer(asked.answer, { ctx, pack, words: change ? `${words}\n${changeWords}` : words, kind, carry: carry as never, games: standard });
+    }
     // Moments they asked to be made up (BACKLOG 42): one short ask of the creative quick change's kind, rated with the rest.
     // How many they asked to be made up: the drafter's count (it reads their words against the show's moments), else the phrase check.
     const told = /"invent"\s*:\s*(\d{1,2})/.exec(String(asked.answer));
     // Its 0 is never invent; above 0, an explicit count in their words wins over its own (it counts their examples: the 3 of "create 9").
     const phrase = inventAsked(words);
-    const invent = change || result.state === "unreadable" ? null : !told ? phrase : Number(told[1]) > 0 ? Math.min(9, Math.max(Number(told[1]), phrase ?? 0)) : null;
+    // The small ask's game takes them as today's does; its choice or its "not built yet" has no game to add them to yet.
+    const invent = change || result.state === "unreadable" || (request.request === "small" && !result.spec) ? null : !told ? phrase : Number(told[1]) > 0 ? Math.min(9, Math.max(Number(told[1]), phrase ?? 0)) : null;
     if (invent && result.state !== "unreadable" && result.newMoments.length < Math.min(18, 2 * invent)) {
       try {
         const made = await askBot(Words.inventPrompt({ pack, words, n: Math.min(18, 2 * invent) - result.newMoments.length }), { bot, budgetMs: deadline - Date.now(), search: false, priority: "now" });
@@ -377,10 +429,15 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
       result = rated.result as AnswerResult;
       seconds += rated.seconds;
     }
-    await pool.query("UPDATE game_word_asks SET answer = $2, result = $3, seconds = $4 WHERE id = $1", [id, asked.answer, JSON.stringify(result), seconds]);
-    return { id, result, seconds, left };
+    // The answer that made the game (the small ask's, or today's request's), and which request it was (AskedBy).
+    const kept = { ...result, ...request };
+    await pool.query("UPDATE game_word_asks SET answer = $2, result = $3, seconds = $4 WHERE id = $1", [id, asked.answer, JSON.stringify(kept), seconds]);
+    return { id, result: kept, seconds, left };
   } catch (e) {
-    await pool.query("UPDATE game_word_asks SET error = $2 WHERE id = $1", [id, e instanceof Error ? e.message.slice(0, 500) : "failed"]);
+    const why = e instanceof Error ? e.message : "failed";
+    // Today's request failing after the small answer was refused says so, for the record (it doesn't count against their day).
+    const error = request.refused ? `${why.slice(0, 300)} (today's request, after the small ask's answer was refused: ${request.refused.why})` : why;
+    await pool.query("UPDATE game_word_asks SET error = $2 WHERE id = $1", [id, error.slice(0, 500)]);
     throw e;
   }
 }

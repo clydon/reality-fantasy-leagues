@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 413 (2026-12-05), its next 414.
+  main session numbers past the blocks meanwhile: 400 to 414 (2026-12-06), its next 415.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -346,6 +346,14 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
 
 ### Fix the stale and flaky checks
+
+**414. check-start-a-game.js is stale since 2026-11-18.** Found 2026-12-06 running it for D3 live (the route's own checks all
+pass).
+- Its "Try it ... held back until they play" fails: Try it went on with the preview's release (step 15).
+- Its "include it" half crashes. With Episode 6 on air, the Games tab's first `[data-start-row]` is What's on's Make a game row,
+  which opens the watch along, not the gallery.
+
+It wants Start a game's own entry by its own selector, and Try it checked as on.
 
 **402. Five steps stale on master (found 2026-12-05, run while checking Describe's wait).** check-new-watch-along.js: Tonight has
 no Watch along card since d91c6807, so the check opens it by its address (a page load); Close then goes back to a page loaded

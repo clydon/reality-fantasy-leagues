@@ -164,7 +164,18 @@ What it says:
   ported from the writer branch's reader 3: GPT picks from the gallery's menu (an order) and our catalog builds the game; `fit:
   choice` with `or:` lines is "Did you want this, or that?"; `said:` quotes and `cant:` lines feed What we heard. 31,900
   characters (about 8,000 tokens) against today's 50,000, every worked example builds and plays; one live answer: 19 s, right.
-  `describe-bank.js --reader=gpt-order`. **Measured on all 224 (2026-12-05, above): far safer than today's request.** Next
+  `describe-bank.js --reader=gpt-order`. **Measured on all 224 (2026-12-05, above): far safer than today's request.**
+  - **Live behind Describe's route 2026-12-06 (not pushed).**
+    - The small ask is in the library (src/lib/game/game-words/order; the writer-spike scripts re-export it).
+    - The route asks it first for a show's first ask. Today's request is the fallback when our check refuses its answer: 6 of
+      the 224 logged answers, all cards BACKLOG 404 lists. Changes, held games and sports keep today's request.
+    - Each ask's result records which request made it.
+    - Checked: tests/game-words-small-ask.test.js, check-game-words.js, check-describe-wait.js and check-describe-choice.js all
+      pass; the bank's numbers are unchanged.
+  - **Before it's pushed: moments the show doesn't track.** Today's request makes them up and offers them for research
+    (BACKLOG 42). The small ask can only say it can't, so it needs a new-moment line of its own, measured on the words that ask
+    for one.
+  Next
   for it, tuned on the tuning rows: a game not built yet answered "not yet", never sure (3 of its 5 wrong); build what an order can and say what it
   couldn't (a change that doesn't build, `fit: no` over a detail), read a bare change name as an add, then trim the menu.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
