@@ -25,6 +25,7 @@
 // and each change's state for one change (changeStates computes a whole row, applying and checking every change in it).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the catalog (../../start-gallery) */
 const C = require("../../start-gallery/index.js");
+const SG = require("../../start-gallery/sports.js");
 const M = require("./menu.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -194,14 +195,23 @@ function step(s, ch, pg, problems) {
 /** An order made into a game: { spec, problems (the order's own), check (the engine's verdict), ok }. */
 function build(order, pg) {
   const problems = [];
-  const b = order && C.baseById(order.base);
-  if (!b) return { spec: null, problems: [`no base ${order && order.base}`], check: null, ok: false };
-  if (!b.spec) return { spec: null, problems: [b.coming ? `${b.name} is coming (${b.coming})` : `${b.name} needs ${b.needs || "its own setup"}`], check: null, ok: false };
   let s;
-  try {
-    s = C.baseSpec(b, spanFor(order.length, b, pg), pg, order.moment);
-  } catch (e) {
-    return { spec: null, problems: [String(e.message || e)], check: null, ok: false };
+  // A sport's game on a sport's page (start-gallery/sports.js): made as Start a game makes it (the sport's own setup, fitted to the
+  // page and checked there), then its changes like any game's.
+  const game = order && SG.sportGame(order.base, pg);
+  if (game) {
+    if (game.state !== "plays") return { spec: null, problems: [`${game.name}: ${game.why || game.state}`], check: null, ok: false };
+    s = clone(game.spec);
+    if (order.length) s.span = spanFor(order.length, { len: null }, pg);
+  } else {
+    const b = order && C.baseById(order.base);
+    if (!b) return { spec: null, problems: [`no base ${order && order.base}`], check: null, ok: false };
+    if (!b.spec) return { spec: null, problems: [b.coming ? `${b.name} is coming (${b.coming})` : `${b.name} needs ${b.needs || "its own setup"}`], check: null, ok: false };
+    try {
+      s = C.baseSpec(b, spanFor(order.length, b, pg), pg, order.moment);
+    } catch (e) {
+      return { spec: null, problems: [String(e.message || e)], check: null, ok: false };
+    }
   }
   const changes = (order.changes || []).map((c, i) => ({ c, i })).sort((x, y) => rankOf(x.c.id) - rankOf(y.c.id) || x.i - y.i).map((x) => x.c);
   for (const ch of changes) {

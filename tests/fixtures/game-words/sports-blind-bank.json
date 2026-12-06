@@ -650,7 +650,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For each Knicks game, everybody builds a team of players that each have a price, and you can't go over a set budget. If your friend picks the same guys as you, that's totally fine, you can both have them.",
    "alsoCouldBe": [
@@ -685,7 +686,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Like having a fixed budget to put together a dream lineup for a game night, so you can't just grab all the stars.",
    "alsoCouldBe": [
@@ -791,7 +793,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before the Bruins play tonight, we each pick three players from either team. Everything they do in the game counts for us, and highest total when the game ends wins. No budget or anything, just three guys.",
    "alsoCouldBe": [
@@ -809,7 +812,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "each grab 3 guys from the eagles game, all of em count, most pts at the end wins",
    "alsoCouldBe": [
@@ -828,7 +832,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Just for tonight's Knicks game, we each take a few of the players and see whose guys do better. Quick, no commitment.",
    "alsoCouldBe": [
@@ -847,7 +852,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Tonight's Cubs game, my buddies and I do kind of a mini DraftKings without salaries or money: we each take three guys from either the Cubs or whoever they're playing, no overlaps, and whoever's three rack up the most by the last out wins. Just that one game, nothing else.",
    "alsoCouldBe": [
@@ -1017,7 +1023,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "My dad and I just want to guess who wins every Cubs game, picking before first pitch. You get a point for each one you call correctly, and the most correct picks wins.",
    "alsoCouldBe": [],
@@ -1032,7 +1039,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "pick if the bruins win or lose b4 each game, pt for every one u get right",
    "alsoCouldBe": [
@@ -1051,7 +1059,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Something where we each have a take on the Eagles every single game and see who's been right more often this year.",
    "alsoCouldBe": [
@@ -1070,7 +1079,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I only care about the Knicks. Before every game I say whether they win or lose, and my friends do too, and whoever has called it right the most times by the end of the season takes it. Simple. No stats, no betting. Like what we do in the group chat anyway.",
    "alsoCouldBe": [
@@ -1381,7 +1391,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For every Bruins game, you pick three players you think will end up at the top of the game in the main stat, like points. You get three points for each pick who actually leads. Highest score wins.",
    "alsoCouldBe": [
@@ -1399,7 +1410,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "pick 3 players b4 each eagles game, 3 pts for every one who leads the game in the main stat",
    "alsoCouldBe": [
@@ -1418,7 +1430,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before a Knicks game I want us each to name a few guys we think will have a big night and see who called it.",
    "alsoCouldBe": [
@@ -1437,7 +1450,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For Cubs games: before first pitch everybody names three guys they think will be the best bat that day, whoever ends up with the most hits or whatever the stat is. If one of yours leads the game in it you get three points each. Little side game while we watch at the bar.",
    "alsoCouldBe": [
@@ -1456,7 +1470,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Each of us secretly picks three players for the Bruins game. It's fine if two people pick the same player. Every time one of your guys scores a goal, you get a point, and most points wins.",
    "alsoCouldBe": [
@@ -1474,7 +1489,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "everyone secretly picks 3 eagles, can double up, pt every time one of ur guys scores a td",
    "alsoCouldBe": [
@@ -1493,7 +1509,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "We each root for a few Cubs players to come through, and it's fine if you and I both root for the same guy.",
    "alsoCouldBe": [
@@ -1512,7 +1529,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Kind of like the goal scorer thing at the hockey bar: we each secretly write down three guys from the Bruins or whoever they're facing, and you get a point every time one of them lights the lamp. Doesn't matter if two of us wrote the same guy, we both get the points. Most goals from your three wins.",
    "alsoCouldBe": [
@@ -1668,7 +1686,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For each Bruins game I'm making a little sheet with three questions: who wins, who's the top performer in the stats, and whether total goals go over or under the oddsmakers' number. One point for each one right.",
    "alsoCouldBe": [
@@ -1686,7 +1705,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "3 picks b4 every eagles game: who wins, top guy of the game, and over or under the total",
    "alsoCouldBe": [
@@ -1705,7 +1725,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I'd like a few little predictions on every Knicks game, a bit of everything, not just who wins.",
    "alsoCouldBe": [
@@ -1724,7 +1745,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For every Cubs game, three quick questions for the group, like a mini betting slip: do they win, which player has the biggest night in the stat that matters, and will the total runs go over or under what the books say. A point for each you nail. Like DraftKings but without money.",
    "alsoCouldBe": [
@@ -1743,7 +1765,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before every Eagles game, the only call is whether the combined score ends up above or below what the sportsbook set. The number posted when the pick opened is the one that counts. Point for each correct call.",
    "alsoCouldBe": [],
@@ -1758,7 +1781,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "over or under on every knicks game vs the vegas total, pt if ur right",
    "alsoCouldBe": [
@@ -1777,7 +1801,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Not who wins. I care whether it's a wild high-scoring game or a boring pitchers' duel, and I want us to guess that.",
    "alsoCouldBe": [
@@ -1796,7 +1821,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Just the one thing for me: before each Bruins game, look at the number the sportsbooks put up for total goals, and everybody says if the game ends up higher or lower than it. A point if you're right, most points after the season wins. Like the Super Bowl total but every game.",
    "alsoCouldBe": [
@@ -1888,7 +1914,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Every Cubs game, we guess who wins and by how many runs. You get a point for picking the right team, and another point goes to whoever's guess for the run difference is closest.",
    "alsoCouldBe": [],
@@ -1903,7 +1930,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "pick the bruins winner n by how many goals, pt for the winner and closest on margin gets one too",
    "alsoCouldBe": [
@@ -1922,7 +1950,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Winning isn't enough for me. I want to guess how the Eagles win, close escape or total blowout, and get credit for being near.",
    "alsoCouldBe": [
@@ -1941,7 +1970,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For the Knicks, before tip, I say they win by 8, my friend says they lose by 3, and so on. You get a point for calling the winner and an extra point to whoever lands closest on how many they win or lose by. Like guessing the jellybeans in the jar, closest takes it.",
    "alsoCouldBe": [
@@ -1960,7 +1990,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before each Bruins game, everybody types in the final score they expect, like 3-2. You get points for just calling the right winner, but way more if you nail the exact score.",
    "alsoCouldBe": [
@@ -1977,7 +2008,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "guess the final score of every eagles game, pts for the right winner, more if u nail it exact",
    "alsoCouldBe": [
@@ -1995,7 +2027,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I want to say exactly how a Bruins game ends, the whole scoreline, and get extra if I nail it.",
    "alsoCouldBe": [
@@ -2014,7 +2047,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Eagles game Sunday. We each write down the final score, like 27-20 Eagles, and you get something if you called the right winner, and a lot more if you nailed the exact numbers. Like the score guess on the whiteboard at the bar.",
    "alsoCouldBe": [
@@ -2033,7 +2067,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before each Eagles game, I guess which player will put the first points on the board. Right guess gets you points, wrong gets you nothing.",
    "alsoCouldBe": [
@@ -2051,7 +2086,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "pick who scores first in the bruins game, pts if u get it",
    "alsoCouldBe": [
@@ -2069,7 +2105,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I want to name the guy who gets the Eagles going early in the game, and that's the whole bet.",
    "alsoCouldBe": [
@@ -2088,7 +2125,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Before puck drop everybody throws out one name: who's getting the first goal of the game. Like the first-touchdown-scorer bet at the book, but hockey. Whoever actually puts it in first, the one who called it gets points, everyone else eats it. One guess a game, that's all.",
    "alsoCouldBe": [
@@ -2106,7 +2144,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "At the Knicks game we each claim boxes on a 10 by 10 grid, then numbers 0 to 9 get randomly assigned along the top and side once everyone's picked. At the end of each quarter, the box matching the last digit of each team's score wins.",
    "alsoCouldBe": [],
@@ -2121,7 +2160,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "10x10 grid for the eagles game, grab boxes, numbers drawn after, last digits of score each qtr win",
    "alsoCouldBe": [],
@@ -2136,7 +2176,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Something for a Knicks game party where it's all luck, so even people who don't know basketball can win, checking the score each quarter.",
    "alsoCouldBe": [
@@ -2154,7 +2195,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Like the Super Bowl grid at the bar: a big ten by ten board, you write your name in some boxes, then after it's full they draw the numbers across the top and down the side at random. When a quarter ends, whoever's box lines up with the last digit of each team's score wins. Want that for Eagles games.",
    "alsoCouldBe": [
@@ -2172,7 +2214,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Everybody starts with 500 fake points and can bet them on each Cubs game: over or under on total runs, the winning margin, or who the top player is. Or combine a few bets into one. No real money.",
    "alsoCouldBe": [
@@ -2190,7 +2233,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "everyone gets 500 pts to bet on bruins games, over/under, margin, top scorer, fake money only",
    "alsoCouldBe": [
@@ -2209,7 +2253,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Give everyone a pile of fake chips and let us put them on different things in each Eagles game, big or safe.",
    "alsoCouldBe": [
@@ -2228,7 +2273,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I want to run a fake sportsbook for Knicks games with my buddies. Everybody starts with 500 points of pretend cash, and each game you wager on the over/under, how many they win by, or who the top scorer is, even stack a few on one slip. Never real money. See who's richest at the end.",
    "alsoCouldBe": [
@@ -2247,7 +2293,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For every Bruins game you make two calls: whether total goals go over or under the line, and which player leads the game in scoring. Hit both and your points are tripled.",
    "alsoCouldBe": [
@@ -2265,7 +2312,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "eagles games: call over/under plus the top player of the game, both right and ur pts triple",
    "alsoCouldBe": [
@@ -2283,7 +2331,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "Let me stack a couple of calls on one Knicks game for a big payoff if I get both right. Risky and fun.",
    "alsoCouldBe": [
@@ -2302,7 +2351,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "For a Cubs game we do a two-leg bet like at a sportsbook: say whether total runs go over or under the number, and pick which player leads in the main stat. Both have to hit and then you get triple points. Miss one and you're just on the regular, like an accumulator the Brits do.",
    "alsoCouldBe": [
@@ -2469,7 +2519,8 @@
     "sport": "baseball",
     "espn": "baseball/mlb",
     "show": "Cubs games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "While the Cubs are playing, we guess what happens next: the next at-bat, whether someone scores this inning. The sooner you make the call, the bigger the payout when you're right.",
    "alsoCouldBe": [],
@@ -2484,7 +2535,8 @@
     "sport": "hockey",
     "espn": "hockey/nhl",
     "show": "Bruins games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "call whats next during the bruins game, next goal and stuff, earlier u call it the more pts",
    "alsoCouldBe": [
@@ -2501,7 +2553,8 @@
     "sport": "football",
     "espn": "football/nfl",
     "show": "Eagles games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "I want to be predicting stuff while the game is happening, in real time, and get more for being bold and early.",
    "alsoCouldBe": [
@@ -2520,7 +2573,8 @@
     "sport": "basketball",
     "espn": "basketball/nba",
     "show": "Knicks games",
-    "kind": "game"
+    "kind": "game",
+    "cadence": "game"
    },
    "words": "While the Knicks are playing, I'd like to shout a guess for what happens next, like the next basket or who scores next, right then on my phone. And the sooner you say it before it actually happens, the more it's worth. Like in-game betting on FanDuel but for points.",
    "alsoCouldBe": [

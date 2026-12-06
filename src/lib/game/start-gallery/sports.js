@@ -167,6 +167,48 @@ function sportSpec(base, league, span) {
 /** The page's words: "a league's season". */
 const pageWords = (id) => (SPORT_PAGES.find((p) => p.id === id) || { name: id }).name.replace(/^./, (c) => c.toLowerCase());
 
+/** One base's square on a page, as sportGallery shows it (null: the page's sport doesn't have it, or it's made for another page
+ *  and `o.all` isn't set). */
+function galleryRow(base, { g, pg, league, family, kind }, o) {
+  if (!base.sports.includes(family) || (Array.isArray(base.leagues) && !base.leagues.includes(league))) return null;
+  const b = sportBase(base, league);
+  const len = lenOn(b, kind);
+  const row = { id: b.id, cat: b.cat, name: b.name, aka: b.aka || [], plain: b.plain, about: b.about, effort: b.effort, len, on: b.on, gap: b.gap || null, needs: b.needs || null, short: null, sentence: null, rules: null, type: null, spec: null, fitted: null };
+  if (!b.on.includes(kind)) {
+    return o.all ? { ...row, len: b.len, state: 'elsewhere', why: `Made for ${pageWords(b.on[0])}` } : null;
+  }
+  if (b.coming) {
+    return { ...row, state: 'coming', why: `Coming: ${b.coming}` };
+  }
+  let spec = sportSpec(b, league, null);
+  if (!spec) {
+    return { ...row, state: 'off', why: `${(DEFAULTS[family] && DEFAULTS[family].sport) || family} has no standard ${b.spec && b.spec.standard} game here` };
+  }
+  // A keeper league names the couch's game it continues (the page's last season), else it waits for one.
+  if (b.needs) {
+    if (!(isObj(spec.get) && isObj(spec.get.keep) && pg.lastSeason)) {
+      return { ...row, state: 'needs', why: `Needs ${b.needs}` };
+    }
+    spec.get.keep.from = pg.lastSeason;
+  }
+  const span = { from: pg.from, to: ONE.has(len) ? pg.from : null };
+  spec = g.baseSpec({ spec }, span, pg);
+  const v = g.check(spec, pg);
+  return { ...row, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, sentence: v.sentence, rules: v.rules, type: v.type, spec, fitted: spec.__fitted || null };
+}
+
+/** The page sportGallery and sportGame read: its facts, league, family and kind (null: no sport of ours). */
+function galleryPage(page, o) {
+  const g = G();
+  const pg = isObj(page) && isObj(page.ctx) && page.from ? page : g.pageFacts(page, o.extra || {});
+  const ctx = pg.ctx || {};
+  const league = ctx.league || o.league || null;
+  const family = familyOf(league || ctx.sport);
+  if (!family) return null;
+  const kind = o.page && PAGE_KINDS.includes(o.page) ? o.page : pageKindOf(page);
+  return { g, pg, league, family, kind };
+}
+
 /**
  * Every base of the page's sport (its league's family; `o.league` when the page doesn't say), each as the gallery shows it, in the
  * catalog's order: { id, cat, name, plain, about, effort, len, on, state, why, gap, needs, short, sentence, rules, type, spec,
@@ -175,46 +217,23 @@ const pageWords = (id) => (SPORT_PAGES.find((p) => p.id === id) || { name: id })
  * `o.extra` goes to pageFacts (lastSeason: the couch's game on last season, which a keeper league needs).
  */
 function sportGallery(page, o = {}) {
-  const g = G();
-  const pg = isObj(page) && isObj(page.ctx) && page.from ? page : g.pageFacts(page, o.extra || {});
-  const ctx = pg.ctx || {};
-  const league = ctx.league || o.league || null;
-  const family = familyOf(league || ctx.sport);
-  if (!family) return [];
-  const kind = o.page && PAGE_KINDS.includes(o.page) ? o.page : pageKindOf(page);
+  const at = galleryPage(page, o);
+  if (!at) return [];
   const out = [];
   for (const base of SPORT_BASES) {
-    if (!base.sports.includes(family) || (Array.isArray(base.leagues) && !base.leagues.includes(league))) continue;
-    const b = sportBase(base, league);
-    const len = lenOn(b, kind);
-    const row = { id: b.id, cat: b.cat, name: b.name, aka: b.aka || [], plain: b.plain, about: b.about, effort: b.effort, len, on: b.on, gap: b.gap || null, needs: b.needs || null, short: null, sentence: null, rules: null, type: null, spec: null, fitted: null };
-    if (!b.on.includes(kind)) {
-      if (o.all) out.push({ ...row, len: b.len, state: 'elsewhere', why: `Made for ${pageWords(b.on[0])}` });
-      continue;
-    }
-    if (b.coming) {
-      out.push({ ...row, state: 'coming', why: `Coming: ${b.coming}` });
-      continue;
-    }
-    let spec = sportSpec(b, league, null);
-    if (!spec) {
-      out.push({ ...row, state: 'off', why: `${(DEFAULTS[family] && DEFAULTS[family].sport) || family} has no standard ${b.spec && b.spec.standard} game here` });
-      continue;
-    }
-    // A keeper league names the couch's game it continues (the page's last season), else it waits for one.
-    if (b.needs) {
-      if (!(isObj(spec.get) && isObj(spec.get.keep) && pg.lastSeason)) {
-        out.push({ ...row, state: 'needs', why: `Needs ${b.needs}` });
-        continue;
-      }
-      spec.get.keep.from = pg.lastSeason;
-    }
-    const span = { from: pg.from, to: ONE.has(len) ? pg.from : null };
-    spec = g.baseSpec({ spec }, span, pg);
-    const v = g.check(spec, pg);
-    out.push({ ...row, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, sentence: v.sentence, rules: v.rules, type: v.type, spec, fitted: spec.__fitted || null });
+    const row = galleryRow(base, at, o);
+    if (row) out.push(row);
   }
   return out;
 }
 
-module.exports = { SPORT_FAMILIES, SPORT_PAGES, SPORT_CATS, SPORT_BASES, familyOf, pageKindOf, sportStandard, sportBase, sportSpec, sportGallery };
+/** One game of the sports catalog on a page, as the gallery shows it (sportGallery's row: its state, why, spec and words), made for
+ *  another page included (state elsewhere); null when the page's sport doesn't have it. Describe's small ask on a sport's page builds
+ *  the game an answer names with it, as Start a game does. */
+function sportGame(id, page, o = {}) {
+  const base = baseOf(id);
+  const at = base ? galleryPage(page, o) : null;
+  return at ? galleryRow(base, at, { ...o, all: true }) : null;
+}
+
+module.exports = { SPORT_FAMILIES, SPORT_PAGES, SPORT_CATS, SPORT_BASES, familyOf, pageKindOf, sportStandard, sportBase, sportSpec, sportGallery, sportGame };

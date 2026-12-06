@@ -18,11 +18,12 @@ import { sportPageContext, sportStandard } from "../sports/page";
 // would be once it's added. G3: a sport's page names its ESPN league instead (`espn`: "baseball/mlb"; `league` is its name, "NFL"), and its specs are checked
 // against the sport (sports/page.ts sportPageContext: its stats, positions, shape and lines; nobody goes home), named for its event; `playoffs`: a season made of a league's playoffs (a bracket of them).
 // G3 part 2: a league's page with no event is its slate, whose episode is its usual cadence's (`cadence`, else a week where its
-// lineups lock weekly, a day where daily): NFL week 9 is "Week 9".
+// lineups lock weekly, a day where daily): NFL week 9 is "Week 9". `cadence: "game"` is a team's games instead, each episode one
+// game (no part, as Describe's route reads a team's season): the sports blind bank's team pages.
 
 type Also = { id: string; show: string; season: number; rulebook: string };
 type Added = { id: string; label: string; question: string };
-type Page = { show?: string; season?: number | null; sport?: string; league?: string; espn?: string; event?: string | null; cadence?: "day" | "week" | "round"; rulebook?: string | null; checkedAs?: boolean; playoffs?: boolean; also?: Also[]; added?: Added[] } | null | undefined;
+type Page = { show?: string; season?: number | null; sport?: string; league?: string; espn?: string; event?: string | null; cadence?: "day" | "week" | "round" | "game"; rulebook?: string | null; checkedAs?: boolean; playoffs?: boolean; also?: Also[]; added?: Added[] } | null | undefined;
 
 /** The rules a `rulebook` key names, or null. */
 export function bookOf(key: string | null | undefined): CallBook | null {
@@ -51,7 +52,7 @@ function bookCtx(key: string, added: Added[] = []): SpecContext | null {
 export function pageCtx(page: Page): SpecContext | null {
   if (page?.sport && page.espn) {
     const locks = page.event ? null : sportStandard(page.espn)?.locks;
-    const part = page.cadence ?? (page.event ? null : locks === "weekly" ? "week" : locks === "daily" ? "day" : null);
+    const part = page.cadence === "game" ? null : (page.cadence ?? (page.event ? null : locks === "weekly" ? "week" : locks === "daily" ? "day" : null));
     return (sportPageContext(page.espn, { show: pageName(page), playoffs: page.playoffs === true, ...(part ? { part: { singular: part, plural: `${part}s` } } : {}) }) as unknown as SpecContext) ?? null;
   }
   const base = bookCtx(page?.rulebook ?? "", (page?.added ?? []).filter((m) => m && typeof m.id === "string" && m.id));

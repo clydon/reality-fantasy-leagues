@@ -205,7 +205,9 @@ function orderVerdict(row, pg) {
   return (answer) => {
     const r = gptOrder().read(answer, pg);
     const named = r.order ? r.order.base : null;
-    const nearest = [...new Set([...(named ? [named] : []), ...(r.spec ? gptKit().K.nearestBases(r.spec) : [])])];
+    // A sport's game is placed on the league's sports games (compare.js nearestSportBases), a show's on the gallery's bases.
+    const near = r.spec ? (row.page.sport ? gptKit().K.nearestSportBases(r.spec, row.page.espn) : gptKit().K.nearestBases(r.spec)) : [];
+    const nearest = [...new Set([...(named ? [named] : []), ...near])];
     const guess = nearest.includes(row.base) ? row.base : named;
     const cant = (r.cant || []).map((c) => `${c.what} | ${c.why}`);
     return { sure: r.sure, guess, nearest, choices: r.choices, cls: gptClass(row, r.sure, nearest, r.choices, cant), cant, state: r.fit || "unreadable", asked: r.or && r.or.length ? r.or.map((o) => o.base) : null };
