@@ -340,6 +340,38 @@ What it says:
   route asking words, then the model, then GPT.
 - **D7. The learning loop:** started games' words and games into the model's training.
 
+## Ideas (the user's, 2026-12-06; not planned yet)
+
+1. **A team of local models, no ChatGPT in the loop** (the user: "just 2 or 3 or 4 llms ... that do their specific job well"). On the
+   free Arm server (2 cores, 12 GB): about 3 or 4 small models up to roughly 4B, one after another, each with its fixed
+   instructions cached, about 10 to 20 s in all; a 7-8B is 20-40 s a call on 2 cores, too slow for someone waiting.
+
+   A team that suits small models:
+   - a translator: casual words and outside references into plain mechanics ("my office knockout pool": pick one a week, out
+     when wrong, no repeats);
+   - two different readers voting on the game: agree, build it; disagree, a question;
+   - a settings filler once the game is known;
+   - our code check.
+
+   Measured on the 112 unseen descriptions (round 6 and the meaning reader's kept answers):
+   - the exact game 43%, the right kind of the 9 only 58%: narrower jobs alone don't fix it;
+   - when the two agree on the game (31% of descriptions) they're right 77% (91% with a fair second reading); on the kind
+     (46%), 84%; on plain words they agree half the time, right 13 of 14;
+   - the gap to ChatGPT is knowledge of outside references (found on blind words: ChatGPT 100%, the readers' top 4 64%), so the
+     translator needs the most training data in people's words.
+2. **A clarifying question or two is fine** (the user: "its not a dealbreak if the user gets asked one or two clarifying questions.
+   even if it has to be entered in plain text (with an optional 'whatever you think is best' option)").
+   - It asks about how the game plays, before naming games ("When someone picks wrong, are they out for good, or do they get
+     another chance?").
+   - The catalog writes it, no AI: it takes the readers' top few games and asks the difference that splits them best, in plain
+     words from a bank, as Decided 7's setting questions are.
+   - The answers are taps, free text (read again together with their words) and "Whatever you think is best" (the readers'
+     top pick).
+   - It turns a 56-way choice into the narrow one small models handle. The readers' merged top 4 holds the meant game 78% of
+     the time, so one good question could take local-only from 43% toward that.
+   - Measurable before anything is built: a script answers each question as the bank's keyed game would and counts how often
+     one or two questions land on it.
+
 ## Open (the user's)
 
 1. **The real descriptions** typed on the live site (`game_word_asks.words`): production's database URL, or the backup
