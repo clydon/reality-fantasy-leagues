@@ -173,7 +173,36 @@ What it says:
   - **Seen on the first answer (one from Codex, a check of the scoring):** it named the NFL's standard "season" game as a
     `preset`. Our check reads a preset as a show's (sportFixes), so the game was lost. If ChatGPT does it too, the generic fix
     is that a sport's standard game named by its id builds that game.
-  - Next: today's request on all 140 through ChatGPT, after the shortlist run.
+  - **Measured (2026-12-06, all 140 through ChatGPT, none from the bot's fallback): today's request on a sport's page.** Two
+    bugs in our check came to light partway and went out in that day's push (824e8064). A sport's standard game named by its id
+    was dropped as a show's preset, and a categories or roto game was given a points table it can't have. Every answer is
+    scored with them fixed:
+
+    | | Right | Fair choice | Not yet, said so | Sure on a close game | Sure and wrong | Lost |
+    |---|---|---|---|---|---|---|
+    | All 140 | 80 (57%) | 0 | 31 (22%) | 5 (4%) | 16 (11%) | 8 (6%) |
+    | Plain | 60% | 0 | 23% | 0 | 11% | 6% |
+    | Casual | 51% | 0 | 23% | 0 | 17% | 9% |
+    | Vague | 49% | 0 | 17% | 11% | 17% | 6% |
+    | Blind | 69% | 0 | 26% | 3% | 0 | 3% |
+
+    - It finds the game or says honestly it isn't built 79% of the time; sure and wrong 11%, against 21% for today's request on
+      shows and 2% for the small ask.
+    - It never offers a choice: today's request can't, so a vague description that fits two games comes out as one, or lost.
+    - What went wrong:
+      - Games not built yet that it built as the nearest that plays: salary cap three times, survivor pool and Beat the Streak
+        once each.
+      - Guillotine as season points twice: the weekly cut missing.
+      - Inside the family of one game's question sheets (props, margin, betting pool, parlay, over/under), several land on a
+        neighbour. Some of those are the scorer's placement as much as the game: those games' setups are near twins.
+    - The Betting pool is never reached.
+  - **Next: sports onto the small ask (to scope).**
+    - The small ask's answer form, our check and the choice screen already serve both kinds.
+    - Start a game runs a sports game through the same change machinery as a show's (bold-sheet's `changeStates`).
+    - What's left: a sports menu (the page's own games from start-gallery/sports.js and the changes they take), an order
+      builder that starts from a sports game (`sportSpec`, then the gallery's `baseSpec` and `check`), and Describe's route
+      opened to a sport's page.
+    - Measured on this bank before it goes live.
 - **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. Running since
   2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
   `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored
