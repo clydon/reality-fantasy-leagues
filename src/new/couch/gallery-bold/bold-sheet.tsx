@@ -772,6 +772,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         input={input}
         words={q}
         bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")}
+        art={art}
         onBase={(b) => openBase(b)}
         // The answer stays (its chosen game with it) until its game starts, so Back from the game's screen or Ready to start
         // comes to it as it was (D4, docs/design-round/describe-choice-spec.md); startGame clears it.

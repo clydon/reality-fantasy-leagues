@@ -131,6 +131,8 @@ export interface WordsOption {
   /** The gallery card's id and name. */
   base: string;
   name: string;
+  /** The gallery card's own line for it (what you do), as its square says it. */
+  plain?: string | null;
   /** Why it fits their words: the closest's own phrase from them (`quote`), or the AI's line in their terms; null: the card's line. */
   why: string | null;
   quote?: boolean;

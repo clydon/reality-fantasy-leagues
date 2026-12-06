@@ -265,7 +265,7 @@ function toResult(answer, pg, words) {
   const option = (id, order, why) => {
     const b = C.baseById(id);
     if (!b) return null;
-    const head = { base: id, name: b.name, why: why || null, ...(why && theirs(why) ? { quote: true } : {}) };
+    const head = { base: id, name: b.name, plain: b.plain || null, why: why || null, ...(why && theirs(why) ? { quote: true } : {}) };
     if (b.coming) return { ...head, state: "coming", spec: null, describe: null };
     if (!b.spec) return { ...head, state: "needs", needs: b.needs || null, spec: null, describe: null };
     let built = build(order || { base: id });

@@ -53,3 +53,21 @@ and the gallery's grammar (parts.tsx: "a white plate is chosen; a dashed edge is
 Two options and three; a coming option last; a needs option; a long name ("Season of mini-games") on the button; a long
 quote (two lines, then cut with an ellipsis, the full words a line above); an option with no AI line (the plain line); Night and
 Studio.
+
+## Round 2: polished and approachable (the user, 2026-12-05)
+
+The user, on the first story: "The design doesn't look great"; asked for a direction (doors across, or a card over a list), they
+answered "The design should be polished and approachable. Not gimmicky." So neither drawn direction: the behaviour and structure
+stay (R1 to R5, the check's fixes), the look changes.
+
+- **One plain question in sentence case** ("Which game did you mean?"), their words under it; the all-caps labels ("Which did you
+  mean?", "How Betting pool plays") are gone. Caps stay for game names, as the gallery has them.
+- **One quiet list, not a box per game:** a single panel, hairlines between rows, each row the pictogram, the name, the gallery's own
+  line, and a radio circle (the system's empty ring; picked, a bone fill with a tick). The picked row is a faint lift, not a white
+  plate with a yellow outline, so yellow is Start alone. "Closest to your words" under the AI's pick. Can't be had: quiet, no
+  radio, its reason as its line (a Coming pill for one still coming).
+- **The picked game's card over the show's art** (the title card's colour and wash, contained): its name, "You said …" when it's
+  the one their words pointed to, how it plays in whole sentences (never cut mid-word), its length and size.
+- **Start alone at the sheet's foot;** Open it to change more and Change the words below, in the flow.
+- Checked again with real art (`check-describe-choice.js --art`): every check passes, no words over words.
+

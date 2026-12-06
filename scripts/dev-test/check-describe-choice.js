@@ -12,7 +12,8 @@
 // and offers what plays.
 //
 //   npm run dev  (or a second server, and BASE=http://localhost:3013 for this script)
-//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep]
+//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep] [--art]
+//   --art: the fixture's show in the real Survivor's art (fixture-art.js), for the story's frames.
 //
 // Needs the runs' logs: .ui-atlas/describe-bank/gpt-chatgpt.jsonl and gpt-order-chatgpt.jsonl (describe-bank.js --reader=gpt and
 // --reader=gpt-order), each row answered by both. Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows
@@ -71,7 +72,7 @@ function answersOf(file) {
   let fx = null;
   let browser = null;
   try {
-    fx = await fixture.up(pool);
+    fx = await fixture.up(pool, { art: args.includes("--art") });
     const headers = { "x-gys-bot": bot.url };
     const jordan = await signIn({ user: "zt_nd_jordan", pass: fixture.PASSWORD, headers });
     const wz = await jordan.call("GET", `/api/seasons/${fx.seasonId}/start?couch=${fx.couchId}&wizard=1`);
