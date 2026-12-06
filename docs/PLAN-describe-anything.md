@@ -436,6 +436,28 @@ What it says:
      the time, so one good question could take local-only from 43% toward that.
    - Measurable before anything is built: a script answers each question as the bank's keyed game would and counts how often
      one or two questions land on it.
+   - **Measured 2026-12-06** (`scripts/dev-test/describe-questions.js`; no ChatGPT, no GPU). It takes the readers' kept
+     rankings, then asks the catalog's questions in plain words. The person answers as their game works, or "Something else"
+     when their answer isn't shown. On the 100 built-game descriptions round 6 never trained on:
+
+     | | First right | In a choice of 3 |
+     |---|---|---|
+     | The two readers alone | 47% | 75% |
+     | After 1 question | 73% | 88% |
+     | After 2 questions | 87% | 98% |
+
+     - **By voice,** first right after 2: plain 96%, casual 92%, vague 88%, blind 72% (blind 100% in a choice of 3).
+     - **The questions asked most:** which shelf sounds like it, how someone wins, how a guess is answered, bets, how castaways
+       are chosen, who scores each week, twists.
+     - **Near twins:** the catalog's own pieces as a yes or no ("Is this part of your game: ...") tell them apart (a cap, one
+       from each tribe, reversed points). Without them, fantasy = cap, outlast = reverse = spread and bank = props.
+     - **A best case.** The person answers every question as their game works, even details they never thought about (they'd
+       answer a replacement rule with "Whatever you think is best"). The shelves can mislead: Head-to-head league sits on the
+       Fantasy shelf.
+     - The 24 not-yet rows are left out: a local reader can't say "not yet" yet.
+     - Questions about any difference, the catalog's internal rows included (no person could answer them): 90% and 98%.
+     - **Next:** a stand-in person answers from the words alone, once the sports run is done. ChatGPT gets only the description
+       and every question, with "Whatever you think is best" allowed. Then the same table with those answers.
 
 ## Open (the user's)
 
