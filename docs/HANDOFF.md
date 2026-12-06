@@ -217,8 +217,15 @@ Newest first. The plan or archive section named holds the detail.
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
     - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
     - **D3 live, built and checked 2026-12-06 (not pushed):** the small request behind Describe's route for a show's first
-      ask, today's request its fallback (the plan's D3). Before the push: a new-moment line in the small request, so moments
-      the show doesn't track can still be made up and offered for research. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
+      ask, today's request its fallback (the plan's D3). Its new-moment line is in (fe8ec5d7). The overnight run measures the
+      updated prompt on all 224 (`.ui-atlas/describe-bank/gpt-order-v2-chatgpt.jsonl`; rescore with `--reader=gpt-order
+      --log=<that> --report`); then the push waits on the user's word.
+    - **The night of 2026-12-06, also:**
+      - BACKLOG 404 is done: cards in each show's own terms (fe8ec5d7), with the user's calls left as 415 to 420.
+      - 412 and 414 are done.
+      - Our model's round 5 runs on branch `writer`, master merged in (305cea09): round 4's recipe on today's catalog, then
+        round 5 and round 4 measured on the 224. The log is `~/local-llm/runs/q08-r5.log`; the results are
+        `.ui-atlas/describe-bank/model-r5*` and `model-r4*`. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
     Pending: the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
