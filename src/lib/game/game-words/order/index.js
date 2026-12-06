@@ -50,7 +50,7 @@ const EXAMPLES = [
   { words: "betting pool where we each start with 1000 points", answer: "fit: yes\nbase: bank\n+ bank start=1000\nsaid: bank | betting pool\nsaid: bank | start with 1000 points" },
   { words: "something where we all root for a few people all season", answer: "fit: choice\nbase: outlast\nor: fantasy | you also set who plays each week\nor: hat | your people are dealt at random\nsaid: outlast | root for a few people all season" },
   { words: "a game for survivor", answer: "fit: choice\nbase: fantasy\nor: outlast | pick a few, then just watch\nor: pool | no team: pick who stays each week" },
-  { words: "draft 3 each and get 4 points every time one of them cries", answer: "fit: no\nbase: onemoment\n+ size each=3\nsaid: onemoment | every time one of them cries\ncant: get 4 points | a moment's own points can't be set here yet" },
+  { words: "draft 3 each and get 4 points every time one of them cries", answer: "fit: no\nbase: onemoment\n+ size each=3\nsaid: onemoment | every time one of them cries\ncant: get 4 points | a moment's own points can't be set here yet\ncant: one of them cries | not a moment the show tracks yet | new: cries" },
 ];
 
 let MENU_TEXT = null;
@@ -75,7 +75,7 @@ function menuText() {
   L.push("= <question id or *> <control>=<value> ...   the base's questions' controls (* is all of them)");
   L.push("or: <another base's id> | <how it differs, under 12 words>   only with fit: choice; one or two");
   L.push("said: <the base, change or question id> | <their exact words that asked for it>   one for each part their words asked for");
-  L.push("cant: <their exact words> | <why it can't be made yet, under 12 words>   only with fit: no");
+  L.push("cant: <their exact words> | <why it can't be made yet, under 12 words> [| new: <the moment, a few words>]   only with fit: no; \"new:\" when it's something that happens on the show that research could answer each episode (somebody cries), not a rule");
   L.push("end");
   L.push("Leave out what their words don't ask for: the base's defaults stand. Quote their words exactly in said and cant lines.");
   L.push("");
@@ -175,8 +175,11 @@ function parse(text) {
       const [part, quote] = pipe(m[1]);
       if (part && quote) out.said.push({ part, quote: quote.replace(/^["“]|["”]$/g, "") });
     } else if ((m = line.match(/^cant:\s*(.+)$/i))) {
-      const [what, why] = pipe(m[1]);
-      if (what) out.cant.push({ what: what.replace(/^["“]|["”]$/g, ""), why });
+      // A third part, "new: <moment>", names a moment the show doesn't track that research could answer (made up, rated, offered).
+      const [what, rest] = pipe(m[1]);
+      const fresh = /\|\s*new:\s*(.+)$/i.exec(rest);
+      const why = fresh ? rest.slice(0, fresh.index).trim() : rest;
+      if (what) out.cant.push({ what: what.replace(/^["“]|["”]$/g, ""), why, ...(fresh ? { newMoment: fresh[1].trim().replace(/^["“]|["”]$/g, "").slice(0, 80) } : {}) });
     } else if ((m = line.match(/^length:\s*(.+)$/i))) {
       const s = m[1].trim();
       let x;
@@ -244,7 +247,11 @@ function toResult(answer, pg, words) {
   const r = read(answer, pg);
   const base = { spec: null, describe: null, said: [], assumed: [], ask: [], cantYet: [], newMoments: [], fixed: [], dropped: [], offers: {}, problems: [], waits: [], notes: [], botSummary: "" };
   const said = (r.said || []).map((s) => ({ part: s.part, quote: s.quote }));
-  const cantYet = (r.cant || []).map((c) => ({ what: c.what, why: c.why, nearest: null }));
+  // A cant line's new moment goes the way today's check sends one (game-words/check.js collectMoments): on its can't-yet, and once
+  // in newMoments, for the route to rate and offer it for research (BACKLOG 42's custom moments).
+  const cantYet = (r.cant || []).map((c) => ({ what: c.what, why: c.why, nearest: null, ...(c.newMoment ? { newMoment: c.newMoment } : {}) }));
+  const seen = new Set();
+  base.newMoments = cantYet.filter((c) => c.newMoment && !seen.has(c.newMoment.toLowerCase()) && seen.add(c.newMoment.toLowerCase())).map((c) => ({ label: c.newMoment, what: c.what }));
   const ctx = { ...((pg && pg.ctx) || {}), show: (pg && pg.ctx && pg.ctx.show) || (pg && pg.show) || "this show" };
   const describe = (spec) => {
     try {

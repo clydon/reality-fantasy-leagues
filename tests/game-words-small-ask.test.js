@@ -84,12 +84,12 @@ test("an answer the small reader can't read: the route asks today's request inst
 
 test("a game our check refuses on its page: the route asks today's request instead", () => {
   const { pg, result, refused } = asked("a game our check refuses on its page");
-  // Over/under doesn't play on The Challenge (BACKLOG 404: its card's moment isn't the show's). Once it does, this row stops being
-  // a refusal: pick another of the bank's that the gallery shows off.
-  const card = C.galleryFor(pg).find((v) => v.id === "overunder");
-  assert.equal(card.state, "off", `Over/under plays on The Challenge now: pick another refused row (${card.why})`);
+  // One from each on a show with no groups to spread across: a refusal that's fair (since BACKLOG 404 our check refuses none of the
+  // recorded answers, so this row is written for the test).
+  const card = C.galleryFor(pg).find((v) => v.id === "spread");
+  assert.equal(card.state, "off", `One from each plays on this page now: pick another refused card (${card.why})`);
   assert.equal(result.state, "none");
-  assert.match(refused, /no game it named plays here \(overunder\)/);
+  assert.match(refused, /no game it named plays here \(spread\)/);
 });
 
 test("refusal on its own: what the route keeps, and what it asks today's request for", () => {
@@ -114,4 +114,18 @@ test("every worked example the prompt teaches builds and plays on Survivor 51's 
     const r = Small.read(x.answer, pg);
     assert.ok(r.built && r.built.ok, `${x.words}: ${JSON.stringify(r.why)}`);
   }
+});
+
+test("a moment the show doesn't track: a new moment, as today's request makes one, for the route to rate and offer for research", () => {
+  // BACKLOG 42's custom moments: "cries" isn't a moment research answers, so the cant line names it new (`| new: cries`).
+  const pg = Small.pageFor(F.pages.s51);
+  const x = Small.EXAMPLES.find((e) => /cries/.test(e.words));
+  const { result, refused } = Small.checkOrder(x.answer, pg, x.words);
+  assert.equal(refused, null);
+  assert.ok(result.spec, "the closest game still plays");
+  assert.deepEqual(result.newMoments, [{ label: "cries", what: "one of them cries" }]);
+  const made = result.cantYet.find((c) => c.newMoment);
+  assert.equal(made && made.why, "not a moment the show tracks yet");
+  // A cant line without one is just what can't be made yet.
+  assert.ok(result.cantYet.some((c) => c.what === "get 4 points" && !c.newMoment));
 });

@@ -837,17 +837,17 @@
   },
   {
    "case": "a game our check refuses on its page",
-   "id": "bb-overunder-plain",
-   "from": "gpt-order-chatgpt.jsonl",
-   "base": "overunder",
+   "id": "written-spread-dwts",
+   "from": "written for the test (BACKLOG 404 fixed every recorded refusal)",
+   "base": "spread",
    "voice": "plain",
    "page": {
-    "show": "The Challenge",
-    "season": 42,
-    "rulebook": "challenge"
+    "show": "Dancing with the Stars",
+    "season": 35,
+    "rulebook": "dancing"
    },
-   "words": "There's a number for the season and a line, will there be more or fewer than 8 eliminations before the final? We each say higher or lower and whoever's right gets the point.",
-   "answer": "fit: yes\nbase: overunder\n= idols line=8\nsaid: overunder | higher or lower than 8 eliminations\nsaid: overunder | whoever's right gets the point\nend"
+   "words": "Everyone drafts one couple from each team, and whoever's couples last longest wins.",
+   "answer": "fit: yes\nbase: spread\nsaid: spread | one couple from each team\nend"
   },
   {
    "case": "an answer the small reader can't read",

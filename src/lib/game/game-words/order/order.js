@@ -103,7 +103,8 @@ function spanFor(length, base, pg) {
 
 function step(s, ch, pg, problems) {
   if (ch.id === "addq") {
-    if (C.kindOf(s) !== "questions") {
+    // A spec's kind by the catalog's own constant (tests/pieces.test.js: nothing compares a league type's name).
+    if (C.kindOf(s) !== C.KIND.questions) {
       problems.push(`Add a question isn't offered on a ${C.kindOf(s)} game`);
       return s;
     }

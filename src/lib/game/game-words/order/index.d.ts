@@ -30,7 +30,8 @@ export interface ParsedAnswer {
   )[];
   or: { base: string; why: string }[];
   said: { part: string; quote: string }[];
-  cant: { what: string; why: string }[];
+  /** What can't be made yet; `newMoment`, a moment the show doesn't track that research could answer (rated and offered). */
+  cant: { what: string; why: string; newMoment?: string }[];
 }
 
 /** An answer read and built (read): sure only when it says fit: yes and its order builds and plays. */

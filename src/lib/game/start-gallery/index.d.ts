@@ -130,6 +130,8 @@ export const BASES: Base[];
 export const SPORT: Base[];
 export const ROWS: Row[];
 export const CHANGES: { id: string; row: string; name: string; line: string; icon: string; kinds?: string[]; coming?: string; controls?: Control[]; aka?: string }[];
+/** A spec's kinds of game the catalog names by constant (a game of questions, a game in stages). */
+export const KIND: { questions: "questions"; stages: "stages" };
 export const QUESTION_KINDS: QuestionKind[];
 export const QUESTION_CONTROLS: Control[];
 

@@ -9,7 +9,8 @@
 //   CATS, BASES, SPORT     the gallery: nine categories a person would sort games into, after the community's games
 //   ROWS, CHANGES          a base's screen: its rows, and each row's changes (the drill-down's squares), with controls
 //   pageFacts(page)        what the changes need to know of the season's page (roll.js pageOf)
-//   baseSpec(base, span)   a base's game on a span, its preset's parts expanded so a change adds to them
+//   baseSpec(base, span)   a base's game on a span, its preset's parts expanded so a change adds to them, and taking the season's
+//                          own stage, moments and card where it names Survivor's that the season doesn't have (BACKLOG 404)
 //   check(spec, pg)        the engine's verdict: { ok, problems, waits, type, short, sentence }
 //   galleryFor(page, span) every base on this page: plays, why not, coming, needs
 //   changeStates(spec, row, pg)  a row's changes: on, fits (or why not), its controls' values
@@ -117,18 +118,72 @@ const BASES = DATA.bases;
 const SPORT = DATA.sport;
 const baseById = (id) => BASES.find((b) => b.id === id) || SPORT.find((b) => b.id === id) || null;
 
+/** A moment's own points, as its rulebook scores it: an ownership pair's exclusive (the engine's reading outside a shared draft),
+ *  0 when it gives none. */
+function worthOf(m) {
+  const d = isObj(m) ? m.defaultPoints : undefined;
+  const v = isObj(d) ? d.exclusive : d;
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+/** The moments this season's research answers, biggest first: the ones its rulebook scores highest, in the rulebook's order among
+ *  ties (BACKLOG 404's rule for a moment a base names that the season doesn't have; on Survivor it's Individual Immunity, the one
+ *  Parlay asks about). */
+const biggestFirst = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worthOf(b.m) - worthOf(a.m) || a.i - b.i).map((x) => x.m);
+/** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
+const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+/** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
+ *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
+ *  a parlay's or a ticket's legs still name it. */
+function askAbout(q, m) {
+  const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
+  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
+}
+
 /** A spec's lists of moments held to the ones this season's research answers (a card's lines, only these): the tracker's games name
- *  Survivor's moments, and a season's rulebook may not have all of them. The engine refuses a moment the season doesn't have. */
-function fitMoments(s, pg) {
+ *  Survivor's moments, and a season's rulebook may not have all of them. The engine refuses a moment the season doesn't have.
+ *  `chosen`: the moment a base that leaves it open was given (the starter's pick, or the one Describe heard), never swapped for the
+ *  season's own: one the season doesn't track stays, for our check to refuse and Describe to offer adding. */
+function fitMoments(s, pg, chosen = null) {
   if (!pg || !Array.isArray(pg.moments) || !pg.moments.length) return s;
   const have = new Set([...pg.moments.map((m) => m.id), ...((pg.ctx && pg.ctx.moments) || []).map((m) => m.id)]);
-  if (isObj(s.card) && Array.isArray(s.card.of)) s.card.of = s.card.of.filter((id) => have.has(id));
+  if (isObj(s.card) && Array.isArray(s.card.of)) {
+    const named = s.card.of.length;
+    s.card.of = s.card.of.filter((id) => have.has(id));
+    // BACKLOG 404: a card left with fewer moments than it draws each episode (Objectives', Prop bets' and Rotating host's lists are
+    // Survivor's) draws from the season's own: the base's that it has first, then its others in the rulebook's order, as many as the
+    // base names (at least the card's lines, at most the engine's 40). A card of objectives (hits counted) leaves out a moment the
+    // rulebook scores as a penalty, as the engine's momentWorth does: a penalty is no objective. Two to draw from at the least, as
+    // the card change asks, and its lines each episode no more than there are.
+    const each = isInt(s.card.each, 1) ? s.card.each : 1;
+    if (s.card.of.length < each) {
+      const goals = isObj(s.score) && s.score.hits !== undefined;
+      const more = pg.moments.filter((m) => !s.card.of.includes(m.id) && (!goals || worthOf(m) > 0)).map((m) => m.id);
+      const of = [...s.card.of, ...more].slice(0, Math.min(S.MAX_ONLY, Math.max(named, each)));
+      if (of.length >= 2) s.card = { ...s.card, each: Math.min(each, of.length), of };
+    }
+  }
   if (isObj(s.score) && Array.isArray(s.score.only)) s.score.only = s.score.only.filter((id) => have.has(id));
-  if (Array.isArray(s.stages)) s.stages.forEach((x) => isObj(x.game) && fitMoments(x.game, pg));
-  // A question about a moment this show doesn't have (Survivor's immunity on The Traitors) leaves, and a ticket's legs with it; a
-  // ticket left with fewer than two legs goes too (B1: a base written for Survivor carries to every show by its own moments).
+  if (Array.isArray(s.stages)) s.stages.forEach((x) => isObj(x.game) && fitMoments(x.game, pg, chosen));
+  // A question about a moment this show doesn't have (Survivor's immunity on The Traitors) is asked about the season's own instead
+  // (BACKLOG 404, the user's direction of 2026-12-06: a card adapts rather than drops): its biggest moment not already asked about
+  // (biggestFirst), so the Prediction sheet still asks three things and a parlay keeps both legs. One left with no moment to ask about
+  // leaves, and a ticket's legs with it; a ticket left with fewer than two legs goes too (B1: a base written for Survivor carries to
+  // every show by its own moments). Unless the game can't play without it (all it asks, or a parlay's leg): then it stays, and
+  // unfitWhy says why.
   if (Array.isArray(s.ask) && s.ask.length) {
-    const kept = s.ask.filter((q) => !(isObj(q) && isObj(q.settle) && typeof q.settle.moment === 'string' && !have.has(q.settle.moment)));
+    const missing = (q) => isObj(q) && isObj(q.settle) && typeof q.settle.moment === 'string' && !have.has(q.settle.moment);
+    const legs = new Set((isObj(s.score) && Array.isArray(s.score.parlays) ? s.score.parlays : []).flatMap((p) => (isObj(p) && Array.isArray(p.of) ? p.of : [])));
+    const alone = !s.ask.some((q) => !missing(q));
+    const needed = (q) => missing(q) && (alone || legs.has(q.id));
+    // The base's own moment, never one someone chose (`chosen`).
+    const swappable = (q) => missing(q) && q.settle.moment !== chosen;
+    if (s.ask.some(swappable)) {
+      const asked = new Set(s.ask.filter((q) => !missing(q) && isObj(q.settle) && typeof q.settle.moment === 'string').map((q) => q.settle.moment));
+      const free = biggestFirst(pg).filter((m) => !asked.has(m.id));
+      s.ask = s.ask.map((q) => (swappable(q) && free.length ? askAbout(q, free.shift()) : q));
+    }
+    const kept = s.ask.filter((q) => !missing(q) || needed(q));
     if (kept.length && kept.length < s.ask.length) {
       const ids = new Set(kept.map((q) => q.id));
       s.ask = kept
@@ -178,13 +233,75 @@ function fitCouch(s, pg) {
   return { each, to: s.get.own === 'shared' ? 'shared' : s.get.each, pool: pg.pool, people: pg.couch };
 }
 
+/** The season's phases as our check reads them (ids), or null where its ctx has none to hold a phase to (a sport's). */
+const phaseIds = (pg) => (pg && isObj(pg.ctx) && Array.isArray(pg.ctx.phases) ? pg.ctx.phases.map((p) => (isObj(p) ? p.id : p)) : null);
+/** A `{ phase }` the season doesn't have, by its phases' ids. */
+const phaseGone = (at, ids) => !!ids && isObj(at) && typeof at.phase === 'string' && !ids.includes(at.phase);
+
+/** BACKLOG 404: where a base splits the season at a stage this season doesn't have (Survivor's merge: where Two halves' second game
+ *  starts, where Last one standing's buyback ends), it splits at the season's own: its next stage still to come (roll.js's redraft
+ *  takes the same, and names the games around it the same way); else, when the season's length is known, at the middle of the game
+ *  (the first episode of its second half, as roll.js's half of what's left counts it), the games named for the halves. Else a
+ *  buyback takes the engine's own default, any time (schema.js BUYBACK: the user's), so the card still plays; a second game has
+ *  nowhere to start, so it stays as it was and unfitWhy says why. Survivor's merge is one of its phases: its games are never touched. */
+function fitPhases(s, span, pg) {
+  const ids = phaseIds(pg);
+  if (!ids) return s;
+  const later = pg.later && pg.later[0];
+  // From `from` to `to` (the season's end when it isn't a number, if its length is known): the first episode of the second half.
+  const middle = (from, to) => {
+    const end = isInt(to, 1) ? to : isInt(pg.left, 1) && isInt(pg.from, 1) ? pg.from + pg.left - 1 : null;
+    return isInt(from, 1) && isInt(end, 1) && end > from ? from + Math.ceil((end - from + 1) / 2) : null;
+  };
+  if (Array.isArray(s.stages)) {
+    const first = s.stages[0] && isObj(s.stages[0].game) && isObj(s.stages[0].game.span) ? s.stages[0].game.span.from : null;
+    s.stages.forEach((st, k) => {
+      const sp = k > 0 && isObj(st.game) && isObj(st.game.span) ? st.game.span : null;
+      if (!sp || !phaseGone(sp.from, ids)) return;
+      // A game in stages runs to the season's end (its span's end isn't one of its stages'), so its middle is the season's.
+      const mid = later ? null : middle(first, null);
+      if (!later && !mid) return;
+      st.game.span = { ...sp, from: later ? { phase: later.id } : mid };
+      s.stages[k - 1].name = later ? `Before ${later.name}`.slice(0, S.MAX_STAGE_NAME) : 'First half';
+      st.name = later ? String(later.name).slice(0, S.MAX_STAGE_NAME) : 'Second half';
+    });
+    return s;
+  }
+  const b = isObj(s.score) && isObj(s.score.buyback) ? s.score.buyback : null;
+  if (b && phaseGone(b.before, ids)) {
+    const mid = later ? null : middle(isObj(s.span) ? s.span.from : null, isObj(s.span) ? s.span.to : null);
+    s.score.buyback = { ...b, before: later ? { phase: later.id } : mid ? { episode: mid } : S.BUYBACK.before };
+  }
+  return s;
+}
+
+/** Why a base's game, fitted to this season, still names something the season doesn't have (BACKLOG 404): the gallery's line for a
+ *  card that doesn't play here, in place of our check's (which names the base's own, Survivor's: "merged", "idolPlayed"). Null
+ *  when it names nothing missing (any other problem is our check's to say). */
+function unfitWhy(s, pg) {
+  if (!pg || !isObj(s) || !Array.isArray(pg.moments)) return null;
+  const ids = phaseIds(pg);
+  const have = new Set([...pg.moments.map((m) => m.id), ...((pg.ctx && pg.ctx.moments) || []).map((m) => m.id)]);
+  const NO_STAGE = "This season has no stage still to come, and its length isn't known yet";
+  const games = Array.isArray(s.stages) ? s.stages.map((x) => x && x.game).filter(isObj) : [s];
+  for (const [k, g] of games.entries()) {
+    if (k > 0 && isObj(g.span) && phaseGone(g.span.from, ids)) return `${NO_STAGE}, so there's nowhere to split it`;
+    if (asks(g).some((q) => isObj(q.settle) && typeof q.settle.moment === 'string' && !have.has(q.settle.moment))) return "This season's research answers no moment to ask it about";
+    const card = isObj(g.card) && Array.isArray(g.card.of) ? g.card : null;
+    if (card && (card.of.length < (isInt(card.each, 1) ? card.each : 1) || card.of.some((id) => !have.has(id)))) return "A card needs two or more moments this season's research answers to draw from";
+  }
+  return null;
+}
+
 /** A base's game on a span: its spec expanded, the span set unless it's a game in stages (each stage has its own); its moments held
- *  to the season's; a base that leaves its moment open starts on `moment` (or the season's first); a draft fitted to who's left. */
+ *  to the season's; a base that leaves its moment open starts on `moment` (or the season's first); a draft fitted to who's left; a
+ *  stage of the season it names that this season doesn't have, at the season's own (fitPhases), and why not when it can't be. */
 function baseSpec(base, span, pg, moment) {
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
-  if (base.moment) s = openMoment(s, moment || (pg && pg.moments[0] && pg.moments[0].id));
-  if (pg) fitMoments(s, pg);
+  const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
+  if (base.moment) s = openMoment(s, open);
+  if (pg) fitMoments(s, pg, open);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
   const fitted = pg ? fitCouch(s, pg) : null;
   if (fitted) Object.defineProperty(s, '__fitted', { value: fitted, enumerable: false });
@@ -193,10 +310,31 @@ function baseSpec(base, span, pg, moment) {
     const first = s.stages[0];
     if (first && isObj(first.game) && span && isInt(span.from, 1)) first.game.span = { ...(first.game.span || {}), from: span.from };
     s.stages = s.stages.map((st) => ({ ...st, game: expand(st.game) }));
-    return s;
+  } else if (span) s.span = { from: span.from, to: span.to === undefined ? null : span.to };
+  if (pg) {
+    fitPhases(s, span, pg);
+    // Why it still can't be this season's game: the gallery's line for it, never part of the game.
+    const unfit = unfitWhy(s, pg);
+    if (unfit) Object.defineProperty(s, '__unfit', { value: unfit, enumerable: false });
   }
-  if (span) s.span = { from: span.from, to: span.to === undefined ? null : span.to };
   return s;
+}
+
+/** Where our check says a base's game names a stage, a moment, a card's moments or a parlay's leg the season doesn't have (BACKLOG
+ *  404's gaps, as unfitWhy says them), in the game or one of its stages. */
+const UNFIT_AT = /^(stages\[\d+\]\.game\.)?(span\.(from|to)\.phase|score\.buyback\.before|ask\[\d+\]\.settle\.moment|card\.(of|each)|score\.parlays)/;
+/** Why a base doesn't play here, for its line: the season's own reason where it has one (nobody goes home, no jury: the card stays
+ *  off with it, BACKLOG 404), else what the season lacks for it in its own words (unfitWhy), else our check's. */
+function whyOff(spec, v, pg) {
+  const first = v.problems[0] || v.waits[0] || "Our check doesn't place it";
+  if (!spec || !spec.__unfit) return first;
+  let own = null;
+  try {
+    own = S.specProblems(spec, (pg && pg.ctx) || {}).find((p) => !UNFIT_AT.test(String((p && p.at) || '')));
+  } catch {
+    own = null;
+  }
+  return own ? own.problem || String(own) : spec.__unfit;
 }
 
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
@@ -210,7 +348,7 @@ function galleryFor(page, span) {
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     const v = check(spec, pg);
-    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, fitted: spec.__fitted || null };
+    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null };
   });
 }
 
@@ -1245,7 +1383,7 @@ function searchKnown(q, bases) {
 }
 
 module.exports = {
-  CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
+  KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
   searchKnown, botsFit,
 };

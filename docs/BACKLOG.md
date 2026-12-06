@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 414 (2026-12-06), its next 415.
+  main session numbers past the blocks meanwhile: 400 to 420 (2026-12-06), its next 421.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -843,6 +843,36 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**415. Two halves where a season has no stage still to come and no known length (the user's call).** Since BACKLOG 404
+(2026-12-06) Two halves splits at a season's next stage, else its middle when the length is known; with neither (the bank's
+Dancing with the Stars, Traitors and Challenge pages, live Traitors 5) it stays off: "This season has no stage still to come, and its
+length isn't known yet, so there's nowhere to split it". Options:
+- wait until the length is known;
+- estimate the middle from the show's earlier seasons (the server would send it);
+- let the starter pick the split episode;
+- split at the show's first change of format.
+
+**416. Last one standing's buyback in that same case (the user's call).** With no stage still to come and no known length, its
+buyback now falls back to the engine's own default, any time, where it was refused before (BACKLOG 404). Keep it, or turn it off?
+
+**417. The sheet's yes/no question can be a sure thing.** Since BACKLOG 404 a card's question takes the season's biggest moment it
+isn't already asking about. Some always happen (Dancing with the Stars' "highest score of the episode"), and some almost never do
+(The Challenge's "split the prize money"). Choosing well needs how often a moment happens: the rulebook knows, but the page's
+context doesn't carry it yet (question-choices.ts `contextOf`).
+
+**418. One from each on shows with no groups (the user's call).** It could spread across a cast property (gender; The Challenge's
+veterans and rookies), as the catalog's own spread change already does. It's off on such shows for now.
+
+**419. Who does it most asks one moment and scores another (the user's call: it changes Survivor's game too).** Its card asks
+"Who cries the most?" while scoring a different moment. Found by BACKLOG 404's work.
+
+**420. Two leftovers of Survivor's merge in the catalog.**
+- Two halves' square still says "One game to the merge, one after" on shows without a merge: `say()` only swaps nouns
+  (BACKLOG 142).
+- The points multiplier's stage control writes "merged" when a page has no stages at all.
+
+Also seen: tests/gameplay-campaign.test.js failed once in a parallel full run; it passes alone and in two other full runs.
+
 **409. Your team's other changes, under the team control (the picking family's round, PLAN-describe-anything D4b).** Found
 2026-12-05 by the team control's round (docs/design-round/team-control-check.md). On the setup screen's Your team, under the new
 control:
@@ -895,15 +925,6 @@ away (an exclusive draft made shared, where sharing is the point) settled with i
 says "4 questions" while its sentence says three questions and a ticket, and the sentence names one call twice ("who wins
 immunity and is an idol found" in two places). describeSpec (src/lib/game/game-spec/describe.js): the short line's count and
 the sentence's want one source, and a ticket's calls named once.
-
-**404. Gallery cards that don't build on some shows' pages.** Found 2026-12-05 by the blind bank (PLAN-describe-anything.md):
-on the bank's pages for Dancing with the Stars 35, The Traitors 5 and The Challenge 42 (built by scripts/engine-capabilities.js
-ctxOf), 9 to 11 cards fail the engine's check. Some are fair (Spread needs groups; Traitors and Bounty need votes; Split needs a
-jury). Others look like Survivor defaults in the card's game (universal-not-curated): Over/under's question names `idolPlayed`;
-Lives and Two halves split at the `merged` phase; Parlay asks for an `imm` question; Objectives, Props and Host draw a card from
-"1 to 40 of the show's moments". To settle: whether these pages match the live app's (or the failures are the bank's pages), whether
-the gallery hides or greys a card that fails (bold-sheet.tsx checks some), and each card's default taken from the page. The bank
-also keys rows to those cards on those pages, so they can't come back right until this is settled.
 
 **326. A call that opens late, in Start a game and the sheet.** The engine has `opens: { last }` (2026-12-02: a one-time call that
 locks at the finale opens only for the season's last episodes; the couch's Outlast asks "Who wins?" once you've seen the episode
@@ -1668,6 +1689,11 @@ longer depends on the wiki.)
   sign-in by the user in a plain Chrome on the VM itself did (viewed over noVNC: llm-browser-api/deploy/remote-login.sh start | finish).
   Google's sign-in was taken back out of that profile (Chrome signed out, its cookies deleted). The fast fail stays. Speed: 403.
 One line each: the number, done or dropped, and the commit or the reason.
+- **404** done (2026-12-06): a card's game is built in each show's own terms (start-gallery `baseSpec`, no show named). A stage
+  the base names that the season lacks becomes its next stage to come, else its middle; a moment it lacks becomes the season's
+  biggest not already asked; a card draws from the season's own moments. Survivor byte-identical. Fair refusals keep their
+  reasons (no groups, no jury, nobody voted out). Describe's small ask: 151 right, against 146. tests/start-gallery-season-fit.test.js.
+  Left: 415 to 420.
 - **412** done (2026-12-06): the catalog's "Who scores each week" writes each way as the engine plays it: a game scored by
   place counts everyone whatever's asked; one scored by moments counts everyone as its best N of N, read back as everyone (and
   "How many of them" hides). tests/start-gallery-who-scores.test.js. An AI's order or Make it... can't make those refused games now.
