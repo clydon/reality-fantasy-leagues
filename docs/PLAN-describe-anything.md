@@ -159,6 +159,21 @@ What it says:
 - **D1. The blind bank and today's coverage** (done 2026-12-05, numbers above): `tests/fixtures/game-words/blind-bank.json`,
   `scripts/dev-test/describe-bank.js` (`--reader=words|meaning|both|model`, `--part=held|tune|all`, `--bank=` for a sealed set).
   Sports' bases follow (D1b).
+- **D1b. The sports check (the user, 2026-12-06: "Do we need to do a sports check? We can limit it to the big 4 US sports").**
+  Needed: a sport's page never goes through the small ask (Describe's route sends it today's full request), so nothing above
+  covers sports, and no saving reaches them.
+  - **The sports bank** (`tests/fixtures/game-words/sports-blind-bank.json`, `blind-bank-build.js --sports`): the 35 games the
+    big 4 offer (start-gallery/sports.js), four voices each, 140 descriptions (NFL 44, NBA 30, MLB 35, NHL 31), a quarter held
+    out. Four writers wrote them, one for each voice, without the games' names.
+  - **Scoring:** `describe-bank.js --bank=<the sports bank>` asks today's request the way the route does for a sport's page
+    (the sport's manual and standard games, checked as a sport's). Each game is placed on the league's nearest sports games
+    (compare.js nearestSportBases). A sports game counts as "not built yet" by its own state (9 are coming).
+  - **The fixture's limit:** a page is a league, a label and playoffs or not. It doesn't tell a league's season from a team's
+    games, so every page shows all of a sport's standard games.
+  - **Seen on the first answer (one from Codex, a check of the scoring):** it named the NFL's standard "season" game as a
+    `preset`. Our check reads a preset as a show's (sportFixes), so the game was lost. If ChatGPT does it too, the generic fix
+    is that a sport's standard game named by its id builds that game.
+  - Next: today's request on all 140 through ChatGPT, after the shortlist run.
 - **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. Running since
   2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
   `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored
@@ -201,6 +216,32 @@ What it says:
       overall=points" on a redraft, a bank's own chips), and adding them breaks a game that was right.
   Next for it, tuned on the tuning rows: build what an order can and say what it couldn't (a change that doesn't build, `fit: no`
   over a detail), then trim the menu.
+- **D3b. Our model first, then ChatGPT on a smaller request (Decided 4; the user, 2026-12-06: "I thought the idea was the
+  process would be our llm first then it would pass it's response to chatgpt. The idea is to greatly reduce the token usage of
+  chatgpt").** Every description still goes to ChatGPT; our readers only cut its request.
+  - **Built:** the small ask's library takes a shortlist and a draft: `prompt(words, pg, { shortlist, draft })`.
+    - The shortlisted games go in full; every other game gets one line, so the words can still reach a game the shortlist missed.
+    - Only the changes those games' kinds take go in, and only the draft's changes keep their controls.
+    - The questions' part goes in only for a game of questions, with the shortlisted games' examples, then the draft to check.
+    - Today's request is byte-identical (`tests/game-words-small-ask.test.js`).
+  - **Measured locally** (`scripts/dev-test/describe-shortlist.js`, round 6 and the meaning reader merged, on the 112
+    descriptions round 6 wasn't trained on):
+
+    | Shortlist of | The meant game on it | The request (median) |
+    |---|---|---|
+    | 1 | 42% | |
+    | 4 | 78% | |
+    | 5 | 80% | about 3,500 tokens (56% fewer than the small ask's 8,000) |
+    | 8 | 87% | about 3,800 tokens (53% fewer); against production's 12,500, 70% fewer |
+    | 10 | 91% | |
+
+    By how it was said, top 4: plain 96%, casual 75%, vague 75%, blind 64% (ChatGPT alone finds the meant game 96%, 93%, 93%
+    and 100%). Our model alone: first 43%, top 4 65%, top 6 74%, top 8 74%. So our readers can't replace ChatGPT, only cut its
+    request.
+  - **Measuring on ChatGPT (2026-12-06, running):** `describe-bank.js --reader=gpt-shortlist` with a shortlist of 8 from
+    round 6's kept shortlists and drafts, every log entry keeping its shortlist and draft. Compared with the small ask's 151
+    right and 4 wrong.
+  - **In production it needs our model on a server** (D6); until then, only on this PC.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
   Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05; approved by the user the
   same day** ("Yes unless you think it can greatly improve or you have a better idea"), so the server side (D3 live) is next after
