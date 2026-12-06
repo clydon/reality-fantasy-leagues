@@ -1,7 +1,7 @@
-// How everyone gets their castaways, in words (D4b round 2: docs/design-round/draft-control-spec.md, -first-view.md). One set of
-// words for the draft wherever it's said: the draft control's ways and sentence, and round 1's team control (its cast line and Make
-// it shared, which is the same act as choosing "Everyone picks their own"). Sharing is said only in round 1's words: "nobody shares",
-// "anyone can have the same castaway", Make it shared.
+// How everyone gets their castaways, in words (D4b round 2: docs/design-round/draft-control-spec.md, -first-view.md, -check.md). One
+// set of words for the draft wherever it's said: the draft control's ways and sentence, and round 1's team control (its cast line and
+// Make it shared, which is the same act as choosing "Everyone picks their own"). Sharing is said only in round 1's words: "nobody
+// shares", "anyone can have the same castaway", Make it shared.
 import type { Spec } from "@/lib/game/start-gallery/index.js";
 
 export type Way = "draw" | "blind" | "auction" | "snake";
@@ -9,19 +9,22 @@ export type Way = "draw" | "blind" | "auction" | "snake";
 /** The ways, least asked of everyone first (the first-view doc's order): a hat asks nothing; by turns needs everyone, a pick at a time. */
 export const WAYS: Way[] = ["draw", "blind", "auction", "snake"];
 
-/** The draft as the spec has it: its way, whether anyone can share, and an auction's budget. */
+/** The draft as the spec has it: its way, whether anyone can share, and its money. A priced game is an auction's bids, a stock
+ *  market's buying (a budget that trades), or a salary cap's prices (its own square says the cap). */
 export function draftOf(spec: Spec) {
-  const g = (spec.get ?? {}) as { order?: string; own?: string; budget?: { total?: number } };
+  const g = (spec.get ?? {}) as { order?: string; own?: string; budget?: { total?: number; trade?: unknown } };
   const way: Way = g.order === "draw" ? "draw" : g.order === "auction" ? "auction" : g.order === "blind" ? "blind" : "snake";
-  return { way, shared: g.own !== "exclusive", budget: way === "auction" && typeof g.budget?.total === "number" ? g.budget.total : null };
+  const money = typeof g.budget?.total === "number" ? g.budget.total : null;
+  const priced: "bids" | "market" | "cap" | null = money === null ? null : way === "auction" ? "bids" : g.budget?.trade ? "market" : "cap";
+  return { way, shared: g.own !== "exclusive", money, priced };
 }
 
 export const WAY_TITLE: Record<Way, string> = { draw: "Out of a hat", blind: "Everyone picks their own", auction: "Bids", snake: "By turns" };
 
-/** What each way asks of everyone, before anything else about it. */
-export function wayAsks(way: Way, person: string) {
-  void person;
-  return { draw: "Nothing to do: dealt at random", blind: "Each of you picks before it starts", auction: "Each of you bids from a budget", snake: "A draft together, a pick at a time" }[way];
+/** What each way asks of everyone, before anything else about it; picking your own reads as the game prices it. */
+export function wayAsks(way: Way, priced: "bids" | "market" | "cap" | null) {
+  if (way === "blind") return priced === "market" ? "Each of you buys yours at its price" : priced === "cap" ? "Each of you picks yours under the cap" : "Picked alone, revealed together";
+  return { draw: "Nothing to do: dealt at random", auction: "Each of you bids from a budget", snake: "A draft together, a pick at a time" }[way];
 }
 
 /** Whether two of you can have the same one, in round 1's words (a hat deals, so its people are dealt). */
@@ -30,11 +33,11 @@ export function sharingWords(way: Way, shared: boolean, person: string) {
   return way === "draw" ? `anyone can be dealt the same ${person}` : `anyone can have the same ${person}`;
 }
 
-/** The sentence that says the draft, the same wherever it's said: the way, then the sharing (then an auction's budget). */
+/** The sentence that says the draft, the same wherever it's said: the way, the sharing, then its money when it has any to spend. */
 export function draftLine(spec: Spec, person = "castaway") {
   const d = draftOf(spec);
-  const share = sharingWords(d.way, d.shared, person);
-  return `${WAY_TITLE[d.way]} · ${share}${d.budget !== null ? ` · ${d.budget} to spend` : ""}`;
+  const money = d.priced === "bids" ? ` · ${d.money} to bid with` : d.priced === "market" ? ` · ${d.money} to buy with` : "";
+  return `${WAY_TITLE[d.way]} · ${sharingWords(d.way, d.shared, person)}${money}`;
 }
 
 /** What Make it shared does from this way, said in full: its button's line and its toast. From by turns, everyone picks their own;

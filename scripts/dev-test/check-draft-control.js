@@ -138,9 +138,9 @@ function check(ok, label, detail) {
       await shot(`draft-${id}`);
 
       // A way that costs says it before the tap; its tap makes it, a toast says the team after, and Undo takes it all back.
-      const costly = ORDER.find((w) => w !== s.way && /becomes/.test(s.third[w] || ""));
+      const costly = ORDER.find((w) => w !== s.way && /becomes/i.test(s.third[w] || ""));
       if (costly) {
-        check(/your \d+ becomes \d+/.test(s.third[costly]), `${id}: ${costly} says its cost before the tap ("${s.third[costly]}")`);
+        check(/your \d+ becomes \d+/i.test(s.third[costly]), `${id}: ${costly} says its cost before the tap ("${s.third[costly]}")`);
         await shot(`draft-${id}-cost`);
         const was = { way: s.way, each: s.each };
         await tap(`${D} [data-draft-way="${costly}"]`);
@@ -149,9 +149,21 @@ function check(ok, label, detail) {
         check(now.way === costly && now.each < was.each && /your team now/i.test(told) && /undo/i.test(told), `${id}: ...its tap makes it and says the team after ("${told.replace(/\s+/g, " ").slice(0, 100)}"; ${was.each} → ${now.each} each)`);
         await into(D);
         await shot(`draft-${id}-after`);
-        await undo();
+        // Coming back to a way that allows the team gives it back, said on the way before the tap.
+        const cut = await read();
+        const giver = ORDER.find((w) => w !== cut.way && /gives back/i.test(cut.third[w] || ""));
+        check(!!giver, `${id}: ...a way that allows it offers the team back (${giver ? `${giver}: "${cut.third[giver]}"` : "none"})`);
+        if (giver) {
+          await tap(`${D} [data-draft-way="${giver}"]`);
+          check((await read()).each === was.each, `${id}: ...and its tap gives back ${was.each} each`);
+          // Undo goes back to the cut team, which still offers its way back.
+          await undo();
+          const again = await read();
+          check(again.each === cut.each && /gives back/i.test(again.third[giver] || ""), `${id}: ...Undo returns to the cut, still offering the team back ("${again.third[giver]}")`);
+          await tap(`${D} [data-draft-way="${giver}"]`);
+        }
         const back = await read();
-        check(back.way === was.way && back.each === was.each, `${id}: ...and Undo takes it all back (${back.way}, ${back.each} each)`);
+        check(back.way === was.way && back.each === was.each, `${id}: ...and the team is back as it was (${back.way}, ${back.each} each)`);
       }
 
       // From a way nobody shares, "Everyone picks their own" is Make it shared.
@@ -178,7 +190,7 @@ function check(ok, label, detail) {
         await shot(`draft-${id}-hat`);
       }
       if (s.way === "auction") {
-        check(/to spend/.test(s.line) && (await page.locator(`${D} [data-draft-detail] [data-control="budget"]`).count()) === 1, `${id}: bids say their budget, under the group ("${s.line}")`);
+        check(/to bid with/.test(s.line) && (await page.locator(`${D} [data-draft-detail] [data-control="budget"]`).count()) === 1, `${id}: bids say their money, under the group ("${s.line}")`);
         await into("[data-draft-detail]");
         await shot(`draft-${id}-bids`);
       }

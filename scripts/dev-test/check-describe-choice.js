@@ -12,8 +12,9 @@
 // and offers what plays.
 //
 //   npm run dev  (or a second server, and BASE=http://localhost:3013 for this script)
-//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep] [--art]
+//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep] [--art] [--variant=folded]
 //   --art: the fixture's show in the real Survivor's art (fixture-art.js), for the story's frames.
+//   --variant=folded: what their words left open, folded to each answer with Change (open-fold.tsx; the user's pick, 2026-12-05).
 //
 // Needs the runs' logs: .ui-atlas/describe-bank/gpt-chatgpt.jsonl and gpt-order-chatgpt.jsonl (describe-bank.js --reader=gpt and
 // --reader=gpt-order), each row answered by both. Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows
@@ -40,6 +41,7 @@ fs.mkdirSync(out, { recursive: true });
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
 const WIDTH = Number(opt("width", "390"));
 const KEEP = args.includes("--keep");
+const FOLDED = opt("variant", "") === "folded";
 /** The rows: two choices of bets and timing, one with a game still coming, and one that isn't built yet. */
 const ROWS = opt("rows", "bb-bank-vague,bb-market-vague,bb-beatbot-vague,bb-livecalls-plain").split(",");
 
@@ -83,6 +85,20 @@ function answersOf(file) {
     const b = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers });
     browser = b;
     const { page } = b;
+    if (FOLDED)
+      await page.addInitScript(() => {
+        try {
+          localStorage.setItem("gys_leftopen", "folded");
+        } catch {
+          /* private mode */
+        }
+      });
+    /** Open a folded question's control (option B), and fold it again after. */
+    const unfold = async (key) => {
+      if (!FOLDED) return;
+      await page.locator(`[data-describe-open-q="${key}"] [data-describe-change]`).click().catch(() => {});
+      await page.waitForTimeout(250);
+    };
     // Every frame, and its words over words (docs/DESIGN-PROCESS.md: the story's frames are checked for them before it's published).
     const overlaps = [];
     const shot = async (n) => {
@@ -176,7 +192,21 @@ function answersOf(file) {
         if (openQs) {
           await page.locator("[data-describe-open]").scrollIntoViewIfNeeded().catch(() => {});
           await page.waitForTimeout(300);
+          // How far into the answer the game's own screen starts: what the questions cost in scrolling.
+          const into = await page.locator("[data-describe-game]").first().evaluate((el) => {
+            let p = el.parentElement;
+            while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
+            return p ? Math.round(el.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop) : null;
+          }).catch(() => null);
+          console.log(`  ${id}: the game's own screen starts ${into} px into the answer (${FOLDED ? "folded" : "open"})`);
           await shot(`${id}-after-open`);
+          // The second question as it lands, for a story's before and after.
+          if (openQs > 1) {
+            await page.locator("[data-describe-open-q]").nth(1).evaluate((el) => el.scrollIntoView({ block: "start" })).catch(() => {});
+            await page.waitForTimeout(250);
+            await shot(`${id}-after-open-2`);
+            await page.locator("[data-describe-open]").scrollIntoViewIfNeeded().catch(() => {});
+          }
           const opt = page.locator('[data-describe-open-q] [data-option][aria-checked="false"], [data-describe-open-q] [data-option][aria-pressed="false"]').first();
           if (await opt.count()) {
             const before = posts;
@@ -191,6 +221,7 @@ function answersOf(file) {
         // Your team, one control (D4b round 1): where it's asked, the drawing and the sentence follow a tap at once; on the setup
         // screen's Your team, the same control.
         if (await page.locator('[data-describe-open-q="team"]').count()) {
+          await unfold("team");
           const line = () => page.locator('[data-describe-open-q="team"] [data-team-line]').innerText().catch(() => "");
           const was = await line();
           const before = posts;
@@ -217,6 +248,7 @@ function answersOf(file) {
         // nothing is asked of the AI.
         if (await page.locator('[data-describe-open-q="draft"]').count()) {
           const Q = '[data-describe-open-q="draft"]';
+          await unfold("draft");
           const line = () => page.locator(`${Q} [data-draft-line]`).innerText().catch(() => "");
           const was = await line();
           const before = posts;

@@ -1,7 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, type KeyboardEvent } from "react";
-import { User, Users } from "lucide-react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Control, Spec } from "@/lib/game/start-gallery/index.js";
 import { toast } from "../../ui/toast";
 import { draftLine, draftOf, shareWords, sharingWords, WAY_TITLE, wayAsks, WAYS, type Way } from "./draft-words";
@@ -9,30 +8,29 @@ import { ControlView, GROUP, ROW, Radio } from "./parts";
 import { teamLine, teamOf } from "./team-control";
 
 // How everyone gets their castaways, as one control (D4b round 2: docs/design-round/draft-control-spec.md, -first-view.md,
-// -shape.md). The way carries its sharing, so the old yes/no ("Can two of you have the same castaway?") is gone:
+// -shape.md, -check.md). The way carries its sharing, so the old yes/no ("Can two of you have the same castaway?") is gone:
 //   - The ways, least asked of everyone first (Out of a hat, Everyone picks their own, Bids, By turns), in one connected group.
-//     Each row says what the way asks of everyone, then whether anyone shares. Sharing is a mark in one place on every row, so the
-//     one way that differs shows down the column.
-//   - Every way and stop is our check's. A way the game can't play is quiet, with why (a tap says it). A way that plays at a cost
-//     says the cost on its row before the tap, as a loss from what's there ("13 still in: your 5 becomes 3, 2 playing"). Its tap
-//     makes the change, and a toast says what changed out of view, with Undo. Choosing "Everyone picks their own" from a way nobody
-//     shares is round 1's Make it shared: one act, one set of words.
-//   - The chosen way's own details sit under the group, named for it: bids' budget and what a team its bids didn't fill gets
-//     (the catalog's own controls), the hat's sharing, what a missed pick does.
+//     Each row: the way; what it asks of everyone; whether anyone shares, always in words; and, where the cast's limit is known, what
+//     the way does to the team ("Up to 3 each", "Your 5 becomes 3, 2 playing", "Teams can go past 3", "Gives back your 5"). Every row
+//     has the same lines in every state, so a tap never moves a row.
+//   - Every way and stop is our check's. A way the game can't play is quiet, with why in our words (a tap says it again). A way
+//     that cuts the team says so before the tap; its tap makes the change and a toast says the team after, with Undo; coming back
+//     to a way that allows it gives the team back. Choosing "Everyone picks their own" from a way nobody shares is round 1's Make
+//     it shared: one act, one set of words. The arrows move between ways; Space or Enter chooses (a way's cost is never applied
+//     by passing over it).
+//   - Under the group, the chosen way's own details, each named for it: the money a priced game spends (bids, buying), what a
+//     team its bids didn't fill gets, the hat's sharing (with its cost, before the tap), what a missed pick does.
 // Used by the setup screen's Your team (under round 1's team control) and Describe's "left open" (asked: "How does everyone get
 // their castaways?"). Night first, Lower Third: the chosen row is the grey lift, never a white block; no yellow.
 
 /** A setting of the game: the catalog's change, its control, and the value. */
 export type Setting = [change: "draft" | "size", control: string, value: unknown];
 
-type View = { way: Way; shared: boolean; sets: Setting[]; cost: string | null; opens: string | null; why: string | null };
+type View = { way: Way; shared: boolean; sets: Setting[]; effect: string | null; felt: boolean; why: string | null; cuts: number | null; gives: boolean };
 
-/** A way's three lines' worth: what it asks, then the cost or what it opens (when it does either), else its sharing. */
-function Row({ v, on, ids, person, tabIndex, onPick, onKey, refFor }: { v: View; on: boolean; ids: string; person: string; tabIndex: number; onPick: () => void; onKey: (e: KeyboardEvent<HTMLButtonElement>) => void; refFor: (el: HTMLButtonElement | null) => void }) {
-  const share = sharingWords(v.way, v.shared, person);
-  // A row's own line starts as a sentence does (the draft's sentence keeps the sharing lower case after its dot).
-  const third = v.why ?? v.cost ?? v.opens ?? share.charAt(0).toUpperCase() + share.slice(1);
-  const Mark = v.shared ? Users : User;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function Row({ v, on, ids, person, priced, known, tabIndex, onPick, onKey, refFor }: { v: View; on: boolean; ids: string; person: string; priced: ReturnType<typeof draftOf>["priced"]; known: boolean; tabIndex: number; onPick: () => void; onKey: (e: KeyboardEvent<HTMLButtonElement>) => void; refFor: (el: HTMLButtonElement | null) => void }) {
   return (
     <button
       ref={refFor}
@@ -47,21 +45,30 @@ function Row({ v, on, ids, person, tabIndex, onPick, onKey, refFor }: { v: View;
       data-quiet={v.why ? "" : undefined}
       onClick={onPick}
       onKeyDown={onKey}
-      className={`${ROW} min-h-[76px] py-2.5 ${on ? "bg-foreground/[0.08]" : v.why ? "" : "active:bg-foreground/[0.04]"}`}
+      className={`${ROW} ${known ? "min-h-[96px]" : "min-h-[76px]"} py-2.5 ${on ? "bg-foreground/[0.08]" : v.why ? "" : "active:bg-foreground/[0.04]"}`}
     >
-      <span className={`min-w-0 flex-1 ${v.why ? "opacity-60" : ""}`}>
-        <span className="flex items-center gap-1.5">
-          <b id={`${ids}-${v.way}`} className="text-[15px] font-semibold leading-snug">
-            {WAY_TITLE[v.way]}
-          </b>
-          <Mark aria-hidden className="size-[15px] flex-none text-muted-foreground" strokeWidth={2.25} />
-        </span>
+      <span className="min-w-0 flex-1">
+        <b id={`${ids}-${v.way}`} className={`block text-[15px] font-semibold leading-snug ${v.why ? "opacity-60" : ""}`}>
+          {WAY_TITLE[v.way]}
+        </b>
         <span id={`${ids}-${v.way}-d`} className="block">
-          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{wayAsks(v.way, person)}</span>
-          <span data-draft-third className={`mt-0.5 block text-[13px] leading-snug ${(v.cost || v.opens) && !v.why ? "text-foreground" : "text-muted-foreground"}`}>
-            {third}
-            {third.toLowerCase() !== share.toLowerCase() && <span className="sr-only">; {share}</span>}
-          </span>
+          <span className={`mt-0.5 block text-[13px] leading-snug text-muted-foreground ${v.why ? "opacity-60" : ""}`}>{wayAsks(v.way, priced)}</span>
+          {v.why ? (
+            <span data-draft-third className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted-foreground">
+              {v.why}
+            </span>
+          ) : (
+            <>
+              <span data-draft-share className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                {cap(sharingWords(v.way, v.shared, person))}
+              </span>
+              {known && (
+                <span data-draft-third className={`mt-0.5 block text-[13px] leading-snug ${v.felt ? "text-foreground" : "text-muted-foreground"}`}>
+                  {v.effect ? cap(v.effect) : " "}
+                </span>
+              )}
+            </>
+          )}
         </span>
       </span>
       {v.why ? <span aria-hidden className="size-[22px] flex-none rounded-full outline-2 -outline-offset-2 outline-dashed outline-edge" /> : <Radio on={on} />}
@@ -69,14 +76,24 @@ function Row({ v, on, ids, person, tabIndex, onPick, onKey, refFor }: { v: View;
   );
 }
 
-export function DraftControl({ spec, pool, couch, person, people, controls, apply, test, restore, asked = false }: {
+/** A detail's label, as round 1's "How many count" (15 px), its control under it. */
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <p className="mb-1.5 text-[15px] font-semibold leading-snug">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+export function DraftControl({ spec, pool, couch, person, people, controls, apply, test, restore, asked = false, label }: {
   spec: Spec;
   /** Castaways still in, as the viewer has seen them (never a spoiler), and how many of you. */
   pool: number | null;
   couch: number | null;
   person: string;
   people: string;
-  /** The draft change's own controls (the catalog's), for a way's details: bids' budget, what a team its bids didn't fill gets. */
+  /** The draft change's own controls (the catalog's), for a way's details: the money, what a team its bids didn't fill gets. */
   controls: Control[];
   /** The settings, in order, folded into the game at once; answers the game as it is after them. */
   apply: (sets: Setting[]) => Spec;
@@ -84,87 +101,130 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   test: (sets: Setting[]) => string | null;
   /** The game as it was before this tap, for a toast's Undo. */
   restore: () => void;
-  /** On Describe, under its question: the question names it, so the heading is for screen readers. */
+  /** On Describe, under its question: the question names it (and the group), so the heading is for screen readers. */
   asked?: boolean;
+  label?: string;
 }) {
   const ids = useId();
   const refs = useRef(new Map<Way, HTMLButtonElement | null>());
   const d = draftOf(spec);
   const t = teamOf(spec);
-  // Nobody sharing, the castaways still in split between you; anyone sharing, no limit but the cast.
+  const heading = `How everyone gets their ${people}`;
+  // The cast's limit, said once over the group and as each way's effect, wherever the page knows the cast and the couch.
+  const known = !!(pool && couch);
   const limitOf = (shared: boolean) => (!shared && pool && couch ? Math.floor(pool / couch) : null);
+  const playing = t.way === "best" ? "counting" : "playing";
+  // The team before a way cut it, given back by a way that allows it (kept while the team is still the cut one).
+  const [cut, setCut] = useState<{ each: number; n: number | null; to: number } | null>(null);
+  const cutNow = cut && cut.to === t.each ? cut : null;
+  const teamSets = (each: number, n: number | null): Setting[] => [["size", "each", each], ...(t.way === "all" ? (t.byBest ? ([["size", "n", each]] as Setting[]) : []) : ([["size", "n", n]] as Setting[]))];
 
-  /** A way (with its sharing) as the game would have it: its settings, what it would take from the team, or why it can't be. */
+  /** Why a way can't be had, in our words: the cast for the couch; a stock market's own prices; else our check's sentence whole. */
+  const reasonFor = (way: Way, why: string) => (way === "auction" && d.priced === "market" ? "A stock market sets the prices, so there's nothing to bid on" : why);
+
+  /** A way (with its sharing) as the game would have it: its settings, what it does to the team, or why it can't be. */
   const toWay = (way: Way, shared: boolean, sets: Setting[]): View => {
     const lim = limitOf(shared);
-    if (lim !== null && lim < 1) return { way, shared, sets: [], cost: null, opens: null, why: `${pool} still in for ${couch} of you: not one each unless someone shares` };
+    const base = { way, shared, effect: null, felt: false, cuts: null, gives: false };
+    if (lim !== null && lim < 1) return { ...base, sets: [], why: `${pool} still in for ${couch} of you: not one each unless someone shares` };
     let all = sets;
-    let cost: string | null = null;
+    let effect: string | null = null;
+    let felt = false;
+    let cuts: number | null = null;
+    let gives = false;
     if (lim !== null && t.each > lim) {
       // The team comes down to what the cast allows, said as what it takes from the team there now.
       const n = t.way === "all" ? null : Math.max(1, Math.min(t.n, lim - 1));
-      all = [...sets, ["size", "each", lim], ...(t.way === "all" ? (t.byBest ? ([["size", "n", lim]] as Setting[]) : []) : ([["size", "n", n]] as Setting[]))];
-      cost = `${pool} still in: your ${t.each} becomes ${lim}${n !== null ? `, ${n} ${t.way === "best" ? "counting" : "playing"}` : ""}`;
+      all = [...sets, ...teamSets(lim, n)];
+      effect = `your ${t.each} becomes ${lim}${n !== null ? `, ${n} ${playing}` : ""}`;
+      felt = true;
+      cuts = lim;
+    } else if (cutNow && (lim === null || lim >= cutNow.each)) {
+      // Back to a way that allows the team a way cut: it's given back, said before the tap.
+      all = [...sets, ...teamSets(cutNow.each, cutNow.n)];
+      effect = `gives back your ${cutNow.each}${cutNow.n !== null ? `, ${cutNow.n} ${playing}` : ""}`;
+      felt = true;
+      gives = true;
+    } else if (lim !== null) effect = `up to ${lim} each`;
+    else if (known) effect = `teams can go past ${limitOf(false)}`;
+    // Bids on a salary cap: its prices make way for bidding.
+    if (way === "auction" && d.priced === "cap" && d.way !== "auction") {
+      effect = effect ? `${effect}; bidding replaces the cap's prices` : "bidding replaces the cap's prices";
+      felt = true;
     }
-    const nowLim = limitOf(d.shared);
-    const opens = shared && !d.shared && nowLim !== null && t.each >= nowLim ? `Opens teams past ${nowLim} each` : null;
     const why = test(all);
-    return why ? { way, shared, sets: [], cost: null, opens: null, why: why.split(": ")[0] } : { way, shared, sets: all, cost, opens, why: null };
+    return why ? { ...base, sets: [], why: reasonFor(way, why) } : { way, shared, sets: all, effect, felt, why: null, cuts, gives };
   };
 
   const views = useMemo(
-    () => WAYS.map((w) => (w === d.way ? { way: w, shared: d.shared, sets: [], cost: null, opens: null, why: null } : toWay(w, w === "blind" ? true : w === "draw" ? d.shared : false, [["draft", "order", w]]))),
-    // The spec, and the cast for the couch, are what change a way's answers.
+    () =>
+      WAYS.map((w) => {
+        if (w !== d.way) return toWay(w, w === "blind" ? true : w === "draw" ? d.shared : false, [["draft", "order", w]]);
+        // The way there now: what it allows the team, as information.
+        const lim = limitOf(d.shared);
+        return { way: w, shared: d.shared, sets: [], effect: lim !== null ? `up to ${lim} each` : known ? `teams can go past ${limitOf(false)}` : null, felt: false, why: null, cuts: null, gives: false } as View;
+      }),
+    // The spec, the cast for the couch and a cut to give back are what change a way's answers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [spec, pool, couch],
+    [spec, pool, couch, cutNow?.each],
   );
-  const playable = views.filter((v) => !v.why).map((v) => v.way);
 
   /** A tap's settings applied; what it changed out of view said on a toast, with Undo (sharing in round 1's words). */
   const go = (v: View) => {
-    if (v.why) return toast.quiet(`${WAY_TITLE[v.way]}: ${v.why}`);
+    if (v.why) return void toast.quiet(`${WAY_TITLE[v.way]}: ${v.why}`);
     if (!v.sets.length) return;
     const sharing = v.shared && !d.shared && v.way === "blind";
-    const said = sharing ? shareWords(spec, person, true).toast : null;
+    const before = { each: t.each, n: t.way === "all" ? null : t.n };
     const next = apply(v.sets);
-    if (said) toast(said, { undo: restore });
-    else if (v.cost) toast(`Your team now: ${teamLine(next, person, people)}`, { undo: restore });
+    // The team a cut took is remembered while the team stays cut (so Undo after giving it back still finds it).
+    if (v.cuts !== null) setCut({ ...before, to: v.cuts });
+    if (sharing) toast(shareWords(spec, person, true).toast + (v.gives ? `; your team is back to ${teamOf(next).each}` : ""), { undo: restore });
+    else if (v.cuts !== null || v.gives) toast(`Your team now: ${teamLine(next, person, people)}`, { undo: restore });
   };
+  // The arrows move between ways (quiet ones too, so their reason can be heard); Space or Enter chooses.
   const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    const i = playable.indexOf(d.way);
-    const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? playable[(i + 1) % playable.length] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? playable[(i - 1 + playable.length) % playable.length] : e.key === "Home" ? playable[0] : e.key === "End" ? playable[playable.length - 1] : null;
+    const at = WAYS.indexOf((e.currentTarget.getAttribute("data-draft-way") ?? d.way) as Way);
+    const to = e.key === "ArrowDown" || e.key === "ArrowRight" ? WAYS[(at + 1) % WAYS.length] : e.key === "ArrowUp" || e.key === "ArrowLeft" ? WAYS[(at - 1 + WAYS.length) % WAYS.length] : e.key === "Home" ? WAYS[0] : e.key === "End" ? WAYS[WAYS.length - 1] : null;
     if (!to) return;
     e.preventDefault();
-    const v = views.find((x) => x.way === to);
-    if (v) go(v);
     refs.current.get(to)?.focus();
   };
 
-  // The chosen way's details, under the group and named for it.
-  const budget = controls.find((k) => k.id === "budget");
+  // The chosen way's details, under the group, each named for it.
+  const money = controls.find((k) => k.id === "budget");
   const short = controls.find((k) => k.id === "short");
   const hatShare: Control = { id: "own", label: `Can two of you be dealt the same ${person}?`, kind: "segment", options: [["exclusive", "Nobody shares"], ["shared", "Anyone can"]], def: "exclusive", more: false, value: d.shared ? "shared" : "exclusive" } as Control;
+  const hatAlone = d.way === "draw" && d.shared ? toWay("draw", false, [["draft", "own", "exclusive"]]) : null;
   const setHat = (v: unknown) => {
     const shared = v === "shared";
     if (shared === d.shared) return;
-    const w = toWay("draw", shared, [["draft", "own", v]]);
-    if (w.why) return toast.quiet(`Out of a hat, nobody sharing: ${w.why}`);
+    const w = shared ? toWay("draw", true, [["draft", "own", "shared"]]) : hatAlone!;
+    if (w.why) return void toast.quiet(`Out of a hat, nobody sharing: ${w.why}`);
+    const before = { each: t.each, n: t.way === "all" ? null : t.n };
     const next = apply(w.sets);
-    if (w.cost) toast(`Your team now: ${teamLine(next, person, people)}`, { undo: restore });
+    if (w.cuts !== null) {
+      setCut({ ...before, to: w.cuts });
+      toast(`Your team now: ${teamLine(next, person, people)}`, { undo: restore });
+    }
   };
 
   return (
     <div data-draft-control className="flex flex-col">
-      <p id={`${ids}-head`} className={asked ? "sr-only" : "text-[15px] font-semibold"}>
-        How the draft runs
+      <p id={`${ids}-head`} className={asked ? "sr-only" : "text-[14px] font-semibold text-muted-foreground"}>
+        {heading}
       </p>
       <p data-draft-line aria-live="polite" className={`${asked ? "" : "mt-1"} text-[17px] font-semibold leading-snug`}>
         {draftLine(spec, person)
           .split(" · ")
           .map((part, i, all) => (i < all.length - 1 ? `${part} · ` : <span key={i} className="inline-block">{part}</span>))}
       </p>
-      <div className={`mt-3 ${asked ? "overflow-hidden rounded-[6px] outline-1 -outline-offset-1 outline-input" : GROUP}`}>
-        <div role="radiogroup" aria-labelledby={`${ids}-head`}>
+      {known && (
+        <p data-draft-cast className="mt-2 text-[13px] leading-snug text-muted-foreground">
+          {pool} {people} still in for {couch} of you
+        </p>
+      )}
+      <div className={`${known ? "mt-2" : "mt-3"} ${asked ? "overflow-hidden rounded-[6px] outline-1 -outline-offset-1 outline-input" : GROUP}`}>
+        <div role="radiogroup" aria-label={asked && label ? label : heading}>
           {views.map((v) => (
             <Row
               key={v.way}
@@ -172,6 +232,8 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
               on={v.way === d.way}
               ids={ids}
               person={person}
+              priced={d.priced}
+              known={known}
               tabIndex={v.way === d.way ? 0 : -1}
               onPick={() => go(v)}
               onKey={onKey}
@@ -182,16 +244,25 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
           ))}
         </div>
       </div>
-      <div data-draft-detail={d.way} className="mt-3 flex flex-col gap-3">
-        {d.way === "auction" && (
-          <>
-            {budget && <ControlView k={budget} onSet={(v) => apply([["draft", "budget", v]])} />}
-            {short && <ControlView k={short} onSet={(v) => apply([["draft", "short", v]])} />}
-          </>
+      <div data-draft-detail={d.way} className="mt-4 flex flex-col gap-4">
+        {money && (d.priced === "bids" || d.priced === "market") && (
+          <Detail label={d.priced === "bids" ? "Everyone bids with" : "Everyone buys with"}>
+            <ControlView k={{ ...money, label: d.priced === "bids" ? "Everyone bids with" : "Everyone buys with" }} asked onSet={(v) => apply([["draft", "budget", v]])} />
+          </Detail>
         )}
-        {d.way === "draw" && <ControlView k={hatShare} onSet={setHat} />}
-        {d.way === "snake" && <p className="text-[13px] leading-snug text-muted-foreground">No clock unless you set one; whoever runs the game can pick for someone who&apos;s away.</p>}
-        {d.way === "blind" && <p className="text-[13px] leading-snug text-muted-foreground">Revealed once everyone&apos;s locked in; anyone can join later.</p>}
+        {d.way === "auction" && short && (
+          <Detail label="If bids leave a team short">
+            <ControlView k={{ ...short, label: "If bids leave a team short" }} asked onSet={(v) => apply([["draft", "short", v]])} />
+          </Detail>
+        )}
+        {d.way === "draw" && (
+          <Detail label={`Out of a hat: can two of you be dealt the same ${person}?`}>
+            <ControlView k={hatShare} asked onSet={setHat} />
+            {hatAlone && !hatAlone.why && hatAlone.cuts !== null && <p className="mt-1.5 text-[13px] leading-snug text-foreground">Nobody shares: {hatAlone.effect}</p>}
+          </Detail>
+        )}
+        {d.way === "snake" && <p className="text-[13px] leading-snug text-muted-foreground">By turns: the draft waits for whoever&apos;s away unless a clock is set in the draft room, and whoever runs the game can pick for them.</p>}
+        {d.way === "blind" && <p className="text-[13px] leading-snug text-muted-foreground">Everyone picks their own: revealed once everyone&apos;s locked in, and anyone can join later.</p>}
       </div>
     </div>
   );

@@ -168,8 +168,9 @@ What it says:
   for it, tuned on the tuning rows: a game not built yet answered "not yet", never sure (3 of its 5 wrong); build what an order can and say what it
   couldn't (a change that doesn't build, `fit: no` over a detail), read a bare change name as an add, then trim the menu.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
-  Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05, waiting on the user's
-  review:** the round's papers are docs/design-round/describe-choice-spec.md, -first-view.md, -shape.md and -check.md; the screen
+  Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05; approved by the user the
+  same day** ("Yes unless you think it can greatly improve or you have a better idea"), so the server side (D3 live) is next after
+  D4b round 2. The round's papers are docs/design-round/describe-choice-spec.md, -first-view.md, -shape.md and -check.md; the screen
   is describe.tsx Choosing; `scripts/dev-test/check-describe-choice.js` renders real answers from the ChatGPT runs (the small ask's
   answer made Describe's result by writer-spike/gpt-order.js toResult, handed to the page in the route's place). The server side,
   the small ask live behind Describe's route, comes after the review.
@@ -202,6 +203,12 @@ What it says:
     - picking 70 (Can two of you have the same castaway? 51 alone, 23% of answers: the team's one question freed the second
       slot);
     - amount 38, scoring 20, timing 9.
+  - **Round 2, how everyone gets their castaways: built and checked 2026-12-06, its story waiting on the user**
+    (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm, with the user's pick between Describe's left-open questions open or
+    folded, open-fold.tsx).
+    - Papers: docs/design-round/draft-control-*.md. The control: `draft-control.tsx`, its words in `draft-words.ts`.
+    - The check: `scripts/dev-test/check-draft-control.js`.
+    - Its catalog fixes are in the papers. The pool moved to round 2b (BACKLOG 413).
   - Most-asked first, so **round 2 is picking**: how the draft runs (sharing, the order, bids) as one control, and who can be
     picked (the pool). Then the other counts, amounts, and scoring with timing. The rare picking questions (what a pick is,
     picking the same one again, teams, twists, replacements, keepers) stay on the catalog's controls until a later round.

@@ -212,9 +212,14 @@ Newest first. The plan or archive section named holds the detail.
     - The check: `scripts/dev-test/check-team-control.js --art` (BASE=:3013; `--before` shoots an earlier build for a story).
     - Make it shared stays at the count (approved as built).
     - Left: BACKLOG 409 to 412.
-  - **Now: round 2, picking** (measured: the next most-asked family; the plan's D4b order). How the draft runs as one control,
-    and who can be picked. Then the server side (D3 live) once the user approves the screen. The user's calls pending: is this
-    the screen; the bank's wording.
+  - **Round 2, picking: built and checked 2026-12-06, waiting on the user**
+    (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
+    - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
+    - The user's pick on that page: Describe's left-open questions open, folded (open-fold.tsx, switched by
+      localStorage.gys_leftopen for the comparison) or a mix. The loser goes.
+    - **D3 live in progress (2026-12-06):** the small request moving into the route behind Describe, a show's first ask, with
+      today's request as the fallback. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
+    Pending: the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed

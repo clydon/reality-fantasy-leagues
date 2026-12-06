@@ -830,12 +830,11 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 **409. Your team's other changes, under the team control (the picking family's round, PLAN-describe-anything D4b).** Found
 2026-12-05 by the team control's round (docs/design-round/team-control-check.md). On the setup screen's Your team, under the new
 control:
-- How the draft runs is a setting that's always on, yet it shows as a ticked square like a choice you made. It wants a row with
-  its value ("How the draft runs · By turns").
+- How the draft runs: done by D4b round 2 (draft-control.tsx, under the team control).
 - A dashed square's why is the engine's words ("A salary cap's prices are each castaway's points so far by the game's rules: a
   draft scored by moments (scored by place, ..."). It's held to three lines since 2026-12-05, with the full text on a tap.
-- Sharing changes in two places: the team control's Make it shared at the cast's limit, and the draft's own "Can two of you have
-  the same castaway?".
+- Sharing in two places: done by round 2 (Make it shared and "Everyone picks their own" are one act in one set of words).
+- Left: the dashed square's why above, and the row's other toggles' design.
 
 **410. Guillotine's words and its game disagree.** Its effort line says "Choose who plays each episode", but its count is your best
 4 of 4: everyone counts, nothing to choose (start-gallery/bases.json). The team control shows it honestly ("they all count").
@@ -881,7 +880,9 @@ are still white or bone fills, and lists of options that are separate boxes, cha
 caption plates stay white). Known: the answer controls on the game page's moves (answer-controls), Settings' segmented choices, the
 desk's pickers. A sweep with the screens listed is a step of its own when the user wants it.
 
-**405. A card whose fit takes away its point still plays under its name.** Found 2026-12-05 by Describe's choice round
+**405. A card whose fit takes away its point still plays under its name.** Narrowed 2026-12-05 by D4b round 2: an auction now fits
+to the cast like any draft nobody shares (fewer each, still bids: "Bid for 3, start 2" on 13 for 4), so this is left only below 2
+each, where the fit makes it shared. Found 2026-12-05 by Describe's choice round
 (docs/design-round/describe-choice-check.md): on a page with few castaways left for the couch (13 for 4), the gallery fits Auction
 draft to a blind shared draft (start-gallery fitCouch: no bidding left), and its square still says Auction draft with its own
 line. Describe's choice now shows such a game dashed with why (writer-spike/gpt-order.js toResult); the gallery's square and
