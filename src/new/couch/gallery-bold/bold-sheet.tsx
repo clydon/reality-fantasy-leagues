@@ -18,9 +18,10 @@ import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, setJob } from "./ai-jobs";
 import { DescribeBody, type AnswerGame } from "./describe";
+import { openQuestions } from "./open-questions";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
-import { BaseSquare, CatHead, ChipRow, ChoiceSquare, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
+import { BaseSquare, CatHead, ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
@@ -821,6 +822,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           onGame={setAnswer}
           onAdded={() => qc.invalidateQueries({ queryKey: ["new-design", "start-wizard", input.seasonId] })}
         />
+        {shown && <LeftOpen gm={gm} game={shown} pg={pg} said={answer!.parts} nouns={input.nouns} onSpec={(row, s) => change(row, s)} />}
         {screen && (
           <div data-describe-game className="mt-7">
             {screen.body}
@@ -1538,6 +1540,30 @@ function BaseBody(p: {
 }
 
 /** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
+/**
+ * D4, Decided 7 (docs/PLAN-describe-anything.md): what Describe's answer left open, asked from the bank (open-questions.ts): the
+ * picked game's most telling settings that their words didn't set, two at most, each its own control from the catalog, preset to the
+ * game's value; a tap applies at once (no ask). One connected group. The rest are the settings rows below.
+ */
+function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; pg: Input["pg"]; said: string[]; nouns: Input["nouns"]; onSpec: (row: string, s: Spec) => void }) {
+  const asks = useMemo(() => openQuestions(gm, game.spec, pg, said), [gm, game.spec, pg, said]);
+  if (!asks.length) return null;
+  return (
+    <div data-describe-open className="mt-7">
+      <p className="text-[17px] font-semibold leading-snug">{asks.length === 1 ? "One thing your words left open" : "Two things your words left open"}</p>
+      <p className="mt-0.5 text-[14px] leading-snug text-muted-foreground">We picked the usual. Change it here, or any setting below.</p>
+      <div className="mt-3 overflow-hidden rounded-[6px] bg-secondary outline-1 -outline-offset-1 outline-input">
+        {asks.map((q) => (
+          <div key={q.key} data-describe-open-q={q.key} className="border-t border-border/70 p-3.5 first:border-t-0">
+            <p className="mb-2.5 text-[16px] font-semibold leading-snug">{say(q.ask, nouns)}</p>
+            <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; onToggle: (id: string, row: string) => void }) {
   const [q, setQ] = useState("");
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);

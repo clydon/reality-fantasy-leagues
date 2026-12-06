@@ -461,7 +461,7 @@ const fmtNum = (v: unknown) => (typeof v === "number" ? (v >= 1000 ? v.toLocaleS
 
 /** One control, held to the engine's range (the user, 2026-11-17): a segmented choice whose words carry the consequence, chips with
  *  Other…, a stepper, a switch, words, or a checklist. */
-export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => void }) {
+export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v: unknown) => void; asked?: boolean }) {
   const [other, setOther] = useState<string | null>(null);
   const value = k.value ?? k.def;
   if (k.kind === "segment" && k.options) {
@@ -469,7 +469,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
     const chosen = opts.find((o) => String(o[0]) === String(value));
     return (
       <div data-control={k.id}>
-        <span className="mb-1.5 block text-[13px] font-semibold">{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
         <div role="radiogroup" aria-label={k.label} className={`grid gap-1 rounded-[4px] bg-background p-1 ${opts.length === 4 ? "grid-cols-2" : opts.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
           {opts.map((o) => {
             const on = String(o[0]) === String(value);
@@ -496,7 +496,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
     const known = k.options.some((o) => String(o[0]) === String(value));
     return (
       <div data-control={k.id}>
-        <span className="mb-1.5 block text-[13px] font-semibold">{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
         <div className="flex flex-wrap gap-2">
           {k.options.map((o) => (
             <button key={String(o[0])} type="button" aria-pressed={String(o[0]) === String(value)} data-option={String(o[0])} onClick={() => (setOther(null), onSet(o[0]))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${String(o[0]) === String(value) ? PICKED : "bg-background"}`}>
@@ -545,7 +545,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
     return (
       <div data-control={k.id} className="flex items-center justify-between gap-3">
         <span className="min-w-0">
-          <span className="block text-[13px] font-semibold">{k.label}</span>
+          <span className={asked ? "sr-only" : "block text-[13px] font-semibold"}>{k.label}</span>
           <span className="block text-[12px] text-muted-foreground">
             {lo} to {hi}
           </span>
@@ -577,7 +577,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
     const list = Array.isArray(value) ? value.map(String) : [];
     return (
       <div data-control={k.id}>
-        <span className="mb-1.5 block text-[13px] font-semibold">{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
         {k.options.map((o) => {
           const on = list.includes(String(o[0]));
           return (
@@ -593,7 +593,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
   if (k.kind === "text") {
     return (
       <label data-control={k.id} className="block">
-        <span className="mb-1.5 block text-[13px] font-semibold">{k.label}</span>
+        <span className={asked ? "sr-only" : "mb-1.5 block text-[13px] font-semibold"}>{k.label}</span>
         <input defaultValue={value == null ? "" : String(value)} maxLength={k.max} onBlur={(e) => onSet(e.target.value || null)} className="h-11 w-full rounded-[4px] border border-input bg-background px-3 text-[16px] outline-none focus:border-chyron-line" />
         <span className="mt-1 block text-[12px] text-muted-foreground">Up to {k.max} letters</span>
       </label>

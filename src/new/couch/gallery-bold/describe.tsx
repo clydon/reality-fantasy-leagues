@@ -25,7 +25,7 @@ type BotsHeard = NonNullable<Result["offers"]["bots"]>;
 /** D4: a game the answer offers, built already. */
 type Option = NonNullable<Result["choices"]>[number];
 /** D4: the game an answer shows now (a sure answer's, or the one picked in a choice), for the sheet to open under it. */
-export type AnswerGame = { key: string; spec: Spec; name: string; bots: BotsHeard | null; said: string | null; fitted: Option["fitted"] | null };
+export type AnswerGame = { key: string; spec: Spec; name: string; bots: BotsHeard | null; said: string | null; fitted: Option["fitted"] | null; parts: string[] };
 
 /** What the wait expects (the bot's ask with search off, ahead of its queue): the wait's words count down from it (etaWords). */
 const EXPECT_MS = 40_000;
@@ -200,7 +200,9 @@ function Choosing({ input, job, r, bases, onGame, onBase, onWords }: { input: In
   const nameOf = (o: Option) => n(o.name);
   // The picked game, for its own screen under this.
   useEffect(() => {
-    onGame(chosen ? { key: `${askId}|${chosen.base}`, spec: chosen.spec as Spec, name: nameOf(chosen), bots: null, said: chosen.quote && chosen.why ? chosen.why : null, fitted: chosen.fitted ?? null } : null);
+    // The settings their words gave a value (the AI's order, for its closest game): those aren't asked again.
+    const parts = chosen?.set ?? [];
+    onGame(chosen ? { key: `${askId}|${chosen.base}`, spec: chosen.spec as Spec, name: nameOf(chosen), bots: null, said: chosen.quote && chosen.why ? chosen.why : null, fitted: chosen.fitted ?? null, parts } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askId, chosen?.base]);
   useEffect(() => () => onGame(null), [onGame]);
@@ -349,12 +351,16 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
   const head = useLandFocus<HTMLHeadingElement>();
   // The game, for its own screen under this.
   useEffect(() => {
-    onGame(playable ? { key: askId, spec: r.spec as Spec, name, bots: r.offers.bots ?? null, said: null, fitted: null } : null);
+    onGame(playable ? { key: askId, spec: r.spec as Spec, name, bots: r.offers.bots ?? null, said: null, fitted: null, parts: r.set ?? [] } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [askId, playable]);
   useEffect(() => () => onGame(null), [onGame]);
   const change = (text: string) =>
     runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: job.words }, (ask) => wizardApi.change(input.seasonId, input.couch.id, { from: askId, words: text }, ask));
+  // Decided 7: what the game leaves open is asked from the bank, as its own settings, under this (bold-sheet LeftOpen); of the AI's
+  // own questions only a moment to add for research stays (it isn't a setting). A playable game's are its settings; one that can't
+  // play yet keeps them all, since there's no game for the bank to ask about.
+  const asks = r.ask.map((a, qi) => ({ a, qi })).filter(({ a }) => !playable || (a.part === "newMoment" && !!a.moment));
   return (
     <div data-gallery-describe="result" className="flex flex-col gap-5">
       <div>
@@ -384,9 +390,9 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
           </p>
         )}
       </div>
-      {r.ask.length > 0 && (
+      {asks.length > 0 && (
         <div data-gallery-interview className="flex flex-col gap-4">
-          {r.ask.map((a, qi) => (
+          {asks.map(({ a, qi }) => (
             <div key={qi}>
               <p className="mb-2 text-[16px] font-semibold leading-snug">{a.question}</p>
               <div role="radiogroup" aria-label={a.question} className={GROUP}>

@@ -170,6 +170,24 @@ function answersOf(file) {
         check((await titleText()).toLowerCase().includes(name.toLowerCase()), `${id}: ...its own screen opens under the answer ("${await titleText()}")`);
         if (opts[first].quote) check((await page.locator("[data-describe-game] [data-gallery-said]").innerText().catch(() => "")).includes(opts[first].why), `${id}: ...its title card says their words`);
         check((await startText()).toLowerCase().includes(name.toLowerCase()), `${id}: ...Start names it ("${await startText()}")`);
+        // What their words left open, asked from the bank (Decided 7): two at most, each its own control, a tap applied at once.
+        const openQs = await page.locator("[data-describe-open-q]").count();
+        check(openQs <= 2, `${id}: ...at most two questions their words left open (${openQs})`);
+        if (openQs) {
+          await page.locator("[data-describe-open]").scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(300);
+          await shot(`${id}-after-open`);
+          const opt = page.locator('[data-describe-open-q] [data-option][aria-checked="false"], [data-describe-open-q] [data-option][aria-pressed="false"]').first();
+          if (await opt.count()) {
+            const before = posts;
+            const val = await opt.getAttribute("data-option");
+            await opt.click();
+            await page.waitForTimeout(300);
+            const now = await page.locator(`[data-describe-open-q] [data-option="${val}"]`).first().evaluate((el) => el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true").catch(() => false);
+            check(now && posts === before, `${id}: ...a question's answer applies at once, asking nothing (${val})`);
+          }
+          await page.locator("[data-describe-question]").scrollIntoViewIfNeeded().catch(() => {});
+        }
         // A tap on another: the plate, the rules and Start move at once, asking nothing; the rows don't move.
         const other = opts.findIndex((o, i) => i !== first && o.state === "plays");
         if (other >= 0) {

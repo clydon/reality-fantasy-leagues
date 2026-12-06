@@ -35,6 +35,17 @@
 5. **Every game type and capability must resolve from casual words.** Measured by the blind bank (D1): every base and every change
    has descriptions written as people who don't know the app would type them, and each must come back right or inside a fair
    choice.
+7. **The AI's questions come from a bank, designed once** (the user, 2026-12-05: "the questions the ai can ask back are all about
+   game design, so they can essentially live in a bank of how to present these questions ... each question can be well thought out
+   and designed"). Every question it asked was a setting of the game ("what should everyone put their chips on?" is its questions;
+   "how big is the chip pile?" its bank). So the AI no longer writes questions: it names which settings its words left open, with its
+   best guess for each, and the answer shows each setting's own control from the catalog (its changes' controls, worded as a
+   question once: bold-sheet's ROW_ASK and their like), preset to the guess, with a line on why it's asking. A tap applies at once:
+   no second ask, no wait, none of the day's asks spent. A question the catalog has no setting for is a gap to design, not free
+   text.
+   **Built 2026-12-05** (src/new/couch/gallery-bold/open-questions.ts, bold-sheet LeftOpen): 30 of the show games' 48 main settings
+   have a question, ranked; two at most are asked, of the ones their words didn't give a value (a number only if they typed it; a
+   choice only if the AI quoted their words for that change). So the AI doesn't name them: no change to its request, no new run.
 6. **It learns from GPT.** Each GPT answer someone goes on to start becomes a training example for our model, so GPT is asked less
    over time.
 

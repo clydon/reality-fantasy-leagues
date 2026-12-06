@@ -143,6 +143,8 @@ export interface WordsOption {
   off?: string | null;
   spec: Record<string, unknown> | null;
   describe: SpecDescription | null;
+  /** The settings their words gave a value (the AI's order: `change.control` keys), not asked again (Decided 7). */
+  set?: string[];
   /** How the page fitted its draft to who's left (its note, as the game's screen says it). */
   fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null;
 }
@@ -167,6 +169,8 @@ export interface CheckResult {
   choices?: WordsOption[];
   /** D4: the game they mean, when it isn't built yet (coming, or needing a setup first). */
   meant?: WordsOption | null;
+  /** D4: a sure game's settings their words gave a value (`change.control`), not asked again (Decided 7). */
+  set?: string[];
 }
 
 export type AnswerResult = (CheckResult & { notes: string[]; botSummary: string; matchup?: Record<string, unknown> }) | { state: "unreadable"; why: string; notes: string[] };
