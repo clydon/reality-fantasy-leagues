@@ -1,7 +1,7 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
 > **Status (2026-12-05): Active. D1 done; D2 and D3 measured on all 224 descriptions (D3's small ask is far safer: numbers
-> below); D4 built and checked, its story waiting on the user; D4b (each question family designed) in progress, round 1 the team.** The user's go, 2026-12-05. Takes in the local game writer
+> below); D4 built and checked, its story waiting on the user; D4b (each question family designed): round 1, the team, built and checked, its story waiting on the user.** The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
 > item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
 
@@ -188,6 +188,15 @@ What it says:
   draft games); 2. the other counts (lives, wrong picks forgiven, picks an episode, a final, knockouts, lines on a card);
   3. amounts (a bank, a pot, a budget, a payout); 4. picking (who can be picked, stays or goes, the rest); 5. the rest of scoring,
   and timing.
+  - **Round 1, your team: built and checked 2026-12-05 (6c55d32b), its story waiting on the user**
+    (https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ).
+    - docs/design-round/team-control-spec.md, -first-view.md, -shape.md and -check.md.
+    - `src/new/couch/gallery-bold/team-control.tsx`: one control on Describe and on the setup screen's Your team.
+    - Every way and stop is our check's. A game scored by place counts everyone; one scored by moments counts everyone as its
+      best N of N.
+    - Make it shared is said in full, with Undo.
+    - `scripts/dev-test/check-team-control.js` holds it.
+    - Left: BACKLOG 409 to 412.
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
   training round on the bank's tuning part, measured on the held-out part.
 - **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's

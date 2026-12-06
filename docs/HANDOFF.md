@@ -196,19 +196,25 @@ Newest first. The plan or archive section named holds the detail.
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
   local master, not pushed (the push waits on the user's word):
-  - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick): on the 56 held
-    descriptions the small ask (writer-spike/gpt-order.js) finds the game meant 54 times, a wrong game once; today's request 38
-    and 12 (the plan's numbers table). Today's request has all 224; the small ask's run on the other 168 finishes the evening of
-    2026-12-05 (`.ui-atlas/describe-bank/d3-rest-run.txt`; then post both on all 224).
+  - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick) on all 224
+    descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
+    is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",
+    never sure (3 of its 5).
   - **D4, the answer's design, three rounds the same day,** waiting on the user's review: story
     https://claude.ai/artifact/QgbaDsNWbJujkDrjgknN6A (version 4), papers docs/design-round/describe-choice-*.md, check
     `scripts/dev-test/check-describe-choice.js --art` (BASE=:3013, a second dev server). The answer leads into the picked game's own
     setup screen (bold-sheet's describe level: DescribeBody, then gameScreen's BaseBody and Start bar); the user's two global rules
     (DESIGN.md No White Blocks, Connected Group; Start a game's chosen states changed); the AI's questions from a bank
     (open-questions.ts: 62, each in a family; check-open-questions.js; Decided 7).
-  - **Next: D4b, the question families, one design round each,** the team first (how many you pick, who scores: 68% of the
-    questions real answers ask; `scripts/dev-test/open-questions-asked.js`). Then the server side (D3 live) once the user approves
-    the screen. The user's calls pending: is this the screen; the bank's wording.
+  - **D4b, the question families, one design round each.** Round 1, your team, is built and checked (6c55d32b), its story
+    https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ waiting on the user's review.
+    - The papers: docs/design-round/team-control-*.md. The control: `src/new/couch/gallery-bold/team-control.tsx`.
+    - The check: `scripts/dev-test/check-team-control.js --art` (BASE=:3013; `--before` shoots an earlier build for a story).
+    - The user's call from its review: the way past the cast's limit, Make it shared at the count (built) or left to How the
+      draft runs.
+    - Left: BACKLOG 409 to 412.
+  - **Next:** round 2, the other counts (lives, wrong picks forgiven, picks an episode...), once the user has seen round 1. Then
+    the server side (D3 live) once the user approves the screen. The user's calls pending: is this the screen; the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed

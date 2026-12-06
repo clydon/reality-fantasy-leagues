@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 408 (2026-12-05), its next 409.
+  main session numbers past the blocks meanwhile: 400 to 412 (2026-12-05), its next 413.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -826,6 +826,36 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 [L · game page]
 
 ### Start a game
+
+**409. Your team's other changes, under the team control (the picking family's round, PLAN-describe-anything D4b).** Found
+2026-12-05 by the team control's round (docs/design-round/team-control-check.md). On the setup screen's Your team, under the new
+control:
+- How the draft runs is a setting that's always on, yet it shows as a ticked square like a choice you made. It wants a row with
+  its value ("How the draft runs · By turns").
+- A dashed square's why is the engine's words ("A salary cap's prices are each castaway's points so far by the game's rules: a
+  draft scored by moments (scored by place, ..."). It's held to three lines since 2026-12-05, with the full text on a tap.
+- Sharing changes in two places: the team control's Make it shared at the cast's limit, and the draft's own "Can two of you have
+  the same castaway?".
+
+**410. Guillotine's words and its game disagree.** Its effort line says "Choose who plays each episode", but its count is your best
+4 of 4: everyone counts, nothing to choose (start-gallery/bases.json). The team control shows it honestly ("they all count").
+Decide which it is: a lineup (3 of 4, the effort line's), or everyone counts with an effort line to match.
+
+**411. The team control's situations not rendered yet.**
+- Late in a season with few still in (the limit leads the line).
+- A team past eight, or a lit group past five.
+- Studio (light).
+- Describe's team question on a draft nobody shares (words that make an Outlast).
+
+The fixture's season has 13 still in for 4 of you. A pool option on new-fixture.js, or the bench's worlds, would give the rest to
+`scripts/dev-test/check-team-control.js`.
+
+**412. The catalog's "Who scores each week" writes ways our check refuses.** Found by the team control's round: the size change's
+`plays` segment (start-gallery/index.js) writes `{ all: true }` for a game scored by moments, which the engine refuses ("count the
+whole team: best ball with all of it"). It also writes a lineup or a best few for a game scored by place, which counts everyone.
+The team control asks our check and never offers those, but anything else that sets it (an AI's order's `set:` lines, Make it…)
+can still make a game that fails. The write wants the engine's way: everyone counting as best N of N when scored by moments, and
+nothing but everyone when scored by place.
 
 **407. Prop bets' questions read "0 points" and show an engine message.** Found 2026-12-05 by Describe's round 3 frames
 (.ui-atlas/stories/describe-choice/frames/390-bb-bank-vague-after-setting.png): What everyone answers on a Prop bets game lists

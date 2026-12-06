@@ -12,7 +12,8 @@
 // limit), -shared (after Make it shared, its toast up).
 //
 //   npm run dev  (or a second server, and BASE=http://localhost:3013 for this script)
-//   node scripts/dev-test/check-team-control.js <outDir> [--width=390] [--bases=outlast,guillotine,fantasy,bestball,auction] [--art] [--keep]
+//   node scripts/dev-test/check-team-control.js <outDir> [--width=390] [--bases=outlast,guillotine,fantasy,bestball,auction] [--art] [--keep] [--before]
+//   --before: a story's before (an earlier build checked out on the same screens): Your team as it opens, shot, no checks.
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows only; refuses a non-local database. Shares
 // new-fixture's couch with other checks: never run two at once. About a minute.
@@ -35,6 +36,7 @@ fs.mkdirSync(out, { recursive: true });
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
 const WIDTH = Number(opt("width", "390"));
 const KEEP = args.includes("--keep");
+const BEFORE = args.includes("--before");
 /** A draft nobody shares scored by place (all count), one scored by moments (all count as its best N of N), a lineup anyone can share,
  *  best ball, and an auction (fitted on a small cast). */
 const BASES = opt("bases", "outlast,guillotine,fantasy,bestball").split(",");
@@ -114,6 +116,12 @@ function check(ok, label, detail) {
       const base = C.baseById(id);
       if (!base) throw new Error(`no base ${id}`);
       await openTeam(id);
+      if (BEFORE) {
+        await page.locator(`[data-gallery-choice="size"], ${T}`).first().scrollIntoViewIfNeeded().catch(() => {});
+        await page.waitForTimeout(300);
+        await shot(`team-${id}`);
+        continue;
+      }
       check((await page.locator(T).count()) === 1, `${id}: Your team opens on the one control`);
       let s = await read();
       check(s.first, `${id}: ...before the row's other changes`);
