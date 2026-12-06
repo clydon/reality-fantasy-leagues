@@ -146,6 +146,21 @@ What it says:
   is describe.tsx Choosing; `scripts/dev-test/check-describe-choice.js` renders real answers from the ChatGPT runs (the small ask's
   answer made Describe's result by writer-spike/gpt-order.js toResult, handed to the page in the route's place). The server side,
   the small ask live behind Describe's route, comes after the review.
+- **D4b. The question families, each designed properly** (the user, 2026-12-05: "each of these questions require a minor design
+  session to have the best control possible to help the user design their game correctly"; "we just have to make sure these
+  'family' of questions are designed properly"). Every bank question has a family (open-questions.ts: count 18, amount 14,
+  scoring 13, picking 13, timing 4); today each uses the catalog's general control (chips, a stepper, a segment, a checklist),
+  which works but doesn't help decide (a team size with no sense of who's left; "you choose who plays" against "your best count"
+  with nothing to show the difference). One design round a family (docs/DESIGN-PROCESS.md: Intent, PFD, Impeccable, the check,
+  the screenshot story, the user's review), the most-asked first; a question that doesn't fit its family's control gets its own.
+  The same controls are a game's own settings, so each round improves all of Start a game. **Measured 2026-12-05**
+  (`scripts/dev-test/open-questions-asked.js` on the small ask's answers, 153 with a game): the team's two settings lead ("How
+  many castaways does everyone pick?" on 37% of answers, "Who scores each week?" 31%), then "Who can everyone pick from?" 6%, then
+  nothing over 5%; by family count 95, scoring 59, amount 28, picking 15, timing 2; answers asking two 62%, one 6%, none 32%.
+  **Order:** 1. your team (how many you pick, who scores, how many of them: the size change's three settings, asked together on most
+  draft games); 2. the other counts (lives, wrong picks forgiven, picks an episode, a final, knockouts, lines on a card);
+  3. amounts (a bank, a pot, a budget, a payout); 4. picking (who can be picked, stays or goes, the rest); 5. the rest of scoring,
+  and timing.
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
   training round on the bank's tuning part, measured on the held-out part.
 - **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's

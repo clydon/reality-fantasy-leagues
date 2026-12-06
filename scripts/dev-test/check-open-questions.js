@@ -4,7 +4,7 @@
 // start-gallery CHANGES: each change's main controls, the ones not under More). Fails on:
 //   - a main setting, in a row Describe asks about (open-questions.ts ASKED_ROWS: every row but the details), with no question;
 //   - a question for a setting the catalog doesn't have (renamed or gone);
-//   - a question that isn't a question (no "?") or a rank outside 1-2.
+//   - a question that isn't a question (no "?"), a rank outside 1-2, or no family (its design round: PLAN-describe-anything D4b).
 // So a new change, or a new control on one, can't reach Describe without its question written once.
 //
 //   node scripts/dev-test/check-open-questions.js
@@ -39,6 +39,7 @@ for (const [key, q] of Object.entries(B.OPEN_QUESTIONS)) {
   else if (!asked.has(settings.get(key).row)) fail(`${key}: its row (${settings.get(key).row}) is never asked`);
   if (!/\?$/.test(q.ask)) fail(`${key}: "${q.ask}" isn't a question`);
   if (q.rank !== 1 && q.rank !== 2) fail(`${key}: rank ${q.rank}`);
+  if (!["count", "amount", "scoring", "picking", "timing"].includes(q.family)) fail(`${key}: no family (${q.family})`);
 }
 const never = [...settings].filter(([, s]) => !asked.has(s.row)).map(([k]) => k);
 console.log(`${covered} settings with a designed question; ${never.length} in rows never asked (${never.join(", ")})`);
