@@ -214,10 +214,17 @@ What it says:
     - Checks: `tests/game-words-small-ask.test.js` (the sports menu, examples, a game made for a team's page) and
       `scripts/dev-test/check-describe-sports.js` (the real route with the stand-in bot, at 390, ALL PASS).
     - The bank's team pages are real team pages: capability-rows' cadence "game".
-    - **Measuring on ChatGPT (running, held rows first):** the first 49 find the game 48 times (37 right, 11 a fair choice), none
-      lost; 1 sure and wrong (a head-to-head league read as most weeks won, near twins). Today's request on the same 49 found 37
-      (31 right, 6 an honest not yet), with 6 wrong and 4 lost. The 35 held: 35 found against 25, none wrong against 6.
-      Median request 15,400 characters against today's 37,700 on these pages.
+    - **Measured on ChatGPT, all 140 (2026-12-06, none from the bot's fallback):**
+
+      | | Right | Fair choice | Not yet | Should ask | Wrong | Lost | Finds the game |
+      |---|---|---|---|---|---|---|---|
+      | Small request, all 140 | 96 | 39 | 2 | 2 | 1 | 0 | 137 (98%) |
+      | Today's request, all 140 | 80 | 0 | 31 | 5 | 16 | 8 | 111 (79%) |
+      | Small request, held 35 | 24 | 11 | 0 | 0 | 0 | 0 | 35 (100%) |
+      | Today's request, held 35 | 19 | 0 | 6 | 1 | 6 | 3 | 25 (71%) |
+
+      - The one sure and wrong: a head-to-head league read as most weeks won (near twins).
+      - Median request 15,400 characters against 37,700; median answer 18 s against 32 s.
 - **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. Running since
   2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
   `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored

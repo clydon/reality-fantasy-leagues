@@ -31,7 +31,8 @@ Newest first. The plan or archive section named holds the detail.
     `scripts/dev-test/check-describe-sports.js` at 390, ALL PASS.
   - **After the deploy:** its first 15 minutes, 143 requests: 141 OK, 2 signed out, no 5xx; only the usual pg SSL notice.
   - **Rode along:** the Pick'em session's HANDOFF and BACKLOG 423 (d987e467).
-  - **Still measuring:** the same request on all 140 sports descriptions on ChatGPT (49 so far: 48 found, 1 sure and wrong).
+  - **Measured on all 140 sports descriptions on ChatGPT** (after the push): found the game 137 times against today's request's
+    111, sure and wrong once against 16, a median 18 s against 32 s (the plan's D1b table).
 - **A week's Pick'em: one sheet, informed picks, picks at kickoff** (2026-12-06; the user: "Implement and push when ready"). No
   migration. Walkthrough round 21 ([WALKTHROUGH.md](WALKTHROUGH.md)); the journey
   [design-round/week-pickem-journey.md](design-round/week-pickem-journey.md); story https://claude.ai/artifact/3V9Hg6t1YnpFfU1aMoeFu1.
@@ -234,9 +235,24 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The couch quieter about sports; a league's front page organized** (2026-12-06, a human walkthrough design session; built on
+  master's working tree, not committed, waiting on the user's look). The journey
+  [design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md); walk round 22 ([WALKTHROUGH.md](WALKTHROUGH.md),
+  `walkthrough.js --world=busy`, `scripts/dev-test/busy-couch-world.js`); story frames `scripts/dev-test/story-couch-quiet.js`.
+  - **The hub:** On the couch leaves sports out (a sport's chat, sports games started, laps, league follows: couch-hub.ts feedFor);
+    who's watching now leads it, any show or game, live or own pace, never a score (src/lib/server/watching-now.ts).
+  - **A league's front page, organized by the game itself** (round 22c, the user: "game should be just organized by actual game"):
+    Your move · On now and Coming up, each matchup you have a stake in as its card with your games on it beneath (your pick, "to do",
+    who's watching, the couch's games on it to join) · Longer games (a week's Pick'em, a team's season) · finished folded · the
+    couch's own matchups folded to one line · Standings, the couch's divisions with All standings in place (src/new/sports/
+    your-games.tsx; each game's matchup from /api/sports/mine's `times` and couch-joins.ts `event`).
+  - **The Games tab:** by matchup too (each game's head with both teams' marks); With the couch the same, one-person games folded into
+    Playing alone, a started one-game game never offered.
+  - No migration. tsc, eslint and npm test (2,912) pass. Leftovers and open questions: BACKLOG 424.
+
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
-  production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66; D1b's full run still measuring):
+  production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66, 98% found on all 140):
   - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick) on all 224
     descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
     is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",
