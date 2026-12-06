@@ -4,6 +4,9 @@
 // catalog; every fourth request of the changes) for measuring only. Rows that fail the checks are printed and left out.
 //
 //   node scripts/dev-test/blind-bank-build.js <draft.json> [<draft.json> ...] [--out=tests/fixtures/game-words/blind-bank.json]
+//   node scripts/dev-test/blind-bank-build.js --sports <draft.json> ... [--out=tests/fixtures/game-words/sports-blind-bank.json]
+// --sports builds the sports check's bank (2026-12-06, the big 4's games): rows keyed with the sports catalog's games
+// (src/lib/game/start-gallery/sports.js), each on a sport's page ({ sport, espn, show, kind, playoffs }), ids sb-<game>-<voice>.
 //
 // A draft is a JSON array of { base, voice, page, words, alsoCouldBe, note } (a base's description) or { change, voice: new|edit,
 // base | current, page, words, alsoCouldBe, note } (a change's request). Re-running with the same drafts writes the same bank.
@@ -12,16 +15,19 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
 const C = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "index.js"));
+const SG = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "sports.js"));
 
 const args = process.argv.slice(2);
-const OUT = (args.find((a) => a.startsWith("--out=")) || `--out=${path.join(ROOT, "tests", "fixtures", "game-words", "blind-bank.json")}`).slice(6);
+const SPORTS = args.includes("--sports");
+const OUT = (args.find((a) => a.startsWith("--out=")) || `--out=${path.join(ROOT, "tests", "fixtures", "game-words", SPORTS ? "sports-blind-bank.json" : "blind-bank.json")}`).slice(6);
 const drafts = args.filter((a) => !a.startsWith("--"));
 if (!drafts.length) {
   console.error("usage: blind-bank-build.js <draft.json> [...] [--out=...]");
   process.exit(2);
 }
 
-const BASES = new Map(C.BASES.map((b, i) => [b.id, i]));
+const CATALOG = SPORTS ? SG.SPORT_BASES : C.BASES;
+const BASES = new Map(CATALOG.map((b, i) => [b.id, i]));
 const CHANGES = new Set(C.CHANGES.map((c) => c.id));
 const VOICES = ["plain", "casual", "vague", "blind"];
 const problems = [];
@@ -71,7 +77,7 @@ const ids = new Map();
 for (const r of rows) {
   const k = `${r.base}-${r.voice}`;
   ids.set(k, (ids.get(k) || 0) + 1);
-  r.id = `bb-${k}${ids.get(k) > 1 ? `-${ids.get(k)}` : ""}`;
+  r.id = `${SPORTS ? "sb" : "bb"}-${k}${ids.get(k) > 1 ? `-${ids.get(k)}` : ""}`;
   // One of each base's four voices held out, rotating with the base's place in the catalog.
   r.held = VOICES.indexOf(r.voice) === BASES.get(r.base) % 4 && ids.get(k) === 1;
 }
@@ -86,16 +92,18 @@ changes.forEach((r, i) => {
 // since people do sometimes say them) so the bank's numbers can be read with it in mind.
 const leaks = rows.filter((r) => {
   if (r.voice !== "vague" && r.voice !== "blind") return false;
-  const b = C.baseById(r.base);
+  const b = CATALOG.find((x) => x.id === r.base);
   const w = r.words.toLowerCase();
   return [b.name, ...(b.aka || [])].some((n) => n && n.length > 3 && w.includes(n.toLowerCase()));
 });
 
-const missing = C.BASES.filter((b) => !rows.some((r) => r.base === b.id)).map((b) => b.id);
-const missingChanges = C.CHANGES.filter((c) => !changes.some((r) => r.change === c.id)).map((c) => c.id);
+// The sports bank covers the big 4's games, not every sport's: a game no row of it names isn't missing.
+const missing = SPORTS ? [] : C.BASES.filter((b) => !rows.some((r) => r.base === b.id)).map((b) => b.id);
+const missingChanges = SPORTS ? [] : C.CHANGES.filter((c) => !changes.some((r) => r.change === c.id)).map((c) => c.id);
 const bank = {
-  about:
-    "The blind bank (docs/PLAN-describe-anything.md D1): game descriptions written as people who don't know the app would type them, four voices for every gallery base and requests for every change, each keyed by hand. 'held' rows are for measuring only: never tune a prompt, a guard or a model on them. Built by scripts/dev-test/blind-bank-build.js; scored by scripts/dev-test/describe-bank.js.",
+  about: SPORTS
+    ? "The sports blind bank (docs/PLAN-describe-anything.md, the sports check, 2026-12-06): game descriptions written as fans who don't know the app would type them, four voices for every game the big 4 (NFL, NBA, MLB, NHL) offer, each on a sport's page and keyed by hand. 'held' rows are for measuring only: never tune a prompt, a guard or a model on them. Built by scripts/dev-test/blind-bank-build.js --sports; scored by scripts/dev-test/describe-bank.js --bank=<this>."
+    : "The blind bank (docs/PLAN-describe-anything.md D1): game descriptions written as people who don't know the app would type them, four voices for every gallery base and requests for every change, each keyed by hand. 'held' rows are for measuring only: never tune a prompt, a guard or a model on them. Built by scripts/dev-test/blind-bank-build.js; scored by scripts/dev-test/describe-bank.js.",
   voices: { plain: "how it plays, in their own words", casual: "short and sloppy, as texted", vague: "the gist, almost no mechanics", blind: "rambling, other apps' words, maybe a wrong term" },
   rows,
   changes,

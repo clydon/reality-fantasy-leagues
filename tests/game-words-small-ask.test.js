@@ -32,6 +32,28 @@ test("the small ask's prompt: the menu, the page it's asked on, and their words 
   assert.doesNotMatch(p, /THE ENGINE'S MANUAL/, "not today's request");
 });
 
+test("the request with a shortlist (Decided 4): the shortlisted games in full, the rest in one line, the draft to check", () => {
+  const pg = Small.pageFor(F.pages.s51);
+  const words = "everyone drafts 4 and plays their best 3 each week";
+  const today = Small.prompt(words, pg);
+  assert.equal(Small.prompt(words, pg, {}), today, "no shortlist: today's request, unchanged");
+  const draft = "fit: yes\nbase: fantasy\n+ size each=4 plays=best n=3\nend";
+  const p = Small.prompt(words, pg, { shortlist: ["fantasy", "bestball", "outlast"], draft });
+  assert.ok(p.length < today.length / 2, `under half today's size (${p.length} against ${today.length})`);
+  const lines = (q) => q.split("\n");
+  const line = (id) => lines(today).find((l) => l.startsWith(`${id} [`));
+  for (const id of ["fantasy", "bestball", "outlast"]) assert.ok(p.includes(line(id)), `${id} in full, as today's request has it`);
+  const bingo = lines(p).find((l) => l.startsWith("bingo ["));
+  assert.ok(bingo && bingo !== line("bingo") && bingo.length < line("bingo").length, "a game off the shortlist in one line, still there to choose");
+  assert.ok(p.includes("+ size each=4 plays=best n=3") && p.indexOf("Our reader's draft") > p.indexOf("PAGE:"), "the draft, after the page and before their words");
+  const changeLine = (q, id) => lines(q).find((l) => l.startsWith(`  ${id} `));
+  assert.equal(changeLine(p, "size"), changeLine(today, "size"), "a change the draft names keeps its controls");
+  assert.ok(changeLine(p, "captain") && changeLine(p, "captain").length < changeLine(today, "captain").length, "another change keeps its line, not its controls");
+  assert.ok(!p.includes("QUESTION KINDS"), "no game of questions shortlisted: no questions' part");
+  assert.ok(Small.prompt("a sheet of guesses", pg, { shortlist: ["sheet"] }).includes("QUESTION KINDS"), "a game of questions brings its part");
+  assert.ok(p.endsWith(`Request: """${words}"""\n`), "their words last, fenced as data");
+});
+
 test("a sure game: the route keeps it, built by our catalog and passed by our check, the numbers they typed not asked again", () => {
   const { row, pg, result, refused } = asked("a sure game");
   assert.equal(refused, null);

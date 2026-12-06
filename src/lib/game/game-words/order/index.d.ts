@@ -60,8 +60,12 @@ export function pageFor(page: { ctx: SpecContext; pack: Pack }): PageFacts;
 export function menuText(): string;
 /** The page's part of the prompt: the show, where it is, its groups, the stages to come and the moments research answers. */
 export function pageText(pg: PageFacts): string;
-/** The whole request for their words on a page, their words fenced as data. */
-export function prompt(words: string, pg: PageFacts): string;
+/**
+ * The whole request for their words on a page, their words fenced as data. With a shortlist (base ids, likeliest first: the
+ * cheaper readers'), the menu is cut to it and the draft (a cheaper reader's answer lines) goes in to be checked; `full` names the
+ * changes that keep their controls (by default the draft's).
+ */
+export function prompt(words: string, pg: PageFacts, o?: { shortlist?: string[]; draft?: string; full?: string[] }): string;
 export function parse(text: string): ParsedAnswer;
 export function orderOf(p: ParsedAnswer): Order;
 export function read(answer: string, pg: PageFacts): ReadAnswer;

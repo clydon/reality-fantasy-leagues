@@ -1,0 +1,2536 @@
+{
+ "about": "The sports blind bank (docs/PLAN-describe-anything.md, the sports check, 2026-12-06): game descriptions written as fans who don't know the app would type them, four voices for every game the big 4 (NFL, NBA, MLB, NHL) offer, each on a sport's page and keyed by hand. 'held' rows are for measuring only: never tune a prompt, a guard or a model on them. Built by scripts/dev-test/blind-bank-build.js --sports; scored by scripts/dev-test/describe-bank.js --bank=<this>.",
+ "voices": {
+  "plain": "how it plays, in their own words",
+  "casual": "short and sloppy, as texted",
+  "vague": "the gist, almost no mechanics",
+  "blind": "rambling, other apps' words, maybe a wrong term"
+ },
+ "rows": [
+  {
+   "base": "sp-league",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Everyone in our group chat drafts a full NFL roster and sets their starters each week. Each week you're matched against one other person, and whoever's starters score more takes that week. Best record at the end of the season wins.",
+   "alsoCouldBe": [],
+   "note": "weekly matchup against one person, record decides",
+   "id": "sb-sp-league-plain",
+   "held": true
+  },
+  {
+   "base": "sp-league",
+   "voice": "casual",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "draft a squad, each wk ur starters face someone in the group, most wk wins takes the nba season",
+   "alsoCouldBe": [
+    "sp-cats",
+    "sp-keeper",
+    "sp-auction"
+   ],
+   "note": "weekly matchups vs one friend, most wins takes the season",
+   "id": "sb-sp-league-casual",
+   "held": false
+  },
+  {
+   "base": "sp-league",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Each week I want to be up against one particular friend, a real season-long rivalry, with teams we built ourselves.",
+   "alsoCouldBe": [
+    "sp-cats",
+    "sp-weeks",
+    "sp-points"
+   ],
+   "note": "weekly one-on-one rivalry over a season with built teams",
+   "id": "sb-sp-league-vague",
+   "held": false
+  },
+  {
+   "base": "sp-league",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "My cousin and I do this for hockey where everybody builds a whole squad, sets who's active, and each week my guys' points go up against one other person in the group. Win more weeks than anybody and you're champ. Basically what the Yahoo people do, just with the NHL.",
+   "alsoCouldBe": [
+    "sp-weeks",
+    "sp-cats",
+    "sp-points"
+   ],
+   "note": "full roster + set lineup + weekly one-on-one opponent, most wins wins",
+   "id": "sb-sp-league-blind",
+   "held": false
+  },
+  {
+   "base": "sp-points",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Five of us at work each draft an NBA team and pick who starts. No weekly opponents, nothing like that. We just add up everything our starters score all year, and the biggest total at the end wins.",
+   "alsoCouldBe": [],
+   "note": "no opponents, running total of starters",
+   "id": "sb-sp-points-plain",
+   "held": false
+  },
+  {
+   "base": "sp-points",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "draft a team of mlb guys, no matchups, just add up all ur starters pts all yr, most wins",
+   "alsoCouldBe": [
+    "sp-bestball",
+    "sp-roto"
+   ],
+   "note": "no matchups, starters' points just accumulate",
+   "id": "sb-sp-points-casual",
+   "held": true
+  },
+  {
+   "base": "sp-points",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Keep it simple: we each build a hockey team and whoever's guys pile up the most over the whole year wins.",
+   "alsoCouldBe": [
+    "sp-bestball",
+    "sp-roto",
+    "sp-league"
+   ],
+   "note": "built team, one running total, no mention of weekly opponents",
+   "id": "sb-sp-points-vague",
+   "held": false
+  },
+  {
+   "base": "sp-points",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Not a fan of the weekly matchup stuff, nobody plays anybody. We each build a full football team, set starters every week, and it's just a running total of everything they score all year, like a golf tally. Highest number after the Super Bowl wins. No opponents, just the pile.",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-bestball",
+    "sp-weeks"
+   ],
+   "note": "roster + lineup but explicitly no opponents; cumulative total",
+   "id": "sb-sp-points-blind",
+   "held": false
+  },
+  {
+   "base": "sp-bestball",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Me and my brothers pick a bunch of MLB players once at the start and then that's it, no changing lineups or managing. Each game, the app just counts whichever of your guys did the best for you.",
+   "alsoCouldBe": [
+    "sp-points"
+   ],
+   "note": "draft once, never set lineup, best performers count automatically",
+   "id": "sb-sp-bestball-plain",
+   "held": false
+  },
+  {
+   "base": "sp-bestball",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "draft once n never touch the lineup again, the best guys each game just count on their own",
+   "alsoCouldBe": [
+    "sp-points"
+   ],
+   "note": "no lineup setting, best players count automatically",
+   "id": "sb-sp-bestball-casual",
+   "held": false
+  },
+  {
+   "base": "sp-bestball",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Something I set up once and then forget about, no fiddling with lineups every week, but my players still earn me stuff.",
+   "alsoCouldBe": [
+    "sp-points",
+    "sp-weeks",
+    "sp-league"
+   ],
+   "note": "set it and forget it, no weekly management",
+   "id": "sb-sp-bestball-vague",
+   "held": true
+  },
+  {
+   "base": "sp-bestball",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "I'm lazy about checking lineups. What I want is we each pick a bunch of NBA players one time at the start and never touch it again. The app just counts whoever on my team had the big nights, automatically. Set it and forget it, no starting or sitting anybody.",
+   "alsoCouldBe": [
+    "sp-points",
+    "sp-league"
+   ],
+   "note": "one draft, no lineup setting, best performers count automatically",
+   "id": "sb-sp-bestball-blind",
+   "held": false
+  },
+  {
+   "base": "sp-cats",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "We draft NBA teams and set our lineups, then each week go against one friend. Instead of total points it's points, rebounds, assists, steals and so on, one at a time. Win more of those than them and you win the week.",
+   "alsoCouldBe": [],
+   "note": "weekly matchup decided category by category",
+   "id": "sb-sp-cats-plain",
+   "held": false
+  },
+  {
+   "base": "sp-cats",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "play a friend every wk, whoever wins more stat cats (hr rbi era etc) takes the wk",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-roto"
+   ],
+   "note": "weekly opponent, winning each stat category counts",
+   "id": "sb-sp-cats-casual",
+   "held": false
+  },
+  {
+   "base": "sp-cats",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "I like winning a matchup by being better at different parts of the game, not just one big number, against a friend each week.",
+   "alsoCouldBe": [
+    "sp-roto",
+    "sp-league"
+   ],
+   "note": "matchup won by being better at several areas, weekly",
+   "id": "sb-sp-cats-vague",
+   "held": false
+  },
+  {
+   "base": "sp-cats",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "My brother-in-law's ESPN thing: we each build a team and set the lineup, and every week I'm up against one guy, only it's not one big score. It's a list of stats, rebounds, assists, threes, steals, and whoever takes more of those columns wins the week. Like winning 6-3.",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-roto"
+   ],
+   "note": "weekly opponent decided by count of stat columns won",
+   "id": "sb-sp-cats-blind",
+   "held": true
+  },
+  {
+   "base": "sp-roto",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "We all draft MLB rosters and set lineups, but nobody plays anybody. Over the whole season we rank everyone in homers, steals, average, strikeouts and so on, and you get points for where you place in each. Highest total wins.",
+   "alsoCouldBe": [
+    "sp-cats"
+   ],
+   "note": "ranking in each stat across season, places added up",
+   "id": "sb-sp-roto-plain",
+   "held": true
+  },
+  {
+   "base": "sp-roto",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "draft a team, all season everyone gets ranked in every stat and ur ranks add up, most total wins",
+   "alsoCouldBe": [
+    "sp-cats",
+    "sp-points"
+   ],
+   "note": "ranked in each category season-long, places added up",
+   "id": "sb-sp-roto-casual",
+   "held": false
+  },
+  {
+   "base": "sp-roto",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "A long season-long thing where being good at lots of different things matters and the whole group gets ranked against each other.",
+   "alsoCouldBe": [
+    "sp-cats",
+    "sp-points",
+    "sp-league"
+   ],
+   "note": "many different areas, whole-group ranking, season-long not weekly fights",
+   "id": "sb-sp-roto-vague",
+   "held": false
+  },
+  {
+   "base": "sp-roto",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "No weekly opponents in ours. Full baseball team, lineups and all, but at the end of the season everybody gets ranked in every stat, homers, steals, average, strikeouts, and you earn points for your place, like 10 for first of ten friends, 9 for second. Add your places up. My dad did it with the newspaper.",
+   "alsoCouldBe": [
+    "sp-cats",
+    "sp-points"
+   ],
+   "note": "season-long ranking in each stat category, places summed",
+   "id": "sb-sp-roto-blind",
+   "held": false
+  },
+  {
+   "base": "sp-guillotine",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Everyone drafts an NBA team and sets a lineup. Every week whoever scored the least gets knocked out of the league and their players are released for everybody else to grab. Keep going until only one person is left.",
+   "alsoCouldBe": [],
+   "note": "lowest weekly score eliminated, players released",
+   "id": "sb-sp-guillotine-plain",
+   "held": false
+  },
+  {
+   "base": "sp-guillotine",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "every wk the worst score gets booted n their guys go back up for grabs, last one left wins",
+   "alsoCouldBe": [],
+   "note": "lowest weekly score eliminated, players released",
+   "id": "sb-sp-guillotine-casual",
+   "held": true
+  },
+  {
+   "base": "sp-guillotine",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Make it brutal: somebody gets knocked out every single week until only one of us is left standing.",
+   "alsoCouldBe": [
+    "sp-weeks",
+    "sp-league",
+    "sp-points"
+   ],
+   "note": "someone eliminated weekly until one remains",
+   "id": "sb-sp-guillotine-vague",
+   "held": false
+  },
+  {
+   "base": "sp-guillotine",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Like Squid Game but fantasy football. We all draft teams and set lineups, and every week whoever scores the worst gets kicked out of the league and their players get dumped back out for anybody to grab. Fewer people every week until there's one left. Loser's list gets picked over.",
+   "alsoCouldBe": [
+    "sp-survivor",
+    "sp-league",
+    "sp-weeks"
+   ],
+   "note": "lowest weekly score eliminated, players released; last one standing",
+   "id": "sb-sp-guillotine-blind",
+   "held": false
+  },
+  {
+   "base": "sp-keeper",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "New baseball season: each of us can hold onto two guys from last year's team, but they use up two of our earliest picks in the draft. Then we draft everyone else and play each other weekly.",
+   "alsoCouldBe": [
+    "sp-dynasty"
+   ],
+   "note": "keep two from last year at the price of early picks",
+   "id": "sb-sp-keeper-plain",
+   "held": false
+  },
+  {
+   "base": "sp-keeper",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "keep 2 guys from last yr at the cost of early picks, draft the rest, play a friend each wk",
+   "alsoCouldBe": [
+    "sp-dynasty",
+    "sp-league"
+   ],
+   "note": "keep 2 players from last season at cost of early rounds",
+   "id": "sb-sp-keeper-casual",
+   "held": false
+  },
+  {
+   "base": "sp-keeper",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "I want our teams to carry over a bit from last year like a continuing story, but still shake things up with a fresh draft.",
+   "alsoCouldBe": [
+    "sp-dynasty",
+    "sp-league",
+    "sp-auction"
+   ],
+   "note": "partial carry-over from last year plus a new draft",
+   "id": "sb-sp-keeper-vague",
+   "held": true
+  },
+  {
+   "base": "sp-keeper",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Same group from last year runs it again, but nobody starts from scratch. You get to hold onto two guys off last year's team, and it costs you your first couple picks in the new draft, so holding a star means giving up a top pick. Then everybody drafts the rest and plays each other weekly.",
+   "alsoCouldBe": [
+    "sp-dynasty",
+    "sp-league"
+   ],
+   "note": "hold two players from last year at the price of early rounds, then draft the rest",
+   "id": "sb-sp-keeper-blind",
+   "held": false
+  },
+  {
+   "base": "sp-dynasty",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "I want a hockey league where your team stays yours forever. Nobody's roster gets wiped each year; you keep every player, and the only new guys come in through a draft of the incoming rookies.",
+   "alsoCouldBe": [
+    "sp-keeper"
+   ],
+   "note": "keep everyone every year, only rookies drafted",
+   "id": "sb-sp-dynasty-plain",
+   "held": false
+  },
+  {
+   "base": "sp-dynasty",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "a team u keep forever, every yr u keep everybody and just draft the rookies to add",
+   "alsoCouldBe": [
+    "sp-keeper"
+   ],
+   "note": "keep whole roster every year, only rookies drafted",
+   "id": "sb-sp-dynasty-casual",
+   "held": false
+  },
+  {
+   "base": "sp-dynasty",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "I want a team I grow over many years and get attached to, not something that wipes clean every season.",
+   "alsoCouldBe": [
+    "sp-keeper",
+    "sp-league"
+   ],
+   "note": "permanent multi-year team, never resets",
+   "id": "sb-sp-dynasty-vague",
+   "held": false
+  },
+  {
+   "base": "sp-dynasty",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "I want one where you never really start over. You build your baseball team once and it's yours, same guys every year, nobody resets in spring. The only thing that changes is the new prospects get split up in a little draft each winter, the way real teams do. Like owning a franchise in a video game.",
+   "alsoCouldBe": [
+    "sp-keeper"
+   ],
+   "note": "roster kept permanently; only new young players drafted each year",
+   "id": "sb-sp-dynasty-blind",
+   "held": true
+  },
+  {
+   "base": "sp-auction",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Instead of taking turns picking, everyone gets 200 pretend dollars and secretly bids on the NFL players they want. Highest bid gets the player. After that we set our lineups and play one of our friends each week.",
+   "alsoCouldBe": [
+    "sp-league"
+   ],
+   "note": "secret bidding with a budget instead of turn-based draft",
+   "id": "sb-sp-auction-plain",
+   "held": true
+  },
+  {
+   "base": "sp-auction",
+   "voice": "casual",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "everybody gets 200 to secretly bid on players, highest bid gets him, then face a friend each wk",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-keeper"
+   ],
+   "note": "bids on players with a set budget instead of taking turns",
+   "id": "sb-sp-auction-casual",
+   "held": false
+  },
+  {
+   "base": "sp-auction",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Instead of taking turns picking players, I want everyone scrapping over the good ones like it's a big sale, nobody stuck waiting their turn.",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-points",
+    "sp-cap"
+   ],
+   "note": "scrapping over players like a sale instead of turns",
+   "id": "sb-sp-auction-vague",
+   "held": false
+  },
+  {
+   "base": "sp-auction",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Instead of taking turns picking and somebody gets stuck with whoever's left, everybody gets 200 bucks of fake money and bids on hockey players in secret, highest bid gets the guy. Like silent bids at a charity gala. After that we set lineups and play each other every week.",
+   "alsoCouldBe": [
+    "sp-cap",
+    "sp-league"
+   ],
+   "note": "private bidding with a 200 budget, then lineups and weekly opponents",
+   "id": "sb-sp-auction-blind",
+   "held": false
+  },
+  {
+   "base": "sp-cap",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "For each Knicks game, everybody builds a team of players that each have a price, and you can't go over a set budget. If your friend picks the same guys as you, that's totally fine, you can both have them.",
+   "alsoCouldBe": [
+    "sp-game-draft"
+   ],
+   "note": "priced players under a budget, same player allowed",
+   "id": "sb-sp-cap-plain",
+   "held": false
+  },
+  {
+   "base": "sp-cap",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "every player has a price, build a team under the budget for the wk, friends can have same guy",
+   "alsoCouldBe": [
+    "sp-auction",
+    "sp-week-draft"
+   ],
+   "note": "prices and a budget, duplicates allowed",
+   "id": "sb-sp-cap-casual",
+   "held": true
+  },
+  {
+   "base": "sp-cap",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Like having a fixed budget to put together a dream lineup for a game night, so you can't just grab all the stars.",
+   "alsoCouldBe": [
+    "sp-game-draft",
+    "sp-week-draft",
+    "sp-pick-a-few"
+   ],
+   "note": "fixed budget to build a one-night lineup, can't take every star",
+   "id": "sb-sp-cap-vague",
+   "held": false
+  },
+  {
+   "base": "sp-cap",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Like DraftKings where every player has a dollar price tag and you've got a limit on what the team can add up to, so you can't just stack all the stars. Only difference is my friends and I could all take the same guy, nobody gets blocked. Football, by the week.",
+   "alsoCouldBe": [
+    "sp-week-draft",
+    "sp-auction"
+   ],
+   "note": "price per player, team under a spending limit, duplicates allowed",
+   "id": "sb-sp-cap-blind",
+   "held": false
+  },
+  {
+   "base": "sp-week-draft",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every week, each of us picks three baseball players to follow, just for that week's games. Everything they do that week counts for you, and whoever's three add up to the most points by Sunday wins.",
+   "alsoCouldBe": [],
+   "note": "three players for one week, all count",
+   "id": "sb-sp-week-draft-plain",
+   "held": false
+  },
+  {
+   "base": "sp-week-draft",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "everyone picks 3 guys for just this wks games, all of them count, most pts when the wk ends wins",
+   "alsoCouldBe": [
+    "sp-cap"
+   ],
+   "note": "3 players for one week, every one scores",
+   "id": "sb-sp-week-draft-casual",
+   "held": false
+  },
+  {
+   "base": "sp-week-draft",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Something quick, just for this week's games: we each grab a few guys, see whose week goes best, then it's done and reset.",
+   "alsoCouldBe": [
+    "sp-game-draft",
+    "sp-playoff-draft",
+    "sp-pick-a-few"
+   ],
+   "note": "short, one week, few players, then reset",
+   "id": "sb-sp-week-draft-vague",
+   "held": true
+  },
+  {
+   "base": "sp-week-draft",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Season-long fantasy takes forever and I don't have time. Can we just do something where each of us grabs three NBA guys for this week only, whoever plays this week, and whoever's three put up the most total points by Sunday night wins? Then wipe it and go again. No lineups, no trades.",
+   "alsoCouldBe": [
+    "sp-game-draft",
+    "sp-cap"
+   ],
+   "note": "three players for one week, all count, most points wins, then reset",
+   "id": "sb-sp-week-draft-blind",
+   "held": false
+  },
+  {
+   "base": "sp-game-draft",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Before the Bruins play tonight, we each pick three players from either team. Everything they do in the game counts for us, and highest total when the game ends wins. No budget or anything, just three guys.",
+   "alsoCouldBe": [
+    "sp-cap",
+    "sp-pick-a-few"
+   ],
+   "note": "three players from both teams, all of them score, one game",
+   "id": "sb-sp-game-draft-plain",
+   "held": false
+  },
+  {
+   "base": "sp-game-draft",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "each grab 3 guys from the eagles game, all of em count, most pts at the end wins",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-scorer-pool",
+    "sp-week-draft"
+   ],
+   "note": "3 players each from the one game, all score, most points at the end",
+   "id": "sb-sp-game-draft-casual",
+   "held": false
+  },
+  {
+   "base": "sp-game-draft",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "Just for tonight's Knicks game, we each take a few of the players and see whose guys do better. Quick, no commitment.",
+   "alsoCouldBe": [
+    "sp-week-draft",
+    "sp-pick-a-few",
+    "sp-props"
+   ],
+   "note": "single night, few players each, no commitment",
+   "id": "sb-sp-game-draft-vague",
+   "held": false
+  },
+  {
+   "base": "sp-game-draft",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "Tonight's Cubs game, my buddies and I do kind of a mini DraftKings without salaries or money: we each take three guys from either the Cubs or whoever they're playing, no overlaps, and whoever's three rack up the most by the last out wins. Just that one game, nothing else.",
+   "alsoCouldBe": [
+    "sp-week-draft",
+    "sp-scorer-pool",
+    "sp-pick-a-few"
+   ],
+   "note": "three players from the two teams for one game, no repeats, most points",
+   "id": "sb-sp-game-draft-blind",
+   "held": true
+  },
+  {
+   "base": "sp-playoff-draft",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Before the playoffs kick off we each draft eight NFL players and then just leave them. Whatever they do in each playoff game counts, so if your guys' teams keep winning you keep racking up points.",
+   "alsoCouldBe": [
+    "sp-week-draft",
+    "sp-bestball"
+   ],
+   "note": "eight players held through the playoffs, deep teams score more",
+   "id": "sb-sp-playoff-draft-plain",
+   "held": true
+  },
+  {
+   "base": "sp-playoff-draft",
+   "voice": "casual",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "pick 8 players b4 the playoffs start, every game they play counts so deep runs pay off",
+   "alsoCouldBe": [
+    "sp-bracket",
+    "sp-week-draft"
+   ],
+   "note": "8 players picked pre-playoffs, count every playoff game",
+   "id": "sb-sp-playoff-draft-casual",
+   "held": false
+  },
+  {
+   "base": "sp-playoff-draft",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "I want to back a handful of players for the whole October run and watch whose guys last longest and keep delivering.",
+   "alsoCouldBe": [
+    "sp-bracket",
+    "sp-week-draft",
+    "sp-scorer-pool"
+   ],
+   "note": "backing players across the whole postseason, deep runs matter",
+   "id": "sb-sp-playoff-draft-vague",
+   "held": false
+  },
+  {
+   "base": "sp-playoff-draft",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Before the first puck of the playoffs we each choose eight guys from any of the sixteen teams, and they earn points every night they play. So if mine are on the team that makes the Final they keep scoring, while somebody with first-round losers is stuck. Like March Madness but you own players instead.",
+   "alsoCouldBe": [
+    "sp-bracket",
+    "sp-week-draft"
+   ],
+   "note": "eight players before playoffs, score every playoff game, deep runs pay off",
+   "id": "sb-sp-playoff-draft-blind",
+   "held": false
+  },
+  {
+   "base": "sp-pickem",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Every week of the playoffs I pick who wins each game before tip-off, and you can't change a pick once that game starts. One point per correct pick, and whoever has the most points wins.",
+   "alsoCouldBe": [
+    "sp-bracket"
+   ],
+   "note": "pick winner of each game, locks at its own start",
+   "id": "sb-sp-pickem-plain",
+   "held": false
+  },
+  {
+   "base": "sp-pickem",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick who wins every game each wk, each locks when that game starts, 1 pt per right one",
+   "alsoCouldBe": [
+    "sp-totals"
+   ],
+   "note": "winner of every game, locks at own start, point each",
+   "id": "sb-sp-pickem-casual",
+   "held": true
+  },
+  {
+   "base": "sp-pickem",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Low effort: before the games start we each just say who we think wins and see who actually knows hockey best.",
+   "alsoCouldBe": [
+    "sp-bracket",
+    "sp-pickem-team",
+    "sp-totals"
+   ],
+   "note": "low effort, just say who wins across games",
+   "id": "sb-sp-pickem-vague",
+   "held": false
+  },
+  {
+   "base": "sp-pickem",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every Sunday we each say who wins every game on the schedule, no spreads or anything, and each choice locks when that game kicks off, so nobody can wait on Monday night. One point for each right one, season long, most points at the end. Like the pool at my wife's office.",
+   "alsoCouldBe": [
+    "sp-confidence",
+    "sp-h2h-pickem",
+    "sp-ats"
+   ],
+   "note": "weekly winner for every game, locks per game, a point each",
+   "id": "sb-sp-pickem-blind",
+   "held": false
+  },
+  {
+   "base": "sp-pickem-team",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "My dad and I just want to guess who wins every Cubs game, picking before first pitch. You get a point for each one you call correctly, and the most correct picks wins.",
+   "alsoCouldBe": [],
+   "note": "pick winner before each of one team's games",
+   "id": "sb-sp-pickem-team-plain",
+   "held": false
+  },
+  {
+   "base": "sp-pickem-team",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "pick if the bruins win or lose b4 each game, pt for every one u get right",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-props",
+    "sp-parlay"
+   ],
+   "note": "one winner pick before each team game",
+   "id": "sb-sp-pickem-team-casual",
+   "held": false
+  },
+  {
+   "base": "sp-pickem-team",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Something where we each have a take on the Eagles every single game and see who's been right more often this year.",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-props",
+    "sp-h2h-pickem"
+   ],
+   "note": "a take on each Eagles game, running tally of who's right",
+   "id": "sb-sp-pickem-team-vague",
+   "held": true
+  },
+  {
+   "base": "sp-pickem-team",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "I only care about the Knicks. Before every game I say whether they win or lose, and my friends do too, and whoever has called it right the most times by the end of the season takes it. Simple. No stats, no betting. Like what we do in the group chat anyway.",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "win/lose call before each team game; most right wins",
+   "id": "sb-sp-pickem-team-blind",
+   "held": false
+  },
+  {
+   "base": "sp-confidence",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "For each playoff game everybody picks the winner and then ranks all their picks from most sure to least sure. A right pick on your top-ranked game is worth the most, and the lowest-ranked is worth the least.",
+   "alsoCouldBe": [
+    "sp-pickem"
+   ],
+   "note": "ranking picks by sureness, points equal rank",
+   "id": "sb-sp-confidence-plain",
+   "held": false
+  },
+  {
+   "base": "sp-confidence",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick every nfl game winner then rank em, ur surest one is worth the most pts",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-h2h-pickem"
+   ],
+   "note": "rank picks by how sure, rank is the points",
+   "id": "sb-sp-confidence-casual",
+   "held": false
+  },
+  {
+   "base": "sp-confidence",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "I want it to matter how sure you are, like if you're certain about one game you should get rewarded more for it.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-bank",
+    "sp-bracket"
+   ],
+   "note": "certainty should be rewarded more",
+   "id": "sb-sp-confidence-vague",
+   "held": false
+  },
+  {
+   "base": "sp-confidence",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "My dad's pool at the VFW: you choose the winner of every NFL game that week, then you number them, 16 for the one you'd bet your house on down to 1 for the coin flip. If you're right you get that number of points. So it's not enough to be right a lot, you have to be right on your big ones.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-h2h-pickem"
+   ],
+   "note": "winner of every game ranked by certainty; right pick earns its number",
+   "id": "sb-sp-confidence-blind",
+   "held": true
+  },
+  {
+   "base": "sp-h2h-pickem",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Our office picks the winner of every NFL game each week, but instead of one big leaderboard you go against one coworker. Whoever picked more games correctly wins that week, and most weekly wins takes the season.",
+   "alsoCouldBe": [
+    "sp-pickem"
+   ],
+   "note": "winner picks with weekly one-on-one matchup",
+   "id": "sb-sp-h2h-pickem-plain",
+   "held": true
+  },
+  {
+   "base": "sp-h2h-pickem",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick all the games each wk, whoever gets more right than ur opponent wins the wk, most wins takes it",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-confidence"
+   ],
+   "note": "pick every game and face one friend each week",
+   "id": "sb-sp-h2h-pickem-casual",
+   "held": false
+  },
+  {
+   "base": "sp-h2h-pickem",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every week I want to call the games and go up against one specific friend to see who read the slate better.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-confidence",
+    "sp-league"
+   ],
+   "note": "weekly call of games against one specific friend",
+   "id": "sb-sp-h2h-pickem-vague",
+   "held": false
+  },
+  {
+   "base": "sp-h2h-pickem",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every week my wife and I each pick who wins all the NFL games, then compare, and whoever got more right takes that week, like a boxing round. There's a bunch of couples in our group, everybody plays one other person a week, and the best record at the end is champ.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-confidence",
+    "sp-league"
+   ],
+   "note": "weekly winner calls compared against one opponent; best record wins",
+   "id": "sb-sp-h2h-pickem-blind",
+   "held": false
+  },
+  {
+   "base": "sp-ats",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Not just picking winners, we pick against the Vegas line. If a team's favored by 6, they have to win by more than 6 for the pick to count. Every game of the season, one point for each one right.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-totals"
+   ],
+   "note": "winner must beat the betting line",
+   "id": "sb-sp-ats-plain",
+   "held": false
+  },
+  {
+   "base": "sp-ats",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick every nfl game vs the vegas line, the fav has to win by more than the points to count",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-totals"
+   ],
+   "note": "favourite must win by more than the spread",
+   "id": "sb-sp-ats-casual",
+   "held": true
+  },
+  {
+   "base": "sp-ats",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "Anyone can say the better team wins. I want something that rewards knowing whether a team will actually beat expectations.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-margin",
+    "sp-ou"
+   ],
+   "note": "beating expectations rather than just winning",
+   "id": "sb-sp-ats-vague",
+   "held": false
+  },
+  {
+   "base": "sp-ats",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Vegas style: you're not just choosing who wins, you're choosing who covers the number. If the Chiefs are laying 7, they have to win by 8 or more for you to be right if you took them. Do all of that week's games, a point for each one you get. No money, just bragging.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-totals",
+    "sp-confidence"
+   ],
+   "note": "picking each game versus the betting line, favorite must cover",
+   "id": "sb-sp-ats-blind",
+   "held": false
+  },
+  {
+   "base": "sp-survivor",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Each week I choose one NFL team I think will win. If they win I'm still in, if they lose I'm out. You can never choose the same team twice in a season, and the last person still alive takes it.",
+   "alsoCouldBe": [
+    "sp-pickem"
+   ],
+   "note": "one team a week, out if wrong, no reuse",
+   "id": "sb-sp-survivor-plain",
+   "held": false
+  },
+  {
+   "base": "sp-survivor",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick one team to win each wk, lose and ur out, cant use a team twice, last guy left wins",
+   "alsoCouldBe": [
+    "sp-guillotine"
+   ],
+   "note": "one team a week, wrong is out, no reuse",
+   "id": "sb-sp-survivor-casual",
+   "held": false
+  },
+  {
+   "base": "sp-survivor",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "One wrong call and you're out, and I want that tension building every week until only one person is left.",
+   "alsoCouldBe": [
+    "sp-guillotine",
+    "sp-pickem",
+    "sp-confidence"
+   ],
+   "note": "one wrong call out, tension until one remains",
+   "id": "sb-sp-survivor-vague",
+   "held": true
+  },
+  {
+   "base": "sp-survivor",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "It's like the knockout thing at my office: one team per week, you choose one you think wins, if they win you live, if they lose you're done. But you can only ever use each team one time, so you can't keep taking the Chiefs. Last person left alive wins the whole season.",
+   "alsoCouldBe": [
+    "sp-guillotine",
+    "sp-pickem"
+   ],
+   "note": "one team a week, lose and out, no reuse of a team, last standing",
+   "id": "sb-sp-survivor-blind",
+   "held": false
+  },
+  {
+   "base": "sp-pick-a-few",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "For every Bruins game, you pick three players you think will end up at the top of the game in the main stat, like points. You get three points for each pick who actually leads. Highest score wins.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-scorer-pool"
+   ],
+   "note": "three players picked, points for each who leads the game",
+   "id": "sb-sp-pick-a-few-plain",
+   "held": false
+  },
+  {
+   "base": "sp-pick-a-few",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "pick 3 players b4 each eagles game, 3 pts for every one who leads the game in the main stat",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-scorer-pool",
+    "sp-game-draft"
+   ],
+   "note": "3 picks, points when a pick leads the game in a stat",
+   "id": "sb-sp-pick-a-few-casual",
+   "held": false
+  },
+  {
+   "base": "sp-pick-a-few",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "Before a Knicks game I want us each to name a few guys we think will have a big night and see who called it.",
+   "alsoCouldBe": [
+    "sp-game-draft",
+    "sp-props",
+    "sp-week-draft"
+   ],
+   "note": "name a few players expected to have a big night",
+   "id": "sb-sp-pick-a-few-vague",
+   "held": false
+  },
+  {
+   "base": "sp-pick-a-few",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "For Cubs games: before first pitch everybody names three guys they think will be the best bat that day, whoever ends up with the most hits or whatever the stat is. If one of yours leads the game in it you get three points each. Little side game while we watch at the bar.",
+   "alsoCouldBe": [
+    "sp-scorer-pool",
+    "sp-props",
+    "sp-game-draft"
+   ],
+   "note": "three players per game, points if one leads the game in the stat",
+   "id": "sb-sp-pick-a-few-blind",
+   "held": true
+  },
+  {
+   "base": "sp-scorer-pool",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Each of us secretly picks three players for the Bruins game. It's fine if two people pick the same player. Every time one of your guys scores a goal, you get a point, and most points wins.",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-game-draft"
+   ],
+   "note": "three private picks, point per goal, duplicates ok",
+   "id": "sb-sp-scorer-pool-plain",
+   "held": true
+  },
+  {
+   "base": "sp-scorer-pool",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "everyone secretly picks 3 eagles, can double up, pt every time one of ur guys scores a td",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-game-draft",
+    "sp-first-scorer"
+   ],
+   "note": "private picks, repeats allowed, point per scoring play",
+   "id": "sb-sp-scorer-pool-casual",
+   "held": false
+  },
+  {
+   "base": "sp-scorer-pool",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "We each root for a few Cubs players to come through, and it's fine if you and I both root for the same guy.",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-hr-pool",
+    "sp-game-draft"
+   ],
+   "note": "rooting for a few players, overlap fine",
+   "id": "sb-sp-scorer-pool-vague",
+   "held": false
+  },
+  {
+   "base": "sp-scorer-pool",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Kind of like the goal scorer thing at the hockey bar: we each secretly write down three guys from the Bruins or whoever they're facing, and you get a point every time one of them lights the lamp. Doesn't matter if two of us wrote the same guy, we both get the points. Most goals from your three wins.",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-first-scorer",
+    "sp-game-draft"
+   ],
+   "note": "secret three players, a point per goal, duplicates allowed",
+   "id": "sb-sp-scorer-pool-blind",
+   "held": false
+  },
+  {
+   "base": "sp-hr-pool",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Before opening day each of us secretly chooses eight hitters, and picking the same guy as someone else is allowed. All season, every home run your guys hit is a point for you. Most dingers at the end wins.",
+   "alsoCouldBe": [],
+   "note": "eight hitters, home runs counted all season, private",
+   "id": "sb-sp-hr-pool-plain",
+   "held": false
+  },
+  {
+   "base": "sp-hr-pool",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick 8 hitters b4 opening day, secret, ok if same guy, all their dingers count all yr",
+   "alsoCouldBe": [],
+   "note": "8 hitters, secret, shared allowed, total home runs",
+   "id": "sb-sp-hr-pool-casual",
+   "held": true
+  },
+  {
+   "base": "sp-hr-pool",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "A fun long-haul thing for baseball where I just cheer on the big power guys all year and see who ends up on top.",
+   "alsoCouldBe": [
+    "sp-scorer-pool",
+    "sp-points",
+    "sp-streak"
+   ],
+   "note": "cheering on power hitters all year, simple",
+   "id": "sb-sp-hr-pool-vague",
+   "held": false
+  },
+  {
+   "base": "sp-hr-pool",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Before opening day each person in our group secretly writes down eight sluggers, and then it's a running count of how many balls those guys hit out of the park all year. The same guy can be on two lists. Whoever's eight add up to the most dingers by October gets the trophy. Like my uncle's softball league.",
+   "alsoCouldBe": [
+    "sp-points",
+    "sp-scorer-pool",
+    "sp-streak"
+   ],
+   "note": "eight hitters picked preseason, secret, duplicates ok, counting homers",
+   "id": "sb-sp-hr-pool-blind",
+   "held": false
+  },
+  {
+   "base": "sp-streak",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every day I pick one hitter. If he gets a hit I keep going, if he goes hitless my run is over. We see who can string together the most days in a row.",
+   "alsoCouldBe": [],
+   "note": "one hitter a day, hit continues, longest run wins",
+   "id": "sb-sp-streak-plain",
+   "held": false
+  },
+  {
+   "base": "sp-streak",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "pick 1 hitter every day, gets a hit and ur streak lives, 0 for 4 and its over, longest wins",
+   "alsoCouldBe": [
+    "sp-hr-pool"
+   ],
+   "note": "daily hitter pick, hit continues streak, longest wins",
+   "id": "sb-sp-streak-casual",
+   "held": false
+  },
+  {
+   "base": "sp-streak",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Something where you keep coming back every day because you don't want to ruin a run you've got going.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-hr-pool",
+    "sp-pick-a-few"
+   ],
+   "note": "daily habit, protecting a run",
+   "id": "sb-sp-streak-vague",
+   "held": true
+  },
+  {
+   "base": "sp-streak",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "Remember that contest MLB ran where you pick one guy every day and he has to get a hit, and if he does your streak goes up one, but if he goes 0 for 4 you're back to zero? That, but with the group. Longest run wins. Chasing DiMaggio's 56.",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-hr-pool"
+   ],
+   "note": "one hitter a day, a hit extends the streak, a hitless day resets it",
+   "id": "sb-sp-streak-blind",
+   "held": false
+  },
+  {
+   "base": "sp-props",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "For each Bruins game I'm making a little sheet with three questions: who wins, who's the top performer in the stats, and whether total goals go over or under the oddsmakers' number. One point for each one right.",
+   "alsoCouldBe": [
+    "sp-parlay",
+    "sp-bank"
+   ],
+   "note": "three fixed calls per game, point each",
+   "id": "sb-sp-props-plain",
+   "held": false
+  },
+  {
+   "base": "sp-props",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "3 picks b4 every eagles game: who wins, top guy of the game, and over or under the total",
+   "alsoCouldBe": [
+    "sp-parlay",
+    "sp-bank",
+    "sp-pick-a-few"
+   ],
+   "note": "three calls per game: winner, stat leader, total",
+   "id": "sb-sp-props-casual",
+   "held": false
+  },
+  {
+   "base": "sp-props",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "I'd like a few little predictions on every Knicks game, a bit of everything, not just who wins.",
+   "alsoCouldBe": [
+    "sp-parlay",
+    "sp-bank",
+    "sp-margin"
+   ],
+   "note": "several small predictions per game, not just the winner",
+   "id": "sb-sp-props-vague",
+   "held": false
+  },
+  {
+   "base": "sp-props",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "For every Cubs game, three quick questions for the group, like a mini betting slip: do they win, which player has the biggest night in the stat that matters, and will the total runs go over or under what the books say. A point for each you nail. Like DraftKings but without money.",
+   "alsoCouldBe": [
+    "sp-parlay",
+    "sp-bank",
+    "sp-ou"
+   ],
+   "note": "three calls per game: winner, stat leader, total vs the line",
+   "id": "sb-sp-props-blind",
+   "held": true
+  },
+  {
+   "base": "sp-ou",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Before every Eagles game, the only call is whether the combined score ends up above or below what the sportsbook set. The number posted when the pick opened is the one that counts. Point for each correct call.",
+   "alsoCouldBe": [],
+   "note": "over or under on one team's games' total",
+   "id": "sb-sp-ou-plain",
+   "held": true
+  },
+  {
+   "base": "sp-ou",
+   "voice": "casual",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "over or under on every knicks game vs the vegas total, pt if ur right",
+   "alsoCouldBe": [
+    "sp-totals",
+    "sp-props",
+    "sp-parlay"
+   ],
+   "note": "over/under on the total before each team game",
+   "id": "sb-sp-ou-casual",
+   "held": false
+  },
+  {
+   "base": "sp-ou",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "Not who wins. I care whether it's a wild high-scoring game or a boring pitchers' duel, and I want us to guess that.",
+   "alsoCouldBe": [
+    "sp-totals",
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "guessing high-scoring versus low-scoring rather than the winner",
+   "id": "sb-sp-ou-vague",
+   "held": false
+  },
+  {
+   "base": "sp-ou",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Just the one thing for me: before each Bruins game, look at the number the sportsbooks put up for total goals, and everybody says if the game ends up higher or lower than it. A point if you're right, most points after the season wins. Like the Super Bowl total but every game.",
+   "alsoCouldBe": [
+    "sp-totals",
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "single call per team game: total above or below the book's line",
+   "id": "sb-sp-ou-blind",
+   "held": false
+  },
+  {
+   "base": "sp-totals",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Each week of the playoffs we guess, for every game, whether the two teams' combined points go over or under the sportsbook's number, using the number from when the pick opened. One point per right guess.",
+   "alsoCouldBe": [],
+   "note": "over or under on every game's total each week",
+   "id": "sb-sp-totals-plain",
+   "held": false
+  },
+  {
+   "base": "sp-totals",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "every wk call over or under on all the mlb games, pt for each one right",
+   "alsoCouldBe": [
+    "sp-ou",
+    "sp-pickem"
+   ],
+   "note": "over/under on every game's total across the week",
+   "id": "sb-sp-totals-casual",
+   "held": true
+  },
+  {
+   "base": "sp-totals",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Every night of the playoffs I want us guessing whether the games turn into shootouts or grinders, across all of them.",
+   "alsoCouldBe": [
+    "sp-ou",
+    "sp-props",
+    "sp-pickem"
+   ],
+   "note": "shootout or grinder guess across many games",
+   "id": "sb-sp-totals-vague",
+   "held": false
+  },
+  {
+   "base": "sp-totals",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Every week I only want to guess one thing across the entire NFL slate, not who wins, but for each game whether it'll go above or below the total points the books posted, like 47.5. Sixteen calls, a point each time you're right, tallied over the season. My buddy who lives at the sportsbook does this.",
+   "alsoCouldBe": [
+    "sp-ou",
+    "sp-ats",
+    "sp-pickem"
+   ],
+   "note": "weekly total higher/lower calls across all games, a point each",
+   "id": "sb-sp-totals-blind",
+   "held": false
+  },
+  {
+   "base": "sp-margin",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "Every Cubs game, we guess who wins and by how many runs. You get a point for picking the right team, and another point goes to whoever's guess for the run difference is closest.",
+   "alsoCouldBe": [],
+   "note": "winner plus margin guess, closest gets a point",
+   "id": "sb-sp-margin-plain",
+   "held": false
+  },
+  {
+   "base": "sp-margin",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "pick the bruins winner n by how many goals, pt for the winner and closest on margin gets one too",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-bank",
+    "sp-pickem-team"
+   ],
+   "note": "winner plus margin guess, closest gets a point",
+   "id": "sb-sp-margin-casual",
+   "held": false
+  },
+  {
+   "base": "sp-margin",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Winning isn't enough for me. I want to guess how the Eagles win, close escape or total blowout, and get credit for being near.",
+   "alsoCouldBe": [
+    "sp-score",
+    "sp-pickem-team",
+    "sp-props"
+   ],
+   "note": "how big the win is, credit for being near",
+   "id": "sb-sp-margin-vague",
+   "held": true
+  },
+  {
+   "base": "sp-margin",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "For the Knicks, before tip, I say they win by 8, my friend says they lose by 3, and so on. You get a point for calling the winner and an extra point to whoever lands closest on how many they win or lose by. Like guessing the jellybeans in the jar, closest takes it.",
+   "alsoCouldBe": [
+    "sp-pickem-team",
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "winner plus a margin guess, closest margin gets a point",
+   "id": "sb-sp-margin-blind",
+   "held": false
+  },
+  {
+   "base": "sp-score",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Before each Bruins game, everybody types in the final score they expect, like 3-2. You get points for just calling the right winner, but way more if you nail the exact score.",
+   "alsoCouldBe": [
+    "sp-margin"
+   ],
+   "note": "call the exact final score",
+   "id": "sb-sp-score-plain",
+   "held": false
+  },
+  {
+   "base": "sp-score",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "guess the final score of every eagles game, pts for the right winner, more if u nail it exact",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-pickem-team"
+   ],
+   "note": "call the final score, bonus for exact",
+   "id": "sb-sp-score-casual",
+   "held": false
+  },
+  {
+   "base": "sp-score",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "I want to say exactly how a Bruins game ends, the whole scoreline, and get extra if I nail it.",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-pickem-team",
+    "sp-props"
+   ],
+   "note": "calling the whole scoreline, extra for exact",
+   "id": "sb-sp-score-vague",
+   "held": false
+  },
+  {
+   "base": "sp-score",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Eagles game Sunday. We each write down the final score, like 27-20 Eagles, and you get something if you called the right winner, and a lot more if you nailed the exact numbers. Like the score guess on the whiteboard at the bar.",
+   "alsoCouldBe": [
+    "sp-margin",
+    "sp-pickem-team",
+    "sp-squares"
+   ],
+   "note": "call the final score; partial for result, more for exact",
+   "id": "sb-sp-score-blind",
+   "held": true
+  },
+  {
+   "base": "sp-first-scorer",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Before each Eagles game, I guess which player will put the first points on the board. Right guess gets you points, wrong gets you nothing.",
+   "alsoCouldBe": [
+    "sp-scorer-pool",
+    "sp-pick-a-few"
+   ],
+   "note": "pick who scores first",
+   "id": "sb-sp-first-scorer-plain",
+   "held": true
+  },
+  {
+   "base": "sp-first-scorer",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "pick who scores first in the bruins game, pts if u get it",
+   "alsoCouldBe": [
+    "sp-scorer-pool",
+    "sp-pick-a-few"
+   ],
+   "note": "picking who scores first",
+   "id": "sb-sp-first-scorer-casual",
+   "held": false
+  },
+  {
+   "base": "sp-first-scorer",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "I want to name the guy who gets the Eagles going early in the game, and that's the whole bet.",
+   "alsoCouldBe": [
+    "sp-pick-a-few",
+    "sp-scorer-pool",
+    "sp-live"
+   ],
+   "note": "naming who gets the scoring started",
+   "id": "sb-sp-first-scorer-vague",
+   "held": false
+  },
+  {
+   "base": "sp-first-scorer",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "Before puck drop everybody throws out one name: who's getting the first goal of the game. Like the first-touchdown-scorer bet at the book, but hockey. Whoever actually puts it in first, the one who called it gets points, everyone else eats it. One guess a game, that's all.",
+   "alsoCouldBe": [
+    "sp-scorer-pool",
+    "sp-pick-a-few"
+   ],
+   "note": "one guess per game: who scores first",
+   "id": "sb-sp-first-scorer-blind",
+   "held": false
+  },
+  {
+   "base": "sp-squares",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "At the Knicks game we each claim boxes on a 10 by 10 grid, then numbers 0 to 9 get randomly assigned along the top and side once everyone's picked. At the end of each quarter, the box matching the last digit of each team's score wins.",
+   "alsoCouldBe": [],
+   "note": "10 by 10 grid, random digits, last digits of scores each quarter",
+   "id": "sb-sp-squares-plain",
+   "held": false
+  },
+  {
+   "base": "sp-squares",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "10x10 grid for the eagles game, grab boxes, numbers drawn after, last digits of score each qtr win",
+   "alsoCouldBe": [],
+   "note": "10x10 grid, drawn digits, last digits of score per quarter",
+   "id": "sb-sp-squares-casual",
+   "held": true
+  },
+  {
+   "base": "sp-squares",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "Something for a Knicks game party where it's all luck, so even people who don't know basketball can win, checking the score each quarter.",
+   "alsoCouldBe": [
+    "sp-live",
+    "sp-pick-a-few"
+   ],
+   "note": "pure luck, party feel, checked each quarter",
+   "id": "sb-sp-squares-vague",
+   "held": false
+  },
+  {
+   "base": "sp-squares",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Like the Super Bowl grid at the bar: a big ten by ten board, you write your name in some boxes, then after it's full they draw the numbers across the top and down the side at random. When a quarter ends, whoever's box lines up with the last digit of each team's score wins. Want that for Eagles games.",
+   "alsoCouldBe": [
+    "sp-score",
+    "sp-bank"
+   ],
+   "note": "10x10 grid, digits drawn after, last digits of score each quarter",
+   "id": "sb-sp-squares-blind",
+   "held": false
+  },
+  {
+   "base": "sp-bank",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "Everybody starts with 500 fake points and can bet them on each Cubs game: over or under on total runs, the winning margin, or who the top player is. Or combine a few bets into one. No real money.",
+   "alsoCouldBe": [
+    "sp-parlay",
+    "sp-props"
+   ],
+   "note": "starting stack of points to bet on several kinds of bet",
+   "id": "sb-sp-bank-plain",
+   "held": false
+  },
+  {
+   "base": "sp-bank",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "everyone gets 500 pts to bet on bruins games, over/under, margin, top scorer, fake money only",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-parlay",
+    "sp-ou"
+   ],
+   "note": "starting pot of points bet on several kinds of game call",
+   "id": "sb-sp-bank-casual",
+   "held": false
+  },
+  {
+   "base": "sp-bank",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "Give everyone a pile of fake chips and let us put them on different things in each Eagles game, big or safe.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-parlay",
+    "sp-ou"
+   ],
+   "note": "a stash of pretend chips spread on different things, go big or safe",
+   "id": "sb-sp-bank-vague",
+   "held": true
+  },
+  {
+   "base": "sp-bank",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "I want to run a fake sportsbook for Knicks games with my buddies. Everybody starts with 500 points of pretend cash, and each game you wager on the over/under, how many they win by, or who the top scorer is, even stack a few on one slip. Never real money. See who's richest at the end.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-parlay",
+    "sp-ou"
+   ],
+   "note": "500-point bankroll wagered on several bet types each game",
+   "id": "sb-sp-bank-blind",
+   "held": false
+  },
+  {
+   "base": "sp-parlay",
+   "voice": "plain",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "For every Bruins game you make two calls: whether total goals go over or under the line, and which player leads the game in scoring. Hit both and your points are tripled.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "two linked calls, both right multiplies points",
+   "id": "sb-sp-parlay-plain",
+   "held": false
+  },
+  {
+   "base": "sp-parlay",
+   "voice": "casual",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "eagles games: call over/under plus the top player of the game, both right and ur pts triple",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-bank"
+   ],
+   "note": "two calls combined, both right triples",
+   "id": "sb-sp-parlay-casual",
+   "held": false
+  },
+  {
+   "base": "sp-parlay",
+   "voice": "vague",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "Let me stack a couple of calls on one Knicks game for a big payoff if I get both right. Risky and fun.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-bank",
+    "sp-ou"
+   ],
+   "note": "stacking calls for a bigger payoff, risky",
+   "id": "sb-sp-parlay-vague",
+   "held": false
+  },
+  {
+   "base": "sp-parlay",
+   "voice": "blind",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "For a Cubs game we do a two-leg bet like at a sportsbook: say whether total runs go over or under the number, and pick which player leads in the main stat. Both have to hit and then you get triple points. Miss one and you're just on the regular, like an accumulator the Brits do.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-bank",
+    "sp-ou"
+   ],
+   "note": "two linked calls in one game, both right triples the points",
+   "id": "sb-sp-parlay-blind",
+   "held": true
+  },
+  {
+   "base": "sp-bracket",
+   "voice": "plain",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Before the first playoff game, everyone fills out who they think wins every matchup all the way to the Super Bowl champion. A pick in the opening round is worth one point and each round after doubles it.",
+   "alsoCouldBe": [
+    "sp-pickem",
+    "sp-confidence"
+   ],
+   "note": "fill out every series to the title, points double by round",
+   "id": "sb-sp-bracket-plain",
+   "held": true
+  },
+  {
+   "base": "sp-bracket",
+   "voice": "casual",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "fill out who wins each series all the way to the finals, later rounds worth double",
+   "alsoCouldBe": [
+    "sp-playoff-draft"
+   ],
+   "note": "pick every series winner through to the title, doubling",
+   "id": "sb-sp-bracket-casual",
+   "held": false
+  },
+  {
+   "base": "sp-bracket",
+   "voice": "vague",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Before October starts I want to map out how the whole thing plays out, who goes all the way, and see whose map holds up.",
+   "alsoCouldBe": [
+    "sp-playoff-draft",
+    "sp-pickem"
+   ],
+   "note": "mapping the whole postseason in advance",
+   "id": "sb-sp-bracket-vague",
+   "held": false
+  },
+  {
+   "base": "sp-bracket",
+   "voice": "blind",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL playoffs",
+    "kind": "playoffs",
+    "playoffs": true
+   },
+   "words": "Like March Madness for the hockey postseason. Before round one starts we write down who we think wins every matchup all the way through to the Cup, including later rounds that haven't been set yet. Round one right ones are worth little and later rounds are worth way more, doubling each time.",
+   "alsoCouldBe": [
+    "sp-playoff-draft",
+    "sp-pickem"
+   ],
+   "note": "series winners every round before it starts, doubling points per round",
+   "id": "sb-sp-bracket-blind",
+   "held": false
+  },
+  {
+   "base": "sp-weeks",
+   "voice": "plain",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "NBA 2026 season",
+    "kind": "slate"
+   },
+   "words": "We draft NBA rosters and set lineups, but there's no head-to-head. Each week, whoever scores the most points of anyone in the group wins that week, and the person with the most weekly wins at the end is champion.",
+   "alsoCouldBe": [
+    "sp-points",
+    "sp-league"
+   ],
+   "note": "top score among everyone each week wins, count of weeks",
+   "id": "sb-sp-weeks-plain",
+   "held": false
+  },
+  {
+   "base": "sp-weeks",
+   "voice": "casual",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "MLB 2026 season",
+    "kind": "slate"
+   },
+   "words": "draft a team, highest score each wk gets the win, most wk wins takes it",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-points"
+   ],
+   "note": "top score of the week wins it, most weeks wins",
+   "id": "sb-sp-weeks-casual",
+   "held": false
+  },
+  {
+   "base": "sp-weeks",
+   "voice": "vague",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "NHL 2026 season",
+    "kind": "slate"
+   },
+   "words": "I want every single week to be its own contest, whoever has the best week gets the glory, even if they were bad before.",
+   "alsoCouldBe": [
+    "sp-league",
+    "sp-points",
+    "sp-guillotine"
+   ],
+   "note": "each week a fresh contest, best week wins",
+   "id": "sb-sp-weeks-vague",
+   "held": true
+  },
+  {
+   "base": "sp-weeks",
+   "voice": "blind",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "NFL 2026 season",
+    "kind": "slate"
+   },
+   "words": "Think of it as a weekly contest instead of one season total: we each draft a full squad and set starters, and every week whoever puts up the biggest number of the whole group wins that week, no head-to-head opponent, and whoever wins the most weeks takes it all. Like the bar giving a prize for top score each week.",
+   "alsoCouldBe": [
+    "sp-points",
+    "sp-league"
+   ],
+   "note": "roster + lineup, highest score each week wins that week, most weeks wins",
+   "id": "sb-sp-weeks-blind",
+   "held": false
+  },
+  {
+   "base": "sp-live",
+   "voice": "plain",
+   "page": {
+    "sport": "baseball",
+    "espn": "baseball/mlb",
+    "show": "Cubs games",
+    "kind": "game"
+   },
+   "words": "While the Cubs are playing, we guess what happens next: the next at-bat, whether someone scores this inning. The sooner you make the call, the bigger the payout when you're right.",
+   "alsoCouldBe": [],
+   "note": "calls on what happens next during the game, earlier pays more",
+   "id": "sb-sp-live-plain",
+   "held": false
+  },
+  {
+   "base": "sp-live",
+   "voice": "casual",
+   "page": {
+    "sport": "hockey",
+    "espn": "hockey/nhl",
+    "show": "Bruins games",
+    "kind": "game"
+   },
+   "words": "call whats next during the bruins game, next goal and stuff, earlier u call it the more pts",
+   "alsoCouldBe": [
+    "sp-first-scorer"
+   ],
+   "note": "calling the next event as it happens, earlier pays more",
+   "id": "sb-sp-live-casual",
+   "held": false
+  },
+  {
+   "base": "sp-live",
+   "voice": "vague",
+   "page": {
+    "sport": "football",
+    "espn": "football/nfl",
+    "show": "Eagles games",
+    "kind": "game"
+   },
+   "words": "I want to be predicting stuff while the game is happening, in real time, and get more for being bold and early.",
+   "alsoCouldBe": [
+    "sp-props",
+    "sp-first-scorer",
+    "sp-bank"
+   ],
+   "note": "in real time during the game, early pays more",
+   "id": "sb-sp-live-vague",
+   "held": false
+  },
+  {
+   "base": "sp-live",
+   "voice": "blind",
+   "page": {
+    "sport": "basketball",
+    "espn": "basketball/nba",
+    "show": "Knicks games",
+    "kind": "game"
+   },
+   "words": "While the Knicks are playing, I'd like to shout a guess for what happens next, like the next basket or who scores next, right then on my phone. And the sooner you say it before it actually happens, the more it's worth. Like in-game betting on FanDuel but for points.",
+   "alsoCouldBe": [
+    "sp-bank",
+    "sp-props"
+   ],
+   "note": "calls made during the game about what happens next; earlier pays more",
+   "id": "sb-sp-live-blind",
+   "held": true
+  }
+ ],
+ "changes": []
+}

@@ -217,4 +217,42 @@ function nearestBases(spec) {
   return new Set(at.filter(([, d]) => d === best).map(([id]) => id));
 }
 
-module.exports = { compare, nearestBases, shapeOf, numbersOf, tokensOf, facetsAll: safeFacets };
+let SPORT_FACETS = null;
+/** The sports games nearest a game on a league (start-gallery/sports.js: each game its league offers, built there), by the same
+ *  distance; a game not built yet has no setup to be near. */
+function nearestSportBases(spec, league) {
+  if (!spec || !league) return new Set();
+  const S = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "sports.js"));
+  SPORT_FACETS = SPORT_FACETS || new Map();
+  if (!SPORT_FACETS.has(league)) {
+    const family = S.familyOf(league);
+    const list = [];
+    for (const b of S.SPORT_BASES) {
+      if (!b.sports.includes(family) || (Array.isArray(b.leagues) && !b.leagues.includes(league)) || b.coming) continue;
+      let s = null;
+      try {
+        s = S.sportSpec(S.sportBase(b, league), league, null);
+      } catch {
+        s = null;
+      }
+      if (s) list.push({ id: b.id, f: safeFacets(s), shape: shapeOf(s) });
+    }
+    SPORT_FACETS.set(league, list);
+  }
+  const want = safeFacets(spec);
+  const shape = shapeOf(spec);
+  let best = Infinity;
+  const at = [];
+  for (const x of SPORT_FACETS.get(league)) {
+    let d = 0;
+    for (const v of want) if (!x.f.has(v)) d += KIND_KEYS.has(v.split("=")[0]) ? 10 : 1;
+    for (const v of x.f) if (!want.has(v)) d += KIND_KEYS.has(v.split("=")[0]) ? 10 : 1;
+    for (const v of shape) if (!x.shape.has(v)) d += 2;
+    for (const v of x.shape) if (!shape.has(v)) d += 2;
+    at.push([x.id, d]);
+    best = Math.min(best, d);
+  }
+  return new Set(at.filter(([, d]) => d === best).map(([id]) => id));
+}
+
+module.exports = { compare, nearestBases, nearestSportBases, shapeOf, numbersOf, tokensOf, facetsAll: safeFacets };

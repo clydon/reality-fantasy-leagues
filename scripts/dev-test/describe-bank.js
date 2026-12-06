@@ -49,8 +49,8 @@ const CHOICES = Number(opt("choices", "3"));
 const ONLY = opt("only", null) ? new Set(opt("only", "").split(",")) : null;
 const FAILS = args.includes("--fails");
 const CHANGES = opt("changes", "on") !== "off";
-if (!["words", "meaning", "both", "model", "gpt", "gpt-order"].includes(READER) || !["held", "tune", "all"].includes(PART)) {
-  console.error("usage: describe-bank.js [--reader=words|meaning|both|model|gpt|gpt-order] [--part=held|tune|all] [--choices=3] [--only=a,b] [--json=out] [--fails] [--bank=file] [--model-reader=model.js]");
+if (!["words", "meaning", "both", "model", "gpt", "gpt-order", "gpt-shortlist"].includes(READER) || !["held", "tune", "all"].includes(PART)) {
+  console.error("usage: describe-bank.js [--reader=words|meaning|both|model|gpt|gpt-order|gpt-shortlist] [--part=held|tune|all] [--choices=3] [--only=a,b] [--json=out] [--fails] [--bank=file] [--model-reader=model.js]");
   process.exit(2);
 }
 
@@ -143,8 +143,10 @@ function gptKit() {
 function gptPrompt(row) {
   const { Words, Bank, Cap, tracker } = gptKit();
   const ctx = Bank.ctxOf(row.page);
-  const opts = { ...Bank.checkOpts(row.page, row.words, ctx), kind: "show" };
-  const manual = Words.manualFor(ctx, { kind: "show", examples: Cap.rowsOf(tracker), show: row.page.show, games: [] });
+  // A sports page as Describe's route asks it (game-words.ts: the sport's manual and its standard games, checked as a sport's).
+  const kind = row.page.sport ? "sport" : "show";
+  const opts = { ...Bank.checkOpts(row.page, row.words, ctx), kind };
+  const manual = Words.manualFor(ctx, { kind, examples: Cap.rowsOf(tracker), show: row.page.show, games: opts.games || [] });
   return { prompt: Words.gamePrompt({ pack: opts.pack, manual, words: row.words }), opts };
 }
 async function gptAsk(prompt) {
@@ -165,7 +167,7 @@ async function gptAsk(prompt) {
 }
 function gptVerdict(row, result) {
   const { K, labelBases } = gptKit();
-  const nearest = result && result.spec ? [...K.nearestBases(result.spec)] : [];
+  const nearest = result && result.spec ? [...(row.page.sport ? K.nearestSportBases(result.spec, row.page.espn) : K.nearestBases(result.spec))] : [];
   const which = ((result && result.ask) || []).find((a) => a.part === "preset" && /which game/i.test(a.question || ""));
   // Playable as Describe's result screen counts it (describe.tsx Heard): a game, its sentence, no problems; a question about a detail
   // ("Just tonight's episode, or the rest of the season?": state "ask") is One thing to settle, not doubt about which game.
@@ -181,23 +183,45 @@ function gptVerdict(row, result) {
 // menu, or offers a choice; its answer is built through the catalog. Same bot, pacing and log as gpt; its own log file.
 let GO = null;
 const gptOrder = () => (GO = GO || require("./writer-spike/gpt-order.js"));
-/** A row's request and its answer's verdict, for the gpt readers: today's request (gpt) or the small ask (gpt-order). */
+// --reader=gpt-shortlist: the small ask cut to our readers' shortlist, with our model's draft to check (Decided 4, the user's shape,
+// 2026-12-06: our model first, then ChatGPT on a smaller request, every ask). The shortlists and drafts are describe-shortlist.js's,
+// kept in its cache (--shortlist-tag, default r6; --shortlist-k games, default 8); every row needs one. Scored as gpt-order; each
+// log entry keeps its shortlist and draft.
+const SHORT_TAG = opt("shortlist-tag", "r6");
+const SHORT_K = Number(opt("shortlist-k", "8"));
+let SL = null;
+function shortlistOf(id) {
+  if (!SL) {
+    const S = require("./describe-shortlist.js");
+    SL = { S, rows: new Map(S.readJsonl(S.cacheFile(SHORT_TAG)).map((x) => [x.id, x])) };
+  }
+  const e = SL.rows.get(id);
+  if (!e || e.noPage || !e.draft) throw new Error(`no shortlist and draft for ${id} in ${SL.S.cacheFile(SHORT_TAG)}: run describe-shortlist.js --tag=${SHORT_TAG} with the model's server`);
+  return { shortlist: SL.S.merged(e).slice(0, SHORT_K), draft: e.draft };
+}
+/** The small ask's verdict on a row: the game it built, placed as today's request's game is (on the gallery's nearest bases: a
+ *  Fantasy league ordered with teams is the Team battle card's game), and the base it named. */
+function orderVerdict(row, pg) {
+  return (answer) => {
+    const r = gptOrder().read(answer, pg);
+    const named = r.order ? r.order.base : null;
+    const nearest = [...new Set([...(named ? [named] : []), ...(r.spec ? gptKit().K.nearestBases(r.spec) : [])])];
+    const guess = nearest.includes(row.base) ? row.base : named;
+    const cant = (r.cant || []).map((c) => `${c.what} | ${c.why}`);
+    return { sure: r.sure, guess, nearest, choices: r.choices, cls: gptClass(row, r.sure, nearest, r.choices, cant), cant, state: r.fit || "unreadable", asked: r.or && r.or.length ? r.or.map((o) => o.base) : null };
+  };
+}
+/** A row's request and its answer's verdict, for the gpt readers: today's request (gpt), the small ask (gpt-order), or the small ask
+ *  cut to a shortlist (gpt-shortlist, its shortlist and draft in `extra` for the log). */
 function gptCase(row) {
   if (READER === "gpt-order") {
     const pg = pageFor(row.page);
-    return {
-      prompt: gptOrder().prompt(row.words, pg),
-      verdict: (answer) => {
-        const r = gptOrder().read(answer, pg);
-        // Placed as today's request's game is: the game it built, on the gallery's nearest bases (a Fantasy league ordered with
-        // teams is the Team battle card's game), and the base it named.
-        const named = r.order ? r.order.base : null;
-        const nearest = [...new Set([...(named ? [named] : []), ...(r.spec ? gptKit().K.nearestBases(r.spec) : [])])];
-        const guess = nearest.includes(row.base) ? row.base : named;
-        const cant = (r.cant || []).map((c) => `${c.what} | ${c.why}`);
-        return { sure: r.sure, guess, nearest, choices: r.choices, cls: gptClass(row, r.sure, nearest, r.choices, cant), cant, state: r.fit || "unreadable", asked: r.or && r.or.length ? r.or.map((o) => o.base) : null };
-      },
-    };
+    return { prompt: gptOrder().prompt(row.words, pg), verdict: orderVerdict(row, pg) };
+  }
+  if (READER === "gpt-shortlist") {
+    const pg = pageFor(row.page);
+    const extra = shortlistOf(row.id);
+    return { prompt: gptOrder().prompt(row.words, pg, extra), verdict: orderVerdict(row, pg), extra };
   }
   const { prompt, opts } = gptPrompt(row);
   return { prompt, verdict: (answer) => gptVerdict(row, answer ? gptKit().Words.checkAnswer(answer, opts) : null) };
@@ -239,7 +263,7 @@ async function gptRows(rows) {
     const ours = !!a.answer && (!a.provider || a.provider === want);
     fellBack = a.answer && !ours ? fellBack + 1 : 0;
     const v = kase.verdict(a.answer);
-    const entry = { id: row.id, base: row.base, voice: row.voice, page: row.page.show, words: row.words, held: !!row.held, answered: ours, provider: a.provider, seconds: Math.round(a.seconds), detail: a.detail, ...v, answer: a.answer };
+    const entry = { id: row.id, base: row.base, voice: row.voice, page: row.page.show, words: row.words, held: !!row.held, answered: ours, provider: a.provider, seconds: Math.round(a.seconds), detail: a.detail, ...(kase.extra || {}), chars: kase.prompt.length, ...v, answer: a.answer };
     if (ours) done.set(row.id, entry);
     fs.appendFileSync(log, JSON.stringify(entry) + "\n");
     console.log(`${pad(done.size, 4)} ${pad(row.id, 26)} ${pad(a.provider || "-", 8)} ${pad(`${Math.round(a.seconds)}s`, 6)} ${pad(v.cls, 11)} ${v.nearest.slice(0, 3).join(",")}${a.detail ? `  (${String(a.detail).slice(0, 80)})` : ""}`);

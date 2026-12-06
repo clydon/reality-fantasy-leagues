@@ -7,9 +7,13 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
 const C = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "index.js"));
+const SG = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "sports.js"));
 const { ctxOf, pageName } = require(path.join(ROOT, "scripts", "engine-capabilities.js"));
 
 const BANK = path.join(ROOT, "tests", "fixtures", "game-words", "blind-bank.json");
+/** The sports check's bank (the big 4's games: start-gallery/sports.js), built the same way. */
+const SPORTS_BANK = path.join(ROOT, "tests", "fixtures", "game-words", "sports-blind-bank.json");
+const SPORT_GAMES = new Map(SG.SPORT_BASES.map((b) => [b.id, b]));
 
 // ---------- pages (as writer-eval.js reads them) ----------
 
@@ -40,8 +44,9 @@ function pageFor(p) {
 
 // ---------- classes ----------
 
-/** A base the app can't make yet: its gallery card has no game (coming, or needing another game set up first). */
-const notYet = (id) => !(C.baseById(id) || {}).spec;
+/** A base the app can't make yet: its gallery card has no game (coming, or needing another game set up first); a sports game by its
+ *  own state in the sports catalog (coming, or needing the couch's game last season). */
+const notYet = (id) => (SPORT_GAMES.has(id) ? !!(SPORT_GAMES.get(id).coming || SPORT_GAMES.get(id).needs) : !(C.baseById(id) || {}).spec);
 
 /** The class of a reader's answer by the base it named: right, should-ask (sure on a game the words could fairly mean, said vaguely
  *  or blind), wrong (sure on another), choice (unsure, the meant game among its choices), lost. */
@@ -63,4 +68,4 @@ function gptClass(row, sure, nearest, choices, cant) {
   return choices.includes(row.base) ? "choice" : "lost";
 }
 
-module.exports = { BANK, pageFor, notYet, classOf, gptClass };
+module.exports = { BANK, SPORTS_BANK, SPORT_GAMES, pageFor, notYet, classOf, gptClass };

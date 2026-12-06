@@ -52,10 +52,12 @@ const readJsonl = (f) =>
 
 // ---------- the rankings, asked once and kept ----------
 
+/** Each row's rankings and our model's draft (its answer lines, model.js read's raw: what a shortlist request hands GPT to check),
+ *  asked once and kept; a row kept before drafts were (2026-12-06) gets its draft added. */
 async function rankings(rows) {
   const done = new Map(readJsonl(CACHE).map((x) => [x.id, x]));
-  const left = rows.filter((r) => !done.has(r.id));
-  if (left.length && !ASK) console.log(`${left.length} rows have no ranking in ${CACHE} (--ask=off): left out`);
+  const left = rows.filter((r) => !done.has(r.id) || (!done.get(r.id).noPage && done.get(r.id).draft === undefined));
+  if (left.length && !ASK) console.log(`${left.length} rows have no ranking or draft in ${CACHE} (--ask=off): left out or draftless`);
   if (left.length && ASK) {
     const M = require(MODEL_JS);
     const meaning = require("./writer-spike/meaning.js");
@@ -64,8 +66,17 @@ async function rankings(rows) {
     let n = 0;
     for (const row of left) {
       const pg = pageFor(row.page);
+      const had = done.get(row.id);
+      if (had && pg) {
+        const e = { ...had, draft: (await M.read(row.words, pg)).raw };
+        done.set(row.id, e);
+        fs.appendFileSync(CACHE, JSON.stringify(e) + "\n");
+        if (++n % 25 === 0) console.log(`  ${n} of ${left.length} drafted`);
+        continue;
+      }
       let e = { id: row.id, model: sv.name };
       if (pg) {
+        e.draft = (await M.read(row.words, pg)).raw;
         const top = await M.bases(row.words, pg, K);
         let mean = [];
         try {
@@ -172,7 +183,10 @@ function shortlistPrompt(words, pg, ids, draftChanges, lean, others = "names") {
 
 // ---------- the report ----------
 
-(async () => {
+// describe-bank.js --reader=gpt-shortlist reads the kept rankings and drafts through these.
+module.exports = { merged, readJsonl, cacheFile: (tag) => path.join(ROOT, ".ui-atlas", "describe-bank", `shortlist-${tag}.jsonl`) };
+
+if (require.main === module) (async () => {
   const bank = JSON.parse(fs.readFileSync(opt("bank", BANK), "utf8"));
   const rows = bank.rows;
   const ranks = await rankings(rows);
