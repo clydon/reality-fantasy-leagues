@@ -196,8 +196,8 @@ What it says:
       - Inside the family of one game's question sheets (props, margin, betting pool, parlay, over/under), several land on a
         neighbour. Some of those are the scorer's placement as much as the game: those games' setups are near twins.
     - The Betting pool is never reached.
-  - **Sports onto the small ask: built 2026-12-06, on local master, not pushed** (the user: "Yes, start moving sports onto the
-    small request").
+  - **Sports onto the small ask: built 2026-12-06, live the same day (de6f9e66, the user: "Yes push")** (the user: "Yes, start
+    moving sports onto the small request").
     - **The menu** is the page's own games as Start a game shows them (start-gallery/sports.js `sportGallery`): in full, those
       that can't be made here marked, the sport's games made for another page apart in a line each.
     - **Only the changes Start a game offers** on the games that play there (`changeStates`), so nothing show-only reaches it.
@@ -214,8 +214,10 @@ What it says:
     - Checks: `tests/game-words-small-ask.test.js` (the sports menu, examples, a game made for a team's page) and
       `scripts/dev-test/check-describe-sports.js` (the real route with the stand-in bot, at 390, ALL PASS).
     - The bank's team pages are real team pages: capability-rows' cadence "game".
-    - **Measuring on ChatGPT (running):** the first 20 descriptions find the game 20 times (14 right, 6 a fair choice), none
-      wrong, none lost. Today's request on the same 20 found 15, with 4 wrong.
+    - **Measuring on ChatGPT (running, held rows first):** the first 49 find the game 48 times (37 right, 11 a fair choice), none
+      lost; 1 sure and wrong (a head-to-head league read as most weeks won, near twins). Today's request on the same 49 found 37
+      (31 right, 6 an honest not yet), with 6 wrong and 4 lost. The 35 held: 35 found against 25, none wrong against 6.
+      Median request 15,400 characters against today's 37,700 on these pages.
 - **D2. Today's GPT on the bank:** the current prompt, the baseline every later change must match or beat. Running since
   2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
   `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored

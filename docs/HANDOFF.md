@@ -17,9 +17,21 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: a week's Pick'em, one sheet and informed picks, pushed 2026-12-06 evening)
+## Live (production = origin/master: Describe on a sport's page asks the small request, pushed 2026-12-06 evening)
 
 Newest first. The plan or archive section named holds the detail.
+- **Describe on a sport's page asks the small request** (2026-12-06, de6f9e66, ready 22:15 UTC). Pushed on the user's word: "Yes
+  push". No migration. [PLAN-describe-anything.md](PLAN-describe-anything.md) D1b.
+  - **What went out:** a sport's first ask sends its page's own games (a median 15,400 characters against today's request's
+    37,700 on the bank's sports pages), with today's request its fallback; Describe draws a sport's games with the gallery's pictograms; a sure
+    answer names its game as the gallery does (a guillotine league had read "Weekly Lineup").
+  - **Why it went:** on the 35 held sports descriptions on ChatGPT it found the game all 35 times (24 right, 11 a fair choice),
+    none wrong; today's request found 25, with 6 wrong and 3 lost.
+  - **The gate:** tsc, npm test (2,912), a production build; eslint src only BACKLOG 26's three;
+    `scripts/dev-test/check-describe-sports.js` at 390, ALL PASS.
+  - **After the deploy:** its first 15 minutes, 143 requests: 141 OK, 2 signed out, no 5xx; only the usual pg SSL notice.
+  - **Rode along:** the Pick'em session's HANDOFF and BACKLOG 423 (d987e467).
+  - **Still measuring:** the same request on all 140 sports descriptions on ChatGPT (49 so far: 48 found, 1 sure and wrong).
 - **A week's Pick'em: one sheet, informed picks, picks at kickoff** (2026-12-06; the user: "Implement and push when ready"). No
   migration. Walkthrough round 21 ([WALKTHROUGH.md](WALKTHROUGH.md)); the journey
   [design-round/week-pickem-journey.md](design-round/week-pickem-journey.md); story https://claude.ai/artifact/3V9Hg6t1YnpFfU1aMoeFu1.
@@ -224,7 +236,7 @@ Newest first. The plan or archive section named holds the detail.
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
-  production since 2026-12-06 (824e8064; D3b and D1b still measuring):
+  production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66; D1b's full run still measuring):
   - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick) on all 224
     descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
     is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",
