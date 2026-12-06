@@ -12,9 +12,10 @@
 // and offers what plays.
 //
 //   npm run dev  (or a second server, and BASE=http://localhost:3013 for this script)
-//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep] [--art] [--variant=folded]
+//   node scripts/dev-test/check-describe-choice.js <outDir> [--width=390] [--rows=bb-bank-vague,bb-market-vague,...] [--keep] [--art]
 //   --art: the fixture's show in the real Survivor's art (fixture-art.js), for the story's frames.
-//   --variant=folded: what their words left open, folded to each answer with Change (open-fold.tsx; the user's pick, 2026-12-05).
+// What their words left open: the team and the draft fold to their answer with Change (open-fold.tsx, the user's mix, 2026-12-06),
+// a small question's control stays open; the check opens a folded one before using its control.
 //
 // Needs the runs' logs: .ui-atlas/describe-bank/gpt-chatgpt.jsonl and gpt-order-chatgpt.jsonl (describe-bank.js --reader=gpt and
 // --reader=gpt-order), each row answered by both. Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows
@@ -41,7 +42,7 @@ fs.mkdirSync(out, { recursive: true });
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
 const WIDTH = Number(opt("width", "390"));
 const KEEP = args.includes("--keep");
-const FOLDED = opt("variant", "") === "folded";
+
 /** The rows: two choices of bets and timing, one with a game still coming, and one that isn't built yet. */
 const ROWS = opt("rows", "bb-bank-vague,bb-market-vague,bb-beatbot-vague,bb-livecalls-plain").split(",");
 
@@ -85,18 +86,11 @@ function answersOf(file) {
     const b = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers });
     browser = b;
     const { page } = b;
-    if (FOLDED)
-      await page.addInitScript(() => {
-        try {
-          localStorage.setItem("gys_leftopen", "folded");
-        } catch {
-          /* private mode */
-        }
-      });
-    /** Open a folded question's control (option B), and fold it again after. */
+    /** Open a folded question's control (the team, the draft: the user's mix). */
     const unfold = async (key) => {
-      if (!FOLDED) return;
-      await page.locator(`[data-describe-open-q="${key}"] [data-describe-change]`).click().catch(() => {});
+      const change = page.locator(`[data-describe-open-q="${key}"] [data-describe-change][aria-expanded="false"]`);
+      if (!(await change.count())) return;
+      await change.click().catch(() => {});
       await page.waitForTimeout(250);
     };
     // Every frame, and its words over words (docs/DESIGN-PROCESS.md: the story's frames are checked for them before it's published).
@@ -198,7 +192,7 @@ function answersOf(file) {
             while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
             return p ? Math.round(el.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop) : null;
           }).catch(() => null);
-          console.log(`  ${id}: the game's own screen starts ${into} px into the answer (${FOLDED ? "folded" : "open"})`);
+          console.log(`  ${id}: the game's own screen starts ${into} px into the answer`);
           await shot(`${id}-after-open`);
           // The second question as it lands, for a story's before and after.
           if (openQs > 1) {

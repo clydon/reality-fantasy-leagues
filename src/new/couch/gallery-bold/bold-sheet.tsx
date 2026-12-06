@@ -22,7 +22,7 @@ import { openQuestions } from "./open-questions";
 import { TeamControl, teamLine, type TeamSet } from "./team-control";
 import { DraftControl, type Setting } from "./draft-control";
 import { draftLine } from "./draft-words";
-import { FoldedQuestion, useLeftOpenFolded } from "./open-fold";
+import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
 import { BaseSquare, CatHead, ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
@@ -1550,8 +1550,6 @@ function BaseBody(p: {
  */
 function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; pg: Input["pg"]; said: string[]; nouns: Input["nouns"]; onSpec: (row: string, s: Spec) => void }) {
   const asks = useMemo(() => openQuestions(gm, game.spec, pg, said), [gm, game.spec, pg, said]);
-  // Option B of the user's comparison (open-fold.tsx): each question folded to its answer, Change to open its control.
-  const folded = useLeftOpenFolded();
   if (!asks.length) return null;
   return (
     <div data-describe-open className="mt-7">
@@ -1568,11 +1566,13 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
             ) : (
               <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
             );
-          // Folded, the answer is the control's own sentence (the team's, the draft's), else the value it's set to.
-          const answer = q.key === "team" ? teamLine(game.spec, nouns.person, nouns.people) : q.key === "draft" ? draftLine(game.spec, nouns.person) : valueWords(q.control);
+          // The user's mix (open-fold.tsx): the tall controls (the team, the draft) fold to their own sentence with Change; a small
+          // control stays open, one tap from changed.
+          const big = q.key === "team" || q.key === "draft";
+          const answer = q.key === "team" ? teamLine(game.spec, nouns.person, nouns.people) : draftLine(game.spec, nouns.person);
           return (
             <div key={q.key} data-describe-open-q={q.key} className="border-t border-border/70 p-3.5 first:border-t-0">
-              {folded ? (
+              {big ? (
                 <FoldedQuestion ask={say(q.ask, nouns)} answer={answer} data={q.key}>
                   {control}
                 </FoldedQuestion>
@@ -1588,15 +1588,6 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
       </div>
     </div>
   );
-}
-
-/** A control's value in words, for a folded question's answer: the option it's set to, a number, on or off. */
-function valueWords(k: { value?: unknown; def: unknown; kind: string; options?: [unknown, string, string?][] }) {
-  const v = k.value ?? k.def;
-  const o = k.options?.find((x) => String(x[0]) === String(v));
-  if (o) return o[1];
-  if (k.kind === "switch") return v ? "On" : "Off";
-  return String(v);
 }
 
 /** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */

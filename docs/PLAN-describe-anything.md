@@ -203,9 +203,9 @@ What it says:
     - picking 70 (Can two of you have the same castaway? 51 alone, 23% of answers: the team's one question freed the second
       slot);
     - amount 38, scoring 20, timing 9.
-  - **Round 2, how everyone gets their castaways: built and checked 2026-12-06, its story waiting on the user**
-    (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm, with the user's pick between Describe's left-open questions open or
-    folded, open-fold.tsx).
+  - **Round 2, how everyone gets their castaways: built and checked 2026-12-06**
+    (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm). On it the user picked the mix for Describe's left-open questions: the
+    team and the draft fold to their sentence with Change, small questions stay open (open-fold.tsx).
     - Papers: docs/design-round/draft-control-*.md. The control: `draft-control.tsx`, its words in `draft-words.ts`.
     - The check: `scripts/dev-test/check-draft-control.js`.
     - Its catalog fixes are in the papers. The pool moved to round 2b (BACKLOG 413).

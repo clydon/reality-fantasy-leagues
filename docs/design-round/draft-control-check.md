@@ -53,8 +53,10 @@ pass), with no words over words in any frame.
 - **The sharing mark:** words only (both reviews).
 - **Coming back after a cut:** the team is given back, said before the tap (PFD's R4 and R5: trying is safe).
 - **The toast for "Everyone picks their own":** "Made it shared: …", the approved button's words for the same act (R5).
-- **Open or folded on Describe:** the user's. Both reviews raised it, and the user asked to see both (2026-12-05). Option B
-  (folded, open-fold.tsx) renders beside option A from one build until the pick.
+- **Open or folded on Describe:** the user's. Both reviews raised it, and the user asked to see both (2026-12-05).
+  - **The user picked the mix (2026-12-06: "Lets do mix then").** The tall controls (the team, the draft) fold to their sentence
+    with Change (open-fold.tsx); a small question's control stays open.
+  - Measured: the stock-market answer's game starts 743 px in, not 1,687; the betting pool's small questions stay one tap away.
 
 ## Left open
 

@@ -3,24 +3,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { FOCUS } from "./parts";
 
-// What Describe's words left open, folded (option B of the left-open comparison; the user, 2026-12-05: "I want to see both options
-// and I'll pick which is best"). Since D4b's rounds, a question's control can be tall (the team about 450 px, the draft about 400).
-// Folded, each question is its ask and its answer (the usual we picked, said in the control's own sentence), with Change to open the
-// control in place and Done to fold it again. Option A, today's, shows every control open. Which one stays is the user's pick; the
-// other goes (until then this one shows where `localStorage.gys_leftopen` is "folded", so both render from one build:
-// scripts/dev-test/check-describe-choice.js --variant=folded sets it).
-
-/** Option B, while the user compares (read once, on the client: the answer only renders there). */
-export function useLeftOpenFolded() {
-  const [folded] = useState(() => {
-    try {
-      return window.localStorage.getItem("gys_leftopen") === "folded";
-    } catch {
-      return false;
-    }
-  });
-  return folded;
-}
+// A question Describe's words left open, folded to its answer (the user's pick, 2026-12-06: "Lets do mix then", from the comparison
+// of every control open, every one folded, or a mix). Since D4b's rounds a question's control can be tall (the team about 450 px,
+// the draft about 400), so those two are folded: the ask and the usual we picked, said in the control's own sentence, with Change
+// to open the control in place and Done to fold it again. A small question's control (a few chips, a stepper) stays open: folding
+// it saves no room and costs a tap. Measured on the stock-market answer: its game's own screen starts 743 px in, not 1,687.
 
 /** One question, folded to its answer until Change opens its control. */
 export function FoldedQuestion({ ask, answer, data, children }: { ask: string; answer: ReactNode; data: string; children: ReactNode }) {

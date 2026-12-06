@@ -215,8 +215,7 @@ Newest first. The plan or archive section named holds the detail.
   - **Round 2, picking: built and checked 2026-12-06, waiting on the user**
     (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
-    - The user's pick on that page: Describe's left-open questions open, folded (open-fold.tsx, switched by
-      localStorage.gys_leftopen for the comparison) or a mix. The loser goes.
+    - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
     - **D3 live in progress (2026-12-06):** the small request moving into the route behind Describe, a show's first ask, with
       today's request as the fallback. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
     Pending: the bank's wording.
