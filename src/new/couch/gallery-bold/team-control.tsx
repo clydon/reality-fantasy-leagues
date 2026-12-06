@@ -5,6 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import type { Spec } from "@/lib/game/start-gallery/index.js";
 import { Btn } from "../../ui/parts";
 import { toast } from "../../ui/toast";
+import { draftOf, shareWords } from "./draft-words";
 import { FOCUS, GROUP, ROW, Radio } from "./parts";
 
 // Your team, as one control (D4b round 1: docs/design-round/team-control-spec.md, -first-view.md, -check.md). People decide a team in
@@ -197,7 +198,8 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
     if (!onShare) return;
     const undo = onShare();
     setWhy(null);
-    toast(`Made it shared: anyone can have the same ${person}, and everyone drafts in private`, { undo });
+    // The same act as choosing "Everyone picks their own" in the draft control, in the same words (round 2: draft-words.ts).
+    toast(shareWords(spec, person).toast, { undo });
     lineRef.current?.focus({ preventScroll: true });
   };
   const stop = (at: "each" | "n", reason: string | null) => {
@@ -226,7 +228,7 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
         ? `Anyone can have the same ${person}.`
         : `Each ${person} goes to one of you.`
       : shared
-        ? `Anyone can have the same ${person}${t.order === "blind" ? ", and everyone drafts in private" : ""}.${atLimit ? ` Only ${pool} still in.` : ""}`
+        ? `${draftOf(spec).way === "draw" ? `Anyone can be dealt the same ${person}` : `Anyone can have the same ${person}`}.${atLimit ? ` Only ${pool} still in.` : ""}`
         : `${pool} ${people} still in for ${couch} of you: up to ${limit} each when nobody shares.`;
   const shown = (w: "best" | "start") => (t.way === w ? t.n : startN);
   const wayWords: Record<Way, { title: string; asks: string }> = {
@@ -262,7 +264,7 @@ export function TeamControl({ spec, pool, couch, person, people, apply, test, on
             <Btn tone="optional" data-team-share onClick={share} className="h-11 px-3.5">
               Make it shared
             </Btn>
-            <span className="min-w-0 flex-1 basis-40 text-[13px] leading-snug text-muted-foreground">Anyone can have the same {person}; everyone drafts in private.</span>
+            <span className="min-w-0 flex-1 basis-40 text-[13px] leading-snug text-muted-foreground">{shareWords(spec, person).line}</span>
           </div>
         )}
         {why?.at === "each" && <p className="mt-1.5 text-[14px] leading-snug text-foreground">{why.text}</p>}

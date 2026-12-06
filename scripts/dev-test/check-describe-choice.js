@@ -213,6 +213,25 @@ function answersOf(file) {
             await page.waitForTimeout(400);
           }
         }
+        // How everyone gets their castaways, one control (D4b round 2): another way's tap applies at once, its sentence follows, and
+        // nothing is asked of the AI.
+        if (await page.locator('[data-describe-open-q="draft"]').count()) {
+          const Q = '[data-describe-open-q="draft"]';
+          const line = () => page.locator(`${Q} [data-draft-line]`).innerText().catch(() => "");
+          const was = await line();
+          const before = posts;
+          const to = await page.locator(`${Q} [data-draft-way]:not([data-quiet])[aria-checked="false"]`).first().getAttribute("data-draft-way");
+          await page.locator(`${Q} [data-draft-way="${to}"]`).click();
+          await page.waitForTimeout(300);
+          const now = await line();
+          check(now !== was && posts === before, `${id}: the draft's way applies at once ("${was}" → "${now}")`);
+          await page.locator(Q).scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(200);
+          await shot(`${id}-after-draft`);
+          // Back to the answer's top, for the checks after that measure where the rows sit.
+          await page.locator("[data-describe-question]").scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(200);
+        }
         // A tap on another: the plate, the rules and Start move at once, asking nothing; the rows don't move.
         const other = opts.findIndex((o, i) => i !== first && o.state === "plays");
         if (other >= 0) {

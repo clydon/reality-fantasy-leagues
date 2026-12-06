@@ -20,6 +20,7 @@ import { jobKey, setJob } from "./ai-jobs";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
 import { TeamControl, teamLine, type TeamSet } from "./team-control";
+import { DraftControl, type Setting } from "./draft-control";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
 import { BaseSquare, CatHead, ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
@@ -1558,6 +1559,8 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
             <p className="mb-2.5 text-[16px] font-semibold leading-snug">{say(q.ask, nouns)}</p>
             {q.key === "team" ? (
               <TeamControl asked spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={nouns.person} people={nouns.people} {...teamWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
+            ) : q.key === "draft" ? (
+              <DraftControl asked spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : (
               <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
             )}
@@ -1653,22 +1656,37 @@ function questionsLine(spec: Spec): string {
 
 // ---------- a change ----------
 
-/** Your team's control, wired to a game: its size settings folded in through the catalog; our check's word on a change (only a
- *  problem the game didn't have already, so an older one doesn't stop every tap); Make it shared (the draft's own setting), with
- *  the game as it was for its Undo. */
-function teamWiring(gm: GM, spec: Spec, pg: Input["pg"], onSpec: (s: Spec) => void) {
-  const fold = (sets: TeamSet[]) => sets.reduce((s, [c, v]) => gm.setControl(s, "size", c, v, pg), spec);
+/** A control's settings wired to a game (D4b's controls): folded in through the catalog, answering the game after them; our check's
+ *  word on them (only a problem the game didn't have already, so an older one doesn't stop every tap); and the game as it was,
+ *  for a toast's Undo. */
+function settingsWiring(gm: GM, spec: Spec, pg: Input["pg"], onSpec: (s: Spec) => void) {
+  const fold = (sets: Setting[]) => sets.reduce((s, [ch, c, v]) => gm.setControl(s, ch, c, v, pg), spec);
   let had: Set<string> | null = null;
   return {
-    apply: (sets: TeamSet[]) => onSpec(fold(sets)),
-    test: (sets: TeamSet[]) => {
+    apply: (sets: Setting[]) => {
+      const next = fold(sets);
+      onSpec(next);
+      return next;
+    },
+    test: (sets: Setting[]) => {
       had ??= new Set(gm.check(spec, pg).problems);
       const seen = had;
       return gm.check(fold(sets), pg).problems.find((x) => !seen.has(x)) ?? null;
     },
+    restore: () => onSpec(spec),
+  };
+}
+
+/** Your team's control (round 1), wired: its size settings, and Make it shared (the draft's own setting) with its Undo. */
+function teamWiring(gm: GM, spec: Spec, pg: Input["pg"], onSpec: (s: Spec) => void) {
+  const w = settingsWiring(gm, spec, pg, onSpec);
+  const size = (sets: TeamSet[]): Setting[] => sets.map(([c, v]) => ["size", c, v]);
+  return {
+    apply: (sets: TeamSet[]) => void w.apply(size(sets)),
+    test: (sets: TeamSet[]) => w.test(size(sets)),
     onShare: () => {
       onSpec(gm.setControl(spec, "draft", "own", "shared", pg));
-      return () => onSpec(spec);
+      return w.restore;
     },
   };
 }
@@ -1702,8 +1720,9 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
     p.onSpec(gm.applyChange(game.spec, c.id, pg));
   };
   const cells: ReactNode[] = [];
-  // A draft's Your team opens on the team: the size settings as one control, the row's other changes (the draft, prices...) below.
+  // A draft's Your team opens on the team (round 1), then how the draft runs (round 2), each one control; the row's toggles below.
   const team = states.some((c) => c.id === "size" && c.on);
+  const draft = team ? states.find((c) => c.id === "draft" && c.on) : undefined;
   const botsOff = gm.botsFit(game.spec);
   const bots = game.bots && !botsOff ? game.bots : null;
   states.forEach((c) => {
@@ -1723,8 +1742,9 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
         );
       return;
     }
-    // Your team (D4b round 1) leads the level as one control (below), not as a square among the row's changes.
+    // Your team (D4b round 1) and the draft (round 2) lead the level as controls (below), not as squares among the row's changes.
     if (c.id === "size" && team) return;
+    if (c.id === "draft" && draft) return;
     cells.push(<ChoiceSquare key={c.id} c={c} chosen={c.on} onPick={() => pick(c)} />);
     if (c.id === focus && c.on && c.controls.length) {
       // The controls go right after the row this square ends, across both columns.
@@ -1747,7 +1767,12 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
           <TeamControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={p.nouns?.person ?? "castaway"} people={p.nouns?.people ?? "castaways"} {...teamWiring(gm, game.spec, pg, p.onSpec)} />
         </div>
       )}
-      <p data-gallery-change-lead className={`mb-4 leading-snug ${team ? "border-t border-border/70 pt-5 text-[15px] text-muted-foreground" : "text-[16px]"}`}>{p.exclusive ? `Pick one for ${game.name}.` : team ? "The draft, and more for your team: each says what it changes." : `Turn on what suits ${game.name}; each says what it changes.`}</p>
+      {draft && (
+        <div className="mb-7 border-t border-border/70 pt-6">
+          <DraftControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={p.nouns?.person ?? "castaway"} people={p.nouns?.people ?? "castaways"} controls={draft.controls} {...settingsWiring(gm, game.spec, pg, p.onSpec)} />
+        </div>
+      )}
+      <p data-gallery-change-lead className={`mb-4 leading-snug ${team ? "border-t border-border/70 pt-5 text-[15px] text-muted-foreground" : "text-[16px]"}`}>{p.exclusive ? `Pick one for ${game.name}.` : team ? "More for your team: each says what it changes." : `Turn on what suits ${game.name}; each says what it changes.`}</p>
       <div className="grid grid-cols-2 gap-3 [grid-auto-flow:dense]">{cells}</div>
     </div>
   );

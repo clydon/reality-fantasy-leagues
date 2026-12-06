@@ -163,7 +163,9 @@ function fitCouch(s, pg) {
   const each = isInt(g.each, 1) ? g.each : 3;
   if (S.covers({ pool: pg.pool, people: pg.couch, each })) return null;
   const most = Math.floor(pg.pool / pg.couch);
-  if (most >= 2 && g.order !== 'auction') s.get = { ...g, each: most };
+  // Fewer each, while each can have two (an auction too: bidding needs castaways nobody else can have, not more of them, BACKLOG 405);
+  // else shared, drafted in private.
+  if (most >= 2) s.get = { ...g, each: most };
   else s.get = { ...g, own: 'shared', order: g.order === 'auction' ? 'blind' : 'blind', ...(g.order === 'auction' ? { budget: undefined } : {}) };
   if (isObj(s.count)) {
     const n = s.get.each;
@@ -607,11 +609,20 @@ const CHANGES = [
     controls: [
       segment('own', 'Can two of you have the same castaway?', 'get.own', [['shared', 'Yes', 'Drafted in private; anyone can join later'], ['exclusive', 'No', 'By turns; waivers for whoever is left']], 'shared', {
         read: (s) => (s.get && s.get.own) || 'shared',
-        write: (s, v) => ({ ...s, get: { ...s.get, own: v, order: v === 'shared' ? 'blind' : s.get.order === 'blind' ? 'snake' : s.get.order } }),
+        // A hat keeps its hat either way (dealt to one of you, or to several); leaving bids for shared ends the bidding (its budget
+        // goes, or the game would read as a salary cap); otherwise shared is drafted in private, and nobody sharing is by turns.
+        write: (s, v) => {
+          const order = s.get.order === 'draw' ? 'draw' : v === 'shared' ? 'blind' : s.get.order === 'blind' ? 'snake' : s.get.order;
+          const get = { ...s.get, own: v, order };
+          if (s.get.order === 'auction' && order !== 'auction') delete get.budget;
+          return { ...s, get };
+        },
       }),
       segment('order', 'The draft', 'get.order', [['snake', 'By turns'], ['blind', 'In private'], ['draw', 'Out of a hat'], ['auction', 'Bids']], 'snake', {
         read: (s) => (s.get && s.get.order) || 'snake',
-        write: (s, v) => ({ ...s, get: { ...Object.fromEntries(Object.entries(s.get).filter(([k]) => v === 'auction' || k !== 'budget')), order: v, ...(v === 'auction' ? { own: 'exclusive', budget: { total: S.BUDGET.total, floor: S.BUDGET.floor } } : {}), ...(v === 'blind' ? { own: 'shared' } : {}) } }),
+        // Each way with the sharing it plays with (by turns and bids: nobody shares; in private: anyone can; a hat: either). Only an
+        // auction's own budget goes when it's left: a salary cap's or a stock market's prices stay, wherever our check plays them.
+        write: (s, v) => ({ ...s, get: { ...Object.fromEntries(Object.entries(s.get).filter(([k]) => v === 'auction' || s.get.order !== 'auction' || k !== 'budget')), order: v, ...(v === 'auction' ? { own: 'exclusive', budget: { total: S.BUDGET.total, floor: S.BUDGET.floor } } : {}), ...(v === 'blind' ? { own: 'shared' } : {}), ...(v === 'snake' ? { own: 'exclusive' } : {}) } }),
       }),
       chips('budget', 'Everyone has to bid', [[100, '100'], [200, '200']], { min: 1, max: S.MAX_BUDGET }, 100, { ...field('get.budget.total', 100), when: (s) => !!(s.get && s.get.budget) }),
       segment('short', "A team its bids didn't fill", 'get.budget.fallback', [['fill', "Filled from who's left"], ['short', 'Left short']], S.AUCTION.fallback, { ...field('get.budget.fallback', S.AUCTION.fallback), when: (s) => !!(s.get && s.get.order === 'auction') }, true),

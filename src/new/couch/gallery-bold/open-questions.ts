@@ -83,6 +83,12 @@ export const OPEN_QUESTIONS: Record<string, { ask: string; rank: 1 | 2; family: 
   "joined.joined": { ask: "Which players does it count for?", rank: 2, family: "scoring" },
 };
 
+/** The changes asked as one question, answered by their own control (D4b's rounds): the question's key, its words and its family. */
+const ONE_QUESTION: Record<string, { key: string; ask: string; family: Family }> = {
+  size: { key: "team", ask: "How many each, and who scores?", family: "count" },
+  draft: { key: "draft", ask: "How does everyone get their castaways?", family: "picking" },
+};
+
 /** The rows whose settings can be asked: every row but the details (joining, a clock on each pick). Every main setting of every
  *  row here has a question in the bank: scripts/dev-test/check-open-questions.js fails on one without. */
 export const ASKED_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season"];
@@ -108,8 +114,17 @@ export function openQuestions(gm: typeof GalleryModule, spec: Spec, pg: PageFact
       }
     }
   }
-  // Your team is one question (D4b round 1, team-control.tsx): how many each, who scores and how many of them, together.
-  const team = out.filter((q) => q.change === "size");
-  const asked = team.length ? [{ ...team[0], key: "team", ask: "How many each, and who scores?", rank: 1 as const, family: "count" as const }, ...out.filter((q) => q.change !== "size")] : out;
+  // A change asked as one question, where its own control answers it whole (D4b): your team (round 1, team-control.tsx: how many
+  // each, who scores, how many of them) and how everyone gets their castaways (round 2, draft-control.tsx: the way, its sharing, an
+  // auction's budget). Each takes its first question's place, at its most telling rank.
+  const asked: OpenQuestion[] = [];
+  for (const q of out) {
+    const one = ONE_QUESTION[q.change];
+    if (!one) asked.push(q);
+    else if (!asked.some((x) => x.key === one.key)) {
+      const parts = out.filter((x) => x.change === q.change);
+      asked.push({ ...q, key: one.key, ask: one.ask, rank: Math.min(...parts.map((x) => x.rank)) as 1 | 2, family: one.family });
+    }
+  }
   return asked.sort((a, b) => a.rank - b.rank).slice(0, most);
 }

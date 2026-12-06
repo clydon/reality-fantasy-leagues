@@ -1,5 +1,8 @@
 # Your team, as one control: the check
 
+**The user's review (2026-12-05): "Looks great".** Approved as built, so Make it shared stays at the count. Guillotine's words
+(BACKLOG 410) are still open.
+
 Step 4 of docs/DESIGN-PROCESS.md, 2026-12-05. One reviewer ran Impeccable's critique and PFD's evaluation once each, on the first
 build's renders at 390 (four games on the setup screen, and Describe's answer). Then one batch of fixes and one confirming run:
 `scripts/dev-test/check-team-control.js` (Outlast, Guillotine, Fantasy league, Best ball: all pass) and

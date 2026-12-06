@@ -2653,7 +2653,7 @@ function specProblems(spec, ctx, opts) {
     // A draw (A10 part 3) goes with either ownership; an auction (part 3b) is for castaways nobody else can have; a draft people
     // pick in goes with its own.
     else if (get.order === 'auction' && one('get.own', get.own) && get.own !== 'exclusive') add('get.own', "An auction is for castaways nobody else can have: shared, what they cost comes from the data instead (a salary cap: a budget beside a blind draft)");
-    else if (get.order !== 'draw' && get.order !== 'auction' && one('get.own', get.own) && ORDER_OF[get.own] !== get.order) add('get.order', `An ${get.own} draft is ${ORDER_OF[get.own]}: ${get.own === 'exclusive' ? 'everyone takes turns for castaways nobody else can have' : 'everyone picks in private, revealed at once'}`);
+    else if (get.order !== 'draw' && get.order !== 'auction' && one('get.own', get.own) && ORDER_OF[get.own] !== get.order) add('get.order', `${get.own === 'exclusive' ? 'An exclusive' : 'A shared'} draft is ${ORDER_OF[get.own]}: ${get.own === 'exclusive' ? 'everyone takes turns for castaways nobody else can have' : 'everyone picks in private, revealed at once'}`);
     if (!count) add('count', 'A draft says what counts: { start: n }, { all: true } or { best: n }');
     if (get.groups !== undefined) groupSlotProblems(get.groups, s).forEach(([at, p]) => add(`get.groups${at}`, p));
     if (get.across !== undefined) acrossProblems(get.across).forEach(([at, p]) => add(`get.across${at}`, p));

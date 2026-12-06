@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 412 (2026-12-05), its next 413.
+  main session numbers past the blocks meanwhile: 400 to 413 (2026-12-05), its next 414.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -856,6 +856,17 @@ whole team: best ball with all of it"). It also writes a lineup or a best few fo
 The team control asks our check and never offers those, but anything else that sets it (an AI's order's `set:` lines, Make it…)
 can still make a game that fails. The write wants the engine's way: everyone counting as best N of N when scored by moments, and
 nothing but everyone when scored by place.
+
+**413. A show's pool by property isn't counted.** Found 2026-12-05 by D4b round 2 (docs/design-round/draft-control-spec.md). For
+a show, neither the start page (start-spec.ts, packFor's pack and ctx) nor our check knows each castaway's property values
+(season_cast.props); sports have `ctx.poolOf`.
+- A property pool ("Women only": `pool.where.props`) isn't counted by our check's `covers()`. Four of you × 3 each can pass
+  against 6 women still in.
+- The team control's cast limit counts everyone still in.
+- The pool's own control can't say how many each option leaves.
+
+Needs: each castaway still in, with their property values (through the viewer's mark, never a spoiler), on the start page's ctx
+and in the check's count. Then the pool's design round (D4b round 2b), whose structure is in draft-control-spec.md.
 
 **407. Prop bets' questions read "0 points" and show an engine message.** Found 2026-12-05 by Describe's round 3 frames
 (.ui-atlas/stories/describe-choice/frames/390-bb-bank-vague-after-setting.png): What everyone answers on a Prop bets game lists

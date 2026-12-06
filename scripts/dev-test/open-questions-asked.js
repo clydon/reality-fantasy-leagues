@@ -58,6 +58,8 @@ for (const line of fs.readFileSync(LOG, "utf8").split("\n")) {
 }
 
 const count = new Map();
+// Each question as asked (its family and words): the bank's, or one openQuestions made of several (the team: size's three as one).
+const asked = new Map();
 const perAnswer = [0, 0, 0];
 let games = 0;
 const rows = [];
@@ -72,7 +74,10 @@ for (const [id, e] of answers) {
   games++;
   const qs = B.openQuestions(C, spec, pg, (pick ? pick.set : res.set) || []);
   perAnswer[qs.length]++;
-  for (const q of qs) count.set(q.key, (count.get(q.key) || 0) + 1);
+  for (const q of qs) {
+    count.set(q.key, (count.get(q.key) || 0) + 1);
+    if (!asked.has(q.key)) asked.set(q.key, { family: q.family, ask: q.ask });
+  }
   rows.push({ id, base: pick ? pick.base : null, asked: qs.map((q) => q.key) });
 }
 
@@ -80,13 +85,13 @@ const pct = (n) => `${Math.round((100 * n) / Math.max(1, games))}%`;
 console.log(`${answers.size} answers in the log; ${games} with a game to show\n`);
 const families = new Map();
 for (const [key, n] of count) {
-  const f = B.OPEN_QUESTIONS[key].family;
+  const f = asked.get(key).family;
   families.set(f, (families.get(f) || 0) + n);
 }
 console.log("By family (questions asked, across all answers):");
 for (const [f, n] of [...families].sort((a, b) => b[1] - a[1])) console.log(`  ${f.padEnd(9)} ${String(n).padStart(4)}`);
 console.log("\nBy question:");
-for (const [key, n] of [...count].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)} ${pct(n).padStart(5)}  ${B.OPEN_QUESTIONS[key].family.padEnd(8)} ${key.padEnd(20)} ${B.OPEN_QUESTIONS[key].ask}`);
+for (const [key, n] of [...count].sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(4)} ${pct(n).padStart(5)}  ${asked.get(key).family.padEnd(8)} ${key.padEnd(20)} ${asked.get(key).ask}`);
 console.log(`\nAnswers asking none: ${perAnswer[0]} · one: ${perAnswer[1]} · two: ${perAnswer[2]}`);
 const out = opt("json", "");
 if (out) fs.writeFileSync(out, JSON.stringify({ log: LOG, games, families: Object.fromEntries(families), questions: Object.fromEntries(count), perAnswer, rows }, null, 1));

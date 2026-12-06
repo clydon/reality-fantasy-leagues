@@ -188,8 +188,8 @@ What it says:
   draft games); 2. the other counts (lives, wrong picks forgiven, picks an episode, a final, knockouts, lines on a card);
   3. amounts (a bank, a pot, a budget, a payout); 4. picking (who can be picked, stays or goes, the rest); 5. the rest of scoring,
   and timing.
-  - **Round 1, your team: built and checked 2026-12-05 (6c55d32b), its story waiting on the user**
-    (https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ).
+  - **Round 1, your team: built and checked 2026-12-05 (6c55d32b); the user: "Looks great"**
+    (https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ). Approved as built: Make it shared stays at the count.
     - docs/design-round/team-control-spec.md, -first-view.md, -shape.md and -check.md.
     - `src/new/couch/gallery-bold/team-control.tsx`: one control on Describe and on the setup screen's Your team.
     - Every way and stop is our check's. A game scored by place counts everyone; one scored by moments counts everyone as its
@@ -197,6 +197,14 @@ What it says:
     - Make it shared is said in full, with Undo.
     - `scripts/dev-test/check-team-control.js` holds it.
     - Left: BACKLOG 409 to 412.
+  - **The order, measured again after round 1** (2026-12-05: all 224 answers, the team as one question). By family:
+    - count 142 (the team 85, the other counts 57);
+    - picking 70 (Can two of you have the same castaway? 51 alone, 23% of answers: the team's one question freed the second
+      slot);
+    - amount 38, scoring 20, timing 9.
+  - Most-asked first, so **round 2 is picking**: how the draft runs (sharing, the order, bids) as one control, and who can be
+    picked (the pool). Then the other counts, amounts, and scoring with timing. The rare picking questions (what a pick is,
+    picking the same one again, teams, twists, replacements, keepers) stay on the catalog's controls until a later round.
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
   training round on the bank's tuning part, measured on the held-out part.
 - **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's

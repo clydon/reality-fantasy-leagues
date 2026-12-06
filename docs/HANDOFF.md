@@ -206,15 +206,15 @@ Newest first. The plan or archive section named holds the detail.
     setup screen (bold-sheet's describe level: DescribeBody, then gameScreen's BaseBody and Start bar); the user's two global rules
     (DESIGN.md No White Blocks, Connected Group; Start a game's chosen states changed); the AI's questions from a bank
     (open-questions.ts: 62, each in a family; check-open-questions.js; Decided 7).
-  - **D4b, the question families, one design round each.** Round 1, your team, is built and checked (6c55d32b), its story
-    https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ waiting on the user's review.
+  - **D4b, the question families, one design round each.** Round 1, your team, is built and checked (6c55d32b), and the user
+    approved it ("Looks great", 2026-12-05): https://claude.ai/artifact/YYfjpe6pQ7wmuiPs1A4jxQ.
     - The papers: docs/design-round/team-control-*.md. The control: `src/new/couch/gallery-bold/team-control.tsx`.
     - The check: `scripts/dev-test/check-team-control.js --art` (BASE=:3013; `--before` shoots an earlier build for a story).
-    - The user's call from its review: the way past the cast's limit, Make it shared at the count (built) or left to How the
-      draft runs.
+    - Make it shared stays at the count (approved as built).
     - Left: BACKLOG 409 to 412.
-  - **Next:** round 2, the other counts (lives, wrong picks forgiven, picks an episode...), once the user has seen round 1. Then
-    the server side (D3 live) once the user approves the screen. The user's calls pending: is this the screen; the bank's wording.
+  - **Now: round 2, picking** (measured: the next most-asked family; the plan's D4b order). How the draft runs as one control,
+    and who can be picked. Then the server side (D3 live) once the user approves the screen. The user's calls pending: is this
+    the screen; the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed
