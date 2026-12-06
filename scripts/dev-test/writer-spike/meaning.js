@@ -189,6 +189,7 @@ async function read(text, pg, opt = {}) {
   };
   const ranked = [...baseSims.entries()].map(([id, s]) => [id, scoreBase(id, s), s]).sort((a, b) => b[1] - a[1]);
   trace.base = ranked.slice(0, 4).map(([id, x, s]) => `${id}:${s.toFixed(3)}${x !== s ? `→${x.toFixed(3)}` : ""}`);
+  trace.ranked = ranked.map(([id]) => id); // every base, likeliest first (describe-shortlist.js: a shortlist of any length)
   let base;
   if (cur) {
     base = current.base;
