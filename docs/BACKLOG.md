@@ -857,13 +857,6 @@ Decide which it is: a lineup (3 of 4, the effort line's), or everyone counts wit
 The fixture's season has 13 still in for 4 of you. A pool option on new-fixture.js, or the bench's worlds, would give the rest to
 `scripts/dev-test/check-team-control.js`.
 
-**412. The catalog's "Who scores each week" writes ways our check refuses.** Found by the team control's round: the size change's
-`plays` segment (start-gallery/index.js) writes `{ all: true }` for a game scored by moments, which the engine refuses ("count the
-whole team: best ball with all of it"). It also writes a lineup or a best few for a game scored by place, which counts everyone.
-The team control asks our check and never offers those, but anything else that sets it (an AI's order's `set:` lines, Make it…)
-can still make a game that fails. The write wants the engine's way: everyone counting as best N of N when scored by moments, and
-nothing but everyone when scored by place.
-
 **413. A show's pool by property isn't counted.** Found 2026-12-05 by D4b round 2 (docs/design-round/draft-control-spec.md). For
 a show, neither the start page (start-spec.ts, packFor's pack and ctx) nor our check knows each castaway's property values
 (season_cast.props); sports have `ctx.poolOf`.
@@ -874,13 +867,6 @@ a show, neither the start page (start-spec.ts, packFor's pack and ctx) nor our c
 
 Needs: each castaway still in, with their property values (through the viewer's mark, never a spoiler), on the start page's ctx
 and in the check's count. Then the pool's design round (D4b round 2b), whose structure is in draft-control-spec.md.
-
-**407. Prop bets' questions read "0 points" and show an engine message.** Found 2026-12-05 by Describe's round 3 frames
-(.ui-atlas/stories/describe-choice/frames/390-bb-bank-vague-after-setting.png): What everyone answers on a Prop bets game lists
-"Who goes home? Each episode · 0 points · A card is for questions on it (card: true) or the moments that count each week
-(score.only: 'card')", and "0 points" on its sheet and its ticket. A check's problem text (with the spec's own field names) is
-shown as a question's line, and a bank game's questions read as worth nothing (they're staked, not scored by points). The
-questions level wants a bank game's line ("staked from your bank") and the problem kept out of a line (or said in words).
 
 **408. The two design rules across the app (the user, 2026-12-05; DESIGN.md "No White Blocks", "Connected Group").** Start a game
 changed the same day (parts.tsx CHOSEN, PICKED; the gallery's chips; Describe's answers). Elsewhere, chosen and answer states that
@@ -1674,6 +1660,11 @@ longer depends on the wiki.)
   sign-in by the user in a plain Chrome on the VM itself did (viewed over noVNC: llm-browser-api/deploy/remote-login.sh start | finish).
   Google's sign-in was taken back out of that profile (Chrome signed out, its cookies deleted). The fast fail stays. Speed: 403.
 One line each: the number, done or dropped, and the commit or the reason.
+- **412** done (2026-12-06): the catalog's "Who scores each week" writes each way as the engine plays it: a game scored by
+  place counts everyone whatever's asked; one scored by moments counts everyone as its best N of N, read back as everyone (and
+  "How many of them" hides). tests/start-gallery-who-scores.test.js. An AI's order or Make it... can't make those refused games now.
+- **407** done (2026-12-05, Describe's round 3: docs/design-round/describe-choice-check.md): a question's problem shows only when
+  the game as a whole fails, never in the engine's field names; a bank game's questions read "staked from your bank".
 - **346** done (2026-12-04): a sports call's maker deletes it from ⋯ on its card while it's open ("Delete this call? N have answered.",
   Keep it · Delete), its game and its chat line gone for everyone (calls.ts deleteCall, `DELETE /api/sports/calls`); once its drive
   has begun it plays out. Walk: round 19's `w-undo-late`.

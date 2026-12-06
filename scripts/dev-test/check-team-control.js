@@ -165,7 +165,7 @@ function check(ok, label, detail) {
           const shared = await read();
           const told = await page.locator("[data-toast]").innerText().catch(() => "");
           check(!/when nobody shares/.test(shared.limit) && !shared.share, `${id}: shared, the limit's gone ("${shared.limit.trim()}")`);
-          check(/anyone can have the same/i.test(told) && /in private/i.test(told) && /undo/i.test(told), `${id}: ...said in full, with Undo ("${told.replace(/\s+/g, " ").slice(0, 110)}")`);
+          check(/anyone can have the same/i.test(told) && /picks their own/i.test(told) && /undo/i.test(told), `${id}: ...said in full, with Undo ("${told.replace(/\s+/g, " ").slice(0, 110)}")`);
           await page.locator(T).first().scrollIntoViewIfNeeded().catch(() => {});
           await shot(`team-${id}-shared`);
           // Undo takes it back; then shared again, the count goes past the limit.

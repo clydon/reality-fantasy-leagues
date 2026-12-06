@@ -53,6 +53,8 @@ const isPick = (s) => kindOf(s) === 'pick';
 const isQuestions = (s) => kindOf(s) === KIND.questions && isObj(s.score) && s.score.by === 'answers';
 const isPool = (s) => isPick(s) && isObj(s.score) && s.score.by === 'survive';
 const byMoments = (s) => isObj(s.score) && s.score.by === 'moments';
+/** Everyone on the team counts: { all: true }, or (scored by moments) your best N of N. */
+const allCount = (s) => isObj(s.count) && (s.count.all === true || (isInt(s.count.best, 1) && isObj(s.get) && isInt(s.get.each, 1) && s.count.best >= s.get.each));
 const byPlace = (s) => isObj(s.score) && s.score.by === 'place';
 const rankBy = (s) => (isObj(s.rank) ? s.rank.by : 'total');
 
@@ -588,18 +590,22 @@ const CHANGES = [
     on: () => true,
     controls: [
       stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, field('get.each', 3)),
+      // Each way as the engine plays it (BACKLOG 412): a game scored by place counts everyone, whatever's asked; one scored by moments
+      // counts everyone as its best N of N ("count the whole team: best ball with all of it"), which reads back as everyone counting.
       segment('plays', 'Who scores each week', null, [['start', 'You choose who plays'], ['best', 'Your best count'], ['all', 'Everyone counts']], 'all', {
-        read: (s) => (isObj(s.count) ? Object.keys(s.count)[0] : 'all'),
+        read: (s) => (allCount(s) ? 'all' : isObj(s.count) ? Object.keys(s.count)[0] : 'all'),
         write: (s, v) => {
           const each = (s.get && s.get.each) || 3;
+          if (byPlace(s)) return { ...s, count: { all: true } };
+          if (v === 'all') return { ...s, count: each <= S.MAX_STARTERS ? { best: each } : { all: true } };
           const n = Math.max(1, Math.min(S.MAX_STARTERS, each - 1));
-          return { ...s, count: v === 'start' ? { start: n } : v === 'best' ? { best: n } : { all: true } };
+          return { ...s, count: v === 'start' ? { start: n } : { best: n } };
         },
       }),
       stepper('n', 'How many of them', [1, S.MAX_STARTERS], 3, {
         read: (s) => (isObj(s.count) ? s.count.start || s.count.best || 3 : 3),
         write: (s, v) => ({ ...s, count: s.count && s.count.best ? { best: v } : { start: v } }),
-        when: (s) => isObj(s.count) && !!(s.count.start || s.count.best),
+        when: (s) => isObj(s.count) && !!(s.count.start || s.count.best) && !allCount(s),
       }),
     ],
   },
