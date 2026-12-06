@@ -18,6 +18,7 @@ import { toast } from "../ui/toast";
 import { first } from "./moves";
 import { EpisodeGifStrip, GifsAction, GifsBeat, openGif, showLabel, type GifTarget } from "./react";
 import { Face } from "./parts";
+import { FateTag, Wedge } from "../ui/plate-parts";
 import { useStepEnd, useWatcherNext } from "./step-through";
 import { resultWords, WinnerFaces } from "./whats-on";
 
@@ -669,30 +670,7 @@ function Recap({ r }: { r: SeasonReveal }) {
 type Plated = { name: string; photo: string | null; tribe?: { name: string; colour: string } | null };
 type Fate = "in" | "out" | "gone";
 
-/** A plate's angled end in its tribe's colour (DESIGN.md's Tags Not Fills: the colour is the plate's end, never its fill). */
-function Wedge({ colour, wide }: { colour?: string | null; wide?: boolean }) {
-  if (!colour) return null;
-  return (
-    <i
-      aria-hidden
-      data-wedge={colour}
-      className={`nd-wedge absolute inset-y-0 right-0 ${wide ? "w-[22px] [clip-path:polygon(11px_0,100%_0,100%_100%,0_100%)]" : "w-[14px] [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]"}`}
-      style={{ background: colour }}
-    />
-  );
-}
-
-/** A plate's fate on its photo's corner, wiped on once the plate is up: Out (red: someone leaving), Survived (teal), Ep 4 (quiet). */
-function FateTag({ tone, big, children }: { tone: "live" | "good" | "quiet"; big?: boolean; children: ReactNode }) {
-  const fill = tone === "live" ? "bg-live text-live-foreground" : tone === "good" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground";
-  return (
-    <span className="nd-fate-tag absolute bottom-0 left-0 flex">
-      <span className={`type-caption tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${big ? "py-1.5 pl-3 pr-6 text-[17px]" : "py-[3px] pl-2 pr-4 text-[12px]"} ${fill}`}>
-        {children}
-      </span>
-    </span>
-  );
-}
+// Wedge and FateTag: the plate's parts, shared with any player plate (ui/plate-parts.tsx).
 
 /** A beat's section tag (Reward, Immunity): the quiet angled tag, wiped in. */
 function Tag({ children }: { children: ReactNode }) {

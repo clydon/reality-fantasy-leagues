@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { pool } from "../db";
+import { pickOn } from "@/lib/sports/week-pick";
 
 // The games you play, by their provider's ids (docs/PLAN-sports-couch.md A1, the hub's scores strip): each linked game of a sports
 // season one of your games is on, from two days back to two weeks on, inside that game's span (a Pick'em on one game is that game,
@@ -14,8 +15,14 @@ export interface MyGame {
   seasonId: string;
   episode: number;
   leagueId: string;
-  /** The side you picked (its team id), when an answer of yours on this game names one of its teams. */
+  /** The game's name ("Pick'em · Week 13"). */
+  name: string;
+  /** The side you picked (its team id), when an answer of yours on this game names one of its teams (a week's Pick'em: its pick for
+   *  this game). */
   pick: string | null;
+  /** How many games the game's part this is in holds: 1 for a game on one game, a week's for a week's Pick'em (one move for all of
+   *  them, never a move a game: the user, 2026-12-06). */
+  games: number;
 }
 
 /** Not a call (Make a game step 5; BACKLOG 308): a moment of a game's watch along, never one of your games on it (show-space.ts
@@ -24,7 +31,7 @@ const NOT_A_CALL = `COALESCE(COALESCE(l.state->'settings'->'game'->'ask', l.stat
 
 export async function myGames(userId: string): Promise<MyGame[]> {
   const { rows } = await pool.query(
-    `SELECT e.league, e.event_id, ss.id AS season_id, e.episode, l.id AS league_id, m.player_id, e.teams, l.state
+    `SELECT e.league, e.event_id, ss.id AS season_id, e.episode, l.id AS league_id, l.name, m.player_id, e.teams, l.state
        FROM league_memberships m
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
@@ -54,13 +61,17 @@ export async function myGames(userId: string): Promise<MyGame[]> {
     }
   }
   const out = new Map<string, MyGame>();
+  const games = new Map<string, number>();
+  for (const r of inSpan) games.set(`${r.league_id}|${r.episode}`, (games.get(`${r.league_id}|${r.episode}`) ?? 0) + 1);
   for (const r of inSpan) {
-    const teams = new Set((Array.isArray(r.teams) ? r.teams : []).map((t: { id?: unknown }) => String(t?.id ?? "")).filter(Boolean));
-    const named = (picks.get(`${r.league_id}|${r.episode}`) ?? []).flat().map(String).find((x) => teams.has(x)) ?? null;
+    const teams = new Set<string>((Array.isArray(r.teams) ? r.teams : []).map((t: { id?: unknown }) => String(t?.id ?? "")).filter(Boolean));
+    // An answer about each game is { event: side }: this game's pick (a week's Pick'em); any other, the side it names.
+    const named = pickOn(picks.get(`${r.league_id}|${r.episode}`) ?? [], r.event_id, teams);
     const had = out.get(r.event_id);
+    const n = games.get(`${r.league_id}|${r.episode}`) ?? 1;
     // One row a game: the first game of yours on it, with a pick if any of them has one.
-    if (!had) out.set(r.event_id, { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, pick: named });
-    else if (!had.pick && named) had.pick = named;
+    if (!had) out.set(r.event_id, { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n });
+    else if (!had.pick && named) Object.assign(had, { pick: named, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, name: r.name, games: n });
   }
   return [...out.values()];
 }

@@ -433,7 +433,10 @@ so a search reads them from Neon at most once in 10 minutes per instance; ESPN's
 per query, as before); and the first three teams' and a matchup's next game from their schedules (each cached 12 hours: up to
 4 rows read, ~13 KB an NFL team's to ~100 KB an MLB team's 162 games). **A team's schedule** (`/api/sports/schedule`, edge-cached
 10 minutes) is its schedule now and its other stage (regular season or postseason) besides: 1-3 calls, cached 12 hours, and one
-query for the seasons already made for its games. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
+query for the seasons already made for its games. **A game's matchup** (`/api/sports/matchup`, since 2026-12-06, the week's picks'
+Matchup and a game's sheet; open signed out, edge-cached 10 minutes per game) is the two teams' schedules (as above, cached 12
+hours), their two rosters with injuries (cached a day: the roster calls a season's cast already makes) and one query for the game's
+line (`sports_events.odds`); read only when someone opens a game's matchup, so ESPN sees no new kind of call. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
 one already made free) makes a matchup as before (a game, a series, their meetings: up to 30 games), or a team's whole regular season
 (up to 200: an MLB team's 162, ~162 rows each in `season_episodes`, `season_events` and `sports_events`, ~120 KB, and its cast from
 every opponent's roster, ~30 roster calls cached a day, ~780 people ~200 KB on `season_cast`); a game already played is never asked

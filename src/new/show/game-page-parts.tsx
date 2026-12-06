@@ -1,7 +1,7 @@
 "use client";
 
 import { epName } from "@/lib/game/show-words";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { useQueryClient } from "@tanstack/react-query";
@@ -21,7 +21,8 @@ import { GroupRows, groupShort } from "./dock";
 import { openMoves } from "./moves";
 import { Face } from "./parts";
 import { useLookOrNull } from "./people-look";
-import { answerWords, openSheet, QuestionsBody } from "./questions";
+import { answerComplete, answerWords, openSheet, QuestionsBody, savesOnTap } from "./questions";
+import { PickedTeams } from "./answer-controls";
 import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-sheets";
 
 // Today's game page's parts (moved out of game-page.tsx so the league page, league-page.tsx, draws the same ones in their new homes:
@@ -274,12 +275,36 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
   // `start`: open to choose even when every question has an answer (the finale's: an answer that went home is due again).
   const [editing, setEditing] = useState<boolean | null>(start ? true : null);
   const open = d?.questions.filter((q) => q.status === "open") ?? [];
-  const done = open.length > 0 && open.every((q) => q.mine !== null && q.mine !== undefined && q.mine !== "");
-  if (d && done && !(editing ?? !done)) {
+  const done = open.length > 0 && open.every(answerComplete);
+  // Whether it was all in when the page opened: a week's picks finished on this visit stay open, never folding away under the thumb
+  // as the last pick saves (each saves on its tap: questions.tsx savesOnTap).
+  const [doneAtStart, setDoneAtStart] = useState<boolean | null>(null);
+  if (d && doneAtStart === null) setDoneAtStart(done);
+  // A move's link lands here (`?to=move`: sheets.tsx toTheMove): "Make your picks" opens on the picks, not the page's head.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (!d || landed.current) return;
+    landed.current = true;
+    if (new URLSearchParams(window.location.search).get("to") === "move") requestAnimationFrame(() => document.getElementById("gp-move")?.scrollIntoView({ block: "start" }));
+  }, [d]);
+  if (d && done && editing !== true && (editing === false || doneAtStart === true)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (
       <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="questions" data-questions-state="saved">
-        <p className="text-[15px] font-semibold leading-snug">{open.map((q) => answerWords(q, q.mine, cast)).join(" · ")}</p>
+        {/* A week's picks as the teams' marks and names; any other answer in words. */}
+        {open
+          .filter((q) => q.each === "game")
+          .map((q) => (
+            <PickedTeams key={q.id} q={q} label={answerWords(q, q.mine, cast)} />
+          ))}
+        {open.some((q) => q.each !== "game") && (
+          <p className="text-[15px] font-semibold leading-snug">
+            {open
+              .filter((q) => q.each !== "game")
+              .map((q) => answerWords(q, q.mine, cast))
+              .join(" · ")}
+          </p>
+        )}
         <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
           Change your answers
         </button>
@@ -287,13 +312,14 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     );
   }
   return (
-    <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-6"} scroll-mt-4`} data-game-move="questions">
+    // Clear of the page's sticky bar when a link lands here (`?to=move`) or the strip scrolls to it: its heading shows.
+    <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-6"} scroll-mt-[72px]`} data-game-move="questions">
       {r.isPending ? (
         <div aria-busy className="h-48 animate-pulse rounded-[3px] bg-card" />
       ) : !d ? (
         <p className="text-sm text-muted-foreground">Couldn&apos;t load the questions. Try again in a moment.</p>
       ) : (
-        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, q.mine, q.status]))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} titled={!!titledBy && open.length === 1 && open[0].ask === titledBy} />
+        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, savesOnTap(q) ? null : q.mine, q.status]))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} titled={!!titledBy && open.length === 1 && open[0].ask === titledBy} />
       )}
     </section>
   );

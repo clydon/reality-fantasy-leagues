@@ -29,6 +29,7 @@ import { LeagueGameRows, openSports, useLeagueGames, useLeagueWeek } from "../sp
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
+import { useWeekPicks } from "../sports/week-picks";
 import { LapRow, LapSheet, useOpenLap } from "../sports/lap";
 import type { OpenLap } from "../data";
 import { UpNextCard } from "../sports/game-tile";
@@ -277,7 +278,9 @@ function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame
 /**
  * A league's game cards, drawn alike on This week and Schedule (docs/PLAN-sport-show.md slices 1-3): each with the call on it (the
  * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
- * top line opening the game's sheet. The couch's calls are one read a league (docs/PLAN-sports-polish.md step 0).
+ * top line opening the game's sheet. The couch's calls are one read a league (docs/PLAN-sports-polish.md step 0). A game in your
+ * week's Pick'em is that sheet's pick instead, shown and made on the card (sports/week-picks.ts): one sheet for the week, never a
+ * second call on the game beside it (the user, 2026-12-06).
  */
 export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: boolean }) => ReactNode {
   const now = useNow();
@@ -291,11 +294,31 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
   const ownQ = useOwnCalls(league, [], solo && !!homeData);
   const callOn = useGameCall(couchId, league);
   const ownPick = useOwnPick(league);
+  const week = useWeekPicks(league);
+  const nav = useNav();
   const callOf = (g: WeekGame): CardCall | null => {
+    if (week.sheetOf(g.id)) {
+      const side = week.pickOf(g.id);
+      return { picks: side ? [{ userId: meId, name: "You", side }] : [], winner: null };
+    }
     const c = solo ? ownQ.data?.calls.find((x) => x.event === g.id) : callsQ.data?.games.find((x) => x.event === g.id && x.kind === "call");
     return c ? { picks: c.picks, winner: c.winner } : null;
   };
   const onCallOf = (g: WeekGame) => {
+    if (week.sheetOf(g.id))
+      return async (side: string | null) => {
+        try {
+          return await week.pick(g.id, side);
+        } catch (e) {
+          // A sheet ranked by how sure: each pick takes a rank, so it's picked on the sheet itself.
+          const href = week.hrefOf(g.id);
+          if ((e as { ranked?: boolean }).ranked && href) {
+            nav.push(href);
+            return "Ranked picks: set them on your sheet";
+          }
+          throw e;
+        }
+      };
     if (solo) {
       const team = g.sides.find((s) => mine.some((t) => t.id === s.id))?.id;
       return team ? (side: string | null) => ownPick({ team, event: g.id, side }) : null;
@@ -312,6 +335,8 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
       call={callOf(g)}
       fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]}
       onCall={onCallOf(g)}
+      sheet={week.sheetOf(g.id)}
+      pickers={week.sheetOf(g.id) ? week.pickersOf(g.id) : null}
       onOpen={o.inSheet ? undefined : () => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
       solo={solo}
     />

@@ -24,6 +24,7 @@ import { tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
+import { picked as hasPick } from "@/lib/sports/week-pick";
 import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
@@ -153,7 +154,7 @@ export interface QuestionView {
   shown: boolean;
   /** L3 part 2f part 2, a question about each game: the episode's games as linked, in the order they start, each with its sides
    *  (a side answer's faces: the teams by name) and whether it's started (its pick locked, kept as it was); null for any other. */
-  games: { id: string; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null }[] | null;
+  games: { id: string; league: string | null; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null }[] | null;
   /** The episode it's answered for (asked each), or null (the game's own). */
   episode: number | null;
   /** open: yours to answer; behind: see Episode `catchUp` first (it says who's still in), or catch up on the game first (null);
@@ -307,6 +308,7 @@ function gamesView(facts: AnswerFacts, q: Question, ep: number, now: number): No
   return [...(facts.slate?.get(ep) ?? new Map<string, SportsGameFacts>())]
     .map(([id, g]) => ({
       id,
+      league: g.listing?.league ?? null,
       name: g.listing?.name ?? null,
       startsAt: g.listing?.startsAt ?? null,
       started: gameStarted(g, now),
@@ -740,6 +742,21 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       const league = await sportLeagueOf(r.seasonId);
       if (league) view1.league = league;
     }
+    if (!closed && q.each === "game" && !behind) {
+      // A week's picks: everyone's pick for a game shows when that game starts, never a game still to start (the user, 2026-12-06:
+      // "we should see the picks of the game once it starts ... I'll watch this game because me and X's picks are different").
+      // Each person's answer cut to the started games; anyone with none there left out.
+      const started = new Set([...(r.facts.slate?.get(ep) ?? new Map<string, SportsGameFacts>())].filter(([, g]) => gameStarted(g, r.now.getTime())).map(([id]) => id));
+      if (started.size)
+        view1.people = theirs
+          .map((a) => {
+            const all = a.answer && typeof a.answer === "object" && !Array.isArray(a.answer) ? (a.answer as Record<string, unknown>) : {};
+            const cut = Object.fromEntries(Object.entries(all).filter(([id, x]) => started.has(id) && x != null));
+            return { playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: cut as unknown, right: null, earned: 0 };
+          })
+          .filter((x) => Object.keys(x.answer as object).length > 0)
+          .sort((x, y) => Number(y.you) - Number(x.you) || x.name.localeCompare(y.name));
+    }
     if (!closed && q.shown === "picked" && !behind) {
       // C1 (a rivalry's public sides): who's picked which side, as they pick, nothing settled yet. Only a side (our check).
       view1.people = theirs
@@ -1065,6 +1082,9 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
   // C1: a rivalry's side picked, the rest of it is yours to add or not (a margin): never a move (src/lib/sports/rivalry.ts).
   const sided = all.some((q) => q.shown && answered(q.mine));
   const open = sided ? all.filter((q) => q.shown || answered(q.mine)) : all;
+  // A question about each game (a week's Pick'em): counted by its games still to pick, each with your pick or not.
+  const picks = eachGamePicks(open);
+  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
@@ -1076,17 +1096,43 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
   return {
     episode: g.episode,
     of: open.length,
-    answered: open.filter((q) => answered(q.mine)).length,
+    answered: open.filter(done).length,
     closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null,
     behind,
     finale,
     ask: open.length === 1 ? open[0].ask : null,
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null } } : {}),
+    ...(picks ? { picks } : {}),
   };
 }
 
 /** Whether an answer is in (an empty list is none). */
 const answered = (v: unknown) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
+
+/** A question about each game's games still to pick (not started, not called off), and how many of them have your pick (a side,
+ *  or { answer } when ranked by how sure). */
+function gamePicks(q: QuestionView): { of: number; picked: number } {
+  const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {};
+  const left = (q.games ?? []).filter((x) => !x.started && !x.called);
+  return { of: left.length, picked: left.filter((x) => hasPick(mine[x.id])).length };
+}
+
+/** The open questions about each game, their picks added up (null: none of them is). */
+function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | null {
+  const qs = open.filter((q) => q.each === "game" && q.games);
+  if (!qs.length) return null;
+  return qs.map(gamePicks).reduce((a, b) => ({ of: a.of + b.of, picked: a.picked + b.picked }));
+}
+
+/** A sheet's move in words: a week's picks by its games ("Make your picks (7 games)", "Finish your picks (4 to go)": one move for the
+ *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip). */
+export function sheetMoveText(m: SheetMove): string {
+  if (m.picks && m.of === 1) {
+    const left = m.picks.of - m.picks.picked;
+    return m.picks.picked ? `Finish your picks (${left} to go)` : `Make your picks (${m.picks.of} ${m.picks.of === 1 ? "game" : "games"})`;
+  }
+  return m.answered ? `Finish your sheet (${m.of - m.answered} to go)` : `Fill in your sheet (${m.of} ${m.of === 1 ? "question" : "questions"})`;
+}
 
 /**
  * A game of questions' move on the home (/api/me/home), beside actionItems' (whose league states don't hold the answers): this
@@ -1099,7 +1145,7 @@ export async function questionMoves(
   games: { leagueId: string; name: string; seasonId: string | null; archived?: boolean }[],
   states: Map<string, LeagueState>,
   now = new Date()
-): Promise<{ kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; who: "you" }[]> {
+): Promise<{ kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; who: "you" }[]> {
   const sheets = games.filter((g) => {
     const state = states.get(g.leagueId);
     return !!state && keepsAnswers(state) && !!g.seasonId && !g.archived;
@@ -1128,12 +1174,14 @@ export async function questionMoves(
     const call = callOf(g);
     out.push({
       kind: "questions" as const,
-      text: call ? call : m.answered ? `Finish your sheet (${m.of - m.answered} to go)` : `Fill in your sheet (${m.of} ${m.of === 1 ? "question" : "questions"})`,
+      text: call ? call : sheetMoveText(m),
       href: `/show/${g.seasonId}/tonight`,
       leagueId: g.leagueId,
       leagueName: g.name,
       ...(m.episode !== null ? { episode: m.episode } : {}),
-      deadline: m.closesAt,
+      // A week's picks: the next game's kickoff (its pick locks then), not the week's last (the hub said "Locks Wed" an hour before
+      // Sunday's first game: the design check, 2026-12-06).
+      ...(m.picks && m.games?.next ? { deadline: m.games.next, nextLock: true } : { deadline: m.closesAt }),
       who: "you" as const,
     });
   }

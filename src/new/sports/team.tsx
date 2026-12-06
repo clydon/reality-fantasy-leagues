@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronRight, Gamepad2, MessageCircle } from "lucide-react";
 import { openMakeGame } from "./make-open";
-import { useCouchGames, useGameSeasons, useHome, useLaps, useRoomCounts, useSetRecording, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLaps, useMySportsGames, useRoomCounts, useSetRecording, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -16,6 +16,7 @@ import { useOpenSportLive } from "./live-view";
 import { clockOf, dayOf, showScore, useGameScore, useNow } from "./scores";
 import { useStartSport } from "./start";
 import { WatchingRow } from "./fan-call";
+import { MatchupFold } from "./matchup-panel";
 import { CallsRow, useGameCalls } from "./call-card";
 import { EpisodeGifStrip } from "../show/react";
 import { kindOf } from "@/lib/game/spans";
@@ -141,6 +142,10 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   const moveOf = (c: JoinGame) => home?.moves.find((m) => m.leagueId === c.leagueId) ?? null;
   const toJoin = covering.find((c) => sameKind(c) && !c.you?.playing && joinable(c)) ?? null;
   const mineSame = yours.find((c) => sameKind(c)) ?? null;
+  // Your week's Pick'em (one sheet for every game of the week): its door names the week, never this game's pick alone (the user,
+  // 2026-12-06: "it looks like each game has a call needed"). The card above makes this game's pick in it.
+  const myGames = useMySportsGames(!!mineSame).data?.games;
+  const weekSheet = !!mineSame && (myGames ?? []).some((m) => m.leagueId === mineSame.leagueId && m.games > 1);
   const when = g.at ? `${dayOf(g.at)} ${clockOf(g.at)}` : "when its time is set";
   const lockWhen = `${chosenType?.id === "pickem" ? "Picks lock" : `${chosenType?.name ?? "It"} locks`} at kickoff, ${when}`;
 
@@ -153,6 +158,8 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
       {/* The game as its card, as on This week (docs/PLAN-sports-polish.md step 3): the call in a tap, each side's fans and callers,
           the time, channel and line in its top line. No line of its own to open the sheet: this is the sheet. */}
       <div data-game-card-sheet>{card(wg, { inSheet: true })}</div>
+      {/* The matchup, folded (the week's picks' own): who's hot, who's hurt, the odds, before or during the game. */}
+      {!called && !over && <MatchupFold league={s.league} g={wg} />}
       {/* The live view (docs/PLAN-live-view.md slice 1): while it's on and its score is yours to see. Its chat is the couch's talk on
           this game (the count, when there is some), and opening it tells the couch you're watching. */}
       {alongShown && (
@@ -189,7 +196,8 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
               c={c}
               started={started}
               spans={!oneGame(c)}
-              move={moveOf(c)?.text ?? null}
+              // Your week's picks: the plate below says the move (the screen's one yellow), so the row doesn't say it again.
+              move={weekSheet && c.leagueId === mineSame?.leagueId ? null : (moveOf(c)?.text ?? null)}
               joinBelow={!started && c.leagueId === toJoin?.leagueId}
               onOpen={() => nav.push(paths.gamePage(c.seasonId!, c.leagueId))}
               // A rivalry's or a call's game is joined by picking on This week's card (a side, a back or a fade), not a join sheet.
@@ -218,7 +226,16 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
           ) : (
             <>
               {mineSame && moveOf(mineSame) && (
-                <PlayPlate data="game-move" title="Make your pick" line={`You're in ${couchName(mineSame)} · ${lockWhen}`} onClick={() => nav.push(paths.gamePage(mineSame.seasonId!, mineSame.leagueId))} />
+                <PlayPlate
+                  data="game-move"
+                  title={weekSheet ? moveOf(mineSame)!.text.replace(/\s*\(([^)]+)\)$/, "") : "Make your pick"}
+                  line={
+                    weekSheet
+                      ? [/\(([^)]+)\)$/.exec(moveOf(mineSame)!.text)?.[1], mineSame.name, "each locks at its kickoff"].filter(Boolean).join(" · ")
+                      : `You're in ${couchName(mineSame)} · ${lockWhen}`
+                  }
+                  onClick={() => nav.push(weekSheet ? `${paths.gamePage(mineSame.seasonId!, mineSame.leagueId)}?to=move` : paths.gamePage(mineSame.seasonId!, mineSame.leagueId))}
+                />
               )}
               {/* Start a game on its lengths, shortest first (casual-r1-spec.md "A day or a game tapped"; docs/PLAN-sport-show.md slice 4):
                   each row goes to Start a game with the length filled. A call on this game is its card's pill (one tap: This week,

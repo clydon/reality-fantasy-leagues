@@ -9,6 +9,9 @@ import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import { periodOf } from "./scorebug";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./scores";
+import { Plates } from "../show/people-look";
+import type { Picker } from "./week-picks";
+import { lineByName } from "@/lib/sports/week-pick";
 
 // The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1), redesigned in
 // docs/PLAN-sports-polish.md step 1 (docs/design-round/sports-polish-card-journey.md): the row is the button. Two rows, a side
@@ -38,6 +41,8 @@ export function GameCard({
   onCall,
   onOpen,
   solo = false,
+  sheet = null,
+  pickers = null,
 }: {
   g: WeekGame;
   now: number;
@@ -45,12 +50,19 @@ export function GameCard({
   call: CardCall | null;
   /** Who on the couch follows each side (away, home); none solo. */
   fans: [Fan[], Fan[]];
-  /** Make, change or take back your call (null: take it back); none where no call can be made. */
+  /** Make, change or take back your call (null: take it back); none where no call can be made. What it resolves to, when it's words,
+   *  is what the top line says after. */
   onCall: ((side: string | null) => Promise<unknown>) | null;
   /** Its top line opens the game's sheet (where to watch, the line, Start a game on it; Watch along while it's on). */
   onOpen?: () => void;
   /** No couch: your own call, no faces or counts. */
   solo?: boolean;
+  /** Your week's Pick'em that holds this game ("Pick'em · Week 13"): the card is your pick there, no faces, counts or "Call" (one
+   *  sheet for the week: sports/week-picks.ts). */
+  sheet?: string | null;
+  /** Once it's started, who on the couch picked each side in that sheet (each game's picks show at its kickoff), by side: their
+   *  nameplates beside its score ("me and Riley split": the user, 2026-12-06). */
+  pickers?: Map<string, Picker[]> | null;
 }) {
   const s = useGameScore(g);
   const begun = g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
@@ -87,14 +99,16 @@ export function GameCard({
     const team = g.sides.find((x) => x.id === side);
     setPending({ side: next });
     try {
-      await onCall(next);
-      if (next === null) say("Call taken back", SAY_MS.other);
+      const done = await onCall(next);
+      if (typeof done === "string") say(done, SAY_MS.first);
+      else if (next === null) say("Call taken back", SAY_MS.other);
       else if (was) say(`Switched to the ${team?.short ?? "other side"}`, SAY_MS.other);
       else say(solo ? "Your call · saved" : "Your call · the couch sees it", SAY_MS.first);
     } catch (e) {
       const why = (e as Error).message || "";
-      if (/start|kickoff|closed/i.test(why)) say("Calls closed at kickoff", SAY_MS.first);
-      else toast("Your call didn't go through. Try again.", { quiet: true });
+      if (why === "busy") return;
+      if (/start|kickoff|closed|lock/i.test(why)) say(sheet ? "Picks closed at kickoff" : "Calls closed at kickoff", SAY_MS.first);
+      else toast(sheet ? "Your pick didn't go through. Try again." : "Your call didn't go through. Try again.", { quiet: true });
     } finally {
       setPending(null);
     }
@@ -159,7 +173,8 @@ export function GameCard({
           <b data-card-when={g.tbd ? "tbd" : undefined} className="font-semibold text-foreground">{g.at ? (g.tbd ? `${dayOf(g.at, now)} · TBD` : `${dayOf(g.at, now)} ${clockOf(g.at)}`) : "Time to be set"}</b>
           {g.network ? ` · ${g.network}` : ""}
         </span>
-        {g.line && <span>{g.line}</span>}
+        {/* The favorite by its own name ("Eagles by 2.5"), as the Who wins form says it, not the book's code ("PHI by 2.5"). */}
+        {g.line && <span>{lineByName(g)}</span>}
       </>
     );
 
@@ -167,6 +182,7 @@ export function GameCard({
   const total = counts[0].length + counts[1].length;
   const label = (i: number) => {
     const x = g.sides[i];
+    if (sheet) return mine === x.id ? `Your pick in ${sheet}: the ${x.short}. Tap to take it back.` : `Pick the ${x.short} in ${sheet}.`;
     const n = counts[i].length - (mine === x.id ? 1 : 0);
     const others = solo || !n ? "" : ` ${n} on the couch ${n === 1 ? "has" : "have"} too.`;
     return mine === x.id ? `Your call: the ${x.short}.${others} Tap to take it back.` : `Call the ${x.short}.${solo || !counts[i].length ? "" : ` ${counts[i].length} on the couch called them.`}`;
@@ -215,15 +231,30 @@ export function GameCard({
               )}
             </div>
             {!begun && onCall ? (
-              <CallSlot callers={counts[i]} yours={yours} solo={solo} meId={meId} />
+              <CallSlot callers={counts[i]} yours={yours} solo={solo || !!sheet} quiet={!!sheet} meId={meId} />
             ) : begun && !hidden ? (
               <span data-card-score={x.id} className="flex items-center justify-end gap-2">
-                {mine === x.id && !final && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />}
+                {(pickers?.get(x.id)?.length ?? 0) > 0 ? (
+                  <span data-card-pickers={x.id} className="flex max-w-[112px]">
+                    <Plates owners={pickers!.get(x.id)!} room={112} max={2} />
+                  </span>
+                ) : (
+                  mine === x.id && !final && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />
+                )}
                 {mine === x.id && final && winner && (winner === x.id ? <Check data-card-result="right" className="size-4 stroke-[3] text-good" aria-label="Your call: right" /> : <Cross data-card-result="wrong" className="size-4 stroke-[3] text-muted-foreground" aria-label="Your call: wrong" />)}
                 <span className={`type-num min-w-[34px] text-right text-[28px] leading-none tabular-nums ${lost ? "text-muted-foreground" : ""}`}>{scoreOf(i)}</span>
               </span>
             ) : (
-              <span className="flex justify-end">{mine === x.id && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />}</span>
+              // Held: no score, but picks aren't results, so who picked it still shows.
+              <span className="flex justify-end">
+                {(pickers?.get(x.id)?.length ?? 0) > 0 ? (
+                  <span data-card-pickers={x.id} className="flex max-w-[112px]">
+                    <Plates owners={pickers!.get(x.id)!} room={112} max={2} />
+                  </span>
+                ) : (
+                  mine === x.id && <i data-card-mine className="size-1.5 rounded-full bg-foreground" aria-label="Your call" />
+                )}
+              </span>
             )}
           </>
         );
@@ -259,7 +290,7 @@ export function GameCard({
  * A side's slot before kickoff: the couch's calls on it (up to three faces, yours first, and the count) and a ring, filled when
  * it's your call. Nobody's called it: "Call" beside the empty ring. Fixed width, so a call never moves the card or the page.
  */
-function CallSlot({ callers, yours, solo, meId }: { callers: CallPick[]; yours: boolean; solo: boolean; meId: string }) {
+function CallSlot({ callers, yours, solo, quiet = false, meId }: { callers: CallPick[]; yours: boolean; solo: boolean; quiet?: boolean; meId: string }) {
   const shown = [...callers.filter((p) => p.userId === meId), ...callers.filter((p) => p.userId !== meId)].slice(0, 3);
   return (
     <span data-card-slot={callers.length} className="relative z-[1] flex w-[96px] items-center justify-end gap-2">
@@ -277,7 +308,8 @@ function CallSlot({ callers, yours, solo, meId }: { callers: CallPick[]; yours: 
           </span>
         </>
       ) : (
-        !yours && <span className="text-[13px] font-semibold text-muted-foreground">Call</span>
+        // In your week's Pick'em, the ring alone: "Call" on every card read as a call due on each game (the user, 2026-12-06).
+        !yours && !quiet && <span className="text-[13px] font-semibold text-muted-foreground">Call</span>
       )}
       <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none ${yours ? "border-foreground" : "border-edge"}`}>
         <span className={`size-[10px] rounded-full bg-foreground transition-[transform,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${yours ? "scale-100 opacity-100" : "scale-0 opacity-0"}`} />

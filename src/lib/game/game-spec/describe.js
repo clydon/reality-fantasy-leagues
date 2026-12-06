@@ -1604,7 +1604,7 @@ function rulesOf(s, w) {
     // C6: a bank, every stake drawn from it.
     if (bank) rules.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
     // L3 part 2f part 2: a question about each game locks game by game.
-    if (s.ask.some((q) => q.each === 'game')) rules.push(`Change a game's pick until that game starts: each locks on its own. Nobody sees anyone's until the ${w.part}'s last game starts.`);
+    if (s.ask.some((q) => q.each === 'game')) rules.push(`Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
     else rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);

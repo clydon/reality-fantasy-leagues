@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
 import { answersApi, useAfterAnswers, useGameQuestions, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
 import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
+import { picked as hasPick } from "@/lib/sports/week-pick";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
@@ -93,6 +94,19 @@ const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : ty
 
 
 /** "Kristin", "Kristin, Sue and Ozzy", "Yes", "4", "Over 3.5". */
+/** A question whose answer saves on each tap: a week's picks (a question about each game, still open), as a card's pick does. */
+export const savesOnTap = (q: QuestionView) => q.each === "game" && q.status === "open";
+
+/** Whether your answer to a question is all in: a question about each game (a week's Pick'em) once every game still to pick has
+ *  your pick (one pick of seven folded the sheet away with six to go: the user, 2026-12-06), any other once it has an answer. */
+export function answerComplete(q: QuestionView): boolean {
+  const v = q.mine;
+  if (v === null || v === undefined || v === "") return false;
+  if (q.each !== "game" || !q.games || typeof v !== "object" || Array.isArray(v)) return true;
+  const mine = v as Record<string, unknown>;
+  return q.games.filter((g) => !g.started && !g.called).every((g) => hasPick(mine[g.id]));
+}
+
 export function answerWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
   if (!isIn(v)) return "";
   // Step C6 part 2: a ticket says how many legs and its stake (its legs are the sheet's other questions).
@@ -111,6 +125,13 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
     return Object.entries(v as Record<string, unknown>)
       .map(([k, x]) => (q.answer === "chips" ? `${first(cast.get(k)?.name ?? "someone")} ${String(x)}` : first(cast.get(String(x))?.name ?? "someone")))
       .join(", ");
+  }
+  // A question about each game (a week's Pick'em): how many picked and the teams, "3 of 7 picked: Eagles, Bills, Ravens" (the
+  // games' ids aren't the cast's: it read "someone: ZT Eagles" a game).
+  if (q.each === "game" && v && typeof v === "object" && !Array.isArray(v)) {
+    const picks = Object.values(v as Record<string, unknown>).map((a) => answerWords({ ...q, each: null }, a && typeof a === "object" ? (a as { answer?: unknown }).answer : a, cast));
+    const of = (q.games ?? []).filter((g) => !g.called).length || picks.length;
+    return `${picks.length} of ${of} picked: ${picks.join(", ")}`;
   }
   // A question about each person (A6): an answer for each, "Ana: 24, Ben: 22".
   if (q.each && v && typeof v === "object" && !Array.isArray(v)) {
@@ -244,7 +265,46 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   const [picked, setPicked] = useState<Record<string, unknown>>(() => Object.fromEntries(d.questions.map((q) => [q.id, q.mine])));
   const [saving, setSaving] = useState(false);
   const open = d.questions.filter((q) => q.status === "open");
-  const changed = open.filter((q) => !same(isIn(picked[q.id]) ? picked[q.id] : null, isIn(q.mine) ? q.mine : null));
+  // A week's picks (a question about each game) save on the tap, as a card's do: tapped and not saved, they were gone after Back
+  // (walkthrough round 21; docs/design-round/week-pickem-journey.md). Every other question waits for Save.
+  const changed = open.filter((q) => !savesOnTap(q) && !same(isIn(picked[q.id]) ? picked[q.id] : null, isIn(q.mine) ? q.mine : null));
+  const onlyTaps = open.length > 0 && open.every(savesOnTap);
+  // One write at a time, the latest picks winning; a failed write puts its question back as the server has it.
+  const latest = useRef(d);
+  useEffect(() => {
+    latest.current = d;
+  }, [d]);
+  const writes = useRef<{ busy: boolean; next: Record<string, unknown> }>({ busy: false, next: {} });
+  const writeTaps = async () => {
+    const w = writes.current;
+    if (w.busy) return;
+    w.busy = true;
+    try {
+      while (Object.keys(w.next).length) {
+        const body = w.next;
+        w.next = {};
+        try {
+          after(await answersApi.answer(target.seasonId, target.leagueId, latest.current.episode, body), target.seasonId, target.episode);
+        } catch (e) {
+          setPicked((x) => {
+            const y = { ...x };
+            for (const id of Object.keys(body)) if (!(id in w.next)) y[id] = latest.current.questions.find((q) => q.id === id)?.mine ?? null;
+            return y;
+          });
+          const why = (e as Error).message || "";
+          toast.quiet(/started|locked|postponed|cancelled/i.test(why) ? why : "Your pick didn't save. Check your connection and tap again.");
+        }
+      }
+    } finally {
+      w.busy = false;
+    }
+  };
+  const answerOf = (q: QuestionView) => (v: unknown) => {
+    setPicked((x) => ({ ...x, [q.id]: v }));
+    if (!savesOnTap(q)) return;
+    writes.current.next[q.id] = isIn(v) ? v : null;
+    void writeTaps();
+  };
   const groups = [
     // Asked each episode, and over a run or a phase (A7): this week's.
     { key: "each", label: d.episode ? epOf(d, d.episode) : "This episode", list: d.questions.filter((q) => q.asked !== "once") },
@@ -299,7 +359,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
               <LockLine at={lock} closed={!gOpen.length} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
             </div>
             {g.list.map((q) => (
-              <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={(v) => setPicked((x) => ({ ...x, [q.id]: v }))} others={d.questions} onPlayer={onPlayer} titled={titled} />
+              <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={answerOf(q)} others={d.questions} onPlayer={onPlayer} titled={titled} />
             ))}
           </section>
         );
@@ -308,18 +368,23 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
         <>
           <p data-sheet-count className="mt-4 text-[13px] leading-snug text-muted-foreground">
             {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
-            {open.some((q) => q.shown) ? "everyone sees who's picked which side; nobody sees any other answer until it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.
+            {onlyTaps
+              ? "everyone's pick for a game shows when it starts. Each pick saves as you tap it; tap it again to take it back."
+              : `${open.some((q) => q.shown) ? "everyone sees who's picked which side; nobody sees any other answer until it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
           </p>
           {place === "page" ? (
-            <button
-              type="button"
-              data-sheet-save
-              disabled={saving || !changed.length}
-              onClick={save}
-              className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
-            >
-              {saving ? "Saving…" : changed.length ? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
-            </button>
+            // A sheet of only a week's picks has nothing to save: each saved on its tap.
+            !onlyTaps && (
+              <button
+                type="button"
+                data-sheet-save
+                disabled={saving || !changed.length}
+                onClick={save}
+                className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
+              >
+                {saving ? "Saving…" : changed.length ? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
+              </button>
+            )
           ) : (
             <Btn tone={changed.length ? "must" : "optional"} wide className="mt-3" disabled={saving} onClick={save} data-sheet-save>
               {saving ? "Saving…" : changed.length ? "Save my answers" : "Done"}

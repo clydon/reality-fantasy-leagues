@@ -227,6 +227,8 @@ export interface Move {
   draft?: string | null;
   /** "draftStart": its time is set after the game's first episode (`episode`) airs. */
   draftLate?: boolean;
+  /** A week's picks (a question about each game): `deadline` is the next game's kickoff, its pick's lock, not the whole week's. */
+  nextLock?: boolean;
 }
 
 export interface HomeShow extends SeasonHeader {
@@ -1967,6 +1969,17 @@ export function useGamesQuestions(games: { seasonId: string; leagueId: string }[
   });
 }
 
+/** Several games' questions, each at its own episode (a week's Pick'em's sheet, read by its games' cards: sports/week-picks.ts). */
+export function useSheetsQuestions(sheets: { seasonId: string; leagueId: string; episode: number }[]) {
+  return useQueries({
+    queries: sheets.map((g) => ({
+      queryKey: ["new-design", "answers", g.seasonId, g.leagueId, g.episode],
+      queryFn: () => get<GameQuestions>(seasonUrl(g.seasonId, "/answers", { league: g.leagueId, episode: String(g.episode) })),
+      staleTime: 30_000,
+    })),
+  });
+}
+
 export const answersApi = {
   /** Answer, change or take back (null) yours before each locks. */
   answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>
@@ -2356,6 +2369,20 @@ export function useTeamSchedule(league: string | null, team: string | null, agai
     placeholderData: keepPreviousData,
   });
 }
+
+/** A game's matchup for a pick (GET /api/sports/matchup: the line and total, each side's record, last five, points a game, who's
+ *  hurt, their meetings this season), read when it's opened (docs/design-round/week-pickem-journey.md). */
+export function useMatchup(league: string | null, event: string, away: string, home: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "matchup", league, event],
+    queryFn: () => get<PickMatchup>(`/api/sports/matchup?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event)}&away=${encodeURIComponent(away)}&home=${encodeURIComponent(home)}`),
+    enabled: enabled && !!league,
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+}
+export type { PickMatchup, MatchupSide } from "@/lib/sports/pick-matchup";
+import type { PickMatchup } from "@/lib/sports/pick-matchup";
 
 /** What a league's slate can be (its season now, its stages and cadences). */
 export function useLeagueSlates(league: string | null) {

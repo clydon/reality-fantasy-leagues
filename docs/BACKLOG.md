@@ -1130,6 +1130,46 @@ check-new-reveal.js is stale the same way (2026-11-28, run for 3e): it still loo
 the design round's step 3) and a Reveal on Tonight one behind (the behind question since 2026-11-17, the Start card since 3e), 8
 fails. check-keep-up.js's one fail (a 403 on a GIF read for Episode 3) happens on master too.
 
+**422. A week's Pick'em, one sheet: what's left (2026-12-06).** The user, on production's Week 13 call sheet: "in some of the UI's it
+looks like each game has a call needed ... the one spot where they can make there picks all at once", and the Who wins form with
+the teams' logo art, kickoff times and "what the odds are currently (so someone casual can decide they will just go with the
+odds)". Done (src/lib/sports/week-pick.ts, src/new/sports/week-picks.ts; story `scripts/dev-test/story-week-pickem.js`; tests
+tests/week-pick.test.js): This week's cards show and make your pick in the week's sheet (no "Call", no second one-game call), the
+hub's strip counts the sheet as one move (no dot a game), a game's sheet names the week's picks with one yellow, the move counts
+games ("Make your picks (14 games)", "Finish your picks (6 to go)"; one pick no longer clears it), the hub's lock is the next
+game's, and the form draws each game with its time, channel, marks, "Favored by N", "A toss-up" or "No line yet", a day at a time,
+with Go with the favorites (Undo) and a sticky Save your picks. Left:
+- ~~Two ways to save~~: done in round 21 (2026-12-06): a week's picks save on each tap, as a card's do; other questions keep Save.
+- **One name.** The same game reads "Pick'em · ZTCF 2026" (the Games tab, sportsListName), "Pick'em · Week 12" (This week, the
+  strip) and "zt_nd_alex's Pick'em" (a game's sheet, couchName).
+- **How it plays** says "Week 12 · 1 question" for a week of picks; the "+1" beside "Who wins?" repeats "1 point for each one right".
+- **A couch picture as a mark** has no edge on a dark card (a dark logo sinks): a hairline on TeamMark's picture. The card's chosen
+  side is `bg-secondary`, the form's `bg-foreground/[0.08]`: one lift.
+- **The Games tab** still offers a one-game Pick'em tile on a game already in your week's sheet.
+- **Check on a real Sunday**: the strip's bugs showing your sheet's pick (mine.ts pickOn), and production's Week 13 sheet (the
+  fixture is a made-up league).
+[S · sports · after the user's look]
+
+**423. A week's Pick'em, informed picks: what's left after round 21 (2026-12-06).** Built in walkthrough round 21
+([WALKTHROUGH.md](WALKTHROUGH.md); the journey [design-round/week-pickem-journey.md](design-round/week-pickem-journey.md)): the
+move lands on the picks, picks save on the tap, and each game's Matchup (GET /api/sports/matchup, src/lib/sports/pick-matchup.ts,
+src/new/sports/matchup-panel.tsx) opens the odds and total, records side by side, the last five, points, who's hurt and their
+meeting, held for anyone hiding scores. Left:
+- ~~The game's sheet~~: decided 2026-12-06 (the user left it to Claude): a folded Matchup under its card (matchup-panel.tsx
+  MatchupFold), before and during the game. A team there opening its schedule is still open.
+- ~~The couch's picks~~: decided 2026-12-06 (the user: "we should see the picks of the game once it starts rather than after the
+  week's last game. It adds a layer of 'I'll watch this game because me and X's picks are different'"). Each game's picks show at
+  its kickoff (answers.ts: people cut to the started games), on the picks ("Started · you vs Riley", a picks line of nameplates), This
+  week's card (each side's pickers beside its score) and the game's sheet. How it plays says so. Not yet reviewed for it: the hub's
+  scores strip, the live view (watch along) and a push at kickoff ("You and Riley split on Eagles at Jets").
+- **On real data:** ESPN's injury statuses beyond Out, Doubtful, Questionable and IR (the NBA's day-to-day shows as ESPN words it),
+  long names at 390 (a long short name steps down a size), and a week of 14 to 16 games (the busy test).
+- **The Players tab** has no injuries (Conor looked there first in 21a).
+- **A tap on a team's name picks it** (21b's one "not as expected", kept on purpose as the established apps do).
+- **Player name plates** (the user, 2026-12-06: "I don't see player name plates"): Who's hurt is now the reveal's plate (ui/plate-parts.tsx
+  PlayerPlate, sharing Wedge and FateTag with the reveal). On real rosters, check the headshots' crop in the 4:5 face.
+[S · sports · after the user's look]
+
 ### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")
 
 Papers: docs/design-round/casual-r2*-spec.md; HANDOFF's Casual first entries. Each goes through Intent, PFD, Impeccable, one

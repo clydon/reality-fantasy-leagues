@@ -207,6 +207,9 @@ export interface SheetMove {
   /** A question about each game of the episode (a slate's week): its first game's start and its last's, for the strip ("Under way ·
    *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. */
   games?: { first: string; last: string; next: string | null } | null;
+  /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
+   *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
+  picks?: { of: number; picked: number } | null;
 }
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines

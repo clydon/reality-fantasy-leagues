@@ -29,6 +29,7 @@ import { Sheet } from "../ui/sheet";
 import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
 import { seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
+import type { MyGame } from "@/lib/server/sports/mine";
 
 const localDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA");
 const plusDays = (now: number, n: number) => localDay(now + n * 86_400_000);
@@ -73,11 +74,15 @@ function useStripGames(home: Home, couch: Couch | null) {
     const f = byKey.get(`${g.league}|${g.sides[i].id}`)?.followers ?? [];
     return [...f.filter((x) => x.id === me.id), ...f.filter((x) => x.id !== me.id)];
   };
+  const moveOn = (p: MyGame | null) => !!p && home.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
+  // A game's own dot only for a move on that game alone: a week's Pick'em is one move for all its games (its sheet, the hub's Up
+  // next), never a dot on each of them (the user, 2026-12-06: "it looks like each game has a call needed"). Its games show your pick.
   const bugs: Bug[] = listed.map(({ g, bucket }) => {
     const p = played.get(g.id) ?? null;
-    const due = !!p && home.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
-    return { g, bucket, fans: [fansOf(g, 0), fansOf(g, 1)], played: p, due };
+    return { g, bucket, fans: [fansOf(g, 0), fansOf(g, 1)], played: p, due: moveOn(p) && (p?.games ?? 1) <= 1 };
   });
+  // The lead tile's count: moves, not games (a week's sheet is one).
+  const moves = new Set(listed.map(({ g }) => played.get(g.id) ?? null).filter((p) => moveOn(p)).map((p) => `${p!.leagueId}|${p!.episode}`)).size;
   // The rest of your leagues' games, for the sheet only (the strip stays yours), hidden the same way.
   const around: Bug[] = aroundGames({ games, skip: new Set(listed.map((x) => x.g.id)), hidden: (g) => recorded.has(g.id) || (hide && !shownNow.has(g.id)), now, dayOf: localDay }).map(({ g, bucket }) => ({
     g,
@@ -86,16 +91,15 @@ function useStripGames(home: Home, couch: Couch | null) {
     played: null,
     due: false,
   }));
-  return { bugs, around, now, meId: me.id };
+  return { bugs, around, now, meId: me.id, moves };
 }
 
 export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }) {
-  const { bugs, around, now, meId } = useStripGames(home, couch);
+  const { bugs, around, now, meId, moves: due } = useStripGames(home, couch);
   const [all, setAll] = useState(false);
   if (!bugs.length) return null;
   const live = bugs.filter((b) => b.bucket === "live").length;
   const total = `${bugs.length} ${bugs.length === 1 ? "game" : "games"}`;
-  const due = bugs.filter((b) => b.due).length;
   return (
     <section data-scores-strip={bugs.length} data-live={live || undefined} aria-label="Scores" className="mx-4 mt-2 flex h-[88px] items-stretch overflow-hidden rounded-[4px] bg-card">
       {/* The lead tile, the guide bar's own: its count is the "there's more" (the user's ask), its chevron the way to every game, and

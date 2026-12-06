@@ -177,7 +177,7 @@ export function useLeagueGames(league: string) {
     const m = home?.moves.find((x) => x.leagueId === leagueId);
     const seasonId = seasonOf.get(leagueId);
     if (!m || !seasonId) return null;
-    const href = gameDoor(m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId)), seasonId, leagueId);
+    const href = toTheMove(gameDoor(m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId)), seasonId, leagueId), m.kind);
     return { ...m, href };
   };
   const moves = yours.map(({ g }) => moveOf(g.leagueId)).filter((m): m is NonNullable<typeof m> => !!m);
@@ -195,6 +195,13 @@ export function gameDoor(href: string, seasonId: string, leagueId: string): stri
   if (!u.pathname.startsWith(`/show/${seasonId}`) || !["", "tonight", "games", "episodes", "cast", "chat"].includes(tab)) return href;
   const moves = u.searchParams.get("moves");
   return `${paths.gamePage(seasonId, leagueId)}${moves ? `?moves=${encodeURIComponent(moves)}&game=${encodeURIComponent(leagueId)}` : ""}`;
+}
+
+/** A game page's link for a sheet's move lands on the move (`?to=move`: InPlaceQuestions scrolls to it): "Make your picks" opens the
+ *  picks, not the page's head (walkthrough round 21: the games started at the screen's foot). Any other link as it is. */
+export function toTheMove(href: string, kind: string): string {
+  if (kind !== "questions" || !/\/game\/[^/?#]+(\?|$)/.test(href) || /[?&]to=move\b/.test(href)) return href;
+  return `${href}${href.includes("?") ? "&" : "?"}to=move`;
 }
 
 /** Your games in a league, each its due move in its own words (chyron-line) or Open the game, the move's own door. */

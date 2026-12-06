@@ -20,6 +20,8 @@
 //   watch   (round 19, not in the default) a watch along's every made game and the human guards: sport-live-fixture's game on now
 //           in the 2nd quarter, the couch on production's three seasons of 2026-12-03; every square of Make a game made and undone,
 //           double taps, a slow network, mis-taps, Back, a call and a pick end to end, someone behind live, then the game jumped on.
+//   pickem  (round 21, not in the default) a week's Pick'em: pickem-week-world.js (the stand-in football league mid-week, alex's
+//           week Pick'em started); Joanna from a reminder, Andrew from This week's card, Conor looking for records and injuries.
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -1728,6 +1730,154 @@ async function watchWorld(pool) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// The pickem world (round 21, not in the default; BACKLOG 422, the user 2026-12-06: "approachable and intuitive for casual users ...
+// informed picks ... expandable stats; their record, past games, anyone hurt"): pickem-week-world.js's week Pick'em, alex's, with
+// two of the league's games later today. Joanna gets the week done from a reminder, Andrew picks tonight's game from This week,
+// Conor wants to know who's hot and who's hurt before he picks.
+
+async function pickemWorld(pool) {
+  const pickem = require("./pickem-week-world");
+  const w = await pickem.up(pool, { pictures: true });
+  const FB = pickem.FB;
+  const form = `${BASE}${w.formPath}`;
+  const week = `${BASE}/league/${FB}/week`;
+  const me = await w.call("alex");
+  const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
+  await b.page.context().addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const st = document.createElement("style");
+      st.textContent = "nextjs-portal{display:none!important}";
+      document.head.appendChild(st);
+    })
+  );
+  // The games (pickem-week-world.js): Bills at Chiefs and Bengals at Ravens today, Eagles at Jets on Tuesday.
+  const [BUF, KC, E, J] = ["9307", "9308", "9301", "9304"];
+  const [BK, EJ] = ["96281", "96250"];
+  /** alex's saved picks, by game (the server's). */
+  const saved = async () => {
+    const r = await me.call("GET", `/api/seasons/${w.game.seasonId}/answers?league=${w.game.leagueId}`);
+    const q = (r.body?.questions ?? []).find((x) => x.each === "game");
+    const v = q?.mine && typeof q.mine === "object" ? q.mine : {};
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x && typeof x === "object" ? x.answer : x]));
+  };
+  const side = (p, game, team) => p.locator(`[data-answer-game="${game}"] [data-answer-side="${team}"]`).first();
+  const pressed = async (p, game, team) => (await side(p, game, team).getAttribute("aria-pressed").catch(() => null)) === "true";
+  const openForm = (p) => p.goto(form, { waitUntil: "load" }).then(() => p.locator("[data-answer-each]").first().waitFor({ timeout: 30000 }));
+  const openWeek = (p) => p.goto(week, { waitUntil: "load" }).then(() => p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }));
+  const card = (p, game, team) => p.locator(`[data-game-card="${game}"] [data-card-side="${team}"]`).first();
+  const bodyHas = async (p, re) => re.test(await p.evaluate(() => document.body.innerText).catch(() => ""));
+  try {
+    await scenario("pk-joanna", "Sunday morning, a reminder: get the week's picks in", "Joanna forgets and isn't a football fan: one place, one sitting, nothing lost on the way.", b, [
+      { you: "Open the app", expect: "The hub says there's one thing to do: the week's picks", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => bodyHas(p, /make your picks/i) },
+      { you: "Tap Make your picks", expect: "Every game of the week, in one place, to pick", do: (p) => p.getByText(/make your picks/i).first().click({ timeout: 8000 }), wait: 4000, check: async (a, bf, p) => (await p.locator("[data-answer-each]").count()) > 0 },
+      { you: "Not the picks yet? Tap Make your picks again", expect: "The picks (one tap should have done it)", do: async (p) => {
+        if (await p.locator("[data-answer-each]").count()) return { note: "already on the picks" };
+        await p.getByText(/make your picks/i).first().click({ timeout: 8000 });
+        await p.locator("[data-answer-each]").first().waitFor({ timeout: 20000 });
+      }, wait: 1500, check: async (a, bf, p) => (await p.locator("[data-answer-each]").count()) > 0 },
+      { you: "Look at the first screen", expect: "The games to pick, not a page about the game", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 600, check: async (a, bf, p) => (await p.locator("[data-answer-game]").first().evaluate((el) => el.getBoundingClientRect().top < innerHeight).catch(() => false)) },
+      { you: "Look at the first game", expect: "Who's playing, when, and who's favored, without reading much", do: (p) => p.locator("[data-answer-game]").first().scrollIntoViewIfNeeded().catch(() => {}), wait: 600 },
+      { you: "Tap the Chiefs", expect: "The Chiefs picked; it says 1 of 7", do: (p) => side(p, BK, KC).click({ timeout: 8000 }), wait: 700, check: async (a, bf, p) => (await pressed(p, BK, KC)) && (await bodyHas(p, /1 of 7 picked/)) },
+      { you: "Tap the Chiefs again (a mis-tap)", expect: "Taken back, 0 of 7", do: (p) => side(p, BK, KC).click({ timeout: 8000 }), wait: 700, check: async (a, bf, p) => !(await pressed(p, BK, KC)) },
+      { you: "Tap the Bills, then the Chiefs (changed my mind)", expect: "The Chiefs picked, the Bills not", do: async (p) => {
+        await side(p, BK, BUF).click({ timeout: 8000 });
+        await p.waitForTimeout(300);
+        await side(p, BK, KC).click({ timeout: 8000 });
+      }, wait: 700, check: async (a, bf, p) => (await pressed(p, BK, KC)) && !(await pressed(p, BK, BUF)) },
+      { you: "Phone Back, without tapping Save", expect: "My Chiefs pick kept, or I'm asked before it's lost", do: phoneBack, wait: 2500 },
+      { you: "Open the picks again", expect: "The Chiefs still picked", do: openForm, wait: 2500, check: async (a, bf, p) => pressed(p, BK, KC) },
+      { you: "Tap Go with the favorites", expect: "Every game the odds lean on picked, a way to undo it", do: (p) => p.locator("[data-take-favorites]").click({ timeout: 8000 }), wait: 1200, check: async (a) => a.toasts.some((t) => /undo/i.test(t)) },
+      { you: "Undo (the toast's)", expect: "Back to how it was", do: (p) => p.getByRole("button", { name: /undo/i }).first().click({ timeout: 6000 }), wait: 900, check: async (a, bf, p) => !(await pressed(p, EJ, E)) },
+      // Round 21b: the picks save on the tap (the journey), so there's no Save to press; before, this step pressed Save your picks.
+      { you: "Go with the favorites again", expect: "Saved (each pick saves on its tap), with an Undo for a moment", do: (p) => p.locator("[data-take-favorites]").click({ timeout: 8000 }), wait: 2500, check: async () => Object.keys(await saved()).length >= 5 },
+      { you: "Put the phone away; open the app later", expect: "The hub says what's left (2 to go), not 'make your picks' again", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => bodyHas(p, /2 to go/) },
+    ]);
+    // The rest start from nothing picked.
+    const clearPicks = async () =>
+      me.call("POST", `/api/seasons/${w.game.seasonId}/answers?league=${w.game.leagueId}`, { answers: { [(await me.call("GET", `/api/seasons/${w.game.seasonId}/answers?league=${w.game.leagueId}`)).body.questions.find((x) => x.each === "game").id]: null } });
+    await clearPicks();
+    await scenario("pk-andrew", "Thursday night: just tonight's game, from This week", "Andrew drives by: one tap on the card, gone; the rest another day.", b, [
+      { you: "Open the league's This week", expect: "The week's move at the top, my Eagles' game first", do: openWeek, wait: 2000 },
+      { you: "Tap the Eagles on my team's card", expect: "The Eagles picked in the week's Pick'em, and it says so", do: (p) => card(p, EJ, E).click({ timeout: 8000 }), wait: 2000, check: async (a, bf, p) => (await saved())[EJ] === E && (await bodyHas(p, /picked/i)) },
+      { you: "Tap the Jets (changed my mind)", expect: "Switched to the Jets", do: (p) => card(p, EJ, J).click({ timeout: 8000 }), wait: 2000, check: async () => (await saved())[EJ] === J },
+      { you: "Tap the Jets again", expect: "Taken back", do: (p) => card(p, EJ, J).click({ timeout: 8000 }), wait: 2000, check: async () => !(await saved())[EJ] },
+      { you: "Double-tap the Eagles", expect: "One pick: the Eagles (not picked and taken back)", do: async (p) => {
+        await card(p, EJ, E).dblclick({ timeout: 8000 });
+      }, wait: 2500, check: async () => (await saved())[EJ] === E },
+      { you: "Open the game (its top line)", expect: "The game's sheet: my pick, and the way to the whole week", do: (p) => p.locator(`[data-game-card="${EJ}"] [data-card-open]`).first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Tap Make your picks / Finish your picks", expect: "The whole week, my Eagles pick on it", do: (p) => p.locator('[data-play="game-move"], [data-plate="game-move"]').first().click({ timeout: 4000 }).catch(() => p.getByText(/(make|finish) your picks/i).first().click({ timeout: 6000 })), wait: 3500, check: async (a, bf, p) => pressed(p, EJ, E) },
+      { you: "Phone Back", expect: "The game's sheet, or This week where I was", do: phoneBack, wait: 2500, check: async (a) => /\/league\//.test(a.path) },
+    ]);
+    await scenario("pk-conor", "Saturday: who's hot, who's hurt, then pick", "Conor tinkers: records, the last few games and injuries before he picks. The brief: how far does today get him?", b, [
+      { you: "Open the picks", expect: "Each game's records and recent form, or a way to see them", do: openForm, wait: 2500, check: async (a, bf, p) => bodyHas(p, /\b\d+-\d+\b/) },
+      { you: "Tap the Bills' name, to read about them", expect: "The Bills' details (record, last games, who's hurt), not a pick", do: (p) => side(p, BK, BUF).locator("b").first().click({ timeout: 8000 }), wait: 900, check: async (a, bf, p) => !(await pressed(p, BK, BUF)) },
+      { you: "Tap the game's time line", expect: "The matchup's details open", do: (p) => p.locator(`[data-answer-game="${BK}"] > :first-child`).first().click({ timeout: 8000 }), wait: 2000, check: async (a, bf, p) => (await p.locator(`[data-matchup="${BK}"]`).count()) === 1 },
+      { you: "Go and look: the league's This week, the game's sheet", expect: "Somewhere: records, last games, injuries", do: async (p) => {
+        await openWeek(p);
+        await p.locator(`[data-game-card="${EJ}"] [data-card-open]`).first().click({ timeout: 8000 });
+      }, wait: 2500 },
+      { you: "Tap a team in the sheet", expect: "The team's last games and who's hurt", do: (p) => p.locator("[role=dialog] [data-team-open], [role=dialog] a[href*='team=']").first().click({ timeout: 4000 }), wait: 2500, optional: true },
+      { you: "Phone Back twice, then open the picks", expect: "My Bills pick from before still there (I never saved it)", do: async (p) => {
+        await phoneBack(p);
+        await p.waitForTimeout(1200);
+        await phoneBack(p);
+        await p.waitForTimeout(1200);
+        await openForm(p);
+      }, wait: 2000, check: async (a, bf, p) => pressed(p, BK, BUF) },
+      { you: "The league's Players tab, for who's hurt", expect: "Injuries I can read before picking", do: (p) => p.goto(`${BASE}/league/${FB}/players`, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => bodyHas(p, /\b(OUT|Questionable|Doubtful|IR)\b/) },
+    ]);
+    // Round 21b: the journey's paths (docs/design-round/week-pickem-journey.md), played on what was built. Each from nothing picked.
+    await clearPicks();
+    await scenario("pk-matchup", "Conor reads a matchup, picks, and goes back", "The journey's path 5 and Back: Matchup opens in place, never picks, and Back keeps the picks.", b, [
+      { you: "Open the picks", expect: "The week's head (how many picked, the next lock), each game's records", do: openForm, wait: 2500, check: async (a, bf, p) => (await bodyHas(p, /of \d+ picked/)) && (await bodyHas(p, /\b\d+-\d+\b/)) },
+      { you: "Tap Bills at Chiefs' time line (Matchup)", expect: "The matchup opens under the row: the odds, records side by side, the last five, who's hurt", do: (p) => p.locator(`[data-matchup-open="${BK}"]`).click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => (await p.locator(`[data-matchup="${BK}"] [data-matchup-line]`).count()) === 1 && (await bodyHas(p, /Who.s hurt/)) && !(await pressed(p, BK, BUF)) && !(await pressed(p, BK, KC)) },
+      { you: "Tap Last 5", expect: "Each of the last five's score and opponent", do: (p) => p.locator(`[data-matchup="${BK}"] [data-matchup-last]`).click({ timeout: 8000 }), wait: 700, check: async (a, bf, p) => (await p.locator(`[data-matchup="${BK}"] [data-matchup-last-games]`).count()) === 1 },
+      { you: "Tap the Bills", expect: "The Bills picked; the matchup stays open; nothing above moves", do: async (p) => {
+        const y0 = await p.locator(`[data-answer-game="${BK}"]`).evaluate((el) => el.getBoundingClientRect().top);
+        await side(p, BK, BUF).click({ timeout: 8000 });
+        await p.waitForTimeout(900);
+        const y1 = await p.locator(`[data-answer-game="${BK}"]`).evaluate((el) => el.getBoundingClientRect().top);
+        return { note: `the row moved ${Math.round(y1 - y0)} px` };
+      }, wait: 1500, check: async (a, bf, p) => (await pressed(p, BK, BUF)) && (await p.locator(`[data-matchup="${BK}"]`).count()) === 1 && (await saved())[BK] === BUF },
+      { you: "Tap Matchup again", expect: "It closes; the Bills still picked", do: (p) => p.locator(`[data-matchup-open="${BK}"]`).click({ timeout: 8000 }), wait: 700, check: async (a, bf, p) => (await p.locator(`[data-matchup="${BK}"]`).count()) === 0 && (await pressed(p, BK, BUF)) },
+      { you: "Open another matchup, then the phone's Back", expect: "Back leaves the page, the Bills pick kept", do: async (p) => {
+        await p.locator(`[data-matchup-open="${EJ}"]`).click({ timeout: 8000 });
+        await p.waitForTimeout(1200);
+        await phoneBack(p);
+      }, wait: 2500, check: async () => (await saved())[BK] === BUF },
+    ]);
+    // Hide sports scores: records and results wait; the line and who's hurt don't.
+    await pool.query(`INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO NOTHING`, [fixture.username("alex")]);
+    await pool.query(`UPDATE user_settings SET hide_sports_scores = true WHERE user_id = (SELECT id FROM "user" WHERE username = $1)`, [fixture.username("alex")]);
+    try {
+      await scenario("pk-hidden", "Hiding sports scores: the picks and a matchup", "Records and results are scores: held until asked, the odds and who's hurt still there.", b, [
+        { you: "Open the picks", expect: "No records under the teams; the favorites still say so", do: openForm, wait: 3000, check: async (a, bf, p) => !(await p.locator(`[data-answer-game="${BK}"]`).evaluate((el) => /\b\d+-\d+\b/.test(el.textContent || ""))) && (await bodyHas(p, /Favored by/)) },
+        { you: "Open Bills at Chiefs' matchup", expect: "The odds and who's hurt; records and results held, with Show records", do: (p) => p.locator(`[data-matchup-open="${BK}"]`).click({ timeout: 8000 }), wait: 2500, check: async (a, bf, p) => (await p.locator("[data-matchup-held]").count()) === 1 && (await bodyHas(p, /Who.s hurt/)) && (await p.locator("[data-matchup-compare]").count()) === 0 },
+        { you: "Tap Show records", expect: "Records and results show here and in the rows", do: (p) => p.locator("[data-matchup-show]").click({ timeout: 8000 }), wait: 900, check: async (a, bf, p) => (await p.locator("[data-matchup-compare]").count()) === 1 },
+      ]);
+    } finally {
+      await pool.query(`UPDATE user_settings SET hide_sports_scores = false WHERE user_id = (SELECT id FROM "user" WHERE username = $1)`, [fixture.username("alex")]);
+    }
+    // No connection: a pick's write fails.
+    await clearPicks();
+    await scenario("pk-offline", "A pick with no connection", "The journey's path 8: the ring fills at once, then goes back with a word, nothing half-saved.", b, [
+      { you: "Open the picks", expect: "The picks", do: openForm, wait: 2500 },
+      { you: "Lose the connection, tap the Ravens", expect: "The ring fills, then goes back, and it says the pick didn't save", do: async (p) => {
+        await p.route("**/api/seasons/*/answers*", (r) => (r.request().method() === "POST" ? r.abort("internetdisconnected") : r.continue()));
+        await side(p, "96282", "9309").click({ timeout: 8000 });
+      }, wait: 2500, check: async (a, bf, p) => !(await pressed(p, "96282", "9309")) && a.toasts.some((t) => /didn.t save/i.test(t)) },
+      { you: "Connection back, tap the Ravens again", expect: "Picked and saved", do: async (p) => {
+        await p.unroute("**/api/seasons/*/answers*");
+        await side(p, "96282", "9309").click({ timeout: 8000 });
+      }, wait: 2500, check: async () => (await saved())["96282"] === "9309" },
+    ]);
+  } finally {
+    await b.close().catch(() => {});
+    await w.down({ keep: args.includes("--keep") });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -1750,6 +1900,7 @@ function writeNotes() {
     if (WORLDS.includes("more")) await moreWorld(pool, fx);
     if (WORLDS.includes("late")) await lateWorld(pool);
     if (WORLDS.includes("watch")) await watchWorld(pool);
+    if (WORLDS.includes("pickem")) await pickemWorld(pool);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);

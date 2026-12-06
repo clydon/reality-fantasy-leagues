@@ -897,7 +897,7 @@ async function browserChecks(pool, headers, couch) {
 }
 
 // Its stand-in world is shared with scripts/dev-test/story-hub-sports.js (the design round's step 7: a live game day on the hub).
-module.exports = { STANDINGS, TEAMS, EVENTS, LEAGUE_NAMES, LEAGUES, FB, BB, MB, MB_TEAMS, MB_NAME, calendarsAround, cleanup };
+module.exports = { STANDINGS, TEAMS, EVENTS, LEAGUE_NAMES, LEAGUES, FB, BB, MB, MB_TEAMS, MB_NAME, calendarsAround, cleanup, couchPictures };
 
 if (require.main === module)
   main().catch((e) => {

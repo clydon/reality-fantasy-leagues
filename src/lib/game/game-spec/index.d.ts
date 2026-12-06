@@ -371,7 +371,7 @@ export interface SportsGameFacts {
   periods?: Record<string, number>[];
   /** L3 part 2f part 2, a question about each game's (AnswerFacts.slate's): the game as linked, its name, when it starts (its pick
    *  locks then) and its sides by name, as listed. */
-  listing?: { name: string | null; startsAt: string | null; sides: { id: string; name: string | null }[]; line?: number | null; lineAt?: string | null };
+  listing?: { league?: string; name: string | null; startsAt: string | null; sides: { id: string; name: string | null }[]; line?: number | null; lineAt?: string | null };
   /** L3 part 3b: why a game that's off wasn't played (postponed: its makeup, when there is one, a game of its own; canceled). */
   called?: "postponed" | "canceled";
   /** L8 part 1's engine items, part 2: a league's playoffs (AnswerFacts.playoffs), the episode their final was won in, where the

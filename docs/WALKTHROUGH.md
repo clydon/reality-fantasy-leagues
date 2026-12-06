@@ -87,6 +87,39 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 21 (2026-12-06, a human walkthrough design session: a week's Pick'em)
+
+The user, after the one-sheet round (BACKLOG 422): "This needs to be approachable and intuitive for casual users. We also want
+informed picks ... their record, past games, anyone hurt." `walkthrough.js --world=pickem` (`scripts/dev-test/pickem-week-world.js`:
+the stand-in football league mid-week, alex's week Pick'em, two games later today, rosters with injuries). The people: Joanna from a
+reminder, Andrew from This week's card, Conor wanting records and injuries before he picks. The journey that answers it:
+[design-round/week-pickem-journey.md](design-round/week-pickem-journey.md).
+
+**21a, as it was.** 21 steps, 9 as expected.
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| The hub's Make your picks | The picks | The league's This week; the picks a second Make your picks away |
+| The picks' first screen | The games | The page's head, Your season and the Your answer plate; the first game at the screen's foot |
+| Three picks tapped, then the phone's Back | My picks kept | Gone: the form saved only on Save your picks (a card saves on its tap) |
+| A tap on a team's name, to read about it | The team's record, last games, who's hurt | A pick |
+| A tap on the game's time | The matchup | Nothing |
+| A game's sheet, the Players tab | Records, last games, injuries | None of them anywhere |
+| The hub after part of the week | How many are left | Finish your picks, no count |
+
+**21b, as built.** The same people and the journey's paths: Conor reads a matchup and goes back (`pk-matchup`), hiding sports
+scores (`pk-hidden`), no connection (`pk-offline`). 37 steps; every path the journey promised is as expected. The hub opens the
+picks on the games (`?to=move`); each pick saves on its tap (Back keeps them; the row doesn't move: 0 px); Matchup, the whole
+time line, opens the odds, the records side by side, the last five (each opening to its score), points scored and allowed, who's
+hurt and their meeting, never a pick; with scores hidden the records wait behind Show records; a failed save puts the ring back
+and says so. Fixed on the way: the landing hid the question's heading under the sticky bar; "Favored by 3.5" was cut in the text
+face (the condensed face fits it).
+
+Still not as expected, on purpose or for later:
+- A tap on a team's name picks it. The design keeps the established apps' way (a tap on a team picks it; the matchup is its own
+  control) and makes the time line the matchup's door.
+- A game's sheet has no matchup and no team link; the Players tab has no injuries. The journey's open question (BACKLOG 423).
+
 ## Round 20 (2026-12-04: Make a game polished, BACKLOG 348)
 
 The design round's walk, `walkthrough.js --world=watch` with round 19's scenarios brought up to the design (a tap is the pick, no

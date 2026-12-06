@@ -3,11 +3,17 @@
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
 import { headlinePoints, SportPick, type PickCandidate } from "../stats/sport-pick";
-import { Check, Minus, Plus } from "lucide-react";
+import { Check, ChevronDown, Minus, Plus, TrendingUp } from "lucide-react";
 import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
+import { TeamMark } from "../sports/parts";
+import { clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
+import { MatchupPanel } from "../sports/matchup-panel";
+import { favoriteOf, pickersIn, useListedGames, type Picker } from "../sports/week-picks";
+import { useCouchTeams, useCurrentCouch, useHome, type WeekGame } from "../data";
+import { Plates } from "./people-look";
 
 // The sixteen ways a question is answered (docs/PLAN-start-a-game-gpt.md U1; U0's Round 2 "every kind of question in its four
 // states"): one control per answer kind in game-spec answers.js answerProblem, each giving exactly the value it checks, drawn the
@@ -512,47 +518,334 @@ function Sides({ faces, value, onValue, label, disabled }: { faces: QuestionFace
   );
 }
 
-/** One pick for each game of the week (L3 part 2f part 2): each game's sides; ranked by confidence when it says so. A started game's
- *  pick is kept as it was; one with none (it began before you picked, or before the game started: BACKLOG 345) says so. */
+/**
+ * One pick for each game of the week (L3 part 2f part 2), ranked by confidence when it says so (docs/design-round/week-pickem-journey.md).
+ * The week's head first: how many are picked and when the next game locks. Then Go with the favorites (every game you haven't picked,
+ * to the team the odds favor, Undo in its toast: "so someone casual can decide they will just go with the odds"), then the week a day
+ * at a time, each day one connected panel. A game: its kickoff and channel, Matchup on the right (the game's record, last five, who's
+ * hurt and the line, opened in place: matchup-panel.tsx; never a pick), then its two sides, away then home, each its team's mark (the
+ * couch's picture for it, else ours), its name, its record (unless scores are hidden) and "Favored by" under the favorite, and a ring.
+ * The picked side is the lighter lift, its ring filled, never a white block (the user, 2026-12-05). Each pick saves on its tap
+ * (questions.tsx savesOnTap). A game turns still at its kickoff by the page's clock: its pick holds, or it had none (BACKLOG 345).
+ */
 function EachGame({ q, value, onValue }: Props) {
   const v = isObj(value) ? (value as Record<string, unknown>) : {};
   const n = q.games?.length ?? 0;
+  const listed = useListedGames(q.games);
+  const now = useNow();
+  const hide = useHideSports();
+  // The couch's fans of each team, as nameplates under it (This week's cards show the same: whose team it is).
+  const home = useHome().data;
+  const couchTeams = useCouchTeams(useCurrentCouch(home)?.id ?? null).data?.teams;
+  const fansOf = (league: string | null, team: string) =>
+    (couchTeams ?? []).find((t) => t.league === league && t.id === team)?.followers.map((f) => ({ id: f.id, name: f.name, you: f.id === home?.user.id })) ?? [];
+  // Show records: every matchup and row on the page, for this visit (records and results are scores).
+  const [recordsShown, setRecordsShown] = useState(false);
+  const shown = !hide || recordsShown;
+  // Matchups open where they're asked, each on its own (opening one never closes another above it, which would move the page).
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
+  const toggle = (id: string) => setOpened((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
   const pickOf = (x: unknown) => (q.confidence && isObj(x) ? (x.answer as string) : (x as string)) ?? null;
   const confOf = (x: unknown) => (q.confidence && isObj(x) ? (x.confidence as number) : null);
-  const set = (id: string, answer: string | null, confidence?: number | null) => {
-    const next = { ...v };
-    if (answer === null) delete next[id];
-    else next[id] = q.confidence ? { answer, confidence: confidence ?? nextFree(next) } : answer;
-    onValue(Object.keys(next).length ? next : null);
-  };
   const nextFree = (x: Record<string, unknown>) => {
     const used = new Set(Object.values(x).map(confOf));
     for (let k = n; k >= 1; k--) if (!used.has(k)) return k;
     return 1;
   };
+  const withPick = (x: Record<string, unknown>, id: string, answer: string | null, confidence?: number | null) => {
+    const next = { ...x };
+    if (answer === null) delete next[id];
+    else next[id] = q.confidence ? { answer, confidence: confidence ?? nextFree(next) } : answer;
+    return next;
+  };
+  const set = (id: string, answer: string | null, confidence?: number | null) => {
+    const next = withPick(v, id, answer, confidence);
+    onValue(Object.keys(next).length ? next : null);
+  };
+  const games = q.games ?? [];
+  // Started by the server's read, or by the clock since (a page left open past a kickoff).
+  const started = (g: (typeof games)[number]) => g.started || (!!g.startsAt && !listed.get(g.id)?.tbd && Date.parse(g.startsAt) <= now);
+  const open = (g: (typeof games)[number]) => !started(g) && !g.called;
+  const fav = (g: (typeof games)[number]) => favoriteOf(listed.get(g.id));
+  // The games still to pick, and those the odds lean on.
+  const toPick = games.filter((g) => open(g) && !pickOf(v[g.id]));
+  const leaning = toPick.filter((g) => typeof fav(g) === "object" && fav(g) !== null);
+  const openCount = games.filter(open).length;
+  const pickedCount = games.filter((g) => open(g) && pickOf(v[g.id])).length;
+  const nextLock = games.filter(open).map((g) => g.startsAt).filter((x): x is string => !!x).sort()[0] ?? null;
+  const takeFavorites = () => {
+    const before = value;
+    let next = { ...v };
+    for (const g of leaning) next = withPick(next, g.id, (fav(g) as { side: string }).side);
+    onValue(next);
+    // What's left is every game it couldn't fill: toss-ups and games with no line yet alike.
+    const rest = toPick.length - leaning.length;
+    toast(`Picked the favorite in ${leaning.length} ${leaning.length === 1 ? "game" : "games"}${rest ? ` · ${rest} left to you` : ""}`, { undo: () => onValue(before) });
+  };
+  // The week a day at a time, in kickoff order (the read's).
+  const dayKey = (g: (typeof games)[number]) => (g.startsAt ? new Date(g.startsAt).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) : "Time to be set");
+  const days: [string, typeof games][] = [];
+  for (const g of games) {
+    const k = dayKey(g);
+    const d = days.find(([x]) => x === k);
+    if (d) d[1].push(g);
+    else days.push([k, [g]]);
+  }
   return (
     <div data-answer-each="game">
-      {(q.games ?? []).map((g) => (
-        <div key={g.id} className="border-b border-border py-2.5 last:border-b-0" data-answer-game={g.id}>
-          <p className="mb-1.5 flex justify-between gap-2 text-[13px] text-muted-foreground">
-            <span>{g.name ?? "A game"}</span>
-            <span>{g.called ? (g.called === "postponed" ? "Postponed" : "Called off") : g.started ? (pickOf(v[g.id]) ? "Started · kept as it was" : "Started · no pick") : g.line !== null ? `Line ${g.line}` : ""}</span>
-          </p>
-          <Sides faces={g.sides} value={pickOf(v[g.id])} onValue={(a) => set(g.id, (a as string) ?? null, confOf(v[g.id]))} label={g.name ?? "A game"} disabled={g.started || !!g.called} />
-          {q.confidence && pickOf(v[g.id]) && (
-            <label className="mt-2 flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
-              How sure (higher scores more)
-              <select value={confOf(v[g.id]) ?? ""} onChange={(e) => set(g.id, pickOf(v[g.id]), Number(e.target.value))} className="h-11 rounded-[4px] bg-card px-2 text-foreground outline-1 -outline-offset-1 outline-border">
-                {Array.from({ length: n }, (_, i) => n - i).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
-            </label>
+      {/* The week's head: how far through it you are, and when the next game locks (its pick with it). */}
+      {openCount > 0 && (
+        <p data-each-count className="mb-2 flex flex-wrap items-baseline gap-x-1.5 text-[14px] text-muted-foreground">
+          <span>
+            <b className="type-num text-[17px] font-semibold text-foreground">{pickedCount}</b> of <b className="type-num font-semibold text-foreground">{openCount}</b> picked
+          </span>
+          {nextLock && (
+            <span>
+              · next locks {dayOf(nextLock, now)} {clockOf(nextLock)}
+            </span>
           )}
-        </div>
+        </p>
+      )}
+      {leaning.length > 0 && (
+        <button
+          type="button"
+          data-take-favorites={leaning.length}
+          onClick={takeFavorites}
+          className="nd-press mb-1 flex min-h-[56px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left outline-1 -outline-offset-1 outline-edge"
+        >
+          <TrendingUp className="size-5 flex-none" aria-hidden />
+          <span className="min-w-0">
+            <b className="block text-[15px] font-semibold">Go with the favorites</b>
+            <small className="block text-[13px] leading-snug text-muted-foreground">
+              The team the odds favor, in the {leaning.length} {leaning.length === 1 ? "game" : "games"} you haven&rsquo;t picked
+            </small>
+          </span>
+        </button>
+      )}
+      {days.map(([day, list]) => (
+        <section key={day} data-answer-day={day}>
+          <h3 className="type-caption mb-1.5 mt-4 text-[13px] tracking-[0.05em] text-muted-foreground">{day}</h3>
+          <div className="overflow-hidden rounded-[4px] bg-card">
+            {list.map((g) => (
+              <EachGameRow
+                key={g.id}
+                g={g}
+                listed={listed.get(g.id) ?? null}
+                started={started(g)}
+                records={shown}
+                pickers={started(g) ? pickersIn(q.people, g.id) : null}
+                fansOf={(team) => fansOf(g.league ?? listed.get(g.id)?.league ?? null, team)}
+                onShowRecords={() => setRecordsShown(true)}
+                matchup={opened.has(g.id)}
+                onMatchup={() => toggle(g.id)}
+                pick={pickOf(v[g.id])}
+                confidence={q.confidence ? confOf(v[g.id]) : null}
+                n={n}
+                onPick={(side) => set(g.id, side, confOf(v[g.id]))}
+                onConfidence={(k) => set(g.id, pickOf(v[g.id]), k)}
+              />
+            ))}
+          </div>
+        </section>
       ))}
+    </div>
+  );
+}
+
+type EachGameItem = NonNullable<QuestionView["games"]>[number];
+
+/** A week's picks, folded once all are in: each picked team's mark and name, in kickoff order (the user, 2026-12-06: "nameplate and
+ *  team logos whenever possible"). Its words for a screen reader are answerWords' ("7 of 7 picked: ..."). */
+export function PickedTeams({ q, label }: { q: QuestionView; label: string }) {
+  const listed = useListedGames(q.games);
+  const v = isObj(q.mine) ? (q.mine as Record<string, unknown>) : {};
+  const picks = (q.games ?? [])
+    .map((g) => {
+      const x = v[g.id];
+      const side = (isObj(x) ? (x.answer as string) : (x as string)) ?? null;
+      const s = side ? listed.get(g.id)?.sides.find((y) => y.id === side) : null;
+      const face = side ? g.sides.find((y) => y.id === side) : null;
+      return side ? { game: g.id, league: listed.get(g.id)?.league ?? g.league, s, name: s?.short ?? face?.name ?? "?" } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => !!x);
+  return (
+    <span data-picked-teams={picks.length} aria-label={label} className="flex flex-wrap gap-x-3 gap-y-2">
+      {picks.map((p) => (
+        <span key={p.game} aria-hidden className="inline-flex items-center gap-1.5">
+          {p.s && <TeamMark abbr={p.s.abbreviation} color={p.s.color} size="xs" team={`team:${p.league}:${p.s.id}`} />}
+          <b className="type-caption text-[16px] leading-none">{p.name}</b>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A game of the week's picks: its time line (kickoff and channel, or Started; Matchup on the right), its two sides side by side, and
+ *  its matchup under them when opened. */
+function EachGameRow(p: {
+  g: EachGameItem;
+  listed: WeekGame | null;
+  started: boolean;
+  records: boolean;
+  /** Once it's started, who on the couch picked each side (each game's picks show at its kickoff), by side; null before. */
+  pickers: Map<string, Picker[]> | null;
+  /** The couch's fans of a team, for its nameplates. */
+  fansOf: (team: string) => { id: string; name: string; you: boolean }[];
+  onShowRecords: () => void;
+  matchup: boolean;
+  onMatchup: () => void;
+  pick: string | null;
+  confidence: number | null;
+  n: number;
+  onPick: (side: string | null) => void;
+  onConfidence: (k: number) => void;
+}) {
+  const { g, listed, started, pick } = p;
+  const fav = favoriteOf(listed);
+  const shut = started || !!g.called;
+  const when = g.startsAt ? (listed?.tbd ? "Time TBD" : clockOf(g.startsAt)) : "Time to be set";
+  // Started: who took the other side from you, by name ("you vs Riley": the user, 2026-12-06, "I'll watch this game because me and X's
+  // picks are different"), else that your pick holds.
+  const against = pick && p.pickers ? [...p.pickers].filter(([side]) => side !== pick).flatMap(([, x]) => x).filter((x) => !x.you) : [];
+  const status = g.called
+    ? g.called === "postponed"
+      ? "Postponed"
+      : "Called off"
+    : started
+      ? !pick
+        ? "Started · no pick"
+        : against.length
+          ? `Started · you vs ${against[0].name.split(" ")[0]}${against.length > 1 ? ` +${against.length - 1}` : ""}`
+          : "Started · your pick holds"
+      : null;
+  const sideOf = (f: QuestionFace) => listed?.sides.find((s) => s.id === f.id) ?? null;
+  const recordOf = (f: QuestionFace) => (p.records ? (sideOf(f)?.record ?? null) : null);
+  const favoredOf = (f: QuestionFace) => (typeof fav === "object" && fav !== null && fav.side === f.id ? `Favored by ${fav.by}` : null);
+  const subOf = (f: QuestionFace) => [recordOf(f), favoredOf(f)].filter(Boolean).join(" · ");
+  // A second line under both names whenever either has one, so the two names sit level.
+  const twoLines = g.sides.some((f) => subOf(f));
+  const [away, home] = g.sides;
+  const league = g.league ?? listed?.league ?? null;
+  const panel = `matchup-${g.id}`;
+  const canOpen = !!league && !g.called && !!away && !!home;
+  const timeLine = (
+    <span className="min-w-0 truncate text-[13px] text-muted-foreground">
+      {status ? (
+        <b className="font-semibold text-foreground">{status}</b>
+      ) : (
+        <>
+          <b className="font-semibold text-foreground">{when}</b>
+          {listed?.network ? ` · ${listed.network}` : ""}
+          {fav === "even" ? " · Toss-up" : ""}
+          {g.line !== null ? ` · Line ${g.line}` : ""}
+        </>
+      )}
+    </span>
+  );
+  return (
+    <div data-answer-game={g.id} className="border-b border-border px-1.5 pb-1.5 last:border-b-0">
+      {/* The whole time line opens the matchup, its own target apart from the sides: a curious tap never makes a pick (walkthrough
+          round 21, where a tap on a team's name picked it and a tap on the time did nothing). */}
+      {canOpen ? (
+        <button
+          type="button"
+          data-matchup-open={g.id}
+          aria-expanded={p.matchup}
+          aria-controls={panel}
+          aria-label={`Matchup: ${sideOf(away)?.short ?? away.name} at ${sideOf(home)?.short ?? home.name}, ${p.matchup ? "hide" : "show"}`}
+          onClick={p.onMatchup}
+          className="nd-press flex min-h-11 w-full items-center justify-between gap-2 rounded-[3px] pl-2 pr-1 text-left"
+        >
+          {timeLine}
+          <span className="inline-flex flex-none items-center gap-1 text-[13px] font-semibold">
+            Matchup
+            <ChevronDown className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${p.matchup ? "rotate-180" : ""}`} aria-hidden />
+          </span>
+        </button>
+      ) : (
+        <p className="flex min-h-11 items-center pl-2">{timeLine}</p>
+      )}
+      {/* Away, "at", home: the word marks where one side's tap ends and says who's at home. */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1" role="group" aria-label={g.name ?? "A game"}>
+        {g.sides.map((f, i) => {
+          const s = sideOf(f);
+          const on = pick === f.id;
+          const sub = subOf(f);
+          return (
+            <span key={f.id} className="contents">
+              {i === 1 && <span aria-hidden className="px-0.5 text-[12px] text-muted-foreground">at</span>}
+              <button
+                type="button"
+                disabled={shut}
+                aria-pressed={on}
+                data-answer-side={f.id}
+                aria-label={`${s?.short ?? f.name}${sub ? `, ${sub}` : ""}`}
+                onClick={() => p.onPick(on ? null : f.id)}
+                className={`nd-press relative flex min-h-[56px] min-w-0 items-center gap-2 rounded-[3px] px-2 text-left transition-colors duration-200 disabled:opacity-50 motion-reduce:transition-none ${on ? "bg-foreground/[0.08]" : ""}`}
+              >
+                {s && <TeamMark abbr={s.abbreviation} color={s.color} size="sm" team={`team:${listed!.league}:${s.id}`} />}
+                <span className="min-w-0 flex-1">
+                  {/* A team's name is never cut (the user's 2026-11-23 "WASHINGTON C…"): a long one ("Buccaneers") a size down. */}
+                  <b className={`type-caption block truncate leading-tight ${(s?.short ?? f.name).length > 9 ? "text-[15px]" : "text-[18px]"}`}>{s?.short ?? f.name}</b>
+                  {twoLines && (
+                    // The condensed face for the whole line: in the text face "6-5 · Favored by 3.5" was cut at 390, losing the favorite.
+                    <small className="type-num block truncate text-[12.5px] leading-tight text-muted-foreground">
+                      {recordOf(f) && <span className="tabular-nums">{recordOf(f)}</span>}
+                      {recordOf(f) && favoredOf(f) ? " · " : ""}
+                      {favoredOf(f)}
+                      {!sub && "\u00a0"}
+                    </small>
+                  )}
+                  {/* Whose team it is, until it starts: then who picked it (the picks line below) says what matters, once. */}
+                  {p.fansOf(f.id).length > 0 && !(p.pickers && p.pickers.size > 0) && (
+                    <span className="mt-1 block">
+                      <Plates owners={p.fansOf(f.id)} room={84} />
+                    </span>
+                  )}
+                </span>
+                <span aria-hidden className={`grid size-5 flex-none place-items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none ${on ? "border-foreground" : "border-edge"}`}>
+                  <span className={`size-[9px] rounded-full bg-foreground transition-[transform,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${on ? "scale-100 opacity-100" : "scale-0 opacity-0"}`} />
+                </span>
+              </button>
+            </span>
+          );
+        })}
+      </div>
+      {/* The couch's picks once it's started: who took each side, as nameplates under it. */}
+      {p.pickers && p.pickers.size > 0 && away && home && (
+        <div data-answer-pickers={g.id} className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 px-2 pb-1 pt-1.5">
+          <span className="flex min-w-0">
+            <Plates owners={p.pickers.get(away.id) ?? []} room={130} max={3} />
+          </span>
+          <span className="text-[12px] text-muted-foreground">picks</span>
+          <span className="flex min-w-0">
+            <Plates owners={p.pickers.get(home.id) ?? []} room={130} max={3} />
+          </span>
+        </div>
+      )}
+      {p.confidence !== null && pick && (
+        <label className="mt-1.5 flex items-center justify-between gap-2 px-2 text-[13px] text-muted-foreground">
+          How sure (higher scores more)
+          <select value={p.confidence ?? ""} onChange={(e) => p.onConfidence(Number(e.target.value))} className="h-11 rounded-[4px] bg-secondary px-2 text-foreground outline-1 -outline-offset-1 outline-border">
+            {Array.from({ length: p.n }, (_, i) => p.n - i).map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {p.matchup && canOpen && league && (
+        <MatchupPanel
+          id={panel}
+          league={league}
+          event={g.id}
+          away={{ id: away.id, short: sideOf(away)?.short ?? away.name, abbreviation: sideOf(away)?.abbreviation ?? null, color: sideOf(away)?.color ?? null }}
+          home={{ id: home.id, short: sideOf(home)?.short ?? home.name, abbreviation: sideOf(home)?.abbreviation ?? null, color: sideOf(home)?.color ?? null }}
+          shown={p.records}
+          onShow={p.onShowRecords}
+        />
+      )}
     </div>
   );
 }

@@ -41,6 +41,7 @@ import { toast } from "../ui/toast";
 import { NoSignal } from "../show/getting-ready";
 import { LapResultLine } from "../sports/lap";
 import { useHideSports, useShownScores } from "../sports/scores";
+import { gameDoor, toTheMove } from "../sports/sheets";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
@@ -237,7 +238,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const moveEp = move?.episode ?? up?.number ?? null;
   const lockAt = move?.deadline ? Date.parse(move.deadline) : null;
   // The lock in words only when it isn't the airtime (the head says the airtime: R1, each fact once).
-  const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "Due" : "Locks"} ${calmWhen(lockAt, now)}` : null;
+  const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "Due" : move.nextLock ? "Next game locks" : "Locks"} ${calmWhen(lockAt, now)}` : null;
   // Who's in only from the move's own game, and only under the move it counts: a lineup's "lineups set", a pick's "picked". A waiver
   // claim has none, and a commissioner's "Fill in the results" isn't the couch's picks (2026-12-02: "Couch: 1 of 3 picked" under it).
   const counts = move?.kind === "lineup" ? "lineups set" : move?.kind === "pick" ? "picked" : null;
@@ -260,6 +261,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     };
   } else if (move && card) {
     const draft = move.kind === "draftStart" || move.kind === "draftTurn" || move.kind === "blindDraft";
+    // How much is left on a sheet ("2 to go", "7 games"), said on the plate (round 21: "Finish your picks" said nothing of it).
+    const todo = move.kind === "questions" ? (/\(([^)]+)\)$/.exec(move.text)?.[1] ?? null) : null;
     plate = {
       tag: draft ? "Draft" : moveEp != null && !game ? tagOf(moveEp) : (MOVE_TAG[move.kind] ?? "Your move"),
       tone: "due",
@@ -269,8 +272,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
           ? `${move.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"} · ${move.leagueName}`
           : move.kind === "draftTurn"
             ? `Your pick now · ${move.leagueName}`
-            : [count, lock].filter(Boolean).join(" · ") || move.leagueName,
-      to: moveHref(move, show.seasonId),
+            : [todo, count, lock].filter(Boolean).join(" · ") || move.leagueName,
+      // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
+      to: show.sportsLeague ? toTheMove(gameDoor(moveHref(move, show.seasonId), show.seasonId, move.leagueId), move.kind) : moveHref(move, show.seasonId),
     };
   } else if (final) {
     plate = { tag: tagOf(final.episode), tone: "good", title: "Final results are in", line: "Every point counted", to: href };

@@ -17,9 +17,21 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: Describe's small request and the sports fix, pushed 2026-12-06 at 11:00)
+## Live (production = origin/master: a week's Pick'em, one sheet and informed picks, pushed 2026-12-06 evening)
 
 Newest first. The plan or archive section named holds the detail.
+- **A week's Pick'em: one sheet, informed picks, picks at kickoff** (2026-12-06; the user: "Implement and push when ready"). No
+  migration. Walkthrough round 21 ([WALKTHROUGH.md](WALKTHROUGH.md)); the journey
+  [design-round/week-pickem-journey.md](design-round/week-pickem-journey.md); story https://claude.ai/artifact/3V9Hg6t1YnpFfU1aMoeFu1.
+  - **One move:** the hub's strip counts a week's sheet once; This week's cards are its picks (no second one-game call); a game's
+    sheet names the week; the move counts games and opens on the picks (`?to=move`).
+  - **The picks:** save on each tap; kickoff, channel, logos, records, "Favored by", Go with the favorites (Undo); the couch's fans
+    as nameplates.
+  - **Matchup** (`GET /api/sports/matchup`): the odds, records, last five, points, who's hurt as player plates, their meeting;
+    held for anyone hiding scores; also folded on a game's sheet.
+  - **Picks at kickoff:** each game's picks show when it starts (answers.ts), on the picks, This week's cards and How it plays.
+  - **The gate:** tsc, npm test (2,909), eslint src only BACKLOG 26's three. No local production build (the dev server on :3013 was
+    up): Vercel's build is the build. Leftovers: BACKLOG 422, 423.
 - **Describe's small request, and Describe on a sport's page fixed** (2026-12-06, 824e8064). Pushed on the user's word: "I'm
   okay with pushing to prod early too if all we are doing is measuring ... if we have something that could be considered a
   'base' feature". No migration.
