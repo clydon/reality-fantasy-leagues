@@ -194,10 +194,21 @@ Newest first. The plan or archive section named holds the detail.
 ## In flight
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
-  and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. D1
-  done: the blind bank (224 descriptions of the 56 bases in four voices, 140 change requests) and its scorer. Neither cheap
-  reader can serve blind describers yet (the words reader is almost never sure; our round-4 model is wrong on 78 of 224 while
-  sure). Next: D2, today's GPT on the bank, once the user picks which AI measures it (the plan's Open 2).
+  and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
+  local master, not pushed (the push waits on the user's word):
+  - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick): on the 56 held
+    descriptions the small ask (writer-spike/gpt-order.js) finds the game meant 54 times, a wrong game once; today's request 38
+    and 12 (the plan's numbers table). Today's request has all 224; the small ask's run on the other 168 finishes the evening of
+    2026-12-05 (`.ui-atlas/describe-bank/d3-rest-run.txt`; then post both on all 224).
+  - **D4, the answer's design, three rounds the same day,** waiting on the user's review: story
+    https://claude.ai/artifact/QgbaDsNWbJujkDrjgknN6A (version 4), papers docs/design-round/describe-choice-*.md, check
+    `scripts/dev-test/check-describe-choice.js --art` (BASE=:3013, a second dev server). The answer leads into the picked game's own
+    setup screen (bold-sheet's describe level: DescribeBody, then gameScreen's BaseBody and Start bar); the user's two global rules
+    (DESIGN.md No White Blocks, Connected Group; Start a game's chosen states changed); the AI's questions from a bank
+    (open-questions.ts: 62, each in a family; check-open-questions.js; Decided 7).
+  - **Next: D4b, the question families, one design round each,** the team first (how many you pick, who scores: 68% of the
+    questions real answers ask; `scripts/dev-test/open-questions-asked.js`). Then the server side (D3 live) once the user approves
+    the screen. The user's calls pending: is this the screen; the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed
