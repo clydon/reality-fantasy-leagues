@@ -32,7 +32,7 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..", "..");
 const C = require(path.join(ROOT, "src", "lib", "game", "start-gallery", "index.js"));
-const { ctxOf, pageName } = require(path.join(ROOT, "scripts", "engine-capabilities.js"));
+const { BANK: BANK_FILE, pageFor, classOf, gptClass } = require("./describe-bank-rows.js");
 const W = require("./writer-spike/words.js");
 const O = require("./writer-spike/order.js");
 
@@ -42,7 +42,7 @@ const opt = (k, d) => {
   return a ? a.slice(k.length + 3) : d;
 };
 /** --bank=<file>: another bank in the same shape, like the sealed set of what people typed on the live site (kept out of the repo). */
-const BANK = opt("bank", path.join(ROOT, "tests", "fixtures", "game-words", "blind-bank.json"));
+const BANK = opt("bank", BANK_FILE);
 const READER = opt("reader", "words");
 const PART = opt("part", "all");
 const CHOICES = Number(opt("choices", "3"));
@@ -54,30 +54,7 @@ if (!["words", "meaning", "both", "model", "gpt", "gpt-order"].includes(READER) 
   process.exit(2);
 }
 
-// ---------- pages (as writer-eval.js reads them) ----------
-
-const LAST = "<last season's game>";
-const S51_FILE = path.join(ROOT, ".impeccable", "mocks", "wizard-r1", "pages", "s51.json");
-const PAGES = new Map();
-function pageFor(p) {
-  const key = JSON.stringify(p);
-  if (PAGES.has(key)) return PAGES.get(key);
-  let pg = null;
-  if (p.show === "Survivor" && Number(p.season) === 51 && fs.existsSync(S51_FILE)) {
-    const raw = JSON.parse(fs.readFileSync(S51_FILE, "utf8"));
-    const page = raw.wizard ? raw.wizard.page : raw.page || raw;
-    pg = C.pageFacts(page, { show: "Survivor 51", lastSeason: LAST, cast: (page.pack && page.pack.cast) || [] });
-  } else {
-    try {
-      const ctx = ctxOf(p);
-      pg = ctx ? C.pageFacts(ctx, { show: pageName(p) || p.show, lastSeason: LAST }) : null;
-    } catch {
-      pg = null;
-    }
-  }
-  PAGES.set(key, pg);
-  return pg;
-}
+// ---------- pages: describe-bank-rows.js pageFor ----------
 
 // ---------- readers ----------
 
@@ -123,15 +100,7 @@ async function choicesFor(text, pg, guess) {
 
 // ---------- scoring ----------
 
-/** A base the app can't make yet: its gallery card has no game (coming, or needing another game set up first). */
-const notYet = (id) => !(C.baseById(id) || {}).spec;
-
-function classOf(row, sure, guess, choices) {
-  if (sure && guess === row.base) return "right";
-  if (sure && (row.alsoCouldBe || []).includes(guess) && (row.voice === "vague" || row.voice === "blind")) return "should-ask";
-  if (sure) return "wrong";
-  return choices.includes(row.base) ? "choice" : "lost";
-}
+// classOf and gptClass (and notYet, the base with no game yet that gptClass reads): describe-bank-rows.js.
 
 const pct = (n, d) => (d ? `${Math.round((100 * n) / d)}%` : "-");
 const pad = (s, n) => String(s).padEnd(n);
@@ -193,16 +162,6 @@ async function gptAsk(prompt) {
   } catch (e) {
     return { answer: null, provider: null, detail: e && e.message, seconds: (Date.now() - t0) / 1000 };
   }
-}
-/**
- * The class of a GPT reader's answer, both requests alike: a sure game is placed on the gallery's nearest bases (and the base it
- * named, for the small ask); cant is what it said it can't make yet. A game it means that isn't built yet, said so: not-yet, the
- * honest answer, whatever else came with it.
- */
-function gptClass(row, sure, nearest, choices, cant) {
-  if (cant.length && notYet(row.base) && !(sure && nearest.includes(row.base)) && !choices.includes(row.base)) return "not-yet";
-  if (sure) return nearest.includes(row.base) ? "right" : (row.voice === "vague" || row.voice === "blind") && nearest.some((b) => (row.alsoCouldBe || []).includes(b)) ? "should-ask" : "wrong";
-  return choices.includes(row.base) ? "choice" : "lost";
 }
 function gptVerdict(row, result) {
   const { K, labelBases } = gptKit();
