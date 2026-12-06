@@ -365,8 +365,11 @@ What it says:
      another chance?").
    - The catalog writes it, no AI: it takes the readers' top few games and asks the difference that splits them best, in plain
      words from a bank, as Decided 7's setting questions are.
-   - The answers are taps, free text (read again together with their words) and "Whatever you think is best" (the readers'
-     top pick).
+   - **The answers are structured** (the user, the same day: "ideally a free text clarifying question would be bad design, so as
+     much as we can abstract our questions into a structured multichoice or variable-control form is best"). Each question is a
+     multiple choice of the ways the candidate games differ, or a setting's own control, preset to the readers' best guess, with
+     "Whatever you think is best" (the readers' top pick). Free text only where no structured form fits: a gap to design, as
+     Decided 7 treats a question the catalog has no setting for.
    - It turns a 56-way choice into the narrow one small models handle. The readers' merged top 4 holds the meant game 78% of
      the time, so one good question could take local-only from 43% toward that.
    - Measurable before anything is built: a script answers each question as the bank's keyed game would and counts how often
