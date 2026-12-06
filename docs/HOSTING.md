@@ -921,7 +921,7 @@ never handles it: the user does the reset and the pasting.
   door (signed out, no prompt box, no reply; for 3 hours at most without a newer answer), instead of three minutes of ChatGPT's
   tries before the bot's own fallback asks Codex anyway. Codex's free plan: 3% of its month used that day. BACKLOG 400.
 
-- **2026-12-06 (no migration; not pushed yet): Describe's small ask, live behind its route (PLAN-describe-anything.md D3).**
+- **2026-12-06 (no migration; pushed the same day, 824e8064): Describe's small ask, live behind its route (PLAN-describe-anything.md D3).**
   **The bot:** a show's first ask sends the small request (about 31,900 characters, against today's 50,000; measured median 16 s,
   against 23 s). Our check refusing its answer (6 of 224 measured, all cards BACKLOG 404 lists) sends today's request too, in
   what's left of the same 270 s budget: two bot asks in one request, one against the person's day. Changes, held games and a

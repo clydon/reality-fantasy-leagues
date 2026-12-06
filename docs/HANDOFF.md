@@ -17,9 +17,24 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: the watch along split, pushed 2026-12-04 in the evening)
+## Live (production = origin/master: Describe's small request and the sports fix, pushed 2026-12-06 at 11:00)
 
 Newest first. The plan or archive section named holds the detail.
+- **Describe's small request, and Describe on a sport's page fixed** (2026-12-06, 824e8064). Pushed on the user's word: "I'm
+  okay with pushing to prod early too if all we are doing is measuring ... if we have something that could be considered a
+  'base' feature". No migration.
+  - **The gate:** tsc, npm test (2,897), a production build. eslint src shows only BACKLOG 26's three, as before.
+  - **After the deploy:** production's first 100 requests were 97 OK and no 5xx.
+  - **What went out:** everything since 2026-12-04.
+    - The calls and fixes lanes, below.
+    - Describe's D1 to D4b ([PLAN-describe-anything.md](PLAN-describe-anything.md)): the choice screen, the team and the draft
+      controls, the questions from a bank.
+    - The small request with its new-moment line: 151 right, 4 sure and wrong of 224 on ChatGPT; about 32,000 characters
+      against 50,000.
+    - BACKLOG 404, 412 and 414.
+    - Our check on a sport's page (the sports check D1b found it): a sport's standard game named by its id builds that game,
+      and a categories or roto game gets no points table. Before, both lost the game.
+  - **Still measuring:** the sports check on ChatGPT (D1b), and the shortlist request (D3b, paused at 92 of 224).
 - **The watch along, split** (2026-12-04, code at 25ebc02e, pushed on the user's word: "when we are all done with the plan i want
   to commit merge and push to prod"; no migration; compare-totals on the 12-02 backup: 15 leagues, no league moves).
   [PLAN-watch-along-split.md](PLAN-watch-along-split.md) W1 to W7, built in the lane `rfl-watch`: the show's watch along on the
@@ -195,7 +210,7 @@ Newest first. The plan or archive section named holds the detail.
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
-  local master, not pushed (the push waits on the user's word):
+  production since 2026-12-06 (824e8064; D3b and D1b still measuring):
   - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick) on all 224
     descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
     is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",
@@ -216,7 +231,7 @@ Newest first. The plan or archive section named holds the detail.
     (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
     - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
-    - **D3 live, built and checked 2026-12-06 (not pushed; the push waits on the user's word).** It's the small request behind
+    - **D3 live, built and checked 2026-12-06, pushed the same day (824e8064).** It's the small request behind
       Describe's route for a show's first ask, with today's request as its fallback (the plan's D3).
       - Its new-moment line (fe8ec5d7) was measured on all 224 overnight: 151 right, 4 sure and wrong.
       - On the held 56 it beat the first version: 38 right against 34, no wrong game against one.
@@ -235,7 +250,7 @@ Newest first. The plan or archive section named holds the detail.
         - a keep-awake that holds the display too: the PC went into Modern Standby from 05:20 to 07:31.
     Pending: the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
-  with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".
+  with the two lanes; pushed with them 2026-12-06, 824e8064). The user's typed game failed on production with "Failed to fetch".
   Production's logs and the bot's /health showed why: the VM bot's ChatGPT meets a log-in page (BACKLOG 400, closed the same day: the user signed
   the bot in by hand on the VM, deploy/remote-login.sh; a question takes 75 to 105 s there, 403), so each ask spent 3 minutes failing before Codex answered, and the phone gave up on the long request while the
   server finished both games. Now: each ask carries an id the server keeps it under and Describe fetches the game by it after a
