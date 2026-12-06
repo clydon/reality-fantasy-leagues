@@ -267,9 +267,27 @@ What it says:
     By how it was said, top 4: plain 96%, casual 75%, vague 75%, blind 64% (ChatGPT alone finds the meant game 96%, 93%, 93%
     and 100%). Our model alone: first 43%, top 4 65%, top 6 74%, top 8 74%. So our readers can't replace ChatGPT, only cut its
     request.
-  - **Measuring on ChatGPT (2026-12-06, running):** `describe-bank.js --reader=gpt-shortlist` with a shortlist of 8 from
-    round 6's kept shortlists and drafts, every log entry keeping its shortlist and draft. Compared with the small ask's 151
-    right and 4 wrong.
+  - **Measured on ChatGPT (2026-12-06, all 224, none from the bot's fallback):** `describe-bank.js --reader=gpt-shortlist`,
+    a shortlist of 8 from round 6's kept shortlists and drafts, against the small ask (with its new-moment line) on the same
+    descriptions:
+
+    | | Right | Fair choice | Not yet | Close | Wrong | Lost | Finds the game |
+    |---|---|---|---|---|---|---|---|
+    | Shortlist, all 224 | 156 | 36 | 17 | 2 | 2 | 11 | 209 (93%) |
+    | Small ask, all 224 | 151 | 48 | 13 | 3 | 4 | 5 | 212 (95%) |
+    | Shortlist, the 112 never trained on | 75 | 19 | 8 | 1 | 1 | 8 | 102 (91%) |
+    | Small ask, the same 112 | 78 | 23 | 6 | 0 | 2 | 3 | 107 (96%) |
+    | Shortlist, held 56 | 36 | 10 | 6 | 0 | 0 | 4 | 52 (93%) |
+    | Small ask, held 56 | 38 | 13 | 4 | 0 | 0 | 1 | 55 (98%) |
+
+    - **Half the tokens** (median 15,691 characters, about 3,900 tokens, against 32,000), the same speed (median 17 s: the
+      bot's time is the page, not the reading).
+    - **Never more wrong:** 2 sure and wrong against 4. ChatGPT is more decisive with a shortlist (more right, fewer choices).
+    - **The cost is the shortlist's misses.** The meant game was off the 8-game shortlist on 23 of 224. There ChatGPT still
+      found it 12 times from the one-line list, where the small ask found it 17. Lost goes from 5 to 11. On the descriptions
+      the model never saw, 91% against 96%.
+    - So a better shortlist closes the gap: 10 games (91% hit on unseen words), or better readers (D5).
+    - It still needs our model on a server to go live (D6).
   - **In production it needs our model on a server** (D6); until then, only on this PC.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
   Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05; approved by the user the
