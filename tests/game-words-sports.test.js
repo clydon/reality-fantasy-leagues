@@ -170,6 +170,18 @@ test("our check on a sport's page: the standard table where no points were named
   assert.deepEqual(S.specProblems(preset.spec, B.ctxOf(series)), []);
   const which = preset.ask.find((a) => a.part === "preset");
   assert.equal(which.options[0], "Season-long league");
+  // One of the sport's own standard games named by its id, as the manual lists them (the sports check, 2026-12-06: ChatGPT answers
+  // "preset": "bestBall" for a best ball league): that game, nothing asked about which.
+  for (const id of ["bestBall", "season", "pickem", "categories", "roto"]) {
+    const named = W.checkAnswer(JSON.stringify({ game: { preset: id }, said: [{ part: "preset", quote: "the usual one" }] }), opts("the usual one"));
+    const std = B.gamesOf(series).find((g) => g.id === id);
+    assert.equal(named.spec.preset, undefined, id);
+    assert.deepEqual(named.spec.get, std.spec.get, `${id}: the standard game's draft`);
+    assert.equal(named.spec.score.by, std.spec.score.by, `${id}: its scoring`);
+    assert.ok(!named.ask.some((a) => a.part === "preset"), `${id}: no "Which game?": they named it`);
+    assert.deepEqual(S.specProblems(named.spec, B.ctxOf(series)), [], `${id} plays on the page`);
+    if (std.spec.score.categories) assert.equal(named.spec.score.points, undefined, `${id}: its categories, no points table`);
+  }
   // A pool on a sport: nobody goes home, so a right pick is one who scores.
   const pool = W.checkAnswer(JSON.stringify({ game: { get: { by: "pick", each: 1 }, score: { by: "survive" } }, said: [{ part: "get", quote: "pick one player" }] }), opts("pick one player each game"));
   assert.equal(pool.spec.score.means, "scores");

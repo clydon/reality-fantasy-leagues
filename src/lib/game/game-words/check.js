@@ -410,6 +410,19 @@ function sportFixes(spec, { pack, said, games, positions = [] }) {
   const table = (games || []).map((g) => g.spec && g.spec.score).find((sc) => isObj(sc) && sc.by === 'stats') || null;
   const standard = table ? Object.fromEntries(STAT_TABLES.filter((k) => table[k] !== undefined).map((k) => [k, clone(table[k])])) : null;
   const fix = (part, why, from, to) => fixes.push({ part, why, from, to });
+  // One of the sport's own standard games named by its id ("bestBall", "categories": the manual lists them by id, and the bot names
+  // them so): that game, its parts the draft left out from it. Nothing to ask: it's the game they named.
+  const own = spec.preset ? (games || []).find((g) => isObj(g) && g.id === spec.preset && isObj(g.spec)) : null;
+  if (own) {
+    const label = sportGameLabel(own);
+    fixes.push({ part: 'preset', why: `${label} is the sport's own game: its parts`, from: spec.preset, to: undefined });
+    delete spec.preset;
+    for (const k of ['span', 'pool', 'get', 'count', 'score', 'rank', 'closes', 'ask', 'extras'])
+      if (spec[k] === undefined && own.spec[k] !== undefined) {
+        spec[k] = clone(own.spec[k]);
+        fix(k, `The sport's ${label}`, undefined, clone(own.spec[k]));
+      }
+  }
   if (spec.preset) {
     // A show's game: the sport's own most like it (a draft with a lineup, a draft, a pick, questions), its parts the draft left out.
     const label = PRESET_LABELS[spec.preset] || spec.preset;
@@ -449,7 +462,8 @@ function sportFixes(spec, { pack, said, games, positions = [] }) {
         renames.push([`score.points.${k}`, `score.points.${key}`]);
         spec.score.points = Object.fromEntries(Object.entries(spec.score.points).map(([x, v]) => [x === k ? key : x, v]));
       }
-    if (!STAT_TABLES.some((k) => spec.score[k] !== undefined) && standard) {
+    // A categories or roto game compares each stat's totals and has no points: no table for it (the schema refuses points there).
+    if (!STAT_TABLES.some((k) => spec.score[k] !== undefined) && spec.score.categories === undefined && standard) {
       // The table alone (a stat's points), or with its tables by position, place or format (soccer's, golf's, tennis's).
       const why = `No points named: the sport's standard table${table.source ? ` (${table.source})` : ''}`;
       if (Object.keys(standard).length === 1 && standard.points) fix('score.points', why, undefined, clone(standard.points));
