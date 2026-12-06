@@ -5,8 +5,9 @@ import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 // questions the ai can ask back are all about game design, so they can essentially live in a bank of how to present these
 // questions ... each question can be well thought out and designed"). Every one is a setting of the game: a change's own control
 // from the catalog (its options, range and words), asked in plain words, ranked by how much it changes how the game plays (1 first).
-// Only these are asked, two at most, of the ones the person's words didn't set; every other setting is a row under the answer. Words
-// in Survivor's nouns: say() puts them in the show's.
+// Every main setting has one (scripts/dev-test/check-open-questions.js holds it to that); the ranking decides what's asked, two at
+// most, of the ones the person's words didn't set; the rest are rows under the answer. Words in Survivor's nouns: say() puts them in
+// the show's.
 
 export type OpenQuestion = { key: string; row: string; change: string; control: Control; ask: string; rank: number };
 
@@ -43,10 +44,44 @@ export const OPEN_QUESTIONS: Record<string, { ask: string; rank: 1 | 2 }> = {
   "parlay.times": { ask: "What does a ticket pay?", rank: 2 },
   "bounty.points": { ask: "What's a bounty worth?", rank: 2 },
   "toptwist.who": { ask: "Who picks the twist?", rank: 2 },
+  "shakeup.kinds": { ask: "What sets off a new draft?", rank: 1 },
+  "what.by": { ask: "What earns points?", rank: 2 },
+  "pool.where": { ask: "Who can everyone pick from?", rank: 2 },
+  "replacements.replace": { ask: "When can you replace someone who goes home?", rank: 2 },
+  "market.left": { ask: "What happens to money you don't spend?", rank: 2 },
+  "knockouts.at": { ask: "When do the knockouts happen?", rank: 2 },
+  "spread.of": { ask: "What should everyone's picks spread across?", rank: 2 },
+  "weeks.ties": { ask: "What happens when a week is tied?", rank: 2 },
+  "early.per": { ask: "What makes a call worth less?", rank: 2 },
+  "ticket.min": { ask: "How many guesses make a ticket?", rank: 2 },
+  "card.from": { ask: "Who writes each episode's card?", rank: 2 },
+  "teams.score": { ask: "How does a team score?", rank: 2 },
+  "coop.saves": { ask: "What saves a night?", rank: 2 },
+  "traitors.points": { ask: "What's a Traitor's hit worth?", rank: 2 },
+  "majority.tie": { ask: "What if the most-picked answer is a tie?", rank: 2 },
+  "beatbot.none": { ask: "What if the bot makes no guess?", rank: 2 },
+  "redraft.overall": { ask: "How does the whole season add up?", rank: 2 },
+  "shakeup.ok": { ask: "Who decides a change has happened?", rank: 2 },
+  // The settings a change brings when it's on (the AI's order can turn them on: a captain, keepers, a stake).
+  "share.people": { ask: "How many people share a team?", rank: 1 },
+  "stake.most": { ask: "How much can one guess stake?", rank: 1 },
+  "keepers.each": { ask: "How many does everyone keep?", rank: 1 },
+  "captain.times": { ask: "How much does your captain score?", rank: 1 },
+  "times.when": { ask: "When do points multiply?", rank: 1 },
+  "times.x": { ask: "How much do they multiply by?", rank: 2 },
+  "handicap.points": { ask: "How big a head start do newcomers get each episode?", rank: 2 },
+  "handicap.newTo": { ask: "Who counts as a newcomer?", rank: 2 },
+  "side.points": { ask: "What's each side bet worth?", rank: 2 },
+  "stake.odds": { ask: "What does a right bet pay?", rank: 2 },
+  "slots.slots": { ask: "How many slots for a pair?", rank: 2 },
+  "keepers.cost": { ask: "What does a keeper cost?", rank: 2 },
+  "second.fallback": { ask: "What if only one goes home that night?", rank: 2 },
+  "joined.joined": { ask: "Which players does it count for?", rank: 2 },
 };
 
-/** The rows whose settings can be asked (the details and the scoring table stay rows). */
-const ASKED_ROWS = ["who", "compete", "bets", "play", "twists"];
+/** The rows whose settings can be asked: every row but the details (joining, a clock on each pick). Every main setting of every
+ *  row here has a question in the bank: scripts/dev-test/check-open-questions.js fails on one without. */
+export const ASKED_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season"];
 
 /**
  * What a game's settings leave open to ask, in the bank's order: each on change's main control with a bank question that the

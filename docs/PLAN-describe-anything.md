@@ -43,9 +43,11 @@
    question once: bold-sheet's ROW_ASK and their like), preset to the guess, with a line on why it's asking. A tap applies at once:
    no second ask, no wait, none of the day's asks spent. A question the catalog has no setting for is a gap to design, not free
    text.
-   **Built 2026-12-05** (src/new/couch/gallery-bold/open-questions.ts, bold-sheet LeftOpen): 30 of the show games' 48 main settings
-   have a question, ranked; two at most are asked, of the ones their words didn't give a value (a number only if they typed it; a
-   choice only if the AI quoted their words for that change). So the AI doesn't name them: no change to its request, no new run.
+   **Built 2026-12-05** (src/new/couch/gallery-bold/open-questions.ts, bold-sheet LeftOpen): every main setting of the catalog's 70
+   changes has its question, 62 of them, ranked (the details row's 3, never asked, aside); `scripts/dev-test/check-open-questions.js`
+   fails on a setting without one, so a new one can't reach Describe unworded. Two at most are asked, of the ones their words didn't
+   give a value (a number only if they typed it; a choice only if the AI quoted their words for that change). So the AI doesn't name
+   them: no change to its request, no new run. Sports' settings (their own catalog) come with Describe for sports (BACKLOG 401).
 6. **It learns from GPT.** Each GPT answer someone goes on to start becomes a training example for our model, so GPT is asked less
    over time.
 
