@@ -122,7 +122,9 @@ function answersOf(file) {
       await page.waitForTimeout(400);
     };
     const chosen = () => page.locator("[data-describe-option][data-chosen]").getAttribute("data-describe-option").catch(() => null);
-    const startText = () => page.locator("[data-gallery-describe-start]").innerText().catch(() => "");
+    // Start is the game's own Start bar at the sheet's foot (D4 round 3: the answer leads into the game's screen).
+    const startText = () => page.locator("[data-gallery-start]").innerText().catch(() => "");
+    const titleText = () => page.locator("[data-describe-game] [data-gallery-title] h3").innerText().catch(() => "");
 
     for (const id of ROWS) {
       const d2 = today.get(id);
@@ -132,6 +134,12 @@ function answersOf(file) {
       bot.answer = () => d2.answer;
       await ask(d2.words);
       await shot(`${id}-before`);
+      // Today's sure answer has its game's own screen under it too (D4 round 3): its settings, a tap from their controls.
+      if (await page.locator("[data-describe-game]").count()) {
+        await page.locator("[data-describe-game] [data-gallery-rows]").first().scrollIntoViewIfNeeded().catch(() => {});
+        await page.waitForTimeout(300);
+        await shot(`${id}-before-settings`);
+      }
       // After: the small ask's answer, as Describe's result on this page.
       const result = G.toResult(d3.answer, pg, d3.words);
       fs.writeFileSync(path.join(out, `${WIDTH}-${id}-result.json`), JSON.stringify({ words: d3.words, answer: d3.answer, result }, null, 1));
@@ -150,16 +158,17 @@ function answersOf(file) {
         const was = raw && raw.spec ? ((C.expand(raw.spec) || {}).get || {}).order : null;
         if (o.state === "plays" && was === "auction") check(((o.spec || {}).get || {}).order === "auction", `${id}: ${o.base} plays as an auction, as its name says`);
       }
-      // Start is in the first view, whatever the rules' length.
-      const startBox = await page.locator("[data-gallery-describe-start]").boundingBox().catch(() => null);
+      // Start is in the first view, whatever the answer's length.
+      const startBox = await page.locator("[data-gallery-start]").boundingBox().catch(() => null);
       if (result.choices && result.choices.some((o) => o.state === "plays")) check(!!startBox && startBox.y + startBox.height <= 844, `${id}: Start is in the first view (bottom at ${startBox ? Math.round(startBox.y + startBox.height) : "-"} of 844)`);
 
       if (result.state === "choice") {
         const opts = result.choices;
         const first = opts.findIndex((o) => o.state === "plays");
         check((await chosen()) === opts[first].base, `${id}: the choice opens on the closest (${opts[first].base})`);
-        check((await page.locator("[data-describe-rules]").count()) === 1, `${id}: ...one card of rules, the chosen one's`);
         const name = opts[first].name;
+        check((await titleText()).toLowerCase().includes(name.toLowerCase()), `${id}: ...its own screen opens under the answer ("${await titleText()}")`);
+        if (opts[first].quote) check((await page.locator("[data-describe-game] [data-gallery-said]").innerText().catch(() => "")).includes(opts[first].why), `${id}: ...its title card says their words`);
         check((await startText()).toLowerCase().includes(name.toLowerCase()), `${id}: ...Start names it ("${await startText()}")`);
         // A tap on another: the plate, the rules and Start move at once, asking nothing; the rows don't move.
         const other = opts.findIndex((o, i) => i !== first && o.state === "plays");
@@ -170,6 +179,7 @@ function answersOf(file) {
           await tap(`[data-describe-option="${opts[other].base}"]`);
           check((await chosen()) === opts[other].base, `${id}: a tap on ${opts[other].base} chooses it`);
           check((await startText()).toLowerCase().includes(opts[other].name.toLowerCase()), `${id}: ...Start follows ("${await startText()}")`);
+          check((await titleText()).toLowerCase().includes(opts[other].name.toLowerCase()), `${id}: ...and its screen under the answer ("${await titleText()}")`);
           check(posts === before, `${id}: ...asking nothing (${posts - before} builds)`);
           const at1 = await rowsAt();
           check(JSON.stringify(at0) === JSON.stringify(at1), `${id}: ...and no row moves (${at0.join(",")} → ${at1.join(",")})`);
@@ -185,26 +195,20 @@ function answersOf(file) {
           await page.waitForTimeout(150);
           const next = await chosen();
           check(!!next && opts.find((o) => o.base === next)?.state === "plays", `${id}: ...ArrowDown moves the choice to a game that plays (${next})`);
-          // Back from the game's screen: the choice as it was.
+          // Its settings below, each a tap from its control; Done comes back to the answer as it was.
           const was = await chosen();
-          await tap("[data-gallery-describe-open]");
-          await page.locator("[data-sheet-back]").first().waitFor({ timeout: 10000 });
-          await page.waitForTimeout(400);
-          await shot(`${id}-after-opened`);
-          await page.locator("[data-sheet-back]").first().click();
+          await page.locator("[data-describe-game] [data-gallery-rows]").first().scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(300);
+          await shot(`${id}-after-settings`);
+          await tap("[data-describe-game] [data-gallery-row]");
+          await page.locator("[data-gallery-done]").waitFor({ timeout: 10000 }).catch(() => {});
+          check((await page.locator("[data-gallery-done]").count()) === 1, `${id}: a setting opens its control`);
+          await shot(`${id}-after-setting`);
+          await tap("[data-gallery-done]");
           await page.locator('[data-gallery-describe="choice"]').waitFor({ timeout: 10000 }).catch(() => {});
           await page.waitForTimeout(300);
           await shot(`${id}-after-back`);
-          check((await chosen()) === was, `${id}: Back from the game's screen comes back to the choice, ${was} still chosen (${await chosen()})`);
-          // Start, then Back twice (Ready to start, the game's screen): the same.
-          await tap("[data-gallery-describe-start]");
-          await page.locator("[data-gallery=done]").waitFor({ timeout: 10000 }).catch(() => {});
-          check((await page.locator("[data-gallery=done]").count()) === 1, `${id}: Start goes to Ready to start`);
-          for (let n = 0; n < 2 && (await page.locator('[data-gallery-describe="choice"]').count()) === 0; n++) {
-            await page.locator("[data-sheet-back]").first().click();
-            await page.waitForTimeout(400);
-          }
-          check((await chosen()) === was, `${id}: ...and Back comes to the choice as it was (${await chosen()})`);
+          check((await chosen()) === was, `${id}: ...and Done comes back to the answer, ${was} still picked (${await chosen()})`);
           // Change the words, then Back to the answer.
           await tap("[data-gallery-describe-words-again]");
           await shot(`${id}-after-words`);

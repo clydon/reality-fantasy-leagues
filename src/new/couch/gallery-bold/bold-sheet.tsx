@@ -17,10 +17,10 @@ import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, setJob } from "./ai-jobs";
-import { DescribeBody } from "./describe";
+import { DescribeBody, type AnswerGame } from "./describe";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
-import { BaseSquare, CatHead, ChipRow, ChoiceSquare, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
+import { BaseSquare, CatHead, ChipRow, ChoiceSquare, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
@@ -158,6 +158,8 @@ interface Game {
   bots: Bots | null;
   /** How the base's draft was fitted to who's left (4 of you, 10 still in: 2 each, or shared), said on its screen. */
   fitted: { each: number; to: number | "shared"; pool: number; people: number } | null;
+  /** D4: the Describe answer this game is (its ask, and which of a choice), so what's changed from the answer stays with it. */
+  answerKey?: string;
 }
 
 /** The Start bar's line: the lock card's own name, then the first deadline (one line at 390, so the deadline never cuts off; the
@@ -390,7 +392,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       await refresh();
       setKept(null);
       // A game from Describe's answer: the answer's done with (D4 keeps it until now, for Back).
-      if (g.from === "describe") setJob(jobKey(input.seasonId), null);
+      if (g.from === "describe") {
+        setJob(jobKey(input.seasonId), null);
+        answered.current.clear();
+        setAnswer(null);
+      }
       // BACKLOG 344: the couch has this game already: nothing started, it opens; a second is one tap.
       if (r.already) {
         toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void startGame(g, extra, true) });
@@ -443,8 +449,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   }, [community, input, gm, sport, bases, pg]);
   const readyTag = sport ? (nextGame(sport.pack)?.at ? new Date(nextGame(sport.pack)!.at!).toLocaleDateString("en-US", { weekday: "short" }) : "Next") : null;
 
-  /** A base opened: its game on its default length (the season for a season game, the next episode for a one-night one). */
-  const openBase = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null) => {
+  /** A base's game on its default length (the season for a season game, the next episode for a one-night one), or null. */
+  const gameFor = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null): Game | null => {
     const one: Span = { from: input.from, to: input.from };
     // A team's Next game: every game it can be opens on just that one (one that can't run a single game keeps its own length).
     const oneSpec = start.length === "next" && from === "base" ? (spec ? withSpan(spec, one) : gm.baseSpec(b, one, pg)) : null;
@@ -456,15 +462,40 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const season = wholeSpec && gm.check(scoped(wholeSpec, whoseOf(o, whole)), pg).ok ? whole : null;
     let sp: Span = next ?? season ?? span ?? (b.len === "1 episode" ? one : { from: input.from, to: null });
     const s = spec ?? gm.baseSpec(b, sp, pg);
-    if (!s) return;
+    if (!s) return null;
     // Step 2.7: a season game on a sport's season that goes on into its playoffs opens on its regular season (the default), whatever
     // opened it (the sport's ready specs carry no end).
     const reg = !next && sp.to === null ? regularTo(input, s) : null;
     if (reg !== null) sp = { from: input.from, to: reg };
     const fitted = (s as unknown as { __fitted?: Game["fitted"] }).__fitted ?? null;
-    setGame({ base: b, spec: withSpan(s, sp), span: sp, pace: null, before: {}, asked: false, from, name: name ?? b.name, moment: null, fitted, own: [], bots });
+    return { base: b, spec: withSpan(s, sp), span: sp, pace: null, before: {}, asked: false, from, name: name ?? b.name, moment: null, fitted, own: [], bots };
+  };
+  /** A base opened: its game on its own screen. */
+  const openBase = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null) => {
+    const g = gameFor(b, spec, span, from, name, bots);
+    if (!g) return;
+    setGame(g);
     push({ k: "base" });
   };
+  // D4 (the user, 2026-12-05: "view and tweak the settings if we changed our minds", "What about the game preview?"): Describe's
+  // answer leads into its game's own screen, under the answer: every setting a tap from its control, Try it, Start. The game the
+  // answer shows now (Describe says which), and each answer's game as changed here, so picking another of a choice and back keeps
+  // what you changed.
+  const [answer, setAnswer] = useState<AnswerGame | null>(null);
+  const answered = useRef(new Map<string, Game>());
+  useEffect(() => {
+    if (!answer) return;
+    const kept = answered.current.get(answer.key);
+    if (kept) return void setGame(kept);
+    const b = baseOfGame(answer.spec, bases, gm);
+    const g = b ? gameFor(b, answer.spec, (answer.spec.span as Span | undefined) ?? undefined, "describe", answer.name, answer.bots) : null;
+    if (g) setGame({ ...g, fitted: answer.fitted ?? g.fitted, answerKey: answer.key });
+    // Only a new answer's game (a pick, a new ask) replaces it: a change made here is the game's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answer?.key]);
+  useEffect(() => {
+    if (game?.answerKey) answered.current.set(game.answerKey, game);
+  }, [game]);
   // Run it back: the old game reopened on its base's screen, on this season (where it started: a phase still to come, or the next
   // episode; to the span's next stretch, or the season's end). Adjusted while rendering, once its spec is in.
   const [againOpened, setAgainOpened] = useState(false);
@@ -561,6 +592,89 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   let body: ReactNode = null;
   let foot: ReactNode = null;
 
+  /** A game's own screen and its Start bar: Set it up's, and under Describe's answer (D4, with the words their game came from). */
+  const gameScreen = (game: Game, said: string | null = null, compact = false) => {
+    const lock0 = lockOf(game.spec, game.span, input, game.pace);
+    const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
+    const first = input.listed.find((e) => typeof game.span.from === "number" && e.number === game.span.from);
+    const firstLock = first ? lockWords(first.airAt) : null;
+    const firstKind = gm.kindOf(Array.isArray(game.spec.stages) ? game.spec.stages[0].game : game.spec);
+    const verb = firstKind === "draft" ? "picks" : firstKind === "pick" ? "pick" : firstKind === "card" ? "card" : "guesses";
+    const lockLine = lockLineOf(input, lock.value, game.spec, firstLock ? ` · ${verb} by ${firstLock}` : "");
+    // Whose players (step 2.8's design round): our check counts the scope's pool, and an exclusive draft too big for it is said in the
+    // Start bar before the tap, with sharing as the fix (it always fits, and keeps the size chosen).
+    const whose = whoseOf(o, game.span);
+    const small = tooSmall(game.spec, whose, input.couch.members + (game.bots?.n ?? 0));
+    // Shared is drafted blind (the engine's own rule, as its "Can two of you have the same…" control writes it); an auction's budget goes.
+    const share = () => {
+      const { budget: _budget, ...get } = game.spec.get as Record<string, unknown>;
+      void _budget;
+      setGame({ ...game, spec: { ...game.spec, get: { ...get, own: "shared", order: "blind" } } as Spec });
+    };
+    return {
+      body: (
+        <BaseBody
+          gm={gm}
+          input={input}
+          game={game}
+          setGame={setGame}
+          lock={lock}
+          onRow={(row) => (row === "questions" ? push({ k: "questions" }) : push({ k: "change", row }))}
+          onPopular={(id, row) => {
+            const st = gm.changeStates(game.spec, row, pg).find((c) => c.id === id);
+            if (!st || (st.why && !st.on)) return;
+            change(row, st.on ? gm.dropChange(game.spec, id, pg) : gm.applyChange(game.spec, id, pg));
+          }}
+          onUndo={(row) => {
+            const was = game.before[row];
+            if (!was) return;
+            const before = { ...game.before };
+            delete before[row];
+            setGame({ ...game, spec: was, before });
+          }}
+          onPreview={() => tryIt(game)}
+          onRules={() => push({ k: "rules" })}
+          community={community.filter((c) => c.base?.id === game.base.id)}
+          savedKeys={savedKeys}
+          onCommunity={(i) => push({ k: "cgame", i })}
+          art={art}
+          seasonNumber={home?.shows.find((x) => x.seasonId === input.seasonId)?.seasonNumber ?? null}
+          onStep={makeIt}
+          onOwn={() => push({ k: "own" })}
+          sport={sport}
+          marks={marks}
+          o={o}
+          start={start}
+          said={said}
+          compact={compact}
+        />
+      ),
+      foot: (
+        <StartBar
+          line={lockLine}
+          warn={
+            small && whose
+              ? { text: `${small.seats} of you × ${small.each} each is more than ${whosePossessive(whose)} ${small.pool} players.`, fix: { label: "Make it shared", onClick: share }, blocks: true }
+              : lock.costs
+              ? {
+                  text: `${lock.costs.name} is ${lock.costs.behind} behind ·`,
+                  fix: lock.phased ? null : { label: PLAIN_LOCK.own.title, onClick: () => setGame({ ...game, pace: "own" }) },
+                }
+              : null
+          }
+          label={`Start ${Object.keys(game.before).length || game.own.length ? "your " : ""}${game.name}`}
+          tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null)}
+          asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
+          disabled={small ? null : cantStart(game.spec)}
+          busy={busy}
+          save={{ on: savedKeys.has(keyOf(game.base.id, game.spec)), onToggle: () => toggleSave(game) }}
+          onStart={() => startGame(game)}
+          onAsk={ASK_FIRST ? () => push({ k: "ask" }) : null}
+        />
+      ),
+    };
+  };
+
   if (level.k === "gallery" && start.back) {
     const from = start.back;
     backTo = {
@@ -641,81 +755,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = "Set it up";
     subtitle = <StepLine step={2} text={`Set it up · ${game.from === "saved" ? "your saved game" : game.from === "community" ? "a ready-made game" : input.label}`} />;
     backTo = { label: "All games", onClick: back };
-    const lock0 = lockOf(game.spec, game.span, input, game.pace);
-    const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
-    const first = input.listed.find((e) => typeof game.span.from === "number" && e.number === game.span.from);
-    const firstLock = first ? lockWords(first.airAt) : null;
-    const firstKind = gm.kindOf(Array.isArray(game.spec.stages) ? game.spec.stages[0].game : game.spec);
-    const verb = firstKind === "draft" ? "picks" : firstKind === "pick" ? "pick" : firstKind === "card" ? "card" : "guesses";
-    const lockLine = lockLineOf(input, lock.value, game.spec, firstLock ? ` · ${verb} by ${firstLock}` : "");
-    // Whose players (step 2.8's design round): our check counts the scope's pool, and an exclusive draft too big for it is said in the
-    // Start bar before the tap, with sharing as the fix (it always fits, and keeps the size chosen).
-    const whose = whoseOf(o, game.span);
-    const small = tooSmall(game.spec, whose, input.couch.members + (game.bots?.n ?? 0));
-    // Shared is drafted blind (the engine's own rule, as its "Can two of you have the same…" control writes it); an auction's budget goes.
-    const share = () => {
-      const { budget: _budget, ...get } = game.spec.get as Record<string, unknown>;
-      void _budget;
-      setGame({ ...game, spec: { ...game.spec, get: { ...get, own: "shared", order: "blind" } } as Spec });
-    };
-    body = (
-      <BaseBody
-        gm={gm}
-        input={input}
-        game={game}
-        setGame={setGame}
-        lock={lock}
-        onRow={(row) => (row === "questions" ? push({ k: "questions" }) : push({ k: "change", row }))}
-        onPopular={(id, row) => {
-          const st = gm.changeStates(game.spec, row, pg).find((c) => c.id === id);
-          if (!st || (st.why && !st.on)) return;
-          change(row, st.on ? gm.dropChange(game.spec, id, pg) : gm.applyChange(game.spec, id, pg));
-        }}
-        onUndo={(row) => {
-          const was = game.before[row];
-          if (!was) return;
-          const before = { ...game.before };
-          delete before[row];
-          setGame({ ...game, spec: was, before });
-        }}
-        onPreview={() => tryIt(game)}
-        onRules={() => push({ k: "rules" })}
-        community={community.filter((c) => c.base?.id === game.base.id)}
-        savedKeys={savedKeys}
-        onCommunity={(i) => push({ k: "cgame", i })}
-        art={art}
-        seasonNumber={home?.shows.find((x) => x.seasonId === input.seasonId)?.seasonNumber ?? null}
-        onStep={makeIt}
-        onOwn={() => push({ k: "own" })}
-        sport={sport}
-        marks={marks}
-        o={o}
-        start={start}
-      />
-    );
-    foot = (
-      <StartBar
-        line={lockLine}
-        warn={
-          small && whose
-            ? { text: `${small.seats} of you × ${small.each} each is more than ${whosePossessive(whose)} ${small.pool} players.`, fix: { label: "Make it shared", onClick: share }, blocks: true }
-            : lock.costs
-            ? {
-                text: `${lock.costs.name} is ${lock.costs.behind} behind ·`,
-                fix: lock.phased ? null : { label: PLAIN_LOCK.own.title, onClick: () => setGame({ ...game, pace: "own" }) },
-              }
-            : null
-        }
-        label={`Start ${Object.keys(game.before).length || game.own.length ? "your " : ""}${game.name}`}
-        tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null)}
-        asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
-        disabled={small ? null : cantStart(game.spec)}
-        busy={busy}
-        save={{ on: savedKeys.has(keyOf(game.base.id, game.spec)), onToggle: () => toggleSave(game) }}
-        onStart={() => startGame(game)}
-        onAsk={ASK_FIRST ? () => push({ k: "ask" }) : null}
-      />
-    );
+    ({ body, foot } = gameScreen(game));
   } else if (game && level.k === "change") {
     const row = level.row;
     const states = gm.changeStates(game.spec, row, pg);
@@ -764,33 +804,31 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       </button>
     );
   } else if (level.k === "describe") {
-    title = "Describe your game";
-    subtitle = <StepLine step={1} text={`Choose a game · ${input.label}`} />;
+    // D4: an answer with a game leads into that game's own screen under it (every setting a tap from its control, Try it), with
+    // its Start bar; until then, Describe alone.
+    const shown = answer && game && game.answerKey === answer.key ? game : null;
+    const screen = shown ? gameScreen(shown, answer!.said, true) : null;
+    title = shown ? "From your words" : "Describe your game";
+    subtitle = <StepLine step={shown ? 2 : 1} text={shown ? `Set it up · ${input.label}` : `Choose a game · ${input.label}`} />;
     backTo = { label: "All games", onClick: back };
     body = (
-      <DescribeBody
-        input={input}
-        words={q}
-        bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")}
-        art={art}
-        onBase={(b) => openBase(b)}
-        // The answer stays (its chosen game with it) until its game starts, so Back from the game's screen or Ready to start
-        // comes to it as it was (D4, docs/design-round/describe-choice-spec.md); startGame clears it.
-        onOpen={(spec, name, bots) => {
-          const b = baseOfGame(spec, bases, gm);
-          if (!b) return toast.quiet("That game isn't one the gallery can open: start it as it is");
-          openBase(b, spec, (spec.span as Span | undefined) ?? undefined, "describe", name, bots ?? null);
-        }}
-        onStart={(spec, name, _askId, bots) => {
-          const b = baseOfGame(spec, bases, gm);
-          if (!b) return toast.quiet("That game isn't one the gallery can open");
-          // E1d: the computer players their words asked for go in as Who's playing would have them.
-          openBase(b, spec, (spec.span as Span | undefined) ?? undefined, "describe", name, bots ?? null);
-          push({ k: "done" });
-        }}
-        onAdded={() => qc.invalidateQueries({ queryKey: ["new-design", "start-wizard", input.seasonId] })}
-      />
+      <>
+        <DescribeBody
+          input={input}
+          words={q}
+          bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")}
+          onBase={(b) => openBase(b)}
+          onGame={setAnswer}
+          onAdded={() => qc.invalidateQueries({ queryKey: ["new-design", "start-wizard", input.seasonId] })}
+        />
+        {screen && (
+          <div data-describe-game className="mt-7">
+            {screen.body}
+          </div>
+        )}
+      </>
     );
+    foot = screen?.foot ?? null;
   } else if (level.k === "community") {
     title = "Community and saved games";
     subtitle = <StepLine step={1} text={`Choose a game · ${input.label}`} />;
@@ -1113,7 +1151,7 @@ function GalleryBody(p: {
           </div>
           <div role="group" aria-label="Categories" className="sticky top-0 z-10 -mx-4 mt-3 flex gap-2 overflow-x-auto bg-card px-4 py-2 [scrollbar-width:none]">
             {[...(both ? [{ id: "community", short: "Community and saved", n: both }] : []), ...cats.map((c) => ({ id: c.id, short: c.short, n: c.bases.length + (c.lead ? 1 : 0) }))].map((c) => (
-              <button key={c.id} type="button" data-gallery-chip={c.id} aria-pressed={active === c.id} onClick={() => jump(c.id)} className={`inline-flex h-11 flex-none items-center gap-1.5 rounded-[2px] px-3 text-[14px] font-semibold ${active === c.id ? "bg-foreground text-background" : "bg-secondary"}`}>
+              <button key={c.id} type="button" data-gallery-chip={c.id} aria-pressed={active === c.id} onClick={() => jump(c.id)} className={`inline-flex h-11 flex-none items-center gap-1.5 rounded-[2px] px-3 text-[14px] font-semibold ${active === c.id ? PICKED : "bg-secondary"}`}>
                 {c.short}
                 <span className={active === c.id ? "text-background/70" : "text-muted-foreground"}>{c.n}</span>
               </button>
@@ -1244,6 +1282,10 @@ function BaseBody(p: {
   marks: Map<string, Mark>;
   o: WizardOptions;
   start: StartCtx;
+  /** D4: the words of theirs this game came from (Describe's answer), said on its title card. */
+  said?: string | null;
+  /** D4: under an answer, its title card compact (no kicker, a smaller name), so how it plays clears the Start bar. */
+  compact?: boolean;
 }) {
   const { gm, input, game, lock } = p;
   const pg = input.pg;
@@ -1331,9 +1373,11 @@ function BaseBody(p: {
     <div className="flex flex-col">
       <TitleCard
         name={say(game.name, input.nouns, true)}
-        kicker={kickerOf(input.show, p.seasonNumber)}
+        kicker={p.compact ? undefined : kickerOf(input.show, p.seasonNumber)}
+        small={p.compact}
         art={p.art}
-        aka={isBase ? game.base.aka ?? [] : []}
+        aka={isBase && game.from !== "describe" ? game.base.aka ?? [] : []}
+        said={p.said ?? null}
         sentence={sentences[0]}
         mark={
           p.sport ? (
@@ -1556,7 +1600,7 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
       {(
         <div className="mt-3 flex flex-wrap gap-2">
           {all.map((m) => (
-            <button key={m.id} type="button" data-gallery-moment-pick={m.id} aria-pressed={m.id === current?.id} onClick={() => pick(m.id, m.own)} className={`inline-flex min-h-9 items-center rounded-[2px] px-3 text-left text-[13px] font-semibold ${m.id === current?.id ? "bg-foreground text-background" : m.own ? "bg-background" : "border border-dashed border-edge"}`}>
+            <button key={m.id} type="button" data-gallery-moment-pick={m.id} aria-pressed={m.id === current?.id} onClick={() => pick(m.id, m.own)} className={`inline-flex min-h-9 items-center rounded-[2px] px-3 text-left text-[13px] font-semibold ${m.id === current?.id ? PICKED : m.own ? "bg-background" : "border border-dashed border-edge"}`}>
               {m.label}
               {!m.own && <span className="ml-1.5 text-[11px] font-normal opacity-75">suggested</span>}
             </button>
@@ -1682,6 +1726,10 @@ function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input:
     <div className="flex flex-col">
       <p data-gallery-questions-lead className="mb-3 text-[16px] leading-snug">The questions everyone answers, each before it locks.</p>
       {asks.map((q, i) => {
+        // BACKLOG 407: a question's own problem only when the game as a whole doesn't check (alone, a card game's question reads as
+        // broken), and never in the engine's own words (a field's name, a value in quotes); a bank game's questions are staked.
+        const whole = gm.check(game.spec, pg).ok;
+        const staked = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
         // Checked with the questions it builds on (a ticket's legs), not alone: alone, a ticket's legs would read as missing.
         const legs = (q.settle as { of?: unknown } | undefined)?.of;
         const with_ = Array.isArray(legs) ? asks.filter((x) => x === q || legs.includes(x.id)) : [q];
@@ -1693,11 +1741,11 @@ function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input:
               <button type="button" data-gallery-question-open={i} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 text-left">
                 <b className="block text-[15px] font-semibold leading-snug">{String(q.ask ?? "")}</b>
                 <small className="block text-[13px] text-muted-foreground">
-                  {String(q.asked ?? "once") === "each" ? `Each ${input.ep}` : "Once"} · {String(q.points ?? 0)} {Number(q.points) === 1 ? "point" : "points"}
-                  {!v.ok && v.problems[0] ? ` · ${v.problems[0]}` : ""}
+                  {String(q.asked ?? "once") === "each" ? `Each ${input.ep}` : "Once"} · {staked && !Number(q.points) ? "staked from your bank" : `${String(q.points ?? 0)} ${Number(q.points) === 1 ? "point" : "points"}`}
+                  {!whole && !v.ok && v.problems[0] ? ` · ${/\(\w+: |\w+\.\w+: |: '/.test(v.problems[0]) ? "our check can't place it yet" : v.problems[0]}` : ""}
                 </small>
               </button>
-              <button type="button" aria-label="Take it off" onClick={() => onSpec({ ...game.spec, ask: asks.filter((_, j) => j !== i) })} className="h-10 px-2 text-[13px] text-muted-foreground">
+              <button type="button" aria-label={`Remove ${String(q.ask ?? "this question")}`} onClick={() => onSpec({ ...game.spec, ask: asks.filter((_, j) => j !== i) })} className="h-10 px-2 text-[13px] text-muted-foreground">
                 Remove
               </button>
             </div>

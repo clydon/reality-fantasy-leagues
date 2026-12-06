@@ -17,8 +17,10 @@ import type { Cell } from "./model";
 /** A base's length in its square's corner: quiet when it's the season (most of them), loud when it isn't (PFD's gap: a column of
  *  "Season" hides the exceptions). */
 export const FOCUS = "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-chyron-line";
-/** Chosen, everywhere in the flow (DESIGN.md's full-screen flow): a white plate, a 3 px chyron-line outline, a tick. */
-export const CHOSEN = "bg-plate text-plate-foreground outline outline-[3px] -outline-offset-[3px] outline-chyron-line";
+/** Chosen, everywhere in the flow (the user, 2026-12-05: no white blocks): the lighter grey lift, a bone edge, a tick. */
+export const CHOSEN = "bg-foreground/[0.1] text-foreground outline outline-2 -outline-offset-2 outline-foreground";
+/** A chip or a segment picked: the same lift and bone edge, never a white or bone fill (no white blocks). */
+export const PICKED = "bg-foreground/[0.12] text-foreground outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground";
 
 // ---------- where you are (Round 2c: docs/design-round/wizard-r2c-steps.md) ----------
 
@@ -65,12 +67,12 @@ export function OptionCard({ data, title, line, note, chosen, off, tag, onPick }
       <span className="flex items-start justify-between gap-2">
         <b className="text-[16px] font-semibold leading-tight">{title}</b>
         <span className="flex flex-none items-center gap-1.5 pt-0.5">
-          {tag ? <span className={`type-caption text-[12px] tracking-[0.05em] ${chosen ? "text-plate-muted" : "text-muted-foreground"}`}>{tag}</span> : null}
+          {tag ? <span className="type-caption text-[12px] tracking-[0.05em] text-muted-foreground">{tag}</span> : null}
           {chosen ? <Check className="size-5" strokeWidth={3} aria-hidden /> : null}
         </span>
       </span>
-      {off ? <span className="mt-1 text-[14px] leading-snug">{off}</span> : line ? <span className={`mt-1 text-[14px] leading-snug ${chosen ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</span> : null}
-      {note && !off ? <span className={`mt-1 text-[14px] font-semibold leading-snug ${chosen ? "text-plate-foreground" : "text-foreground"}`}>{note}</span> : null}
+      {off ? <span className="mt-1 text-[14px] leading-snug">{off}</span> : line ? <span className="mt-1 text-[14px] leading-snug text-muted-foreground">{line}</span> : null}
+      {note && !off ? <span className="mt-1 text-[14px] font-semibold leading-snug text-foreground">{note}</span> : null}
     </button>
   );
 }
@@ -257,7 +259,7 @@ export function ChipRow({ items, value, onPick, data }: { items: { id: string; l
             {...{ [`data-${data}`]: c.id }}
             aria-pressed={value === c.id}
             onClick={() => (c.ok ? (setWhy(null), onPick(c.id)) : setWhy(`${c.label}: ${c.full ?? c.why}`))}
-            className={`inline-flex h-11 flex-none items-center rounded-[2px] px-3 text-[14px] font-semibold ${value === c.id ? "bg-foreground text-background" : c.ok ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}
+            className={`inline-flex h-11 flex-none items-center rounded-[2px] px-3 text-[14px] font-semibold ${value === c.id ? PICKED : c.ok ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}
           >
             {c.label}
           </button>
@@ -302,7 +304,7 @@ export function RowLink({ icon, title, line, changed, onClick, onUndo, data }: {
 
 /** The title card: the game's name in title-card caps over the show's art, as the started game's own page opens (the same object:
  *  ui/title-card.ts's kicker, measured size and art); what it's also called; its plain sentence. */
-export function TitleCard({ name, kicker, art, aka, sentence, mark }: { name: string; kicker?: string; art: string | null; aka: string[]; sentence: string; mark?: ReactNode }) {
+export function TitleCard({ name, kicker, art, aka, said, sentence, mark, small }: { name: string; kicker?: string; art: string | null; aka: string[]; said?: string | null; sentence: string; mark?: ReactNode; small?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   const size = useTitleStep(ref, name);
   return (
@@ -313,12 +315,13 @@ export function TitleCard({ name, kicker, art, aka, sentence, mark }: { name: st
       <div className="relative">
         {kicker && <p className="type-caption truncate text-[11px] tracking-[0.08em] text-foreground">{kicker}</p>}
         <div className={`flex items-end justify-between gap-3 ${kicker ? "mt-1" : ""}`}>
-          <h3 ref={ref} className="type-caption min-w-0 break-words leading-[0.86]" style={{ fontSize: size }}>
+          <h3 ref={ref} className="type-caption min-w-0 break-words leading-[0.86]" style={{ fontSize: small ? Math.min(size, 34) : size }}>
             {name}
           </h3>
           {mark}
         </div>
         {aka.length > 0 && <p className="mt-1.5 text-[14px] text-foreground/80">Also called {aka.slice(0, 3).join(", ")}</p>}
+        {said && <p data-gallery-said className="mt-2 text-[16px] font-semibold leading-snug">You said &ldquo;{said}&rdquo;</p>}
         <p data-gallery-about className="mt-2 text-[16px] leading-snug">{sentence}</p>
       </div>
     </div>
@@ -449,7 +452,7 @@ export function ChoiceSquare({ c, chosen, onPick }: { c: ChangeState; chosen: bo
         {c.coming && !chosen && <span className="type-caption text-[11px] tracking-[0.05em]">Coming</span>}
       </span>
       <b className="mt-auto pt-2 text-[15px] font-semibold leading-tight">{c.name}</b>
-      <span className={`mt-0.5 text-[14px] leading-snug ${chosen ? "text-plate-muted" : "text-muted-foreground"}`}>{off ? c.why : c.line}</span>
+      <span className="mt-0.5 text-[14px] leading-snug text-muted-foreground">{off ? c.why : c.line}</span>
     </button>
   );
 }
@@ -471,7 +474,7 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
           {opts.map((o) => {
             const on = String(o[0]) === String(value);
             return (
-              <button key={String(o[0])} type="button" role="radio" aria-checked={on} data-option={String(o[0])} onClick={() => onSet(o[0])} className={`min-h-11 rounded-[3px] px-2 py-1.5 text-[14px] font-semibold leading-tight ${on ? "bg-foreground text-background" : "text-foreground"}`}>
+              <button key={String(o[0])} type="button" role="radio" aria-checked={on} data-option={String(o[0])} onClick={() => onSet(o[0])} className={`min-h-11 rounded-[3px] px-2 py-1.5 text-[14px] font-semibold leading-tight ${on ? PICKED : "text-foreground"}`}>
                 {o[1]}
               </button>
             );
@@ -496,12 +499,12 @@ export function ControlView({ k, onSet }: { k: Control; onSet: (v: unknown) => v
         <span className="mb-1.5 block text-[13px] font-semibold">{k.label}</span>
         <div className="flex flex-wrap gap-2">
           {k.options.map((o) => (
-            <button key={String(o[0])} type="button" aria-pressed={String(o[0]) === String(value)} data-option={String(o[0])} onClick={() => (setOther(null), onSet(o[0]))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${String(o[0]) === String(value) ? "bg-foreground text-background" : "bg-background"}`}>
+            <button key={String(o[0])} type="button" aria-pressed={String(o[0]) === String(value)} data-option={String(o[0])} onClick={() => (setOther(null), onSet(o[0]))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${String(o[0]) === String(value) ? PICKED : "bg-background"}`}>
               {o[1]}
             </button>
           ))}
           {k.other && (
-            <button type="button" aria-pressed={!known} data-option="other" onClick={() => setOther(known ? "" : String(value))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${!known ? "bg-foreground text-background" : "bg-background"}`}>
+            <button type="button" aria-pressed={!known} data-option="other" onClick={() => setOther(known ? "" : String(value))} className={`inline-flex h-11 items-center rounded-[2px] px-3 text-[14px] font-semibold ${!known ? PICKED : "bg-background"}`}>
               {!known ? fmtNum(value) : "Other…"}
             </button>
           )}

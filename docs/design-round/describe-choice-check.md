@@ -51,3 +51,20 @@ reviewers, A the design review and B the detector) and PFD's evaluation. Then on
 - **For the user (the reviews' questions):**
   - A mark on each row to compare at a glance (effort, how many calls an episode).
   - Try it, a pretend episode, straight from the choice.
+
+## Round 3's check (2026-12-05)
+
+One reviewer ran Impeccable's critique and PFD's evaluation once each on round 3's first build: 24/40 and 60/100. No White Blocks
+held in every render; Connected Group held in the answer, not yet on the setup screen's other lists. Fixed in one batch (confirmed:
+65 of 65 checks, no words over words):
+- **The questions screen** (BACKLOG 407): a question's problem only when the game as a whole fails, never in the engine's field
+  names; a bank game's questions read "staked from your bank", not "0 points"; Remove names its question.
+- **The sure answer** names its game before its questions ("Predictions · All season · 1 question") and says that another answer
+  asks our AI again, using one of today's asks.
+- **The choice's first view:** the header reads "From your words"; the game's title card is compact under an answer (no kicker,
+  the name at most 34 px), so how it plays starts above the Start bar; their words two lines at most.
+- The games group's edge is the input edge (it barely read as a panel); the Coming tag is the gallery's own; the question is an h3;
+  the wait is a live region.
+
+Left open: the setup screen's other lists as connected groups (BACKLOG 408); row lines built from each game's settings so similar
+games read differently; whether the sure answer's AI questions become plain settings (no new ask); light mode not rendered.

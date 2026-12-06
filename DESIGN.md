@@ -298,6 +298,10 @@ The same roles on a bright set. Plates, plate ink, the chyron fill and its ink d
 
 **The One Chyron Rule.** Yellow means "now" or "you". If more than one thing on a screen is yellow, one of them is wrong. Never use it for decoration or as a generic brand colour.
 
+**The No White Blocks Rule** (the user, 2026-12-05). A chosen option, a picked answer, a selected chip or row is the lighter grey lift (`foreground` at 8-12% on its panel) with a bone edge, radio or tick: never a white plate or a bone fill ("it looks bad in comparison to the lighter gray"). The on-air caption plates (Up next, the alert strip, cast tiles, title plates) stay white: they're the signature, not a chosen state. In Start a game: `CHOSEN` and `PICKED` in `gallery-bold/parts.tsx`.
+
+**The Connected Group Rule** (the user, 2026-12-05). A list of options, answers or settings is one connected group: a single panel with hairlines between its rows (Describe's games and an answer's options, a game's settings), not a stack of separate boxes.
+
 **The Red Is For Leaving Rule.** Live Red is for someone going home and for actions that delete. Losing points is not an elimination; use muted text or a down chart bar, not red text everywhere.
 
 **The Tags Not Fills Rule.** Tribe, team and player colours appear as a small tag, dot or the angled end of a plate, never as a large background.
@@ -406,7 +410,7 @@ League Settings is a list of pages, like a phone's settings (`src/components/set
 - **Row actions** are a ⋯ button opening a bottom sheet; page actions are a ⋯ beside the page's first line. Page-level destructive actions sit in a collapsed Danger zone at the bottom of the index.
 
 ### Full-screen flow (create a league)
-A multi-step task gets the whole screen, with no tab bar or sidebar (`/new-league`, `create-league-flow.tsx`): a header with ✕ (first and last step) or back, the flow's name and "N of 4"; a row of 4px segments, chyron up to the current step; the step's question as a 30px condensed caps heading; and one full-width 52px button in a sticky footer. Choices are **option cards**: a night panel with a hairline, and when chosen a white plate with a 3px chyron outline and a tick. Show tiles are 84px key art (a plain 64px tile without art) with the season as a small dark chip.
+A multi-step task gets the whole screen, with no tab bar or sidebar (`/new-league`, `create-league-flow.tsx`): a header with ✕ (first and last step) or back, the flow's name and "N of 4"; a row of 4px segments, chyron up to the current step; the step's question as a 30px condensed caps heading; and one full-width 52px button in a sticky footer. Choices are **option cards**: a night panel with a hairline, and when chosen the lighter grey lift with a bone edge and a tick (the No White Blocks Rule). Show tiles are 84px key art (a plain 64px tile without art) with the season as a small dark chip.
 
 ### Landing page (signed out, `/`)
 A first-time visitor at `/` gets the landing page (`landing/landing-page.tsx`, its own scoped `landing.css`), server-rendered for search with FAQ and WebApplication JSON-LD. AuthGate shows it when the request carries no session cookie (the root layout passes `hasSession`). It always plays on Night, like the reveal, and leads with free, any show, do it yourself: a hero with the rolling show name on a white plate beside a drifting wall of real cast photos, how it works, ways to play, a working spoiler gate replaying Survivor 49, any show, the couch, watch along, Free (Autopilot as one quiet optional card, never a pricing table), FAQ. Faces and points are real (`showcase.json` from `scripts/dev-test/export-showcase.js`, photos in `public/landing/`); couch members are made-up names, never usernames. A dashed **Preview** chip beside the wordmark (and a line in the footer) says it's early without a banner. Sign in links to `/sign-in`; Start free and Join go to `/account`. Checked by `scripts/dev-test/check-landing.js`.

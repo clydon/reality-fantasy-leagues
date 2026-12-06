@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 406 (2026-12-05), its next 407.
+  main session numbers past the blocks meanwhile: 400 to 408 (2026-12-05), its next 409.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -826,6 +826,19 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 [L · game page]
 
 ### Start a game
+
+**407. Prop bets' questions read "0 points" and show an engine message.** Found 2026-12-05 by Describe's round 3 frames
+(.ui-atlas/stories/describe-choice/frames/390-bb-bank-vague-after-setting.png): What everyone answers on a Prop bets game lists
+"Who goes home? Each episode · 0 points · A card is for questions on it (card: true) or the moments that count each week
+(score.only: 'card')", and "0 points" on its sheet and its ticket. A check's problem text (with the spec's own field names) is
+shown as a question's line, and a bank game's questions read as worth nothing (they're staked, not scored by points). The
+questions level wants a bank game's line ("staked from your bank") and the problem kept out of a line (or said in words).
+
+**408. The two design rules across the app (the user, 2026-12-05; DESIGN.md "No White Blocks", "Connected Group").** Start a game
+changed the same day (parts.tsx CHOSEN, PICKED; the gallery's chips; Describe's answers). Elsewhere, chosen and answer states that
+are still white or bone fills, and lists of options that are separate boxes, change as each screen is redesigned (the on-air
+caption plates stay white). Known: the answer controls on the game page's moves (answer-controls), Settings' segmented choices, the
+desk's pickers. A sweep with the screens listed is a step of its own when the user wants it.
 
 **405. A card whose fit takes away its point still plays under its name.** Found 2026-12-05 by Describe's choice round
 (docs/design-round/describe-choice-check.md): on a page with few castaways left for the couch (13 for 4), the gallery fits Auction

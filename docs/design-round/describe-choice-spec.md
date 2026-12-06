@@ -79,3 +79,20 @@ broken (BACKLOG 404's cards). A not-built-yet answer names the game it means and
   mean, 2% at most (the small ask: 54 and 1 of 56).
 - Live, once on: how many choices end in a started game; how many start on an option other than the closest (the "this other one
   sounds better" the user hoped for); Change the words after a choice (a miss).
+
+## Round 3: your words, then your game (the user, 2026-12-05)
+
+The user, on round 2's story: "did we lose functionality? I don't see a redesign of 'what everyone should put their chips on'";
+"we are taking into consideration the end goal of this gpt and llm output, where we can view and tweak the settings if we changed
+our minds"; "What about the game preview? We have that functionality." Two global rules came with it (DESIGN.md: No White Blocks,
+Connected Group; chosen and answer states only, the on-air plates stay white: their answer).
+
+**The structure now: the answer leads into the game's own setup screen.** Describe's level shows the answer's head (a sure answer:
+"Here's your game", their words marked, the game named, the AI's questions each as a connected group; a choice: "Which game did you
+mean?", their words, the games as one group), then the picked game's own Set it up screen under it (bold-sheet's BaseBody: its title
+card over the show's art with "You said …", Try it when previews are open, how long, every setting a row that opens its control),
+and its Start bar at the sheet's foot. "Open it to change more" and the separate card are gone: the screen they led to is here.
+- Picking another game of a choice swaps the screen below; each game keeps what was changed on it (bold-sheet `answered`, by the
+  answer's key), and Done from a setting comes back to the answer as it was.
+- Today's request's questions keep their behaviour (another answer asks our AI again), now said under each group.
+- Starting the game ends the answer (the job and the kept changes cleared).
