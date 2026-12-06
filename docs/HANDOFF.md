@@ -216,16 +216,23 @@ Newest first. The plan or archive section named holds the detail.
     (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
     - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
-    - **D3 live, built and checked 2026-12-06 (not pushed):** the small request behind Describe's route for a show's first
-      ask, today's request its fallback (the plan's D3). Its new-moment line is in (fe8ec5d7). The overnight run measures the
-      updated prompt on all 224 (`.ui-atlas/describe-bank/gpt-order-v2-chatgpt.jsonl`; rescore with `--reader=gpt-order
-      --log=<that> --report`); then the push waits on the user's word.
+    - **D3 live, built and checked 2026-12-06 (not pushed; the push waits on the user's word).** It's the small request behind
+      Describe's route for a show's first ask, with today's request as its fallback (the plan's D3).
+      - Its new-moment line (fe8ec5d7) was measured on all 224 overnight: 151 right, 4 sure and wrong.
+      - On the held 56 it beat the first version: 38 right against 34, no wrong game against one.
+      - It made up a moment 4 times, each one the words asked for.
     - **The night of 2026-12-06, also:**
       - BACKLOG 404 is done: cards in each show's own terms (fe8ec5d7), with the user's calls left as 415 to 420.
       - 412 and 414 are done.
-      - Our model's round 5 runs on branch `writer`, master merged in (305cea09): round 4's recipe on today's catalog, then
-        round 5 and round 4 measured on the 224. The log is `~/local-llm/runs/q08-r5.log`; the results are
-        `.ui-atlas/describe-bank/model-r5*` and `model-r4*`. The user approved the choice screen (D4) on 2026-12-05, so the server side (D3 live) follows round 2.
+      - **D5, our model: rounds 5 and 6 on branch `writer`** (master merged in, 305cea09).
+        - Round 6 trained on the bank's tuning rows in people's own words (bank-pairs.js).
+        - `scripts/dev-test/describe-cascade.js` measures it: our model first, its guards, GPT for the rest.
+        - Round 6 keeps 9% of the descriptions it wasn't trained on, at no wrong game. That's not enough to go first.
+        - The next round needs much more phrasing from people. Which AI writes it is the user's call.
+        - The plan's D5 has the tables.
+      - **Overnight GPU runs on this PC need two guards:**
+        - cap PyTorch's memory (finetune.py's WRITER_GPU_FRACTION): round 5's first try spilled to system memory;
+        - a keep-awake that holds the display too: the PC went into Modern Standby from 05:20 to 07:31.
     Pending: the bank's wording.
 - **Describe your game survives a phone's sleep, and waits keep the screen on** (2026-12-05, the main session, on local master
   with the two lanes, not pushed: it goes with their push). The user's typed game failed on production with "Failed to fetch".

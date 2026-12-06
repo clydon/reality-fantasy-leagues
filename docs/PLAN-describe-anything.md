@@ -1,7 +1,13 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
-> **Status (2026-12-05): Active. D1 done; D2 and D3 measured on all 224 descriptions (D3's small ask is far safer: numbers
-> below); D4 built and checked, its story waiting on the user; D4b (each question family designed): round 1, the team, built and checked, its story waiting on the user.** The user's go, 2026-12-05. Takes in the local game writer
+> **Status (2026-12-06): Active.**
+> - D1 is done.
+> - D2 and D3 are measured on all 224 descriptions.
+> - D3 is live behind Describe's route with its new-moment line, on local master, not pushed.
+> - D4 is approved. D4b rounds 1 and 2 are done.
+> - D5: rounds 5 and 6 are measured, and our model can't go first yet (the cascade keeps 9% at no wrong game).
+>
+> The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
 > item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
 
@@ -172,12 +178,29 @@ What it says:
     - Each ask's result records which request made it.
     - Checked: tests/game-words-small-ask.test.js, check-game-words.js, check-describe-wait.js and check-describe-choice.js all
       pass; the bank's numbers are unchanged.
-  - **Before it's pushed: moments the show doesn't track.** Today's request makes them up and offers them for research
-    (BACKLOG 42). The small ask can only say it can't, so it needs a new-moment line of its own, measured on the words that ask
-    for one.
-  Next
-  for it, tuned on the tuning rows: a game not built yet answered "not yet", never sure (3 of its 5 wrong); build what an order can and say what it
-  couldn't (a change that doesn't build, `fit: no` over a detail), read a bare change name as an add, then trim the menu.
+  - **Moments the show doesn't track: the small ask's own new-moment line (2026-12-06, measured on all 224 overnight).** A `cant:`
+    line takes a third part, `| new: <the moment, a few words>`, which the route rates and offers for research like today's
+    request's made-up moments (BACKLOG 42). Every answer from ChatGPT, none from the bot's fallback:
+
+    | Request | Median | Right | Fair choice | Not yet, said so | Sure on a close game | Sure and wrong | Lost |
+    |---|---|---|---|---|---|---|---|
+    | The small ask, first version (scored after BACKLOG 404) | 16 s | 151 (67%) | 47 (21%) | 13 (6%) | 2 (1%) | 5 (2%) | 6 (3%) |
+    | The small ask with the new-moment line | 18 s | 151 (67%) | 48 (21%) | 13 (6%) | 3 (1%) | 4 (2%) | 5 (2%) |
+    | The same two on the held 56 | | 34 / 38 | 16 / 13 | 4 / 4 | 0 / 0 | 1 / 0 | 1 / 1 |
+
+    - It made up a moment 4 times in 224, each where the words asked for one the show doesn't track: crying and blindsides on
+      Survivor's bingo card, "blindsides or tears" for the biggest drama, a recruited Traitor on The Traitors' sheet.
+    - Otherwise the same: 6 rows better and 5 worse, ChatGPT's own variation. The four sure-and-wrong: "start the best ones every
+      week" as Best ball (a fair second reading), a plain survival pool as No repeats, the Host game (a different person writes the
+      week's three things) as Calls, Mini games as Bingo. Plain words lost their clean record (0 to 2 wrong), casual and vague words
+      gained (3 to 2, 2 to 0).
+    - The target (none sure and wrong on plain and casual words, at most 2% overall) is still just missed: 4 (1.8%), all four on
+      plain and casual words.
+    - **Measured and dropped (2026-12-06): reading a change line written without its "+" as an add.** On the first version's 224
+      answers it turned 5 right answers into choices and gained none: those bare lines restate the base's own parts ("redraft
+      overall=points" on a redraft, a bank's own chips), and adding them breaks a game that was right.
+  Next for it, tuned on the tuning rows: build what an order can and say what it couldn't (a change that doesn't build, `fit: no`
+  over a detail), then trim the menu.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
   Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05; approved by the user the
   same day** ("Yes unless you think it can greatly improve or you have a better idea"), so the server side (D3 live) is next after
@@ -225,6 +248,53 @@ What it says:
     picking the same one again, teams, twists, replacements, keepers) stay on the catalog's controls until a later round.
 - **D5. Our model, hardened:** merge the writer branch (BACKLOG 156; its engine step 1a needs the scoring checks), the guards, a
   training round on the bank's tuning part, measured on the held-out part.
+  - **Master merged into `writer` (2026-12-06, 305cea09),** so the model learns today's menu. Master stays clear of the
+    writer's engine steps.
+  - **Round 5 (2026-12-06): round 4's recipe on today's menu,** measured with round 4 on the 224 by today's scorer
+    (`describe-bank.js --reader=model`, the model's own top 3 as its choice):
+
+    | Model | Right | Choice | Sure on a close game | Sure and wrong | Lost | Changes got (wrong) | An ask |
+    |---|---|---|---|---|---|---|---|
+    | Round 4 | 59 (26%) | 29 (13%) | 14 (6%) | 72 (32%) | 50 (22%) | 51 of 140 (66) | 257 ms |
+    | Round 5 | 51 (23%) | 48 (21%) | 11 (5%) | 62 (28%) | 52 (23%) | 58 of 140 (58) | 258 ms |
+
+  - **The cascade, measured (`scripts/dev-test/describe-cascade.js`, 2026-12-06).** Our model answers first and keeps its game
+    only when it passes Decided 2's guards (our check, every number typed in the game, the words reader not sure of another
+    game, nothing named twice, a confidence line). Every other row gets GPT's logged small-ask answer. The guards work: with
+    the line set for no wrong game on the tuning rows, every game the model kept was right on the held rows. But it keeps
+    too few to matter:
+    - round 5 kept 7 of 224 (3%), round 4 kept 12 (5%), so GPT is still asked about 19 times in 20;
+    - looser lines on round 5's kept answers trade badly: at 0.8 it keeps 14 with 3 wrong, at 0.5 it keeps 40 with 13 wrong;
+    - its confidence doesn't separate right from wrong (round 5: no line on its own probability of the game keeps any).
+
+    So neither round can go first.
+  - **Round 6 (2026-12-06): round 5's pairs plus the bank's tuning rows, in people's own words**
+    (`writer-spike/bank-pairs.js` on `writer`). Each game's three tuning rows were split two and one:
+    - part A, the two, is trained on, each answered from GPT's logged small-ask answers: 62 games, 31 "open", 12 "not built
+      yet", each 8 times (840 of 16,181 pairs);
+    - part B, the third, only sets the cascade's line;
+    - the held 56 tune nothing.
+
+    On the 112 descriptions no round was trained on (part B and the held rows), with the line set on part B and the small
+    ask (with its new-moment line) for the rest:
+
+    | Model | Right | Sure and wrong | Kept by the cascade | Of those, wrong |
+    |---|---|---|---|---|
+    | Round 4 | 30 | 37 | 4 (4%) | 0 (1 a close game) |
+    | Round 5 | 27 | 35 | 4 (4%) | 0 |
+    | Round 6 | 42 | 35 | 10 (9%) | 0 (1 a close game) |
+
+    - People's phrasing helps it find the game (27 to 42 right), not doubt itself (35 sure and wrong either way). So the
+      guards still turn most of its games away, and GPT would be asked about 10 times in 11.
+    - Its change requests got worse (50 of 140 got, 73 wrong, against round 5's 58 and 58): the bank's change rows weren't
+      in its pairs.
+    - About 0.2 s an answer on the GPU (with its three likeliest games, about a second).
+  - **Where D5 stands (2026-12-06): our model can't go first yet; GPT's small ask goes first (D3).** People's phrasing is
+    the lever that worked, so the next round needs much more of it:
+    - paraphrases in the four voices, from an AI writer (the user's call: which, and its cost);
+    - the sealed set of real descriptions (Open 1).
+
+    The cascade check measures each round as it is built.
 - **D6. Hosting and the cascade:** a free always-on server (an Oracle Arm VM, the user's account) running the model, and Describe's
   route asking words, then the model, then GPT.
 - **D7. The learning loop:** started games' words and games into the model's training.
