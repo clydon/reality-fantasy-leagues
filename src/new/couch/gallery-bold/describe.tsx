@@ -38,10 +38,13 @@ export function DescribeBody({
   onGame,
   onBase,
   onAdded,
+  icon,
 }: {
   input: Input;
   words: string;
   bases: Base[];
+  /** A game's pictogram: a sport's games draw the show gallery's (sport.ts sportIcon), as Start a game's tiles do. */
+  icon?: (id: string) => string;
   /** D4: the game the answer shows now (a sure answer's, or the one picked in a choice), or none: its own screen opens under the
    *  answer (bold-sheet). */
   onGame: (g: AnswerGame | null) => void;
@@ -170,7 +173,7 @@ export function DescribeBody({
     setEditing(true);
   };
   const res = r as Result;
-  if (res.state === "choice" || res.meant) return <Choosing input={input} job={job} r={res} bases={bases} onGame={onGame} onBase={onBase} onWords={again} />;
+  if (res.state === "choice" || res.meant) return <Choosing input={input} job={job} r={res} bases={bases} icon={icon} onGame={onGame} onBase={onBase} onWords={again} />;
   return <Heard input={input} job={job} r={res} onGame={onGame} onAdded={onAdded} onWords={again} />;
 }
 
@@ -183,7 +186,7 @@ export function DescribeBody({
  * said in a sentence, and the closest that play now are the same group. Every option was built before the answer came, so picking
  * asks nothing; the pick is kept on the answer's job, so Back from a setting comes back to it as it was.
  */
-function Choosing({ input, job, r, bases, onGame, onBase, onWords }: { input: Input; job: Job; r: Result; bases: Base[]; onGame: (g: AnswerGame | null) => void; onBase: (b: Base) => void; onWords: () => void }) {
+function Choosing({ input, job, r, bases, icon, onGame, onBase, onWords }: { input: Input; job: Job; r: Result; bases: Base[]; icon?: (id: string) => string; onGame: (g: AnswerGame | null) => void; onBase: (b: Base) => void; onWords: () => void }) {
   const k = jobKey(input.seasonId);
   const options = r.choices ?? [];
   const can = (o: Option | undefined): o is Option => !!o && o.state === "plays" && !!o.spec;
@@ -238,6 +241,7 @@ function Choosing({ input, job, r, bases, onGame, onBase, onWords }: { input: In
             <GameRow
               key={o.base}
               o={o}
+              pictogram={icon ? icon(o.base) : o.base}
               name={nameOf(o)}
               line={o.state === "off" ? n(o.off ?? "") : o.state === "needs" ? `Needs ${o.needs ?? "its own setup"}` : n(o.plain ?? bases.find((b) => b.id === o.base)?.plain ?? "")}
               closest={o === lead}
@@ -281,7 +285,7 @@ function useLandFocus<T extends HTMLElement>() {
 
 /** One game in the group: the gallery's pictogram and name, what you do in it, the closest said so; a radio at the end. A row never
  *  changes size when picked. One that can't be had is quiet, with why (a tap says it). */
-function GameRow({ o, name, line, closest, chosen, tabIndex, ref, onPick, onKey }: { o: Option; name: string; line: string; closest: boolean; chosen: boolean; tabIndex: number; ref: (el: HTMLButtonElement | null) => void; onPick: () => void; onKey: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
+function GameRow({ o, pictogram, name, line, closest, chosen, tabIndex, ref, onPick, onKey }: { o: Option; pictogram: string; name: string; line: string; closest: boolean; chosen: boolean; tabIndex: number; ref: (el: HTMLButtonElement | null) => void; onPick: () => void; onKey: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
   const off = o.state !== "plays" || !o.spec;
   const id = useId();
   return (
@@ -301,7 +305,7 @@ function GameRow({ o, name, line, closest, chosen, tabIndex, ref, onPick, onKey 
       onKeyDown={onKey}
       className={`${ROW} min-h-[72px] py-3 ${chosen ? "bg-foreground/[0.08]" : "active:bg-foreground/[0.04]"}`}
     >
-      <Pictogram id={o.base} className={`size-9 flex-none ${off ? "text-muted-foreground opacity-50" : "text-foreground"}`} />
+      <Pictogram id={pictogram} className={`size-9 flex-none ${off ? "text-muted-foreground opacity-50" : "text-foreground"}`} />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <b id={`${id}-name`} className={`type-caption text-[20px] leading-none ${off ? "text-muted-foreground" : ""}`}>
@@ -333,7 +337,8 @@ function Heard({ input, job, r, onGame, onAdded, onWords }: { input: Input; job:
   const askId = job.result!.id;
   const playable = !!(r.spec && r.describe && !r.problems.length);
   const segs = segments(job.words, r.said.map((s) => s.quote), r.cantYet.map((x) => x.what));
-  const name = r.describe?.short.title ?? "Your game";
+  // The game's own name, as the gallery and a choice name it (the small ask's), else its type's title.
+  const name = r.name ? say(r.name, input.nouns, true) : (r.describe?.short.title ?? "Your game");
   const head = useLandFocus<HTMLHeadingElement>();
   // The game, for its own screen under this.
   useEffect(() => {

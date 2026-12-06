@@ -369,13 +369,14 @@ export async function gameWords(user: SessionUser, seasonId: string, body: { wor
   // The season (a 404) before the bot (a 503) before the cap (a 429, counted once this ask is a row).
   const { pack, ctx, kind, show, games: standard } = await packFor(user, seasonId, couchId, now);
   if (!(await askBotStatus({ bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Start a game's taps work.");
-  // Today's request: the pack and the engine's manual, for a typed change, a held game and a sport's page, and the small ask's fallback.
+  // Today's request: the pack and the engine's manual, for a typed change and a held game, and the small ask's fallback.
   const todays = () => {
     const manual = manualFor(ctx, kind, show, standard);
     return change ? Words.changePrompt({ pack, manual, words, spec, change: changeWords!, button }) : Words.gamePrompt({ pack, manual, words });
   };
-  // D3 live: a show's first ask goes to the small ask (about 31,900 characters against today's 50,000), on the page Start a game reads.
-  const first = !change && kind !== "sport" ? smallAsk(words, ctx, pack) : null;
+  // D3 live: a first ask goes to the small ask (a show's about 31,900 characters against today's 50,000; a sport's about 15,000, its
+  // page's own games: PLAN-describe-anything D1b), on the page Start a game reads.
+  const first = !change ? smallAsk(words, ctx, pack) : null;
   const prompt = first ? first.prompt : todays();
   const { id, left } = await openAsk(user, { id: (body.ask as string | undefined) ?? null, seasonId, couchId, from, words, change: changeWords });
   const deadline = Date.now() + BUDGET_MS;

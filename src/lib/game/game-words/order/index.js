@@ -384,7 +384,9 @@ function toResult(answer, pg, words) {
   const said = (r.said || []).map((s) => ({ part: s.part, quote: s.quote }));
   // A cant line's new moment goes the way today's check sends one (game-words/check.js collectMoments): on its can't-yet, and once
   // in newMoments, for the route to rate and offer it for research (BACKLOG 42's custom moments).
-  const cantYet = (r.cant || []).map((c) => ({ what: c.what, why: c.why, nearest: null, ...(c.newMoment ? { newMoment: c.newMoment } : {}) }));
+  // A sport's page has no moments to make up (its results are its stats, as today's request has it): a new moment there is dropped.
+  const moments = !sportPage(pg);
+  const cantYet = (r.cant || []).map((c) => ({ what: c.what, why: c.why, nearest: null, ...(c.newMoment && moments ? { newMoment: c.newMoment } : {}) }));
   const seen = new Set();
   base.newMoments = cantYet.filter((c) => c.newMoment && !seen.has(c.newMoment.toLowerCase()) && seen.add(c.newMoment.toLowerCase())).map((c) => ({ label: c.newMoment, what: c.what }));
   const ctx = { ...((pg && pg.ctx) || {}), show: (pg && pg.ctx && pg.ctx.show) || (pg && pg.show) || "this show" };
@@ -480,7 +482,7 @@ function toResult(answer, pg, words) {
   const others = (r.or || []).map((o) => option(o.base, null, o.why)).filter(Boolean).filter((o) => !lead || o.base !== lead.base);
   if (lead && lead.state === "plays" && (r.sure || !others.length)) {
     const cant = [...cantYet, ...lead.lost];
-    return { ...base, state: cant.length ? "ask" : "game", spec: lead.spec, describe: lead.describe, said, cantYet: cant, ...(lead.set ? { set: lead.set } : {}) };
+    return { ...base, state: cant.length ? "ask" : "game", spec: lead.spec, describe: lead.describe, said, cantYet: cant, name: lead.name, ...(lead.set ? { set: lead.set } : {}) };
   }
   // The game they mean isn't built yet: it, and the closest that play now (the AI's, else the nearest on the gallery).
   if (lead && lead.state !== "plays") {

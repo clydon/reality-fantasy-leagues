@@ -825,6 +825,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           onBase={(b) => openBase(b)}
           onGame={setAnswer}
           onAdded={() => qc.invalidateQueries({ queryKey: ["new-design", "start-wizard", input.seasonId] })}
+          icon={sport ? sportIcon : undefined}
         />
         {shown && <LeftOpen gm={gm} game={shown} pg={pg} said={answer!.parts} nouns={input.nouns} onSpec={(row, s) => change(row, s)} />}
         {screen && (

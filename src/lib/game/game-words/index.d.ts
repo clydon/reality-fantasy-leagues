@@ -171,6 +171,8 @@ export interface CheckResult {
   meant?: WordsOption | null;
   /** D4: a sure game's settings their words gave a value (`change.control`), not asked again (Decided 7). */
   set?: string[];
+  /** A sure game's own name, as the gallery names it (a base's, or a sport's game's): the small ask names the game it built. */
+  name?: string;
 }
 
 export type AnswerResult = (CheckResult & { notes: string[]; botSummary: string; matchup?: Record<string, unknown> }) | { state: "unreadable"; why: string; notes: string[] };
