@@ -344,4 +344,9 @@ What it says:
 
 1. **The real descriptions** typed on the live site (`game_word_asks.words`): production's database URL, or the backup
    (scripts/backup-leagues.js) taking that table too.
-2. **Which AI measures D2 and D3,** and its cost, when D2 is ready to run.
+2. ~~Which AI measures D2 and D3~~ **Decided (the user, 2026-12-06): ChatGPT through the PC's bot, signed back in with
+   "Continue as Conor" when it signs out (about every 25 minutes now).** Not Codex, though it works on the free account (GPT-6
+   Luna). Codex is a different setup, so its numbers wouldn't compare with ChatGPT's. Its free allowance is one pool for the
+   month (6% used on 2026-12-06, resets January 1), and the live site's bot falls back on that same pool; a 224-ask run could
+   take a large share of it. **After the release to production, test on the cheapest models** (the user: "down the road after
+   we release this feature to prod we will test on the cheapest models").
