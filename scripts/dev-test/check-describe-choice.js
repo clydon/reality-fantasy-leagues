@@ -122,7 +122,7 @@ function answersOf(file) {
     const ask = async (words) => {
       await page.goto(`${BASE}/show/${fx.seasonId}/games`);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-      await page.locator("[data-start-row], [data-play-start]").first().click({ timeout: 60000 });
+      await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60000 });
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       await page.waitForTimeout(400);
       await tap("[data-gallery-describe]");

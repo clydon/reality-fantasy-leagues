@@ -353,7 +353,15 @@ pass).
 - Its "include it" half crashes. With Episode 6 on air, the Games tab's first `[data-start-row]` is What's on's Make a game row,
   which opens the watch along, not the gallery.
 
-It wants Start a game's own entry by its own selector, and Try it checked as on.
+Fixed 2026-12-06:
+- Start a game is opened by its own entry (`[data-start-row="start"]`; the same in the Describe, team and draft checks).
+- What's held back is read from flags.ts.
+- Describe's steps follow its round 3: Start makes the game and Undo takes it back; computer players are read from Who's playing.
+- The lint header the other checks carry is added.
+
+Left: its "Make it a game, chained" step loads `?page=make&then=start` by URL, and a pushed page doesn't render from its URL
+alone, so the hand-off never runs. The app reaches it by its own push (start-game.tsx, bold-sheet.tsx). The step wants the app's
+navigation, or a show that isn't a game yet.
 
 **402. Five steps stale on master (found 2026-12-05, run while checking Describe's wait).** check-new-watch-along.js: Tonight has
 no Watch along card since d91c6807, so the check opens it by its address (a page load); Close then goes back to a page loaded

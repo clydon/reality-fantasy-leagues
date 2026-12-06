@@ -33,6 +33,7 @@
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows only; refuses a non-local database. Shares
 // new-fixture's zt_nd_ couch with other checks: never run two at once. Screenshots go to <outDir>. Prints PASS/FAIL.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -43,6 +44,8 @@ const fakeBot = require("./fake-bot");
 const B = require("../../tests/fixtures/game-words/bank.js");
 const GM = require("../../src/lib/game/start-gallery/index.js");
 const G = require("../../src/lib/game/game-spec/index.js");
+// What Start a game holds back until it plays (flags.ts, TypeScript: read through jiti, as the other dev checks read .ts).
+const FLAGS = require("jiti")(__filename)(path.join(__dirname, "..", "..", "src", "new", "couch", "gallery-bold", "flags.ts"));
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-start-a-game runs against a local database only");
@@ -261,7 +264,9 @@ async function browserHalf(pool, fx, bot) {
   const sid = fx.seasonId;
   const openSheet = async () => {
     await page.goto(`${BASE}/show/${sid}/games`);
-    await page.locator("[data-start-row], [data-play-start]").first().click({ timeout: 60000 });
+    // Start a game's own entry (the Games tab's Start row, or its first-game button): never What's on's Make a game rows, which
+    // lead the tab while an episode airs and open the watch along (BACKLOG 414).
+    await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60000 });
     await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await page.waitForTimeout(500);
   };
@@ -316,7 +321,9 @@ async function browserHalf(pool, fx, bot) {
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
   check((await page.locator("[data-gallery-option^=length-]").count()) >= 2, `How long?: ${await page.locator("[data-gallery-option^=length-]").count()} length cards`);
   check((await page.locator("[data-gallery-option=lock-live]").count()) === 1 && (await page.locator("[data-gallery-option=lock-own]").count()) === 1, "Together, or at your own pace?: the two plain cards");
-  check((await page.locator("[data-gallery-preview], [data-gallery-ask], [data-gallery-row=own]").count()) === 0, "...Try it, Ask the couch first and your own moments held back until they play");
+  // What's held back is what flags.ts holds back (Try it went on with the preview's release, step 15): each shown just when it plays.
+  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"], ["[data-gallery-row=own]", FLAGS.OWN_MOMENTS, "your own moments"]];
+  for (const [sel, on, name] of held) check(((await page.locator(sel).count()) > 0) === !!on, `...${name} ${on ? "shown: it plays" : "held back until it plays"}`);
   check((await yellows()) === 1, `...Start the one yellow (${await yellows()})`);
   await shot("04-base");
   await wide("a game's screen");
@@ -439,19 +446,23 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-heard] mark").count()) > 0, "Describe's result: what we heard, marked");
   await shot("08-result");
   await wide("Describe's result");
-  await tap("[data-gallery-describe-start]");
-  await page.locator("[data-gallery=done]").waitFor({ timeout: 10000 }).catch(() => {});
-  check((await page.locator("[data-gallery=done]").count()) === 1, "...Start it: Ready to start, with the game our AI made");
-  // E1d: words asking for computer players: our AI's answer has them beside the game, and Ready to start says them.
+  // Start is the game's own Start bar under the answer (Describe's round 3: docs/design-round/describe-choice-check.md): it makes
+  // the game our AI made, as a base's Start does, and Undo takes it back.
+  const had = (await leaguesNow()).length;
+  await tap("[data-gallery-start]");
+  const told = await toastDone().catch(() => "");
+  check((await leaguesNow()).length === had + 1 && /started/.test(told), `...Start it: the game our AI made, started ("${told}")`);
+  await page.locator('[data-toast="done"] button').click().catch(() => {});
+  await page.waitForFunction(() => /taken back/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  // E1d: words asking for computer players: our AI's answer has them beside the game, and the game's own screen under the answer
+  // says them on Who's playing (Describe's round 3).
   await openSheet();
   await tap("[data-gallery-describe]");
   await page.locator("[data-gallery-describe-words]").fill(g01().words + BOTS_WORDS);
   await tap("[data-gallery-describe-build]");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
-  await tap("[data-gallery-describe-start]");
-  await page.locator("[data-gallery=done]").waitFor({ timeout: 10000 }).catch(() => {});
-  const doneText = (await page.locator("[data-gallery-startbar]").innerText().catch(() => "")).replace(/\n/g, " · ");
-  check(/2 computer players/.test(doneText), `...words asking for two computer players: Ready to start has them (${doneText.slice(0, 160)})`);
+  const who = (await page.locator('[data-describe-game] [data-gallery-row="who"]').first().locator("xpath=..").innerText().catch(() => "")).replace(/\s+/g, " ");
+  check(/2 computer players/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
 
   // Leaving it: a See it toast.
   await openSheet();
@@ -489,8 +500,10 @@ async function browserHalf(pool, fx, bot) {
 
   // Make it a game, chained: a ready show's page hands off to Start a game.
   await page.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
-  await page.locator("[data-gallery=gallery]").waitFor({ timeout: 30000 }).catch(() => {});
-  check((await page.locator("[data-gallery=gallery]").count()) === 1, "Make it a game, chained: once the show's a game, Start a game opens on it");
+  // Start a game opens at whichever level it was left (an answer Describe kept since the steps above opens on that answer).
+  await page.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
+  const level = await page.locator("[data-gallery]").first().getAttribute("data-gallery").catch(() => null);
+  check(!!level, `Make it a game, chained: once the show's a game, Start a game opens on it (at ${level})`);
 
   // The first-time tour's practice: Next through the tour to its Start a game step, the practice show, a game's Start ends in the
   // practice finish, nothing made.
