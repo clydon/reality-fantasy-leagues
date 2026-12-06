@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Check } from "lucide-react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { GameWordsResult } from "@/lib/server/game-words";
 import { etaWords } from "@/lib/season-fill";
@@ -11,7 +10,7 @@ import { toast } from "../../ui/toast";
 import { jobKey, pickIn, runJob, setLooking, useJobs, type Job } from "./ai-jobs";
 import { Pictogram } from "./icons";
 import { say, searchBases, type Input } from "./model";
-import { BaseSquare, FOCUS, Label } from "./parts";
+import { BaseSquare, FOCUS, GROUP, Label, ROW, Radio } from "./parts";
 
 // Describe your game (docs/PLAN-start-a-game-redo.md B1; the bold pass's Describe, Round 2's fixture made real): your words, our AI's
 // one turn (the wait, about 40 seconds, kept past the sheet: ai-jobs.ts), its errors (away, today's asks used, no game in the words),
@@ -270,19 +269,6 @@ function Choosing({ input, job, r, bases, onGame, onBase, onWords }: { input: In
   );
 }
 
-/** One connected group of choices (the user, 2026-12-05): a single panel, hairlines between its rows. */
-const GROUP = "overflow-hidden rounded-[6px] bg-secondary outline-1 -outline-offset-1 outline-input";
-/** A row of a group, picked: the lighter grey lift (no white blocks). */
-const ROW = "flex w-full items-center gap-3 border-t border-border/70 px-3.5 text-left transition-colors duration-150 first:border-t-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-chyron-line";
-
-/** A radio's mark at a row's end: an empty ring, or picked, a bone circle with a tick. */
-function Radio({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full transition-colors duration-150 ${on ? "bg-foreground text-background" : "outline-2 -outline-offset-2 outline-edge"}`}>
-      {on ? <Check className="size-[14px]" strokeWidth={3.5} /> : null}
-    </span>
-  );
-}
 
 /** Focus on what just landed (the answer after the wait), so a screen reader starts there. */
 function useLandFocus<T extends HTMLElement>() {

@@ -188,6 +188,31 @@ function answersOf(file) {
           }
           await page.locator("[data-describe-question]").scrollIntoViewIfNeeded().catch(() => {});
         }
+        // Your team, one control (D4b round 1): where it's asked, the drawing and the sentence follow a tap at once; on the setup
+        // screen's Your team, the same control.
+        if (await page.locator('[data-describe-open-q="team"]').count()) {
+          const line = () => page.locator('[data-describe-open-q="team"] [data-team-line]').innerText().catch(() => "");
+          const was = await line();
+          const before = posts;
+          await page.locator('[data-describe-open-q="team"] [data-team-way="best"]').click();
+          await page.waitForTimeout(300);
+          const now = await line();
+          check(now !== was && /best/.test(now) && posts === before, `${id}: the team's way applies at once ("${was}" → "${now}")`);
+          await page.locator('[data-describe-open-q="team"]').scrollIntoViewIfNeeded().catch(() => {});
+          await page.waitForTimeout(200);
+          await shot(`${id}-after-team`);
+          await page.locator('[data-describe-game] [data-gallery-row="play"]').first().click().catch(() => {});
+          await page.waitForTimeout(500);
+          if (await page.locator("[data-gallery-done]").count()) {
+            await page.locator('[data-gallery-choice="size"]').first().click().catch(() => {});
+            await page.waitForTimeout(400);
+            check((await page.locator("[data-team-control]").count()) === 1, `${id}: the setup screen's Your team is the same control`);
+            await page.locator("[data-team-control]").first().scrollIntoViewIfNeeded().catch(() => {});
+            await shot(`${id}-after-team-setup`);
+            await page.locator("[data-gallery-done]").click();
+            await page.waitForTimeout(400);
+          }
+        }
         // A tap on another: the plate, the rules and Start move at once, asking nothing; the rows don't move.
         const other = opts.findIndex((o, i) => i !== first && o.state === "plays");
         if (other >= 0) {

@@ -1,7 +1,7 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
-> **Status (2026-12-05): Active. D1 done; D2 and D3 measured on the held rows (D3's small ask is far safer: numbers below);
-> both now running on the tuning rows; D4 built and checked, its story waiting on the user.** The user's go, 2026-12-05. Takes in the local game writer
+> **Status (2026-12-05): Active. D1 done; D2 and D3 measured on all 224 descriptions (D3's small ask is far safer: numbers
+> below); D4 built and checked, its story waiting on the user; D4b (each question family designed) in progress, round 1 the team.** The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"
 > item (its BACKLOG 225, never on master). Started the day Describe your game failed on the user's phone (BACKLOG 400).
 
@@ -121,6 +121,33 @@ What it says:
   little coin flips before the season starts", Who outlasts whom) today's request lost too.
 - So D4 (the choice screen) is what the small ask needs to go live: a third of its answers are choices.
 
+## D2 and D3 on all 224 (2026-12-05, finished about 21:50)
+
+The same scoring on every description (`--part=all --report`), the held 56 and the 168 tuning rows; every answer from ChatGPT
+(224 and 224), none from the bot's fallback.
+
+| Request | Median | Right | Fair choice | Not yet, said so | Sure on a close game | Sure and wrong | Lost |
+|---|---|---|---|---|---|---|---|
+| Today's (D2) | 23 s | 129 (58%) | 6 (3%) | 15 (7%) | 12 (5%) | 46 (21%) | 16 (7%) |
+| The small ask (D3, first version) | 16 s | 146 (65%) | 52 (23%) | 13 (6%) | 2 (1%) | 5 (2%) | 6 (3%) |
+
+By how it was said (right or in a fair choice / sure and wrong):
+
+| | Plain | Casual | Vague | Blind |
+|---|---|---|---|---|
+| Today's | 77% / 16% | 63% / 21% | 34% / 39% | 68% / 5% |
+| The small ask | 95% / 0% | 88% / 5% | 86% / 4% | 86% / 0% |
+
+What it says:
+- **The small ask finds the game they mean 211 times in 224** (sure, in a choice, or "not yet"), today's request 150; it hands
+  someone a game they didn't mean 7 times (today's: 58). Vague words gain most: 86% right or in a choice, against 34%.
+- **The target for sure and wrong (line 72: none on plain and casual words, at most 2% overall) is just missed:** 5 (2.2%), 3 on
+  casual words. Three asked for a game not built yet and got the nearest that plays, sure (Keeper league and Me vs the bot twice:
+  "hold onto 2 from our last squad", "can a robot play fantasy w me", "someone across from me ... even if it's not a real
+  person"); two misread ("a guess about how close the ending will be" as Over/under; "winner of before the merge n winner after"
+  as a Fantasy league). The next version's first job: a game not built yet answered "not yet", never sure.
+- **A choice is a quarter of its answers** (52), half of them on vague words (28 of 56): D4's screen carries the small ask.
+
 ## Steps
 
 - **D1. The blind bank and today's coverage** (done 2026-12-05, numbers above): `tests/fixtures/game-words/blind-bank.json`,
@@ -130,15 +157,15 @@ What it says:
   2026-12-05 on ChatGPT through the PC's bot (the user's pick over a paid stand-in; paced 20 to 45 s between asks, so no burst):
   `describe-bank.js --reader=gpt`, held rows first, every answer kept in `.ui-atlas/describe-bank/gpt-chatgpt.jsonl` and scored
   afresh from its raw text on each `--report`. A playable game with a detail to settle (its check's state "ask") counts as sure,
-  as Describe's screen shows it; our check's own "Which game?" (five presets only) is its choice. Held rows done (above); the
-  tuning rows running since 2026-12-05 16:20.
+  as Describe's screen shows it; our check's own "Which game?" (five presets only) is its choice. Done on all 224 (2026-12-05,
+  numbers above).
 - **D3. GPT's small ask:** the catalog in brief, the shortlist in full, the draft to correct, choices allowed; measured against D2.
   Then live (the bot's asks shrink for everyone). **First version (2026-12-05):** `scripts/dev-test/writer-spike/gpt-order.js`,
   ported from the writer branch's reader 3: GPT picks from the gallery's menu (an order) and our catalog builds the game; `fit:
   choice` with `or:` lines is "Did you want this, or that?"; `said:` quotes and `cant:` lines feed What we heard. 31,900
   characters (about 8,000 tokens) against today's 50,000, every worked example builds and plays; one live answer: 19 s, right.
-  `describe-bank.js --reader=gpt-order`. **Measured on the held rows (2026-12-05, above): far safer than today's request.** Next
-  for it, tuned on the tuning rows (running 2026-12-05, after today's request on them): build what an order can and say what it
+  `describe-bank.js --reader=gpt-order`. **Measured on all 224 (2026-12-05, above): far safer than today's request.** Next
+  for it, tuned on the tuning rows: a game not built yet answered "not yet", never sure (3 of its 5 wrong); build what an order can and say what it
   couldn't (a change that doesn't build, `fit: no` over a detail), read a bare change name as an add, then trim the menu.
 - **D4. "Did you want this, or that?" on Describe:** the choice screen, through docs/DESIGN-PROCESS.md (Intent, then
   Perception-First Design, then Impeccable, the screenshot story at 390). **Built and checked 2026-12-05, waiting on the user's

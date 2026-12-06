@@ -21,6 +21,19 @@ export const FOCUS = "focus-visible:outline focus-visible:outline-[3px] focus-vi
 export const CHOSEN = "bg-foreground/[0.1] text-foreground outline outline-2 -outline-offset-2 outline-foreground";
 /** A chip or a segment picked: the same lift and bone edge, never a white or bone fill (no white blocks). */
 export const PICKED = "bg-foreground/[0.12] text-foreground outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground";
+/** One connected group of choices (the user, 2026-12-05): a single panel, hairlines between its rows. */
+export const GROUP = "overflow-hidden rounded-[6px] bg-secondary outline-1 -outline-offset-1 outline-input";
+/** A row of a group; picked, it takes the lighter grey lift (no white blocks). */
+export const ROW = "flex w-full items-center gap-3 border-t border-border/70 px-3.5 text-left transition-colors duration-150 first:border-t-0 focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-chyron-line";
+
+/** A radio's mark at a row's end: an empty ring, or picked, a bone circle with a tick. */
+export function Radio({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full transition-colors duration-150 ${on ? "bg-foreground text-background" : "outline-2 -outline-offset-2 outline-edge"}`}>
+      {on ? <Check className="size-[14px]" strokeWidth={3.5} /> : null}
+    </span>
+  );
+}
 
 // ---------- where you are (Round 2c: docs/design-round/wizard-r2c-steps.md) ----------
 
@@ -452,7 +465,7 @@ export function ChoiceSquare({ c, chosen, onPick }: { c: ChangeState; chosen: bo
         {c.coming && !chosen && <span className="type-caption text-[11px] tracking-[0.05em]">Coming</span>}
       </span>
       <b className="mt-auto pt-2 text-[15px] font-semibold leading-tight">{c.name}</b>
-      <span className="mt-0.5 text-[14px] leading-snug text-muted-foreground">{off ? c.why : c.line}</span>
+      <span className="mt-0.5 line-clamp-3 text-[14px] leading-snug text-muted-foreground">{off ? c.why : c.line}</span>
     </button>
   );
 }

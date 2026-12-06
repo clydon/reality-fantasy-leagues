@@ -541,6 +541,12 @@
 .tag-pop { animation: tag-pop 0.32s cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* Describe's choice (docs/design-round/describe-choice-shape.md): the chosen game's rules come in under it; its plate and the
    Start button change at once, only the rules move. */
+/* Your team's count line (gallery-bold/team-control.tsx): a tap past the cast's limit lights the line that says why, then it fades.
+   A colour, not a movement; a shadow's spread lights round the words without moving them. */
+@keyframes team-flash {
+  0%, 30% { background-color: color-mix(in oklab, var(--foreground) 14%, transparent); box-shadow: 0 0 0 5px color-mix(in oklab, var(--foreground) 14%, transparent); }
+  100% { background-color: transparent; box-shadow: 0 0 0 5px transparent; }
+}
 @keyframes describe-open { from { transform: translateY(-4px); opacity: 0; } to { transform: none; opacity: 1; } }
 .describe-open { animation: describe-open 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) {

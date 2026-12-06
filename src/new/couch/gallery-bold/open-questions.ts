@@ -108,5 +108,8 @@ export function openQuestions(gm: typeof GalleryModule, spec: Spec, pg: PageFact
       }
     }
   }
-  return out.sort((a, b) => a.rank - b.rank).slice(0, most);
+  // Your team is one question (D4b round 1, team-control.tsx): how many each, who scores and how many of them, together.
+  const team = out.filter((q) => q.change === "size");
+  const asked = team.length ? [{ ...team[0], key: "team", ask: "How many each, and who scores?", rank: 1 as const, family: "count" as const }, ...out.filter((q) => q.change !== "size")] : out;
+  return asked.sort((a, b) => a.rank - b.rank).slice(0, most);
 }

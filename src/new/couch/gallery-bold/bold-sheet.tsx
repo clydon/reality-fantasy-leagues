@@ -19,6 +19,7 @@ import { Sheet } from "../../ui/sheet";
 import { jobKey, setJob } from "./ai-jobs";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
+import { TeamControl, teamLine, type TeamSet } from "./team-control";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
 import { BaseSquare, CatHead, ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
@@ -764,7 +765,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = ROW_ASK[row] ?? (row === "play" ? playName : gm.ROWS.find((r) => r.id === row)?.name ?? row);
     subtitle = <StepLine step={2} text={`Set it up · ${game.name}`} />;
     backTo = { label: game.name, onClick: back };
-    body = <ChangeBody row={row} states={states} exclusive={EXCLUSIVE.has(row)} focus={level.focus} gm={gm} game={game} pg={pg} onSpec={(s) => change(row, s)} onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])} onSheet={(sheet) => sheet === "question" && push({ k: "questions" })} onSay={setSaid} onBots={(b) => setGame({ ...game, bots: b })} />;
+    body = <ChangeBody row={row} states={states} exclusive={EXCLUSIVE.has(row)} focus={level.focus} gm={gm} game={game} pg={pg} nouns={input.nouns} onSpec={(s) => change(row, s)} onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])} onSheet={(sheet) => sheet === "question" && push({ k: "questions" })} onSay={setSaid} onBots={(b) => setGame({ ...game, bots: b })} />;
     foot = (
       <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-[16px] font-bold outline-1 -outline-offset-1 outline-input">
         Done
@@ -1363,7 +1364,7 @@ function BaseBody(p: {
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
     if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
-    if (r === "play") return shortParts[0] ?? (rowLine(r) || defaultLine(r));
+    if (r === "play") return game.spec.get?.by === "draft" ? teamLine(game.spec, input.nouns.person, input.nouns.people) : shortParts[0] ?? (rowLine(r) || defaultLine(r));
     if (r === "scoring") return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : "The show's points");
     return rowLine(r) || defaultLine(r);
   };
@@ -1539,7 +1540,6 @@ function BaseBody(p: {
   );
 }
 
-/** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
 /**
  * D4, Decided 7 (docs/PLAN-describe-anything.md): what Describe's answer left open, asked from the bank (open-questions.ts): the
  * picked game's most telling settings that their words didn't set, two at most, each its own control from the catalog, preset to the
@@ -1556,7 +1556,11 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
         {asks.map((q) => (
           <div key={q.key} data-describe-open-q={q.key} className="border-t border-border/70 p-3.5 first:border-t-0">
             <p className="mb-2.5 text-[16px] font-semibold leading-snug">{say(q.ask, nouns)}</p>
-            <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
+            {q.key === "team" ? (
+              <TeamControl asked spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={nouns.person} people={nouns.people} {...teamWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
+            ) : (
+              <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
+            )}
           </div>
         ))}
       </div>
@@ -1564,6 +1568,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
   );
 }
 
+/** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
 function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; onToggle: (id: string, row: string) => void }) {
   const [q, setQ] = useState("");
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
@@ -1648,7 +1653,27 @@ function questionsLine(spec: Spec): string {
 
 // ---------- a change ----------
 
-function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean; focus?: string; gm: GM; game: Game; pg: Input["pg"]; onSpec: (s: Spec) => void; onFocus: (id: string) => void; onSheet: (s: string) => void; onSay: (s: string) => void; onBots?: (b: Bots | null) => void }) {
+/** Your team's control, wired to a game: its size settings folded in through the catalog; our check's word on a change (only a
+ *  problem the game didn't have already, so an older one doesn't stop every tap); Make it shared (the draft's own setting), with
+ *  the game as it was for its Undo. */
+function teamWiring(gm: GM, spec: Spec, pg: Input["pg"], onSpec: (s: Spec) => void) {
+  const fold = (sets: TeamSet[]) => sets.reduce((s, [c, v]) => gm.setControl(s, "size", c, v, pg), spec);
+  let had: Set<string> | null = null;
+  return {
+    apply: (sets: TeamSet[]) => onSpec(fold(sets)),
+    test: (sets: TeamSet[]) => {
+      had ??= new Set(gm.check(spec, pg).problems);
+      const seen = had;
+      return gm.check(fold(sets), pg).problems.find((x) => !seen.has(x)) ?? null;
+    },
+    onShare: () => {
+      onSpec(gm.setControl(spec, "draft", "own", "shared", pg));
+      return () => onSpec(spec);
+    },
+  };
+}
+
+function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean; focus?: string; gm: GM; game: Game; pg: Input["pg"]; nouns?: Input["nouns"]; onSpec: (s: Spec) => void; onFocus: (id: string) => void; onSheet: (s: string) => void; onSay: (s: string) => void; onBots?: (b: Bots | null) => void }) {
   const { states, gm, game, pg } = p;
   // The square whose controls show: the one tapped last, else the first that's on.
   const focus = p.focus ?? states.find((s) => s.on)?.id ?? (game.bots && states.some((s) => s.start === "bot") ? "bot" : null);
@@ -1677,6 +1702,8 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
     p.onSpec(gm.applyChange(game.spec, c.id, pg));
   };
   const cells: ReactNode[] = [];
+  // A draft's Your team opens on the team: the size settings as one control, the row's other changes (the draft, prices...) below.
+  const team = states.some((c) => c.id === "size" && c.on);
   const botsOff = gm.botsFit(game.spec);
   const bots = game.bots && !botsOff ? game.bots : null;
   states.forEach((c) => {
@@ -1696,6 +1723,8 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
         );
       return;
     }
+    // Your team (D4b round 1) leads the level as one control (below), not as a square among the row's changes.
+    if (c.id === "size" && team) return;
     cells.push(<ChoiceSquare key={c.id} c={c} chosen={c.on} onPick={() => pick(c)} />);
     if (c.id === focus && c.on && c.controls.length) {
       // The controls go right after the row this square ends, across both columns.
@@ -1713,7 +1742,12 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
   });
   return (
     <div className="flex flex-col">
-      <p data-gallery-change-lead className="mb-4 text-[16px] leading-snug">{p.exclusive ? `Pick one for ${game.name}.` : `Turn on what suits ${game.name}; each says what it changes.`}</p>
+      {team && (
+        <div className="mb-7">
+          <TeamControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={p.nouns?.person ?? "castaway"} people={p.nouns?.people ?? "castaways"} {...teamWiring(gm, game.spec, pg, p.onSpec)} />
+        </div>
+      )}
+      <p data-gallery-change-lead className={`mb-4 leading-snug ${team ? "border-t border-border/70 pt-5 text-[15px] text-muted-foreground" : "text-[16px]"}`}>{p.exclusive ? `Pick one for ${game.name}.` : team ? "The draft, and more for your team: each says what it changes." : `Turn on what suits ${game.name}; each says what it changes.`}</p>
       <div className="grid grid-cols-2 gap-3 [grid-auto-flow:dense]">{cells}</div>
     </div>
   );
