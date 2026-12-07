@@ -302,7 +302,7 @@ The same roles on a bright set. Plates, plate ink, the chyron fill and its ink d
 
 **The Connected Group Rule** (the user, 2026-12-05). A list of options, answers or settings is one connected group: a single panel with hairlines between its rows (Describe's games and an answer's options, a game's settings), not a stack of separate boxes.
 
-**The Red Is For Leaving Rule.** Live Red is for someone going home and for actions that delete. Losing points is not an elimination; use muted text or a down chart bar, not red text everywhere.
+**The Red Is For Leaving Rule.** Live Red is for someone going home and for actions that delete. Losing points is not an elimination; use muted text or a down chart bar, not red text everywhere. **Sports are the exception** (the user, 2026-12-06: "for sports we can do loss of yards red. There's no 'going home' in sports in that sense"): a sport's loss on the field (lost yards, a turnover) is Live Red, a gain Safe Teal, as in football's play log (`src/new/sports/play-log.tsx`). On a white plate they're the deeper Studio pair (#c02a34, #0b7568).
 
 **The Tags Not Fills Rule.** Tribe, team and player colours appear as a small tag, dot or the angled end of a plate, never as a large background.
 

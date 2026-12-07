@@ -24,6 +24,7 @@ import { toast } from "../ui/toast";
 import { TeamMark } from "./parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
+import { FootballLog } from "./play-log";
 import { readLeft, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
@@ -676,6 +677,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
               </div>
               {!started || !seenPlays.length ? (
                 <p className="mx-4 mt-3 text-[14px] leading-snug text-muted-foreground">Nothing yet: the plays come in here as the game reaches you.</p>
+              ) : sportId === "football" ? (
+                // Football's own: the yards first, then the type, under each drive (play-log.tsx; the user, 2026-12-06).
+                <FootballLog plays={seenPlays} sides={sides} league={league} scoresOnly={!all} live={!atEnd} />
               ) : shown ? (
                 <ol className="mt-1">
                   {shown.map((p) => (
@@ -1074,12 +1078,23 @@ type RedditPace = {
   scored: number;
   said: RedditComment[];
   onSay: (c: RedditComment) => void;
+  /** Live, how long a comment waits for its votes (15 s, a show's; a game's 0: SPORT_REDDIT). */
+  hold?: number;
+  /** How far back from your moment a comment can still be picked (three minutes, a show's). */
+  lookBack?: number;
+  /** How much newer counts against votes: a comment this many ms older needs one more vote to be picked (30 s, a show's). */
+  newer?: number;
 };
+
+/** A game's Reddit (the user, 2026-12-06: "for sports we don't need an additional delay for reddit. The time we set on the game is
+ *  what it is"): no wait for votes, only what's been said in the last minute up to your moment, the newest preferred. */
+export const SPORT_REDDIT = { hold: 0, lookBack: 60_000, newer: 10_000 } as const;
 
 /**
  * Reddit's game thread a comment at a time (Round 2n; BACKLOG 277, the user's spec): every 6 to 10 s (a burst of up to three after a
- * score), chosen from those posted in the three minutes up to your moment: -3 and below dropped, upvoted preferred with a lean to
- * the newest. Live, a comment waits 15 s for its votes; behind, it arrives on its moment. Nothing past your moment ever comes.
+ * score), chosen from those posted in the `lookBack` up to your moment: -3 and below dropped, upvoted preferred with a lean to
+ * the newest. Live, a comment waits `hold` for its votes; behind, it arrives on its moment. Nothing past your moment ever comes.
+ * A show's: 15 s, three minutes; a game's: SPORT_REDDIT.
  */
 export function useRedditPacer(p: RedditPace) {
   const ref = useRef(p);
@@ -1091,13 +1106,13 @@ export function useRedditPacer(p: RedditPace) {
   useEffect(() => {
     let t = 0;
     const tick = () => {
-      const { pool, live, moment, said, onSay } = ref.current;
+      const { pool, live, moment, said, onSay, hold = 15_000, lookBack = 180_000, newer = 30_000 } = ref.current;
       const now = Date.now();
       const m = moment(pool, now);
-      const cut = live ? m - 15_000 : m;
+      const cut = live ? m - hold : m;
       const seen = new Set(said.map((c) => c.id));
-      const lean = (c: RedditComment) => c.score + (c.at - m) / 30_000;
-      const pick = pool.filter((c) => c.at <= cut && c.at >= m - 180_000 && c.score > -3 && !seen.has(c.id)).sort((a, b) => lean(b) - lean(a))[0];
+      const lean = (c: RedditComment) => c.score + (c.at - m) / newer;
+      const pick = pool.filter((c) => c.at <= cut && c.at >= m - lookBack && c.score > -3 && !seen.has(c.id)).sort((a, b) => lean(b) - lean(a))[0];
       if (pick) onSay(pick);
       const wait = burst.current > 0 ? (burst.current--, 2500) : 6000 + Math.random() * 4000;
       t = window.setTimeout(tick, wait);
@@ -1383,7 +1398,7 @@ function LiveChat(p: {
   const [panel, setPanel] = useState<"filter" | null>(null);
   const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
-  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
+  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)), ...SPORT_REDDIT });
 
   // What's arrived since the chat opened rises in; what was there when it opened doesn't.
   const [openedAt] = useState(() => Date.now());

@@ -1,0 +1,74 @@
+// Dev-only check of a later watch's Reddit window (src/lib/server/reddit.ts windowComments; the user, 2026-12-06: "comments don't
+// seem to be coming in as frequent as I'd hope"): a busy thread's kept copy, more comments in a window than it answers with, keeps
+// the newest (someone's moment is near the window's end: data.ts redditWindow, five minutes before it and one after), in time order.
+// No server, no Reddit: a zt- thread already read to its end (backfilled), so nothing is asked of Reddit.
+//
+//   node scripts/dev-test/check-reddit-window.js [--per-minute=100] [--keep]
+//
+// Needs the local database (refused otherwise). Rows: reddit_threads id 'ztwindow1' and its comments; down removes them (also at
+// the start, for a run that died).
+require("dotenv").config({ path: ".env.local", quiet: true });
+const path = require("path");
+const { Pool } = require("pg");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-reddit-window runs against a local database only");
+const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const PER_MINUTE = Number(arg("per-minute", "100"));
+const THREAD = { sub: "zt_window", id: "ztwindow1", title: "Game Thread: ZT at ZT", url: "https://www.reddit.com/r/zt_window" };
+const MIN = 60_000;
+
+async function down(pool) {
+  await pool.query("DELETE FROM reddit_threads WHERE id = $1", [THREAD.id]);
+}
+
+async function up(pool, start) {
+  await down(pool);
+  await pool.query("INSERT INTO reddit_threads (id, sub, title, backfilled_at) VALUES ($1, $2, $3, now())", [THREAD.id, THREAD.sub, THREAD.title]);
+  // Ten minutes of a busy thread, PER_MINUTE comments a minute, evenly spread.
+  const n = 10 * PER_MINUTE;
+  const ids = [], at = [], score = [], body = [], url = [];
+  for (let i = 0; i < n; i++) {
+    ids.push(`ztw${i}`);
+    at.push((start + (i * 10 * MIN) / n) / 1000);
+    score.push(i % 7);
+    body.push(`zt comment ${i}`);
+    url.push(`https://www.reddit.com/r/zt_window/c/${i}`);
+  }
+  await pool.query(
+    `INSERT INTO reddit_comments (thread_id, id, at, score, body, url)
+       SELECT $1, x.id, to_timestamp(x.at), x.score, x.body, x.url FROM unnest($2::text[], $3::float8[], $4::int[], $5::text[], $6::text[]) AS x(id, at, score, body, url)`,
+    [THREAD.id, ids, at, score, body, url]
+  );
+}
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  const { windowComments } = jiti("../../src/lib/server/reddit.ts");
+  const { redditWindow } = { redditWindow: (m) => ({ from: Math.floor((m - 5 * MIN) / MIN) * MIN, to: Math.ceil((m + MIN) / MIN) * MIN }) }; // data.ts's
+  let failed = 0;
+  const check = (ok, what) => {
+    console.log(`${ok ? "PASS" : "FAIL"}  ${what}`);
+    if (!ok) failed++;
+  };
+  const start = Math.floor(Date.now() / MIN) * MIN - 60 * MIN;
+  try {
+    await up(pool, start);
+    // Someone at minute 7: their window is minutes 2 to 8.
+    const moment = start + 7 * MIN + 20_000;
+    const w = redditWindow(moment);
+    const got = await windowComments(THREAD, w.from, w.to);
+    const inWindow = 6 * PER_MINUTE;
+    check(got.length === Math.min(inWindow, 400), `the window answers with ${Math.min(inWindow, 400)} of its ${inWindow} (${got.length})`);
+    check(got.every((c, i) => i === 0 || c.at >= got[i - 1].at), "oldest first");
+    const near = got.filter((c) => c.at <= moment && c.at >= moment - 60_000).length;
+    check(near >= PER_MINUTE - 1, `the minute up to the moment is all there (${near} of about ${PER_MINUTE})`);
+    check(got[got.length - 1].at >= w.to - MIN, "the newest in the window is there");
+  } finally {
+    if (!process.argv.includes("--keep")) await down(pool);
+    await pool.end();
+  }
+  console.log(failed ? `${failed} failed` : "all passed");
+  process.exitCode = failed ? 1 : 0;
+})();

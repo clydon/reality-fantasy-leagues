@@ -432,8 +432,10 @@ test("a moment that isn't one counts nothing (a clock stored badly is never the 
 test("every recorded game through the poller, in virtual time: each answer's state is the recording as known then, but for what a later play settles; the end is ESPN's box score", async () => {
   // What a later play settles, live (L2's As built): football's third-quarter-ending play wiped in the break (the next
   // quarter's first play starts where it did), and a goal on the game's first shot, before any shot named the goalie in that
-  // net (the next one does). Every other answer equals the recording.
-  const expected = { "nfl-401872958.json": 1, "nhl-401892582.json": 1 };
+  // net (the next one does). And football's flags and replay reviews (sport.ts holdOutcomes; the user, 2026-12-06): live, the
+  // newest one waits its `alone` (a flag's 30 s), while the recording, knowing the next snap, holds it till 25 s before that, so
+  // for a while live has it and the recording doesn't yet. Every other answer equals the recording.
+  const expected = { "nfl-401872958.json": 6, "nfl-401873017.json": 5, "college-football-401856727.json": 1, "college-football-401856835.json": 3, "nhl-401892582.json": 1 };
   for (const { file, summary } of games) {
     const sport = sportFor(summary);
     // By the sport's own play times (college baseball's stat crew stamps its plays 12 hours early).

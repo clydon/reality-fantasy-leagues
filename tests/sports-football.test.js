@@ -401,3 +401,60 @@ test("Football's defaults are data the spec reads: Yahoo's half-PPR points, kick
     assert.deepEqual(spec.score.points, d.scoring.points);
   }
 });
+
+test("a flag's and a replay review's outcome waits for TV's announcement on a later watch (sport.ts holdOutcomes; the user, 2026-12-06)", () => {
+  const raw = football.readPlays(NINERS);
+  const held = football.timeline(NINERS).filter((p) => !p.final);
+  const at = (p) => Date.parse(p.at);
+  const was = new Map(raw.map((p) => [p.id, at(p)]));
+  const next = (plays, p) => plays.slice(plays.indexOf(p) + 1).find((x) => !football.isPause(x));
+  // Times never go back.
+  for (let i = 1; i < held.length; i++) assert.ok(at(held[i]) >= at(held[i - 1]), held[i].text);
+  // A run without a flag is where ESPN stamped it.
+  const run = playOf(held, "C.McCaffrey up the middle to ARZ 42 for 12 yards");
+  assert.equal(at(run), was.get(run.id));
+  // The touchdown called back for holding: 25 s before the next snap, inside 15 s to a minute after its own stamp.
+  const called = playOf(held, "TOUCHDOWN NULLIFIED by Penalty");
+  const wait = at(called) - was.get(called.id);
+  assert.ok(wait >= 15_000 && wait <= 60_000, `${wait} ms`);
+  assert.ok(at(called) <= at(next(held, called)) - 5_000, "before the next snap");
+  // A replay review (the first down ruling, upheld): at least 45 s.
+  const reviewed = playOf(held, "The Replay Official reviewed");
+  assert.ok(at(reviewed) - was.get(reviewed.id) >= 45_000);
+  // A flag on the half's last play: no snap after it in the quarter, so its own 30 s (the halftime entry comes with it).
+  const last = playOf(held, "57 yard field goal is GOOD");
+  assert.equal(at(last) - was.get(last.id), 30_000);
+  // The engine's other sports hold nothing.
+  assert.equal(sportOf("basketball/nba").heldFor({ text: "Penalty review" }), null);
+});
+
+test("the live view's play log: the yards first, then the type, under each drive (football-log.ts; the user, 2026-12-06)", () => {
+  const { footballLog } = jiti("../src/lib/sports/football-log.ts");
+  const comp = NINERS.header.competitions[0].competitors;
+  const sides = comp.map((c) => ({ id: c.team.id, abbr: c.team.abbreviation, home: c.homeAway === "home" }));
+  const drives = footballLog(football.timeline(NINERS), sides);
+  const rows = drives.flatMap((d) => d.rows);
+  const row = (text) => rows.find((r) => r.kind === "play" && r.play.text.includes(text));
+  // A gain, a loss, an incompletion, a sack: signed yards from the offense's side, the down it was run on.
+  assert.deepEqual(((r) => [r.yards, r.type, r.firstDown, r.dd, r.who])(row("C.McCaffrey up the middle to ARZ 42 for 12 yards")), [12, "Run", true, "2nd & 10", "C.McCaffrey, up the middle"]);
+  assert.deepEqual(((r) => [r.yards, r.type])(row("C.McCaffrey left end to ARZ 45 for -3 yards")), [-3, "Run"]);
+  assert.deepEqual(((r) => [r.yards, r.note])(row("B.Purdy pass incomplete short middle to K.Juszczyk (Z.Collins)")), [0, "incomplete"]);
+  assert.deepEqual(((r) => [r.yards, r.type, r.who])(row("sacked at ARZ 24 for -8 yards")), [-8, "Sack", "J.Brissett, by K.White"]);
+  // The catch and lateral for a touchdown: its yards to the goal line, a score, the extra point.
+  assert.deepEqual(((r) => [r.yards, r.td, r.xp, !!r.scored])(row("Lateral to D.Samuel")), [82, true, "good", true]);
+  // A flag: its yards from the spots, no play, the foul and who; a false start on 1st & 10 isn't a first down.
+  assert.deepEqual(((r) => [r.yards, r.type, r.note, r.firstDown, r.who])(row("PENALTY on ARZ-I.Adams, False Start")), [-5, "Penalty", "no play", false, "False start, I.Adams (ARI)"]);
+  // The touchdown called back: the yards that stood, the flag that took it away.
+  assert.equal(row("TOUCHDOWN NULLIFIED").yards, 25);
+  assert.match(row("TOUCHDOWN NULLIFIED").flag, /^Touchdown called back: offensive holding, G\.Kittle \(SF\)$/);
+  // Kicks carry no yard count: their distance in words, where the ball went.
+  assert.deepEqual(((r) => [r.yards, r.icon, r.who, r.after])(row("E.Pineiro kicks 55 yards from SF 35 to ARZ 10")), [null, "kick", "E.Pineiro 55, J.Brooks returned 24", "ARI ball at ARI 34"]);
+  assert.deepEqual(((r) => [r.icon, r.note, r.who])(row("49 yard field goal is GOOD")), ["goal", "good", "C.Ryland from 49"]);
+  // A timeout says whose (its words: "by SF", not the offense's), and a TV break isn't shown.
+  assert.ok(rows.some((r) => r.kind === "marker" && r.words === "SF timeout, 2 left"));
+  assert.ok(!rows.some((r) => r.kind === "marker" && /Official/i.test(r.words)));
+  // The drives: ESPN's, each with its side, plays, yards and end.
+  const td = drives.find((d) => d.rows.some((r) => r.kind === "play" && r.play.text.includes("pass deep right to G.Kittle for 20 yards, TOUCHDOWN")));
+  assert.deepEqual([sides.find((s) => s.id === td.team).abbr, td.plays, td.yards, td.result], ["SF", 7, 65, "Touchdown"]);
+  assert.deepEqual(drives.slice(0, 3).map((d) => d.result), ["Punt", "Touchdown", "Punt"]);
+});

@@ -219,16 +219,24 @@ async function readUpTo(t: RedditThread, to: number, base?: string): Promise<voi
   }
 }
 
+/** The most comments a window answers with: a busy team thread (r/49ers' was 10,715 comments on 2026-12-06, 50 to 70 a minute and
+ *  far more after a score) fills a 6-minute window past 300. */
+const WINDOW_MOST = 400;
+
 /**
  * A thread's comments from `from` to `to` (ms) for someone behind live: what's kept, read in order up to just past `to` first
- * (readUpTo), 200 at most, oldest first.
+ * (readUpTo), WINDOW_MOST at most, oldest first. When there are more, it's the newest that stay: someone's moment is near the
+ * window's end (data.ts redditWindow: five minutes before it, one after), and a cut from the oldest end left a busy thread's
+ * comments at their moment out (the user, 2026-12-06: "comments don't seem to be coming in as frequent as I'd hope").
  */
 export async function windowComments(t: RedditThread, from: number, to: number, base?: string): Promise<RedditComment[]> {
   await keep(t, []);
   await readUpTo(t, to, base);
   const { rows } = await pool.query(
-    "SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at LIMIT 200",
-    [t.id, from, to]
+    `SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
+        WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at DESC LIMIT $4) newest
+      ORDER BY at`,
+    [t.id, from, to, WINDOW_MOST]
   );
   return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
 }

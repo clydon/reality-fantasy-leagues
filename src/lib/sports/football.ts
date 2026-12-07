@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type Hold, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
 import { GAMES, RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
@@ -386,6 +386,11 @@ export function flagOf(p: EspnPlay, text: string, c: FlagContext): Flag | null {
   return pick;
 }
 
+/** A replay review's outcome in a play's words ("The Replay Official reviewed the pass completion ruling, and the play was
+ *  REVERSED.", "Atlanta challenged ...", "After review, the ruling on the field stands"); not "is under review", which says only
+ *  that one has begun. */
+const REVIEWED = /\b(replay official reviewed|challenged the|after (further )?review|play was (reversed|upheld|overturned|confirmed)|ruling (on the field )?(stands|is (upheld|confirmed|overturned)))\b/i;
+
 /** "for 5 yards", "for 1 yard", "for -4 yards", "for no gain". */
 const GAIN = /for (?:(-?\d+) yards?|no gain)/;
 const yardsOf = (s: string): number | null => {
@@ -446,6 +451,18 @@ export class Football extends TeamSport {
   ];
   readonly stats = [...FOOTBALL_STATS, ...kindStats(FOOTBALL_KINDS)];
   readonly kinds = FOOTBALL_KINDS;
+  /** A flag's outcome ("PENALTY on SF-G.Kittle, Offensive Holding, 10 yards", "declined", "No Play") and a replay review's ("the
+   *  play was REVERSED", "Upheld") wait for TV's announcement (sport.ts holdOutcomes): a flag 15 s to a minute, a review 45 s to
+   *  three minutes. */
+  heldFor(play: Play): Hold | null {
+    if (REVIEWED.test(play.text)) return { least: 45_000, most: 180_000, alone: 90_000 };
+    if (/\bpenalty\b/i.test(play.text)) return { least: 15_000, most: 60_000, alone: 30_000 };
+    return null;
+  }
+  /** Timeouts, TV breaks, the two-minute warning and a period's end: not a snap. */
+  isPause(play: Play): boolean {
+    return /timeout|warning|^end/.test(play.kind);
+  }
   protected rawPlays(summary: EspnSummary) {
     return drivePlays(summary).map((x) => x.p) as never[];
   }

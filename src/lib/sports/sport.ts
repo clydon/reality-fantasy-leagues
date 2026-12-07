@@ -549,6 +549,47 @@ export function inOrder(plays: Play[]): Play[] {
   return plays;
 }
 
+/** How long a play's outcome waits after ESPN's stamp (a sport's `heldFor`): at least `least` ms and at most `most` (a TV break
+ *  after it, or a period's end, puts the next snap minutes off, but TV announced it before the break), and `alone` ms while no
+ *  snap after it in its period is known yet. */
+export type Hold = { least: number; most: number; alone: number };
+
+/** A held play's outcome shows this long before the next play's stamp: the NFL starts a 25 s play clock once the referee has
+ *  announced a flag or a review, so that's about when TV says it. */
+export const HOLD_BEFORE_NEXT_MS = 25_000;
+/** And never later than this before the next play (times never go back: inOrder). */
+const HOLD_SAFETY_MS = 5_000;
+
+/**
+ * Plays whose outcome TV only announces later (football's flags and replay reviews; the user, 2026-12-06: "own pace I realized
+ * replay and penalties show up right away"): ESPN stamps them when they're run, with the outcome already in, so a later watch saw
+ * "PENALTY ... No Play" or "the play was REVERSED" while its TV still showed the flag or the review. Each is moved on to about when
+ * it's announced: HOLD_BEFORE_NEXT_MS before the next snap's stamp in its period (`pause` entries between, a timeout, a TV
+ * break, the period's end, are looked past and come with it), between `least` and `most` after its own, never past the next snap;
+ * with no snap after it in its period yet, `alone` after its own. In the four football recordings the next snap came a median 40 s
+ * after a play, 56 s after a flag and 165 s after a review. Live, the view shows everything known whatever its moment
+ * (live-view.tsx), so this only moves what a later watch reaches.
+ */
+export function holdOutcomes(plays: Play[], heldFor: (p: Play) => Hold | null, pause: (p: Play) => boolean = () => false): Play[] {
+  for (let i = 0; i < plays.length; i++) {
+    const h = heldFor(plays[i]);
+    const t = msOf(plays[i].at);
+    if (!h || t == null) continue;
+    let j = i + 1;
+    while (j < plays.length && (pause(plays[j]) || msOf(plays[j].at) == null)) j++;
+    const next = j < plays.length && plays[j].period === plays[i].period ? msOf(plays[j].at) : null;
+    const want = next == null ? t + h.alone : Math.min(Math.max(t + h.least, next - HOLD_BEFORE_NEXT_MS), t + h.most);
+    const to = j < plays.length ? Math.min(want, (msOf(plays[j].at) ?? Infinity) - HOLD_SAFETY_MS) : want;
+    if (to <= t) continue;
+    // The play, and the pauses stamped between it and then, which come with it.
+    for (let k = i; k < j; k++) {
+      const tk = msOf(plays[k].at);
+      if (tk != null && tk < to) plays[k].at = isoOf(to);
+    }
+  }
+  return plays;
+}
+
 
 /**
  * A team sport: a box score and every play timestamped (football, baseball, basketball, hockey; soccer's key events in L5).
@@ -564,6 +605,19 @@ export abstract class TeamSport extends Sport {
   teamPeople(team: { id: string; name: string }): { id: string; name: string; position: string }[] {
     void team;
     return [];
+  }
+
+  /** A play whose outcome TV announces after it's run, and how long it waits (holdOutcomes); null for most. None unless the
+   *  sport says (football: a flag's, a replay review's). */
+  heldFor(play: Play): Hold | null {
+    void play;
+    return null;
+  }
+
+  /** An entry that isn't a play run (a timeout, a TV break, a period's end): a held play's wait looks past it. */
+  isPause(play: Play): boolean {
+    void play;
+    return false;
   }
 
   /** ESPN's own box score, in the sport's keys; null when the summary has none. */
@@ -631,7 +685,7 @@ export abstract class TeamSport extends Sport {
    * provisional until the final.
    */
   timeline(summary: EspnSummary): Play[] {
-    const plays = this.readPlays(summary);
+    const plays = holdOutcomes(this.readPlays(summary), (p) => this.heldFor(p), (p) => this.isPause(p));
     this.addKinds(plays, summary);
     const box = this.readBox(summary);
     if (!box?.final) return plays;
