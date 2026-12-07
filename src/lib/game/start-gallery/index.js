@@ -1245,6 +1245,70 @@ const QUESTION_CONTROLS = [
   stepper('over', 'Over the next (episodes)', [2, S.MAX_WINDOW], 3, { read: (q) => q.over || 3, write: (q, v) => ({ ...q, over: v }) }, true),
 ];
 
+/** Whether this season has what a question kind needs (`needs`): results, a winner, groups, votes, trivia, a stage still to come,
+ *  a secret role, the show's calls. */
+function kindFits(k, pg) {
+  const n = k.needs;
+  if (!n || !pg) return true;
+  if (n === 'results') return !!pg.results;
+  if (n === 'winner') return !!pg.winner;
+  if (n === 'grouped') return !!pg.grouped;
+  if (n === 'votes') return !!pg.votes;
+  if (n === 'trivia') return !!pg.trivia;
+  if (n === 'later') return Array.isArray(pg.later) && pg.later.length > 0;
+  if (n === 'roles') return !!(pg.ctx && Array.isArray(pg.ctx.roles) && pg.ctx.roles.length);
+  if (n === 'calls') return !!pg.calls;
+  return true;
+}
+/** The question kinds Add a question offers on this page: a sport's on a sport, a show's on a show, each one the season can settle. */
+function questionKindsFor(pg) {
+  return QUESTION_KINDS.filter((k) => !!k.sport === !!(pg && pg.sport) && kindFits(k, pg));
+}
+/** A question's own: what it asks and how it's settled, for telling two the same (its words and points aside). */
+const sameAsk = (a, b) => isObj(a) && isObj(b) && a.answer === b.answer && (a.each || null) === (b.each || null) && JSON.stringify(a.settle || null) === JSON.stringify(b.settle || null);
+/** A question of a kind, as Add a question makes it on this page: everything its kind carries (the line, the options, the pairs,
+ *  how many to name) and what settles it on this season (its first moment, a group's for a group question; a stage still to come;
+ *  the show's secret role). `id` its key. */
+function questionOf(k, pg, id) {
+  const moments = (pg && pg.moments) || [];
+  const m = (k.moment === 'group' ? moments.find((x) => /tribe|team/i.test(`${x.id} ${x.label || ''}`)) || moments[0] : moments[0]);
+  const settle = { ...k.settle, ...(k.moment && m ? { moment: m.id } : {}) };
+  if (k.id === 'role') settle.role = (pg && pg.ctx && Array.isArray(pg.ctx.roles) && pg.ctx.roles[0] && pg.ctx.roles[0].name) || 'Traitor';
+  if (k.id === 'phase') settle.phase = pg && pg.later && pg.later[0] ? pg.later[0].id : undefined;
+  const q = { id, ask: k.name.endsWith('?') ? k.name : `${k.name}?`, answer: k.answer, points: k.points, asked: k.asked, settle };
+  if (k.closes) q.closes = k.closes;
+  for (const f of ['pick', 'within', 'chips', 'pairs', 'line', 'unit']) if (k[f] !== undefined) q[f] = clone(k[f]);
+  if (k.options) q.options = clone(k.options);
+  return q;
+}
+/** A key no question in the spec has: q<n>-<kind>, the first n free (a question taken off leaves its number to the next). */
+function freeId(s, kind) {
+  const ids = new Set(asks(s).map((q) => q.id));
+  for (let n = asks(s).length + 1; ; n++) if (!ids.has(`q${n}-${kind}`)) return `q${n}-${kind}`;
+}
+/**
+ * Add a question (decision 5 of PLAN-create-a-game.md: "a tap adds with Undo, never a silent duplicate"): the spec with a question of
+ * kind `kindId` added, and the question, so the screen opens what it added. A question asking the same thing as one already there
+ * (its answer, about whom, how it's settled) isn't added again: `added` false and `index` the one there, for the screen to open and
+ * say. Past the engine's most questions, or a kind this season can't settle, nothing is added and `why` says so.
+ *   -> { spec, question, index, added, why }
+ */
+function addQuestion(spec, kindId, pg) {
+  const k = QUESTION_KINDS.find((x) => x.id === kindId);
+  if (!k) return { spec, question: null, index: -1, added: false, why: 'No such kind of question' };
+  if (!kindFits(k, pg)) return { spec, question: null, index: -1, added: false, why: `This season can't settle "${k.name}"` };
+  const q = questionOf(k, pg, freeId(spec, k.id));
+  return addAsk(spec, q);
+}
+/** A question added to a spec, unless one asking the same is there already, or there's no room (addQuestion's answer). */
+function addAsk(spec, q) {
+  const list = asks(spec);
+  const at = list.findIndex((x) => sameAsk(x, q));
+  if (at >= 0) return { spec, question: list[at], index: at, added: false, why: 'Already asked' };
+  if (list.length >= S.MAX_QUESTIONS) return { spec, question: null, index: -1, added: false, why: `A game asks up to ${S.MAX_QUESTIONS} questions` };
+  return { spec: { ...clone(spec), ask: [...clone(list), q] }, question: q, index: list.length, added: true, why: null };
+}
+
 // ---------- reading a screen ----------
 
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
@@ -1388,5 +1452,5 @@ function searchKnown(q, bases) {
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
-  searchKnown, botsFit,
+  searchKnown, botsFit, questionKindsFor, addQuestion,
 };

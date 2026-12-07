@@ -155,4 +155,9 @@ export function offBets(spec: Spec): Spec;
 export function searchKnown<B extends { id: string; name: string; plain: string; about: string; aka?: string[] }>(q: string, bases: B[]): { base: B; score: number; aka: string | null }[];
 /** Why computer players can't play this game yet, or null (E1a). */
 export function botsFit(spec: Spec): string | null;
+/** The question kinds Add a question offers on this page (a sport's or a show's, each one the season can settle). */
+export function questionKindsFor(pg: PageFacts): QuestionKind[];
+/** Add a question: the spec with it added and the question, so the screen opens it; a question asking the same as one there isn't
+ *  added again (`added` false, `index` the one there); past the most questions, or a kind this season can't settle, `why`. */
+export function addQuestion(spec: Spec, kindId: string, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

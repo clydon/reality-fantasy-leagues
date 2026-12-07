@@ -23,7 +23,6 @@ part in the design, or a part's frame is gone from the mock.
 | A question about whom: everyone, each one still in, one of them, the next one out | QUESTION_CONTROLS has no about | a-ou (the about slot) |
 | Votes against the next one voted out, as a season question | QUESTION_KINDS has no question settled by the votes against whoever goes home | a-menu's Over/under square, a-ou |
 | Your own question in a season game: its words, an over/under with a unit | the catalog makes no own question (start-gallery has no ownQuestion) | a-own, a-ou-ownwords |
-| Add a question opens what it added, never a silent duplicate | the catalog has no addQuestion: the sheet appends a default and opens nothing | a-add |
 | Computer players' seats and how sharp, as the catalog's controls | the bot change has no controls (the sheet draws its own) | d-who-teams |
 | Make it…: four shortcuts for each kind of game, then More ways | the catalog has no MAKE_IT (ladders.ts climbs by goal) | d-fantasy |
 | Limits that follow this couch and this cast (a team, Traitors, teams, sharing, keepers) | the catalog has no limitsFor: steppers stop only at the engine's own limits (BACKLOG 413) | d-fantasy, d-traitors, d-who-teams |

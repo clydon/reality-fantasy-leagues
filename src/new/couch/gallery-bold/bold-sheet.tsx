@@ -1809,23 +1809,12 @@ function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input:
   const [open, setOpen] = useState<number | null>(null);
   type QControl = (typeof gm.QUESTION_CONTROLS)[number] & { read: (q: Record<string, unknown>) => unknown; write: (q: Record<string, unknown>, v: unknown) => Record<string, unknown> };
   const qControls = gm.QUESTION_CONTROLS as QControl[];
-  const has = (needs?: string) => !needs || (needs === "results" ? pg.results : needs === "winner" ? pg.winner : needs === "grouped" ? pg.grouped : needs === "votes" ? pg.votes : needs === "trivia" ? pg.trivia : needs === "later" ? pg.later.length > 0 : needs === "roles" ? !!(pg.ctx as { roles?: unknown[] }).roles?.length : needs === "facts" ? true : needs === "calls" ? pg.calls : true);
-  const kinds = gm.QUESTION_KINDS.filter((k) => !!k.sport === pg.sport && has(k.needs));
+  const kinds = gm.questionKindsFor(pg);
+  // The catalog's Add a question: it adds (or finds the same question already there) and says which, so the sheet opens it.
   const add = (id: string) => {
-    const k = gm.QUESTION_KINDS.find((x) => x.id === id);
-    if (!k) return;
-    // Everything its kind carries (the line, the options, the pairs, how many to name), and what settles it on this season: its first
-    // moment (a group's, for a group question), a phase still to come, the show's secret role.
-    const kk = k as typeof k & { pick?: number; within?: unknown; chips?: unknown; pairs?: unknown; line?: unknown; options?: unknown[] };
-    const m = (k.moment === "group" ? pg.moments.find((x) => /tribe|team/i.test(`${x.id} ${x.label ?? ""}`)) ?? pg.moments[0] : pg.moments[0])?.id;
-    const settle: Record<string, unknown> = { ...k.settle, ...(k.moment ? { moment: m } : {}) };
-    if (k.id === "role") settle.role = (pg.ctx as { roles?: { name?: string }[] }).roles?.[0]?.name ?? "Traitor";
-    if (k.id === "phase") settle.phase = pg.later[0]?.id;
-    const q: Record<string, unknown> = { id: `q${asks.length + 1}-${k.id}`, ask: k.name.endsWith("?") ? k.name : `${k.name}?`, answer: k.answer, points: k.points, asked: k.asked, settle };
-    if (k.closes) q.closes = k.closes;
-    for (const f of ["pick", "within", "chips", "pairs", "line"] as const) if (kk[f] !== undefined) q[f] = kk[f];
-    if (kk.options) q.options = structuredClone(kk.options);
-    onSpec({ ...game.spec, ask: [...asks, q] });
+    const r = gm.addQuestion(game.spec, id, pg);
+    if (r.added) onSpec(r.spec);
+    if (r.index >= 0) setOpen(r.index);
     setAdding(false);
   };
   return (
