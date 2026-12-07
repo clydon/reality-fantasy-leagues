@@ -912,6 +912,15 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-07 (migration 0470; 2877eaf0): the spoiler shield** (BACKLOG 427). **Reads:** every signed-in app with a sports screen
+  or the hub open reads GET `/api/sports/held` once a minute at most and every 5 minutes while it stays open: the user's
+  league_follows, their `sports_shown` rows (60 days, a few a person), and each league's hold window (league-now's calendar, cached a
+  day, and for a daily league the scoreboard of the last three days, both from sports_cache; each window also kept 2 minutes in
+  memory). **Writes on that read:** one UPDATE moving the person's sport seasons' marks through the games before each window (it
+  changes rows only when a game ages out) and a DELETE of their `sports_shown` rows older than 60 days. A reveal is one upsert
+  (POST `/api/sports/shown`), Hide again one delete. **Storage:** `sports_shown`, one small row a game a person shows. Rollback
+  snapshot `pre-shield-2026-12-07` (7 days); rehearsed on `rehearse-shield-2026-12-07` (1 day).
+
 - **2026-12-05, the bot signed in to ChatGPT:** ChatGPT now walls off automated browsers that aren't signed in. The user signed the
   VM's bot in by hand (`deploy/remote-login.sh` on the VM: a plain Chrome on its own screen, seen through noVNC over an SSH tunnel).
   Google's sign-in was removed from that profile after. A question now takes 75 to 105 s there (BACKLOG 403).
