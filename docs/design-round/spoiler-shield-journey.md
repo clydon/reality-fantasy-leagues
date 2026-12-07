@@ -13,7 +13,20 @@ to relay that we can watch from the start, live, late"). Rejected: Watch (in spo
 Follow along (clashes with Follow), Catch up (late only), Play along, Watch party, Sync up. The held card's one label opens one sheet:
 **From the start** (the sport's word: From kickoff, From first pitch), the main button; **From my point** (period chips and your TV's
 clock); **Jump to live** (a game on now) or **Skip to the result** (a final), the one that shows the score, kept secondary. Shows keep
-their situation labels (Start watching, Watch live, Catch up); a held sports game can't know you're behind, so it keeps one. Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
+their situation labels (Start watching, Watch live, Catch up); a held sports game can't know you're behind, so it keeps one.
+
+**What's held, and for whom (the user, 2026-12-07):**
+- **A league played in weeks** (the NFL; any league the app cuts into weeks): every game of the current week (the league's "Week X")
+  that has begun and you haven't shown. Earlier weeks show.
+- **A league played in days** (MLB, the NBA, the NHL; any league the app cuts into days): the latest day's games, held until the first
+  game of the next day begins ("within the past day, before the first game of the following day airs"); then they show and the new
+  day's begun games are held.
+- **Show all** shows every game held at that moment (the week's earlier games and those on now). Each shown game is remembered on the
+  account (every phone, for good), so it never asks again; a game that begins afterwards, or one that began while you were away, is
+  held until you show it.
+- **Held for everyone,** whatever Settings said before. Only the games you show are remembered.
+- Assumed, not yet asked: the hub's Scores strip holds the same games (the walk's first finding was the hub); Settings keeps a way to
+  turn holding off for someone who wants scores live. Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
 
 ## The people, the moment, the goal
 
