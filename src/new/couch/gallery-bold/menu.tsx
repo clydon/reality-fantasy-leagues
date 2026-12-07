@@ -1,0 +1,539 @@
+"use client";
+
+import { useMemo, type ReactNode, type RefObject } from "react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Plus, Shuffle, Sparkles, User, X } from "lucide-react";
+import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
+import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
+import * as Menu from "@/lib/game/start-gallery/menu.js";
+import type { CastStat } from "@/lib/game/cast-stats";
+import { useRoster, useSeasonStats, type WizardOptions } from "../../data";
+import { Face } from "../../show/parts";
+import { TeamMark } from "../../sports/parts";
+import { Pictogram } from "./icons";
+import { FOCUS, PICKED } from "./parts";
+import { epOf, lockWords, say, withSpan, type Community, type Input, type Span } from "./model";
+import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
+import type { SavedRow } from "./saved";
+
+// Start a game's first screen, the sheet (docs/PLAN-create-a-game.md step B1; mock frames a-menu, a-menu-typed, b-menu, a-every,
+// a-every-open, a-every-find). One order on every door: the header (the Sheet's), say it (our AI) as the first line with examples
+// from this season, chips, squares drawn as their answer with Your own always last, then Every kind of game, the whole catalog as
+// tiles. Which games each chip holds is the catalog's (start-gallery/menu.js); what a square draws is its game's own spec, so a
+// square shows the game a tap opens.
+
+type GM = typeof GalleryModule;
+
+// ---------- say it ----------
+
+/** Say it: the AI's field, first on the sheet; a tap on an example fills it (nothing is sent until Make it). */
+export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldRef }: { value: string; onChange: (v: string) => void; onGo: () => void; tries: string[]; placeholder: string; label: string; fieldRef: RefObject<HTMLInputElement | null> }) {
+  const on = !!value.trim();
+  return (
+    <div data-gallery-say-it>
+      <label className={`flex h-[52px] items-center gap-2.5 rounded-[12px] pl-3.5 pr-2 outline-[1.5px] -outline-offset-[1.5px] transition-[outline-color] ${on ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
+        <Sparkles className="size-5 flex-none text-muted-foreground" aria-hidden />
+        <input
+          ref={fieldRef}
+          data-gallery-say
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && on) {
+              e.preventDefault();
+              onGo();
+            }
+          }}
+          enterKeyHint="go"
+          placeholder={placeholder}
+          aria-label={label}
+          className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
+        />
+        {on && (
+          <>
+            <button type="button" onClick={() => onChange("")} aria-label="Clear" className="grid size-9 flex-none place-items-center text-muted-foreground">
+              <X className="size-4" aria-hidden />
+            </button>
+            <button type="button" data-gallery-say-go onClick={onGo} className={`nd-press h-[38px] flex-none rounded-[9px] px-3.5 text-[14.5px] font-extrabold ${PICKED} ${FOCUS}`}>
+              Make it
+            </button>
+          </>
+        )}
+      </label>
+      {!on && tries.length > 0 && (
+        <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" data-gallery-tries>
+          <span className="flex-none self-center pr-0.5 text-[13.5px] text-muted-foreground">Try</span>
+          {tries.map((t) => (
+            <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-[14px] font-semibold text-foreground/85 ${FOCUS}`}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Two or three things to say, from this season: an over/under on what it counts, a draft at its usual size, and a moment of the
+ *  couch's own (a suggested one when the desk has rated them, else the winner). A sport's from its next game. */
+export function examplesOf(gm: GM, input: Input, o: WizardOptions, sport: SportView | null, marks: Map<string, Mark>): string[] {
+  const out: string[] = [];
+  if (sport) {
+    const g = nextGame(sport.pack);
+    const short = (name: string, id?: string) => (id && marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
+    const team = (o.wizard as { scope?: { team?: { name?: string } | null } } | undefined)?.scope?.team?.name;
+    if (g && typeof g.line === "number") out.push(`Over/under ${g.line} points in ${sidesOf(g, short)}`);
+    if (team) out.push(`Pick'em on every ${short(team)} game`);
+    else if (g) out.push(`Pick'em on ${sidesOf(g, short)}`);
+    if (g && g.sides.length === 2) out.push("A fan runs on the field");
+    return out;
+  }
+  const pg = input.pg;
+  const ou = gm.questionKindsFor(pg).find((k) => k.answer === "overUnder" && k.id !== "ou");
+  const counted = pg.moments.find((m) => m.label && m.answeredBy === "research");
+  if (ou) out.push(`Over/under on ${ou.name[0].toLowerCase()}${ou.name.slice(1)}`);
+  else if (counted?.label) out.push(`Over/under on "${counted.label.toLowerCase()}" this season`);
+  const fantasy = gm.BASES.find((b) => b.id === "fantasy");
+  const fs = fantasy ? (gm.baseSpec(fantasy, { from: input.from, to: null }, pg) as { get?: { each?: number }; count?: { start?: number } } | null) : null;
+  if (fs?.get?.each && fs.count?.start) out.push(`${fs.get.each} ${input.nouns.people} each, ${fs.count.start} play`);
+  const suggested = (o.wizard as { suggested?: { label: string }[] } | undefined)?.suggested ?? [];
+  if (suggested[0]) out.push(`${suggested[0].label}, a point each ${input.ep}`);
+  else if (pg.winner) out.push("Call the winner before the finale");
+  return out;
+}
+
+// ---------- chips ----------
+
+export function MenuChips({ chips, value, onPick }: { chips: { id: string; name: string; n: number | null }[]; value: string; onPick: (id: string) => void }) {
+  return (
+    <div role="tablist" aria-label="Kinds of game" className="-mx-4 mt-[18px] flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
+      {chips.map((c) => {
+        const on = c.id === value;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            data-gallery-chip={c.id}
+            onClick={() => onPick(c.id)}
+            className={`nd-press flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[15px] font-bold ${FOCUS} ${on ? PICKED : "outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}
+          >
+            {c.name}
+            {c.n != null && <small className="text-[13.5px] font-semibold text-muted-foreground">{c.n}</small>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- squares ----------
+
+/** A value a tap can change, drawn on the square (the whole square opens the game, where it changes). */
+const Slot = ({ children, big = false }: { children: ReactNode; big?: boolean }) => (
+  <span className={`inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-[8px] bg-foreground/[0.08] font-extrabold ${big ? "h-[52px] pl-3 pr-2 text-[30px] tabular-nums [font-stretch:62%]" : "h-[30px] pl-[9px] pr-1.5 text-[14px]"}`}>
+    {children}
+    <ChevronDown className={`${big ? "size-4" : "size-[15px]"} text-muted-foreground`} aria-hidden />
+  </span>
+);
+
+const Faces = ({ people }: { people: { name: string; photo: string | null }[] }) => (
+  <span className="flex" aria-hidden>
+    {people.map((p, i) => (
+      <span key={p.name} className={`relative size-[34px] flex-none overflow-hidden rounded-full bg-foreground/[0.08] shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-1.5" : ""}`}>
+        <Face src={p.photo} name={p.name} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+      </span>
+    ))}
+  </span>
+);
+
+const Card9 = () => (
+  <span className="grid grid-cols-[repeat(3,18px)] gap-1" aria-hidden>
+    {[1, 0, 0, 0, 1, 0, 0, 0, 1].map((t, i) => (
+      <i key={i} className={`size-[18px] rounded-[4px] ${t ? "bg-foreground" : "bg-foreground/[0.08]"}`} />
+    ))}
+  </span>
+);
+
+const MiniSquares = () => (
+  <span className="grid grid-cols-[repeat(6,9px)] gap-0.5" aria-hidden>
+    {Array.from({ length: 18 }, (_, i) => (
+      <i key={i} className={`size-[9px] rounded-[2px] ${[4, 9, 13].includes(i) ? "bg-foreground" : "bg-foreground/[0.08]"}`} />
+    ))}
+  </span>
+);
+
+const Blocks = ({ words }: { words: string[] }) => (
+  <span className="flex gap-1.5" aria-hidden>
+    {words.map((w) => (
+      <b key={w} className="grid h-[34px] place-items-center rounded-[8px] bg-foreground/[0.08] px-2.5 text-[18px] font-extrabold [font-stretch:62%]">
+        {w}
+      </b>
+    ))}
+  </span>
+);
+
+const QLines = ({ asks }: { asks: string[] }) => (
+  <span className="flex min-w-0 flex-col gap-0.5" aria-hidden>
+    {asks.slice(0, 3).map((a, i) => (
+      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px] text-[13px] font-semibold text-muted-foreground">
+        <b className="grid size-[22px] flex-none place-items-center rounded-[6px] bg-foreground/[0.08] text-[13px] text-foreground">?</b>
+        <span className="truncate">{a.replace(/\?$/, "")}</span>
+      </span>
+    ))}
+  </span>
+);
+
+const Silhouette = () => (
+  <span className="relative grid size-[52px] place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground" aria-hidden>
+    <User className="size-6" strokeWidth={2} />
+    <span className="absolute -bottom-0.5 -right-1 grid size-6 place-items-center rounded-full bg-good text-good-foreground shadow-[0_0_0_3px_var(--color-secondary)]">
+      <Check className="size-3.5" strokeWidth={3.5} />
+    </span>
+  </span>
+);
+
+interface Ask {
+  ask?: string;
+  answer?: string;
+  line?: number;
+  asked?: string;
+}
+type Loose = { get?: { by?: string; each?: number }; count?: { start?: number }; score?: { bank?: { start?: number } }; ask?: Ask[] };
+
+export interface Drawn {
+  art: ReactNode;
+  line: string | null;
+  slots: ReactNode[];
+}
+
+/** A question's words without its line ("Votes against the next one voted out: over or under 5.5?" → its subject). */
+const subject = (ask: string) => ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "");
+
+/** What a game's square draws, from its own spec: the faces a draft picks from and its size, a pick's one a week, an over/under's
+ *  line, a sheet's questions, a card. A game with nothing of the season to draw keeps its pictogram. */
+export function drawn(gm: GM, base: Base, spec: Spec | null, input: Input, people: { name: string; photo: string | null }[], icon?: string): Drawn {
+  const s = (spec ?? {}) as Loose;
+  const kind = spec ? gm.kindOf(spec) : null;
+  const plain = say(base.plain, input.nouns, true);
+  const ep = input.ep;
+  const pic = <Pictogram id={icon ?? base.id} className="size-10 flex-none" />;
+  if (kind === "draft") {
+    const slots = [s.get?.each ? <Slot key="e">{s.get.each} each</Slot> : null, s.count?.start ? <Slot key="p">{s.count.start} play</Slot> : null].filter(Boolean) as ReactNode[];
+    return { art: people.length ? <Faces people={people.slice(0, 3)} /> : pic, line: slots.length ? null : plain, slots };
+  }
+  if (kind === "pick") return { art: <Silhouette />, line: plain, slots: s.get?.each ? [<Slot key="w">{s.get.each} each {ep}</Slot>] : [] };
+  if (kind === "card") return { art: <Card9 />, line: plain, slots: [<Slot key="ep">{epOf(input, input.from, "tag")}</Slot>] };
+  if (kind === "squares") return { art: <MiniSquares />, line: plain, slots: [] };
+  if (kind === "questions" && Array.isArray(s.ask) && s.ask.length) {
+    const bank = s.score?.bank?.start;
+    const bet = bank ? [<Slot key="b">{bank} to bet</Slot>] : [];
+    if (s.ask.length === 1) {
+      const q = s.ask[0];
+      // A question that only says the game's own name again ("Boot order: The boot order") reads as the game's plain line instead.
+      const asked = say(String(q.ask ?? ""), input.nouns, true);
+      const same = (x: string) => x.toLowerCase().replace(/^the\s+/, "").replace(/[^a-z]/g, "");
+      const words = same(asked) === same(base.name) || same(asked).length < 4 ? plain : asked;
+      const when = q.asked === "each" ? [<Slot key="w">Each {ep}</Slot>] : [];
+      if (q.answer === "overUnder" && typeof q.line === "number")
+        return {
+          art: (
+            <span className="flex items-center gap-2.5">
+              <Slot big>{q.line}</Slot>
+              <ArrowUpDown className="size-6 text-muted-foreground" aria-hidden />
+            </span>
+          ),
+          line: subject(words),
+          slots: [...when, ...bet],
+        };
+      if (q.answer === "yesNo") return { art: <Blocks words={["YES", "NO"]} />, line: words, slots: [...when, ...bet] };
+      if (q.answer === "number") return { art: <Blocks words={["0", "1", "2+"]} />, line: words, slots: [...when, ...bet] };
+      if (q.answer === "person" && people.length) return { art: <Faces people={people.slice(0, 3)} />, line: words, slots: [...when, ...bet] };
+      return { art: pic, line: words, slots: [...when, ...bet] };
+    }
+    return { art: <QLines asks={s.ask.map((q) => say(String(q.ask ?? ""), input.nouns, true))} />, line: null, slots: [<Slot key="n">{s.ask.length} questions</Slot>, ...bet] };
+  }
+  return { art: pic, line: plain, slots: [] };
+}
+
+export function MenuSquare({ id, name, d, onOpen, lead = false }: { id: string; name: string; d: Drawn; onOpen: () => void; lead?: boolean }) {
+  return (
+    <button
+      type="button"
+      data-gallery-base={id}
+      {...(lead ? { "data-gallery-lead": id } : {})}
+      onClick={onOpen}
+      aria-label={d.line ? `${name}: ${d.line}` : name}
+      className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform active:scale-[0.98] ${FOCUS}`}
+    >
+      <span className="flex h-[60px] min-w-0 items-center gap-1.5" aria-hidden>
+        {d.art}
+      </span>
+      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
+      {d.line && <span className="mt-[3px] line-clamp-2 text-[13.5px] leading-[1.3] text-muted-foreground">{d.line}</span>}
+      {d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
+    </button>
+  );
+}
+
+/** The last square of every list (decision 2): your own, in your words. */
+export function OwnSquare({ line, onOpen }: { line: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      data-gallery-own
+      onClick={onOpen}
+      aria-label={`Your own: ${line}`}
+      className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
+    >
+      <span className="flex h-[60px] items-center" aria-hidden>
+        <span className="grid size-12 place-items-center rounded-[12px] bg-secondary">
+          <Plus className="size-6" aria-hidden />
+        </span>
+      </span>
+      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">Your own</b>
+      <span className="mt-[3px] text-[13.5px] leading-[1.3] text-muted-foreground">{line}</span>
+    </button>
+  );
+}
+
+// ---------- the menu ----------
+
+export interface MenuProps {
+  gm: GM;
+  input: Input;
+  o: WizardOptions;
+  sport: SportView | null;
+  marks: Map<string, Mark>;
+  bases: Base[];
+  verdicts: Map<string, { state: string; why: string | null }>;
+  story: boolean;
+  chip: string;
+  setChip: (c: string) => void;
+  typed: string;
+  setTyped: (t: string) => void;
+  onSay: () => void;
+  ownMode: boolean;
+  onOwn: () => void;
+  fieldRef: RefObject<HTMLInputElement | null>;
+  saved: SavedRow[];
+  community: Community[];
+  onSaved: (r: SavedRow) => void;
+  onCommunity: (i: number) => void;
+  /** A game opened: its base and the spec its square drew. */
+  onGame: (b: Base, spec: Spec | null) => void;
+  onEvery: () => void;
+  resume: ReactNode;
+}
+
+/** The spec a square draws and a tap opens: the base's, on its usual length; a sport's ready one, on the next game for This game;
+ *  the over/under on the season's own per-episode line (the first over/under kind the season counts beyond the plain one). */
+function squareSpec(gm: GM, b: Base, input: Input, sport: SportView | null, chip: string): Spec | null {
+  if (sport) {
+    const ready = sport.specs.get(b.id) ?? null;
+    const g = chip === "game" ? nextGame(sport.pack) : null;
+    if (ready && g) {
+      const one = withSpan(ready, { from: g.episode, to: g.episode });
+      if (gm.check(one, input.pg).ok) return one;
+    }
+    return ready;
+  }
+  const span: Span = b.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null };
+  const s = gm.baseSpec(b, span, input.pg);
+  if (!s || b.id !== "overunder") return s;
+  const kind = gm.questionKindsFor(input.pg).find((k) => k.answer === "overUnder" && k.id !== "ou");
+  if (!kind) return s;
+  const r = gm.addQuestion(s, kind.id, input.pg);
+  if (!r.added || !Array.isArray(r.spec.ask)) return s;
+  const one = { ...r.spec, ask: [r.spec.ask[r.index]] } as Spec;
+  return gm.check(one, input.pg).ok ? one : s;
+}
+
+export function MenuBody(p: MenuProps) {
+  const { gm, input, sport } = p;
+  const state = (id: string) => p.verdicts.get(id)?.state as Menu.GameState | undefined;
+  const opts = { bases: p.bases, cats: sport ? sport.cats : gm.CATS, state, story: p.story, sport: !!sport };
+  const chips = Menu.chipsFor(opts).map((c) => (c.id === "saved" ? { ...c, n: p.saved.length + p.community.length || null } : c));
+  const chip = chips.some((c) => c.id === p.chip) ? p.chip : chips[0]?.id ?? "now";
+  const list = chip === "saved" ? [] : Menu.chipBases(chip, opts);
+  // The faces still in as far as you've seen (the Cast tab's own read), photos first; a sport's from its roster.
+  const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport);
+  const roster = useRoster(sport ? input.seasonId : null, !!sport);
+  const people = useMemo(() => {
+    if (sport) return (roster.data?.groups ?? []).flatMap((x) => x.people).filter((x) => x.photoUrl).map((x) => ({ name: x.name, photo: x.photoUrl ?? null }));
+    return ((stats.data?.cast ?? []) as CastStat[]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo }));
+  }, [sport, roster.data, stats.data]);
+  const tries = useMemo(() => examplesOf(gm, input, p.o, sport, p.marks), [gm, input, p.o, sport, p.marks]);
+  const g = sport && chip === "game" ? nextGame(sport.pack) : null;
+  const short = (name: string, id?: string) => (id && p.marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
+  const every = Menu.everyCount({ bases: p.bases, state });
+  const ownLine = sport ? (chip === "game" ? "A fan runs on the field?" : "Your question, on any game") : "Your question, in your words";
+
+  return (
+    <div data-gallery-menu={chip} className="flex flex-col">
+      <SayIt
+        value={p.typed}
+        onChange={p.setTyped}
+        onGo={p.onSay}
+        tries={tries}
+        fieldRef={p.fieldRef}
+        placeholder={p.ownMode ? "Your question, in your words" : "Say the game you want"}
+        label={p.ownMode ? "Your own question, in your words: our AI sets it up" : "Say the game you want, and our AI sets it up"}
+      />
+      {p.resume}
+      <MenuChips chips={chips} value={chip} onPick={p.setChip} />
+      {g && (
+        <div data-gallery-ongame className="mt-3.5 flex min-h-11 items-center gap-2 font-bold">
+          {[...g.sides].sort((x, y) => Number(!!x.home) - Number(!!y.home)).map((sd) => {
+            const m = p.marks.get(sd.id);
+            return <TeamMark key={sd.id} abbr={m?.abbr ?? sd.name.split(" ").pop()!.slice(0, 3).toUpperCase()} color={m?.color ?? null} size="sm" />;
+          })}
+          <span className="min-w-0 truncate">{sidesOf(g, short)}</span>
+          {g.at && <span className="flex-none font-medium text-muted-foreground">· {lockWords(g.at)}</span>}
+        </div>
+      )}
+      <div role="tabpanel" className={`grid min-h-[540px] grid-cols-2 content-start gap-2.5 ${g ? "mt-2" : "mt-3.5"}`}>
+        {chip === "saved" ? (
+          <>
+            {!p.saved.length && (
+              <p data-gallery-saved-hint className="col-span-2 pb-1 text-[14px] leading-snug text-muted-foreground">
+                Tap the heart beside Start on any game to keep it here.{p.community.length ? ` Below, games made for ${input.label}.` : ""}
+              </p>
+            )}
+            {p.saved.map((r) => (
+              <MenuSquare key={r.s.key} id={r.base?.id ?? r.s.key} name={r.s.name} d={{ art: <Pictogram id={sport && r.base ? sportIcon(r.base.id) : r.base?.id ?? "sheet"} className="size-10" />, line: r.why ?? r.line, slots: [] }} onOpen={() => p.onSaved(r)} />
+            ))}
+            {p.community.map((c) => (
+              <MenuSquare key={`c${c.i}`} id={c.base?.id ?? `c${c.i}`} name={c.name} d={{ art: <Pictogram id={c.base?.id ?? "sheet"} className="size-10" />, line: c.hook || `Made for ${input.label}`, slots: c.badge ? [<span key="b" className="inline-flex h-[30px] items-center rounded-[8px] bg-foreground/[0.08] px-[9px] text-[14px] font-extrabold">{c.badge}</span>] : [] }} onOpen={() => p.onCommunity(c.i)} />
+            ))}
+          </>
+        ) : (
+          list.map((b) => {
+            const spec = squareSpec(gm, b, input, sport, chip);
+            const name = say(b.name, input.nouns, true);
+            return <MenuSquare key={b.id} id={b.id} lead={chip === "now"} name={name} d={drawn(gm, b, spec, input, people, sport ? sportIcon(b.id) : undefined)} onOpen={() => p.onGame(b, spec)} />;
+          })
+        )}
+        <OwnSquare line={ownLine} onOpen={p.onOwn} />
+      </div>
+      <button type="button" data-gallery-every onClick={p.onEvery} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 font-bold text-muted-foreground ${FOCUS}`}>
+        Every kind of game{every ? ` · ${every}` : ""}
+        <ChevronRight className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+// ---------- every kind of game ----------
+
+export interface EveryProps {
+  gm: GM;
+  input: Input;
+  sport: SportView | null;
+  bases: Base[];
+  verdicts: Map<string, { state: string; why: string | null }>;
+  story: boolean;
+  q: string;
+  setQ: (q: string) => void;
+  opened: string[];
+  setOpened: (ids: string[]) => void;
+  onBase: (b: Base) => void;
+  onSay: (words: string) => void;
+  onSurprise: () => void;
+}
+
+const PER = 6;
+
+/** Every kind of game (decision 17, the user's "for consistency"): the catalog by category as tiles, three across with the app's
+ *  pictograms, six each with All N opening in place, search on top; a coming game dashed, saying why when tapped (the sheet's
+ *  onBase); two games of one name told apart by their line. */
+export function EveryBody(p: EveryProps) {
+  const { gm, input, sport } = p;
+  const state = (id: string) => p.verdicts.get(id)?.state as Menu.GameState | undefined;
+  const cats = Menu.everyKind({ bases: p.bases, cats: sport ? sport.cats : gm.CATS, state, story: p.story });
+  const all = new Map(cats.flatMap((c) => c.bases).map((b) => [b.id, b]));
+  const found = p.q.trim() ? new Set(gm.searchKnown(p.q, [...all.values()]).map((r) => r.base.id)) : null;
+  const shownCats = found ? cats.map((c) => ({ ...c, bases: c.bases.filter((b) => found.has(b.id)) })).filter((c) => c.bases.length) : cats;
+  // Same-named games: each shows its line, so two Pick'ems read apart.
+  const names = new Map<string, number>();
+  for (const b of all.values()) names.set(b.name, (names.get(b.name) ?? 0) + 1);
+  return (
+    <div data-gallery-every-list className="flex flex-col">
+      <label className="flex h-[52px] items-center gap-2.5 rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] outline-edge/70 focus-within:outline-foreground">
+        <Sparkles className="size-5 flex-none text-muted-foreground" aria-hidden />
+        <input data-gallery-find value={p.q} onChange={(e) => p.setQ(e.target.value)} placeholder={sport ? "Find a game: pick'em, draft, props…" : "Find a game: lives, draft, bets…"} aria-label="Find a kind of game" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+        {p.q && (
+          <button type="button" onClick={() => p.setQ("")} aria-label="Clear" className="grid size-9 flex-none place-items-center text-muted-foreground">
+            <X className="size-4" aria-hidden />
+          </button>
+        )}
+      </label>
+      {found && !shownCats.length && (
+        <div data-gallery-every-none className="mt-5 flex flex-col gap-2">
+          <p className="text-[15px] text-muted-foreground">No kind of game by that name.</p>
+          <button type="button" data-gallery-every-say onClick={() => p.onSay(p.q)} className={`nd-press flex min-h-[56px] items-center gap-3 rounded-[12px] bg-secondary px-3.5 text-left ${FOCUS}`}>
+            <Sparkles className="size-5 flex-none" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-[15px] font-bold">Say it instead</b>
+              <small className="block truncate text-[13px] text-muted-foreground">&ldquo;{p.q.trim()}&rdquo;: our AI sets it up</small>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </button>
+        </div>
+      )}
+      {shownCats.map((c) => {
+        const open = !!found || p.opened.includes(c.id);
+        const shown = open ? c.bases : c.bases.slice(0, PER);
+        return (
+          <section key={c.id} aria-labelledby={`every-${c.id}`} data-gallery-every-cat={c.id} className="mt-6">
+            <h3 id={`every-${c.id}`} className="mb-2.5 flex items-baseline justify-between text-[13px] font-extrabold uppercase tracking-[0.12em] text-muted-foreground">
+              {c.name}
+              <span className="tabular-nums tracking-normal">{c.bases.length}</span>
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              {shown.map((b) => {
+                const st = state(b.id) ?? "coming";
+                const dashed = st !== "plays";
+                const twin = (names.get(b.name) ?? 0) > 1;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    data-gallery-tile={b.id}
+                    data-state={st}
+                    onClick={() => p.onBase(b)}
+                    aria-label={`${b.name}${dashed ? `: ${st === "coming" ? "coming" : p.verdicts.get(b.id)?.why ?? "needs setting up"}` : `: ${b.plain}`}`}
+                    className={`nd-press flex min-h-[104px] min-w-0 flex-col rounded-[12px] p-2.5 text-left transition-transform active:scale-[0.97] ${FOCUS} ${dashed ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
+                  >
+                    <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
+                    <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say(b.name, input.nouns, true)}</b>
+                    {twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>}
+                    {dashed && <span className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : "Needs setting up"}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            {!open && c.bases.length > PER && (
+              <button type="button" data-gallery-every-all={c.id} onClick={() => p.setOpened([...p.opened, c.id])} className={`nd-press mt-1 flex min-h-11 items-center gap-1 text-[14.5px] font-bold text-muted-foreground ${FOCUS}`}>
+                All {c.bases.length}
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
+            )}
+          </section>
+        );
+      })}
+      {!found && (
+        <button type="button" data-gallery-surprise onClick={p.onSurprise} className={`nd-press mt-8 flex min-h-[56px] items-center gap-3 border-t border-border pt-1 text-left ${FOCUS}`}>
+          <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-secondary">
+            <Shuffle className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold">Surprise me</b>
+            <small className="block text-[13px] text-muted-foreground">A game picked at random; change anything after</small>
+          </span>
+          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}

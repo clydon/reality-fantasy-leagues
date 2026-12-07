@@ -378,7 +378,6 @@ export function searchBases(q: string, bases: Base[]): { base: Base; score: numb
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 6);
 }
-export const isSentence = (q: string) => words(q).length >= 4;
 
 // ---------- the community ----------
 
@@ -441,11 +440,6 @@ export function communityOf(input: Input, bases: Base[], gm: G): Community[] {
     const seed = [...m.name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
     return { i, name: m.name, hook: m.hook, base: baseFor(m.spec as Spec, bases, gm), badge, spec, ours: true, bet: m.bet, saves: 40 + (seed % 180), couches: 3 + (seed % 40) };
   });
-}
-/** The ready game for the next episode: the made-for one-episode game that plays first, else none. */
-export function readyOf(community: Community[], input: Input, gm: G): Community | null {
-  for (const c of community) if (c.badge.startsWith("1 ") && gm.check(c.spec, input.pg).ok) return c;
-  return null;
 }
 
 // ---------- what everyone does ----------

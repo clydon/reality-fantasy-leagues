@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Heart, Minus, Plus, Search } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Heart, Minus, Plus } from "lucide-react";
 import type { Base, ChangeState, Control } from "@/lib/game/start-gallery/index.js";
 import { Recommended } from "../../ui/recommended";
 import { Pictogram } from "./icons";
@@ -165,41 +165,6 @@ export function BaseSquare({ base, state, why, line, icon, onOpen }: { base: Bas
       <b className={`type-caption mt-3 text-[21px] leading-[1] ${dashed ? "text-muted-foreground" : ""}`}>{base.name}</b>
       <span className={`mt-1.5 line-clamp-2 text-[15px] leading-snug ${dashed ? "text-muted-foreground" : ""}`}>{state === "needs" && why ? why : line ?? base.plain}</span>
     </button>
-  );
-}
-
-/** The search field, which takes a description too. */
-export function Finder({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="flex h-11 items-center gap-2 rounded-[4px] border border-input bg-background px-3 focus-within:border-chyron-line">
-      <Search className="size-[18px] flex-none text-muted-foreground" aria-hidden />
-      <input
-        data-gallery-find
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Find a game, or describe one…"
-        className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
-        aria-label="Find a game, or describe one"
-      />
-      {value && (
-        <button type="button" onClick={() => onChange("")} className="-mr-1 px-1 text-[13px] text-muted-foreground" data-gallery-find-clear>
-          Clear
-        </button>
-      )}
-    </label>
-  );
-}
-
-/** A category's heading: its name, and what its games are in a line. */
-export function CatHead({ id, name, says, n }: { id: string; name: string; says: string; n?: number }) {
-  return (
-    <div id={`cat-${id}`} data-gallery-cat={id} className="scroll-mt-14 pb-3 pt-8">
-      <h3 className="type-caption text-[30px] leading-[0.95]">{name}</h3>
-      <p className="mt-1.5 text-[15px] text-muted-foreground">
-        {says}
-        {n != null ? ` · ${n}` : ""}
-      </p>
-    </div>
   );
 }
 

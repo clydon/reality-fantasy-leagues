@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 434 (2026-12-07), its next 435.
+  main session numbers past the blocks meanwhile: 400 to 435 (2026-12-07), its next 436.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -918,6 +918,13 @@ whether the fallback still needs every line). Size M.
 **434. Research settling your own episode number (2026-12-07).** Your own over/under on an episode's number ("the endurance challenge
 lasts 45.5 minutes") is settled by the couch only: G1's added moments are a yes or no about each person, so research has no way to
 answer a number about the episode. An added episode fact with a number, rated by the feasibility ask like G1's moments. Size M.
+
+**435. Start a game's sheet: what B1's last look left (2026-12-07).** Built in B1 (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem);
+listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the lit chip can sit half off its row (Questions: scroll it
+into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
+this season: word it from the moment's short name, or pick a shorter counted moment). Two calls wait on the user, in the story: the
+▾ on a square's values (kept as the mock draws them), and whether the one-tap ready-made game comes back now that Saved holds the
+season's made-for games. Size S.
 
 **415. Two halves where a season has no stage still to come and no known length (the user's call).** Since BACKLOG 404
 (2026-12-06) Two halves splits at a season's next stage, else its middle when the length is known; with neither (the bank's

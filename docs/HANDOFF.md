@@ -289,7 +289,10 @@ Newest first. The plan or archive section named holds the detail.
   one voted out, your own question in a season game settled by the couch's word, the live own over/under, Make it…'s four, limits
   by couch and cast, moment points at start, sports stat scoring and locks, computer players' controls, your own moments at Start
   (onto the couch's Make it ours copy), suggested moments rated at Setup. The user's new rules are the plan's decisions 24 to 28 (26:
-  one rule for the couch's word, the couch's own moments'). Left: BACKLOG 430 to 434. Next: B1, after the user's look.
+  one rule for the couch's word, the couch's own moments'). Left: BACKLOG 430 to 434.
+  **B1 (the sheet) built** the same day, not pushed: say it first with the season's examples, chips, squares drawn as their game with
+  Your own last, Every kind of game as tiles (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem; two calls for the user in it).
+  Waiting on the user's review; then B2. Left from B1: BACKLOG 435.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's

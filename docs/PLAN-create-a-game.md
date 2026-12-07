@@ -3,7 +3,7 @@
 > **Status (2026-12-07): Designed, decided by the user; B0 built** (branch create-a-game-design, ea455e79 to 8a86c44c, not pushed;
 > migrations 0472 and 0473, additive, applied locally only). A human walkthrough design session and its three follow-ups, all on
 > 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
-> is BACKLOG 430 to 434. Next: B1, the screens, after the user's look.
+> is BACKLOG 430 to 434. **B1 (the sheet) built** the same day, waiting on the user's review; then B2.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -124,6 +124,13 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   settling your own episode number (434).
 - **B1, the sheet:** the header, say it with examples (Describe's answer behind it, unchanged), chips, squares with Your own last,
   Every kind of game as tiles. Replaces the gallery's Step 1 of 3.
+  **Built (2026-12-07, not pushed; story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem, frames by
+  `scripts/dev-test/story-create-sheet.js`):** `start-gallery/menu.js` (chips, For now, a sport's chips by length, Every kind of game,
+  from the catalog's categories and each game's verdict; tests/create-menu.test.js) and `gallery-bold/menu.tsx` (say it, examples from
+  the season's own over/under, draft size and suggested moments, a sport's from its next matchup; squares drawn from the spec each
+  opens; Your own; the tiles). Survivor 51's sheet is 949 px (it was 7,557). The old category gallery's code is gone. Your own fills
+  say it until B2 draws its screen; Saved holds your saved games and the season's made-for ones (the ready-made plate is gone, a call
+  for the user); a league's sheet has no This game chip until B5's matchup door. Left: BACKLOG 435.
 - **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
 - **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.

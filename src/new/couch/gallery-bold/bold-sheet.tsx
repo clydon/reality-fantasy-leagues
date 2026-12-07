@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BookHeart, Calculator, ChevronDown, ChevronRight, Heart, Play, Search, Sofa, Sparkles, Shuffle, Swords, Users } from "lucide-react";
+import { Calculator, ChevronRight, Heart, Play, Search, Sofa, Swords, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type * as SportsModule from "@/lib/game/start-gallery/sports.js";
 import type { Base, ChangeState, Spec } from "@/lib/game/start-gallery/index.js";
-import { useAfterReveal, useHome, useSeasonStats, wizardApi, type WizardOptions } from "../../data";
+import { useAfterReveal, useHome, wizardApi, type WizardOptions } from "../../data";
 import { kickerOf } from "../../ui/title-card";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -16,7 +16,9 @@ import type { StartPractice } from "../start-game";
 import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
-import { jobKey, setJob } from "./ai-jobs";
+import { jobKey, runJob, setJob } from "./ai-jobs";
+import { EveryBody, MenuBody } from "./menu";
+import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
 import { TeamControl, teamLine, type TeamSet } from "./team-control";
@@ -25,27 +27,29 @@ import { draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { Pictogram } from "./icons";
-import { BaseSquare, CatHead, ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Finder, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
+import { ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { baseOfGame, communityOf, costWords, effortOf, epOf, fitWords, inputOf, isSentence, lengthId, lengthsOf, lockOf, lockWords, readyOf, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
+import { baseOfGame, communityOf, costWords, effortOf, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { nextStep, type Goal, type Step } from "./ladders";
 import { OwnMomentsBody, type OwnMoment } from "./own-moments";
-import { nextGame, sidesOf, sportIcon, sportStep, sportView, useTeamMarks, type Mark, type SportView } from "./sport";
-import { TeamMark, teamBg, teamInk } from "../../sports/parts";
+import { sportIcon, sportStep, sportView, useTeamMarks, type Mark, type SportView } from "./sport";
+import { TeamMark } from "../../sports/parts";
 import { usualLen } from "./parts";
-import { LeadTile } from "./leads";
-import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords, type Whose } from "./whose";
+import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
 // and worded by the engine on the phone; Start sends the spec, and the server checks it again before it makes anything
 // (start-spec.ts startFromSpec). Three named steps: Choose a game, Set it up, Start.
 //
-//   the gallery      the field, the ready game folded into the collapsed community section, the category chips, the squares
+//   the sheet        (B1, docs/PLAN-create-a-game.md; menu.tsx) say it (our AI) with examples from the season, chips (For now, the
+//                    categories, Saved: your saved games and the ones made for this season), squares drawn as their game with Your own
+//                    last, Every kind of game
+//   every            Every kind of game: the catalog by category as tiles, six each with All N, search on top, Surprise me
 //   a base           its sentence, what everyone does, How long? (the timeline, the length cards; Include it while one's on;
 //                    where from at your own pace), Together, or at your own pace? (two plain cards, Together naming whoever it
 //                    costs), Make it…, the rules one at a time, the community's of its kind; Start docked
@@ -109,6 +113,7 @@ function useKept(): Kept {
 
 type Level =
   | { k: "gallery" }
+  | { k: "every" }
   | { k: "base" }
   | { k: "change"; row: string; focus?: string }
   | { k: "questions"; q?: number }
@@ -203,6 +208,14 @@ function tellsOf(input: Input): string {
 }
 /** A sport says games, not episodes: its last game, when it starts, once you've seen it. */
 const sportSay = (input: Input, t: string) => (input.sport ? t.replace(/the finale/g, "the last game").replace(/airs$/, "starts").replace(/^At airtime$/, "When the game starts").replace(/watched it/g, "seen it").replace(/watch it/g, "see it") : t);
+
+/** The sheet's header line: where you are ("Survivor 51 · 8 episodes left", "Survivor 51 · Episode 9 next", "ZTWF · Week 12"). */
+function whereLine(input: Input): string {
+  if (input.sport) return `${input.label} · ${epOf(input, input.from, "long")}`;
+  const left = input.total != null ? input.total - input.from + 1 : null;
+  if (left != null && left > 0) return `${input.label} · ${left === 1 ? "the finale left" : `${left} ${input.eps} left`}`;
+  return `${input.label} · ${epOf(input, input.from, "long")} next`;
+}
 
 /** A rule's change, headed by the question it answers (Round 2c: every view says what it's for). */
 const ROW_ASK: Record<string, string> = {
@@ -323,22 +336,20 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const ask = { season: input.seasonId, couch: input.couch.id, game: { base: g.base.id, spec: g.spec as unknown as Record<string, unknown> }, name: g.name, back: window.location.pathname + window.location.search };
     if (!tryPreview(ask)) toast.quiet("Try it needs this tab's storage: allow it and try again");
   };
-  const [q, setQ] = useState("");
-  // Community and saved games stays open or closed as you left it (this browser's; closed the first time, Round 2's decision).
-  const [communityOpen, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem("gys_gallery_saved_open") === "1";
-    } catch {
-      return false;
-    }
-  });
-  const setCommunityOpen = (o: boolean) => {
-    setOpen(o);
-    try {
-      localStorage.setItem("gys_gallery_saved_open", o ? "1" : "0");
-    } catch {
-      // Blocked storage: it opens closed next time.
-    }
+  // The sheet (B1): the chip you're on, the words in say it (Describe's, unchanged behind it), Your own's ask, and Every kind of
+  // game's search and the categories opened there; all kept while you go a level down and come Back.
+  const [chip, setChip] = useState(o.sport ? "game" : "now");
+  const [typed, setTyped] = useState("");
+  const [ownMode, setOwnMode] = useState(false);
+  const sayRef = useRef<HTMLInputElement>(null);
+  const [everyQ, setEveryQ] = useState("");
+  const [everyOpened, setEveryOpened] = useState<string[]>([]);
+  /** Say it's Make it: our AI reads the words (Describe's own ask, D4's answer and its game's screen behind it, unchanged). */
+  const sayIt = () => {
+    const w = typed.trim();
+    if (!w) return;
+    runJob({ seasonId: input.seasonId, couchId: input.couch.id, words: w }, (ask) => wizardApi.words(input.seasonId, input.couch.id, w, ask));
+    push({ k: "describe" });
   };
   const [game, setGame] = useState<Game | null>(null);
   const keptNow = useKept();
@@ -442,19 +453,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
 
   const verdicts = useMemo(() => (sport ? (sport.verdicts as unknown as Map<string, ReturnType<GM["galleryFor"]>[number]>) : new Map(gm.galleryFor(pg, { from: input.from, to: null }).map((v) => [v.id, v]))), [gm, pg, input.from, sport]);
   const community = useMemo(() => communityOf(input, gm.BASES, gm), [gm, input]);
-  // The ready game: a show's made-for game for the next episode; a sport's next game as Pick'em (one tap, as on a show).
-  const ready = useMemo(() => {
-    if (!sport) return readyOf(community, input, gm);
-    const g = nextGame(sport.pack);
-    const id = ["sp-pickem-team", "sp-pickem"].find((x) => sport.verdicts.get(x)?.state === "plays");
-    const base = id ? bases.find((b) => b.id === id) : null;
-    const spec0 = id ? sport.specs.get(id) : null;
-    if (!g || !base || !spec0) return null;
-    const spec = withSpan(spec0, { from: g.episode, to: g.episode });
-    return gm.check(spec, pg).ok ? ({ i: -1, name: sidesOf(g), hook: "", base, badge: "1 game", spec, ours: false, bet: false, saves: 0, couches: 0 } as Community) : null;
-  }, [community, input, gm, sport, bases, pg]);
-  const readyTag = sport ? (nextGame(sport.pack)?.at ? new Date(nextGame(sport.pack)!.at!).toLocaleDateString("en-US", { weekday: "short" }) : "Next") : null;
-
   /** A base's game on its default length (the season for a season game, the next episode for a one-night one), or null. */
   const gameFor = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null): Game | null => {
     const one: Span = { from: input.from, to: input.from };
@@ -592,8 +590,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
 
   // ---------- the levels ----------
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
-  let title: ReactNode = "Choose a game";
-  let subtitle: ReactNode = <StepLine step={1} text={`Choose a game · ${input.label}`} />;
+  // The sheet's header (B1, decision 1): Start a game and where you are ("Survivor 51 · 8 episodes left", "ZTWF · Week 12").
+  let title: ReactNode = "Start a game";
+  let subtitle: ReactNode = whereLine(input);
   let backTo: { label: string; onClick: () => void } | undefined;
   let body: ReactNode = null;
   let foot: ReactNode = null;
@@ -693,9 +692,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   }
   if (level.k === "gallery") {
     const resume = keptNow && keptNow.seasonId === input.seasonId && keptNow.couchId === input.couch.id ? keptNow : null;
-    body = (
-      <>
-      {resume && (
+    const resumePlate = resume ? (
         <button
           type="button"
           data-gallery-resume
@@ -704,7 +701,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             setGame(resume.game);
             setLevels(resume.levels);
           }}
-          className="nd-press mb-3 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
+          className="nd-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-[12px] bg-secondary px-3.5 text-left focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <span className="min-w-0 flex-1">
             <b className="block text-[15px] font-semibold">Pick up where you left off</b>
@@ -712,40 +709,73 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           </span>
           <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
         </button>
-      )}
-      <GalleryBody
+    ) : null;
+    body = (
+      <MenuBody
         gm={gm}
         input={input}
-        q={q}
-        setQ={setQ}
-        verdicts={verdicts}
-        community={community}
-        ready={ready}
-        readyTag={readyTag}
-        bases={bases}
+        o={o}
         sport={sport}
         marks={marks}
-        whose={(span) => whoseOf(o, span)}
-        flavorKind={flavorKind}
+        bases={bases}
+        verdicts={verdicts}
+        story={flavorKind === "series" || flavorKind === "talk"}
+        chip={chip}
+        setChip={setChip}
+        typed={typed}
+        setTyped={(t) => {
+          setTyped(t);
+          if (!t) setOwnMode(false);
+        }}
+        onSay={sayIt}
+        ownMode={ownMode}
+        onOwn={() => {
+          // Your own: your words in say it, our AI sets the question up (its own screen, who settles it said before Start, is B2's).
+          setOwnMode(true);
+          scrollRoot()?.scrollTo({ top: 0, behavior: "smooth" });
+          sayRef.current?.focus({ preventScroll: true });
+        }}
+        fieldRef={sayRef}
         saved={savedList}
-        savedKeys={savedKeys}
+        community={community}
         onSaved={openSaved}
-        communityOpen={communityOpen}
-        setCommunityOpen={setCommunityOpen}
+        onCommunity={(i) => push({ k: "cgame", i })}
+        onGame={(b, spec) => {
+          if (spec) return openBase(b, spec, (spec.span as Span | undefined) ?? undefined);
+          openBase(b);
+        }}
+        onEvery={() => push({ k: "every" })}
+        resume={resumePlate}
+      />
+    );
+  } else if (level.k === "every") {
+    title = "Every kind of game";
+    subtitle = `${input.label} · ${everyCount({ bases, state: (id) => verdicts.get(id)?.state as GameState | undefined })} games`;
+    backTo = { label: "Start a game", onClick: back };
+    body = (
+      <EveryBody
+        gm={gm}
+        input={input}
+        sport={sport}
+        bases={bases}
+        verdicts={verdicts}
+        story={flavorKind === "series" || flavorKind === "talk"}
+        q={everyQ}
+        setQ={setEveryQ}
+        opened={everyOpened}
+        setOpened={setEveryOpened}
         onBase={(b) => {
           const v = verdicts.get(b.id);
-          if (v && v.state !== "plays") return toast.quiet(`${b.name}: ${v.why ?? "Coming"}`);
+          if (v && v.state !== "plays") return toast.quiet(`${say(b.name, input.nouns, true)}: ${v.why ?? "Coming"}`);
           const ready = sport?.specs.get(b.id);
           if (ready) return openBase(b, ready, (ready.span as Span | undefined) ?? undefined);
           openBase(b);
         }}
-        onReady={(c) => {
-          if (!c.base) return;
-          openBase(c.base, c.spec, c.spec.span as Span, sport ? "base" : "community", c.name);
-          push({ k: "done" });
+        onSay={(words) => {
+          setTyped(words.trim());
+          back();
+          requestAnimationFrame(() => sayRef.current?.focus({ preventScroll: true }));
         }}
-        onCommunity={(i) => push(i < 0 ? { k: "community" } : { k: "cgame", i })}
-        onDescribe={() => push({ k: "describe" })}
         onSurprise={() => {
           const plays = bases.filter((b) => verdicts.get(b.id)?.state === "plays");
           const b = plays[Math.floor(Math.random() * plays.length)];
@@ -753,9 +783,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           if (b && ready) openBase(b, ready, (ready.span as Span | undefined) ?? undefined);
           else if (b) openBase(b);
         }}
-        scroller={scroller}
       />
-      </>
     );
   } else if (game && level.k === "base") {
     title = "Set it up";
@@ -821,7 +849,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       <>
         <DescribeBody
           input={input}
-          words={q}
+          words={typed}
           bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")}
           onBase={(b) => openBase(b)}
           onGame={setAnswer}
@@ -976,247 +1004,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         {body}
       </div>
     </Sheet>
-  );
-}
-
-// ---------- the gallery ----------
-
-function GalleryBody(p: {
-  gm: GM;
-  input: Input;
-  q: string;
-  setQ: (q: string) => void;
-  verdicts: Map<string, ReturnType<GM["galleryFor"]>[number]>;
-  community: Community[];
-  ready: Community | null;
-  readyTag: string | null;
-  bases: Base[];
-  sport: SportView | null;
-  marks: Map<string, Mark>;
-  /** Whose players a game on this span draws from (whose.ts), for a draft's card. */
-  whose: (span: Span | null) => Whose | null;
-  flavorKind: string;
-  saved: SavedRow[];
-  savedKeys: Set<string>;
-  onSaved: (r: SavedRow) => void;
-  communityOpen: boolean;
-  setCommunityOpen: (o: boolean) => void;
-  onBase: (b: Base) => void;
-  onReady: (c: Community) => void;
-  onCommunity: (i: number) => void;
-  onDescribe: () => void;
-  onSurprise: () => void;
-  scroller: React.RefObject<HTMLDivElement | null>;
-}) {
-  const { gm, input, q, verdicts } = p;
-  // A base shows on this season when it plays here, is still to build (dashed, Coming), or needs something set up elsewhere. A
-  // base the season's results can't settle (who goes home on a show nobody leaves) isn't on its page.
-  const shown = (b: Base) => {
-    const v = verdicts.get(b.id);
-    return !!v && v.state !== "off";
-  };
-  // Each category: its bases (the catalog's, and those people would look for here too), its lead drawn with the season, the rest as
-  // squares (the lead isn't repeated under itself).
-  const cats = (p.sport ? p.sport.cats : gm.CATS)
-    .filter((c) => c.id !== "community")
-    .map((c) => {
-      const all = p.bases.filter((b) => (b.cat === c.id || b.also === c.id || (b.shelves ?? []).includes(c.id)) && shown(b));
-      const plays = (id: string) => verdicts.get(id)?.state === "plays";
-      const leads = (p.flavorKind === "series" || p.flavorKind === "talk" ? c.storyLeads : null) ?? c.leads ?? [];
-      const leadId = leads.find((id) => plays(id) && all.some((b) => b.id === id)) ?? all.find((b) => plays(b.id))?.id;
-      const lead = all.find((b) => b.id === leadId) ?? null;
-      const rank = (b: Base) => ({ plays: 0, needs: 1, off: 2, coming: 3 })[verdicts.get(b.id)?.state ?? "coming"] ?? 3;
-      return { ...c, says: say(c.says, input.nouns, true), bases: all.filter((b) => b !== lead).sort((a, b) => rank(a) - rank(b)), lead };
-    })
-    .filter((c) => c.bases.length || c.lead);
-  const found = q.trim() ? gm.searchKnown(q, p.bases.filter(shown)) : [];
-  // The faces still in as far as you've seen (the Cast tab's own read), photos first: the lead tiles' people.
-  const stats = useSeasonStats(input.seasonId, input.couch.id);
-  const faces = useMemo(() => (stats.data?.cast ?? []).filter((c) => c.out == null || c.finish).sort((a, b) => Number(!!b.photo) - Number(!!a.photo)), [stats.data]);
-  const leadSpecs = useMemo(() => new Map(cats.filter((c) => c.lead).map((c) => [c.lead!.id, p.sport?.specs.get(c.lead!.id) ?? gm.baseSpec(c.lead!, { from: input.from, to: null }, input.pg)])), [cats, gm, input, p.sport]);
-  const sentence = isSentence(q);
-  const both = p.community.length + p.saved.length;
-  const [active, setActive] = useState("");
-  // The chips follow the scroll: the category whose heading last passed the chips' row is lit.
-  useEffect(() => {
-    const root = p.scroller.current?.closest(".overflow-y-auto") as HTMLElement | null;
-    if (!root) return;
-    const heads = [...root.querySelectorAll<HTMLElement>("[data-gallery-cat]")];
-    const onScroll = () => {
-      const top = root.getBoundingClientRect().top + 72;
-      let id = "";
-      for (const h of heads) if (h.getBoundingClientRect().top <= top) id = h.dataset.galleryCat ?? "";
-      setActive(id);
-      // The lit chip kept in view along its row (the row scrolls sideways; the sheet doesn't move).
-      const chip = root.querySelector<HTMLElement>(`[data-gallery-chip="${id}"]`);
-      const row = chip?.parentElement;
-      if (chip && row) {
-        const r = row.getBoundingClientRect();
-        const c = chip.getBoundingClientRect();
-        if (c.left < r.left + 16 || c.right > r.right - 16) row.scrollTo({ left: Math.max(0, row.scrollLeft + c.left - r.left - 16) });
-      }
-    };
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => root.removeEventListener("scroll", onScroll);
-  }, [p.scroller, cats.length]);
-  const jump = (id: string) => {
-    setActive(id);
-    if (id === "community") p.setCommunityOpen(true);
-    const el = document.getElementById(id === "community" ? "cat-community" : `cat-${id}`);
-    el?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  const ready = p.ready;
-  const others = p.community.filter((c) => c !== ready);
-  const homeSide = p.sport ? nextGame(p.sport.pack)?.sides.find((x) => x.home) : null;
-  const homeColor = homeSide ? p.marks.get(homeSide.id)?.color ?? null : null;
-  const homeTag = homeColor ? { background: teamBg(homeColor), color: teamInk(homeColor) } : undefined;
-  const section = gm.CATS.find((c) => c.id === "community");
-  const sectionLine = [p.saved.length ? `${p.saved.length} saved` : null, p.community.length ? `${p.community.length} made for ${input.label}` : null].filter(Boolean).join(" · ") || "Nothing saved yet";
-  return (
-    <div className="flex flex-col">
-      <Finder value={q} onChange={p.setQ} />
-      {q.trim() ? (
-        <div data-gallery-results className="mt-3">
-          {found.length ? (
-            <div className="grid grid-cols-2 gap-3">
-              {found.map(({ base, aka }) => (
-                <BaseSquare key={base.id} base={{ ...base, name: say(base.name, input.nouns, true) }} state={verdicts.get(base.id)!.state} why={verdicts.get(base.id)!.why} line={aka ? `Also called ${aka}` : fitWords(say(base.plain, input.nouns, true), verdicts.get(base.id)!.fitted)} icon={p.sport ? sportIcon(base.id) : undefined} onOpen={() => p.onBase(base)} />
-              ))}
-            </div>
-          ) : (
-            <p className="py-2 text-[14px] text-muted-foreground">No game by that name here.</p>
-          )}
-          <button type="button" data-gallery-build onClick={p.onDescribe} className="nd-press mt-3 flex min-h-[60px] w-full items-center gap-3 rounded-[4px] border border-input px-3 text-left">
-            <Sparkles className="size-5 flex-none" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <b className="block text-[15px] font-semibold">{sentence ? "Build it from your words" : "Describe your game"}</b>
-              <small className="block text-[13px] text-muted-foreground">Our AI, about 40 seconds{input.asksLeft != null ? ` · ${input.asksLeft} asks left today` : ""}</small>
-            </span>
-            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-          </button>
-        </div>
-      ) : (
-        <>
-          <div id="cat-community" data-gallery-ready className="mt-3 scroll-mt-14 rounded-[4px] bg-secondary">
-            {ready && (
-              <div className="p-2">
-                <button type="button" data-gallery-ready-start onClick={() => p.onReady(ready)} className="nd-press flex h-[60px] w-full overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-                  <span className="tag-cut type-caption grid flex-none place-items-center bg-quiet-tag pl-2.5 pr-5 text-[14px] tracking-[0.04em] text-quiet-tag-foreground" style={p.sport ? homeTag : undefined}>
-                    {p.readyTag ?? (input.names?.[input.from] ? epOf(input, input.from, "tag") : `${input.ep === "episode" ? "Ep" : input.ep[0].toUpperCase() + input.ep.slice(1)} ${input.from}`)}
-                  </span>
-                  <span className="tag-tuck flex min-w-0 flex-1 flex-col justify-center pl-5 pr-2">
-                    <b className="type-caption truncate text-[19px] leading-none">{ready.name}</b>
-                    <small className="mt-1 truncate text-[13px] text-plate-muted">Ready-made{ready.base ? ` · ${ready.base.name}` : ""}</small>
-                  </span>
-                  <span className="flex flex-none items-center gap-0.5 pr-3 text-[15px] font-bold">
-                    Start <ChevronRight className="size-4" aria-hidden />
-                  </span>
-                </button>
-              </div>
-            )}
-            {(others.length > 0 || p.saved.length > 0 || true) && (
-              <button type="button" data-gallery-community-toggle aria-expanded={p.communityOpen} onClick={() => p.setCommunityOpen(!p.communityOpen)} className={`nd-press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-left ${ready ? "border-t border-border" : ""}`}>
-                <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-card">
-                  <BookHeart className="size-5" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[15px] font-semibold">{section?.name ?? "Community and saved games"}</b>
-                  <small className="block truncate text-[13px] text-muted-foreground">{sectionLine}</small>
-                </span>
-                <ChevronDown className={`size-5 flex-none text-muted-foreground transition-transform ${p.communityOpen ? "rotate-180" : ""}`} aria-hidden />
-              </button>
-            )}
-            {p.communityOpen && (
-              <div data-gallery-community className="border-t border-border px-3 pb-2">
-                {p.saved.length > 0 && (
-                  <div data-gallery-saved className="pt-3">
-                    <Label>Saved</Label>
-                    {p.saved.slice(0, 3).map((r) => (
-                      <SavedRowView key={r.s.key} r={r} input={input} onOpen={() => p.onSaved(r)} />
-                    ))}
-                  </div>
-                )}
-                {others.length > 0 && (
-                  <div data-gallery-made className="pt-3">
-                    <Label>Made for {input.label}</Label>
-                    {others.slice(0, p.saved.length ? 3 : 4).map((c) => (
-                      <CommunityRow key={c.i} c={c} saved={!!c.base && p.savedKeys.has(keyOf(c.base.id, c.spec))} onOpen={() => p.onCommunity(c.i)} />
-                    ))}
-                  </div>
-                )}
-                {p.saved.length === 0 && (
-                  <p data-gallery-saved-hint className="mt-1 flex items-center gap-2 border-t border-border pt-3 text-[13px] leading-snug text-muted-foreground">
-                    <Heart className="size-4 flex-none" aria-hidden /> Tap the heart beside Start on any game to save it here.
-                  </p>
-                )}
-                {(p.saved.length > 3 || others.length > (p.saved.length ? 3 : 4)) && (
-                  <button type="button" data-gallery-community-all onClick={() => p.onCommunity(-1)} className="mt-1 flex h-11 w-full items-center justify-center text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
-                    See all {both}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          <div role="group" aria-label="Categories" className="sticky top-0 z-10 -mx-4 mt-3 flex gap-2 overflow-x-auto bg-card px-4 py-2 [scrollbar-width:none]">
-            {[...(both ? [{ id: "community", short: "Community and saved", n: both }] : []), ...cats.map((c) => ({ id: c.id, short: c.short, n: c.bases.length + (c.lead ? 1 : 0) }))].map((c) => (
-              <button key={c.id} type="button" data-gallery-chip={c.id} aria-pressed={active === c.id} onClick={() => jump(c.id)} className={`inline-flex h-11 flex-none items-center gap-1.5 rounded-[2px] px-3 text-[14px] font-semibold ${active === c.id ? PICKED : "bg-secondary"}`}>
-                {c.short}
-                <span className={active === c.id ? "text-background/70" : "text-muted-foreground"}>{c.n}</span>
-              </button>
-            ))}
-          </div>
-          {cats.map((c) => (
-            <section key={c.id} aria-labelledby={`cat-${c.id}`}>
-              <CatHead id={c.id} name={c.name} says={c.says} />
-              <div className="grid grid-cols-2 gap-3">
-                {c.lead && (
-                  <LeadTile
-                    cat={c.id}
-                    base={c.lead}
-                    spec={leadSpecs.get(c.lead.id) ?? null}
-                    state={verdicts.get(c.lead.id)!.state}
-                    plain={fitWords(say(c.lead.plain, input.nouns, true), verdicts.get(c.lead.id)!.fitted)}
-                    line={!p.sport && (c.id === "fantasy" || c.id === "pools") && faces.length ? `${faces.length} still in` : ""}
-                    input={input}
-                    gm={gm}
-                    data={{ faces: stats.data ? faces : null }}
-                    pack={p.sport?.pack ?? null}
-                    marks={p.marks}
-                    whose={p.sport ? p.whose((leadSpecs.get(c.lead.id)?.span as Span | undefined) ?? null) : null}
-                    onOpen={() => p.onBase(c.lead!)}
-                  />
-                )}
-                {c.bases.map((b) => (
-                  <BaseSquare key={`${c.id}-${b.id}`} base={{ ...b, name: say(b.name, input.nouns, true) }} state={verdicts.get(b.id)!.state} why={verdicts.get(b.id)!.why} line={fitWords(say(b.plain, input.nouns, true), verdicts.get(b.id)!.fitted)} icon={p.sport ? sportIcon(b.id) : undefined} onOpen={() => p.onBase(b)} />
-                ))}
-              </div>
-            </section>
-          ))}
-          <div className="mt-6 border-t border-border">
-            <button type="button" data-gallery-describe onClick={p.onDescribe} className="nd-press flex min-h-[60px] w-full items-center gap-3 text-left">
-              <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-                <Sparkles className="size-5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">Describe your game</b>
-                <small className="block text-[13px] text-muted-foreground">In your own words: our AI builds it, about 40 seconds</small>
-              </span>
-              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-            </button>
-            <button type="button" data-gallery-surprise onClick={p.onSurprise} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left">
-              <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-                <Shuffle className="size-5" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <b className="block text-[15px] font-semibold">Surprise me</b>
-                <small className="block text-[13px] text-muted-foreground">A game picked at random; change anything after</small>
-              </span>
-              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-            </button>
-          </div>
-        </>
-      )}
-    </div>
   );
 }
 
