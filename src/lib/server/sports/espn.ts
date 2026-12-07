@@ -708,6 +708,7 @@ function standingOf(e: { team?: RawTeam; stats?: RawStat[]; note?: { description
     record,
     stats: out,
     clinch: clincher === "e" ? "out" : clincher && /^[xyzw*p]$/.test(clincher) ? "in" : null,
+    mark: clincher,
     // Its colour as given, once with its # (ESPN wrote one "##B5E7CE").
     note: e.note?.description ? { text: e.note.description, color: str(e.note.color) ? `#${str(e.note.color)!.replace(/^#+/, "")}` : null } : null,
   };

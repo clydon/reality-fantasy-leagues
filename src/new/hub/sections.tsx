@@ -993,7 +993,7 @@ const FEED_ROW = "flex items-start gap-2.5 border-t border-border py-[11px] text
 function WatchingRow({ w }: { w: WatchingNow }) {
   // A game opens its own sheet over the hub (its score held for anyone hiding scores, as the sheet holds it); a show its Tonight.
   const sheet = w.kind === "sport" && w.league && w.game && w.team ? { league: w.league, game: w.game, team: w.team } : null;
-  const href = w.kind === "show" && w.seasonId ? paths.show(w.seasonId, "tonight") : w.league ? paths.league(w.league, "week") : null;
+  const href = w.kind === "show" && w.seasonId ? paths.show(w.seasonId, "tonight") : w.league ? paths.league(w.league, "schedule") : null;
   const how = w.live ? "live" : "at their own pace";
   const body = (
     <>

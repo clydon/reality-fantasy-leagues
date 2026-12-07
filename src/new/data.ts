@@ -9,6 +9,7 @@ import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
+import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
@@ -2464,6 +2465,18 @@ export function useMySportsGames(enabled = true) {
     enabled,
   });
 }
+
+/** Your results in a sports league (/api/sports/results; docs/design-round/sports-results-spec.md): each of your games there with
+ *  each answer of yours and how it went, your points and place. Held results are the caller's to hold (sports/results.tsx). */
+export function useSportsResults(league: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "sports-results", league],
+    queryFn: () => get<{ results: SportResult[]; games: ResultGame[] }>(`/api/sports/results?league=${encodeURIComponent(league!)}`),
+    enabled: enabled && !!league,
+    staleTime: 60_000,
+  });
+}
+export type { ResultGame, SportPick, SportResult };
 
 /** Where a league's season is today (/api/sports/league/now: its week, or the off-season and when it's back), for its card in Your
  *  shows. The same for everyone and kept ten minutes at the edge; a league's calendar changes once a day. */

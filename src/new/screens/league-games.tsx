@@ -5,9 +5,10 @@
 // Finished, as the front page's: sports/your-games.tsx), the couch's games here to join (those only their maker plays folded into
 // Playing alone: docs/design-round/couch-quiet-journey.md), then the games to start as tiles by how long they run (your team's next game, this week,
 // the season: game-tile.tsx), then rivals (the couch's rivalry games still to come, each a Start, a pair's every meeting a quiet
-// line), and Every kind of game (the whole gallery). No yellow: that's a due move's. No results anywhere: This week holds the
-// couch's week, Scores the league's, each game's page its season. Nothing is offered that can't be done: a sports start needs a
-// couch today, so a solo player sees his games and says so once (the spec's flaw, raised for the user).
+// line), and Every kind of game (the whole gallery). No yellow: that's a due move's. Your results are here (the user, 2026-12-06:
+// "even tho I see the games I don't know the results"; sports/results.tsx): Your picks first, each finished game how it went; the
+// league's own results are Schedule's. Nothing is offered that can't be done: a sports start needs a couch today, so a solo player
+// sees his games and says so once (the spec's flaw, raised for the user).
 
 import { useMemo, useState } from "react";
 import { GameTile, GameTiles } from "../sports/game-tile";

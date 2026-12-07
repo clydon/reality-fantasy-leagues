@@ -139,7 +139,7 @@ export async function pickRivalry(user: SessionUser, couchId: string, body: Reco
         to: rival,
         from: (user as { username?: string | null }).username || user.name,
         matchup: (ev[0]?.name as string | undefined) ?? "your teams' game",
-        href: `/league/${league}/week?call=${encodeURIComponent(event)}`,
+        href: `/league/${league}/schedule?call=${encodeURIComponent(event)}`,
         key: `rivalry:${game.leagueId}:${rival}`,
         couchId,
         seasonId: game.seasonId,

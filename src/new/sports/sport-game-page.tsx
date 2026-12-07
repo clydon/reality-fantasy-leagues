@@ -85,13 +85,15 @@ function GameCardOf({ league, event }: { league: string; event: string }) {
 }
 
 /** The couch's picks, side by side, and how it went for you. */
-export function SportPicks({ seasonId, leagueId, league, q, refetch }: { seasonId: string; leagueId: string; league: string; q: Q; refetch: () => void }) {
+/** `part`: "result" draws only how it went (the page puts it first once it's settled: docs/design-round/sports-results-critique.md),
+ *  "picks" only the picks; both by default. */
+export function SportPicks({ seasonId, leagueId, league, q, refetch, part = "all" }: { seasonId: string; leagueId: string; league: string; q: Q; refetch: () => void; part?: "all" | "result" | "picks" }) {
   const ev = useEpisodeGames(seasonId, q.episode).data?.games.find((x) => x.league === league) ?? null;
   if (!ev) return null;
-  return <PicksOf seasonId={seasonId} leagueId={leagueId} league={league} event={ev.event} q={q} refetch={refetch} />;
+  return <PicksOf seasonId={seasonId} leagueId={leagueId} league={league} event={ev.event} q={q} refetch={refetch} part={part} />;
 }
 
-function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: string; leagueId: string; league: string; event: string; q: Q; refetch: () => void }) {
+function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seasonId: string; leagueId: string; league: string; event: string; q: Q; refetch: () => void; part: "all" | "result" | "picks" }) {
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const startedAt = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
@@ -102,7 +104,15 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: 
   const open = q.status === "open";
   const mine = q.mine == null ? null : String(q.mine);
   const v = held ? null : q.verdict;
-  const right = v && v.state === "known" ? v.right.map(String) : null;
+  // An over/under is settled by its value against the line, not a list of right answers (its `right` can be empty): over or under
+  // from the value, nothing on the line (a push).
+  const line = v && v.state === "known" && typeof v.line === "number" ? v.line : q.line;
+  const right =
+    v && v.state === "known"
+      ? v.right.length || q.answer !== "overUnder" || typeof v.value !== "number" || line == null
+        ? v.right.map(String)
+        : v.value > line ? ["over"] : v.value < line ? ["under"] : []
+      : null;
   const by = new Map<string, Q["people"]>();
   for (const p of q.people) by.set(String(p.answer ?? ""), [...(by.get(String(p.answer ?? "")) ?? []), p]);
   const answer = async (value: string) => {
@@ -120,12 +130,14 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: 
   const closes = q.closesAt ? `${dayOf(q.closesAt)} ${clockOf(q.closesAt)}` : null;
   const winner = right && q.answer === "side" ? (sides.find((s) => right.includes(s.id)) ?? null) : null;
   const score = (id: string) => (game ? (scoreOf(game)[id] ?? 0) : 0);
-  const youRight = !!mine && !!right?.includes(mine);
+  const youRight = !!mine && (!!right?.includes(mine) || (q.people.find((p) => p.you)?.earned ?? 0) > 0);
   const gained = q.people.filter((p) => (p.earned ?? 0) > 0);
   const others = q.people.filter((p) => !(p.earned ?? 0));
+  const result = part !== "picks";
+  const picks = part !== "result";
   return (
     <>
-      {right && (
+      {result && right && (
         <section data-sport-result className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-secondary p-3.5">
           <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
           <span className="min-w-0">
@@ -139,7 +151,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: 
           </span>
         </section>
       )}
-      {held && q.status === "closed" && (
+      {result && held && q.status === "closed" && (
         <section data-sport-held className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-card p-3.5">
           <Eye className="size-5 text-muted-foreground" aria-hidden />
           <span>
@@ -148,7 +160,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: 
           </span>
         </section>
       )}
-      <section data-sport-picks className="mx-4 mt-6">
+      {picks && <section data-sport-picks className="mx-4 mt-6">
         <div className="flex items-baseline justify-between">
           <h2 className="text-[12.5px] font-bold uppercase tracking-[.08em] text-muted-foreground">{open ? "Your pick" : "The couch's picks"}</h2>
           <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted-foreground">
@@ -199,7 +211,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch }: { seasonId: 
             );
           })}
         </div>
-      </section>
+      </section>}
     </>
   );
 }

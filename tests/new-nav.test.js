@@ -34,17 +34,18 @@ test("a show's tabs slide by tab order; the same tab is a crossfade", () => {
 
 test("a league's page (sports-couch B1): its own path, depth 1, its tabs sideways, up to the hub, a push from it", () => {
   const L = "/league/football/nfl";
-  assert.ok(R.isNewDesignRoute(`${L}/week`));
-  assert.equal(R.paths.league("football/nfl"), `${L}/week`);
-  assert.equal(R.paths.league("basketball/nba", "schedule"), "/league/basketball/nba/schedule");
-  assert.equal(R.depthOf(`${L}/week`), 1);
-  assert.equal(R.navKind(`${L}/week`, `${L}/schedule`), "left");
-  assert.equal(R.navKind(`${L}/games`, `${L}/week`), "right");
+  assert.ok(R.isNewDesignRoute(`${L}/schedule`));
+  // It opens on Schedule (This week retired into it, 2026-12-06).
+  assert.equal(R.paths.league("football/nfl"), `${L}/schedule`);
+  assert.equal(R.paths.league("basketball/nba", "games"), "/league/basketball/nba/games");
+  assert.equal(R.depthOf(`${L}/schedule`), 1);
+  assert.equal(R.navKind(`${L}/schedule`, `${L}/games`), "left");
+  assert.equal(R.navKind(`${L}/games`, `${L}/schedule`), "right");
   // Another league's tab is a crossfade at the same depth, not a slide.
-  assert.equal(R.navKind(`${L}/week`, "/league/basketball/nba/schedule"), "fade");
-  assert.equal(R.navKind("/home", `${L}/week`), "push");
+  assert.equal(R.navKind(`${L}/schedule`, "/league/basketball/nba/games"), "fade");
+  assert.equal(R.navKind("/home", `${L}/schedule`), "push");
   assert.equal(R.upFrom(`${L}/schedule`), "/home");
-  assert.ok(R.isLeagueTab("week") && !R.isLeagueTab("tonight"));
+  assert.ok(R.isLeagueTab("schedule") && !R.isLeagueTab("week") && !R.isLeagueTab("tonight"));
 });
 
 test("deeper pushes, shallower pops; first run by its steps", () => {

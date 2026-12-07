@@ -374,7 +374,16 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           <StagesDone games={(show.play ?? []).filter((x) => x.stageOf === g.leagueId && x.leagueId !== stage?.leagueId && x.over)} />
         )}
         {sportQ && sportLeague ? (
-          <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} />
+          <>
+            {/* Settled: how it went first, above the game (docs/design-round/sports-results-pfd-eval.md: the result was fourth). */}
+            {/* `relative`: over the header's backdrop, as the game's card is. */}
+            {sportQ.verdict?.state === "known" && (
+              <div className="relative">
+                <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part="result" />
+              </div>
+            )}
+            <SportGameCard seasonId={seasonId} episode={g.from} league={sportLeague} />
+          </>
         ) : (
         <div className="relative mt-2">
           {week ? (
@@ -398,7 +407,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       </header>
       {sportQ && sportLeague && (
         <>
-          <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} />
+          <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />
           <SportHowItPlays q={sportQ} />
         </>
       )}

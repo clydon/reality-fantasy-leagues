@@ -255,6 +255,14 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **A sports league's results, Your picks, and Schedule first** (2026-12-06, two design rounds, not committed; both stories waiting on
+  the user's look). (1) Each finished sports game says your pick, ✓ or ✗ and its points; a Your picks record (how often right, by
+  week, kind, team, against the couch): BACKLOG 425, story https://claude.ai/artifact/YaeyhysaGA1QQvAZw6Tuya, GET /api/sports/results
+  (src/lib/server/sports/results.ts, src/new/sports/results.tsx); also fixes the game page's over/under result ("It was undefined").
+  (2) This week retired: a league opens on Schedule with Scores · Standings · Playoffs (a new playoff picture, standings.ts
+  playoffPicture) and Your team on top: BACKLOG 426, story https://claude.ai/artifact/Q3F56Z4hxH989FPtmHn9KY. Worlds:
+  scripts/dev-test/results-world.js (`--clinch --due`); frames story-sports-results.js, story-schedule-merge.js. No migration.
+
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
   production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66, 98% found on all 140):

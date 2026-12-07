@@ -109,3 +109,29 @@ test("no table: null; a split ESPN didn't give isn't drawn", () => {
   assert.equal(readStandings("racing/f1", { name: "F1", children: [] }, AT), null);
   assert.deepEqual(L.splitsOf({ stats: { home: "3-1", road: "-" }, record: null }, "football/nfl"), [{ label: "Home", value: "3-1" }]);
 });
+
+test("the playoff picture: the NFL's leaders and wild cards by seed, the hunt's games back; MLB's clinches in words; the NBA's play-in", () => {
+  const nfl = L.playoffPicture("football/nfl", read("nfl", "football/nfl"));
+  assert.deepEqual(nfl.map((p) => p.name), ["AFC", "NFC"]);
+  const afc = nfl[0];
+  assert.deepEqual(afc.leaders.map((r) => r.seed), [1, 2, 3, 4]);
+  assert.deepEqual(afc.wild.map((r) => r.seed), [5, 6, 7]);
+  assert.ok(afc.leaders.every((r) => r.division) && afc.leaders[0].bye && !afc.leaders[1].bye);
+  assert.ok(afc.hunt.length > 0 && afc.hunt.every((r) => r.back != null && r.back >= 0 && r.seed > 7));
+  assert.ok(afc.hunt.every((r, i) => i === 0 || r.seed > afc.hunt[i - 1].seed));
+  const mlb = L.playoffPicture("baseball/mlb", read("mlb", "baseball/mlb"));
+  const al = mlb[0];
+  assert.deepEqual(al.leaders.map((r) => r.clinched), ["Clinched the best record", "Clinched the division", "Clinched the division"]);
+  assert.ok(al.wild.every((r) => r.clinched === "Clinched a wild card"));
+  assert.deepEqual([al.leaders[0].bye, al.leaders[1].bye, al.leaders[2].bye], [true, true, false]);
+  assert.ok(al.hunt.length === 0 && al.out.length > 0 && al.out.every((r) => r.clinched === "Eliminated"));
+  const nba = L.playoffPicture("basketball/nba", read("nba", "basketball/nba"));
+  assert.deepEqual(nba[0].wild.map((r) => r.seed), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(nba[0].playIn.map((r) => r.seed), [7, 8, 9, 10]);
+  assert.equal(nba[0].leaders.length, 0);
+  // A league whose format isn't known draws none; a stand-in's (football/zt-...) takes its family's.
+  assert.equal(L.playoffFormat("soccer/eng.1", read("eng.1", "soccer/eng.1")), null);
+  assert.equal(L.playoffFormat("football/zt-scf", read("nfl", "football/nfl")).spots, 7);
+  assert.equal(L.clinchWords("football/nfl", "z"), "Clinched the division");
+  assert.equal(L.clinchWords("football/nfl", "e"), "Eliminated");
+});

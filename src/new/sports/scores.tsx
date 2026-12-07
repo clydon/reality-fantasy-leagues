@@ -156,6 +156,13 @@ export function useGameScore(g: GameMoment | null): GameScore {
   return gameScoreOf(g, useScoreRules());
 }
 
+/** useGameScore for a list of games: one read of the rules, then each game's words by the same test (a list of your results holds
+ *  each one exactly where its game's score is held: sports/results.tsx). */
+export function useGameScores(): (g: GameMoment | null) => GameScore {
+  const rules = useScoreRules();
+  return (g) => gameScoreOf(g, rules);
+}
+
 type GameScore = { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null };
 type ScoreRules = { hidden: boolean; shownSet: Set<string>; seen: Set<string>; places: ReturnType<typeof useLeftPlaces>; recordings: { game: string }[] | undefined };
 

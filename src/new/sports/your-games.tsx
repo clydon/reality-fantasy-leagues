@@ -8,8 +8,8 @@
 // matchups only the couch has a stake in fold into one line. The front page draws each matchup as its game card with what you play
 // under it (league-page.tsx); the Games tab as a compact head with its games as rows (MatchupList, below).
 
-import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { ChevronRight, Gamepad2 } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useMySportsGames, type GameTimes, type JoinGame, type WeekGame } from "../data";
 import { joinable, JoinButton } from "../couch/join-game";
 import { NavLink } from "../nav";
@@ -18,7 +18,9 @@ import { LaunchRow, People } from "../show/whats-on";
 import { sportsListName } from "@/lib/sports/game-title";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
-import { begun, clockOf, dayOf, useNow } from "./scores";
+import { begun, clockOf, dayOf, useGameScores, useNow } from "./scores";
+import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useResults } from "./results";
+import { usePushedPage } from "../ui/page";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { SportsLabel, TeamMark } from "./parts";
 import { useTableTeams, useUpcomingGames } from "../screens/league-page";
@@ -166,39 +168,62 @@ export function stakeWords(r: Row, g: WeekGame | null): string {
 }
 
 /**
- * Under a matchup's card on the front page: what you play on it, each a link to its game ("You're playing Pick'em (Chiefs) · A draft";
- * a move due says "to do" after it), who on the couch is watching it, and the couch's games on it you could join.
+ * The top of a matchup's card when you play a game on it (the user, 2026-12-06: "make it look more upfront in the schedule view that
+ * a game is being played on it"): a band across the card, your games on it each a link to its game ("You're playing Pick'em ✗ ·
+ * Over/under ✓"; a move due says "to do"), so a card of yours is told from the rest while scrolling. A finished game's mark is held
+ * where its score is (sports/results.tsx). Nothing when you play nothing on it.
+ */
+export function StakeHead({ m }: { m: Matchup }) {
+  const res = useResults(m.over ? (m.g?.league ?? "") : "", null);
+  const markOf = (leagueId: string) => {
+    const x = res.seen.find((y) => y.r.leagueId === leagueId);
+    const p = x && !x.held && x.r.picks.length === 1 ? x.r.picks[0] : null;
+    return p && (p.outcome === "right" || p.outcome === "wrong") ? p.outcome : null;
+  };
+  if (!m.mine.length) return null;
+  return (
+    <div data-stake-head={m.event} className="flex min-h-11 items-center gap-2.5 border-b border-border bg-foreground/[0.06] px-3.5 py-1.5 text-[14px]">
+      <Gamepad2 className="size-[18px] flex-none" aria-hidden />
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="text-muted-foreground">You&rsquo;re playing </span>
+        {m.mine.map((r, i) => (
+          <span key={r.leagueId} className="whitespace-nowrap">
+            {i > 0 && <span className="text-muted-foreground"> · </span>}
+            <NavLink href={r.href} data-stake-game={r.leagueId} className="font-semibold underline decoration-foreground/30 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+              {stakeWords(r, m.g)}
+            </NavLink>
+            {markOf(r.leagueId) && (
+              <span className="ml-1.5 inline-flex translate-y-[3px]">
+                <Mark outcome={markOf(r.leagueId)!} size={13} />
+              </span>
+            )}
+            {r.move && <span className="font-semibold text-chyron-line"> to do</span>}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Under a matchup's card: who on the couch is watching it, and the couch's games on it you could join (your own games on it are its
+ * head: StakeHead).
  */
 export function StakeFoot({ m, couchId, onJoin, watching }: { m: Matchup; couchId: string | null; onJoin: (g: JoinGame) => void; watching: { userId: string; name: string }[] }) {
-  if (!m.mine.length && !m.join.length && !watching.length) return null;
+  const join = couchId ? m.join : [];
+  if (!join.length && !watching.length) return null;
   return (
     <div data-stake={m.event} className="flex flex-col border-t border-border px-3.5 py-1.5 text-[13.5px]">
-      {(m.mine.length > 0 || watching.length > 0) && (
-        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1">
-          {m.mine.length > 0 && (
-            <span className="min-w-0 flex-[1_1_auto]">
-              <span className="text-muted-foreground">You&rsquo;re playing </span>
-              {m.mine.map((r, i) => (
-                <span key={r.leagueId}>
-                  {i > 0 && <span className="text-muted-foreground"> · </span>}
-                  <NavLink href={r.href} data-stake-game={r.leagueId} className="font-semibold underline decoration-foreground/30 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-                    {stakeWords(r, m.g)}
-                  </NavLink>
-                  {r.move && <span className="font-semibold text-chyron-line"> to do</span>}
-                </span>
-              ))}
-            </span>
-          )}
-          {watching.length > 0 && (
-            <span data-stake-watching={watching.length} className="flex flex-none items-center gap-1.5 text-muted-foreground">
-              <People faces={watching.map((w) => ({ id: w.userId, name: w.name }))} />
-              {watching.length === 1 ? `${watching[0].name} watching` : `${watching.length} watching`}
-            </span>
-          )}
+      {watching.length > 0 && (
+        <div className="flex min-h-10 items-center">
+          <span data-stake-watching={watching.length} className="flex flex-none items-center gap-1.5 text-muted-foreground">
+            <People faces={watching.map((w) => ({ id: w.userId, name: w.name }))} />
+            {watching.length === 1 ? `${watching[0].name} watching` : `${watching.length} watching`}
+          </span>
         </div>
       )}
       {couchId &&
-        m.join.map((j) => (
+        join.map((j) => (
           <div key={j.leagueId} data-stake-join={j.leagueId} className="flex min-h-12 items-center gap-2.5 border-t border-border first:border-t-0">
             <People faces={j.faces.map((f) => ({ id: f.userId, name: f.name }))} />
             <span className="min-w-0 flex-1 truncate">
@@ -213,7 +238,7 @@ export function StakeFoot({ m, couchId, onJoin, watching }: { m: Matchup; couchI
 }
 
 /** A matchup's compact head (the Games tab): both teams' marks, the matchup, and when (Live, or its kickoff). */
-function MatchupHead({ m, league }: { m: Matchup; league: string }) {
+function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?: ReactNode }) {
   const [away, home] = m.g?.sides ?? [];
   return (
     <div data-matchup-head={m.event} className="mt-3 flex min-h-10 items-center gap-2">
@@ -224,7 +249,7 @@ function MatchupHead({ m, league }: { m: Matchup; league: string }) {
         </span>
       )}
       <b className="min-w-0 flex-1 truncate text-[16px] font-bold">{m.title}</b>
-      <small className={`flex-none text-[13px] ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+      {final ?? <small className={`flex-none text-[13px] ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
         {m.live ? (
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden className="size-[7px] rounded-full bg-live" />
@@ -235,13 +260,13 @@ function MatchupHead({ m, league }: { m: Matchup; league: string }) {
         ) : m.at ? (
           `${dayOf(m.at)} ${clockOf(m.at)}`
         ) : null}
-      </small>
+      </small>}
     </div>
   );
 }
 
 /** A row of one of your games: its kind under a matchup's head (or its whole name, a longer game), faces or Just you, its state. */
-function GameRow({ r, name, meId, faces, couch, now, matchup = false }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean }) {
+function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null }: { r: Row; name: string; meId: string; faces: { userId: string; name: string }[] | undefined; couch: boolean; now: number; matchup?: boolean; so?: string | null }) {
   const live = !!r.t?.live.length;
   // On a couch, a game nobody else plays says so where the faces go; solo (no couch) every game is yours alone, so nothing's said.
   const alone = couch && !!faces && faces.filter((f) => f.userId !== meId).length === 0;
@@ -272,7 +297,10 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false }: { r: Row
               {by && <span className={soon ? "text-chyron-line" : "font-normal text-muted-foreground"}>{` · ${dayOf(by)} ${clockOf(by)}`}</span>}
             </small>
           ) : (
-            <small className={`min-w-0 truncate text-[13px] ${live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{when}</small>
+            <small className={`min-w-0 truncate text-[13px] ${live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              {so && <b className="font-semibold text-foreground">{`${so} · `}</b>}
+              {when}
+            </small>
           )}
         </>
       }
@@ -294,16 +322,23 @@ function useFaces() {
 }
 
 /** Your longer games (over several matchups: a week's Pick'em, a team's season), a row each with its whole name. */
-export function LongerGames({ rows, label = "Longer games" }: { rows: Row[]; label?: string }) {
+export function LongerGames({ rows, label = "Longer games", league, lnow }: { rows: Row[]; label?: string; league?: string; lnow?: LeagueNow | null }) {
   const { couch, meId, facesOf } = useFaces();
   const now = useNow();
+  const res = useResults(league ?? "", lnow ?? null);
   if (!rows.length) return null;
+  // A longer game's picks so far, as far as you've seen ("2 of 3 right so far"), from the results read: only its games open to you.
+  const soFar = (leagueId: string) => {
+    if (!league || !res.ready) return null;
+    const c = res.counted.filter((x) => x.r.leagueId === leagueId && (x.p.outcome === "right" || x.p.outcome === "wrong"));
+    return c.length ? `${c.filter((x) => x.p.outcome === "right").length} of ${c.length} right so far` : null;
+  };
   return (
     <section data-longer-games={rows.length} className="mt-2">
       <SportsLabel>{label}</SportsLabel>
       <div className="flex flex-col">
         {rows.map((r) => (
-          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} />
+          <GameRow key={r.leagueId} r={r} name={r.name} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} so={soFar(r.leagueId)} />
         ))}
       </div>
     </section>
@@ -319,7 +354,9 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const { live, coming, finished, longer, ready, rows } = useMatchups(league, lnow);
   const { couch, meId, facesOf } = useFaces();
   const now = useNow();
-  const [done, setDone] = useState(false);
+  const res = useResults(league, lnow);
+  const scores = useGameScores();
+  const picks = usePushedPage("picks", PICKS_KEYS);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
   const block = (ms: typeof live) =>
@@ -335,9 +372,39 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       ));
   const liveB = block(live);
   const comingB = block(coming);
-  const doneB = block(finished);
+  // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
+  // each game its outcome; the days before are on Your picks (All results).
+  const dayOfM = (m: Matchup) => (m.at ? new Date(m.at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "");
+  const mineDone = finished.filter((m) => m.mine.length);
+  const newest = mineDone.map(dayOfM).sort().pop() ?? null;
+  const today = mineDone.filter((m) => dayOfM(m) === newest);
+  const shownIds = new Set(today.flatMap((m) => m.mine.map((r) => r.leagueId)));
+  const earlier = res.seen.filter((x) => x.done && !shownIds.has(x.r.leagueId)).length;
+  const doneB = today.map((m) => {
+    const g = m.g;
+    const sc = g ? scores({ id: g.id, at: g.at, state: g.state, final: g.final }) : null;
+    const held = !res.ready ? { when: "Final", unseen: false } : sc && sc.started && !sc.open ? { when: sc.when, unseen: sc.unseen } : null;
+    const fin = res.byId.get(m.event) ?? null;
+    return (
+      <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">
+        <MatchupHead m={m} league={league} final={<FinalScore g={fin} held={held} league={league} />} />
+        {/* One row a pick (a week's Pick'em's pick on this game too), each game the same order everywhere; any game of yours the
+            results haven't read yet keeps its plain row. */}
+        {rowsOn(res, m.event).map((x) => (
+          <FinishedRow key={`${x.r.leagueId}:${x.r.events[0]}`} s={x} sides={res.sides} name={rowName(x)} faces={couch && !x.part ? facesOf.get(x.r.leagueId) : undefined} meId={meId} />
+        ))}
+        {m.mine
+          .filter((r) => !res.seen.some((x) => x.r.leagueId === r.leagueId))
+          .map((r) => (
+            <GameRow key={r.leagueId} r={r} name={stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} couch={couch} now={now} matchup />
+          ))}
+      </div>
+    );
+  });
   return (
     <section data-your-games={rows.length} className="mt-2">
+      <PicksLine league={league} lnow={lnow} onOpen={() => picks.show()} />
+      <YourPicksPage league={league} lnow={lnow} open={picks.open} onClose={picks.close} />
       {(liveB.length > 0 || comingB.length > 0 || doneB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
       {liveB.length > 0 && (
         <>
@@ -351,22 +418,23 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
           {comingB}
         </>
       )}
+      <LongerGames rows={longer} league={league} lnow={lnow} />
       {doneB.length > 0 && (
-        <>
-          <button
-            type="button"
-            data-your-games-finished={doneB.length}
-            aria-expanded={done}
-            onClick={() => setDone((d) => !d)}
-            className="nd-press mt-2 flex min-h-11 w-full items-center gap-1 border-t border-border text-[14px] font-semibold text-muted-foreground"
+        <section data-your-games-results={doneB.length}>
+          <SportsLabel
+            aside={
+              earlier > 0 ? (
+                <button type="button" data-your-games-all-results onClick={() => picks.showWith({ to: "results" })} className="nd-press -my-2 flex h-11 items-center gap-0.5 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+                  All results <ChevronRight className="size-4" aria-hidden />
+                </button>
+              ) : null
+            }
           >
-            {doneB.length} finished
-            <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${done ? "rotate-180" : ""}`} aria-hidden />
-          </button>
-          {done && doneB}
-        </>
+            Results
+          </SportsLabel>
+          <div className="-mt-3">{doneB}</div>
+        </section>
       )}
-      <LongerGames rows={longer} />
     </section>
   );
 }

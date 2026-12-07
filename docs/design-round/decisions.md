@@ -2602,3 +2602,20 @@
   and sit under All calls, so they don't crowd the first view. The review's rules 3 (words that read alone, 36 letters) and 6 (never
   a patchy moment) hold for the new kinds only; a test pins every Anyone master offered before 335.
 - Rests on: docs/PLAN-show-calls.md "More calls"; tests/show-calls.test.js; commit after 613aad41 on `calls`.
+
+## 2026-12-06 · A sports league's record counts each pick, and lives on a Your picks page pushed over the Games tab
+- Decided by: the main session (default, while the user hasn't answered), on the user's "how often am I right in my guesses and the
+  performance of my teams" (production's Week 13 Games tab, 2026-12-06).
+- Why: "how often am I right" is a rate over answers, not games: a week's Pick'em of 14 games is 14 picks. A draft and Squares have
+  no right or wrong pick, so they count only by place, with the couch. The shows' Finished games page is opened from the Games tab's
+  foot; the sports twin sits in the same place, so nobody learns a second way.
+- Rejected: a sixth league tab (the fantasy apps' navigation stays: dont-reinvent-the-wheel); a record on the hub (the couch is
+  shielded from sports); a record by games won (solo games would all be "won").
+- Rests on: docs/design-round/sports-results-spec.md; season-games.ts seasonArchive and whats-on.tsx ArchivePage (Round 3).
+
+## 2026-12-06 · "Your teams" on the record means the teams you pick, your followed teams marked
+- Decided by: the main session (default; asked of the user in the story).
+- Why: a pick record by team ("picking the Eagles: 5 of 8 right") answers whether backing your own team costs you, which is new
+  data; a followed team's win–loss record is already on Standings.
+- Rejected: the followed teams' own records (said once already, on Standings).
+- Rests on: docs/design-round/sports-results-spec.md, Open questions.

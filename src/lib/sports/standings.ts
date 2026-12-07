@@ -22,6 +22,8 @@ export interface StandingEntry {
   stats: Partial<Record<StatKey, string>>;
   /** Clinched a place in the playoffs, or out of them, where the provider marks it (a late season's clinch letters). */
   clinch: "in" | "out" | null;
+  /** The provider's clinch letter itself ("x", "z", "*", "e"), for what was clinched (clinchWords); absent from older reads. */
+  mark?: string | null;
   /** A soccer table's place note ("Champions League") and its colour (hex, with the #). */
   note: { text: string; color: string | null } | null;
 }
@@ -183,4 +185,112 @@ export function notesOf(s: Standings): { text: string; color: string | null }[] 
   const seen = new Map<string, { text: string; color: string | null }>();
   for (const g of s.groups) for (const e of ordered(g.entries)) if (e.note && !seen.has(e.note.text)) seen.set(e.note.text, e.note);
   return [...seen.values()];
+}
+
+// ---- the playoff picture (docs/design-round/schedule-merge-shape.md; the user, 2026-12-06: "the standings should be a playoff
+// picture tab too so we know whos in the wildcard, whos clinched what, whos in the hunt") ----
+
+/** How a league's playoffs are filled, as its rules say (league facts, the sport's vocabulary): how many of each top group (a
+ *  conference, MLB's league) get in, how many of those sit out the first round, a play-in's seeds, and whether division leaders take
+ *  the first seeds. Null for a league the app doesn't know the format of: no picture is drawn rather than a guessed line. */
+export interface PlayoffFormat {
+  spots: number;
+  byes: number;
+  playIn: [number, number] | null;
+  leaders: boolean;
+}
+
+const FORMATS: Record<string, PlayoffFormat> = {
+  "football/nfl": { spots: 7, byes: 1, playIn: null, leaders: true },
+  "basketball/nba": { spots: 6, byes: 0, playIn: [7, 10], leaders: false },
+  "baseball/mlb": { spots: 6, byes: 2, playIn: null, leaders: true },
+  "hockey/nhl": { spots: 8, byes: 0, playIn: null, leaders: false },
+};
+
+/** A league's format: its own, else (a stand-in or a renamed copy, "football/zt-...") its family's professional one when its table
+ *  has conferences; null otherwise. */
+export function playoffFormat(league: string, s: Standings | null): PlayoffFormat | null {
+  if (FORMATS[league]) return FORMATS[league];
+  if (!s?.parents.length) return null;
+  const family = league.split("/")[0];
+  const pro = Object.entries(FORMATS).find(([k]) => k.startsWith(`${family}/`));
+  return pro && /^[a-z]+\/zt-/.test(league) ? pro[1] : null;
+}
+
+/** What a clinch letter means in a league's family, in words ("Clinched the division"); null for none or a letter it doesn't use.
+ *  Baseball's as ESPN's recorded MLB table marks them (tests/fixtures/espn-standings/mlb.json: * the best record, x a division, y a
+ *  wild card); the others as their leagues publish their keys. */
+export function clinchWords(league: string, mark: string | null | undefined): string | null {
+  if (!mark) return null;
+  const m = mark.toLowerCase();
+  if (m === "e" || m === "o") return "Eliminated";
+  const family = league.split("/")[0];
+  const by: Record<string, Record<string, string>> = {
+    football: { x: "Clinched a playoff spot", y: "Clinched a wild card", z: "Clinched the division", "*": "Clinched the top seed" },
+    basketball: { x: "Clinched a playoff spot", y: "Clinched the division", z: "Clinched the top seed", p: "Clinched the play-in", pi: "Clinched the play-in" },
+    baseball: { "*": "Clinched the best record", x: "Clinched the division", y: "Clinched a wild card", z: "Clinched a bye", w: "Clinched a wild card" },
+    hockey: { x: "Clinched a playoff spot", y: "Clinched the division", z: "Clinched the conference", p: "Clinched the best record" },
+  };
+  return by[family]?.[m] ?? (m === "x" ? "Clinched a playoff spot" : null);
+}
+
+export interface PictureRow {
+  e: StandingEntry;
+  seed: number;
+  /** Leads its division (a seed it takes as a leader). */
+  leader: boolean;
+  /** Its division's short name ("East"), for a leader. */
+  division: string | null;
+  /** What it has clinched, in words; "Eliminated" for one out. */
+  clinched: string | null;
+  /** Sits out the first round (the top seeds' bye). */
+  bye: boolean;
+  /** Games behind the last seed in (a team in the hunt), else null. */
+  back: number | null;
+}
+
+export interface PicturePart {
+  id: string;
+  name: string;
+  leaders: PictureRow[];
+  wild: PictureRow[];
+  playIn: PictureRow[];
+  hunt: PictureRow[];
+  out: PictureRow[];
+}
+
+/** The playoff picture "if the season ended today", a top group at a time: its seeds in (division leaders, then wild cards), a
+ *  play-in's, the teams still in the hunt (with games behind the last seed in), and those out. Null without a known format or seeds. */
+export function playoffPicture(league: string, s: Standings | null): PicturePart[] | null {
+  const f = playoffFormat(league, s);
+  if (!s || !f) return null;
+  const parts = viewOf(s, s.parents.length ? "parent" : "group");
+  if (!parts.length || parts.some((p) => p.rows.some((r) => r.e.seed == null))) return null;
+  return parts.map((p) => {
+    const rows: PictureRow[] = p.rows.map((r, i) => ({
+      e: r.e,
+      seed: r.e.seed ?? r.place ?? i + 1,
+      leader: f.leaders && r.leader,
+      division: f.leaders && r.leader ? r.division : null,
+      clinched: clinchWords(league, r.e.mark) ?? (r.e.clinch === "out" ? "Eliminated" : null),
+      bye: (r.e.seed ?? r.place ?? i + 1) <= f.byes,
+      back: null,
+    }));
+    const isOut = (r: PictureRow) => r.e.clinch === "out" || r.clinched === "Eliminated";
+    const inn = rows.filter((r) => r.seed <= f.spots);
+    const last = inn[inn.length - 1];
+    const backOf = (r: PictureRow) =>
+      last && last.e.wins != null && last.e.losses != null && r.e.wins != null && r.e.losses != null ? Math.max(0, (last.e.wins - r.e.wins + (r.e.losses - last.e.losses)) / 2) : null;
+    const playIn = f.playIn ? rows.filter((r) => r.seed >= f.playIn![0] && r.seed <= f.playIn![1] && !isOut(r)) : [];
+    const rest = rows.filter((r) => r.seed > f.spots && !playIn.includes(r));
+    return {
+      id: p.id,
+      name: p.name,
+      leaders: inn.filter((r) => r.leader),
+      wild: inn.filter((r) => !r.leader),
+      playIn,
+      hunt: rest.filter((r) => !isOut(r)).map((r) => ({ ...r, back: backOf(r) })),
+      out: rest.filter(isOut),
+    };
+  });
 }

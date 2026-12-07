@@ -16,7 +16,7 @@ import { Faces } from "../ui/bars";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { clockOf, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { openSports, useLeagueWeek } from "../sports/sheets";
-import { columnsOf, couchFirst, defaultView, notesOf, splitsOf, viewOf, viewWords, type Column, type ShownGroup, type Standings, type View } from "@/lib/sports/standings";
+import { columnsOf, couchFirst, defaultView, notesOf, playoffPicture, splitsOf, viewOf, viewWords, type Column, type PictureRow, type ShownGroup, type Standings, type View } from "@/lib/sports/standings";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { useTableTeams, type Team } from "./league-page";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -51,7 +51,7 @@ function useView(league: string, s: Standings | null): [View | null, (v: View) =
  * follow). `compact` (the front page: docs/design-round/couch-quiet-journey.md, PFD R3): the divisions your teams and the couch's are in,
  * and All standings opening the rest in place (couchFirst puts those divisions first, so nothing above them moves).
  */
-export function LeagueStandings({ league, name, lnow, compact = false }: { league: string; name: string; lnow: LeagueNow | null; compact?: boolean }) {
+export function LeagueStandings({ league, name, lnow, compact = false, heading = true }: { league: string; name: string; lnow: LeagueNow | null; compact?: boolean; heading?: boolean }) {
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
   const known = useHideSportsKnown();
@@ -90,14 +90,14 @@ export function LeagueStandings({ league, name, lnow, compact = false }: { leagu
   if (!known || q.isLoading)
     return (
       <>
-        <SportsLabel>Standings</SportsLabel>
+        {heading && <SportsLabel>Standings</SportsLabel>}
         <Skeleton />
       </>
     );
   if (q.isError)
     return (
       <>
-      <SportsLabel>Standings</SportsLabel>
+      {heading && <SportsLabel>Standings</SportsLabel>}
       <p data-standings-failed className="mt-6 flex items-center gap-2 text-[14px] text-muted-foreground">
         Standings didn&rsquo;t load.
         <button type="button" onClick={() => void q.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
@@ -116,7 +116,7 @@ export function LeagueStandings({ league, name, lnow, compact = false }: { leagu
 
   return (
     <div data-standings={view} data-standings-compact={few ? "yes" : undefined} className="scroll-mt-[calc(var(--league-bar,0px)+8px)] pb-4">
-      <SportsLabel>Standings</SportsLabel>
+      {heading && <SportsLabel>Standings</SportsLabel>}
       {words && !held && (
         <div role="group" aria-label="Group the table by" data-standings-view className="mt-4 grid h-11 grid-cols-2 rounded-[4px] p-[3px] outline-1 -outline-offset-1 outline-edge">
           {(["group", "parent"] as const).map((v) => (
@@ -404,5 +404,131 @@ function TeamList({ league, name, fansOf, meId }: { league: string; name: string
         );
       })}
     </ul>
+  );
+}
+
+// ---------- the playoff picture ----------
+
+/** Whether a league has a playoff picture to draw (a known format, every team seeded): Schedule offers its Playoffs pill only then. */
+export function useHasPicture(league: string): boolean {
+  const s = useLeagueStandings(league).data?.standings ?? null;
+  return useMemo(() => !!playoffPicture(league, s), [league, s]);
+}
+
+/**
+ * The playoff picture (the user, 2026-12-06: "so we know whos in the wildcard, whos clinched what, whos in the hunt"; the shape:
+ * docs/design-round/schedule-merge-shape.md, after NFL.com's and ESPN's): "if the season ended today", a conference at a time, the
+ * couch's first: its seeds in (division leaders, then wild cards, the top seeds' bye said), a play-in's seeds, then In the hunt with
+ * games behind the last seed in, and the eliminated folded. Every clinch in words. Held as the standings are (one Show for both).
+ */
+export function PlayoffPicture({ league, name }: { league: string; name: string }) {
+  const q = useLeagueStandings(league);
+  const s = q.data?.standings ?? null;
+  const known = useHideSportsKnown();
+  const hide = useHideSports();
+  const shown = useShownScores();
+  const now = useNow();
+  const recordings = useSportsRecordings().data?.recordings;
+  const { teams, meId } = useTableTeams(league);
+  const [outOpen, setOutOpen] = useState<Set<string>>(new Set());
+  const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
+  const held = !shown.has(shownKey(league)) && (hide || !!recording);
+  const byTeam = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+  const parts = useMemo(() => {
+    const p = playoffPicture(league, s) ?? [];
+    // The couch's conference first (whole parts move; their seeds never do).
+    const weight = (x: (typeof p)[number]) => {
+      const all = [...x.leaders, ...x.wild, ...x.playIn, ...x.hunt, ...x.out];
+      return all.some((r) => byTeam.get(r.e.team)?.followers.some((f) => f.id === meId)) ? 2 : all.some((r) => byTeam.has(r.e.team)) ? 1 : 0;
+    };
+    return [...p].sort((a, b) => weight(b) - weight(a));
+  }, [league, s, byTeam, meId]);
+  if (!known || q.isLoading) return <Skeleton />;
+  if (q.isError || !parts.length)
+    return <p data-picture-none className="mt-6 text-[14px] text-muted-foreground">{q.isError ? "The playoff picture didn\u2019t load." : `No playoff picture for ${name} yet.`}</p>;
+  if (held)
+    return (
+      <section data-picture-hidden className="mt-4">
+        <div className="rounded-[4px] bg-card px-3.5 py-3.5">
+          <p className="text-[15px] leading-snug">The playoff picture carries every result so far.</p>
+          <button type="button" data-show-standings onClick={() => showScore(shownKey(league))} className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+            <Eye className="size-4" aria-hidden /> Show the standings
+          </button>
+        </div>
+      </section>
+    );
+  const row = (r: PictureRow, what: "in" | "hunt" | "out") => {
+    const fans = byTeam.get(r.e.team)?.followers ?? [];
+    const yours = fans.some((f) => f.id === meId);
+    const under = [r.leader && r.division ? `1st ${r.division}` : null, r.bye ? "Bye" : null, r.clinched && r.clinched !== "Eliminated" ? r.clinched : null].filter(Boolean).join(" · ");
+    const back = r.back != null ? (r.back === 0 ? "Tied for the last spot" : `${r.back} ${r.back === 1 ? "game" : "games"} back`) : null;
+    return (
+      <li key={r.e.team} className={yours ? "rounded-[3px] bg-secondary" : "border-b border-border"}>
+        <button
+          type="button"
+          data-picture-row={r.e.team}
+          data-yours={yours || undefined}
+          aria-label={`${what === "in" ? `Seed ${r.seed}` : what === "hunt" ? "In the hunt" : "Out"}. ${r.e.short}, ${r.e.record ?? ""}${under ? `, ${under}` : ""}${back ? `, ${back}` : ""}. Their schedule`}
+          onClick={() => openSports({ kind: "team", league, team: r.e.team })}
+          className="nd-press grid min-h-14 w-full grid-cols-[26px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[3px] px-2 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+        >
+          <span className={`type-num text-center text-[19px] leading-none ${what === "in" ? "text-foreground" : "text-muted-foreground"}`}>{what === "in" ? r.seed : ""}</span>
+          <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="sm" team={teamKeyOf(league, r.e.team)} />
+          <span className="min-w-0">
+            <span className={`block truncate text-[16px] font-bold ${what === "out" ? "text-muted-foreground" : ""}`}>{r.e.short}</span>
+            {(under || back || fans.length > 0) && (
+              <span className="mt-1 flex min-w-0 items-center gap-2">
+                {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground={yours ? "var(--secondary)" : "var(--background)"} />}
+                {(under || back) && (
+                  <small className={`truncate text-[13px] ${r.clinched && r.clinched !== "Eliminated" ? "font-semibold text-good" : "text-muted-foreground"}`}>{under || back}</small>
+                )}
+              </span>
+            )}
+          </span>
+          <span className="type-num text-right text-[15px] text-muted-foreground">{r.e.record ?? ""}</span>
+        </button>
+      </li>
+    );
+  };
+  const block = (label: string, rows: PictureRow[], what: "in" | "hunt" | "out", data: string) =>
+    rows.length > 0 && (
+      <div data-picture-block={data} className="mt-3">
+        <p className="type-caption pb-1 text-[13px] tracking-[0.05em] text-muted-foreground">{label}</p>
+        <ol>{rows.map((r) => row(r, what))}</ol>
+      </div>
+    );
+  return (
+    <div data-picture className="pb-4">
+      <p className="mt-4 text-[14px] text-muted-foreground">If the season ended today</p>
+      {parts.map((p) => (
+        <section key={p.id} data-picture-part={p.id} className="mt-2">
+          <SportsLabel>{p.name}</SportsLabel>
+          {block(p.leaders.length ? "Division leaders" : "In", p.leaders.length ? p.leaders : p.wild, "in", "leaders")}
+          {p.leaders.length > 0 && block("Wild cards", p.wild, "in", "wild")}
+          {block("Play-in", p.playIn, "in", "play-in")}
+          {block("In the hunt", p.hunt, "hunt", "hunt")}
+          {p.out.length > 0 && (
+            <>
+              <button
+                type="button"
+                data-picture-out={p.out.length}
+                aria-expanded={outOpen.has(p.id)}
+                onClick={() => setOutOpen((o) => new Set(o.has(p.id) ? [...o].filter((x) => x !== p.id) : [...o, p.id]))}
+                className="nd-press mt-2 flex min-h-11 w-full items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+              >
+                {`Eliminated · ${p.out.length}`}
+                <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${outOpen.has(p.id) ? "rotate-180" : ""}`} aria-hidden />
+              </button>
+              {outOpen.has(p.id) && <ol>{p.out.map((r) => row(r, "out"))}</ol>}
+            </>
+          )}
+        </section>
+      ))}
+      {s && (
+        <p data-picture-asof className="mt-4 text-[13px] text-muted-foreground">
+          From ESPN · as of {clockOf(s.asOf)}
+        </p>
+      )}
+    </div>
   );
 }

@@ -50,7 +50,8 @@ export function isShowTab(v: string): v is ShowTab {
 // A league as a show (docs/PLAN-sport-show.md slice 3): Scores and Standings folded into Schedule and This week.
 // Players (docs/PLAN-player-stats.md Phase 3): the league's players by the numbers, for a sport with leaders (league-page.tsx hides it
 // for one without).
-export const LEAGUE_TABS = ["week", "schedule", "games", "players", "chat"] as const;
+// This week was retired (the user, 2026-12-06: "it feels redundant. start with schedule"): an old /week link lands on Schedule.
+export const LEAGUE_TABS = ["schedule", "games", "players", "chat"] as const;
 export type LeagueTab = (typeof LEAGUE_TABS)[number];
 
 export function isLeagueTab(v: string): v is LeagueTab {
@@ -79,7 +80,7 @@ export const paths = {
   settings: "/settings",
   show: (seasonId: string, tab: ShowTab = "tonight") => `/show/${seasonId}/${tab}`,
   /** A league's page (B1), on one of its tabs: `league` as its provider names it ("football/nfl"). */
-  league: (league: string, tab: LeagueTab = "week") => `/league/${league}/${tab}`,
+  league: (league: string, tab: LeagueTab = "schedule") => `/league/${league}/${tab}`,
   /** A team's page (docs/PLAN-sports-couch.md B2), under its league: `against` opens its schedule on their meetings. */
   // No team pages (docs/PLAN-sport-show.md slice 3b): a team is its league's Schedule, filtered to it.
   team: (league: string, team: string, against?: string | null) => `/league/${league}/schedule?team=${encodeURIComponent(team)}${against ? `&against=${encodeURIComponent(against)}` : ""}`,
@@ -270,8 +271,8 @@ export function navKind(from: string, to: string, opts: { channel?: boolean; red
   }
   // Two tabs of the same league (/league/<sport>/<code>/<tab>): sideways by tab order, as a show's.
   if (a[0] === "league" && b[0] === "league" && a[1] === b[1] && a[2] === b[2]) {
-    const i = LEAGUE_TABS.indexOf((a[3] ?? "week") as LeagueTab);
-    const j = LEAGUE_TABS.indexOf((b[3] ?? "week") as LeagueTab);
+    const i = LEAGUE_TABS.indexOf((a[3] ?? "schedule") as LeagueTab);
+    const j = LEAGUE_TABS.indexOf((b[3] ?? "schedule") as LeagueTab);
     return i === j ? "fade" : j > i ? "left" : "right";
   }
   // First run: forward and back through its steps.

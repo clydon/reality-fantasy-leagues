@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 424 (2026-12-06), its next 425.
+  main session numbers past the blocks meanwhile: 400 to 426 (2026-12-06), its next 427.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -1190,6 +1190,35 @@ setting** for sports in the feed (decided: the league's Chat is the place); (c) 
 - ~~(j) On now's watchers and the hub's disagree~~: sports/watching.ts reads the live view's place too, as watching-now.ts does.
 - ~~(k) DESIGN.md's type ramp leaves out 14px~~: `body-small` added.
 - ~~(l) The Games tab's "On now" start section beside "Live now"~~: the start section is "Make one on a live game".
+[S–M · sports · after the user's look]
+
+**425. A sports league's results and Your picks: what's left (2026-12-06).** Built (not committed) as a design round: the spec, first
+view, shape, PFD eval and critique are docs/design-round/sports-results-*.md; story https://claude.ai/artifact/YaeyhysaGA1QQvAZw6Tuya;
+the world scripts/dev-test/results-world.js, the frames scripts/dev-test/story-sports-results.js. Waiting on the user's look and three
+choices (the story's last section): "Your teams" as the teams you pick or the ones you follow; Your picks stacked or behind one switch;
+points not totalled. Left after the one batch:
+- (a) Show can't be undone (every held sports score); no "Show all" for a list of held results.
+- (b) A game page opened from Your picks says "‹ Games" (nav-trail doesn't know pushed pages).
+- (c) A team season's game page kicker says "ZTCF Week 2" (the season's own game number), where Your picks says Week 12.
+- (d) This week's fold calls every finished game of yours "this week", last weeks' too (useMatchups groups all your games).
+- (e) The results read grades each game twice (its view and its answers): about 0.9 s for 15 games; time it at a season's scale.
+- (f) Not yet seen on a real render: a draft's or Squares' result (by place), a push, a game called off, a missed pick, a betting
+  pool, 17 weeks.
+- (g) tests/game-spec.test.js "every league in the local database round-trips" fails on any local database holding a Make-a-game
+  league: start-spec.ts writes settings `about`/`aboutOf` and the start route `make`, which settings.js's OWNED/OUTSIDE don't list.
+[S–M · sports · after the user's look]
+
+**426. A sports league opens on Schedule: what's left (2026-12-06).** This week retired into Schedule (the user: "it feels redundant.
+start with schedule (and scores), then games tab, players, chat"), with Scores · Standings · Playoffs and Your team on top; built on
+425, not committed. Shape: docs/design-round/schedule-merge-shape.md; story https://claude.ai/artifact/Q3F56Z4hxH989FPtmHn9KY; frames
+scripts/dev-test/story-schedule-merge.js on results-world.js `--clinch --due`. Waiting on the user's look. Settled: the Your team block is
+followed teams only; a card you play on opens with a band of your games on it (StakeHead; the user: "make it look more upfront in
+the schedule view that a game is being played on it"). Left:
+- (a) Clinch letters checked only on MLB's recorded table; the NFL's, NBA's and NHL's keys are their published ones (record a
+  late-season table with clinches: espn-snapshot.js).
+- (b) The NHL's picture is its top 8 seeds; its real rule is three per division and two wild cards a conference.
+- (c) Not yet looked at: a daily sport's Schedule (the NBA's days) with Your team pinned; the off-season.
+- (d) LeagueStandings' `compact` (This week's) has no caller left.
 [S–M · sports · after the user's look]
 
 ### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")

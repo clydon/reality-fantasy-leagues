@@ -1144,7 +1144,7 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
     [o.couchId, o.league, o.event, o.byUserId, `livecall:${o.couchId}:${o.event}:%`]
   );
   if (!rows.length) return;
-  const next = `/league/${o.league}/week?page=live&league=${encodeURIComponent(o.league)}&event=${encodeURIComponent(o.event)}&go=live`;
+  const next = `/league/${o.league}/schedule?page=live&league=${encodeURIComponent(o.league)}&event=${encodeURIComponent(o.event)}&go=live`;
   await sendPush(pool, rows.map((r) => r.user_id as string), "liveCall", { title: `${o.byName}'s call`, body: truncate(o.text), next, tag: `livecall-${o.event}`, key: `livecall:${o.couchId}:${o.event}:${o.leagueId}` }, { seasonId: o.seasonId, couchId: o.couchId });
 }
 
