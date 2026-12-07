@@ -150,3 +150,13 @@ test("G3 part 2: a team's \"tonight\" and \"tomorrow\" are days in the East, a c
   // A 7 PM tip in New York is the next day in UTC's terms, and still tonight.
   assert.equal(day("2026-11-07T23:30:00Z", "tonight"), "2026-11-07");
 });
+
+test("the spoiler shield's hold window starts at the East's midnight on both sides of a clock change (src/lib/sports/hold.ts)", () => {
+  const path = require("path");
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+  const { eastMidnight } = jiti("../src/lib/sports/hold.ts");
+  assert.equal(new Date(eastMidnight("2026-10-28")).toISOString(), "2026-10-28T04:00:00.000Z", "midnight EDT");
+  assert.equal(new Date(eastMidnight("2026-11-04")).toISOString(), "2026-11-04T05:00:00.000Z", "midnight EST");
+  assert.equal(new Date(eastMidnight("2027-03-14")).toISOString(), "2027-03-14T05:00:00.000Z", "the spring change's own day: midnight EST");
+  assert.equal(new Date(eastMidnight("2027-03-15")).toISOString(), "2027-03-15T04:00:00.000Z", "midnight EDT after it");
+});

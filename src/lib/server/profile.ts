@@ -34,7 +34,7 @@ export interface Profile {
   /** Results wait for you to reveal them (user_settings.show_results_immediately turned round). */
   hideScores: boolean;
   /** Sports scores too (user_settings.hide_sports_scores, U1's sports slice): a sports game that's begun says only when it started
-   *  until you tap its Show the score. Off by default: sports stay live. */
+   *  until you show it. On by default since 2026-12-07 (the spoiler shield, BACKLOG 427: held for everyone; Settings turns it off). */
   hideSportsScores: boolean;
   /** Swearing in Reddit's comments shown as written (user_settings.reddit_swearing, 0463); false masks it, the default. */
   redditSwearing: boolean;
@@ -62,7 +62,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, false) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing,
+      `SELECT u.username, u.name, u.email, s.colour, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google

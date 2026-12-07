@@ -1,0 +1,47 @@
+import { zonedToUtc } from "@/lib/game/air-schedule.js";
+import type { LeagueNow } from "./league-now";
+
+// The spoiler shield's hold window (BACKLOG 427; docs/design-round/spoiler-shield-journey.md, "What's held"; the user, 2026-12-07):
+// which of a league's games are held until you show them. Everything that began before the window counts as seen by its age.
+//   A league cut by weeks (football): its current week ("hide the current week you are on, Week X").
+//   A league cut by days (MLB, the NBA, the NHL, soccer): the latest day's games, until the first game of the next day begins
+//   ("within the past day, before the first game of the following day airs").
+//   Anything else (a tour's events: golf, F1): the last three days.
+// From the league's own cut (league-now.ts), never a list of sports. Pure: the server (src/lib/server/sports/held.ts) and the tests
+// (tests/sports-hold.test.js) share it.
+
+const ZONE = "America/New_York";
+const DAY = 86_400_000;
+
+/** A day's date in the East, `n` days from `now`'s. */
+export function eastDay(now: number, n = 0): string {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
+  return n ? new Date(Date.parse(`${today}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10) : today;
+}
+
+/** Midnight in the East at the start of a day ("2026-12-06"), as an instant: across a clock change too (zonedToUtc). */
+export const eastMidnight = (day: string): number => zonedToUtc(day, "00:00", ZONE).getTime();
+
+/**
+ * When the hold window starts (ms): a game that began before it counts as seen. `firstStarts`: each recent East day's first game's
+ * start (ISO), as the league's scoreboard has it, for a league cut by days (today, yesterday and the day before are enough).
+ */
+export function holdFrom(lnow: Pick<LeagueNow, "weeks" | "days" | "from"> | null, firstStarts: Record<string, string | null | undefined>, now: number): number {
+  if (lnow?.weeks.length) {
+    // This week; between weeks (none current: the off-season, a gap before the playoffs), the last six days.
+    return lnow.from ? eastMidnight(lnow.from) : eastMidnight(eastDay(now, -6));
+  }
+  if (lnow?.days.length) {
+    // The latest day whose first game has begun: until the next day's first game begins, it's still the day held.
+    for (let n = 0; n >= -2; n--) {
+      const at = firstStarts[eastDay(now, n)];
+      if (at && Date.parse(at) <= now) return Date.parse(at);
+    }
+    // No game in three days (a break): nothing begun recently, so nothing held but what begins from here on.
+    return eastMidnight(eastDay(now, -2));
+  }
+  return eastMidnight(eastDay(now, -3));
+}
+
+/** Whether a game is outside the window (began before it), so seen by its age. A game with no start is never aged. */
+export const agedOut = (at: string | null | undefined, from: number | null | undefined): boolean => !!at && from != null && Date.parse(at) < from;

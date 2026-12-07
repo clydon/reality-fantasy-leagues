@@ -2434,6 +2434,21 @@ export function useSportRail(league: string | null, count: number, slate = false
   });
 }
 
+/**
+ * The spoiler shield (BACKLOG 427; /api/sports/held): each league's hold window (a game that began before it counts as seen) and the
+ * games you've shown, from your account. Read again every few minutes, since a window moves as a new week or day's first game begins.
+ */
+export function useSportsHeld(enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "sports-held"],
+    queryFn: () => get<{ windows: Record<string, string>; shown: string[] }>("/api/sports/held"),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    retry: 1,
+    enabled,
+  });
+}
+
 /** The sports games you're watching as if live (the design round's step 7; /api/sports/recordings): hidden until you've watched. */
 export function useSportsRecordings(enabled = true) {
   return useQuery({

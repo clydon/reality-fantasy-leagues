@@ -118,8 +118,8 @@ export function WatchFrom(p: {
     p.onStart(at);
   };
   const other = p.over
-    ? { key: "end", title: "Skip to the end", line: "The final score and the recap", ask: "Shows the final now", icon: <Eye className="size-4" aria-hidden /> }
-    : { key: "live", title: "Go live", line: `${p.liveWhere ? `${p.liveWhere} now · ` : ""}shows the score`, ask: "Shows the score now", icon: <i className="size-2 rounded-full bg-live" aria-hidden /> };
+    ? { key: "end", title: "Skip to the result", line: "The final score and the recap", ask: "Shows the final now", icon: <Eye className="size-4" aria-hidden /> }
+    : { key: "live", title: "Jump to live", line: `${p.liveWhere ? `${p.liveWhere} now · ` : ""}shows the score`, ask: "Shows the score now", icon: <i className="size-2 rounded-full bg-live" aria-hidden /> };
   const w = p.waiting;
   return (
     <>

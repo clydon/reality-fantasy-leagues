@@ -273,6 +273,13 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): built on
+  branch `spoiler-shield`, not pushed. Sports scores held by default for everyone (a weekly league's current week, a daily league's
+  latest day: src/lib/sports/hold.ts), one game shown by a short hold on its cover or all by Show all, each kept with the account
+  (sports_shown; GET /api/sports/held moves marks by age), Watch along on a held card, Standings held while a game in the window is.
+  Migration 0470 flips everyone to held and first catches up the marks of everyone who saw sports live (so no past result hides).
+  Walk round 23b: 18 of 18 as expected. Waits on the user's word to push (it changes every account's setting in production).
+
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
   production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66, 98% found on all 140):

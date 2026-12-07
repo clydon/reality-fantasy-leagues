@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
-import { useProfile, useSportsRecordings } from "../data";
+import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
+import { agedOut } from "@/lib/sports/hold";
 import { FRESH_MS } from "@/lib/sports/strip";
 import { useLeftPlaces, type Left } from "./place";
 
@@ -28,6 +29,7 @@ function read(): Set<string> {
 
 /** Show this game's score for the visit (and tell the server, for the seasons you follow with it). */
 export function showScore(id: string, league?: string) {
+  dropped.delete(id);
   noteSeen(id);
   const s = new Set(read());
   s.add(id);
@@ -39,6 +41,54 @@ export function showScore(id: string, league?: string) {
   }
   listeners.forEach((l) => l());
   if (league) void fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).catch(() => {});
+}
+
+// The games you've shown, from your account (the spoiler shield, BACKLOG 427: GET /api/sports/held), into this visit's: a reveal on
+// another phone, or before today, holds here too. One taken back this visit (Hide again) stays taken back whatever the read said.
+const dropped = new Set<string>();
+function seedShown(ids: string[]) {
+  const s = new Set(read());
+  let grew = false;
+  for (const id of ids)
+    if (!dropped.has(id) && !s.has(id)) {
+      s.add(id);
+      grew = true;
+    }
+  if (!grew) return;
+  shown = s;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify([...s]));
+  } catch {
+    /* private mode: kept in memory for the visit */
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Take a just-shown game back (the spoiler shield's Hide again, a mis-hold's undo): held again for this visit and the next. Only
+ *  this phone's record: a season you follow already told by showScore keeps its mark. */
+export function unshowScore(id: string, league?: string) {
+  dropped.add(id);
+  if (league) void fetch("/api/sports/shown", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).catch(() => {});
+  const s = new Set(read());
+  if (!s.delete(id)) return;
+  shown = s;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify([...s]));
+  } catch {
+    /* private mode: kept in memory for the visit */
+  }
+  try {
+    const kept = seenStore();
+    if (id in kept) {
+      delete kept[id];
+      localStorage.setItem(SEEN, JSON.stringify(kept));
+    }
+  } catch {
+    /* storage off: it stays held for this visit */
+  }
+  // A new set, so a hook reading it sees the change.
+  if (seenAtLoad?.has(id)) seenAtLoad = new Set([...seenAtLoad].filter((x) => x !== id));
+  listeners.forEach((l) => l());
 }
 
 // The games you've seen on an earlier visit (docs/PLAN-sports-couch.md A1: a final stays on the hub's scores strip until you've
@@ -128,7 +178,7 @@ export function useNow(): number {
  *  BACKLOG 254 k), so the safe side is the default and a shown result arrives a moment later. A failed read falls back to off. */
 export function useHideSports(): boolean {
   const p = useProfile();
-  return p.isFetched ? !!p.data?.hideSportsScores : true;
+  return p.isFetched ? (p.data?.hideSportsScores ?? true) : true;
 }
 
 /** Whether Hide sports scores is known yet (the profile read has answered, or failed). Until then a screen can't tell whether to
@@ -138,8 +188,12 @@ export function useHideSportsKnown(): boolean {
   return useProfile().isFetched;
 }
 
-/** The games shown this visit. */
+/** The games shown: this visit's, and your account's (seeded once its read answers), wherever they're asked for. */
 export function useShownScores(): Set<string> {
+  const ids = useSportsHeld().data?.shown;
+  useEffect(() => {
+    if (ids) seedShown(ids);
+  }, [ids]);
   return useSyncExternalStore(subscribe, read, () => NONE);
 }
 
@@ -164,13 +218,22 @@ export function useGameScores(): (g: GameMoment | null) => GameScore {
 }
 
 type GameScore = { open: boolean; started: boolean; when: string; hidden: boolean; recording: boolean; unseen: boolean; place: Left | null };
-type ScoreRules = { hidden: boolean; shownSet: Set<string>; seen: Set<string>; places: ReturnType<typeof useLeftPlaces>; recordings: { game: string }[] | undefined };
+type ScoreRules = {
+  hidden: boolean;
+  shownSet: Set<string>;
+  seen: Set<string>;
+  places: ReturnType<typeof useLeftPlaces>;
+  recordings: { game: string }[] | undefined;
+  /** Each league's hold window (ISO): a game that began before it counts as seen. Null until read: then every begun game is held. */
+  windows: Record<string, string> | null;
+};
 
 /** What decides whether a game's score is held for you (useGameScore's), read once for a list of games. */
 function useScoreRules(): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it.
-  return { hidden: useHideSports(), shownSet: useShownScores(), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings().data?.recordings };
+  const held = useSportsHeld();
+  return { hidden: useHideSports(), shownSet: useShownScores(), seen: useSeenEarlier(), places: useLeftPlaces(), recordings: useSportsRecordings().data?.recordings, windows: held.data?.windows ?? null };
 }
 
 /**
@@ -189,15 +252,19 @@ export function useHeldFrom(games: GameMoment[]): { from: string | null; known: 
   return { from, known };
 }
 
-function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, recordings }: ScoreRules): GameScore {
+function gameScoreOf(g: GameMoment | null, { hidden, shownSet, seen, places, recordings, windows }: ScoreRules): GameScore {
   const none = { hidden, recording: false, unseen: false, place: null };
   if (!g) return { open: true, started: false, when: "", ...none };
   if (recordings?.some((r) => r.game === g.id)) return { ...gameWords(g, true, false), ...none, recording: true };
   const shown = shownSet.has(g.id);
-  const w = gameWords(g, hidden, shown);
+  // Held only inside its league's hold window (hold.ts: a weekly league's current week, a daily league's latest day): one that began
+  // before it is seen by its age. A league whose window isn't known yet holds every begun game (the safe side).
+  const aged = hidden && !!g.league && agedOut(g.at, windows?.[g.league] ? Date.parse(windows[g.league]) : null);
+  const w = gameWords(g, hidden && !aged, shown);
   if (!w.open || shown || !w.started || g.called) return { ...w, ...none };
   const place = places[g.id];
   if (place?.mode === "synced") return { open: false, started: true, when: place.words ? `You're at ${place.words}` : "You're behind live", ...none, place };
+  if (aged) return { ...w, ...none };
   const final = g.state === "post" || g.final;
   if (final && !seen.has(g.id) && !!g.at && fresh(g.at)) return { open: false, started: true, when: "Final · not seen", ...none, unseen: true };
   return { ...w, ...none };
@@ -213,7 +280,7 @@ export function ShowScore({ id, league, className = "" }: { id: string; league?:
         e.stopPropagation();
         showScore(id, league);
       }}
-      className={`nd-press inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-[13px] font-semibold outline-1 -outline-offset-1 outline-edge ${className}`}
+      className={`nd-press inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-detail font-semibold outline-1 -outline-offset-1 outline-edge ${className}`}
     >
       <Eye className="size-4" aria-hidden /> Show the score
     </button>

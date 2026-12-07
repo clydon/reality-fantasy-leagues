@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Eye, Pause, X as Cross } from "lucide-react";
+import { Check, ChevronRight, Eye, Pause, Play, X as Cross } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
@@ -12,6 +12,7 @@ import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./sc
 import { Plates } from "../show/people-look";
 import type { Picker } from "./week-picks";
 import { lineByName } from "@/lib/sports/week-pick";
+import { HeldCover } from "./shield";
 
 // The game card (docs/design-round/casual-r1-spec.md "The game card"; docs/PLAN-sport-show.md slice 1), redesigned in
 // docs/PLAN-sports-polish.md step 1 (docs/design-round/sports-polish-card-journey.md): the row is the button. Two rows, a side
@@ -43,6 +44,7 @@ export function GameCard({
   solo = false,
   sheet = null,
   pickers = null,
+  shield = null,
 }: {
   g: WeekGame;
   now: number;
@@ -63,6 +65,9 @@ export function GameCard({
   /** Once it's started, who on the couch picked each side in that sheet (each game's picks show at its kickoff), by side: their
    *  nameplates beside its score ("me and Riley split": the user, 2026-12-06). */
   pickers?: Map<string, Picker[]> | null;
+  /** The spoiler shield's held card (direction B, docs/design-round/spoiler-shield-journey.md; not on a page yet): a held game's
+   *  scores sit under one cover you hold to show, and its top line carries Watch along (yellow when `strong`: your team's game on now). */
+  shield?: { onShow: () => void; onWatch?: () => void; strong?: boolean } | null;
 }) {
   const s = useGameScore(g);
   const begun = g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
@@ -124,6 +129,17 @@ export function GameCard({
       <span data-card-said className="font-semibold text-foreground">
         {said}
       </span>
+    );
+  else if (hidden && shield)
+    top = live ? (
+      <span data-card-held="on" className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+        <i className="size-2 flex-none rounded-full bg-live" aria-hidden />
+        On now
+      </span>
+    ) : (
+      <b data-card-held="unseen" className="font-semibold text-foreground">
+        {final ? "Final · not seen" : s.when}
+      </b>
     );
   else if (hidden)
     top = (
@@ -195,18 +211,37 @@ export function GameCard({
       data-card-split={total ? `${counts[0].length}-${counts[1].length}` : undefined}
       className="relative overflow-hidden rounded-[4px] bg-card px-3 pb-2 pt-2.5"
     >
-      {onOpen ? (
-        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-[13px] text-muted-foreground">
+      {onOpen && hidden && shield?.onWatch ? (
+        <div className="-mx-1 -mt-1.5 mb-0.5 flex min-h-11 items-center gap-2">
+          <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game, its score held`} className="nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
+            <span aria-live="polite" className="min-w-0 flex-1 truncate">
+              {top}
+            </span>
+            <ChevronRight className="size-4 flex-none" aria-hidden />
+          </button>
+          <button
+            type="button"
+            data-card-watch
+            onClick={shield.onWatch}
+            className={`nd-press inline-flex h-10 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-extrabold ${shield.strong ? "bg-chyron text-chyron-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
+          >
+            <Play className="size-3.5 fill-current" aria-hidden /> Watch along
+          </button>
+        </div>
+      ) : onOpen ? (
+        <button type="button" data-card-open onClick={onOpen} aria-label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score held" : ""}`} className="nd-press -mx-1 -mt-1.5 mb-0.5 flex min-h-11 w-[calc(100%+8px)] items-center justify-between gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground">
           <span aria-live="polite" className="flex min-w-0 flex-1 items-center justify-between gap-2">
             {top}
           </span>
           <ChevronRight className="size-4 flex-none" aria-hidden />
         </button>
       ) : (
-        <div aria-live="polite" className="mb-1.5 flex min-h-6 items-baseline justify-between gap-2 text-[13px] text-muted-foreground">
+        <div aria-live="polite" className="mb-1.5 flex min-h-6 items-baseline justify-between gap-2 text-detail text-muted-foreground">
           {top}
         </div>
       )}
+      <div className="relative">
+      {hidden && shield && <HeldCover name={`${g.sides[0].short} at ${g.sides[1].short}`} onShow={shield.onShow} className="absolute bottom-1.5 right-0 top-1.5 z-[2] w-[58px]" />}
       {g.sides.map((x, i) => {
         const lost = final && !hidden && x.winner === false;
         const yours = mine === x.id;
@@ -217,7 +252,7 @@ export function GameCard({
             <div className="min-w-0 py-1">
               <div className="flex items-baseline gap-[7px]">
                 <span className={`type-caption truncate text-[20px] leading-tight ${lost ? "text-muted-foreground" : ""} ${final && !hidden && x.winner ? "font-extrabold" : ""}`}>{x.short}</span>
-                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-[13px] text-muted-foreground">{x.record}</span>}
+                {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-muted-foreground">{x.record}</span>}
               </div>
               {fansHere.length > 0 && (
                 <div data-card-fans className="mt-[3px] flex flex-wrap gap-x-2 gap-y-1">
@@ -282,6 +317,7 @@ export function GameCard({
           </div>
         );
       })}
+      </div>
     </article>
   );
 }
@@ -309,7 +345,7 @@ function CallSlot({ callers, yours, solo, quiet = false, meId }: { callers: Call
         </>
       ) : (
         // In your week's Pick'em, the ring alone: "Call" on every card read as a call due on each game (the user, 2026-12-06).
-        !yours && !quiet && <span className="text-[13px] font-semibold text-muted-foreground">Call</span>
+        !yours && !quiet && <span className="text-detail font-semibold text-muted-foreground">Call</span>
       )}
       <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full border-2 transition-colors duration-200 motion-reduce:transition-none ${yours ? "border-foreground" : "border-edge"}`}>
         <span className={`size-[10px] rounded-full bg-foreground transition-[transform,opacity] duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${yours ? "scale-100 opacity-100" : "scale-0 opacity-0"}`} />

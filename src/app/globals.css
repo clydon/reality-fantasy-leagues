@@ -10,6 +10,17 @@
   --breakpoint-nav: 880px;
 }
 
+/* The type scale (DESIGN.md typography; the design-system proof, 2026-12-07): named steps for text, so a size changes in one place
+   for everything that uses it (`text-detail`, not `text-[13px]`). `row` (15px: a row's title, a button's label) isn't in DESIGN.md
+   yet; the proof proposes it. The rest of the app still writes its sizes by hand until the plan's migration. */
+@theme {
+  --text-badge: 11px;
+  --text-detail: 13px;
+  --text-body-small: 14px;
+  --text-row: 15px;
+  --text-body: 16px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -284,6 +295,12 @@
 }
 
 /* Caption type: Archivo's condensed end in caps, for names, headings and moments on a plate. */
+/* A held score's cover (the spoiler shield, docs/design-round/spoiler-shield-journey.md): still and hatched like a censor bar, never
+   a shimmer (a shimmer reads as loading). */
+@utility held-hatch {
+  background: repeating-linear-gradient(135deg, var(--secondary) 0 6px, var(--card) 6px 12px);
+}
+
 @utility type-caption {
   font-stretch: 62%;
   font-weight: 800;

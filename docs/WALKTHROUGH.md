@@ -87,6 +87,17 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 23b (2026-12-07: the spoiler shield as built, branch `spoiler-shield`)
+
+`walkthrough.js --world=spoil`, rewritten for the shield: 18 steps, 18 as expected. Conor: the hub and the league hold everything
+(Scores hidden, 3 held; covers; Watch along on each), Standings name the three games they'd give away, Watch along on Bills at Chiefs
+is one tap to Watch from, a quick tap says Hold to show, a hold shows Bengals at Ravens, Hide again covers it, a fresh visit keeps it
+shown (from the account) and Bills at Chiefs held, last week's games show by their age, Show all asks naming the games, Keep hiding,
+then Show them. Andrew: the hub holds his Jets game, the league's card has a yellow Watch along, one tap to Watch from (Jump to live
+underneath). Found on the way: sport-week-world's cleanup reset everyone to live (the old default): now held; the settings column's
+own default was false, so 0470 sets it true too. Noticed: the shield's line said "Nothing to hold yet" after Show all ("Nothing held
+right now" now); the hub's held tile still opens its sheet first (BACKLOG 427 g).
+
 ## Round 23 (2026-12-07, a human walkthrough design session: no score spoiled walking into a league or the hub)
 
 `walkthrough.js --world=spoil` (results-world.js --clinch, Eagles at Jets put on now): Conor (alex) before watching his recording of

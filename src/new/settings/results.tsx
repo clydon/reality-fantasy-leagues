@@ -84,20 +84,21 @@ export function ResultsPage({ p, save, sports }: { p: Profile | undefined; save:
       {sports && (
         <PageSection data="settings-sports" title="Sports" line="Scores, clocks, winners and records, once a game has begun.">
           <div role="radiogroup" aria-label="When results show, on sports">
-            <Choice
-              data="sports-live"
-              on={!p?.hideSportsScores}
-              title="Live"
-              line="As they happen"
-              recommended
-              onPick={() => p && save({ hideSportsScores: false }, "Sports show live", { hideSportsScores: true })}
-            />
+            {/* Held by default for everyone since the spoiler shield (BACKLOG 427, 2026-12-07); Live is the way out. */}
             <Choice
               data="sports-wait"
               on={!!p?.hideSportsScores}
               title="After you've watched"
-              line="A game that's begun says only when it started, until you tap Show the score"
-              onPick={() => p && save({ hideSportsScores: true }, "Sports scores wait for Show the score", { hideSportsScores: false })}
+              line="This week's games (today's, in a daily sport) stay hidden until you show them or watch along"
+              recommended
+              onPick={() => p && save({ hideSportsScores: true }, "Sports scores wait until you've watched", { hideSportsScores: false })}
+            />
+            <Choice
+              data="sports-live"
+              on={!p?.hideSportsScores}
+              title="Live"
+              line="Every score as it happens"
+              onPick={() => p && save({ hideSportsScores: false }, "Sports show live", { hideSportsScores: true })}
             />
           </div>
         </PageSection>

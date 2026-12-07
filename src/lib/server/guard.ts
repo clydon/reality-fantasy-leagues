@@ -37,14 +37,15 @@ export function progressFrom(mark: number | null | undefined, immediate: boolean
 
 /**
  * Whether a season's results show straight away for this person: a show's by Hide scores (show_results_immediately), a sport's by
- * its own line, Sports scores too (hide_sports_scores, off by default: sports are live; U1's sports slice, 2026-11-09).
+ * its own line, Sports scores too (hide_sports_scores: on by default since 2026-12-07, the spoiler shield, BACKLOG 427; held games
+ * outside the hold window count as seen, src/lib/server/sports/held.ts ageMarks).
  */
 const IMMEDIATE_SQL = (user: string, season: string) =>
   // The season's own choice first (settings Round 2, A7: show_follows.results, set on the show's settings page), then the account's.
   `CASE WHEN (SELECT results FROM show_follows WHERE user_id = ${user} AND season_id = ${season}) IS NOT NULL
         THEN (SELECT results = 'now' FROM show_follows WHERE user_id = ${user} AND season_id = ${season})
         WHEN (SELECT sh.kind FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = ${season}) = 'sport'
-        THEN NOT COALESCE((SELECT hide_sports_scores FROM user_settings WHERE user_id = ${user}), false)
+        THEN NOT COALESCE((SELECT hide_sports_scores FROM user_settings WHERE user_id = ${user}), true)
         ELSE COALESCE((SELECT show_results_immediately FROM user_settings WHERE user_id = ${user}), false) END`;
 
 /** Whether results on this season show straight away for this person (the season's own choice, else the account's). */

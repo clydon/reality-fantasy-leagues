@@ -1229,7 +1229,15 @@ league's current week, a daily league's latest day until the next day's first ga
 shown game remembered on the account, later games held anew; held for everyone (the journey's "What's held"). Assumed: the hub's
 strip holds the same; Settings keeps an off switch. Backend first: shown games kept on the account (today: the visit). Backend first:
 reveals kept on the account, standings counted through seen games, kickoff windows. Open questions in the journey's end.
-[L · sports · decided; ready to build]
+**Built 2026-12-07 on branch `spoiler-shield`** (not pushed; walk round 23b 18 of 18; tsc, npm test 2,921; eslint src only BACKLOG
+26's three). Left, or noticed:
+- (g) The hub's strip holds by the same rule, but its held tile keeps the eye and its sheet: two taps to Watch along, not the card's one.
+- (h) Standings held whole while a game in the window is; the journey's "through the games you've seen" (records less the held games)
+  is still a server step.
+- (i) Sports checks that assumed scores live by default (check-sport-week, check-sports-couch, story-league-page …) will need
+  `hideSportsScores: false` set where they mean live; sport-week-world's cleanup now resets to held.
+- (j) A game watched live counts as seen on this phone only (localStorage, 4 days), not yet on the account like a shown one.
+[L · sports · built on a branch; waits on the push]
 
 **426. A sports league opens on Schedule: what's left (2026-12-06).** This week retired into Schedule (the user: "it feels redundant.
 start with schedule (and scores), then games tab, players, chat"), with Scores · Standings · Playoffs and Your team on top; built on

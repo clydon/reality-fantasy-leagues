@@ -15,8 +15,8 @@
 // Under a game of yours, This week's foot came with it: your games on it (your pick, how it went), who's watching, the couch's to join.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Eye, MessageCircle } from "lucide-react";
-import { useCurrentCouch, useHome, useLaps, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useWatching, type JoinGame, type OpenLap, type WeekGame } from "../data";
+import { Check, ChevronDown, ChevronRight, MessageCircle } from "lucide-react";
+import { useCurrentCouch, useHome, useLaps, useLeagueStandings, useMySportsGames, useRoomCounts, useWatching, type JoinGame, type OpenLap, type WeekGame } from "../data";
 import { JoinGameSheet } from "../couch/join-game";
 import { LapRow, LapSheet, useOpenLap } from "../sports/lap";
 import { StakeFoot, StakeHead, useMatchups } from "../sports/your-games";
@@ -26,10 +26,11 @@ import { useSearchParams } from "next/navigation";
 import { TeamSchedulePane } from "./team-page";
 import { paths } from "../routes";
 import { SportsLabel, TeamMark } from "../sports/parts";
-import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import type { Fan } from "../sports/scorebug";
-import { begun, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { begun, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
+import { ShieldRow, ShowAllSheet } from "../sports/shield";
+import { gameName, showGames, useHeldGames } from "../sports/held";
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
 import { MoveStrip, useGameCards, useTableTeams } from "./league-page";
 import type { LeagueNow } from "@/lib/sports/league-now";
@@ -209,11 +210,9 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const home = useHome().data;
   const { teams, solo, meId } = useTableTeams(league);
   const mine = useMySportsGames(true).data?.games;
-  const recordings = useSportsRecordings().data?.recordings;
   const hide = useHideSports();
   // Nothing drawn until Hide sports scores is known: a moment's open row would be a spoiler (scores.tsx useHideSportsKnown).
   const known = useHideSportsKnown();
-  const shownNow = useShownScores();
   const talk = useRoomCounts(league, useCurrentCouch(home)?.id ?? null).data?.counts ?? {};
   const [showing, setShowing] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -224,7 +223,6 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
 
   const days = week.days.filter((d) => d.day >= step.from && d.day <= step.to);
   const games = days.flatMap((d) => d.games);
-  const recorded = new Set((recordings ?? []).map((r) => r.game));
   const played = new Map((mine ?? []).filter((m) => m.league === league).map((m) => [m.event, m]));
   const fansBy = new Map(teams.map((t) => [t.id, t.followers as Fan[]]));
   const yoursOf = (g: WeekGame) => played.has(g.id) || g.sides.some((s) => (fansBy.get(s.id) ?? []).some((f) => f.id === meId));
@@ -242,7 +240,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const [sheetLap, setSheetLap] = useState<OpenLap | null>(null);
   const lapOn = !solo && couchId && openLap ? openLap.event : null;
   // Hidden games that have begun (not ones you're watching as if live: those wait for "I've watched it").
-  const hiddenBegun = games.filter((g) => begun(g, now) && !recorded.has(g.id) && hide && !shownNow.has(g.id));
+  const held = useHeldGames(league);
   const label = byDay ? (step.from === today ? "today" : `${weekdayOf(step.from)} ${md(step.from)}`) : step.label;
 
   const row = (g: WeekGame) => (
@@ -276,17 +274,9 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
 
   return (
     <div data-scores-list={step.key}>
-      {/* Hiding scores: one way to show the chosen week's, which asks first (the check: one tap showed a week for good). */}
-      {known && hiddenBegun.length > 0 && (
-        <button
-          type="button"
-          data-show-scores
-          onClick={() => setShowing(true)}
-          className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
-        >
-          <Eye className="size-4" aria-hidden /> Show scores
-        </button>
-      )}
+      {/* The spoiler shield (BACKLOG 427): scores hidden, how many are held now (the hold window's: a week, a day), Show all. One
+          game shows by holding its cover on its card. */}
+      {known && hide && <ShieldRow held={held.games.length} onShowAll={() => setShowing(true)} />}
       {!known || (week.loading && !games.length) ? (
         <RowsLoading />
       ) : week.error && !games.length ? (
@@ -437,28 +427,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           </div>
         </Sheet>
       )}
-      <Sheet open={showing} onOpenChange={setShowing} title={`Show ${byDay ? (step.from === today ? "today's" : `${weekdayOf(step.from)}'s`) : `${step.label}'s`} scores?`} subtitle={`${hiddenBegun.length} ${hiddenBegun.length === 1 ? "game has" : "games have"} started`}>
-        <div data-show-scores-ask className="flex flex-col gap-2.5 pb-1">
-          <Btn
-            tone="ink"
-            wide
-            data-show-scores-yes
-            onClick={() => {
-              setShowing(false);
-              hiddenBegun.forEach((g) => showScore(g.id, league));
-            }}
-          >
-            Show {hiddenBegun.length === 1 ? "the score" : `all ${hiddenBegun.length}`}
-          </Btn>
-          <Btn wide data-show-scores-no onClick={() => setShowing(false)}>
-            Keep hiding
-          </Btn>
-          {/* What it moves, as the one game's Show the score says it. */}
-          <p className="text-[14px] leading-snug text-muted-foreground">
-            Shows them until you close the app, and counts {byDay ? "this day" : "this week"} as watched in your games. To watch one as if live, tap its eye.
-          </p>
-        </div>
-      </Sheet>
+      <ShowAllSheet open={showing} onOpenChange={setShowing} names={held.games.map(gameName)} onShow={() => showGames(held.games, league)} />
     </div>
   );
 }

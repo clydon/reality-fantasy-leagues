@@ -2124,45 +2124,41 @@ async function busyWorld(pool) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// The spoil world (2026-12-07, a human walkthrough design session: no scores spoiled walking into the hub or a league's page). On
-// results-world.js (--clinch): tonight's Bills at Chiefs and Bengals at Ravens finished a few hours ago (alex has Pick'ems and an
-// Over/under on them), past weeks played, standings with clinches; then Eagles at Jets put on now (30 minutes in). Conor (alex, the
-// Eagles) recorded Bills at Chiefs and opens the app before watching it; Andrew (riley, the Jets) is 20 minutes behind his Jets game.
-// Both on the app's defaults (Sports scores: Live). The `spoiled` check reads what a person would see without scrolling.
+// The spoil world (2026-12-07, a human walkthrough design session: no scores spoiled walking into the hub or a league's page; BACKLOG
+// 427). On results-world.js (--clinch): tonight's Bills at Chiefs and Bengals at Ravens finished a few hours ago (alex has Pick'ems and
+// an Over/under on them), past weeks played, standings with clinches; then Eagles at Jets put on now (30 minutes in). Conor (alex,
+// the Eagles) recorded Bills at Chiefs; Andrew (riley, the Jets) is 20 minutes behind his Jets game. Round 23 walked it before the
+// shield; since the build (round 23b) it walks the shield as built: held by default, a short tap's hint, a hold to show one, Hide
+// again, a reveal kept with the account (a fresh visit), last week shown by its age, Show all, Watch along in one tap. `clean` reads
+// the first view for anything that gives a result: a card's score or record, a standings or playoff row, a result row not held, the
+// hub strip's game clock.
 
 async function spoilWorld(pool) {
   const rw = require("./results-world");
   const w = await rw.up(pool, { clinch: true, fixture: false });
   const FB = require("./pickem-week-world").FB;
   const EJ = "96250";
+  const BK = "96281";
+  const CB = "96282";
   await w.kickoff(EJ, 30);
   const league = `${BASE}/league/${FB}`;
-  // Tonight's finals (home first): Chiefs 27 Bills 24, Ravens 23 Bengals 20; the live game 7-3.
-  /** What a person would read as a result in the first phone view: scores beside teams, Final, W/L, a ✓ or ✗, a record. */
-  const spoiled = (p) =>
+  const clean = (p) =>
     p.evaluate(() => {
-      const seen = [];
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-        const t = n.textContent.replace(/\s+/g, " ").trim();
-        if (!t) continue;
-        const r = document.createRange();
-        r.selectNodeContents(n);
-        const b = r.getBoundingClientRect();
-        const cs = n.parentElement && getComputedStyle(n.parentElement);
-        if (!(b.width && b.height && b.bottom > 0 && b.top < innerHeight && cs && cs.visibility !== "hidden" && cs.opacity !== "0")) continue;
-        seen.push(t);
-      }
-      const all = seen.join(" · ");
-      const hits = [];
-      for (const re of [/\b(27|24|23|20)\b/g, /\bFinal\b(?! · not seen)/g, /[✓✗]/g, /\b\d{1,2}-\d{1,2}(-\d)?\b/g, /\b(won|lost|beat|Win|Loss)\b/g, /\bQ[1-4]\b|\b\d{1,2}:\d{2} - (1st|2nd|3rd|4th)\b/g])
-        for (const m of all.matchAll(re)) hits.push(m[0]);
-      return { hits: [...new Set(hits)], view: all.slice(0, 420) };
+      const vis = (el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && cs.visibility !== "hidden" && cs.opacity !== "0";
+      };
+      const sel = { score: "[data-card-score]", record: "[data-card-record]", standing: "[data-standing-row]", picture: "[data-picture-row]", result: "[data-result-row]:not([data-result-held])" };
+      const hits = Object.entries(sel)
+        .map(([k, q]) => [k, [...document.querySelectorAll(q)].filter(vis).length])
+        .filter(([, n]) => n);
+      const strip = document.querySelector("[data-scores-strip]");
+      const clock = strip && vis(strip) ? /\bQ[1-4]\b|\b\d{1,2}:\d{2}\b(?!\s?[AP]M)/.exec(strip.textContent || "") : null;
+      if (clock) hits.push(["strip clock", clock[0]]);
+      return { ok: hits.length === 0, note: hits.length ? `would read: ${hits.map(([k, n]) => `${k} ${n}`).join(", ")}` : "nothing that reads as a result" };
     });
-  const clean = async (p) => {
-    const s = await spoiled(p);
-    return { ok: s.hits.length === 0, note: `${s.hits.length ? `would read: ${s.hits.join(", ")}` : "nothing that reads as a result"} ‖ ${s.view}` };
-  };
+  const cardScores = (p, id) => p.locator(`[data-game-card="${id}"] [data-card-score]`).count();
   const openAs = async (who) => {
     const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
     await b.page.context().addInitScript(() =>
@@ -2180,119 +2176,94 @@ async function spoilWorld(pool) {
     return b;
   };
   const home = (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }).then(() => p.locator("[data-hub]").first().waitFor({ timeout: 30000 }));
-  const tab = (p, name) => p.locator('nav[aria-label="League"] a').filter({ hasText: name }).click({ timeout: 6000 });
-  let taps = 0;
-  const tap = async (loc) => {
-    taps++;
-    await loc.click({ timeout: 8000 });
+  const toLeague = (p) => p.goto(league, { waitUntil: "load" }).then(() => p.locator("[data-scores-list]").first().waitFor({ timeout: 30000 }));
+  const cover = (p, id) => p.locator(`[data-game-card="${id}"] [data-held-cover]`).first();
+  /** Press on a game's cover for `ms` and let go, as a thumb does. */
+  const press = async (p, id, ms) => {
+    const c = cover(p, id);
+    await c.scrollIntoViewIfNeeded({ timeout: 8000 });
+    const box = await c.boundingBox();
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.mouse.down();
+    await p.waitForTimeout(ms);
+    await p.mouse.up();
   };
   try {
-    // Conor: recorded Bills at Chiefs (his Pick'em and Over/under on it); it ended a few hours ago. He opens the app to start it.
+    // Conor: recorded Bills at Chiefs (his Pick'em and Over/under on it); it ended a few hours ago.
     let b = await openAs("alex");
     await scenario("sp-conor", "Sunday, late: I recorded Bills at Chiefs. Open the app without learning who won", "Conor tinkers: Pick'ems on both of tonight's games, an Over/under, the week's Pick'em. He hasn't watched; he wants his watch along from kickoff and nothing else spoiled on the way.", b, [
-      { you: "Open the app (the hub)", expect: "Tonight's games say they're over (or nothing), never who won; my league one tap away", do: home, wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Scroll the hub once", expect: "Still nothing that reads as a result (the strip, my games, the couch)", do: (p) => p.mouse.wheel(0, 700), wait: 1500, check: (a, bf, p) => clean(p) },
-      { you: "Tap the league's card", expect: "The league's page; tonight's results held; a clear control that they're hidden and how to show them", do: async (p) => {
-        await p.evaluate(() => scrollTo(0, 0));
-        const card = p.locator("[data-league-card]").first();
-        if (await card.count()) await card.click({ timeout: 8000 });
-        else await p.goto(league, { waitUntil: "load" });
-      }, wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Scroll Schedule", expect: "Tonight's two games held (Started / Final, not seen), older weeks too or one control for all", do: (p) => p.mouse.wheel(0, 700), wait: 1500, check: (a, bf, p) => clean(p) },
-      { you: "Scroll again", expect: "Same: no score, no ✓ or ✗ on my picks", do: (p) => p.mouse.wheel(0, 700), wait: 1500, check: (a, bf, p) => clean(p) },
-      { you: "Tap Standings", expect: "Held: tonight changed the table (the Chiefs' and Bills' records)", do: async (p) => {
+      { you: "Open the app (the hub)", expect: "Nothing that reads as a result: the live game and tonight's finals held", do: home, wait: 5000, check: (a, bf, p) => clean(p) },
+      { you: "Open the league", expect: "Scores hidden, how many held, Show all; every begun game this week covered", do: toLeague, wait: 4000, check: async (a, bf, p) => {
+        const c = await clean(p);
+        const shield = (await p.locator("[data-shield]").innerText().catch(() => "")).replace(/\s+/g, " ");
+        return { ok: c.ok && /held/.test(shield), note: `${shield} ‖ ${c.note}` };
+      } },
+      { you: "Scroll Schedule", expect: "Tonight's two games covered, Watch along on each", do: (p) => p.mouse.wheel(0, 700), wait: 1500, check: async (a, bf, p) => {
+        const c = await clean(p);
+        const watch = await p.locator("[data-card-watch]").count();
+        return { ok: c.ok && watch >= 2, note: `${watch} Watch along on cards ‖ ${c.note}` };
+      } },
+      { you: "Tap Standings", expect: "Held, naming the games it would give away, with Show them", do: async (p) => {
         await p.evaluate(() => scrollTo(0, 0));
         await p.waitForTimeout(600);
         await p.locator("[data-schedule-views]").getByText("Standings", { exact: true }).first().click({ timeout: 6000 });
-      }, wait: 2500, check: (a, bf, p) => clean(p) },
-      { you: "Tap Playoffs", expect: "Held the same way (clinches move with tonight's results)", do: async (p) => {
-        await p.evaluate(() => scrollTo(0, 0));
-        await p.waitForTimeout(600);
-        await p.locator("[data-schedule-views]").getByText("Playoffs", { exact: true }).first().click({ timeout: 6000 });
-      }, wait: 2500, check: (a, bf, p) => clean(p) },
-      { you: "Tap the Games tab", expect: "My games on Bills at Chiefs with no ✓ / ✗ or points yet", do: (p) => tab(p, "Games"), wait: 4000, check: (a, bf, p) => clean(p) },
-      { you: "Tap Your picks (the line atop Games)", expect: "Tonight's picks held; older weeks fine", optional: true, do: (p) => p.locator("[data-picks-line]").first().click({ timeout: 6000 }), wait: 3500, check: (a, bf, p) => clean(p) },
-      { you: "Phone Back", expect: "The Games tab", do: phoneBack, wait: 2500 },
-      { you: "Tap the Players tab", expect: "Stats through the last game I've seen, or held", optional: true, do: (p) => tab(p, "Players"), wait: 4000, check: (a, bf, p) => clean(p) },
-      { you: "Find Bills at Chiefs's watch along from kickoff (count taps from Schedule)", expect: "Two or three taps: the game, Watch along from the start", do: async (p) => {
-        taps = 0;
-        await tab(p, "Schedule");
-        await p.waitForTimeout(2500);
-        const card = p.locator('[data-game-card="96281"]').first();
-        await card.scrollIntoViewIfNeeded({ timeout: 8000 });
-        await tap(card.locator("[data-card-open]").first());
-        return { note: `tap ${taps}: the card's top line` };
-      }, wait: 2500, check: async (a, bf, p) => ({ ok: a.dialogs.length > 0, note: `sheet: ${a.dialogs.join(", ")}; ${(await clean(p)).note}` }) },
-      { you: "Tap Watch along", expect: "It asks where I am (from the start), never shows the score", do: async (p) => {
-        await tap(p.locator("[role=dialog]").getByRole("button", { name: /watch along/i }).first());
-        return { note: `tap ${taps}` };
-      }, wait: 4000, check: (a, bf, p) => clean(p) },
-      { you: "Phone Back", expect: "Back on the schedule, nothing shown", do: phoneBack, wait: 3000, check: (a, bf, p) => clean(p) },
-      { you: "Mis-tap: Show the score on Bengals at Ravens (meant to scroll)", expect: "It asks first, or I can take it back before it shows", optional: true, do: async (p) => {
-        const card = p.locator('[data-game-card="96282"]').first();
-        await card.scrollIntoViewIfNeeded({ timeout: 8000 });
-        const btn = card.locator("[data-show-score], [data-card-eye]").first();
+      }, wait: 2500, check: async (a, bf, p) => {
+        const c = await clean(p);
+        const line = (await p.locator("[data-standings-hidden]").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 140);
+        return { ok: c.ok && !!line, note: `${line} ‖ ${c.note}` };
+      } },
+      { you: "Back to Scores; tap Watch along on Bills at Chiefs", expect: "One tap to Watch from (kickoff or my TV's clock), no score", do: async (p) => {
+        await p.locator("[data-schedule-views]").getByText("Scores", { exact: true }).first().click({ timeout: 6000 });
+        await p.waitForTimeout(1500);
+        const btn = p.locator(`[data-game-card="${BK}"] [data-card-watch]`);
+        await btn.scrollIntoViewIfNeeded({ timeout: 8000 });
         await btn.click({ timeout: 6000 });
-      }, wait: 1500, check: (a, bf, p) => clean(p) },
-      { you: "Come back an hour later (a fresh visit)", expect: "What I chose to show is remembered; nothing else", do: async (p) => {
-        await p.evaluate(() => sessionStorage.clear());
-        await p.goto(league, { waitUntil: "load" });
-      }, wait: 5000, check: (a, bf, p) => clean(p) },
+      }, wait: 4000, check: async (a, bf, p) => ({ ...(await clean(p)), ok: /page=live/.test(a.path) && (await clean(p)).ok, note: `${a.path} ‖ ${(await clean(p)).note}` }) },
+      { you: "Phone Back", expect: "The schedule, still held", do: phoneBack, wait: 3000, check: (a, bf, p) => clean(p) },
+      { you: "Mis-tap: a quick tap on Bengals at Ravens's cover", expect: "\"Hold to show\", nothing shown", do: (p) => press(p, CB, 120), wait: 400, check: async (a, bf, p) => ({ ok: (await p.locator("[data-hold-hint]").count()) === 1 && (await cardScores(p, CB)) === 0, note: `hint ${await p.locator("[data-hold-hint]").count()}, scores ${await cardScores(p, CB)}` }) },
+      { you: "Hold its cover", expect: "The ring fills; Bengals at Ravens's score shows; Hide again offered", do: (p) => press(p, CB, 750), wait: 900, check: async (a, bf, p) => ({ ok: (await cardScores(p, CB)) === 2 && a.toasts.some((t) => /Hide again/.test(t)), note: `scores ${await cardScores(p, CB)}; ${a.toasts.join(" / ")}` }) },
+      { you: "Tap Hide again (that was a mistake)", expect: "Covered again", do: (p) => p.getByRole("button", { name: "Hide again" }).click({ timeout: 4000 }), wait: 900, check: async (a, bf, p) => ({ ok: (await cardScores(p, CB)) === 0, note: `scores ${await cardScores(p, CB)}` }) },
+      { you: "Hold it again, for real", expect: "Shown", do: (p) => press(p, CB, 750), wait: 1500, check: async (a, bf, p) => (await cardScores(p, CB)) === 2 },
+      { you: "Come back tomorrow on another phone (a fresh visit: this phone's memory cleared)", expect: "Bengals at Ravens still shown (kept with my account); Bills at Chiefs still held", do: async (p) => {
+        await p.evaluate(() => {
+          sessionStorage.clear();
+          localStorage.removeItem("gys-seen-games");
+        });
+        await toLeague(p);
+        await p.locator(`[data-game-card="${CB}"]`).first().scrollIntoViewIfNeeded({ timeout: 8000 });
+      }, wait: 3500, check: async (a, bf, p) => ({ ok: (await cardScores(p, CB)) === 2 && (await cardScores(p, BK)) === 0, note: `Bengals at Ravens scores ${await cardScores(p, CB)}, Bills at Chiefs ${await cardScores(p, BK)}` }) },
+      { you: "Look at last week (Week 11)", expect: "Its games show: last week's are seen by their age", do: async (p) => {
+        await p.evaluate(() => scrollTo(0, 0));
+        await p.locator("[data-step]").filter({ hasText: /Week 11/ }).first().click({ timeout: 8000 });
+      }, wait: 3500, check: async (a, bf, p) => {
+        const n = await p.locator("[data-card-score]").count();
+        return { ok: n > 0, note: `${n} scores on last week's cards` };
+      } },
+      { you: "Back to this week; Show all", expect: "It asks first, naming the games", do: async (p) => {
+        await p.locator("[data-step]").filter({ hasText: /Week 12/ }).first().click({ timeout: 8000 });
+        await p.waitForTimeout(2000);
+        await p.locator("[data-shield-all]").click({ timeout: 6000 });
+      }, wait: 1200, check: async (a, bf, p) => ({ ok: (await p.locator("[data-show-all-ask]").count()) === 1, note: (await p.locator("[data-show-all-ask]").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 140) }) },
+      { you: "Keep hiding (changed my mind)", expect: "Nothing shown", do: (p) => p.locator("[data-show-all-no]").click({ timeout: 6000 }), wait: 900, check: async (a, bf, p) => (await cardScores(p, BK)) === 0 },
+      { you: "Show all, Show them", expect: "Every game this week shows; the shield says nothing's held", do: async (p) => {
+        await p.locator("[data-shield-all]").click({ timeout: 6000 });
+        await p.waitForTimeout(900);
+        await p.locator("[data-show-all-yes]").click({ timeout: 6000 });
+      }, wait: 2000, check: async (a, bf, p) => {
+        const shield = (await p.locator("[data-shield]").innerText().catch(() => "")).replace(/\s+/g, " ");
+        return { ok: (await cardScores(p, BK)) === 2 && /Nothing held/.test(shield), note: shield };
+      } },
     ]);
     await b.close().catch(() => {});
 
     // Andrew: the Jets fan, 20 minutes behind his Jets game (Eagles at Jets, 30 minutes in). Drives by.
     b = await openAs("riley");
     await scenario("sp-andrew", "Jets on, I'm 20 minutes behind: get to the watch along without seeing the score", "Andrew drives by: he follows the Jets, started the game late on his DVR, and wants the watch along at his moment, quickly.", b, [
-      { you: "Open the app (the hub)", expect: "The Jets game on now, without its score (I'm behind); a way in at my moment", do: home, wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Tap the Jets game (wherever it is)", expect: "Its sheet asks where I am before anything else", do: async (p) => {
-        const bug = p.locator(`[data-bug="${EJ}"], [data-scores-strip] [data-game="${EJ}"], [data-scores-strip] button, [data-scores-strip] a`).first();
-        if (await bug.count()) await bug.click({ timeout: 6000 });
-        else await p.goto(league, { waitUntil: "load" });
-      }, wait: 3500, check: (a, bf, p) => clean(p) },
-      { you: "Escape; open the league", expect: "The league's page, the live game held", do: async (p) => {
-        await p.keyboard.press("Escape");
-        await p.goto(league, { waitUntil: "load" });
-      }, wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Tap the Jets game's card", expect: "Its sheet, Watch along first, no score", do: async (p) => {
-        const card = p.locator(`[data-game-card="${EJ}"]`).first();
-        await card.scrollIntoViewIfNeeded({ timeout: 8000 });
-        await card.locator("[data-card-open]").first().click({ timeout: 6000 });
-      }, wait: 2500, check: (a, bf, p) => clean(p) },
-      { you: "Tap Watch along", expect: "Where am I? Kickoff, or my TV's clock", do: (p) => p.locator("[role=dialog]").getByRole("button", { name: /watch along/i }).first().click({ timeout: 6000 }), wait: 4000, check: (a, bf, p) => clean(p) },
+      { you: "Open the app (the hub)", expect: "The Jets game on now, held (no score, no clock)", do: home, wait: 5000, check: (a, bf, p) => clean(p) },
+      { you: "Open the league", expect: "Your team's game first, covered, a yellow Watch along on it", do: toLeague, wait: 4000, check: async (a, bf, p) => ({ ...(await clean(p)), note: `${await p.locator(`[data-game-card="${EJ}"] [data-card-watch]`).count()} Watch along on the Jets game ‖ ${(await clean(p)).note}` }) },
+      { you: "Tap Watch along", expect: "Watch from: kickoff, or my TV's clock (one tap)", do: (p) => p.locator(`[data-game-card="${EJ}"] [data-card-watch]`).first().click({ timeout: 8000 }), wait: 4000, check: async (a, bf, p) => ({ ok: /page=live/.test(a.path) && (await clean(p)).ok, note: a.path }) },
     ]);
     await b.close().catch(() => {});
-
-    // Conor again with today's "After you've watched" on (Settings › When results show › Sports), to see the hidden mode as built.
-    const me = await w.call("alex");
-    const setHide = (on) => me.call("PUT", "/api/me/profile", { hideSportsScores: on });
-    await setHide(true);
-    b = await openAs("alex");
-    await scenario("sp-hidden", "The same night with today's sports setting on \"After you've watched\"", "What hiding looks like today: the hub, Schedule, Standings, a week's Show scores, then showing one game.", b, [
-      { you: "Open the app (the hub)", expect: "The live game and tonight's finals held", do: home, wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Open the league", expect: "Held games say so; one clear way to show them", do: (p) => p.goto(league, { waitUntil: "load" }), wait: 5000, check: (a, bf, p) => clean(p) },
-      { you: "Scroll Schedule", expect: "Every begun game held the same way", do: (p) => p.mouse.wheel(0, 700), wait: 1500, check: (a, bf, p) => clean(p) },
-      { you: "Tap Standings", expect: "Held, saying why", do: async (p) => {
-        await p.evaluate(() => scrollTo(0, 0));
-        await p.waitForTimeout(600);
-        await p.locator("[data-schedule-views]").getByText("Standings", { exact: true }).first().click({ timeout: 6000 });
-      }, wait: 2500, check: (a, bf, p) => clean(p) },
-      { you: "Back to Scores, tap Show scores", expect: "It asks first, naming how many", do: async (p) => {
-        await p.locator("[data-schedule-views]").getByText("Scores", { exact: true }).first().click({ timeout: 6000 });
-        await p.waitForTimeout(1500);
-        await p.locator("[data-show-scores]").first().click({ timeout: 6000 });
-      }, wait: 1500, check: async (a) => a.dialogs.length > 0 },
-      { you: "Tap Keep hiding", expect: "Nothing shown, the sheet down", do: (p) => p.locator("[data-show-scores-no]").click({ timeout: 6000 }), wait: 1200, check: (a, bf, p) => clean(p) },
-      { you: "Open Bengals at Ravens's eye, Show the score", expect: "That one game shows; the others stay held", do: async (p) => {
-        const card = p.locator('[data-game-card="96282"]').first();
-        await card.scrollIntoViewIfNeeded({ timeout: 8000 });
-        await card.locator("[data-card-eye]").first().click({ timeout: 6000 });
-        await p.waitForTimeout(1200);
-        await p.locator("[role=dialog]").getByText("Show the score", { exact: true }).first().click({ timeout: 6000 });
-      }, wait: 2000 },
-    ]);
-    await b.close().catch(() => {});
-    await setHide(false);
   } finally {
     await w.down({ keep: args.includes("--keep") });
   }

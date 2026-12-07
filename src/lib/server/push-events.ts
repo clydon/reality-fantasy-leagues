@@ -459,7 +459,7 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
   notifyAfter("chat", async () => {
     const [{ rows: members }, { rows: couch }] = await Promise.all([
       pool.query(
-        `SELECT cm.user_id, COALESCE(us.hide_sports_scores, false) AS hides,
+        `SELECT cm.user_id, COALESCE(us.hide_sports_scores, true) AS hides,
                 EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = cm.user_id AND r.game_id = $3) AS recording
            FROM couch_members cm
            JOIN league_follows lf ON lf.user_id = cm.user_id AND lf.league = $2

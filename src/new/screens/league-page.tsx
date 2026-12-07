@@ -16,7 +16,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
-import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
+import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
@@ -25,6 +25,8 @@ import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
+import { showGames } from "../sports/held";
+import { useOpenSportLive } from "../sports/live-view";
 import { useWeekPicks } from "../sports/week-picks";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { LeagueScores } from "./league-scores";
@@ -277,6 +279,13 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
   const ownPick = useOwnPick(league);
   const week = useWeekPicks(league);
   const nav = useNav();
+  const openLive = useOpenSportLive();
+  const setWatching = useSetWatching(couchId, league);
+  // As the game's sheet does it (sports/team.tsx watchAlong): opening it tells the couch you're watching, then the live view.
+  const watchAlong = (g: WeekGame) => {
+    if (couchId && !(g.state === "post" || g.final)) void setWatching(g.id, true).catch(() => {});
+    openLive(league, g.id);
+  };
   const callOf = (g: WeekGame): CardCall | null => {
     if (week.sheetOf(g.id)) {
       const side = week.pickOf(g.id);
@@ -320,6 +329,13 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
       pickers={week.sheetOf(g.id) ? week.pickersOf(g.id) : null}
       onOpen={o.inSheet ? undefined : () => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
       solo={solo}
+      // The spoiler shield (BACKLOG 427): held, its scores sit under one cover you hold to show, and Watch along is on its face,
+      // yellow for your team's game on now (one tap to Watch from: kickoff or your TV's clock).
+      shield={{
+        onShow: () => showGames([g], league),
+        onWatch: () => watchAlong(g),
+        strong: g.state === "in" && g.sides.some((x) => mine.some((t) => t.id === x.id)),
+      }}
     />
   );
   return cardOf;

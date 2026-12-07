@@ -5,6 +5,8 @@
 
 export interface GameMoment {
   id: string;
+  /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Without it a game is never aged out. */
+  league?: string;
   at: string | null;
   state: "pre" | "in" | "post";
   final: boolean;

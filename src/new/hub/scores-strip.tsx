@@ -27,7 +27,7 @@ import {
 } from "../data";
 import { Sheet } from "../ui/sheet";
 import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
-import { seenBefore, useHideSports, useNow, useShownScores } from "../sports/scores";
+import { seenBefore, useGameScores, useNow } from "../sports/scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 import type { MyGame } from "@/lib/server/sports/mine";
 
@@ -55,8 +55,13 @@ function useStripGames(home: Home, couch: Couch | null) {
   // A team of yours with nothing left this week (a bye): the week after, for its next game.
   const later = useSportsWeek(plusDays(now, 6), leagues, any && !!first && needsLaterWeek(firstGames, yours, now)).data;
   const recordings = useSportsRecordings(any).data?.recordings;
-  const hide = useHideSports();
-  const shownNow = useShownScores();
+  // Held as every sports screen holds it (scores.tsx useGameScores: the spoiler shield's window, your shown games, as if live, your own
+  // clock), so the hub and a league's page always agree (BACKLOG 427).
+  const score = useGameScores();
+  const heldNow = (g: (typeof firstGames)[number]) => {
+    const s = score(g);
+    return s.started && !s.open;
+  };
   const games = [...firstGames, ...(later?.days ?? []).flatMap((d) => d.games)];
   const played = new Map((mine ?? []).map((m) => [m.event, m]));
   const recorded = new Set((recordings ?? []).map((r) => r.game));
@@ -64,7 +69,7 @@ function useStripGames(home: Home, couch: Couch | null) {
     games,
     yours,
     played,
-    hidden: (g) => recorded.has(g.id) || (hide && !shownNow.has(g.id)),
+    hidden: (g) => recorded.has(g.id) || heldNow(g),
     seen: seenBefore,
     now,
     dayOf: localDay,
@@ -84,7 +89,7 @@ function useStripGames(home: Home, couch: Couch | null) {
   // The lead tile's count: moves, not games (a week's sheet is one).
   const moves = new Set(listed.map(({ g }) => played.get(g.id) ?? null).filter((p) => moveOn(p)).map((p) => `${p!.leagueId}|${p!.episode}`)).size;
   // The rest of your leagues' games, for the sheet only (the strip stays yours), hidden the same way.
-  const around: Bug[] = aroundGames({ games, skip: new Set(listed.map((x) => x.g.id)), hidden: (g) => recorded.has(g.id) || (hide && !shownNow.has(g.id)), now, dayOf: localDay }).map(({ g, bucket }) => ({
+  const around: Bug[] = aroundGames({ games, skip: new Set(listed.map((x) => x.g.id)), hidden: (g) => recorded.has(g.id) || heldNow(g), now, dayOf: localDay }).map(({ g, bucket }) => ({
     g,
     bucket,
     fans: [fansOf(g, 0), fansOf(g, 1)],

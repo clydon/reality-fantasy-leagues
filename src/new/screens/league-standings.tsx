@@ -14,7 +14,14 @@ import { ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { useLeagueStandings, useLeagueTeamList, useSportsRecordings } from "../data";
 import { Faces } from "../ui/bars";
 import { SportsLabel, TeamMark } from "../sports/parts";
-import { clockOf, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { clockOf, showScore, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { ShowAllSheet } from "../sports/shield";
+import { gameName, showGames, useHeldGames } from "../sports/held";
+import type { WeekGame } from "../data";
+
+/** What a held table says: which games it would give away ("The standings count Bills at Chiefs, which you haven't seen."). */
+const heldLine = (games: WeekGame[], what: string) =>
+  games.length === 1 ? `${what} count ${gameName(games[0])}, which you haven’t seen.` : `${what} count ${games.length} games you haven’t seen: ${games.slice(0, 3).map(gameName).join(", ")}${games.length > 3 ? "…" : ""}.`;
 import { openSports, useLeagueWeek } from "../sports/sheets";
 import { columnsOf, couchFirst, defaultView, notesOf, playoffPicture, splitsOf, viewOf, viewWords, type Column, type PictureRow, type ShownGroup, type Standings, type View } from "@/lib/sports/standings";
 import type { LeagueNow } from "@/lib/sports/league-now";
@@ -55,7 +62,6 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
   const known = useHideSportsKnown();
-  const hide = useHideSports();
   const shown = useShownScores();
   const now = useNow();
   const recordings = useSportsRecordings().data?.recordings;
@@ -66,7 +72,11 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
 
   // A game in this league watched as if live, begun and not yet watched: the table would give its result away.
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
-  const held = !shown.has(shownKey(league)) && (hide || !!recording);
+  // Held while a game in the league's hold window is (the spoiler shield, BACKLOG 427: this week, or the latest day), or while one you
+  // watch as if live is on; seen or shown, they show.
+  const heldGames = useHeldGames(league).games;
+  const [asking, setAsking] = useState(false);
+  const held = heldGames.length > 0 || (!!recording && !shown.has(shownKey(league)));
   // Its name from this week's games ("Eagles at Jets"), so you can judge what showing the table would give away.
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null, !!recording);
   const recorded = recording ? week.games.find((g) => g.id === recording.game) : undefined;
@@ -151,19 +161,20 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
           <SportsLabel>{groups[0].name}</SportsLabel>
           <div className="rounded-[4px] bg-card px-3.5 py-3.5">
             <p className="text-[15px] leading-snug">
-              {recording && !hide
-                ? `You’re watching ${recordingName ?? "a game"} as if live. The standings would give it away.`
-                : "Standings carry every result so far."}
+              {heldGames.length
+                ? heldLine(heldGames, "The standings")
+                : `You’re watching ${recordingName ?? "a game"} as if live. The standings would give it away.`}
             </p>
             <button
               type="button"
               data-show-standings
-              onClick={() => showScore(shownKey(league))}
+              onClick={() => (heldGames.length ? setAsking(true) : showScore(shownKey(league)))}
               className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
             >
-              <Eye className="size-4" aria-hidden /> {recording && !hide ? "Show anyway" : "Show the standings"}
+              <Eye className="size-4" aria-hidden /> {heldGames.length ? (heldGames.length === 1 ? "Show it" : "Show them") : "Show anyway"}
             </button>
           </div>
+          <ShowAllSheet open={asking} onOpenChange={setAsking} names={heldGames.map(gameName)} onShow={() => showGames(heldGames, league)} />
         </section>
       ) : (
         <>
@@ -425,14 +436,17 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
   const known = useHideSportsKnown();
-  const hide = useHideSports();
   const shown = useShownScores();
   const now = useNow();
   const recordings = useSportsRecordings().data?.recordings;
   const { teams, meId } = useTableTeams(league);
   const [outOpen, setOutOpen] = useState<Set<string>>(new Set());
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
-  const held = !shown.has(shownKey(league)) && (hide || !!recording);
+  // Held while a game in the league's hold window is (the spoiler shield, BACKLOG 427: this week, or the latest day), or while one you
+  // watch as if live is on; seen or shown, they show.
+  const heldGames = useHeldGames(league).games;
+  const [asking, setAsking] = useState(false);
+  const held = heldGames.length > 0 || (!!recording && !shown.has(shownKey(league)));
   const byTeam = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const parts = useMemo(() => {
     const p = playoffPicture(league, s) ?? [];
@@ -450,11 +464,17 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
     return (
       <section data-picture-hidden className="mt-4">
         <div className="rounded-[4px] bg-card px-3.5 py-3.5">
-          <p className="text-[15px] leading-snug">The playoff picture carries every result so far.</p>
-          <button type="button" data-show-standings onClick={() => showScore(shownKey(league))} className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
-            <Eye className="size-4" aria-hidden /> Show the standings
+          <p className="text-[15px] leading-snug">{heldGames.length ? heldLine(heldGames, "The playoff picture") : "You’re watching a game as if live. The playoff picture would give it away."}</p>
+          <button
+            type="button"
+            data-show-standings
+            onClick={() => (heldGames.length ? setAsking(true) : showScore(shownKey(league)))}
+            className="nd-press mt-3 inline-flex h-11 items-center gap-1.5 rounded-[4px] px-3.5 text-[14px] font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+          >
+            <Eye className="size-4" aria-hidden /> {heldGames.length ? (heldGames.length === 1 ? "Show it" : "Show them") : "Show anyway"}
           </button>
         </div>
+        <ShowAllSheet open={asking} onOpenChange={setAsking} names={heldGames.map(gameName)} onShow={() => showGames(heldGames, league)} />
       </section>
     );
   const row = (r: PictureRow, what: "in" | "hunt" | "out") => {

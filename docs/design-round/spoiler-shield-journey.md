@@ -28,6 +28,13 @@ their situation labels (Start watching, Watch live, Catch up); a held sports gam
 - Assumed, not yet asked: the hub's Scores strip holds the same games (the walk's first finding was the hub); Settings keeps a way to
   turn holding off for someone who wants scores live. Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
 
+**As built (2026-12-07, branch `spoiler-shield`):** src/lib/sports/hold.ts (the window, tested with the clock changes),
+src/lib/server/sports/held.ts and GET /api/sports/held (windows, your shown games, marks moved by age), sports_shown and
+POST/DELETE /api/sports/shown (kept, taken back), migration 0470 (held for everyone; marks caught up first),
+src/new/sports/shield.tsx (ShieldRow, HeldCover, ShowAllSheet), GameCard's `shield` (cover, Watch along on its face),
+src/new/sports/held.tsx (the league's held games, Show all with one Undo), Standings and Playoffs held by the window's games naming
+them, the hub's strip on the same rule, Watch from's Jump to live and Skip to the result, Settings' held as recommended.
+
 ## The people, the moment, the goal
 
 - **Conor, Sunday 11 PM.** "I recorded Bills at Chiefs. I want my league, Thursday's pick, and the game from kickoff, without
