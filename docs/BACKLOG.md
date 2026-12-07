@@ -1223,10 +1223,11 @@ Walk round 23 (`walkthrough.js --world=spoil`, WALKTHROUGH.md); journey docs/des
 Direction offered: B (held by default; a shield row with Choose and Show all; hold a cover for one game; a Choose checklist by day and
 kickoff window; Watch along on a held card; standings through the games you've seen), with A and C as alternatives. **Chosen (the
 user, 2026-12-07): B without Choose**: one by one (a short hold) or Show all. Its parts exist on branch `design-system-proof`
-(src/new/sports/shield.tsx, GameCard's `shield` prop, Storybook stories; no page). Open: renaming Watch along (the user: "Watch"?)
-and its sheet's choices; question 1 (which games are held) and 2 (held for everyone). Backend first:
+(src/new/sports/shield.tsx, GameCard's `shield` prop, Storybook stories; no page). Watch along keeps its name (the user, the same day: nothing better
+than it); its sheet: From the start, From my point, Jump to live or Skip to the result (the journey's Decided). Open: question 1
+(which games are held) and 2 (held for everyone). Backend first:
 reveals kept on the account, standings counted through seen games, kickoff windows. Open questions in the journey's end.
-[L · sports · direction chosen; waits on the Watch along name and questions 1-2]
+[L · sports · direction chosen; waits on questions 1-2]
 
 **426. A sports league opens on Schedule: what's left (2026-12-06).** This week retired into Schedule (the user: "it feels redundant.
 start with schedule (and scores), then games tab, players, chat"), with Scores · Standings · Playoffs and Your team on top; built on

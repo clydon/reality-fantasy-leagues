@@ -75,7 +75,8 @@ letter (fixed in the launcher), the 76 CommonJS files (the translator), a 2.5-mi
 
 Committed on branch `design-system-proof` (2026-12-07, the user: "commit the plan and the story book baseline wherever it makes
 sense for the time being"); the plan and the spoiler shield's docs also on master. Choose was dropped from the shield the same day.
-**Next:** step 1, when the user picks this up; merging the branch first (the real app is unchanged: same sizes, an unused prop).
+**Next:** step 1, when the user picks this up; the branch rebased onto master first (its docs commit is already there, so the
+rebase drops it), then merged (the real app is unchanged: same sizes, an unused prop).
 
 ### 1. Lossless rename: hand-typed values to named steps where the value is identical
 

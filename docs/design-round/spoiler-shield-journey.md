@@ -8,8 +8,12 @@ Walk: `node scripts/dev-test/walkthrough.js --world=spoil` (round 23 in [WALKTHR
 **Decided (the user, 2026-12-07):** direction B without Choose. "We don't need the choose button, just one by one or show all. And
 the tap and hold length won't be long so it won't accidentally get revealed." So: held by default, a short hold on a cover shows that
 one game, Show all (asked first) shows the rest; no checklist. The Yankees fan and the NFL Monday cases below become holds one by one,
-or Show all. Open: what "Watch along" is called (the user: maybe just "Watch"), and its sheet's choices (from the start, from a
-point, jump to the end or the result). Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
+or Show all. **Watch along keeps its name** (the user: "if we can't think of anything better, watch along might be the best ... would need
+to relay that we can watch from the start, live, late"). Rejected: Watch (in sports apps it means streaming), Tune in (the user),
+Follow along (clashes with Follow), Catch up (late only), Play along, Watch party, Sync up. The held card's one label opens one sheet:
+**From the start** (the sport's word: From kickoff, From first pitch), the main button; **From my point** (period chips and your TV's
+clock); **Jump to live** (a game on now) or **Skip to the result** (a final), the one that shows the score, kept secondary. Shows keep
+their situation labels (Start watching, Watch live, Catch up); a held sports game can't know you're behind, so it keeps one. Built as parts on branch `design-system-proof` (src/new/sports/shield.tsx, no page yet).
 
 ## The people, the moment, the goal
 
