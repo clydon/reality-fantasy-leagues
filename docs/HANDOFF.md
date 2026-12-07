@@ -17,9 +17,29 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: Describe on a sport's page asks the small request, pushed 2026-12-06 evening)
+## Live (production = origin/master: the couch quieter about sports, a league's front page by the game, pushed 2026-12-06 evening)
 
 Newest first. The plan or archive section named holds the detail.
+- **The couch quieter about sports; a league's front page organized by the game** (2026-12-06, a human walkthrough design
+  session; pushed on the user's word, 4dce307d, dpl_Fu2yRg7rGGUk1rdpVYopVE2a7Tb5, ready 01:09 UTC; production's logs since: only the
+  usual pg SSL notice). Story: https://claude.ai/artifact/Vto3B57iLC32iU3erSEkPE. The journey
+  [design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md); walk round 22 ([WALKTHROUGH.md](WALKTHROUGH.md),
+  `walkthrough.js --world=busy`, `scripts/dev-test/busy-couch-world.js`); story frames `scripts/dev-test/story-couch-quiet.js`.
+  - **The hub:** On the couch leaves sports out (a sport's chat, sports games started, laps, league follows: couch-hub.ts feedFor);
+    who's watching now leads it, any show or game, live or own pace, never a score (src/lib/server/watching-now.ts).
+  - **A league's front page, organized by the game itself** (round 22c, the user: "game should be just organized by actual game"):
+    Your move · On now and Coming up, each matchup you have a stake in as its card with your games on it beneath (your pick, "to do",
+    who's watching, the couch's games on it to join) · Longer games (a week's Pick'em, a team's season) · finished folded · the
+    couch's own matchups folded to one line · Standings, the couch's divisions with All standings in place (src/new/sports/
+    your-games.tsx; each game's matchup from /api/sports/mine's `times` and couch-joins.ts `event`).
+  - **The Games tab:** by matchup too (each game's head with both teams' marks); With the couch the same, one-person games folded into
+    Playing alone, a started one-game game never offered.
+  - **22d** (the user: "Looks good continue", the recommendations taken): Just me at Start (nobody joins, the couch isn't told), a
+    watching line opens the game's sheet, no couch setting for sports in the feed, "Pick'em · Week 12", Up next named by the game,
+    Rivals' Join on a meeting with a rivalry, one watchers read, DESIGN.md's 14px `body-small`.
+  - No migration. The gate: tsc, eslint, npm test (2,914); walk round 22d 34 of 35 checked as expected. Leftovers: BACKLOG 424
+    (one-tap sports starts have no Just me).
+
 - **Describe on a sport's page asks the small request** (2026-12-06, de6f9e66, ready 22:15 UTC). Pushed on the user's word: "Yes
   push". No migration. [PLAN-describe-anything.md](PLAN-describe-anything.md) D1b.
   - **What went out:** a sport's first ask sends its page's own games (a median 15,400 characters against today's request's
@@ -234,25 +254,6 @@ Newest first. The plan or archive section named holds the detail.
   2026-11-09, rulebooks for every season, bingo, GIF reactions, the first-time tour) is in [PLANS.md](PLANS.md) under Done.
 
 ## In flight
-
-- **The couch quieter about sports; a league's front page organized** (2026-12-06, a human walkthrough design session; built on
-  master's working tree, not committed, waiting on the user's look). The journey
-  [design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md); walk round 22 ([WALKTHROUGH.md](WALKTHROUGH.md),
-  `walkthrough.js --world=busy`, `scripts/dev-test/busy-couch-world.js`); story frames `scripts/dev-test/story-couch-quiet.js`.
-  - **The hub:** On the couch leaves sports out (a sport's chat, sports games started, laps, league follows: couch-hub.ts feedFor);
-    who's watching now leads it, any show or game, live or own pace, never a score (src/lib/server/watching-now.ts).
-  - **A league's front page, organized by the game itself** (round 22c, the user: "game should be just organized by actual game"):
-    Your move · On now and Coming up, each matchup you have a stake in as its card with your games on it beneath (your pick, "to do",
-    who's watching, the couch's games on it to join) · Longer games (a week's Pick'em, a team's season) · finished folded · the
-    couch's own matchups folded to one line · Standings, the couch's divisions with All standings in place (src/new/sports/
-    your-games.tsx; each game's matchup from /api/sports/mine's `times` and couch-joins.ts `event`).
-  - **The Games tab:** by matchup too (each game's head with both teams' marks); With the couch the same, one-person games folded into
-    Playing alone, a started one-game game never offered.
-  - **22d** (the user: "Looks good continue", the recommendations taken): Just me at Start (nobody joins, the couch isn't told), a
-    watching line opens the game's sheet, no couch setting for sports in the feed, "Pick'em · Week 12", Up next named by the game,
-    Rivals' Join on a meeting with a rivalry, one watchers read, DESIGN.md's 14px `body-small`.
-  - No migration. Another session is editing the sports live view in this same checkout (reddit.ts, football.ts, sport.ts,
-    live-view.tsx): commit only this round's files. Leftovers: BACKLOG 424 (one-tap sports starts have no Just me).
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
