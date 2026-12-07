@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 427 (2026-12-07), its next 428.
+  main session numbers past the blocks meanwhile: 400 to 434 (2026-12-07), its next 435.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -875,6 +875,43 @@ controls declared drawn (43: its picture changes with the value) or said (66, wi
 **The user's answers (same day): "take your recs"**, plus every kind of game as tiles now and a kind icon on each question
 (journey's "Decided"; mock frames a-every, b-every, d-qtwists; walk 106 of 106). The plan: [PLAN-create-a-game.md](PLAN-create-a-game.md)
 (every decision with its mock frame, and the build in steps B0 to B6).
+**B0, the engine and the catalog (2026-12-07, ea455e79 to a964a509, not pushed):** built but for E8's couch-settled moment about a
+person (431) and E5 (432); the plan's B0 line lists what landed. create-coverage.js's gaps: 17 to 5 (three stay: a pick game from a
+draft's base and the show's calls as an answer by design, a late-opening call is 326). Five more rules the user set while it was
+built are the plan's decisions 24 to 28. Next: B1 (the sheet) after the user's look.
+
+**430. The screens B0's engine changes reach, unreviewed at 390 (2026-12-07; docs/UI-REVIEW-MAP.md).** B0 built no screens.
+- A question's new dial values (votes against; a moment about one person or the next one voted out): the game page's places and
+  How it plays say them (tests/game-page.test.js passes); Tonight's change and line, the reveal's beat and the episode sheet for a
+  void night ("Nobody was voted out") are unreviewed.
+- The couch's word (settle `couch`): a rules line on the game page for now (grammar.ts). It needs its **Say** move (one of you
+  says what happened, the others see it and can say otherwise within 24 hours, the summary of who said what), on the game page,
+  Tonight's rows, the strip and Your moves, and a push for a dispute. Drawn with Start a game's own question in B2.
+- Make it…, the limits' greyed + with why, computer players' controls, the moment points list, points for each stat and the lock:
+  the catalog carries them; B2, B3 and B5 draw them.
+- The live own over/under: `ownAsk` takes it; its row in the setup (line stepper, unit chips) is B4's.
+Size M, spread over B1 to B5.
+
+**431. E8's last piece: a couch-settled moment about a person (2026-12-07; PLAN-create-a-game.md B0).** A moment about the game is
+your own yes or no question (built); a research one is G1's added moment plus What's worth points (built). Left: a moment the couch
+says happened to someone, scoring whoever holds them (the user's 2026-11-18 rule). Needs the league's own moments in the scoring
+catalog (today formatOf is the season's rulebook and ActiveRosterLogic.addEvent refuses any other kind), the couch's word on it
+(couch_words, its question `own-<id>`, an answer of who) stamped as events before scoring, and its points in the spec. Then flags.ts
+OWN_MOMENTS on. Size L.
+
+**432. E5: a season's suggested moments (2026-12-07; the plan's decision 28).** The desk's Setup runs our feasibility ask (the ChatGPT
+bot) over a per-kind list (own-moments.tsx suggestionsFor's) and stores those research answers reliably as the season's suggestions,
+with their question words; Start a game reads them (a tap adds one at once, as a G1 added moment); flags.ts SUGGESTED_MOMENTS on.
+Size M.
+
+**433. The AI writer and the couch's word (2026-12-07).** The writer's prompt leaves the couch's word out (game-words manual.js
+`screens`), so Describe's measured accuracy (98% found) and the prompt's length are unchanged. Whether Describe should offer "the
+couch settles it" for what research can't answer is a call to measure first (scripts/dev-test/describe-questions.js). The prompt
+sits at 49,949 of its 50,000 characters: anything added to it needs a trim. Size M.
+
+**434. Research settling your own episode number (2026-12-07).** Your own over/under on an episode's number ("the endurance challenge
+lasts 45.5 minutes") is settled by the couch only: G1's added moments are a yes or no about each person, so research has no way to
+answer a number about the episode. An added episode fact with a number, rated by the feasibility ask like G1's moments. Size M.
 
 **415. Two halves where a season has no stage still to come and no known length (the user's call).** Since BACKLOG 404
 (2026-12-06) Two halves splits at a season's next stage, else its middle when the length is known; with neither (the bank's

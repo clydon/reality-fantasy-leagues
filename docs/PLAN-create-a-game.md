@@ -1,7 +1,9 @@
 # Plan: creating a game (design rounds 24 to 24d)
 
-> **Status (2026-12-07): Designed, decided by the user, not built.** A human walkthrough design session and its three follow-ups, all
-> on 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). Next: the build, step B0.
+> **Status (2026-12-07): Designed, decided by the user; B0 mostly built** (branch create-a-game-design, ea455e79 to a964a509, not
+> pushed). A human walkthrough design session and its three follow-ups, all on 2026-12-07. Every decision below is the user's or was
+> taken on their word ("take your recs"). Left of B0: E8's couch-settled moment about a person, and E5 (BACKLOG 431, 432). Next: B1,
+> the screens, after the user's look.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -77,6 +79,18 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 23. Back goes back a screen and keeps every choice; rows scroll clear of the sticky Start bar; every add, change and turn-on says
     itself with Undo; a double tap undoes; a mis-tap costs nothing (walks: conor-ou, add-mistap, pool-lives, race-undo, live-endurance).
 
+**The rules B0 needed (the user, 2026-12-07, while building B0).**
+24. **The next one voted out** is the first voted out in the episode; a night nobody is voted out (a quit, a medevac, no vote) doesn't
+    count either way. "Votes against" reads research's vote record only when it's sure, as bounties do.
+25. **The couch settles a season game's own question or moment as this game's own:** one of the couch says it; research never asks
+    it, and no other couch sees it.
+26. **The couch's word stands unless disputed within 24 hours,** then the latest answer two of you confirm stands. Claude's reading
+    of what the rule leaves open: a dispute nobody confirms gets the same 24 hours, then doesn't count (couch-word.js; one line to
+    change if the user wants otherwise).
+27. **Alone (Just me), your own word stands.**
+28. **E5's suggested moments:** the desk's Setup runs our feasibility ask (the ChatGPT bot, no paid keys) over a per-kind list and
+    keeps the ones research answers reliably as the season's suggestions; a tap adds one at once.
+
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
 ## The build, in steps (each a session)
@@ -87,6 +101,22 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   start (the maker's Scoring editor reused); sports stat scoring (presets, per-stat points) and a daily or weekly lock as changes;
   computer players' seats as a control; Make it…'s four per kind; the couch's and cast's limits from the start page's context
   (start-spec.ts; BACKLOG 413 for a property pool). Each with tests; the coverage check's gaps table empties as each lands.
+  **Built (2026-12-07, ea455e79 to a964a509; create-coverage.js: 17 gaps to 5, three of them staying by design or BACKLOG 326):**
+  - Add a question returns what it added and never duplicates (`addQuestion`, `questionKindsFor`).
+  - A question's slots as controls: what's counted, about whom (everyone, each one still in, one of them, the next one voted out),
+    the line (`questionControls`, `setQuestion`, `askWords` reword it). Votes against the next one voted out as a season question
+    (settle `{ by: 'results', take: 'votes' }`, a moment's `who` / `about`; facts carry who was voted out and the votes against).
+  - Computer players' seats and how sharp as the bot change's controls; Make it…'s four per kind then More ways (`makeItFor`,
+    `makeIt`); the couch's and cast's limits (`limitsFor` on every control, `fitToLimits` with its words).
+  - A moment's points at start (the show's points change; the maker's step and limit shared from `moment-points.js`).
+  - Sports: points for each stat (Standard, Half PPR, PPR where catches count, then every stat) and a lock by the day or the week.
+  - The live own over/under with a unit (show-calls.ts `ownAsk`; its row is B4's).
+  - Your own question in a season game (`ownQuestion`, `addOwnQuestion`), settled by the couch's word (decisions 25 to 27:
+    `couch-word.js`, migration 0472 `couch_words`, `couch-words.ts`, POST `/api/seasons/[id]/couch-words`) or research.
+  - Tests: `tests/create-*.test.js`, show-calls.test.js's own question; `scripts/dev-test/check-couch-words.js` on the local DB.
+  **Left of B0:** E8's couch-settled moment about a person (BACKLOG 431; a moment about the game is already your own yes or no
+  question, a research one is G1's added moment with What's worth points) and E5 (BACKLOG 432). The screens the engine changes reach
+  are BACKLOG 430.
 - **B1, the sheet:** the header, say it with examples (Describe's answer behind it, unchanged), chips, squares with Your own last,
   Every kind of game as tiles. Replaces the gallery's Step 1 of 3.
 - **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
