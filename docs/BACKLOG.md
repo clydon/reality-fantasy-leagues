@@ -1459,9 +1459,12 @@ and builds.
 
 ### Soon: these unblock work that's ready
 
-- **155. The game preview's Round 5.** Branch `preview` (17 commits, 55 behind master, about 11 conflict hunks) holds P0, the
-  visual story, the bench's preview maker and Round 5's four real-app fixes. Approve Round 5? *Recommended: yes, after a
-  screenshot story rendered on the branch rebased onto master, so it shows look C's strip. Then merge, not on a Wednesday.*
+- **155. Turn game previews on.** (Corrected 2026-12-06: branch `preview` merged into master on 2026-11-20 and its service,
+  preview.gameyourshow.com, builds with every push. The old question here, Round 5's review, was overtaken by that merge.) Start
+  a game's "Try it" shows only once the desk's switch opens previews (Settings › People › Game previews: off, site admins,
+  everyone; `app_settings` `live_previews`), and it has never been switched (production's change log has no entry). The user
+  asked where the preview was on 2026-12-06. *Recommended: site admins first, make one preview of your own on a real game,
+  then everyone ([PLAN-preview-release.md](PLAN-preview-release.md) step 17).*
 - **156. The local game writer: merge it, and which way on?** *The way on is decided (2026-12-05): our model first, GPT as the backup, choices when unsure ([PLAN-describe-anything.md](PLAN-describe-anything.md)); the merge is its D5.* Branch `writer` (10 commits, docs and dev scripts only) merges
   cleanly. W4 found that a tuned 0.8B model is fast enough for a free VM, but right only about half the time when sure; no model
   reached the 95% bar. *Recommended: merge it, then way 3: the words reader (100% right when sure) plus "Did you mean", with the

@@ -1,6 +1,6 @@
 # A game's preview, on the real screens (the user, 2026-11-18)
 
-> **Status (2026-11-19): Active.** P0, the visual story, the bench's preview maker and Round 5 are built on branch `preview`, which is unmerged and has 11 conflict hunks with master. It waits on the user's review of Round 5, and later on A or B for the drill-ins. This copy on master is behind the branch's (BACKLOG 155).
+> **Status (2026-12-06): Live behind a switch.** Branch `preview` merged into master on 2026-11-20 ([PLAN-preview-release.md](PLAN-preview-release.md) has the release): "Try it" on a game's sheet in Start a game, run by the preview service at preview.gameyourshow.com. It shows only once the desk's switch opens previews (Settings › People › Game previews), which is still off (BACKLOG 155). Later: A or B for the drill-ins.
 
 > "Still want a game preview ... every game, before creating, you are able to preview the stages: (the starting phase; draft, picks,
 > whatever. later stages. quick actions. the game page. the player stat sheets. etc). is that possible? we could use as much real data

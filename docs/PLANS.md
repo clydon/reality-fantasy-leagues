@@ -12,8 +12,8 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
 1. **Dated work** (BACKLOG's "Dated"): before Survivor 51's Ep 10 (Wed 2026-11-25) and its finale (Wed 2026-12-16).
 2. **The quick sessions** (BACKLOG's "Now"): stale checks, small engine fixes, a UI polish pass, the Designs-needed words batch
    and the production check-ups. Any session can take one.
-3. **The two branches in flight:** game preview (BACKLOG 155) and the local game writer (156). Each waits on the user, then
-   merges. The writer's way on is decided (2026-12-05): [PLAN-describe-anything.md](PLAN-describe-anything.md), started that day.
+3. **The branch in flight:** the local game writer (156). It waits on the user, then merges. (Game preview merged on
+   2026-11-20 and is live behind the desk's switch, still off: BACKLOG 155.) The writer's way on is decided (2026-12-05): [PLAN-describe-anything.md](PLAN-describe-anything.md), started that day.
 4. **Sports in good shape** ([PLAN-sports-ready.md](PLAN-sports-ready.md)), a lane of its own beside Start a game: first the
    data you can trust and the rules a season game needs (its Phases 0–2), then a whole recorded NFL season replayed as the gate
    (Phase 3), then the design round's step 10, Sports in full (Phase 4), then live points (Phase 5). Its words pass (4.0) can
@@ -46,7 +46,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | Status | What's next |
 |---|---|---|
 | [PLAN-start-a-game-redo.md](PLAN-start-a-game-redo.md) | Active | Rounds 1–5, B1–B4, E1, E2 and E3's first slice live 2026-11-19. Next: C8, the rest of E3, then E5–E10. |
-| [PLAN-game-preview.md](PLAN-game-preview.md) | Active, on branch `preview` | Round 5's review (BACKLOG 155), the rebase and merge, then P1 ("See it play" in Start a game), then A or B for the drill-ins. |
+| [PLAN-game-preview.md](PLAN-game-preview.md) | Live behind the desk's switch (merged 2026-11-20) | The switch, still off (BACKLOG 155; [PLAN-preview-release.md](PLAN-preview-release.md) step 17), then A or B for the drill-ins. |
 | [PLAN-describe-anything.md](PLAN-describe-anything.md) | Active (2026-12-05, the user's go); the small ask live for shows and sports (2026-12-06), our model not first yet | Any game from anyone's words, cheapest and accurate: the blind bank (D1), today's GPT baseline (D2), GPT's small ask (D3), "Did you want this, or that?" (D4), our model hardened (D5), hosted (D6), learning from GPT (D7). |
 | [PLAN-local-game-writer.md](PLAN-local-game-writer.md) | Active, on branch `writer`; taken in by PLAN-describe-anything.md (D5) | Merge (BACKLOG 156) as D5's first step; the way on is decided: our model first, GPT as the backup. |
 | [PLAN-sports-ready.md](PLAN-sports-ready.md) | Active (Phases 0 and 1 but 1.1's screens, and Phase 2's 2.1 to 2.8, merged and live: 2026-11-20 and 2026-11-21, 1484417a) | 4.1 (what the design round needs: each family's data in the game view, provisional and live points' small read, event sports reachable, fixtures), then Phase 3 (a real season replayed). 1.1's part 4, the live screens, is the design round's page 2. BACKLOG 175 still waits. |
