@@ -451,7 +451,7 @@ What it says:
      |---|---|---|
      | The two readers alone | 47% | 75% |
      | After 1 question | 73% | 88% |
-     | After 2 questions | 87% | 98% |
+     | After 2 questions | 87% | 97% |
 
      - **By voice,** first right after 2: plain 96%, casual 92%, vague 88%, blind 72% (blind 100% in a choice of 3).
      - **The questions asked most:** which shelf sounds like it, how someone wins, how a guess is answered, bets, how castaways
