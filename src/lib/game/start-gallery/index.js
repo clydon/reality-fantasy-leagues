@@ -1506,7 +1506,7 @@ const OWN_TAKE = { yesNo: 'happened', person: 'who', number: 'count', overUnder:
 /**
  * Your own question in a season game (B0; decisions 3, 4 and 7): your words, its answer (Yes or No, your own choices, a person, a
  * number, or an over/under on a line in a unit), asked each episode or once, and who settles it: the couch's word (couch-word.js:
- * taken as said, disputable for 24 hours; this game's own) by default, or research through a moment its research answers (`moment`,
+ * whoever runs the game, or two of you agreeing, as the couch's own moments; this game's own) by default, or research through a moment its research answers (`moment`,
  * one of the page's: a moment typed is added to the season first, G1). -> { question, why } (why: what's missing, in words).
  */
 function ownQuestion(words, o = {}, pg) {

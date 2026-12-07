@@ -1,9 +1,6 @@
-/** The couch's word on one thing about one episode, as couch-word.js's rule makes it. */
+/** The couch's word on one question about one episode, as couch-word.js's rule (the couch's own moments' rule) makes it. */
 export type Word =
   | { state: "none" }
-  | { state: "said"; answer: unknown; until: number }
-  | { state: "final"; answer: unknown }
-  | { state: "disputed"; answers: unknown[]; until: number }
-  | { state: "void" };
-export function wordOf(says: { by: string; answer: unknown; at: number }[], o?: { alone?: boolean; now?: number }): Word;
-export const DISPUTE_HOURS: number;
+  | { state: "final"; answer: unknown; by: "runner" | "agreed" }
+  | { state: "waiting"; answers: { answer: unknown; votes: number }[] };
+export function wordOf(says: { by: string; answer: unknown; at: number }[], o?: { runners?: Iterable<string> }): Word;

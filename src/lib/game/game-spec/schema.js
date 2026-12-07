@@ -261,7 +261,7 @@ const VOCAB = {
   },
   // A14 part 1: the players' own answers (the answer most of you give, or fewest), as data: the couch never decides what happened.
   'ask.settle': { results: 'now', moment: 'now', role: 'now', phase: 'now', points: 'now', calls: 'now', trivia: 'now', fact: 'now', players: 'now', legs: 'now',
-    // B0 (PLAN-create-a-game.md): the couch's word on the game's own question (couch-word.js: taken as said, disputed within 24 hours).
+    // B0 (PLAN-create-a-game.md): the couch's word on the game's own question (couch-word.js: whoever runs the game, or two of the couch agreeing).
     couch: 'now',
     // A14 part 7: a number from a vetted outside source (an episode's TVmaze rating), built and checked but waiting: the user said no to
     // TVmaze's ratings as a source (2026-11-07), so nothing runs db/outside-numbers.js and nobody can make a rating game. A yes is this

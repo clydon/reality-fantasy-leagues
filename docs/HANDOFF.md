@@ -288,7 +288,7 @@ Newest first. The plan or archive section named holds the detail.
   `couch_words`, additive, applied locally only): a question's slots, votes against the next one voted out, your own question in a
   season game settled by the couch's word, the live own over/under, Make it…'s four, limits by couch and cast, moment points at
   start, sports stat scoring and locks, computer players' controls. The user's five new rules are the plan's decisions 24 to 28
-  (decision 26 holds Claude's reading of an unconfirmed dispute: void after 24 hours). Left of B0: E8's couch-settled moment about a
+ . Left of B0: E8's couch-settled moment about a
   person (BACKLOG 431) and E5 (432); the screens it reaches are 430. Next: B1, after the user's look.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport

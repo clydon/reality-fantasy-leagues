@@ -830,8 +830,8 @@ function questionRule(q, w, each, ask, bank, s) {
   const void_ = st.about === 'votedOut'
     ? ` On a night two are voted out, it's the first; a night nobody is${votes ? ", or votes research can't confirm," : ''} doesn't count either way.`
     : votes ? " A night research can't confirm the votes doesn't count either way." : '';
-  // B0: the couch's word (couch-word.js, the user's rules of 2026-12-07).
-  const couch = st.by === 'couch' ? " The couch says what happened: the first word stands unless someone says otherwise within 24 hours; then the answer two of you agree on. Nobody agreeing within a day of a dispute, it doesn't count." : '';
+  // B0: the couch's word (couch-word.js: the couch's own moments' rule, the user's of 2026-12-07).
+  const couch = st.by === 'couch' ? " The couch says what happened: whoever runs the game settles it, or two of you agreeing." : '';
   return `${when}${askOf(q)}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or

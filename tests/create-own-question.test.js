@@ -1,8 +1,8 @@
 // Creating a game, step B0 (docs/PLAN-create-a-game.md decisions 3, 4 and 7): your own question in a season game, in your words, as
 // Yes or No, your own choices, a person, a number, or an over/under on a line in a unit, settled by the couch's word or by research
-// (a moment its research answers). The couch's word is this game's own (the user, 2026-12-07): taken as said at once, anyone can
-// dispute it within 24 hours, then the latest confirmed answer stands; a dispute nobody confirms by the next episode's results
-// doesn't count; alone, your own word stands (couch-word.js). The grader reads it from facts.couch. No server, no database.
+// (a moment its research answers). The couch's word is this game's own, settled by the couch's own moments' rule (the user,
+// 2026-12-07: one rule): whoever runs the game alone, otherwise two agreeing (couch-word.js). The grader reads it from facts.couch.
+// No server, no database.
 // Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
 const test = require("node:test");
@@ -16,25 +16,20 @@ const pg = C.pageFacts(F.pages.s51);
 const H = 3600 * 1000;
 const T0 = Date.parse("2026-12-10T03:00:00Z");
 
-test("the couch's word: taken as said, disputable for 24 hours, then the latest confirmed stands", () => {
+test("the couch's word: the couch's own moments' rule: whoever runs the game alone, otherwise two agreeing; one answer waits", () => {
   const say = (by, answer, h) => ({ by, answer, at: T0 + h * H });
   assert.deepEqual(W.wordOf([]), { state: "none" });
-  assert.deepEqual(W.wordOf([say("ann", "yes", 0)], { now: T0 + H }), { state: "said", answer: "yes", until: T0 + 24 * H });
-  assert.deepEqual(W.wordOf([say("ann", "yes", 0)], { now: T0 + 25 * H }), { state: "final", answer: "yes" });
-  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "yes", 2)], { now: T0 + 3 * H }).answer, "yes", "agreeing is no dispute");
-  // Disputed within the window: nothing stands until one is confirmed.
-  const d = [say("ann", "yes", 0), say("bo", "no", 5)];
-  assert.deepEqual(W.wordOf(d, { now: T0 + 6 * H }), { state: "disputed", answers: ["yes", "no"], until: T0 + 29 * H });
-  assert.deepEqual(W.wordOf([...d, say("cy", "no", 7)], { now: T0 + 8 * H }), { state: "final", answer: "no" }, "confirmed by a second");
-  assert.deepEqual(W.wordOf([...d, say("cy", "no", 7), say("di", "yes", 9)], { now: T0 + 10 * H }), { state: "final", answer: "yes" }, "the latest confirmed");
-  assert.deepEqual(W.wordOf([...d, say("bo", "no", 6)], { now: T0 + 8 * H }).state, "disputed", "saying it twice yourself doesn't confirm it");
-  assert.deepEqual(W.wordOf(d, { now: T0 + 30 * H }), { state: "void" }, "nobody confirmed within a day of the dispute");
-  assert.deepEqual(W.wordOf([...d, say("cy", "yes", 28)], { now: T0 + 30 * H }), { state: "final", answer: "yes" }, "confirmed just in time");
-  // Something else said after an undisputed window closed changes nothing.
-  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "no", 30)], { now: T0 + 31 * H }), { state: "final", answer: "yes" });
-  // Alone, your latest word stands.
-  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("ann", "no", 1)], { alone: true }), { state: "final", answer: "no" });
-  assert.equal(W.DISPUTE_HOURS, 24);
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0)]), { state: "waiting", answers: [{ answer: "yes", votes: 1 }] }, "one answer waits");
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "yes", 2)]), { state: "final", answer: "yes", by: "agreed" });
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "no", 2)]).state, "waiting", "two different answers: nothing agreed");
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "no", 2), say("cy", "no", 3)]), { state: "final", answer: "no", by: "agreed" });
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "no", 1), say("cy", "no", 2), say("ann", "no", 4)]).answer, "no", "each person's newest answer counts");
+  // Whoever runs the game settles it alone, their newest answer.
+  assert.deepEqual(W.wordOf([say("ann", "yes", 0), say("bo", "yes", 1), say("jo", "no", 2)], { runners: ["jo"] }), { state: "final", answer: "no", by: "runner" });
+  assert.deepEqual(W.wordOf([say("jo", 40, 0)], { runners: ["jo"] }).answer, 40, "alone, you run it: your word stands");
+  // Tied on votes: a number takes the lower (as a moment's count does); anything else waits for whoever runs it.
+  assert.deepEqual(W.wordOf([say("a", 47, 0), say("b", 47, 1), say("c", 40, 2), say("d", 40, 3)]), { state: "final", answer: 40, by: "agreed" });
+  assert.equal(W.wordOf([say("a", "yes", 0), say("b", "yes", 1), say("c", "no", 2), say("d", "no", 3)]).state, "waiting");
 });
 
 test("your own question: each kind made, playing on Survivor 51, settled by the couch or by research", () => {
@@ -74,7 +69,7 @@ test("your own question: each kind made, playing on Survivor 51, settled by the 
   assert.deepEqual(at({ ...own, beat: { by: "bot" } }), ["ask[0].beat"]);
 });
 
-test("grading by the couch's word: known once said, void when a dispute went unconfirmed, waiting until someone says", () => {
+test("grading by the couch's word: known once settled, waiting until then", () => {
   const q = (x) => G.fullQuestion(x);
   const base = { id: "own1", ask: "The challenge lasts?", own: true, points: 2, asked: "each", settle: { by: "couch" } };
   const OU = { ...base, answer: "overUnder", line: 45.5, unit: "minutes" };

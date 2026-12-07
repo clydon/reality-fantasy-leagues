@@ -84,10 +84,11 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
     count either way. "Votes against" reads research's vote record only when it's sure, as bounties do.
 25. **The couch settles a season game's own question or moment as this game's own:** one of the couch says it; research never asks
     it, and no other couch sees it.
-26. **The couch's word stands unless disputed within 24 hours,** then the latest answer two of you confirm stands. Claude's reading
-    of what the rule leaves open: a dispute nobody confirms gets the same 24 hours, then doesn't count (couch-word.js; one line to
-    change if the user wants otherwise).
-27. **Alone (Just me), your own word stands.**
+26. **One rule for the couch's word everywhere, the couch's own moments' (live since step 6b):** whoever runs the game settles it
+    alone; otherwise the answer two or more of you give stands; one answer waits for a second (couch-word.js mirrors
+    couch-answers.ts). The user first chose "stands unless disputed within 24 hours", asked without knowing the live rule existed;
+    on seeing both, "the live rule for both". A question tied on votes takes the lower number, else waits for whoever runs it.
+27. **Alone (Just me), your own word stands:** you run the game.
 28. **E5's suggested moments:** the desk's Setup runs our feasibility ask (the ChatGPT bot, no paid keys) over a per-kind list and
     keeps the ones research answers reliably as the season's suggestions; a tap adds one at once.
 

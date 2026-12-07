@@ -50,8 +50,8 @@
 //                   against it (q.beat), for each window whose lock has passed and the bot called (bot_calls); the server's
 //                   (answer-points.ts botCallsFor), never the state's: without it, a question played against the bot waits
 //     couch         (B0, PLAN-create-a-game.md) Map 'question|episode' (0 asked once) -> the couch's word on a question it settles
-//                   ({ answer } taken as said or final, { void } a dispute nobody confirmed in time: couch-word.js), for each window
-//                   someone has said; the server's (couch-words.ts couchWordsFor), never the state's: without it, it waits
+//                   ({ answer }: whoever runs the game said it, or two of the couch agree, couch-word.js), for each window it's
+//                   settled; the server's (couch-words.ts couchWordsFor), never the state's: without it, it waits
 //     outside       (A14 part 7) Map episode -> each outside number asked of it, by its key (schema.js outsideKey: 'tvmaze:rating:7'):
 //                   { state: 'value', value } once it's read and stored, { state: 'none', why } when the source had none by its
 //                   moment, { state: 'pending' } before; the server's (outside-numbers.ts outsideNumbersFor), never the state's:
@@ -114,7 +114,7 @@ function aboutWhom(st, e) {
   return null;
 }
 /** B0 (PLAN-create-a-game.md): a question the couch's word settles, by facts.couch (the server's, couch-words.ts: couch-word.js's
- *  rule worked out for the window): known once said, void when a dispute went unconfirmed, waiting until someone says. A person's
+ *  rule worked out for the window): known once settled, waiting until then ({ void }, a window a later rule voids). A person's
  *  answer is their id, a yes or no 'yes'/'no', a choice its option, a number or an over/under's count a number. */
 function couchVerdict(q, episode, facts) {
   const key = `${q.id}|${q.asked === 'once' ? 0 : episode}`;

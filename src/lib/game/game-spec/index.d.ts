@@ -454,8 +454,8 @@ export interface AnswerFacts {
   /** A14 part 2: every window the bot has made its call on that the game still asks, locked or not (nothing of what it said). */
   botCalled?: Set<string>;
   /** B0 (PLAN-create-a-game.md): the couch's word on each window of a question it settles ("question|episode", 0 asked once):
-   *  { answer } taken as said or final, { void } a dispute nobody confirmed in time (couch-word.js); the server's (couch-words.ts
-   *  couchWordsFor). A window with none waits. */
+   *  { answer } once whoever runs the game said it or two of the couch agree (couch-word.js); the server's (couch-words.ts
+   *  couchWordsFor). A window not settled waits. */
   couch?: Map<string, { answer?: unknown; void?: string | boolean }>;
   /** A14 part 7: each outside number stored for the game's season, by episode and key (outsideKey): the server's
    *  (outside-numbers.ts outsideNumbersFor). A key with none stored, or no map at all, an outside number waits. */
