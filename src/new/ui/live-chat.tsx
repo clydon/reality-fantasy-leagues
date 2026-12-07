@@ -234,7 +234,25 @@ export function RedditBody({ body, text }: { body: string; text: (t: string) => 
   );
 }
 
-/** Reddit's: its badge (a link to the comment) and its words. */
+/** A comment's upvotes worth showing: 5 and up, so most say nothing and the ones people liked stand out. */
+export const VOTES_FROM = 5;
+/** 214, 1.2k, 12k. */
+const votesWords = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n));
+
+/** A comment's upvotes after its last word, small and grey (the user's B, 2026-12-06: .impeccable/mocks/reddit-votes/). */
+function Votes({ score }: { score: number }) {
+  if (score < VOTES_FROM) return null;
+  return (
+    <span data-reddit-votes={score} aria-label={`${score} upvotes`} className="type-num ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap align-[1px] text-[12px] text-muted-foreground">
+      <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
+        <path d="M5 1.5 9.2 8.2H.8z" />
+      </svg>
+      {votesWords(score)}
+    </span>
+  );
+}
+
+/** Reddit's: its badge (a link to the comment), its words and its upvotes. */
 export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean }) {
   return (
     <li data-chat-reddit={c.sub} data-reddit-at={c.at} className={`${GRID} ${rise(fresh)}`}>
@@ -246,6 +264,7 @@ export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; whe
           r/{c.sub}
         </a>
         <RedditBody body={c.body} text={text} />
+        <Votes score={c.score} />
       </span>
     </li>
   );
