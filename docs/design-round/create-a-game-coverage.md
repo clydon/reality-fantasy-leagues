@@ -4,7 +4,7 @@ Written by `node scripts/dev-test/create-coverage.js` from the engine's catalog 
 [create-a-game-parts.md](create-a-game-parts.md)). Don't edit by hand. `--check` fails when the engine offers something with no
 part in the design, or a part's frame is gone from the mock.
 
-**56 show bases, 48 sports bases, 70 changes, 24 question kinds, 8 question controls; 45 mock frames.**
+**56 show bases, 48 sports bases, 70 changes, 24 question kinds, 8 question controls; 49 mock frames.**
 
 ## What the engine allows that Start a game doesn't offer today
 
@@ -20,6 +20,13 @@ part in the design, or a part's frame is gone from the mock.
 | The show's calls as an answer | gallery-coverage: ask.answer=calls has no home: its base only | d-qtwists (The show's calls is a base) |
 | A call that opens late, before the finale (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | not drawn yet: a question's Opens row |
 | Live: your own over/under with a line and unit | show-calls.tsx type OwnKind = "yesNo" \| "choices" \| "people" | c-own |
+| A question about whom: everyone, each one still in, one of them, the next one out | QUESTION_CONTROLS has no about | a-ou (the about slot) |
+| Votes against the next one voted out, as a season question | QUESTION_KINDS has no question settled by the votes against whoever goes home | a-menu's Over/under square, a-ou |
+| Your own question in a season game: its words, an over/under with a unit | the catalog makes no own question (start-gallery has no ownQuestion) | a-own, a-ou-ownwords |
+| Add a question opens what it added, never a silent duplicate | the catalog has no addQuestion: the sheet appends a default and opens nothing | a-add |
+| Computer players' seats and how sharp, as the catalog's controls | the bot change has no controls (the sheet draws its own) | d-who-teams |
+| Make it…: four shortcuts for each kind of game, then More ways | the catalog has no MAKE_IT (ladders.ts climbs by goal) | d-fantasy |
+| Limits that follow this couch and this cast (a team, Traitors, teams, sharing, keepers) | the catalog has no limitsFor: steppers stop only at the engine's own limits (BACKLOG 413) | d-fantasy, d-traitors, d-who-teams |
 
 ## Every change (rule), by row
 

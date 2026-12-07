@@ -123,6 +123,14 @@ const GAPS = [
   ["The show's calls as an answer", noHome.includes("ask.answer=calls"), "gallery-coverage: ask.answer=calls has no home: its base only", "d-qtwists (The show's calls is a base)"],
   ["A call that opens late, before the finale (opens: { last })", !qControls.has("opens"), "QUESTION_CONTROLS has no opens (BACKLOG 326)", "not drawn yet: a question's Opens row"],
   ["Live: your own over/under with a line and unit", !/type OwnKind[^;]*"ou"/.test(showCalls), `show-calls.tsx ${(showCalls.match(/type OwnKind[^;]*/) || ["OwnKind"])[0].replace(/\s+/g, " ")}`, "c-own"],
+  // B0's own (PLAN-create-a-game.md, the build's step B0), each proven from the catalog the same way.
+  ["A question about whom: everyone, each one still in, one of them, the next one out", !qControls.has("about"), "QUESTION_CONTROLS has no about", "a-ou (the about slot)"],
+  ["Votes against the next one voted out, as a season question", !G.QUESTION_KINDS.some((k) => k.settle && k.settle.take === "votes"), "QUESTION_KINDS has no question settled by the votes against whoever goes home", "a-menu's Over/under square, a-ou"],
+  ["Your own question in a season game: its words, an over/under with a unit", typeof G.ownQuestion !== "function", "the catalog makes no own question (start-gallery has no ownQuestion)", "a-own, a-ou-ownwords"],
+  ["Add a question opens what it added, never a silent duplicate", typeof G.addQuestion !== "function", "the catalog has no addQuestion: the sheet appends a default and opens nothing", "a-add"],
+  ["Computer players' seats and how sharp, as the catalog's controls", !((G.changeById("bot") || {}).controls || []).length, "the bot change has no controls (the sheet draws its own)", "d-who-teams"],
+  ["Make it…: four shortcuts for each kind of game, then More ways", !G.MAKE_IT, "the catalog has no MAKE_IT (ladders.ts climbs by goal)", "d-fantasy"],
+  ["Limits that follow this couch and this cast (a team, Traitors, teams, sharing, keepers)", typeof G.limitsFor !== "function", "the catalog has no limitsFor: steppers stop only at the engine's own limits (BACKLOG 413)", "d-fantasy, d-traitors, d-who-teams"],
 ];
 
 
