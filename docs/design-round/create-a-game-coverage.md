@@ -12,7 +12,6 @@ part in the design, or a part's frame is gone from the mock.
 |---|---|---|
 | Your own moments when making a game | flags.ts OWN_MOMENTS is off (plan step E8) | a-fantasy-scoring, d-scoring, d-bingo, e-stats |
 | A season's suggested moments | flags.ts SUGGESTED_MOMENTS is off (plan step E5) | a-menu's Try examples; d-bingo's squares |
-| A moment's points while making a game | The show's points has no controls (only the maker's Scoring page after start) | d-scoring |
 | Sports: points for each stat | gallery-coverage: score.by=stats has no home | e-stats |
 | Sports: a lock by the week | gallery-coverage: closes=weekly has no home | e-cats, e-week |
 | A pick game made from a draft's base (and back) | gallery-coverage: get.by=pick, score.by=survive have no home: they're bases, never changes | a-menu: a pool is its own square (by design) |
@@ -67,7 +66,7 @@ part in the design, or a part's frame is gone from the mock.
 | Add a question (addq) | Add a question: your words first, kinds drawn | a-add | play · on/off |
 | A new card each episode (card) | Who writes them: a new card, a host | d-qtwists | play · Who picks the lines, Lines an episode, Not ready in time |
 | What scores (what) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · Points for |
-| The show's points (shows) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · on/off |
+| The show's points (shows) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · What's worth points |
 | Only some moments (only) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · Each moment counts |
 | A captain (captain) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · Scores |
 | Points multiply (times) | Scoring: the show's points yours to change, ways to score | d-scoring | scoring · When, Counts |
@@ -261,7 +260,7 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 
 ## Every control: drawn or said (round 24c)
 
-114 controls: 46 drawn (the picture changes with the value), 68 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
+115 controls: 46 drawn (the picture changes with the value), 69 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
 
 | Control | | Frame | Why said |
 |---|---|---|---|
@@ -334,6 +333,7 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 | A new card each episode › Lines an episode | drawn: card | d-qtwists | |
 | A new card each episode › Not ready in time | said | | what happens in an edge case: said in the summary when it matters |
 | What scores › Points for | said | | a rule of play: said in the summary |
+| The show's points › What's worth points | said | | its own list on the part: each moment with − and + (d-scoring) |
 | Only some moments › Each moment counts | said | | a rule of play: said in the summary |
 | A captain › Scores | drawn: captain | d-scoring | |
 | Points multiply › When | drawn: times | d-scoring | |

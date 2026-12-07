@@ -97,3 +97,24 @@ test("a ticket's least is never past its most", () => {
   assert.ok(lim["ticket.min"].max >= 2);
   assert.equal(lim["ticket.max"].min, 2);
 });
+
+test("a moment's points at start: every moment research answers, − and + by the maker's step and limit, back to the rulebook's leaves the map", () => {
+  const MP = require("../src/lib/game/moment-points.js").MOMENT_POINTS;
+  let s = gameOf("fantasy");
+  const shows = C.changeStates(s, "scoring", pg).find((c) => c.id === "shows");
+  assert.equal(shows.on, true);
+  const k = shows.controls.find((x) => x.id === "points");
+  assert.equal(k.options.length, pg.moments.length);
+  assert.deepEqual([k.step, k.range], [MP.step, [-MP.limit, MP.limit]]);
+  assert.equal(k.value.individualImmunity, 3, "the rulebook's");
+  s = C.setControl(s, "shows", "points", { id: "individualImmunity", points: 5.3 }, pg);
+  assert.deepEqual(s.score.points, { individualImmunity: 5.5 }, "halves");
+  assert.ok(C.check(s, pg).ok);
+  s = C.setControl(s, "shows", "points", { id: "satOut", points: -40 }, pg);
+  assert.equal(s.score.points.satOut, -MP.limit, "held to the limit");
+  assert.equal(C.changeStates(s, "scoring", pg).find((c) => c.id === "shows").controls[0].value.individualImmunity, 5.5);
+  s = C.setControl(s, "shows", "points", { id: "individualImmunity", points: 3 }, pg);
+  s = C.setControl(s, "shows", "points", { id: "satOut", points: pg.moments.find((m) => m.id === "satOut").defaultPoints }, pg);
+  assert.equal(s.score.points, null, "every moment back at the rulebook's");
+  assert.deepEqual(C.setControl(s, "shows", "points", { id: "nope", points: 2 }, pg), s, "not one of the season's moments: nothing");
+});

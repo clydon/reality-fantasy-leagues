@@ -12,6 +12,7 @@ import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { Stepper } from "../backstage/waivers";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 
 // The maker's scoring (docs/PLAN-maker-scoring.md step 4; maker-scoring.ts): a made game's moments and what each is worth, over
 // the show. Whoever made it a game changes them until a game's played on it (anyone else, or after that, reads them with why).
@@ -20,8 +21,9 @@ import { Stepper } from "../backstage/waivers";
 // from a question of its own (the episodes already looked up then need asking again for it: the re-run sheet, for just the new
 // question or everything; the page keeps saying so while any episode has no answer to it, and while they're being asked again).
 
-const STEP = 0.5;
-const LIMIT = 20;
+// The step and limit Start a game's "What's worth points" shares (moment-points.js).
+const STEP = MOMENT_POINTS.step;
+const LIMIT = MOMENT_POINTS.limit;
 const pts = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
 const clamp = (n: number) => Math.max(-LIMIT, Math.min(LIMIT, n));
 

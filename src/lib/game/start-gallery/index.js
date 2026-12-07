@@ -24,6 +24,8 @@ const R = require('../game-spec/roll.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
 const FEEL_NAMES = { casual: 'Relaxed', balanced: 'Standard', competitive: 'Strict' };
 const DATA = require('./bases.json');
+/** A moment's points as the maker's Scoring page steps them: halves, −20 to +20. */
+const { MOMENT_POINTS } = require('../moment-points.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -128,6 +130,25 @@ function worthOf(m) {
   const v = isObj(d) ? d.exclusive : d;
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 }
+/** Points held to the maker's step and limit. */
+const clampPoints = (n) => {
+  const x = Number(n);
+  if (!Number.isFinite(x)) return 0;
+  return Math.max(-MOMENT_POINTS.limit, Math.min(MOMENT_POINTS.limit, Math.round(x / MOMENT_POINTS.step) * MOMENT_POINTS.step));
+};
+/** What the rulebook says a moment is worth in this game: its shared points where anyone can have the same castaway (the engine's
+ *  reading, schema.js defaultOf), else its own. */
+const ruleWorth = (s, m) => {
+  const d = isObj(m) ? m.defaultPoints : undefined;
+  const shared = isObj(s) && isObj(s.get) && s.get.own === 'shared';
+  const v = isObj(d) ? d[shared ? 'shared' : 'exclusive'] : d;
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+};
+/** What a moment is worth in this game: its own points if the game set them, else the rulebook's. */
+const momentPoints = (s, m) => {
+  const map = isObj(s) && isObj(s.score) && isObj(s.score.points) ? s.score.points : null;
+  return map && typeof map[m.id] === 'number' ? map[m.id] : ruleWorth(s, m);
+};
 /** The moments this season's research answers, biggest first: the ones its rulebook scores highest, in the rulebook's order among
  *  ties (BACKLOG 404's rule for a moment a base names that the season doesn't have; on Survivor it's Individual Immunity, the one
  *  Parlay asks about). */
@@ -934,6 +955,21 @@ const CHANGES = [
     id: 'shows', row: 'scoring', kinds: ['draft', 'pick'], name: "The show's points", line: 'Every moment at the rulebook’s points', icon: 'book',
     fits: (s) => fitsOr(byMoments(s), 'This game scores by lasting'),
     on: (s) => byMoments(s) && !s.score.only && !s.score.noLoss && !s.score.big,
+    // B0 (decision 10: a moment's points at start, the maker's Scoring page's editor reused: MOMENT_POINTS' step and limit): every
+    // moment research answers with what it's worth in this game, − and + on each; one changed back to the rulebook's leaves the map.
+    controls: [{ id: 'points', label: "What's worth points", kind: 'moments', vocab: null, options: [], def: null, more: false, step: MOMENT_POINTS.step, range: [-MOMENT_POINTS.limit, MOMENT_POINTS.limit],
+      optionsFor: (pg, s) => ((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id), ruleWorth(s, m)]),
+      read: (s, pg) => Object.fromEntries(((pg && pg.moments) || []).map((m) => [m.id, momentPoints(s, m)])),
+      write: (s, v, pg) => {
+        // { id, points }: one moment's.
+        const m = isObj(v) && ((pg && pg.moments) || []).find((x) => x.id === v.id);
+        if (!m) return s;
+        const pts = clampPoints(v.points);
+        const map = { ...(isObj(s.score && s.score.points) ? s.score.points : {}) };
+        if (pts === ruleWorth(s, m)) delete map[m.id];
+        else map[m.id] = pts;
+        return { ...s, score: { ...s.score, points: Object.keys(map).length ? map : null } };
+      } }],
   },
   {
     id: 'only', row: 'scoring', kinds: ['draft', 'pick'], name: 'Only some moments', line: 'Pick the moments that count', icon: 'check',
@@ -1545,7 +1581,7 @@ function changeStates(spec, row, pg) {
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
     // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
     const lim = limitsFor(spec, pg);
-    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec))).map((k) => ({ ...k, value: on ? k.read(spec) : k.def, ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
+    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
     return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
@@ -1675,5 +1711,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
   searchKnown, botsFit, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS,
 };
