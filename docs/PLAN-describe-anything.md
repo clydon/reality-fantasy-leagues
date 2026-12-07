@@ -1,11 +1,16 @@
 # Any game from anyone's words: our model first, GPT as the backup, "this or that" when unsure
 
-> **Status (2026-12-06): Active.**
-> - D1 is done.
-> - D2 and D3 are measured on all 224 descriptions.
-> - D3 is live behind Describe's route with its new-moment line, on local master, not pushed.
-> - D4 is approved. D4b rounds 1 and 2 are done.
-> - D5: rounds 5 and 6 are measured, and our model can't go first yet (the cascade keeps 9% at no wrong game).
+> **Status (2026-12-06, evening): Active.**
+> - **Live in production:** the small ask for a show's first ask (D3, 824e8064) and on a sport's page (D1b, de6f9e66), today's
+>   request its fallback; the choice screen (D4) and D4b rounds 1 and 2.
+> - **Measured on ChatGPT:** shows find the game meant 212 of 224 (today's request 150), sure and wrong 4 (46); sports 137 of
+>   140 (111), sure and wrong 1 (16).
+> - **D5:** our model can't go first yet (round 6's cascade keeps 9% at no wrong game). D3b's shortlist request halves the ask
+>   again (never more wrong, 93% found against 95%) and waits on our model hosted (D6).
+> - **Local models alone (Ideas 1 and 2):** not yet. The meant game is in their top 3 75% of the time (questions don't raise
+>   it), against ChatGPT's 96%. A better reader comes first.
+> - **Open for the user:** the cheapest hosted models now that it's live (Open 2), and real descriptions for a better reader
+>   (Open 1).
 >
 > The user's go, 2026-12-05. Takes in the local game writer
 > ([PLAN-local-game-writer.md](PLAN-local-game-writer.md), branch `writer`, BACKLOG 156) and the writer branch's "shorter prompts"

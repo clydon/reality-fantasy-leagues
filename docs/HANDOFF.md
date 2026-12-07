@@ -265,7 +265,7 @@ Newest first. The plan or archive section named holds the detail.
     descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
     is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",
     never sure (3 of its 5).
-  - **D4, the answer's design, three rounds the same day,** waiting on the user's review: story
+  - **D4, the answer's design, three rounds the same day,** approved and live (824e8064): story
     https://claude.ai/artifact/QgbaDsNWbJujkDrjgknN6A (version 4), papers docs/design-round/describe-choice-*.md, check
     `scripts/dev-test/check-describe-choice.js --art` (BASE=:3013, a second dev server). The answer leads into the picked game's own
     setup screen (bold-sheet's describe level: DescribeBody, then gameScreen's BaseBody and Start bar); the user's two global rules
@@ -277,7 +277,7 @@ Newest first. The plan or archive section named holds the detail.
     - The check: `scripts/dev-test/check-team-control.js --art` (BASE=:3013; `--before` shoots an earlier build for a story).
     - Make it shared stays at the count (approved as built).
     - Left: BACKLOG 409 to 412.
-  - **Round 2, picking: built and checked 2026-12-06, waiting on the user**
+  - **Round 2, picking: built and checked 2026-12-06, live (824e8064)**
     (https://claude.ai/artifact/N7z4p5sjHQEMBmwAD9LFnm).
     - How everyone gets their castaways, as one control (draft-control.tsx), with its catalog fixes.
     - The user picked the mix (2026-12-06): the team and the draft fold on Describe, small questions stay open (open-fold.tsx).
