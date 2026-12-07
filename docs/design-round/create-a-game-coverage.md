@@ -20,9 +20,6 @@ part in the design, or a part's frame is gone from the mock.
 | A call that opens late, before the finale (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | not drawn yet: a question's Opens row |
 | Live: your own over/under with a line and unit | show-calls.tsx type OwnKind = "yesNo" \| "choices" \| "people" | c-own |
 | Your own question in a season game: its words, an over/under with a unit | the catalog makes no own question (start-gallery has no ownQuestion) | a-own, a-ou-ownwords |
-| Computer players' seats and how sharp, as the catalog's controls | the bot change has no controls (the sheet draws its own) | d-who-teams |
-| Make it…: four shortcuts for each kind of game, then More ways | the catalog has no MAKE_IT (ladders.ts climbs by goal) | d-fantasy |
-| Limits that follow this couch and this cast (a team, Traitors, teams, sharing, keepers) | the catalog has no limitsFor: steppers stop only at the engine's own limits (BACKLOG 413) | d-fantasy, d-traitors, d-who-teams |
 
 ## Every change (rule), by row
 
@@ -32,7 +29,7 @@ part in the design, or a part's frame is gone from the mock.
 | In teams (teams) | Who's playing | d-who-teams | who · How many teams, Teams are, A team's points, Someone on no team, Teams' names |
 | Share a team (share) | Who's playing | d-who-teams | who · People on a team |
 | Just me (solo) | Who's playing | d-who-teams | who · on/off |
-| Computer players (bot) | Who's playing | d-who-teams | who · on/off |
+| Computer players (bot) | Who's playing | d-who-teams | who · How many, How sharp |
 | Head start for newcomers (handicap) | Who's playing | d-who-teams | who · Points an episode, New to |
 | Most points (total) | How you win (drawn) | d-win | compete · on/off |
 | Head to head (matchups) | How you win › Head to head | d-win-h2h | compete · A final at the end, An odd number of you, A night nobody scores |
@@ -264,7 +261,7 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 
 ## Every control: drawn or said (round 24c)
 
-112 controls: 46 drawn (the picture changes with the value), 66 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
+114 controls: 46 drawn (the picture changes with the value), 68 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
 
 | Control | | Frame | Why said |
 |---|---|---|---|
@@ -274,6 +271,8 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 | In teams › Someone on no team | said | | what happens in an edge case: said in the summary when it matters |
 | In teams › Teams' names | said | | a choice of words or of who: said in the summary |
 | Share a team › People on a team | drawn: share | d-who-share | |
+| Computer players › How many | said | | a small number the summary already says |
+| Computer players › How sharp | said | | a choice of words or of who: said in the summary |
 | Head start for newcomers › Points an episode | drawn: handicap | d-who-teams | |
 | Head start for newcomers › New to | said | | a choice of words or of who: said in the summary |
 | Head to head › A final at the end | drawn: bracket | d-win-h2h | |

@@ -410,6 +410,13 @@ const stepper = (id, label, range, def, rw, more) => ({ id, label, kind: 'steppe
 const toggle = (id, label, def, rw, more) => ({ id, label, kind: 'switch', def, more: !!more, ...rw });
 const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max, def, more: !!more, ...rw });
 
+/** Computer players' most seats (computer-players.ts MAX_BOTS: tests/create-catalog-b0.test.js holds them equal). */
+const MAX_BOTS = 5;
+/** A control on what Start sends with the game, not the spec (computer players: { bots: { n, level } }). */
+const startField = (key, def) => ({
+  read: (o) => (isObj(o) && isObj(o.bots) && o.bots[key] !== undefined ? o.bots[key] : def),
+  write: (o, v) => ({ ...(isObj(o) ? o : {}), bots: { n: 1, level: 'normal', ...(isObj(o) && isObj(o.bots) ? o.bots : {}), [key]: v } }),
+});
 /** A control on the draft room, which the engine reads whole ({ at, timer, away, opens? }): the room's defaults filled in. */
 const room = (key, def) => ({
   read: (s) => (isObj(s.extras) && isObj(s.extras.draft) && s.extras.draft[key] !== undefined ? s.extras.draft[key] : def),
@@ -471,7 +478,12 @@ const CHANGES = [
   // Just me and Me and the bot are who the game is for, not the spec: Start tells nobody (Just me), or seats the bot (E1).
   { id: 'solo', row: 'who', name: 'Just me', line: 'Only you; see how you do', icon: 'person', start: 'solo', on: () => false },
   // E1a: computer players beside you (how many, how sharp: the sheet's own, outside the spec; Start sends them as `bots`, `level`).
-  { id: 'bot', row: 'who', name: 'Computer players', line: 'Seats our bot plays, beside you', icon: 'bot', start: 'bot', fits: (s) => botsFit(s), on: () => false },
+  // B0: its controls are the start's, not the spec's (`on: 'start'`): read and written on what Start sends ({ bots: { n, level } }).
+  { id: 'bot', row: 'who', name: 'Computer players', line: 'Seats our bot plays, beside you', icon: 'bot', start: 'bot', fits: (s) => botsFit(s), on: () => false,
+    controls: [
+      { ...stepper('n', 'How many', [1, MAX_BOTS], 1, startField('n', 1)), on: 'start' },
+      { ...segment('level', 'How sharp', null, [['easy', 'Easy'], ['normal', 'Normal'], ['sharp', 'Sharp']], 'normal', startField('level', 'normal')), on: 'start' },
+    ] },
   {
     id: 'handicap', row: 'who', name: 'Head start for newcomers', line: 'Points each episode for whoever is new', icon: 'plus',
     fits: (s, pg) => needCouch(2, pg, 'A head start'),
@@ -1404,6 +1416,119 @@ function addAsk(spec, q) {
   return { spec: { ...clone(spec), ask: [...clone(list), q] }, question: q, index: list.length, added: true, why: null };
 }
 
+// ---------- Make it… (B0; PLAN-create-a-game.md decision 20: four shortcuts, then More ways) ----------
+
+/** Each kind of game's shortcuts, most wanted first (parts doc round 24b: a draft's eight as d-fantasy draws them; a pool's lives,
+ *  a second pick, bets, teams; a questions game's host, beat the bot, the majority), then the ways every game has. Each is a change
+ *  (with a control set after it's on), named as a verb would say it; makeItFor keeps the ones that fit this game, in order. */
+const MAKE_IT_ALL = ['matchups', 'race', 'teams', 'knockouts', 'bot'];
+const MAKE_IT = {
+  draft: ['matchups', 'race', 'traitors', 'side', 'teams', 'redraft', 'standing', 'bot'],
+  pick: ['standing', 'second', 'side', 'teams', 'matchups', 'knockouts', 'bot'],
+  questions: ['host', 'beatbot', 'majority', 'bank', 'matchups', 'race', 'coop', 'teams', 'bot'],
+  card: MAKE_IT_ALL,
+  squares: MAKE_IT_ALL,
+  stages: ['teams', 'bot'],
+};
+/** A shortcut's name and what it sets once on: [name, control, value] (a name with {later}: the season's next stage). */
+const MAKE_IT_SAYS = {
+  matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], side: ['With bets'], bank: ['With bets'],
+  teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Computer players'], second: ['A second pick'],
+  knockouts: ['Knockouts'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
+};
+/** Make it… for this game: each shortcut that fits it and isn't on yet, { id, name, row }, the first four and the rest (More ways). */
+function makeItFor(spec, pg) {
+  const kind = kindOf(spec);
+  // The season's next stage by its start name ("the merge": the phase's startName, else the merge's by its id, as model.ts's
+  // START_NAMES until research writes one, plan E7), else "the next stage".
+  const next = pg && pg.later && pg.later[0];
+  const phase = next && ((pg.phases || []).find((x) => x.id === next.id) || next);
+  const later = next ? (phase && typeof phase.startName === 'string' && phase.startName ? phase.startName : /merge/i.test(next.id) ? 'the merge' : 'the next stage') : null;
+  const out = [];
+  for (const id of MAKE_IT[kind] || MAKE_IT_ALL) {
+    const c = changeById(id);
+    if (!c) continue;
+    const st = changeStates(spec, c.row, pg).find((x) => x.id === id);
+    if (!st || st.on || st.why || st.coming) continue;
+    const name = MAKE_IT_SAYS[id][0];
+    if (name.includes('{later}') && !later) continue;
+    out.push({ id, name: name.replace('{later}', later), row: c.row });
+  }
+  return { first: out.slice(0, 4), more: out.slice(4) };
+}
+/** A shortcut made: the spec with its change on (and its value set), the row it opens, and what the toast says ("Made it: A race to
+ *  50"). Computer players are the start's: `start` says what Start sends. Null when it doesn't fit. */
+function makeIt(spec, id, pg) {
+  const offer = [...makeItFor(spec, pg).first, ...makeItFor(spec, pg).more].find((x) => x.id === id);
+  if (!offer) return null;
+  if (id === 'bot') return { spec, row: 'who', said: `Made it: ${offer.name}`, start: { bots: { n: 1, level: 'normal' } } };
+  let next = applyChange(spec, id, pg);
+  const [, control, value] = MAKE_IT_SAYS[id];
+  if (control) next = setControl(next, id, control, value, pg);
+  return check(next, pg).ok ? { spec: next, row: offer.row, said: `Made it: ${offer.name}`, start: null } : null;
+}
+
+// ---------- limits that follow this couch and this cast (B0; decision 14; BACKLOG 413) ----------
+
+/** How many of you: the couch, and the computer players beside you (`pg.bots`). */
+const seatsOf = (pg) => (couchOf(pg) ? couchOf(pg) + (pg && isInt(pg.bots, 0) ? pg.bots : 0) : null);
+/**
+ * The limits this couch and this cast put on a game's controls, beyond the engine's own (create-a-game-pictures.md, "Limits that
+ * follow the couch and the cast"): { 'change.control': { max?, min?, why } }. A team drafted so nobody shares (in turns, out of a
+ * hat, by bids): still in shared by all of you; picked in private: everyone still in. Traitors: one fewer than you, someone to fool.
+ * Teams: one each at most. Sharing a team: the couch. Keepers: the team. A ticket's least never past its most. The engine's own
+ * ranges still hold underneath (a team 1 to 14).
+ */
+function limitsFor(spec, pg) {
+  const out = {};
+  const people = seatsOf(pg);
+  const pool = pg && isInt(pg.pool, 1) ? pg.pool : null;
+  const s = isObj(spec) ? spec : {};
+  if (isDraft(s) && pool) {
+    const shared = s.get.own === 'shared' && s.get.order !== 'draw';
+    if (shared) out['size.each'] = { max: Math.min(S.MAX_LINEUP_TEAM, pool), why: `The most: everyone still in (${pool})` };
+    else if (people) out['size.each'] = { max: Math.max(1, Math.min(S.MAX_LINEUP_TEAM, Math.floor(pool / people))), why: `The most: ${pool} still in, shared by ${people}` };
+  }
+  if (people) {
+    out['traitors.count'] = { max: Math.max(1, Math.min(S.MAX_ROLE_SEATS, people - 1)), why: `Leaves someone of the ${people} to fool` };
+    out['teams.of'] = { max: Math.max(2, Math.min(S.MAX_PLAYER_TEAMS, people)), why: `One each for ${people} of you` };
+    out['share.people'] = { max: Math.max(2, Math.min(S.MAX_SEAT_PEOPLE, people)), why: `There are ${people} of you` };
+  }
+  if (isDraft(s) && isInt(s.get.each, 1)) out['keepers.each'] = { max: Math.min(3, s.get.each), why: `A team is ${s.get.each}` };
+  const ticket = asks(s).find((q) => q.answer === 'ticket');
+  if (ticket) {
+    const legs = (ticket.settle && Array.isArray(ticket.settle.of) ? ticket.settle.of.length : S.MAX_TICKET_LEGS) || S.MAX_TICKET_LEGS;
+    const most = (ticket.legs && ticket.legs.max) || Math.min(S.MAX_TICKET_LEGS, legs);
+    const least = (ticket.legs && ticket.legs.min) || S.TICKET.min;
+    out['ticket.min'] = { max: most, why: 'No more than its most' };
+    out['ticket.max'] = { min: least, max: Math.min(S.MAX_TICKET_LEGS, legs), why: 'No fewer than its least' };
+  }
+  return out;
+}
+/** A game held to its limits: each limited value past its limit brought back to it, and what changed in words, for the toast with
+ *  Undo ("Teams fitted to 3 each (was 5): 13 still in for 4"). -> { spec, fitted: [{ key, was, now, said }] } */
+function fitToLimits(spec, pg) {
+  const lim = limitsFor(spec, pg);
+  const fitted = [];
+  let s = spec;
+  const fit = (key, read, write, words) => {
+    const l = lim[key];
+    const v = read(s);
+    if (!l || !isInt(v)) return;
+    const now = Math.max(l.min || -Infinity, Math.min(l.max ?? Infinity, v));
+    if (now === v) return;
+    s = write(s, now);
+    fitted.push({ key, was: v, now, said: words(v, now, l) });
+  };
+  if (isDraft(s)) fit('size.each', (x) => x.get.each, (x, v) => setControl(x, 'size', 'each', v, pg), (was, now, l) => `Teams fitted to ${now} each (was ${was}): ${l.why.replace(/^The most: /, '')}`);
+  const roles = isObj(s.score) && isObj(s.score.roles) ? s.score.roles : null;
+  if (roles) fit('traitors.count', (x) => x.score.roles.count, (x, v) => setControl(x, 'traitors', 'count', v, pg), (was, now) => `Traitors down to ${now} (was ${was})`);
+  if (isObj(s.rank) && isObj(s.rank.teams)) fit('teams.of', (x) => x.rank.teams.of, (x, v) => setControl(x, 'teams', 'of', v, pg), (was, now) => `${now} teams (was ${was})`);
+  if (isObj(s.extras) && isObj(s.extras.seats)) fit('share.people', (x) => x.extras.seats.people, (x, v) => setControl(x, 'share', 'people', v, pg), (was, now) => `${now} on a team (was ${was})`);
+  if (isDraft(s) && isObj(s.get.keep)) fit('keepers.each', (x) => x.get.keep.each, (x, v) => setControl(x, 'keepers', 'each', v, pg), (was, now) => `Keep ${now} (was ${was})`);
+  return { spec: s, fitted };
+}
+
 // ---------- reading a screen ----------
 
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
@@ -1418,7 +1543,9 @@ function changeStates(spec, row, pg) {
       if (!v.ok) why = v.problems[0] || v.waits[0] || "Our check doesn't place it";
     }
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
-    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec))).map((k) => ({ ...k, value: on ? k.read(spec) : k.def }));
+    // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
+    const lim = limitsFor(spec, pg);
+    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec))).map((k) => ({ ...k, value: on ? k.read(spec) : k.def, ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
     return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
@@ -1548,4 +1675,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
   searchKnown, botsFit, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS,
 };

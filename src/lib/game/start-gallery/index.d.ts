@@ -93,6 +93,10 @@ export interface Control {
   rec?: unknown;
   /** A stepper's step (a line steps by 1 from a half). */
   step?: number;
+  /** B0: what this couch or cast holds it to (limitsFor): its most (or least) and why, said under its label. */
+  limit?: Limit;
+  /** B0: a control on what Start sends (computer players), read and written on { bots: { n, level } }, not the spec. */
+  on?: "start";
   more: boolean;
   value?: unknown;
 }
@@ -170,4 +174,21 @@ export function questionControls(q: Record<string, unknown>, pg: PageFacts): Con
 export function setQuestion(spec: Spec, index: number, controlId: string, value: unknown, pg: PageFacts): Spec;
 /** A counted question's words from its slots: what's counted, about whom, the line. */
 export function askWords(q: Record<string, unknown>, pg: PageFacts): string;
+export interface Limit {
+  max?: number;
+  min?: number;
+  why: string;
+}
+/** Computer players' most seats (computer-players.ts MAX_BOTS). */
+export const MAX_BOTS: number;
+/** Make it…'s shortcuts by kind of game, most wanted first (change ids). */
+export const MAKE_IT: Record<string, string[]>;
+/** Make it… for this game: the shortcuts that fit it and aren't on, the first four and the rest (More ways). */
+export function makeItFor(spec: Spec, pg: PageFacts): { first: { id: string; name: string; row: string }[]; more: { id: string; name: string; row: string }[] };
+/** A shortcut made: the spec, the row it opens, the toast's words; computer players as what Start sends. Null when it doesn't fit. */
+export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row: string; said: string; start: { bots: { n: number; level: string } } | null } | null;
+/** The limits this couch (with its computer players, pg.bots) and cast put on a game's controls, by 'change.control'. */
+export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record<string, Limit>;
+/** A game held to its limits, and what changed in words for the toast with Undo. */
+export function fitToLimits(spec: Spec, pg: PageFacts & { bots?: number }): { spec: Spec; fitted: { key: string; was: number; now: number; said: string }[] };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

@@ -150,6 +150,7 @@ const CONTROLS = {
   "teams.of": D("teams", "d-who-teams"), "teams.made": s_("words"), "teams.score": s_("words"), "teams.unplaced": s_("edge"), "teams.names": s_("words"),
   "share.people": D("share", "d-who-share"),
   "handicap.points": D("handicap", "d-who-teams"), "handicap.newTo": s_("words"),
+  "bot.n": s_("num"), "bot.level": s_("words"),
   "matchups.playoffs": D("bracket", "d-win-h2h"), "matchups.odd": s_("edge"), "matchups.quiet": s_("edge"),
   "weeks.ties": s_("edge"),
   "knockouts.at": D("knock", "d-win-knock"), "knockouts.every": D("knock", "d-win-knock"), "knockouts.out": D("knock", "d-win-knock"), "knockouts.tie": s_("edge"), "knockouts.quiet": s_("edge"), "knockouts.oneLeft": D("knock", "d-win-knock"),
