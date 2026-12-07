@@ -843,6 +843,39 @@ before its draft, Your moves tabs for a waiting stage, and a later stage's team 
 
 ### Start a game
 
+**429. A fresh icon set for making a game (2026-12-07, parked by the user: "i can always give you updated icons later").** The 62
+game pictograms and the other graphics, each by code name with what it stands for and looks like now:
+[design-round/create-a-game-art.md](design-round/create-a-game-art.md) (and its page, https://claude.ai/artifact/RvCmQem9xBhWxCipMrWir8).
+An SVG redraw elsewhere didn't land; nano-banana couldn't run (VISUAL-ASSETS.md, "the redesign through nano-banana"): the MCP server
+starts without the key, and the Gemini project has no image quota (429 on every image model). Either the user hands back a set
+(`<code>.svg`, 48 by 48, one colour, details as holes), or, once billing is on, the pilot sheet
+(design-round/create-a-game-icon-pilot-prompt.txt, `scripts/gen-icon-sheet.js`) then six more sheets, sliced into masks at
+`public/art/generated/gallery-icons/v1/<code>.png` with manifest entries. Then swap them into icons.tsx's Pictogram and the mock.
+
+**428. Creating a game: say it, pick it, or make your own (2026-12-07, a human walkthrough design session; waiting on the user's
+look).** The journey [design-round/create-a-game-journey.md](design-round/create-a-game-journey.md), the mock
+`.impeccable/mocks/create-a-game` (local), walk round 24. It folds in 316 (the 11-30 design, never built). Worst first, what it closes:
+- An over/under question's question can't be set: no control for what's counted, about whom, or the line (start-gallery
+  QUESTION_CONTROLS sets neither `ask.moment` nor `ask.line`). The user's own report.
+- No place to word your own question in Start a game; Add a question's kind tap adds a duplicate silently, no Undo.
+- Describe (the AI) at the end of a 7,557 px gallery: moved to the sheet's first line, with examples from the show or matchup.
+- The watch along's Your own is an off-screen chip, and its answers have no over/under with a line and unit.
+- A sport's game sheet has two names for one act (Make a game on this one; Start a game on · This game).
+Engine steps it needs are in the journey's "What the engine needs"; four questions for the user in its "Open questions".
+**Round 24b (same day, the user: "try to get to all of them"):** every base (56 show, 48 sports), change (70) and question kind (24)
+given a part of the design, proven by `scripts/dev-test/create-coverage.js --check` ([create-a-game-coverage.md](design-round/create-a-game-coverage.md));
+the parts drawn ([create-a-game-parts.md](design-round/create-a-game-parts.md): point balances, traitors, races, lives, knockouts, teams,
+stages, bingo, the questions' twists, sports stat scoring and categories). Ten gaps the engine allows and making a game doesn't offer,
+each proven from the code: own moments (E8 off), suggested moments (E5 off), a moment's points at start, a question's line and moment,
+sports points per stat, a weekly lock, a late-opening call (326), the live own over/under; and two by design. Four more questions.
+**Round 24c (same day, the user: "if you set the number of lives to four lives it would show four hearts"):** every one of the 109
+controls declared drawn (43: its picture changes with the value) or said (66, with why), checked by create-coverage.js; 26 pictures
+([create-a-game-pictures.md](design-round/create-a-game-pictures.md)); limits that follow the couch and the cast (3 each in turns for
+13 still in and 4 of you, Traitors at most 3, teams at most 4), which also corrected round 24's own 5-each frames.
+**The user's answers (same day): "take your recs"**, plus every kind of game as tiles now and a kind icon on each question
+(journey's "Decided"; mock frames a-every, b-every, d-qtwists; walk 106 of 106). The plan: [PLAN-create-a-game.md](PLAN-create-a-game.md)
+(every decision with its mock frame, and the build in steps B0 to B6).
+
 **415. Two halves where a season has no stage still to come and no known length (the user's call).** Since BACKLOG 404
 (2026-12-06) Two halves splits at a season's next stage, else its middle when the length is known; with neither (the bank's
 Dancing with the Stars, Traitors and Challenge pages, live Traitors 5) it stays off: "This season has no stage still to come, and its
@@ -1656,7 +1689,7 @@ Kept here so their numbers still lead somewhere.
   (the user's ask; Pick keeps the season, the number the game's line is said in). Not done: a daily sport's stretch seen in a
   browser (the check runs the football; the days' window is unit-tested).
 - **314.** Closed 2026-11-30: research writes a hand-added moment's short name (`customMoments[].short`, the user's yes).
-- **316.** Start a game in Make a game's style (2026-11-30, a human walkthrough design session; the journey
+- **316.** *Replaced 2026-12-07 by [PLAN-create-a-game.md](PLAN-create-a-game.md), which builds on it.* Start a game in Make a game's style (2026-11-30, a human walkthrough design session; the journey
   [start-a-game-journey.md](design-round/start-a-game-journey.md), the mock `.impeccable/mocks/start-a-game`, local only): designed,
   waiting on the user's look. The walk's findings it closes, worst first: a chip then Back closes Start a game with everything in it;
   a season game opened from the one-episode door comes set to one episode; a game's own numbers (team size, who plays) sit a screen

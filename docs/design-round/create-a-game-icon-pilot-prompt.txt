@@ -1,0 +1,12 @@
+A 3x3 grid of nine app icons on a pure white background. Each icon is a solid flat pictogram in pure black, a single color, no gradients, no shadows, no grey, no outline-only drawings, no text or letters anywhere, no borders, no grid lines, no frames around the icons. Style: a clean, polished, modern filled icon set in the spirit of Apple SF Symbols (fill) and Google Material Symbols (filled, rounded): confident geometric shapes, softly rounded corners, one consistent visual weight and size across all nine, interior details cut out as crisp white negative space. Each icon sits centered in its own equal square cell with generous even padding, about 60 percent of the cell. It must stay readable when shrunk to 24 pixels, so shapes are bold and simple with few details.
+
+Cells, left to right, top to bottom:
+1. Fantasy league: three people as head-and-shoulders busts side by side, the middle one slightly larger and in front, a small five-point star above the middle head.
+2. Head to head: two head-and-shoulders busts facing each other with a small lightning bolt between them.
+3. Outlast: an hourglass with most of the sand in the bottom bulb.
+4. Survival pool: a life ring (life buoy) with four bands.
+5. Last one standing: two hearts side by side, the right heart split by a zigzag crack.
+6. Secret traitors: a masquerade eye mask held on a short stick.
+7. Race to a target: a checkered finish flag on a pole.
+8. Betting pool: a neat stack of three poker chips seen from the side.
+9. Bingo: a square bingo card with a 3 by 3 grid of round dots, the three diagonal dots filled solid and the others as rings.

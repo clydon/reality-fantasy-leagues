@@ -87,6 +87,53 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 24c (2026-12-07: every value drawn, on the mock)
+
+95 steps, 95 as expected: each picture played to its lowest and highest values (hearts for lives, a team's faces, a race's track,
+knockouts down the strip, traitors' masks, teams, a parlay's legs, a question's episodes). Found by drawing them: values the engine
+allows that this couch can't play (5 Traitors for 4, 5 each in turns for 13 still in): steppers now stop there and say why. A hard-coded
+"5 each; 3 play" summary fixed. One run timed out mid-path and passed alone and on the confirming run (noted). The pictures:
+[design-round/create-a-game-pictures.md](design-round/create-a-game-pictures.md).
+
+## Round 24b (2026-12-07: every part of making a game, on the mock)
+
+`walk-mock.js --walk=scripts/dev-test/walks/create-a-game.js`: 70 steps, round 24's paths and nine new (a race and Undo, lives and a
+buyback, a betting pool's balance, traitors, a dashed choice, the season's shapes, sports stat scoring, roto, teams). The first run:
+Back lost a change made on the screen before (fixed: Back changes the screen, every choice kept) and the sticky Start bar covered the
+last rows (fixed: rows scroll clear of it); two misses were the walk's own. Then 70 of 70. The parts:
+[design-round/create-a-game-parts.md](design-round/create-a-game-parts.md); the coverage: `scripts/dev-test/create-coverage.js`.
+
+## Round 24 (2026-12-07, a human walkthrough design session: the ways to create a game)
+
+`walkthrough.js --world=create` (cr-ou-votes, cr-own-moment, cr-describe, cr-tinker, cr-live-endurance, cr-live-votes,
+cr-sport-start, cr-sport-live): 56 steps on today's app at 390, 14 as expected, 15 not, 4 couldn't (two of those the walk's own
+selectors on the sports doors, the rest to look at). The journey: [design-round/create-a-game-journey.md](design-round/create-a-game-journey.md);
+the mock `.impeccable/mocks/create-a-game/index.html`, walked by `scripts/dev-test/walks/create-a-game.js` (43 of 43 as expected
+after one fix). Findings: BACKLOG 428.
+
+### What went wrong
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| Start a game, looking for an over/under | In the first view | At 3,090 px of a 7,557 px sheet |
+| Start a game, looking for "just say it" | Near the top | Describe your game at 7,605 px, the sheet's end |
+| Over / under's setup | The question and the line, mine to set | Fixed to "Idols played this season: over or under 6.5?"; its row opens Asked and Worth only |
+| Add a question | Type my own | 17 kinds as text tiles, no field; a tap adds a duplicate silently |
+| Watch along, Over/under | My own number | Your own is the fifth chip, off screen; its answers have no over/under (type two answers instead) |
+| A sport's game sheet | One way to make a game on it | "Make a game on this one" and "Start a game on · This game" |
+
+### What held up
+
+The watch along's over/under squares drawn as their line, and its own question with typed answers; How long's timeline; the pace
+cards naming who's behind; the sports Make a game's squares.
+
+### Noticed, not filed
+
+- The walk's sports steps couldn't find Start a game on the league's first view (it opens on Schedule; the Games tab's tiles start
+  one game each): the selectors, not a finding, kept for the next round to fix (cr-sport-start, cr-sport-live).
+- A scoring line tapped in Fantasy league's setup changed the scoring at once (with Undo, as the guards allow): the redesign makes
+  Scoring a row that opens; nothing to fix before it.
+
 ## Round 23b (2026-12-07: the spoiler shield as built, branch `spoiler-shield`)
 
 `walkthrough.js --world=spoil`, rewritten for the shield: 18 steps, 18 as expected. Conor: the hub and the league hold everything

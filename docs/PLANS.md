@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [PLAN-create-a-game.md](PLAN-create-a-game.md) | Designed and decided (2026-12-07, design rounds 24 to 24d), not built | The build: B0 (the engine and catalog's gaps) first, then the sheet, the setup, the pictures, the watch along, sports. Replaces BACKLOG 316; closes 428. Icons: 429. |
 | [PLAN-start-a-game-redo.md](PLAN-start-a-game-redo.md) | Active | Rounds 1–5, B1–B4, E1, E2 and E3's first slice live 2026-11-19. Next: C8, the rest of E3, then E5–E10. |
 | [PLAN-game-preview.md](PLAN-game-preview.md) | Live behind the desk's switch (merged 2026-11-20) | The switch, still off (BACKLOG 155; [PLAN-preview-release.md](PLAN-preview-release.md) step 17), then A or B for the drill-ins. |
 | [PLAN-describe-anything.md](PLAN-describe-anything.md) | Active (2026-12-05, the user's go); the small ask live for shows and sports (2026-12-06), our model not first yet | Any game from anyone's words, cheapest and accurate: the blind bank (D1), today's GPT baseline (D2), GPT's small ask (D3), "Did you want this, or that?" (D4), our model hardened (D5), hosted (D6), learning from GPT (D7). |

@@ -33,3 +33,15 @@ couldn't generate them that day (the MCP server's key didn't expand, and the Gem
 vector stand-ins in `src/new/couch/gallery/icons.tsx`. The user is making the sheets from the brief in that session (seven 3×3 sheets,
 black on white, an id per cell); once they arrive, each cell is sliced, turned into a mask, and saved as
 `public/art/generated/gallery-icons/v1/<id>.png` with an entry in the manifest (the prompt, the source, size and SHA-256).
+**2026-12-07, the redesign through nano-banana (blocked twice over).** The user asked for the gallery's pictograms (the 62 in
+[create-a-game-art.md](design-round/create-a-game-art.md)) redrawn through nano-banana after an SVG redraw elsewhere didn't land.
+- The MCP server starts with the literal `${GEMINI_API_KEY}` (its status shows `${GEMI...KEY}`; Google answers API_KEY_INVALID): the key
+  lives in `.claude/settings.local.json`'s env, which reaches tool shells but not the MCP launch. Fix: the key as a Windows user
+  environment variable (never in the committed `.mcp.json`), then restart Claude Code.
+- The key itself is valid (the models list answers), so `scripts/gen-icon-sheet.js` makes the server's same call from the shell.
+- Every image model then answers 429 RESOURCE_EXHAUSTED (gemini-3.1-flash-image, gemini-3-pro-image, gemini-2.5-flash-image,
+  gemini-3.1-flash-lite-image): the project has no image quota (billing). Nothing was generated or spent.
+- Ready when billing is: a pilot 3x3 sheet of nine (`design-round/create-a-game-icon-pilot-prompt.txt`) on both flash and pro, for the
+  user to pick a style; then six more sheets in that style; each cell sliced, made a mask, saved as
+  `public/art/generated/gallery-icons/v1/<id>.png` with its manifest entry.
+

@@ -28,6 +28,9 @@
 //   spoil   (2026-12-07, not in the default) no scores spoiled walking in: results-world.js --clinch (tonight's two games final hours
 //           ago, alex's picks on them) with Eagles at Jets on now; Conor (alex) before watching his recording, Andrew (riley) 20
 //           minutes behind the Jets. A `spoiled` check lists what reads as a result in each first view.
+//   create  (2026-12-07, not in the default) the ways to make a game, as people try them: a show's Start a game (an over/under on
+//           votes, a yes/no of your own, Describe, a fantasy league's scoring), its watch along's Make a game (an over/under on a
+//           number nobody counts) and a sports league's Start a game and Make a game. new-fixture's couch, then sport-week-world's.
 // Needs the dev server (BASE) running this checkout and the local database. Rows: new-fixture's couch and the sports world's,
 // brought up and taken down (--keep leaves them); alex's live results, comments and watch sessions on Episode 6 are removed.
 // Never run beside another check on new-fixture's couch. Add a scenario by adding an entry to SCENARIOS.
@@ -2274,6 +2277,197 @@ async function spoilWorld(pool) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
+// The create world (2026-12-07, a human walkthrough design session on the ways to create a game; the user: "make sure it is
+// intuitive ... how to make modifications, add moments and set parameters they'd easily understand (users don't know our full
+// catalogue) ... an over/under question, I didn't see how to set the actual question ... 'next vote out has 5.5 votes against
+// them' ... 'the endurance challenge lasts over 45 minutes' ... the create via our gpt bot is buried at the end of the page").
+// Three doors, as people try them: a show's Games tab (Start a game), a show's watch along (Make a game, Episode 6 on air) and a
+// sports league (Start a game, then Make a game on its game on now). Expectations are each person's, written before the walk.
+// new-fixture's couch and sport-week-world's leagues; the season's air time is put back after.
+
+async function createWorld(pool, fx) {
+  const sid = fx.seasonId;
+  const couch = fx.couchId;
+  const hideOverlay = (b) =>
+    b.page.context().addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const st = document.createElement("style");
+        st.textContent = "nextjs-portal{display:none!important}";
+        document.head.appendChild(st);
+      })
+    );
+  const games = `${BASE}/show/${sid}/games`;
+  const sheet = (p) => p.locator("[role=dialog]").last();
+  const sheetText = (p) => sheet(p).textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+  /** Where a text first sits in the sheet, in px from the top of the page (null when it isn't there at all). */
+  const yOf = async (p, re) => {
+    const box = await sheet(p).getByText(re).first().boundingBox().catch(() => null);
+    return box ? Math.round(box.y) : null;
+  };
+  const inView = async (p, re) => {
+    const y = await yOf(p, re);
+    return y !== null && y >= 0 && y < 844;
+  };
+  /** The sheet's scroll height: how far down its content runs. */
+  const sheetLength = (p) =>
+    p.evaluate(() => {
+      const d = [...document.querySelectorAll("[role=dialog]")].pop();
+      if (!d) return 0;
+      const sc = [d, ...d.querySelectorAll("*")].filter((e) => e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      return Math.max(0, ...sc.map((e) => e.scrollHeight));
+    });
+  const openStart = async (p) => {
+    await p.goto(games, { waitUntil: "load" });
+    await p.waitForTimeout(2500);
+    await p.locator('[data-start-row="start"]').first().click({ timeout: 8000 });
+  };
+  const seen = (label, re) => async (a, bf, p) => {
+    const y = await yOf(p, re);
+    return { ok: y !== null && y < 844, note: `${label} ${y === null ? "not on the sheet" : `at ${y} px`}; the sheet runs ${await sheetLength(p)} px` };
+  };
+
+  // Part 1: a show's Games tab, midweek (nothing on air).
+  const a = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
+  await hideOverlay(a);
+  try {
+    await scenario("cr-ou-votes", "An over/under for the couch: the next one voted out gets more than 5.5 votes against them", "Conor tinkers, Sunday, Survivor 51: he has the exact question and number in his head and wants the couch on it for Wednesday.", a, [
+      { you: "Games tab, Start a game", expect: "A place to make games; somewhere obvious to make a question or a bet", do: openStart, wait: 3000, check: dialogOpen },
+      { you: "Look for over/under in the first view", expect: "An Over/under square or chip, or a way to say it", do: async () => {}, wait: 300, check: seen("over/under", /over\/under|over or under/i) },
+      { you: "Look for a way to just say it (the AI)", expect: "\"Describe your game\" near the top", do: async () => {}, wait: 300, check: seen("Describe", /Describe your game/i) },
+      { you: "Type \"over under\" into the search", expect: "An over/under game first", do: (p) => p.locator("[role=dialog] input[data-gallery-find]").first().fill("over under", { timeout: 8000 }), wait: 1800, check: async (a2, bf, p) => ({ ok: /over\/under|over or under/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 200) }) },
+      { you: "Tap the first game the search gives", expect: "Its setup: the question itself (what's counted, about whom) and the line, 5.5, both mine to set", do: (p) => p.locator("[role=dialog] [data-gallery-base-open], [role=dialog] [data-gallery] button").first().click({ timeout: 8000 }), wait: 2500, optional: true },
+      { you: "Look for the question and the line", expect: "\"Votes against the next one out\" and a number I can move", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: /votes/i.test(await sheetText(p)) && /\d+\.5/.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 260) }) },
+      { you: "Look for Add a question / write my own", expect: "A plain \"Add your own\" in reach", do: async () => {}, wait: 300, check: seen("own", /your own|add a question|write/i) },
+      { you: "Tap Add a question", expect: "Kinds of question, over/under among them, and the words mine to write", do: (p) => p.locator("[role=dialog] [data-gallery-add-question]").first().click({ timeout: 6000 }), wait: 1500, optional: true },
+      { you: "Look for an over/under kind", expect: "\"Over/under\" or \"How many\"", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: /over\/under|how many/i.test(await sheetText(p)), note: ((await p.locator("[role=dialog] [data-gallery-question-kinds]").textContent().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 300) }) },
+      { you: "Phone Back", expect: "One step back, nothing lost", do: phoneBack, wait: 1800, check: dialogOpen },
+      { you: "Escape", expect: "Closes, nothing started", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+
+    await scenario("cr-own-moment", "A yes or no every week: does someone cry?", "Joanna forgets the games' names; she wants one fun question the couch answers each episode, in her own words.", a, [
+      { you: "Games tab, Start a game", expect: "Somewhere to make my own question", do: openStart, wait: 3000, check: dialogOpen },
+      { you: "Look for \"my own\" in the first view", expect: "\"Your own question\" or a place to type", do: async () => {}, wait: 300, check: seen("own question", /your own|own question|ask your own|write your own/i) },
+      { you: "Tap the Predictions chip (it sounds right)", expect: "Question games", do: (p) => p.locator("[role=dialog] [data-gallery-chip]").filter({ hasText: /predict/i }).first().click({ timeout: 6000 }), wait: 1500, optional: true },
+      { you: "Tap Prediction sheet", expect: "Its questions, and Add a question", do: (p) => p.locator("[role=dialog]").getByText("Prediction sheet", { exact: true }).first().click({ timeout: 8000 }), wait: 2500, optional: true },
+      { you: "Tap the questions' row", expect: "The questions, and a way to add mine", do: (p) => p.locator("[role=dialog] button", { hasText: /what everyone answers|questions/i }).first().click({ timeout: 8000 }), wait: 1800, optional: true },
+      { you: "Tap Add a question", expect: "Type it, or a kind with Yes/No", do: (p) => p.locator("[role=dialog] [data-gallery-add-question]").first().click({ timeout: 6000 }), wait: 1500, optional: true },
+      { you: "Look for a place to type \"Does someone cry?\"", expect: "A text field", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: (await sheet(p).locator("input[type=text], input:not([type]), textarea").count()) > 0, note: ((await p.locator("[role=dialog] [data-gallery-question-kinds]").textContent().catch(() => "")) || (await sheetText(p))).replace(/\s+/g, " ").slice(0, 300) }) },
+      { you: "Tap the first kind offered", expect: "Its setup, the words mine", do: (p) => p.locator("[role=dialog] [data-gallery-question-kind]").first().click({ timeout: 6000 }), wait: 1500, optional: true },
+      { you: "Phone Back twice", expect: "The game's setup, then the gallery; nothing lost", do: async (p) => { await phoneBack(p); await p.waitForTimeout(900); await phoneBack(p); }, wait: 1500, check: dialogOpen },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+
+    await scenario("cr-describe", "Just say it: \"over/under on votes against the next boot, 5.5\"", "Andrew drives by: he doesn't know the games, he'd rather type it like a text.", a, [
+      { you: "Games tab, Start a game", expect: "A box to type what I want, near the top", do: openStart, wait: 3000, check: seen("Describe", /Describe your game/i) },
+      { you: "Scroll to Describe your game", expect: "(If it's not in view) not far", do: (p) => sheet(p).locator("[data-gallery-describe], [data-gallery-build]").first().scrollIntoViewIfNeeded({ timeout: 6000 }), wait: 1200, check: async (a2, bf, p) => ({ ok: true, note: `scrolled to ${a2.scrollY}; the sheet runs ${await sheetLength(p)} px` }) },
+      { you: "Tap it", expect: "A field, examples, the AI's promise", do: (p) => sheet(p).locator("[data-gallery-describe], [data-gallery-build]").first().click({ timeout: 6000 }), wait: 2000 },
+      { you: "Type the game", expect: "Typing works", do: (p) => sheet(p).locator("textarea, input").first().fill("over under on how many votes the next person voted out gets, 5.5", { timeout: 6000 }), wait: 800 },
+      { you: "Phone Back (changed my mind)", expect: "The gallery; my words kept if I come back", do: phoneBack, wait: 1500, check: dialogOpen },
+      { you: "Describe again", expect: "My words still there", do: (p) => sheet(p).locator("[data-gallery-describe], [data-gallery-build]").first().click({ timeout: 6000 }), wait: 1500, optional: true, check: async (a2, bf, p) => /5\.5/.test(await sheet(p).locator("textarea, input").first().inputValue().catch(() => "")) },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+
+    await scenario("cr-tinker", "A fantasy league, then change how it scores and add a moment", "Conor tinkers: he knows a fantasy league; he wants a confessional worth a point and to see what else he can change.", a, [
+      { you: "Games tab, Start a game", expect: "Fantasy league in the first view", do: openStart, wait: 3000, check: seen("Fantasy league", /^Fantasy league$/) },
+      { you: "Tap Fantasy league", expect: "Its setup: team size, how long, scoring in reach", do: (p) => p.locator("[role=dialog]").getByText("Fantasy league", { exact: true }).first().click({ timeout: 8000 }), wait: 2500 },
+      { you: "Look for scoring (what's worth points)", expect: "\"Scoring\" or \"Points\" in the first view", do: async () => {}, wait: 300, check: seen("scoring", /scoring|points/i) },
+      { you: "Scroll the setup to its end", expect: "Every change listed, plainly; add a moment near scoring", do: (p) => sheet(p).locator("[data-gallery-start]").first().scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => p.mouse.wheel(0, 3000)), wait: 1200, check: async (a2, bf, p) => ({ ok: /own moment|add a moment|your own/i.test(await sheetText(p)), note: `the sheet runs ${await sheetLength(p)} px; ${(await sheetText(p)).slice(0, 400)}` }) },
+      { you: "Tap the scoring row", expect: "The moments and their points; a way to add mine", do: (p) => p.locator("[role=dialog] button", { hasText: /scoring|points/i }).first().click({ timeout: 8000 }), wait: 1800, optional: true },
+      { you: "Look for add my own moment", expect: "\"Add a moment\"", do: async () => {}, wait: 300, check: seen("own moment", /own moment|add a moment|your own/i) },
+      { you: "Phone Back", expect: "The setup", do: phoneBack, wait: 1500, check: dialogOpen },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+  } finally {
+    await a.close().catch(() => {});
+  }
+
+  // Part 2: the watch along, Episode 6 on air 30 minutes.
+  const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
+  await fixture.oftenIdols(pool, sid);
+  await ensureSeasonRulebook(pool, sid);
+  await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
+  await pool.query(
+    `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::time WHERE id = $1`,
+    [sid]
+  );
+  const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844 });
+  await hideOverlay(b);
+  const watch = `${BASE}/show/${sid}/tonight?page=watch&ep=6`;
+  const watching = async (p) => {
+    await p.goto(watch, { waitUntil: "load" });
+    await p.waitForTimeout(2500);
+    const st = p.locator("[data-watch-start] [data-start]").first();
+    if (await st.isVisible().catch(() => false)) {
+      await st.click();
+      await p.waitForTimeout(11000);
+    }
+  };
+  try {
+    await scenario("cr-live-endurance", "Live: does the endurance challenge last over 45 minutes?", "Conor, on the sofa with the couch, the challenge just starting: he wants a quick over/under on a number nobody's counting.", b, [
+      { you: "Start watching, tap the game button", expect: "Make a game", do: async (p) => { await watching(p); await p.locator("[data-call-game]").click({ timeout: 8000 }); }, wait: 1500 },
+      { you: "Look at the first view", expect: "Over/under in reach, and \"your own\"", do: async () => {}, wait: 300, check: seen("over/under", /over\/under/i) },
+      { you: "Tap the Over/under chip", expect: "Over/unders the show counts, and a way to make my own number", do: (p) => p.locator('[data-call-chip="ou"]').click({ timeout: 6000 }), wait: 1000, optional: true, check: async (a2, bf, p) => ({ ok: /your own|own/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 300) }) },
+      { you: "Tap Your own", expect: "My question and a line I can set (45 minutes)", do: (p) => p.locator('[data-call-chip="own"]').click({ timeout: 6000 }), wait: 900 },
+      { you: "Tap Your own question", expect: "Its setup: the words, then the answers: yes/no, choices, people, or over/under a number", do: (p) => p.getByRole("button", { name: /Your own question: set it up/ }).first().click({ timeout: 6000 }), wait: 1000 },
+      { you: "Look for an over/under answer kind", expect: "\"Over/under\" or a number", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: (await p.locator("[data-call-own-kind]").filter({ hasText: /over|number/i }).count()) > 0, note: ((await p.locator("[data-call-own-kind]").allTextContents().catch(() => [])) || []).join(" · ") }) },
+      { you: "Type the question and choose Choices: Under 45 min, Over 45 min", expect: "The nearest I can do", do: async (p) => {
+        await sheet(p).locator("input, textarea").first().fill("Does the endurance challenge last over 45 minutes?");
+        await p.locator('[data-call-own-kind="choices"]').click({ timeout: 4000 });
+        const f = sheet(p).locator("input");
+        await f.nth(1).fill("Under 45 min");
+        await f.nth(2).fill("Over 45 min");
+      }, wait: 800, optional: true },
+      { you: "Phone Back", expect: "The squares; my words kept if I go back in", do: phoneBack, wait: 1200 },
+      { you: "Escape", expect: "The watch along", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+    await scenario("cr-live-votes", "Live: the next one out gets over 5.5 votes", "Riley's sure Tribal will be a blowout: an over/under on the votes.", b, [
+      { you: "Game button, Over/under", expect: "\"Votes against whoever leaves\" drawn with its line", do: async (p) => { await p.locator("[data-call-game]").click({ timeout: 8000 }); await p.waitForTimeout(1200); await p.locator('[data-call-chip="ou"]').click({ timeout: 6000 }); }, wait: 1000, check: async (a2, bf, p) => ({ ok: /votes/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 300) }) },
+      { you: "Tap the votes square", expect: "The line, moved to 5.5 in a few taps", do: (p) => p.locator('[data-call-square^="ou:"]').filter({ hasText: /vote/i }).locator("button").first().click({ timeout: 6000 }), wait: 900, optional: true, check: async (a2, bf, p) => ({ ok: (await p.locator("[data-call-setup] [data-call-line]").count()) === 1, note: (await sheetText(p)).slice(0, 200) }) },
+      { you: "Escape", expect: "The watch along", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+  } finally {
+    await b.close().catch(() => {});
+    await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]).catch(() => {});
+    if (was[0]) await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
+  }
+
+  // Part 3: a sports league (the stand-in NFL; Eagles at Jets on now).
+  const w = await world.up(pool, fixture);
+  const c = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
+  await hideOverlay(c);
+  const league = `${BASE}/league/${world.FB}`;
+  try {
+    await scenario("cr-sport-start", "A pick'em on every Eagles game, and a player over/under", "Conor follows the Eagles: \"a pick'em for the rest of the season\", then \"Hurts over 250.5 passing yards on Sunday\".", c, [
+      { you: "Open the league", expect: "Somewhere to start a game, not hunting", do: (p) => p.goto(league, { waitUntil: "load" }), wait: 4000, check: async (a2, bf, p) => ({ ok: (await p.getByText(/start a game|make a game/i).count()) > 0, note: `${await p.getByText(/start a game|make a game/i).count()} start/make on the page` }) },
+      { you: "Tap the Games tab", expect: "Start a game at its top", do: (p) => p.getByRole("tab", { name: /^Games$/ }).or(p.getByRole("link", { name: /^Games$/ })).first().click({ timeout: 6000 }), wait: 3000, optional: true, check: async (a2, bf, p) => ({ ok: (await p.getByText(/start a game/i).count()) > 0, note: a2.path }) },
+      { you: "Tap Start a game", expect: "Sports games, the Eagles' season easy to pick", do: (p) => p.getByText(/^Start a game/i).first().click({ timeout: 6000 }), wait: 3000, optional: true },
+      { you: "Look at the first view", expect: "Pick'em, Over/under and Describe in reach", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: /pick.?em/i.test(await sheetText(p)), note: `Describe ${await yOf(p, /Describe your game/i)} px; over/under ${await yOf(p, /over\/under/i)} px; the sheet runs ${await sheetLength(p)} px` }) },
+      { you: "Type \"hurts passing yards\" into the search", expect: "A player over/under", do: (p) => p.locator("[role=dialog] input[data-gallery-find]").first().fill("hurts passing yards over under", { timeout: 6000 }), wait: 1800, optional: true, check: async (a2, bf, p) => ({ ok: /over\/under|yards/i.test(await sheetText(p)), note: (await sheetText(p)).slice(0, 260) }) },
+      { you: "Escape", expect: "Closes", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+    await scenario("cr-sport-live", "Live, Eagles at Jets: Hurts over 250.5 passing yards", "Conor, the game on, wants the line on a player's stat; then \"a pick-six happens\", which nobody counts.", c, [
+      { you: "Open the league, the game's card, Watch along, Live", expect: "The watch along", do: async (p) => {
+        await p.goto(`${league}/week`, { waitUntil: "load" });
+        const cardEl = p.locator('[data-game-card="93202"]').first();
+        await cardEl.waitFor({ timeout: 30000 });
+        await cardEl.locator("[data-card-watch]").first().click({ timeout: 8000 }).catch(async () => { await cardEl.locator("[data-card-open]").click(); await p.waitForTimeout(1500); await p.locator("[data-game-live] button").first().click(); });
+        await p.locator('[data-watch-other="live"]').click({ timeout: 15000 }).catch(() => {});
+        await p.locator("[data-live-calls]").waitFor({ timeout: 15000 }).catch(() => {});
+      }, wait: 2500 },
+      { you: "Tap the game button", expect: "Make a game: chips and squares", do: (p) => p.locator("[data-call-game], [data-live-game-button], button[aria-label*='Make a game' i]").first().click({ timeout: 8000 }), wait: 1500 },
+      { you: "Look at the first view", expect: "A player over/under in reach, and my own", do: async () => {}, wait: 300, check: async (a2, bf, p) => ({ ok: /over\/under/i.test(await sheetText(p)), note: ((await p.locator("[data-make-chip]").allTextContents().catch(() => [])) || []).join(" · ") }) },
+      { you: "Tap the Over/under chip", expect: "Players' lines; Hurts's passing yards", do: (p) => p.locator("[data-make-chip]").filter({ hasText: /over/i }).first().click({ timeout: 6000 }), wait: 1200, optional: true },
+      { you: "Look for my own question", expect: "\"Your own\" somewhere", do: async () => {}, wait: 300, check: seen("own", /your own|own question|write/i) },
+      { you: "Escape", expect: "The watch along", do: (p) => p.keyboard.press("Escape"), wait: 1200 },
+    ]);
+  } finally {
+    await c.close().catch(() => {});
+    await w.close().catch(() => {});
+    await world.cleanup(pool).catch(() => {});
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------
 
 function writeNotes() {
   const md = [`# Walkthrough at ${W} px (${new Date().toISOString().slice(0, 16).replace("T", " ")})`, ""];
@@ -2299,6 +2493,7 @@ function writeNotes() {
     if (WORLDS.includes("pickem")) await pickemWorld(pool);
     if (WORLDS.includes("busy")) await busyWorld(pool);
     if (WORLDS.includes("spoil")) await spoilWorld(pool);
+    if (WORLDS.includes("create")) await createWorld(pool, fx);
   } finally {
     writeNotes();
     if (!args.includes("--keep")) await fixture.down(pool);

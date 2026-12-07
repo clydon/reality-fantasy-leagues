@@ -1,0 +1,104 @@
+# Plan: creating a game (design rounds 24 to 24d)
+
+> **Status (2026-12-07): Designed, decided by the user, not built.** A human walkthrough design session and its three follow-ups, all
+> on 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). Next: the build, step B0.
+
+How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
+Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
+
+## The record
+
+| What | Where |
+|---|---|
+| The walk of today's app, and the first design | [design-round/create-a-game-journey.md](design-round/create-a-game-journey.md) (round 24; its "Decided" section holds the user's eight answers) |
+| Every base and rule given a part | [design-round/create-a-game-parts.md](design-round/create-a-game-parts.md) (round 24b) |
+| Every value drawn, limits from the couch and cast | [design-round/create-a-game-pictures.md](design-round/create-a-game-pictures.md) (round 24c) |
+| What the engine offers, and where the design shows it | [design-round/create-a-game-coverage.md](design-round/create-a-game-coverage.md), written by `node scripts/dev-test/create-coverage.js` (`--check` fails on anything without a part, or a control neither drawn nor said) |
+| Every graphic by code name | [design-round/create-a-game-art.md](design-round/create-a-game-art.md); a fresh set is BACKLOG 429 |
+| The screenshot story (published, private) | https://claude.ai/artifact/7Hu6um6AuEuniy4JC1WMS1: today's screens, the three mocks, every part, every value, the user's answers, the walked paths |
+| The art list (published, private) | https://claude.ai/artifact/RvCmQem9xBhWxCipMrWir8 |
+| The mock | `.impeccable/mocks/create-a-game/index.html` (local: `.impeccable/mocks/` is gitignored). Open it with `?f=<frame>`; `window.FRAMES` lists 49 frames. Shot by `node scripts/dev-test/story-mock.js --file=.impeccable/mocks/create-a-game/index.html --out=.ui-atlas/stories/create-a-game/after` |
+| The walks | `scripts/dev-test/walks/create-a-game.js` on the mock (`walk-mock.js`, 106 steps, 106 as expected); `walkthrough.js --world=create` on the app (round 24's walk of today) |
+
+## The decisions
+
+Each with the mock frame that draws it (`?f=` in the mock; the same names in the story).
+
+**The grammar (round 24, the user's brief: "make sure it is intuitive ... users don't know our full catalogue ... clear that the user
+can add their own options ... the gpt bot is buried ... airy ... a case for an advanced toggle").**
+1. **One sheet on every door,** in one order: the header, **say it** (the AI) as the first line with two or three examples from this
+   show or matchup, chips, squares drawn as their answer, "Every kind of game ›" (a-menu, b-menu, c-menu, a-menu-typed).
+2. **The last square of every list is "Your own",** dashed with a + (a-menu, a-menu-questions, b-menu, c-menu, c-ou).
+3. **A question is a sentence with slots:** what's counted, about whom, the line; each slot opens its row in place; "Something else:
+   say what's counted" takes your own words; the line shows its usual and the last five drawn against it (a-ou, a-ou-what,
+   a-ou-words, a-ou-ownwords).
+4. **Who settles it is said before Start:** research, the box score, or the couch (with the alternate one tap away) (a-own, b-own,
+   c-own, a-ou-ownwords).
+5. **Add a question:** your own words first, then kinds drawn as answers; a tap adds with Undo, never a silent duplicate (a-add).
+6. **More rules folds** what a game plays without, its values on its row; nothing hidden, only collapsed (a-ou-rules, d-more).
+7. **The live own question can be an over/under** with a line and a unit (minutes, votes, times) (c-ou, c-own, c-card).
+
+**Every part (round 24b, the user: "try to get to all of them ... if the game engine allows something it is exposed in the UI").**
+8. **The parts, in one order:** the game's own numbers, how you get them, scoring, how you win (drawn), bets (the points balance),
+   twists, who's playing, over the season, how long and pace, more rules. A game shows the parts that make it what it is
+   (d-fantasy, d-draftway, d-draftway-bids, d-cap, d-scoring, d-win, d-bank, d-traitors, d-who-teams, d-stages, d-pool, d-qtwists,
+   d-bingo, d-more).
+9. **Every base (56 show, 48 sports), rule (70) and question kind (24) has a part and a frame,** proven by create-coverage.js.
+10. **The ten gaps** (the engine allows it, making a game doesn't offer it) are each drawn: a question's line and moment, your own
+    moments (E8), suggested moments (E5), a moment's points at start, sports points per stat, a weekly lock, the live own
+    over/under; two stay by design; a late-opening call (BACKLOG 326) is still to draw.
+11. **What can't be played is dashed and says why** (d-coming, a-every's coming tiles, e-week's against the spread, d-stages' side
+    game).
+12. **Sports keep their own content in the same grammar:** a matchup's games, a player's line with his last five, points per stat with
+    presets, categories and roto, a week's picks (b-menu, b-player, b-own, e-stats, e-cats, e-week).
+
+**Every value drawn (round 24c, the user: "if you set the number of lives to four lives it would show four hearts").**
+13. **Every control is drawn or said:** 43 of 109 draw their value (hearts, a team's faces, a race's track, knockouts down the season,
+    masks, teams, a parlay's legs...), 66 are said in the summary over Start with a reason; one picture per part, held to its height,
+    only what's new pops in, no yellow (d-win-standing, d-win-coop, d-win-knock, d-win-h2h, d-who-teams, d-who-share, d-stages-shake,
+    and the frames of 8).
+14. **Limits follow this couch and this cast,** not only the engine's: a stepper stops there, greys its +, and says why (3 each in turns
+    for 13 still in and 4 of you; Traitors at most 3; teams at most 4); changing the way fits the team, said with Undo (d-fantasy,
+    d-traitors, d-who-teams).
+
+**The user's answers (round 24d, "take your recs", with two of their own).**
+15. **The watch along:** Your own as the last square of every chip; no chip of its own (c-menu, c-ou).
+16. **Sports:** one Start a game on a matchup replaces "Make a game on this one" and "Start a game on · This game" (b-menu).
+17. **Every kind of game as tiles, now** (the user: "for consistency"): three across with the app's pictograms, by category, six each
+    with All N in place, search on top, coming tiles dashed, same-named games told apart (a-every, a-every-open, a-every-find, b-every).
+18. **A sheet's questions are sentences, each with its kind's icon** and the kind's word first in its line (the user: "an icon to
+    categorize the type") (d-qtwists, d-bank).
+19. **How you win** is a row on every setup (d-fantasy, d-pool, d-cap).
+20. **Make it…** shows four shortcuts, then More ways (d-fantasy).
+21. **Sports scoring:** presets first, every stat editable under them (e-stats).
+22. **Coming games show dashed, with why** (a-every, b-every, d-coming).
+
+**The human guards the walks held the design to.**
+23. Back goes back a screen and keeps every choice; rows scroll clear of the sticky Start bar; every add, change and turn-on says
+    itself with Undo; a double tap undoes; a mis-tap costs nothing (walks: conor-ou, add-mistap, pool-lives, race-undo, live-endurance).
+
+**Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
+
+## The build, in steps (each a session)
+
+- **B0, the engine and the catalog:** a question's `moment`, `line` and about as controls (start-gallery QUESTION_CONTROLS); "votes
+  against the next one out" as a season question; an own question with an over/under answer and a unit (season and live,
+  show-calls.tsx OwnKind); Add a question opens what it added; E8 (own moments) and E5 (suggested moments) on; a moment's points at
+  start (the maker's Scoring editor reused); sports stat scoring (presets, per-stat points) and a daily or weekly lock as changes;
+  computer players' seats as a control; Make it…'s four per kind; the couch's and cast's limits from the start page's context
+  (start-spec.ts; BACKLOG 413 for a property pool). Each with tests; the coverage check's gaps table empties as each lands.
+- **B1, the sheet:** the header, say it with examples (Describe's answer behind it, unchanged), chips, squares with Your own last,
+  Every kind of game as tiles. Replaces the gallery's Step 1 of 3.
+- **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
+- **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
+- **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
+- **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
+- **B6, the checks:** `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
+  `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
+
+## Open
+
+- The caption under a picture and the summary over Start can say the same thing: the copy pass keeps one.
+- Together's hearts sit a little wide; two drawn controls not drawn yet (a question's name slots, its window).
+- A call that opens late (BACKLOG 326) needs its Opens row drawn.
+- The nano-banana connector starts without its key, and the Gemini project has no image quota (docs/VISUAL-ASSETS.md; BACKLOG 429).
