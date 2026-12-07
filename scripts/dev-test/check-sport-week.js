@@ -140,6 +140,9 @@ const check = (ok, what, detail = "") => {
     check(/\/schedule/.test(p.url()), `schedule: an old Scores link lands on Schedule (${p.url().replace(BASE, "")})`);
     await p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 });
     const allIds = await p.locator("[data-scores-day] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
+    // The chips fold behind the shield row's funnel while scores are held (the default): open them first.
+    const openFilters = (p) => p.locator('[data-filter-toggle][aria-expanded="false"]').click({ timeout: 3000 }).catch(() => {});
+    await openFilters(p);
     await p.locator('[data-filter="yours"]').click();
     await p.waitForTimeout(300);
     const yourIds = await p.locator("[data-scores-day] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
@@ -166,6 +169,7 @@ const check = (ok, what, detail = "") => {
     check(jets && /team=9314/.test(p.url()), `picker: a team in it opens that team's schedule (${p.url().replace(BASE, "")})`);
     await p.goto(`${BASE}/league/${FB}/schedule`, { waitUntil: "load" });
     await p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 });
+    await openFilters(p);
     await p.locator('[data-filter="all"]').click();
     // A game to come (a live one seen on its sheet counts as seen: scorebug.tsx noteSeen, and the hidden step below wants it unseen).
     await p.locator('[data-scores-day] [data-game-card="93203"] [data-card-open]').click();

@@ -15,7 +15,7 @@
 // Under a game of yours, This week's foot came with it: your games on it (your pick, how it went), who's watching, the couch's to join.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, MessageCircle } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Funnel, MessageCircle } from "lucide-react";
 import { useCurrentCouch, useHome, useLaps, useLeagueStandings, useMySportsGames, useRoomCounts, useWatching, type JoinGame, type OpenLap, type WeekGame } from "../data";
 import { JoinGameSheet } from "../couch/join-game";
 import { LapRow, LapSheet, useOpenLap } from "../sports/lap";
@@ -108,6 +108,9 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   const { steps, current, byDay } = useMemo(() => (lnow ? stepsOf(lnow, today) : { steps: [], current: null, byDay: false }), [lnow, today]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
+  // The filter chips folded behind the shield row's funnel (the user, 2026-12-07: the two rows "take up a lot of vertical space");
+  // here, not in the list, so a week's change keeps them as they were.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const key = chosen ?? current;
   const step = steps.find((s) => s.key === key) ?? null;
 
@@ -125,7 +128,7 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   return (
     <div data-league-scores={byDay ? "day" : "week"}>
       <Switcher steps={steps} chosen={step.key} byDay={byDay} onChoose={setChosen} away={step.key !== current} />
-      <ScoresList key={step.key} league={league} lnow={lnow} step={step} next={steps[i + 1] ?? null} onNext={(k) => setChosen(k)} byDay={byDay} today={today} now={now} filter={filter} setFilter={setFilter} />
+      <ScoresList key={step.key} league={league} lnow={lnow} step={step} next={steps[i + 1] ?? null} onNext={(k) => setChosen(k)} byDay={byDay} today={today} now={now} filter={filter} setFilter={setFilter} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />
     </div>
   );
 }
@@ -202,7 +205,7 @@ function groupsOf(s: Standings | null) {
 }
 
 /** The chosen week's (or day's) games: the couch's first, then every other game a day at a time, each the shared game row. */
-function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filter, setFilter }: { league: string; lnow: LeagueNow; step: Step; next: Step | null; onNext: (k: string) => void; byDay: boolean; today: string; now: number; filter: Filter; setFilter: (f: Filter) => void }) {
+function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filter, setFilter, filtersOpen, setFiltersOpen }: { league: string; lnow: LeagueNow; step: Step; next: Step | null; onNext: (k: string) => void; byDay: boolean; today: string; now: number; filter: Filter; setFilter: (f: Filter) => void; filtersOpen: boolean; setFiltersOpen: (o: boolean) => void }) {
   // A game day reads its Monday-to-Sunday week (one read a week, so the next chip in it is instant).
   const from = byDay ? mondayOf(step.from) : step.from;
   const to = byDay ? addDays(from, 6) : step.to;
@@ -276,7 +279,30 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
     <div data-scores-list={step.key}>
       {/* The spoiler shield (BACKLOG 427): scores hidden, how many are held now (the hold window's: a week, a day), Show all. One
           game shows by holding its cover on its card. */}
-      {known && hide && <ShieldRow held={held.games.length} onShowAll={() => setShowing(true)} />}
+      {known && hide && (
+        <ShieldRow
+          held={held.games.length}
+          onShowAll={() => setShowing(true)}
+          trailing={
+            games.length > 0 && (
+              // The filter chips' toggle: open, a grey lift; a filter on, a dot on the funnel, so a narrowed list never hides why.
+              <button
+                type="button"
+                data-filter-toggle
+                data-filtered={filter !== "all" || undefined}
+                aria-expanded={filtersOpen}
+                aria-controls="schedule-filters"
+                aria-label={filter === "all" ? "Filter games" : `Filter games: ${filter === "yours" ? "your teams" : filter === "couch" ? "the couch’s" : (groupName ?? "a group")}`}
+                onClick={() => setFiltersOpen(!filtersOpen)}
+                className={`nd-press relative grid size-10 flex-none place-items-center rounded-[4px] outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground ${filtersOpen ? "bg-secondary text-foreground outline-foreground/60" : filter !== "all" ? "text-foreground" : "text-muted-foreground"}`}
+              >
+                <Funnel className="size-[18px]" aria-hidden />
+                {filter !== "all" && <i aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-foreground ring-2 ring-background" />}
+              </button>
+            )
+          }
+        />
+      )}
       {!known || (week.loading && !games.length) ? (
         <RowsLoading />
       ) : week.error && !games.length ? (
@@ -298,8 +324,10 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
       ) : (
         <>
           {/* Filters (the user's note: "filterable by team/division/league"): every game, your teams', the couch's, and a division or
-              conference from the picker (its chip names the one chosen). One row, scrolled sideways if a long name needs it. */}
-          <div role="group" aria-label="Which games" data-schedule-filter={filter} className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+              conference from the picker (its chip names the one chosen). One row, scrolled sideways if a long name needs it. Under the
+              spoiler shield they fold behind its funnel (one line, not two); with scores showing there's no row to fold into, so they stay. */}
+          {(!hide || filtersOpen) && (
+          <div id="schedule-filters" role="group" aria-label="Which games" data-schedule-filter={filter} className={`-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] ${hide ? "animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none" : ""}`}>
             {(solo ? (["all", "yours"] as const) : (["all", "yours", "couch"] as const)).map((f) => (
               <button
                 key={f}
@@ -330,6 +358,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
               </button>
             )}
           </div>
+          )}
           {/* Your team's win to react to, when its game isn't in the week shown (on its card when it is), as This week had it. */}
           {lapOn && openLap && !games.some((g) => g.id === lapOn) && (
             <div data-lap-elsewhere={lapOn} className="mt-3 overflow-hidden rounded-[4px] bg-card">

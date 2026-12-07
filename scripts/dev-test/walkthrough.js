@@ -511,7 +511,11 @@ async function sportsWorld(pool, fx) {
 
     await scenario("picker", "Schedule's division picker: open, dismiss, choose, move on", "A filter should never surprise me: dismissing changes nothing, choosing holds.", b, [
       { you: "Open the Schedule tab", expect: "This week's games, All", do: (p) => p.goto(`${BASE}/league/${FB}/schedule`, { waitUntil: "load" }).then(() => p.locator("[data-scores-day] [data-game-card]").first().waitFor({ timeout: 30000 })), wait: 1200 },
-      { you: "Tap Division", expect: "A list of divisions", do: (p) => p.locator('[data-filter="group"]').click({ timeout: 8000 }), check: dialogOpen },
+      { you: "Tap Division", expect: "A list of divisions", do: async (p) => {
+        // The chips fold behind the shield row's funnel while scores are held (the default).
+        await p.locator('[data-filter-toggle][aria-expanded="false"]').click({ timeout: 3000 }).catch(() => {});
+        await p.locator('[data-filter="group"]').click({ timeout: 8000 });
+      }, check: dialogOpen },
       { you: "Phone Back without choosing", expect: "The list closes; still All", do: phoneBack, check: async (a, bf, p) => !dialogOpen(a) && (await p.locator('[data-filter="all"]').getAttribute("aria-pressed")) === "true" },
       { you: "Choose ZTW North", expect: "Only the Jets' game; the chip says ZTW North", do: async (p) => {
         await p.locator('[data-filter="group"]').click();

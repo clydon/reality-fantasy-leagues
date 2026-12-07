@@ -15,7 +15,7 @@ import { Sheet } from "../ui/sheet";
 export const HOLD_MS = 500;
 
 /** The shield row: one line, held height, in the page's own greys (a state, not a banner). */
-export function ShieldRow({ held, showing, onShowAll, onHide }: { held: number; showing?: boolean; onShowAll: () => void; onHide?: () => void }) {
+export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held: number; showing?: boolean; onShowAll: () => void; onHide?: () => void; trailing?: React.ReactNode }) {
   const btn = "nd-press inline-flex h-10 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground";
   return (
     <div data-shield={showing ? "showing" : "held"} className="flex h-14 items-center gap-2.5 border-b border-border">
@@ -35,6 +35,8 @@ export function ShieldRow({ held, showing, onShowAll, onHide }: { held: number; 
           <Eye className="size-4" aria-hidden /> Show all
         </button>
       )}
+      {/* The page's own control beside it (the Schedule's filter toggle), so the two share one line. */}
+      {trailing}
     </div>
   );
 }
