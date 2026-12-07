@@ -87,6 +87,21 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 23 (2026-12-07, a human walkthrough design session: no score spoiled walking into a league or the hub)
+
+`walkthrough.js --world=spoil` (results-world.js --clinch, Eagles at Jets put on now): Conor (alex) before watching his recording of
+Bills at Chiefs, Andrew (riley) 20 minutes behind the Jets, then Conor again with Sports scores on "After you've watched". 28 steps.
+What went wrong, on today's default (Live): the hub's Scores strip and the league's Your team card show the live score and clock;
+Standings and Playoffs count tonight's two unseen finals; hiding is three levels deep in Settings and nothing on the page offers it; a
+shown game lasts the visit; nothing shows a day, a kickoff window or all but one team. What held up: tonight's finals held as "Final ·
+not seen" on Schedule, the hub and the Games tab; Your picks holds results ("5 held"); a held game's eye asks before showing; Watch
+from (kickoff or your TV's clock) two taps from Schedule. The `spoiled` check over-reads week chips' dates ("Dec 18–24") as scores:
+judge its NOT verdicts from the shots. BACKLOG 427; the journey docs/design-round/spoiler-shield-journey.md.
+
+### Noticed, not filed
+- A game's sheet asks `/api/seasons/<id>/gifs/2` and gets 403 in the zt world (a console error; its GIF strip doesn't show). Taker:
+  the next GIF round.
+
 ## Round 22 (2026-12-06, a human walkthrough design session: the couch quieter about sports, a league's front page)
 
 The user: "i need sports to be less noisy on the couch (less mentions in the feed, easier and more intuitive to see games) ... we

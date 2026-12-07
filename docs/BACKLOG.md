@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 426 (2026-12-06), its next 427.
+  main session numbers past the blocks meanwhile: 400 to 427 (2026-12-07), its next 428.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -1207,6 +1207,26 @@ points not totalled. Left after the one batch:
 - (g) tests/game-spec.test.js "every league in the local database round-trips" fails on any local database holding a Make-a-game
   league: start-spec.ts writes settings `about`/`aboutOf` and the start route `make`, which settings.js's OWNED/OUTSIDE don't list.
 [S–M · sports · after the user's look]
+
+**427. Sports scores held by default on a league's page and the hub: the spoiler shield (2026-12-07, waiting on the user's
+direction).** A human walkthrough design session (the user: "make sure we dont spoil scores as you walk into the league page or view
+on the hub ... default to hide all scores ... an easy, recognizable, and noticable toggle to show all, or reveal particular games").
+Walk round 23 (`walkthrough.js --world=spoil`, WALKTHROUGH.md); journey docs/design-round/spoiler-shield-journey.md; mock
+.impeccable/mocks/spoiler-shield/; story https://claude.ai/artifact/7eNFswsNmobEeY9WM3975v. Found, worst first:
+- (a) On the default (Sports: Live) the hub's Scores strip and a league's Your team card show a live game's score and clock to
+  someone behind (Andrew 20 minutes behind his Jets game: Eagles 7 Jets 3 in his first view).
+- (b) Standings and Playoffs count finals the person hasn't seen (records, places, clinches); hidden mode holds the whole table.
+- (c) Hiding lives at Settings › When results show › Sports; nothing on a league's page says it exists or offers it.
+- (d) A shown game lasts the visit (sessionStorage); not on the account, not on another phone.
+- (e) Only one game or a whole week can be shown: no day, kickoff window or "all but my team".
+- (f) A held game's Watch along is behind its sheet (two taps); fine, but only after (a) has already spoiled it.
+Direction offered: B (held by default; a shield row with Choose and Show all; hold a cover for one game; a Choose checklist by day and
+kickoff window; Watch along on a held card; standings through the games you've seen), with A and C as alternatives. **Chosen (the
+user, 2026-12-07): B without Choose**: one by one (a short hold) or Show all. Its parts exist on branch `design-system-proof`
+(src/new/sports/shield.tsx, GameCard's `shield` prop, Storybook stories; no page). Open: renaming Watch along (the user: "Watch"?)
+and its sheet's choices; question 1 (which games are held) and 2 (held for everyone). Backend first:
+reveals kept on the account, standings counted through seen games, kickoff windows. Open questions in the journey's end.
+[L · sports · direction chosen; waits on the Watch along name and questions 1-2]
 
 **426. A sports league opens on Schedule: what's left (2026-12-06).** This week retired into Schedule (the user: "it feels redundant.
 start with schedule (and scores), then games tab, players, chat"), with Scores · Standings · Playoffs and Your team on top; built on
