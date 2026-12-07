@@ -258,6 +258,9 @@ Newest first. The plan or archive section named holds the detail.
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
   production since 2026-12-06 (824e8064; a sport's page on the small request since de6f9e66, 98% found on all 140):
+  - **Local models only, no ChatGPT (the user's idea, measured 2026-12-06, the plan's Ideas 2):** not yet. Asked realistically,
+    a clarifying question or two takes our readers from 47% to 55% right, against ChatGPT's 96% found. A better reader comes
+    first; `scripts/dev-test/describe-questions.js` measures any new one.
   - **D1** the blind bank and its scorer. **D2/D3** measured on ChatGPT through the PC's bot (the user's pick) on all 224
     descriptions (the plan's tables). The small ask (writer-spike/gpt-order.js) finds the game meant 211 times against 150, and
     is sure and wrong 5 times (2%) against 46 (21%). The next version's first job: a game not built yet answered "not yet",

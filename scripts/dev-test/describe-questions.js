@@ -21,12 +21,17 @@
 //   - the same by voice (plain, casual, vague, blind);
 //   - "ask when they disagree": no question when both readers' first picks agree, else the questions;
 //   - the questions asked most, and the games no question tells apart (a choice is their only answer);
-//   - --show=<n> rows in full: the words, the readers' candidates, each question with its options and the answer.
+//   - --show=<n> rows in full: the words, the readers' candidates, each question with its options and the answer;
+//   - with the stand-in: each question's reliability (how often it answered, and how often its answer was the meant game's).
 // Rows whose game isn't built yet (the bank's not-yet rows) are left out and counted: a local reader can't say "not yet" today.
+// How an answer counts: by default it drops the games that don't fit; --soft=<w> only weighs them down by w (0.25: a quarter), so
+// one loose answer can't lose the game. --skip=<dim,...> never asks those questions (a trailing * takes a prefix: ask:*).
+// Measured 2026-12-06 (docs/PLAN-describe-anything.md, Ideas 2): the stand-in, --soft=0.25 and the least reliable questions
+// skipped, took round 6's readers from 47% to 55% first right.
 //
 //   node scripts/dev-test/describe-questions.js [--tag=r6] [--split=<split.json>] [--top=4] [--questions=2] [--choices=3]
 //        [--from=plain|any] [--person=key|standin [--ask] [--part=unseen|all] [--standin=<jsonl>] [--max=<n>]] [--show=<n>]
-//        [--json=<out.json>] [--prompt=<row id>: print the stand-in's ask, nothing asked]
+//        [--soft=<w>] [--skip=<dim,...>] [--json=<out.json>] [--prompt=<row id>: print the stand-in's ask, nothing asked]
 //
 // Needs describe-shortlist.js's kept rankings (.ui-atlas/describe-bank/shortlist-<tag>.jsonl) and, for the part never trained on,
 // round 6's split (writer-spike/bank-pairs.js's split.json). Seconds; --ask about a minute a row (the PC's bot, signed in to
@@ -249,7 +254,7 @@ function bestQuestion(cands, pg, asked) {
   const dims = new Set(lead.flatMap((id) => [...features(id, pg).keys()]));
   let best = null;
   for (const d of dims) {
-    if (asked.has(d)) continue;
+    if (asked.has(d) || skipDim(d)) continue;
     const parts = new Map();
     lead.forEach((id, i) => {
       const k = keyOn(id, d, pg);
@@ -268,19 +273,36 @@ function bestQuestion(cands, pg, asked) {
   return best;
 }
 
+/** "Nothing of the kind" said any way is one answer: a final of None and a game with no final ("Doesn't apply") mean the same to a
+ *  person, as do No guesses, No bets and None of these. */
+const NONE = new Set(["n/a", "None", "None of these", "No guesses", "No bets", "Doesn't apply"]);
+const same = (a, b) => a === b || (NONE.has(a) && NONE.has(b));
+const SOFT = Number(opt("soft", "0"));
+const SKIP = (opt("skip", "") || "").split(",").filter(Boolean);
+const skipDim = (dim) => SKIP.some((s) => (s.endsWith("*") ? dim.startsWith(s.slice(0, -1)) : dim === s));
+
 /** The key's person: their game's option when it's shown, else "Something else". */
 const keyPerson = (row, pg) => (dim, shown) => {
   const mine = keyOn(row.base, dim, pg);
-  return shown.has(mine) ? mine : "something else";
+  const seen = [...shown].find((k) => same(k, mine));
+  return seen !== undefined ? seen : "something else";
 };
 
 /** One row through the readers, then up to QUESTIONS questions, each answered by `person(dim, shownKeys)`: an option's key,
- *  "something else" (drops every game whose option was shown) or "whatever" (narrows nothing; the question was still asked). */
+ *  "something else" (every game whose option was shown) or "whatever" (narrows nothing; the question was still asked). An answer
+ *  drops the games it rules out (--soft=0, the default), or with --soft=<w> only weighs them down by w: each game carries the
+ *  readers' weight (1 / its place; the catalog's others 0.02) and the list is re-sorted, so one loose answer can't lose the game. */
 function walk(row, ranking, pg, person = keyPerson(row, pg)) {
   const known = (id) => !!C.baseById(id) && !notYet(id);
   const readers = merged(ranking).filter(known);
   const rest = C.BASES.map((b) => b.id).filter((id) => known(id) && !readers.includes(id));
   let cands = [...readers, ...rest];
+  const weight = new Map(cands.map((id, i) => [id, i < readers.length ? 1 / (i + 1) : 0.02]));
+  const keep = (fits) => {
+    if (!SOFT) return cands.filter(fits);
+    for (const id of cands) if (!fits(id)) weight.set(id, weight.get(id) * SOFT);
+    return [...cands].sort((a, b) => weight.get(b) - weight.get(a));
+  };
   const steps = [{ cands: cands.slice(0, Math.max(TOP, CHOICES)) }];
   const asked = new Set();
   const qs = [];
@@ -297,8 +319,8 @@ function walk(row, ranking, pg, person = keyPerson(row, pg)) {
     const x0 = cands.slice(0, TOP).map((id) => features(id, pg).get(best.dim)).find(Boolean) || features(row.base, pg).get(best.dim);
     const answerLabel = answer === "something else" ? "Something else" : answer === "whatever" ? "Whatever you think is best" : (options.find((o) => o.key === answer) || { label: answer }).label;
     qs.push({ dim: best.dim, q: x0 ? x0.q : best.dim, options, answer, answerLabel });
-    if (answer === "something else") cands = cands.filter((id) => !shown.has(keyOn(id, best.dim, pg)));
-    else if (answer !== "whatever") cands = cands.filter((id) => keyOn(id, best.dim, pg) === answer);
+    if (answer === "something else") cands = keep((id) => ![...shown].some((k) => same(k, keyOn(id, best.dim, pg))));
+    else if (answer !== "whatever") cands = keep((id) => same(keyOn(id, best.dim, pg), answer));
     steps.push({ cands: cands.slice(0, Math.max(TOP, CHOICES)) });
   }
   return { readers, steps, qs, agree: (ranking.modelTop || [])[0] && (ranking.modelTop || [])[0] === (ranking.meaningTop || [])[0] };
@@ -397,11 +419,13 @@ function parseStandin(answer, questions) {
 
 /** The stand-in as the person: their option when it's shown, "Something else" when it isn't, "whatever" for a ? (or a question it
  *  left out). A piece's Yes and No are its keys' yes and no. */
+const standinKey = (dim, p) => (p === missingLabel(dim) ? missingKey(dim) : dim.startsWith("chg:") ? p.toLowerCase() : p);
 const standinPerson = (entry) => (dim, shown) => {
   const p = entry.picks[dim];
   if (p === undefined || p === "?") return "whatever";
-  const key = p === missingLabel(dim) ? missingKey(dim) : dim.startsWith("chg:") ? p.toLowerCase() : p;
-  return shown.has(key) ? key : "something else";
+  const key = standinKey(dim, p);
+  const seen = [...shown].find((k) => same(k, key));
+  return seen !== undefined ? seen : "something else";
 };
 
 /** The PC's bot, as describe-bank.js asks it (ChatGPT; LLM_BROWSER_API_KEY from .env.local). */
@@ -476,7 +500,25 @@ function report() {
     const wh = results.reduce((n, r) => n + r.qs.filter((q) => q.answer === "whatever").length, 0);
     const se = results.reduce((n, r) => n + r.qs.filter((q) => q.answer === "something else").length, 0);
     console.log(`Of the ${qn} questions asked: "Whatever you think is best" ${wh}, "Something else" ${se}.`);
+    // Each question, asked or not: how often the stand-in answered it, and how often its answer was the meant game's.
+    const per = new Map();
+    for (const row of built) {
+      const e = standins.get(row.id);
+      const pg = pageOf(row.page);
+      if (!e || !pg) continue;
+      for (const [dim, p] of Object.entries(e.picks)) {
+        if (!per.has(dim)) per.set(dim, { n: 0, said: 0, agree: 0 });
+        const x = per.get(dim);
+        x.n++;
+        if (p === "?") continue;
+        x.said++;
+        if (same(standinKey(dim, p), keyOn(row.base, dim, pg))) x.agree++;
+      }
+    }
+    console.log(`\nEach question: answered (not ?), and of those, the meant game's answer:`);
+    for (const [dim, x] of [...per].sort((a, b) => b[1].agree / (b[1].said || 1) - a[1].agree / (a[1].said || 1))) console.log(`  ${pad(dim, 24)}${pad(`${pct(x.said, x.n)} answered`, 16)}${pct(x.agree, x.said)} the meant game's`);
   }
+  if (SOFT || SKIP.length) console.log(`\nAnswers ${SOFT ? `weigh a game that doesn't fit down by ${SOFT}` : "drop a game that doesn't fit"}${SKIP.length ? `; never asked: ${SKIP.join(", ")}` : ""}.`);
   console.log(`${results.length} rows with a built game (${skipped} not-yet rows left out: a local reader can't say "not yet" today).`);
 
   const firstRight = (r, s) => r.steps[s].cands[0] === r.row.base;
@@ -516,8 +558,8 @@ function report() {
     if (!twins.has(sig)) twins.set(sig, []);
     twins.get(sig).push(b.id);
   }
-  const same = [...twins.values()].filter((ids) => ids.length > 1);
-  console.log(`\nGames no question here tells apart (on ${bank.rows[0].page.show}): ${same.length ? same.map((ids) => ids.join(" = ")).join("; ") : "none"}`);
+  const twinSets = [...twins.values()].filter((ids) => ids.length > 1);
+  console.log(`\nGames no question here tells apart (on ${bank.rows[0].page.show}): ${twinSets.length ? twinSets.map((ids) => ids.join(" = ")).join("; ") : "none"}`);
 
   const missedAfter = results.filter((r) => !firstRight(r, QUESTIONS));
   const why = { gone: 0, behind: 0 };

@@ -463,8 +463,29 @@ What it says:
        Fantasy shelf.
      - The 24 not-yet rows are left out: a local reader can't say "not yet" yet.
      - Questions about any difference, the catalog's internal rows included (no person could answer them): 90% and 98%.
-     - **Next:** a stand-in person answers from the words alone, once the sports run is done. ChatGPT gets only the description
-       and every question, with "Whatever you think is best" allowed. Then the same table with those answers.
+     - **The stand-in's answers (2026-12-06; all 100, none from the fallback):** ChatGPT got only the words and every
+       question, with "?" for "Whatever you think is best" (`describe-questions.js --person=standin`). The questions as
+       written made it worse:
+
+       | On the 100 never trained on | First right | In a choice of 3 |
+       |---|---|---|
+       | The two readers alone | 47% | 75% |
+       | 2 questions, an answer drops what doesn't fit | 39% | 50% |
+       | 2 questions, an answer only weighs it down (a quarter) | 53% | 75% |
+       | The same, without the least reliable questions | 55% | 75% |
+
+       - A quarter of the questions got "Whatever you think is best", and 49 meant games were answered away.
+       - **The questions asked most were the least reliable.** The stand-in's answer was the meant game's only 49% of the time
+         for who scores each week, 60% for what a pick means, 67% for the shelf, 73-75% for how and when a guess is answered,
+         and 80% for how someone wins.
+       - **The specific ones held, 97-100%:** a final, a budget, trading, reversed points, one from each tribe, bounties, the
+         season's shape.
+       - A piece a person never mentions reads "No": fantasy's replacements dropped fantasy.
+       - The shelves mislead: Head-to-head league sits on the Fantasy shelf.
+     - **So questions can't close the gap on today's readers.** The meant game is off the readers' first three a quarter of
+       the time, and a realistic answer narrows little.
+       - Removing ChatGPT needs a much better reader first: a bigger local model, or training in people's own words.
+       - When questions come, they ask only the reliable kinds, and an answer weighs games rather than drops them.
 
 ## Open (the user's)
 
