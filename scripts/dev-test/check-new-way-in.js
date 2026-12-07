@@ -13,7 +13,8 @@
 //   In a real browser at --width (390 by default), signed out: the landing (its sections, Sign in, a show tile starting
 //   first run with that show picked, Join with a code to the invite), first run (the wall, search, the step-10 Preview
 //   for a show that isn't there, where you are with steppers, Save your shows with a username: no Google button without
-//   GOOGLE_CLIENT_ID) ending on the list in approve mode and, with invites letting people in, joining the couch from there;
+//   GOOGLE_CLIENT_ID), early access's two questions (the followed show preset, a typed one, where they heard about us,
+//   saved and said back, Change), ending on the list in approve mode and, with invites letting people in, joining the couch from there;
 //   (a waiting account's /home goes to the list); first run with an email (check your email, verified, signed in, the
 //   shows saved, Start a couch); the sign-in screen (/home signed out comes here, a wrong password, Forgot password,
 //   signing in on to ?next=, signed in already: Open the app, never a ?next= elsewhere); the invite signed out (the couch
@@ -291,8 +292,37 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     await p.locator("#acct-username").fill(cy);
     await p.locator("[data-account-form] button[type=submit]").click();
     await p.waitForURL(/\/start\/4$/, { timeout: 20000 });
+    // Early access's two questions (src/lib/server/early-access.ts) come before the list: the followed show preset, a
+    // typed one added, where they heard about us said, and the step's button waiting for both.
+    await p.locator("[data-early-access]").waitFor();
+    await p.locator("[data-ea-show='ZT Way In']").waitFor({ timeout: 10000 });
+    check((await p.locator("[data-ea-show]").count()) === 1 && (await p.locator("[data-ea-show='ZT Way In']").getAttribute("aria-pressed")) === "true", "step 4 asks first: the show you follow, picked (one chip for both seasons)");
+    check((await p.locator("[data-ea-send]").isDisabled()) && (await p.locator("[data-ea-missing]").innerText()).includes("where you heard"), "Put me on the list waits for where you heard about us, and says so");
+    await shot(p, "07a-start-4-questions");
+    await p.locator("[data-ea-add]").fill("  Love   Island ");
+    await p.locator("[data-ea-add]").press("Enter");
+    await p.locator("[data-ea-add]").fill("love island");
+    await p.locator("[data-ea-add-go]").click();
+    check((await p.locator("[data-ea-show]").count()) === 2 && (await p.locator("[data-ea-show='Love Island']").getAttribute("aria-pressed")) === "true", "a typed show joins them, chosen, once whatever its case or spacing");
+    await p.locator("[data-ea-show='ZT Way In']").click();
+    await p.locator("[data-ea-show='ZT Way In']").click();
+    await p.locator("[data-ea-heard='other']").click();
+    await p.locator("[data-ea-other]").fill("A podcast");
+    check(!(await p.locator("[data-ea-send]").isDisabled()) && (await p.locator("[data-ea-missing]").count()) === 0, "a show and a place: Put me on the list is ready");
+    await shot(p, "07b-start-4-answered");
+    await p.locator("[data-ea-send]").click();
     await p.locator("[data-waiting]").waitFor();
+    check((await p.locator("[data-asked]").innerText()).includes("ZT Way In and Love Island"), "then on the list, saying the shows back", await p.locator("[data-asked]").innerText());
     check(true, "made with a username: on to step 4, on the list (approve)");
+    const said = (await pool.query(`SELECT shows, heard, heard_other FROM early_access_answers a JOIN "user" u ON u.id = a.user_id WHERE u.username = $1`, [cy])).rows[0];
+    check(JSON.stringify(said) === JSON.stringify({ shows: ["ZT Way In", "Love Island"], heard: "other", heard_other: "A podcast" }), "the answers saved", JSON.stringify(said));
+    const bad = await p.evaluate(async () => (await fetch("/api/me/early-access", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ shows: [], heard: "friend" }) })).status);
+    const badHeard = await p.evaluate(async () => (await fetch("/api/me/early-access", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ shows: ["X"], heard: "carrier pigeon" }) })).status);
+    check(bad === 400 && badHeard === 400, "no show, or a place we don't know: refused (400)", `${bad} ${badHeard}`);
+    await p.locator("[data-asked-change]").click();
+    check((await p.locator("[data-ea-show='Love Island']").getAttribute("aria-pressed")) === "true" && (await p.locator("[data-ea-other]").inputValue()) === "A podcast", "Change opens the answers as they were");
+    await p.locator("[data-ea-send]").click();
+    await p.locator("[data-waiting]").waitFor();
     const cyRow = await userOf(cy);
     check(cyRow?.approved === false && cyRow.verified === true, "a username-only account: verified, waiting", JSON.stringify(cyRow));
     const cyFollows = (await pool.query(`SELECT season_id, seen_through FROM show_follows WHERE user_id = $1 ORDER BY seen_through DESC`, [cyRow.id])).rows;
@@ -313,8 +343,8 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     check((await userOf(cy)).approved === true, "invites: the code from the list lets cy in, onto ZT Survivor 51");
     await shot(p, "08-start-joined");
     await wide(p, "first run");
-    // The taken username is a 400 from Better Auth, asked for above.
-    const unasked = F.failed.filter((f) => f !== "400 /api/auth/sign-up/email");
+    // The taken username is a 400 from Better Auth, and the refused answers 400s from early access, all asked for above.
+    const unasked = F.failed.filter((f) => f !== "400 /api/auth/sign-up/email" && f !== "400 /api/me/early-access");
     check(unasked.length === 0 && F.errors.filter((e) => !/Failed to load resource/.test(e)).length === 0, "first run: no page errors", [...unasked, ...F.errors].join(" | "));
 
     // First run with an email, in open mode: check your email, verified, signed in, the shows saved, Start a couch.

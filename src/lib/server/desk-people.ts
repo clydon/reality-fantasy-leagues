@@ -1,4 +1,5 @@
 import { NO_EMAIL_DOMAIN, realEmail } from "@/lib/no-email";
+import type { EarlyAccessAnswers } from "@/lib/early-access";
 import { LAST_ACTIVE } from "./last-active";
 import type { SessionUser } from "./auth-helpers";
 import { likeOf, pool, HttpError } from "./db";
@@ -39,6 +40,8 @@ export interface PersonRow {
   games: number;
   /** The colour they chose for their face (null: their id picks one). */
   colour: string | null;
+  /** Early access's answers (early-access.ts): the shows they'd make a game of and where they heard about us; null until said. */
+  asked: EarlyAccessAnswers | null;
 }
 
 export interface PeopleList {
@@ -52,7 +55,8 @@ export interface PeopleList {
 const PERSON = `u.id, COALESCE(u.username, u.name) AS name, u.email, u.role = 'admin' AS admin,
   (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, u."createdAt" AS joined, ${LAST_ACTIVE} AS active,
   (SELECT count(*)::int FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = u.id AND l.deleted_at IS NULL) AS games,
-  st.colour`;
+  st.colour,
+  (SELECT jsonb_build_object('shows', ea.shows, 'heard', ea.heard, 'heardOther', ea.heard_other) FROM early_access_answers ea WHERE ea.user_id = u.id) AS asked`;
 
 const WHERE_FILTER: Record<PeopleFilter, string> = {
   all: "true",
@@ -83,6 +87,7 @@ const rowOf = (r: Record<string, unknown>, me: string): PersonRow => ({
   activeAt: r.active ? new Date(r.active as string).toISOString() : null,
   games: r.games as number,
   colour: (r.colour as string | null) ?? null,
+  asked: (r.asked as EarlyAccessAnswers | null) ?? null,
 });
 
 /** Each filter's size, unsearched (the chips' counts). */

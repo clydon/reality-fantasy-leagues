@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { Bot, BookOpen, Check, CheckCheck, ChevronRight, Flag, Play, RotateCcw, Search, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
+import { heardLabel } from "@/lib/early-access";
+import type { EarlyAccessTally } from "@/lib/server/early-access";
 import { NavLink } from "../nav";
 import { paths, type DeskKind, type DeskSeasonPage, type DeskShowPage } from "../routes";
 import { useMe } from "../session";
@@ -612,7 +614,14 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
               <Avatar id={p.id} name={p.name} size={36} colour={colourOf(p.id, p.colour)} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[16px] font-semibold">{p.name}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">Signed up {agoOf(p.joinedAt)}</small>
+                {p.asked && (
+                  <small data-waiting-asked className="block text-[14px] leading-snug [overflow-wrap:anywhere]">
+                    {p.asked.shows.join(", ")}
+                  </small>
+                )}
+                <small className="block truncate text-[13px] text-muted-foreground">
+                  {p.asked ? <>{heardLabel(p.asked.heard, p.asked.heardOther)} · </> : null}Signed up {agoOf(p.joinedAt)}
+                </small>
               </span>
             </NavLink>
             <LetInButton p={p} />
@@ -626,6 +635,58 @@ function WaitingList({ open, onClose }: { open: boolean; onClose: () => void }) 
           All {total} waiting, in People
         </NavLink>
       )}
+    </div>
+  );
+}
+
+const ASKED_SHOWN = 10;
+
+/**
+ * Who gets in's tally of early access's answers (early-access.ts): the shows people would make a game of, most asked first,
+ * and where they heard about us, each a bar on one scale (the most asked fills it); a show says how many of them are in already.
+ */
+function AskedTally({ open }: { open: boolean }) {
+  const q = useDesk<EarlyAccessTally>(open ? "/people/asked" : null);
+  const [all, setAll] = useState(false);
+  if (!q.data || !q.data.answered) return null;
+  const { shows, heard, answered } = q.data;
+  const shown = all ? shows : shows.slice(0, ASKED_SHOWN);
+  return (
+    <div data-asked-tally className="mt-6">
+      <div className="mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-2">
+        <h3 className="type-caption text-[20px] text-muted-foreground">They&rsquo;d make a game of</h3>
+        <span className="text-[13px] text-muted-foreground">{plural(answered, "answer", "answers")}</span>
+      </div>
+      {shown.map((s) => (
+        <TallyRow key={s.name} data={s.name} name={s.name} n={s.n} of={shows[0].n} note={s.n > s.waiting ? `${s.n - s.waiting} let in` : null} />
+      ))}
+      {shows.length > shown.length && (
+        <button type="button" data-asked-all onClick={() => setAll(true)} className="mt-1 inline-flex min-h-11 items-center text-[14px] font-bold underline decoration-input underline-offset-[3px]">
+          {plural(shows.length - shown.length, "more show", "more shows")}
+        </button>
+      )}
+      <div className="mt-5 mb-1 flex items-baseline justify-between gap-3 border-b border-border pb-2">
+        <h3 className="type-caption text-[20px] text-muted-foreground">Heard about us</h3>
+      </div>
+      {heard.map((h) => (
+        <TallyRow key={h.key} data={h.key} name={h.label} n={h.n} of={heard[0].n} note={null} />
+      ))}
+    </div>
+  );
+}
+
+/** A tally's row: the name, its count, and a bar on the tally's scale. */
+function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: number; of: number; note: string | null }) {
+  return (
+    <div data-tally-row={data} className="border-b border-border py-2.5">
+      <div className="flex items-baseline gap-3">
+        <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
+        {note && <span className="text-[13px] text-muted-foreground">{note}</span>}
+        <b className="type-num w-7 text-right text-[17px]">{n}</b>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
+        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, (n / of) * 100)}%` }} />
+      </div>
     </div>
   );
 }
@@ -762,6 +823,7 @@ function SettingsTab() {
         {s.signups.mode !== "invites" && <ResetLink onClick={() => put({ signups: "invites" }, "Who gets in: invites let people in")} />}
         <p className="mt-3 text-[13px] leading-snug text-muted-foreground">Changing this never lets in anyone already waiting.</p>
         <WaitingList open={sheet === "signups"} onClose={close} />
+        <AskedTally open={sheet === "signups"} />
       </Sheet>
       <Sheet open={sheet === "previews"} onOpenChange={(o) => !o && close()} title="Game previews" subtitle="Who can watch a game play out before making it">
         <div className="flex flex-col gap-2">

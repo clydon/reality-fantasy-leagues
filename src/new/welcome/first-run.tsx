@@ -2,11 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, KeyRound, Search, Tv, Users } from "lucide-react";
+import { Check, ChevronLeft, KeyRound, Plus, Search, Tv, Users } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { logOutTo } from "@/lib/auth-client";
 import { invitesLetIn } from "@/lib/signups";
 import type { WayIn } from "@/lib/server/way-in";
-import { saveFirstRun, useCatalog, useListingSeason, type CatalogSeason } from "../data";
+import { saveEarlyAccess, saveFirstRun, useCatalog, useEarlyAccess, useListingSeason, type CatalogSeason } from "../data";
+import { HEARD, OTHER_MAX, SHOW_MAX, SHOWS_MAX, type EarlyAccessAnswers, type HeardKey } from "@/lib/early-access";
+import { GROUP, PICKED, ROW, Radio } from "../couch/gallery-bold/parts";
 import { JoinCouchSheet, NewCouchSheet } from "../couch/couch-sheets";
 import { useNav } from "../nav";
 import { paths, START_STEPS } from "../routes";
@@ -28,8 +31,9 @@ import { firstRunChanged, forgetFirstRun, useFirstRun, useHydrated } from "./hoo
 // 3 Save your shows (making the account; skipped when you're signed in), 4 Bring your people (start a couch, join one
 // with a code, or just you). The picks wait on this device (way-in.ts) until there's an account, then go to
 // POST /api/me/first-run, which follows each season with where you are and makes the new design the one you open on.
-// An account still waiting to get in (early access: the desk's Who gets in) is told so at step 4; an invite code lets it
-// in when the desk says invites do.
+// An account still waiting to get in (early access: the desk's Who gets in) answers two questions at step 4 (which shows it
+// would make a game of, where it heard about us: src/lib/server/early-access.ts), then is told it's on the list; an invite
+// code lets it in when the desk says invites do, questions or not.
 
 const STEPS = [
   { title: "What are\nyou watching?", line: "Pick as many as you like. Play them with friends, or just follow along." },
@@ -564,9 +568,34 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
       });
   }, [loaded, catalogReady, picks, byId]);
   const waiting = !me.approved;
+  const asked = useEarlyAccess(waiting);
+  const [changing, setChanging] = useState(false);
+  // The shows they picked on this phone (gone from it once saved, so the server's follows fill in after).
+  const picked = picks.picked.map((id) => byId.get(id)?.show ?? picks.extra?.[id]?.name).filter((n): n is string => !!n);
+  const answers = asked.data?.answers ?? null;
   return (
     <>
-      {waiting ? (
+      {waiting && !asked.data ? (
+        <div aria-busy className="mt-3 h-[220px] animate-pulse rounded-[4px] bg-card" />
+      ) : waiting && (!answers || changing) ? (
+        <EarlyAccessQuestions
+          suggested={[...picked, ...(asked.data?.watching ?? [])]}
+          initial={answers}
+          onSaved={() => setChanging(false)}
+          after={
+            <div className="mt-6 flex flex-col items-start">
+              {invitesLetIn(way.signups) && (
+                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-[14px] leading-snug text-muted-foreground">
+                  Got an invite code? <span className="font-bold text-foreground underline underline-offset-[3px]">Join a friend&rsquo;s couch</span>
+                </button>
+              )}
+              <button type="button" onClick={() => logOutTo(paths.welcome)} className="min-h-11 text-[14px] font-bold underline underline-offset-[3px]">
+                Sign out
+              </button>
+            </div>
+          }
+        />
+      ) : waiting ? (
         <div data-waiting>
           <h1 className="type-caption mt-3 text-[46px] leading-[.9]">
             You&rsquo;re on
@@ -576,6 +605,15 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
           <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">
             We&rsquo;re letting people in a few at a time. Your shows are saved, and where you are in each.
           </p>
+          {answers && (
+            <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-[15px] leading-[1.45]">
+              <span className="text-muted-foreground">You&rsquo;d make a game of </span>
+              <b>{listOf(answers.shows)}</b>.{" "}
+              <button type="button" data-asked-change onClick={() => setChanging(true)} className="-my-2 inline-flex min-h-11 items-center font-bold underline underline-offset-[3px]">
+                Change
+              </button>
+            </p>
+          )}
           {invitesLetIn(way.signups) ? (
             <>
               <p className="mt-5 text-[15px] leading-[1.45]">Got an invite code from a friend? It lets you straight in.</p>
@@ -604,6 +642,206 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
       <JoinCouchSheet open={sheet === "join"} onOpenChange={(o) => !o && setSheet(null)} />
       <UsernameSheet open={!named} email={me.email} onDone={() => setNamed(true)} />
     </>
+  );
+}
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+const keyOf = (name: string) => name.replace(/\s+/g, " ").trim().toLowerCase();
+
+/** `names` with any of `more` it hasn't got (by keyOf) added at the end; the same array when there's nothing new. */
+function mergeNames(names: string[], more: string[]): string[] {
+  const have = new Set(names.map(keyOf));
+  const add: string[] = [];
+  for (const raw of more) {
+    const name = raw.replace(/\s+/g, " ").trim();
+    if (!name || have.has(keyOf(name))) continue;
+    have.add(keyOf(name));
+    add.push(name);
+  }
+  return add.length ? [...names, ...add] : names;
+}
+
+/**
+ * Early access's two questions, before an account waiting to get in is told it's on the list (src/lib/server/early-access.ts;
+ * the user, 2026-12-07: both required, and shows, plural, so they think of more than one). The shows they follow come chosen
+ * (the likely answer); any other is typed in and joins them, chosen. Where they heard about us is one connected group, and
+ * "Somewhere else" asks where. The step's one button waits for a show and a place, and says what's missing until then.
+ */
+function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggested: string[]; initial: EarlyAccessAnswers | null; onSaved: () => void; after: React.ReactNode }) {
+  const client = useQueryClient();
+  // Every show offered, in the order first seen: their answer's, the ones they follow, then any typed. A name once offered
+  // stays (the phone's picks are forgotten once saved, so they mustn't take their chips with them): new ones are merged in
+  // as they arrive, while rendering (React's "adjusting state when a prop changes").
+  const [known, setKnown] = useState<string[]>(() => mergeNames(initial?.shows ?? [], suggested));
+  const merged = mergeNames(known, suggested);
+  if (merged !== known) setKnown(merged);
+  // What they've chosen or turned off; otherwise everything offered is chosen, or, changing an answer, what it said.
+  const [choice, setChoice] = useState<Record<string, boolean>>({});
+  const said = new Set((initial?.shows ?? []).map(keyOf));
+  const isOn = (name: string) => choice[keyOf(name)] ?? (initial ? said.has(keyOf(name)) : true);
+  const [typed, setTyped] = useState("");
+  const [heard, setHeard] = useState<HeardKey | null>(initial?.heard ?? null);
+  const [other, setOther] = useState(initial?.heardOther ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const otherRef = useRef<HTMLInputElement>(null);
+
+  const shows = known.filter(isOn);
+  const full = shows.length >= SHOWS_MAX;
+  const missing = !shows.length ? (heard ? "Pick or add a show." : "Pick or add a show, then say where you heard about us.") : !heard ? "Say where you heard about us." : null;
+
+  const toggle = (name: string) => setChoice((c) => ({ ...c, [keyOf(name)]: !isOn(name) }));
+  const add = () => {
+    const name = typed.replace(/\s+/g, " ").trim();
+    if (!name || full) return;
+    const k = keyOf(name);
+    setKnown((ks) => mergeNames(ks, [name]));
+    setChoice((c) => ({ ...c, [k]: true }));
+    setTyped("");
+  };
+  const send = async () => {
+    if (missing || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const { answers } = await saveEarlyAccess({ shows, heard: heard!, heardOther: heard === "other" ? other.trim() || null : null });
+      client.setQueryData(["new-design", "early-access"], (d: { watching: string[] } | undefined) => ({ watching: d?.watching ?? [], answers }));
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message || "Couldn't save that. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div data-early-access>
+      <h1 className="type-caption mt-3 text-[46px] leading-[.9]">
+        Almost on
+        <br />
+        the list
+      </h1>
+      <p className="mt-2.5 text-[15px] leading-[1.45] text-muted-foreground">Two quick questions, so your shows are ready when you get in.</p>
+
+      <fieldset className="mt-7">
+        <legend className="text-[17px] font-semibold leading-snug">Which shows would you make a game of?</legend>
+        <p className="mt-1 text-[14px] leading-snug text-muted-foreground">
+          {known.length ? "The ones you follow are picked. Add any others, sports too." : "Any shows or sports, as many as you like."}
+        </p>
+        {known.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2" data-ea-shows>
+            {known.map((name) => {
+              const on = isOn(name);
+              return (
+                <button
+                  key={keyOf(name)}
+                  type="button"
+                  aria-pressed={on}
+                  data-ea-show={name}
+                  disabled={!on && full}
+                  onClick={() => toggle(name)}
+                  className={`flex min-h-11 max-w-full items-center gap-1.5 rounded-[3px] py-2 pr-3.5 pl-2.5 text-left text-[15px] font-semibold leading-tight transition-colors duration-150 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-chyron-line disabled:opacity-50 ${on ? PICKED : "bg-secondary text-muted-foreground outline-1 -outline-offset-1 outline-input"}`}
+                >
+                  {on ? <Check className="size-4 flex-none" strokeWidth={3} aria-hidden /> : <Plus className="size-4 flex-none" aria-hidden />}
+                  <span className="min-w-0 break-words">{name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <label className="sr-only" htmlFor="ea-add">
+            Add a show
+          </label>
+          <input
+            id="ea-add"
+            data-ea-add
+            value={typed}
+            maxLength={SHOW_MAX}
+            disabled={full}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={full ? `That's ${SHOWS_MAX}: plenty` : known.length ? "Add another show" : "Type a show"}
+            autoComplete="off"
+            enterKeyHint="done"
+            className="h-12 min-w-0 flex-1 rounded-[4px] border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus:border-chyron-line focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none disabled:opacity-60"
+          />
+          <button type="submit" data-ea-add-go disabled={!typed.trim() || full} className="nd-press h-12 flex-none rounded-[3px] bg-card px-4 text-[15px] font-bold outline-1 -outline-offset-1 outline-input disabled:text-muted-foreground disabled:opacity-60">
+            Add
+          </button>
+        </form>
+      </fieldset>
+
+      <fieldset className="mt-8">
+        <legend className="text-[17px] font-semibold leading-snug">How did you hear about us?</legend>
+        <div className={`mt-3 ${GROUP}`} role="radiogroup" aria-label="How did you hear about us?">
+          {HEARD.map((h) => {
+            const on = heard === h.key;
+            return (
+              <label key={h.key} data-ea-heard={h.key} className={`${ROW} min-h-[52px] cursor-pointer py-2.5 text-[15px] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:-outline-offset-[3px] has-[:focus-visible]:outline-chyron-line ${on ? "bg-foreground/[0.08] font-semibold" : "active:bg-foreground/[0.04]"}`}>
+                <input
+                  type="radio"
+                  name="ea-heard"
+                  value={h.key}
+                  checked={on}
+                  onChange={() => {
+                    setHeard(h.key);
+                    if (h.key === "other") requestAnimationFrame(() => otherRef.current?.focus());
+                  }}
+                  className="sr-only"
+                />
+                <span className="min-w-0 flex-1 leading-snug">{h.label}</span>
+                <Radio on={on} />
+              </label>
+            );
+          })}
+        </div>
+        {heard === "other" && (
+          <div className="mt-3">
+            <label htmlFor="ea-other" className="mb-1.5 block text-[13px] font-semibold">
+              Where? <span className="font-normal text-muted-foreground">If you remember</span>
+            </label>
+            <input
+              id="ea-other"
+              ref={otherRef}
+              data-ea-other
+              value={other}
+              maxLength={OTHER_MAX}
+              onChange={(e) => setOther(e.target.value)}
+              placeholder="A podcast, a newsletter, a group chat"
+              autoComplete="off"
+              className="h-12 w-full rounded-[4px] border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus:border-chyron-line focus:shadow-[0_0_0_3px_var(--focus-halo)] focus:outline-none"
+            />
+          </div>
+        )}
+      </fieldset>
+
+      {after}
+
+      <Foot>
+        {error ? (
+          <p role="alert" className="mb-2 text-[14px] font-semibold text-live">
+            {error}
+          </p>
+        ) : (
+          missing && (
+            <p data-ea-missing className="mb-2 text-center text-[13px] leading-snug text-muted-foreground">
+              {missing}
+            </p>
+          )
+        )}
+        <Btn tone="must" wide data-ea-send disabled={!!missing || saving} aria-busy={saving || undefined} onClick={send} className="type-caption text-[22px]">
+          {saving ? "Saving" : initial ? "Save answers" : "Put me on the list"}
+        </Btn>
+      </Foot>
+    </div>
   );
 }
 

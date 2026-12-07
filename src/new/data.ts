@@ -17,6 +17,7 @@ import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
 import type { EpisodeResults } from "@/lib/server/episode-results";
 import type { CatalogSeason } from "@/lib/server/way-in";
+import type { EarlyAccessAnswers } from "@/lib/early-access";
 import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
@@ -1497,6 +1498,12 @@ export function useCatalog(enabled = true) {
  *  TV listings, or one added by name (step 10), is made if it has to be. */
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
+
+/** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
+export function useEarlyAccess(enabled = true) {
+  return useQuery({ queryKey: ["new-design", "early-access"], queryFn: () => get<{ answers: EarlyAccessAnswers | null; watching: string[] }>("/api/me/early-access"), enabled });
+}
+export const saveEarlyAccess = (a: EarlyAccessAnswers) => sendJson<{ answers: EarlyAccessAnswers }>("/api/me/early-access", "PUT", a);
 
 // ---- watching (step 10 part 1; add-show.ts, listings.ts, follows.ts): Add a show, where you are, watch privately. Read when
 // a sheet opens; nothing polls. ----

@@ -1,5 +1,6 @@
 "use client";
 
+import { heardLabel } from "@/lib/early-access";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -228,7 +229,10 @@ function PersonListRow({ p, term }: { p: PersonRow; term: string }) {
         </b>
         <small className="mt-[3px] line-clamp-2 block text-[13px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
           {p.waiting ? (
-            <>Signed up {agoOf(p.joinedAt)}{p.email ? <> · {email}</> : null}</>
+            <>
+              {p.asked ? <>{p.asked.shows.join(", ")} · </> : null}Signed up {agoOf(p.joinedAt)}
+              {p.email ? <> · {email}</> : null}
+            </>
           ) : (
             <>
               {email} · {p.games ? plural(p.games, "game", "games") : "no games"} · {p.you ? "you" : p.stopped ? "can't sign in" : `active ${agoOf(p.activeAt)}`}
@@ -345,6 +349,20 @@ export function PersonPage({ id }: { id: string }) {
       {p.waiting && (
         <Section>
           <StatePanel data="waiting" title="Waiting to get in" line={`Made an account ${dateOf(p.joinedAt)}. Until you let them in, they see "You're on the list".`}>
+            {p.asked ? (
+              <dl data-person-asked className="mt-3 grid gap-2 border-t border-border pt-3 text-[15px] leading-snug">
+                <div>
+                  <dt className="text-[13px] text-muted-foreground">They&rsquo;d make a game of</dt>
+                  <dd className="font-semibold [overflow-wrap:anywhere]">{p.asked.shows.join(", ")}</dd>
+                </div>
+                <div>
+                  <dt className="text-[13px] text-muted-foreground">Heard about us</dt>
+                  <dd className="font-semibold [overflow-wrap:anywhere]">{heardLabel(p.asked.heard, p.asked.heardOther)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted-foreground">They haven&rsquo;t said which shows they&rsquo;d make a game of yet.</p>
+            )}
             <Btn
               data-person-let-in
               tone="must"
