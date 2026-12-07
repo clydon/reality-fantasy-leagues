@@ -17,9 +17,21 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: the couch quieter about sports, a league's front page by the game, pushed 2026-12-06 evening)
+## Live (production = origin/master: a sports league's results and Your picks, Schedule first, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A sports league's results and Your picks; a league opens on Schedule** (2026-12-06, two design rounds; pushed on the user's word,
+  "looks good, push to prod": f0cd383a, dpl_EvFQFo4sMRT6jeRYkDMiWSsyPksP, ready 03:39 UTC; its logs since: only the usual pg SSL
+  notice, no 5xx). No migration.
+  - **Results** (BACKLOG 425; story https://claude.ai/artifact/YaeyhysaGA1QQvAZw6Tuya; docs/design-round/sports-results-*.md): each
+    finished sports game says your pick, ✓ or ✗ and its points, who won with the couch; Your picks (a line atop Games, a page:
+    the rate, by week, kind, team, against the couch, a row each pick, every number a filter). GET /api/sports/results
+    (src/lib/server/sports/results.ts, src/new/sports/results.tsx). The game page's over/under result ("It was undefined") fixed.
+  - **Schedule first** (BACKLOG 426; story https://claude.ai/artifact/Q3F56Z4hxH989FPtmHn9KY; docs/design-round/schedule-merge-shape.md):
+    This week retired; tabs Schedule, Games, Players, Chat; Scores · Standings · Playoffs (a playoff picture: standings.ts
+    playoffPicture); Your team on top; a card you play on opens with a band of your games (StakeHead).
+  - **The gate:** tsc, eslint src only BACKLOG 26's three, npm test 2,915 of 2,915. No local production build (the dev server on
+    :3013 was up): Vercel's build is the build. Worlds: scripts/dev-test/results-world.js (`--clinch --due`).
 - **The couch quieter about sports; a league's front page organized by the game** (2026-12-06, a human walkthrough design
   session; pushed on the user's word, 4dce307d, dpl_Fu2yRg7rGGUk1rdpVYopVE2a7Tb5, ready 01:09 UTC; production's logs since: only the
   usual pg SSL notice). Story: https://claude.ai/artifact/Vto3B57iLC32iU3erSEkPE. The journey
@@ -254,14 +266,6 @@ Newest first. The plan or archive section named holds the detail.
   2026-11-09, rulebooks for every season, bingo, GIF reactions, the first-time tour) is in [PLANS.md](PLANS.md) under Done.
 
 ## In flight
-
-- **A sports league's results, Your picks, and Schedule first** (2026-12-06, two design rounds, not committed; both stories waiting on
-  the user's look). (1) Each finished sports game says your pick, ✓ or ✗ and its points; a Your picks record (how often right, by
-  week, kind, team, against the couch): BACKLOG 425, story https://claude.ai/artifact/YaeyhysaGA1QQvAZw6Tuya, GET /api/sports/results
-  (src/lib/server/sports/results.ts, src/new/sports/results.tsx); also fixes the game page's over/under result ("It was undefined").
-  (2) This week retired: a league opens on Schedule with Scores · Standings · Playoffs (a new playoff picture, standings.ts
-  playoffPicture) and Your team on top: BACKLOG 426, story https://claude.ai/artifact/Q3F56Z4hxH989FPtmHn9KY. Worlds:
-  scripts/dev-test/results-world.js (`--clinch --due`); frames story-sports-results.js, story-schedule-merge.js. No migration.
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On
