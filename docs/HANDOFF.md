@@ -20,6 +20,14 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Early access asks two questions before the list** (2026-12-07; the user: "a how did you find us, what show are you interested
+  in creating a game out of question so i can guage interest and possibly prep the app for their arrival"; then both required,
+  shows plural, the desk and an email; pushed on the user's word, "looks good, you can push this live"). A waiting account's
+  first run step 4: the shows it follows preset as chips, others typed, where it heard about us, then "You're on the list" says
+  them back (Change). Desk › Settings › Who gets in: each Waiting row's answers and a tally; a person's page too; each answer
+  emailed to every admin. Migration 0471 (one new table, early_access_answers); src/lib/server/early-access.ts; story
+  https://claude.ai/artifact/7SAyKTW9ggsQUTdcBpV7LT, its frames from scripts/dev-test/story-early-access.js. The gate: tsc,
+  eslint src (BACKLOG 26's three), npm test 2,925; check-new-way-in.js's new steps all pass.
 - **Episode write-ups written by the clock again** (2026-12-06; the user saw no summaries on Tonight for Survivor; pushed on the
   user's word, "push summary fix"). The research clock's last job (runDueRecaps, 30db5e3f) never ran in production: it was skipped
   whenever the call had "run" a catch-up step, and runDueCatchUp answers a list, so its empty `[]` read as one. No episode aired
