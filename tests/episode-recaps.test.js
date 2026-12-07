@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 // "@db": the module reaches db/ through research-asks.ts (results looked up alongside, 0152).
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { readHeadlines, readRecaps, recapPrompt } = jiti("../src/lib/server/episode-recaps.ts");
+const { askedBeforeRecaps, readHeadlines, readRecaps, recapPrompt } = jiti("../src/lib/server/episode-recaps.ts");
 const { HEADLINE_MAX } = jiti("../src/lib/game/recap-text.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
 
@@ -88,4 +88,15 @@ test("an answer with a cut-off copy before the whole one is still read (the bot,
   assert.equal(readHeadlines(answer, [1, 2, 3]).size, 3);
   const broken = `Here: {"episodes":[${JSON.stringify(ep(1))}, ${JSON.stringify(ep(2))}, {"number": 3, "summary": "cut off`;
   assert.deepEqual([...readRecaps(broken, [1, 2, 3]).keys()], [1, 2], "none whole: each episode that parses is kept");
+});
+
+// The research clock's last job (api/cron/bot-research): the write-ups get a call that asked nothing else. The catch-up answers
+// the seasons it ran, so an empty list is "ran nothing"; read as truthy, it held back every write-up for two weeks (2026-12-06).
+test("the clock's write-ups: their turn when the call ran no research, Getting it ready job or catch-up step", () => {
+  assert.equal(askedBeforeRecaps({ job: null, fill: null, catchup: [] }), false);
+  assert.equal(askedBeforeRecaps({ job: null, fill: null, catchup: null }), false);
+  assert.equal(askedBeforeRecaps({ job: undefined, fill: null, catchup: [] }), false);
+  assert.equal(askedBeforeRecaps({ job: null, fill: null, catchup: ["s51"] }), true);
+  assert.equal(askedBeforeRecaps({ job: null, fill: "s51", catchup: null }), true);
+  assert.equal(askedBeforeRecaps({ job: { seasonId: "s51", episode: 11 }, fill: null, catchup: null }), true);
 });

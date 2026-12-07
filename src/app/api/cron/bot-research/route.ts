@@ -11,7 +11,7 @@ import { notifyResearched } from "@/lib/server/push-events";
 import { fillsNextAt, runDueFill, tellAllReady } from "@/lib/server/season-fill";
 import { runNext, planRuns } from "@db/bot-research.js";
 import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
-import { recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
+import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -83,7 +83,7 @@ export const POST = apiRoute(async (req) => {
   await tellAllReady().catch((e) => console.error("[season-fill] tell:", e));
   const fill = out.job ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
   const catchup = out.job || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const recaps = out.job || fill || catchup ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
+  const recaps = askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
   const next = earliest(earliest(earliest(out.next, await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(nowFrom(req)));
   const listings = !out.job && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));

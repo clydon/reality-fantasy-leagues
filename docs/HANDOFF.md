@@ -17,9 +17,15 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: a sports league's results and Your picks, Schedule first, pushed 2026-12-06 night)
+## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Episode write-ups written by the clock again** (2026-12-06; the user saw no summaries on Tonight for Survivor; pushed on the
+  user's word, "push summary fix"). The research clock's last job (runDueRecaps, 30db5e3f) never ran in production: it was skipped
+  whenever the call had "run" a catch-up step, and runDueCatchUp answers a list, so its empty `[]` read as one. No episode aired
+  after 2026-11-20 had a write-up (S51 had Ep 1-9, filled by hand), and the clock's `next` stayed in the past, so the VM's tick
+  called every ~5.5 minutes since 11-23 (the database kept awake). Fix: episode-recaps.ts askedBeforeRecaps (tested). No migration.
+  The gate: tsc, eslint src, npm test 2,916.
 - **A sports league's results and Your picks; a league opens on Schedule** (2026-12-06, two design rounds; pushed on the user's word,
   "looks good, push to prod": f0cd383a, dpl_EvFQFo4sMRT6jeRYkDMiWSsyPksP, ready 03:39 UTC; its logs since: only the usual pg SSL
   notice, no 5xx). No migration.
@@ -417,10 +423,9 @@ Newest first. The plan or archive section named holds the detail.
   -shape.md, -check.md. Mock: .impeccable/mocks/admin-r1/ (local); frames by scripts/dev-test/story-mock.js and story-settings.js
   `--only="^desk-r[01]-"`. **Waits on the user:** the audit's 18 decisions plus two new ones (A six sections or seven; B how admin
   changes a game's settings), then the build, starting with BACKLOG 250 (the Back loop).
-- **Game preview, branch `preview`** (lane rfl-preview): 17 commits not on master, 55 commits behind it, about 11 conflict
-  hunks (strip.tsx, game-week.tsx, your-move.ts, tonight.tsx). It has P0, the visual story, the bench's preview maker and
-  Round 5 (four real-app fixes, among them the finale reveal ranking a stage that had ended). It waits on the user's review of
-  Round 5 (BACKLOG 155), then a rebase onto master and a merge. The branch's copy of PLAN-game-preview.md is current.
+- **Game preview: merged 2026-11-20, live behind the desk's switch, which is still off** (corrected 2026-12-06; this entry
+  had said the branch was unmerged). Start a game's "Try it" appears once Settings › People › Game previews opens it. The
+  preview service (preview.gameyourshow.com, Vercel project gys-preview) builds with every push. Waits on the user: BACKLOG 155.
 - **The local game writer, branch `writer`** (lane rfl-writer): 10 commits, docs and dev scripts only, merges cleanly. It
   records W4: a tuned 0.8B model is fast enough for a free VM, but right only about half the time when sure. It also carries
   C9's shuffled-bank decision in its copy of PLAN-start-a-game-gpt.md. Waits on BACKLOG 156.
@@ -482,7 +487,7 @@ column names that don't read alone) is the biggest.
 7. The order after that is in [PLANS.md](PLANS.md).
 
 **Waiting on the user:** BACKLOG's "Waiting on you" section, with a recommendation on each. The ones that unblock ready work
-are 155 (preview), 156 (writer), 52, 158–159 and 94.
+are 155 (previews' switch), 156 (writer), 52, 158–159 and 94.
 
 ## Production
 

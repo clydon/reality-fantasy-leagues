@@ -373,6 +373,16 @@ export async function recapsNextAt(now = new Date()): Promise<Date | null> {
   return first ? new Date(first.at) : null;
 }
 
+/**
+ * Whether a clock call already asked something before the write-ups' turn (a research run, a Getting it ready job, a catch-up
+ * step), so they wait for the next call. The catch-up answers the seasons it ran, and an empty list ran nothing: a plain
+ * truthiness test reads `[]` as "ran", which held back every write-up from 2026-11-23 to 2026-12-06 (and left the clock's `next`
+ * in the past, so the bot's tick called every five minutes all that time).
+ */
+export function askedBeforeRecaps(o: { job: unknown; fill: string | null; catchup: string[] | null }): boolean {
+  return !!(o.job || o.fill || o.catchup?.length);
+}
+
 /** The clock's write-up ask: the earliest season that's due, asked now within `budgetMs`. Null when none is due; a failed ask
  *  is recorded on its season (episode_fills) and answered here, never thrown, so the clock goes on. */
 export async function runDueRecaps(o: { bot?: string; budgetMs: number; now?: Date }): Promise<{ season: string; filled: number | null; error?: string } | null> {
