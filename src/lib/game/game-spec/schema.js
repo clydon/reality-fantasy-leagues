@@ -261,6 +261,8 @@ const VOCAB = {
   },
   // A14 part 1: the players' own answers (the answer most of you give, or fewest), as data: the couch never decides what happened.
   'ask.settle': { results: 'now', moment: 'now', role: 'now', phase: 'now', points: 'now', calls: 'now', trivia: 'now', fact: 'now', players: 'now', legs: 'now',
+    // B0 (PLAN-create-a-game.md): the couch's word on the game's own question (couch-word.js: taken as said, disputed within 24 hours).
+    couch: 'now',
     // A14 part 7: a number from a vetted outside source (an episode's TVmaze rating), built and checked but waiting: the user said no to
     // TVmaze's ratings as a source (2026-11-07), so nothing runs db/outside-numbers.js and nobody can make a rating game. A yes is this
     // flip, one step of the hourly job and "outside (a number from a vetted source)" back in settle's refusal (questionProblems).
@@ -559,6 +561,7 @@ const TAKES = {
   outside: ['rating'],
   final: ['winner', 'total', 'margin', 'bracket', 'top', 'wins', 'call'],
   stat: ['most', 'least', 'value'],
+  couch: [],
 };
 /** The settles that are the season's (known at its end): asked once, in a game that runs to the season's end. */
 const SEASON_TAKES = ['results:winner', 'results:placed', 'results:top', 'results:split'];
@@ -570,8 +573,8 @@ const PEOPLE = ['results:winner', 'results:out', 'results:placed', 'results:top'
 /** A14 part 1: the players' own answers, as a settle ('by:take'). A choice takes them too (it takes anything). */
 const PLAYERS_TAKES = ['players:majority', 'players:minority'];
 const SETTLES_FOR = {
-  person: [...PEOPLE, 'stat:most', 'stat:least', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES],
-  group: ['results:out', 'moment:who', 'fact:who', ...PLAYERS_TAKES],
+  person: [...PEOPLE, 'stat:most', 'stat:least', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES, 'couch:'],
+  group: ['results:out', 'moment:who', 'fact:who', ...PLAYERS_TAKES, 'couch:'],
   order: ['results:order', 'moment:order', 'points:order'],
   confidence: PEOPLE,
   chips: PEOPLE,
@@ -580,10 +583,10 @@ const SETTLES_FOR = {
   side: ['final:winner', 'final:call'],
   // L4 part 2: a draw's winners, round by round.
   bracket: ['final:bracket'],
-  yesNo: ['moment:happened', 'phase:happened', ...PLAYERS_TAKES],
+  yesNo: ['moment:happened', 'phase:happened', ...PLAYERS_TAKES, 'couch:'],
   // A number is a count, or an episode (which one a phase starts in, or a moment first happens in).
-  number: [...NUMBERS, 'moment:first'],
-  overUnder: [...NUMBERS, 'moment:first', ...PLAYERS_TAKES],
+  number: [...NUMBERS, 'moment:first', 'couch:'],
+  overUnder: [...NUMBERS, 'moment:first', ...PLAYERS_TAKES, 'couch:'],
   choice: null,
   calls: ['calls:'],
   trivia: ['trivia:'],
@@ -1683,7 +1686,9 @@ const BEAT = { none: 'plays' };
 /** A14 part 2: the answers the bot makes its call on (one call, right or wrong; a number the closest). */
 const BEATS = ['person', 'group', 'yesNo', 'number', 'overUnder', 'choice'];
 /** The settles that settle themselves, with no take: the show's calls, the episode's trivia key (A13). */
-const NO_TAKE = ['calls', 'trivia', 'legs'];
+const NO_TAKE = ['calls', 'trivia', 'legs', 'couch'];
+/** B0: what your own over/under or number counts in (show-calls.ts OWN_UNITS's, less none). */
+const OWN_UNITS = ['minutes', 'votes', 'times'];
 /** An ask that's exactly the show's calls (Weekly Calls). */
 const callsAsk = (ask) => Array.isArray(ask) && ask.length === 1 && sameValue(ask[0], CALLS);
 
@@ -2878,7 +2883,7 @@ function questionProblems(q, at, s, ids, league) {
   else if (q.closes === 'finale' && q.asked !== 'once') add('closes', 'Only a question asked once waits for the finale: one asked each episode closes as it starts');
   const st = isObj(q.settle) ? q.settle : {};
   let settled = false;
-  if (!one('ask.settle', st.by)) add('settle', 'Data settles every question: results, moment, role, phase, points, calls, trivia, fact, players (your own answers), legs (a ticket\'s), final or stat');
+  if (!one('ask.settle', st.by)) add('settle', 'Data settles every question: results, moment, role, phase, points, calls, trivia, fact, players (your own answers), legs (a ticket\'s), final, stat or couch (the couch\'s word)');
   else if (NO_TAKE.includes(st.by)) {
     if (st.take !== undefined) add('settle.take', st.by === 'calls' ? 'The calls settle themselves: no take' : st.by === 'legs' ? 'Its legs settle it: no take' : 'The trivia key settles it: no take');
     else settled = true;
@@ -2942,7 +2947,7 @@ function questionProblems(q, at, s, ids, league) {
     if (!(isObj(b) && one('ask.beat.by', b.by))) add('beat', "It's played against the bot's own call: { by: 'bot' }");
     else if (b.none !== undefined && !one('ask.beat.none', b.none)) add('beat.none', "A window the bot made no call for plays as usual, or doesn't count either way: plays or void");
     if (!BEATS.includes(q.answer) || each) add('beat', 'The bot makes one call: a person or group, a yes or no, a number, an over/under or a choice');
-    else if (st.by === 'players' || NO_TAKE.includes(st.by)) add('beat', "The bot's call is graded by what happened: not by your own answers, the calls or trivia");
+    else if (st.by === 'players' || NO_TAKE.includes(st.by)) add('beat', "The bot's call is graded by what happened: not by your own answers, the calls, trivia or the couch's word");
     // C2 part 4c: or a draft's own.
     if (!(isObj(s.score) && (s.score.by === 'answers' || s.score.by === 'place' || s.score.by === 'moments'))) add('beat', "The bot plays a game of questions' own questions, or a draft's own");
     if (q.wager !== undefined) add('beat', "A wager is on your own call: not with the bot's");
@@ -2994,6 +2999,14 @@ function questionProblems(q, at, s, ids, league) {
     if (st.who !== undefined && st.about !== undefined) add('settle.about', 'About one person or the next one voted out, not both');
     if (each) add('each', 'A question about each person is about each of them: not one, nor the next one voted out');
     if (st.about === 'votedOut' && (q.asked !== 'each' || windowed(q))) add('asked', "The next one voted out is an episode's: ask it each episode");
+  }
+  // B0: a question in your own words (own) settled by the couch's word: one answer for it, never asked of each one, against the bot
+  // or as a leg of your own answers; a unit says what an over/under or a number counts in.
+  if (q.own !== undefined && typeof q.own !== 'boolean') add('own', 'own is true or false');
+  if (q.unit !== undefined && (!OWN_UNITS.includes(q.unit) || !['overUnder', 'number'].includes(q.answer))) add('unit', `An over/under or a number counts in ${OWN_UNITS.join(', ')}`);
+  if (st.by === 'couch') {
+    if (each) add('each', "The couch's word is one answer: not one for each person");
+    if (NAMES.includes(q.answer) && q.pick !== undefined && q.pick !== 1) add('pick', "The couch says one: name one");
   }
   // Who stays is one episode's (over a game, everyone but the winner leaves by its end).
   if (how === 'results:stays' && (q.asked !== 'each' || windowed(q))) add('asked', 'Who stays is an episode\'s: ask it each episode');
@@ -3194,7 +3207,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about'],
   beat: ['by', 'none'],
 };

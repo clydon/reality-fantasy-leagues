@@ -426,7 +426,7 @@ async function drawView(view: LeagueState, state: LeagueState, q: Question, epis
 }
 
 /** One of your games on a season, by league: 404 when you don't play it. */
-async function gameHere(user: SessionUser, seasonId: string, leagueId: unknown): Promise<GameHere> {
+export async function gameHere(user: SessionUser, seasonId: string, leagueId: unknown): Promise<GameHere> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (typeof leagueId !== "string" || !isUuid(leagueId)) throw new HttpError(400, "Which game?");
   const { here } = await gamesHere(user, seasonId, null, null, leagueId);

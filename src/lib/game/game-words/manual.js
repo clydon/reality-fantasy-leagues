@@ -154,8 +154,12 @@ const WORDS = {
       outside: 'a number from an outside source',
       final: "a sport's game at its final (take: winner, total, margin; a field's top, with place: a podium's 3; wins, with of: a team's wins over the game's games, asked once)",
       stat: "a stat in a sport's game (stat; take: most, least, value)",
+      couch: "the couch's word on your own question",
     },
     sport: ['final', 'stat'],
+    // B0 (PLAN-create-a-game.md): made on Start a game's screens (your own question), never by the writer: the writer's prompt is
+    // measured as it is (Describe's 98% found), and an AI choosing the couch over research is a call of its own (BACKLOG 428).
+    screens: ['couch'],
     show: ['results', 'moment', 'role', 'phase', 'calls', 'trivia', 'fact', 'outside'],
   },
   'ask.settle.source': { what: "an outside number's source", values: { tvmaze: "TVmaze's episode rating" } },
@@ -358,6 +362,7 @@ const kindOfPage = (page) => (page && page.sport ? 'sport' : 'show');
 function plays(key, value, kind) {
   if (VOCAB[key][value] !== 'now') return false;
   const w = WORDS[key] || {};
+  if ((w.screens || []).includes(value)) return false;
   if (kind !== 'sport' && (w.sport || []).includes(value)) return false;
   if (kind === 'sport' && (w.show || []).includes(value)) return false;
   return true;

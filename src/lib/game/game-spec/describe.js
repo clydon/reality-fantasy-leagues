@@ -806,7 +806,7 @@ function questionRule(q, w, each, ask, bank, s) {
       ? q.each === 'game'
         ? " Each game is over or under its own line, set when you can first pick it, and it won't change after."
         : " The line is the game's own, set when the question opens, and it won't change after."
-      : typeof q.line === 'number' ? ` The line is ${q.line}.` : '';
+      : typeof q.line === 'number' ? ` The line is ${q.line}${q.unit ? ` ${q.unit}` : ''}.` : '';
   const from = q.answer === 'person' && q.from === 'team' ? ' From your own team.' : '';
   // A wager (A8): its stake, double or nothing; A9's, any of your points. C6: of your bank, at the pool's odds, and apart from a share,
   // a rollover or a shrink.
@@ -830,7 +830,9 @@ function questionRule(q, w, each, ask, bank, s) {
   const void_ = st.about === 'votedOut'
     ? ` On a night two are voted out, it's the first; a night nobody is${votes ? ", or votes research can't confirm," : ''} doesn't count either way.`
     : votes ? " A night research can't confirm the votes doesn't count either way." : '';
-  return `${when}${askOf(q)}${lined}${line}${void_}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
+  // B0: the couch's word (couch-word.js, the user's rules of 2026-12-07).
+  const couch = st.by === 'couch' ? " The couch says what happened: the first word stands unless someone says otherwise within 24 hours; then the answer two of you agree on. Nobody agreeing within a day of a dispute, it doesn't count." : '';
+  return `${when}${askOf(q)}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or
  *  to the question it's about (`of`, among the game's `ask`), and when it doesn't count. */

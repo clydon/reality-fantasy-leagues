@@ -49,6 +49,9 @@
 //     bot           (A14 part 2) Map 'question|episode' (the window's key: 0 asked once) -> the bot's own call on a question played
 //                   against it (q.beat), for each window whose lock has passed and the bot called (bot_calls); the server's
 //                   (answer-points.ts botCallsFor), never the state's: without it, a question played against the bot waits
+//     couch         (B0, PLAN-create-a-game.md) Map 'question|episode' (0 asked once) -> the couch's word on a question it settles
+//                   ({ answer } taken as said or final, { void } a dispute nobody confirmed in time: couch-word.js), for each window
+//                   someone has said; the server's (couch-words.ts couchWordsFor), never the state's: without it, it waits
 //     outside       (A14 part 7) Map episode -> each outside number asked of it, by its key (schema.js outsideKey: 'tvmaze:rating:7'):
 //                   { state: 'value', value } once it's read and stored, { state: 'none', why } when the source had none by its
 //                   moment, { state: 'pending' } before; the server's (outside-numbers.ts outsideNumbersFor), never the state's:
@@ -109,6 +112,17 @@ function aboutWhom(st, e) {
     return out.length ? { ids: [out[0]] } : off('Nobody was voted out');
   }
   return null;
+}
+/** B0 (PLAN-create-a-game.md): a question the couch's word settles, by facts.couch (the server's, couch-words.ts: couch-word.js's
+ *  rule worked out for the window): known once said, void when a dispute went unconfirmed, waiting until someone says. A person's
+ *  answer is their id, a yes or no 'yes'/'no', a choice its option, a number or an over/under's count a number. */
+function couchVerdict(q, episode, facts) {
+  const key = `${q.id}|${q.asked === 'once' ? 0 : episode}`;
+  const w = facts && facts.couch instanceof Map ? facts.couch.get(key) : undefined;
+  if (!w) return WAITING;
+  if (w.void) return off(typeof w.void === 'string' ? w.void : "The couch didn't settle it");
+  if (q.answer === 'number' || q.answer === 'overUnder') return Number.isFinite(w.answer) ? known([], w.answer) : off("The couch didn't say a number");
+  return w.answer === undefined || w.answer === null ? WAITING : known([w.answer]);
 }
 /** B0: the votes cast at an episode's votes (settle { by: 'results', take: 'votes' }), once its results say who went home, by
  *  research's sure record (votesAgainst): everyone's added up, against one person, or against the next one voted out (aboutWhom).
@@ -743,6 +757,7 @@ function plainVerdict(q, episode, facts, answers) {
   if (st && st.by === 'players') return playersVerdict(q, episode, facts, answers);
   if (st && st.by === 'trivia') return triviaVerdict(episode, facts);
   if (st && st.by === 'outside') return outsideVerdict(q, episode, facts);
+  if (st && st.by === 'couch') return couchVerdict(q, episode, facts);
   if (st && st.by === 'fact') {
     const fg = timelineGroups(q, episode, facts);
     return fg ? onTimeline(q, factVerdict(q, episode, facts), fg, facts) : forGroups(q, factVerdict(q, episode, facts));

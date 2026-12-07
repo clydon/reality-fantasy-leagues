@@ -178,6 +178,8 @@ function proveQuestion(h) {
     const span = { from: pg.from, to: null };
     const tries = [];
     if (kind) tries.push(QGAME([questionOf(kind, pg)], span));
+    // B0: your own question, the couch's word settling it (start-gallery ownQuestion).
+    else if (h.control === "own") tries.push(QGAME([C.ownQuestion("Does someone cry", {}, pg).question], span));
     else {
       const base = (id) => questionOf(C.QUESTION_KINDS.find((x) => x.id === id), pg);
       const v = opt ? opt[0] : h.value;

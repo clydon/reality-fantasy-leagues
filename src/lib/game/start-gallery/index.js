@@ -1461,7 +1461,7 @@ function questionKindsFor(pg) {
   return QUESTION_KINDS.filter((k) => !!k.sport === !!(pg && pg.sport) && kindFits(k, pg));
 }
 /** A question's own: what it asks and how it's settled, for telling two the same (its words and points aside). */
-const sameAsk = (a, b) => isObj(a) && isObj(b) && a.answer === b.answer && (a.each || null) === (b.each || null) && JSON.stringify(a.settle || null) === JSON.stringify(b.settle || null);
+const sameAsk = (a, b) => isObj(a) && isObj(b) && a.answer === b.answer && (a.each || null) === (b.each || null) && JSON.stringify(a.settle || null) === JSON.stringify(b.settle || null) && (!a.own || a.ask === b.ask);
 /** A question of a kind, as Add a question makes it on this page: everything its kind carries (the line, the options, the pairs,
  *  how many to name) and what settles it on this season (its first moment, a group's for a group question; a stage still to come;
  *  the show's secret role). `id` its key. */
@@ -1495,6 +1495,47 @@ function addQuestion(spec, kindId, pg) {
   if (!kindFits(k, pg)) return { spec, question: null, index: -1, added: false, why: `This season can't settle "${k.name}"` };
   const q = questionOf(k, pg, freeId(spec, k.id));
   return addAsk(spec, counted(q) ? { ...q, ask: askWords(q, pg) } : q);
+}
+/** What your own question can be answered with (decision 3's "Something else: your words"; c-own's kinds), and what its over/under or
+ *  number counts in (show-calls.ts OWN_UNITS's). */
+const OWN_ANSWERS = ['yesNo', 'choice', 'person', 'number', 'overUnder'];
+const OWN_UNITS = ['minutes', 'votes', 'times'];
+/** How research settles your own question, by its answer: a moment the season's research answers (G1's added moment, typed and rated
+ *  by our feasibility ask), whether it happened, who it happened to, or how many times. */
+const OWN_TAKE = { yesNo: 'happened', person: 'who', number: 'count', overUnder: 'count', choice: 'count' };
+/**
+ * Your own question in a season game (B0; decisions 3, 4 and 7): your words, its answer (Yes or No, your own choices, a person, a
+ * number, or an over/under on a line in a unit), asked each episode or once, and who settles it: the couch's word (couch-word.js:
+ * taken as said, disputable for 24 hours; this game's own) by default, or research through a moment its research answers (`moment`,
+ * one of the page's: a moment typed is added to the season first, G1). -> { question, why } (why: what's missing, in words).
+ */
+function ownQuestion(words, o = {}, pg) {
+  const w = String(words || '').trim().replace(/\s+/g, ' ').slice(0, 199);
+  if (w.length < 3) return { question: null, why: 'Say it in a few words' };
+  const answer = OWN_ANSWERS.includes(o.answer) ? o.answer : 'yesNo';
+  const q = { id: o.id || 'own', ask: /[?.!]$/.test(w) ? w : `${w}?`, own: true, answer, points: Number.isFinite(o.points) ? o.points : answer === 'yesNo' ? 1 : 2, asked: o.asked === 'once' ? 'once' : 'each' };
+  if (answer === 'choice') {
+    const options = [...new Set((Array.isArray(o.options) ? o.options : []).map((x) => String(x).trim()).filter(Boolean))];
+    if (options.length < 2 || options.length > S.MAX_OPTIONS) return { question: null, why: `Two to ${S.MAX_OPTIONS} answers` };
+    q.options = options;
+  }
+  if (answer === 'overUnder') q.line = halfLine(o.line === undefined ? 2.5 : o.line);
+  if (o.unit && (answer === 'overUnder' || answer === 'number')) {
+    if (!OWN_UNITS.includes(o.unit)) return { question: null, why: `It counts in ${OWN_UNITS.join(', ')}, or nothing said` };
+    q.unit = o.unit;
+  }
+  if (o.by === 'research') {
+    const m = ((pg && pg.moments) || []).find((x) => x.id === o.moment);
+    if (!m) return { question: null, why: "Research settles it once the season's research answers it: add it as a moment first" };
+    if (answer === 'choice') return { question: null, why: 'Research settles a yes or no, a person or a count: not your own choices' };
+    q.settle = { by: 'moment', moment: m.id, take: OWN_TAKE[answer] };
+  } else q.settle = { by: 'couch' };
+  return { question: q, why: null };
+}
+/** Your own question added to a spec (addQuestion's answer: never a silent duplicate, at most the engine's questions). */
+function addOwnQuestion(spec, words, o, pg) {
+  const r = ownQuestion(words, { ...o, id: freeId(spec, 'own') }, pg);
+  return r.question ? addAsk(spec, r.question) : { spec, question: null, index: -1, added: false, why: r.why };
 }
 /** A question added to a spec, unless one asking the same is there already, or there's no room (addQuestion's answer). */
 function addAsk(spec, q) {
@@ -1683,6 +1724,8 @@ function homesOf() {
     for (const k of c.controls || []) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), c.row, c.id, k.id);
   }
   for (const k of QUESTION_CONTROLS) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), 'play', 'addq', k.id);
+  // B0: your own question (ownQuestion) is Add a question's too: the couch's word settles it.
+  add('ask.settle', 'couch', 'play', 'addq', 'own');
   for (const q of QUESTION_KINDS) {
     add('ask.answer', q.answer, 'play', 'addq', q.id);
     add('ask.settle', q.settle.by, 'play', 'addq', q.id);
@@ -1764,5 +1807,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
   searchKnown, botsFit, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS,
 };

@@ -15,7 +15,6 @@ part in the design, or a part's frame is gone from the mock.
 | A pick game made from a draft's base (and back) | gallery-coverage: get.by=pick, score.by=survive have no home: they're bases, never changes | a-menu: a pool is its own square (by design) |
 | The show's calls as an answer | gallery-coverage: ask.answer=calls has no home: its base only | d-qtwists (The show's calls is a base) |
 | A call that opens late, before the finale (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | not drawn yet: a question's Opens row |
-| Your own question in a season game: its words, an over/under with a unit | the catalog makes no own question (start-gallery has no ownQuestion) | a-own, a-ou-ownwords |
 
 ## Every change (rule), by row
 

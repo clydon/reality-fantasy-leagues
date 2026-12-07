@@ -191,4 +191,21 @@ export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row
 export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record<string, Limit>;
 /** A game held to its limits, and what changed in words for the toast with Undo. */
 export function fitToLimits(spec: Spec, pg: PageFacts & { bots?: number }): { spec: Spec; fitted: { key: string; was: number; now: number; said: string }[] };
+/** Your own question's answers, and how it's settled: the couch's word, or research through a moment its research answers. */
+export const OWN_ANSWERS: ("yesNo" | "choice" | "person" | "number" | "overUnder")[];
+export interface OwnQuestion {
+  answer?: (typeof OWN_ANSWERS)[number];
+  options?: string[];
+  line?: number;
+  unit?: "minutes" | "votes" | "times";
+  asked?: "each" | "once";
+  points?: number;
+  by?: "couch" | "research";
+  /** By research: the moment its research answers (one of the page's). */
+  moment?: string;
+}
+/** Your own question in a season game, or why not (in words). */
+export function ownQuestion(words: string, o: OwnQuestion, pg: PageFacts): { question: Record<string, unknown> | null; why: string | null };
+/** Your own question added (as addQuestion: never a silent duplicate). */
+export function addOwnQuestion(spec: Spec, words: string, o: OwnQuestion, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

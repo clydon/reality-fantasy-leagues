@@ -16,6 +16,7 @@ import { triviaKeyFor } from "./trivia-key";
 import { episodeFactsFor } from "./episode-facts";
 import { unsureMomentsFor } from "./added-moments";
 import { outsideNumbersFor } from "./outside-numbers";
+import { couchWordsFor } from "./couch-words";
 import type { SeasonSchedule } from "./schedule";
 import { leagueGames, partOf } from "./sports/score";
 import { keptLines } from "./question-lines";
@@ -359,9 +360,10 @@ async function scheduleLock(leagueId: string, state: LeagueState, now: Date): Pr
  *  an outside number settles the numbers stored for its season (A14 part 7: outside-numbers.ts outsideNumbersFor), and for one a
  *  sport's games settle those games (L3: sportsGamesFor), and (G1 part 4) for one a season's added moment settles what research
  *  couldn't settle of it (added-moments.ts unsureMomentsFor). Each only when the game reads it. */
-async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "playoffs" | "lines">> {
-  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId)]);
-  return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}) };
+async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "playoffs" | "lines" | "couch">> {
+  // B0: and for one the couch's word settles, its word as far as `view` has seen (couch-words.ts couchWordsFor).
+  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view)]);
+  return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}), ...(couch ? { couch } : {}) };
 }
 
 /** L3 part 1: each episode's game as of the viewer's mark (null: as it stands), for a game that asks a question a sport's game
