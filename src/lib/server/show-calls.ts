@@ -10,6 +10,7 @@ import {
   OU_LINE,
   ouOptions,
   openFor,
+  ownAsk,
   SPANS_MIN,
   tally,
   type Anchor,
@@ -52,7 +53,6 @@ import { watchAccess } from "./watch-along";
 const UNDO_MS = 10_000;
 const AHEAD_SLACK_MS = 5000;
 const MAX_CALLS_A_NIGHT = 40;
-const MAX_CHOICES = 4;
 const MAX_BOTS = 5;
 
 function msParam(v: unknown, name: string): number {
@@ -348,6 +348,9 @@ export interface MakeBody {
   pair?: unknown;
   /** Your own question answered with the cast's faces, not words. */
   people?: unknown;
+  /** Your own question as an over/under (B0): on `line`, in `unit` (minutes, votes, times, or none). */
+  ou?: unknown;
+  unit?: unknown;
   answer?: unknown;
   /** Computer players (optional): 0 to 5, each calling one of its answers when it's made. */
   bots?: unknown;
@@ -386,14 +389,10 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
     ask = { ...offer, options: pair };
   }
   if (offer.form === "own") {
-    const question = words(body.question, 120);
-    if (question.length < 3) throw new HttpError(400, "Ask your question in a few words");
-    if (body.people === true) ask = { ...offer, question: question.endsWith("?") ? question : `${question}?`, answers: "people", options: [] };
-    else {
-      const choices = Array.isArray(body.choices) ? [...new Set(body.choices.map((c) => words(c, 40)).filter(Boolean))] : ["Yes", "No"];
-      if (choices.length < 2 || choices.length > MAX_CHOICES) throw new HttpError(400, `Two to ${MAX_CHOICES} answers`);
-      ask = { ...offer, question: question.endsWith("?") ? question : `${question}?`, answers: choices.join() === "Yes,No" ? "yesNo" : "choices", options: choices };
-    }
+    // Yes or No, your own words, the cast's faces, or an over/under in a unit (show-calls.ts ownAsk).
+    const own = ownAsk(offer, body);
+    if (own.error !== undefined) throw new HttpError(400, own.error);
+    ask = own.ask;
   }
   const options = ask.answers === "people" ? people : ask.options;
   const answer = body.answer == null ? null : words(body.answer, 80);

@@ -420,3 +420,24 @@ test("every Anyone question offered before BACKLOG 335 is still offered, whateve
       for (const m of moments) assert.ok(have.has(`anyone:${m}`), `${id}: anyone:${m}`);
     }
 });
+
+// B0 (docs/PLAN-create-a-game.md decision 7; c-own): your own question as an over/under on a line in a unit, said by the couch.
+test("your own question: Yes or No, your own words, the cast, or an over/under on a line in a unit", () => {
+  const own = offers(SURVIVOR).find((o) => o.form === "own");
+  const ok = (body) => C.ownAsk(own, body).ask;
+  const no = (body) => C.ownAsk(own, body).error;
+  assert.equal(no({ question: "Hi" }), "Ask your question in a few words");
+  assert.deepEqual([ok({ question: "Does someone cry" }).question, ok({ question: "Does someone cry" }).answers], ["Does someone cry?", "yesNo"]);
+  assert.deepEqual(ok({ question: "Who cries first", choices: ["Kristin", "Eric"] }).options, ["Kristin", "Eric"]);
+  assert.equal(ok({ question: "Who cries first", people: true }).answers, "people");
+  const ou = ok({ question: "The endurance challenge lasts", ou: true, line: 45.5, unit: "minutes" });
+  assert.deepEqual([ou.answers, ou.options, ou.line, ou.unit, ou.settler], ["choices", ["Under 45.5 minutes", "Over 45.5 minutes"], 45.5, "minutes", "couch"]);
+  assert.deepEqual(ok({ question: "Idols played tonight", ou: true, line: 1.5 }).options, ["Under 1.5", "Over 1.5"], "no unit said");
+  assert.equal(ok({ question: "Idols played tonight", ou: true, line: 1.5 }).unit, null);
+  assert.match(no({ question: "Lasts", ou: true, line: 45 }), /a half/, "never a tie");
+  assert.match(no({ question: "Lasts", ou: true, line: 1000.5 }), /a half/);
+  assert.match(no({ question: "Lasts", ou: true, line: 2.5, unit: "hours" }), /^unit/);
+  // Decided by what the couch says, like the vote's over/under.
+  const call = { id: "c", ask: ou, anchor: { after: 0 }, madeAtMs: 0, spanMs: 2 * MIN };
+  assert.equal(C.decisionOf(call, [], null, [{ answer: "Over 45.5 minutes", confirmedAt: 1, atMs: 10 * MIN }]).answer, "Over 45.5 minutes");
+});

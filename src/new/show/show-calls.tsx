@@ -9,7 +9,7 @@ import { Avatar } from "../ui/bars";
 import { FoldButton, JustNow } from "../ui/fold";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
-import { EVEN, shortGroupNames } from "@/lib/game/show-calls";
+import { EVEN, ouOptions, shortGroupNames } from "@/lib/game/show-calls";
 
 // Show calls' screens (docs/PLAN-show-calls.md step 5; the design: docs/design-round/night-game-journey.md, its mock
 // .impeccable/mocks/night-game/): Make a game on the episode (the sports sheet's shape: chips, squares drawn as the answer, a setup
@@ -127,10 +127,14 @@ export interface MakeCallBody {
   line?: number;
   pair?: string[];
   people?: boolean;
+  /** Your own question as an over/under (B0): its line and unit (minutes, votes, times, or ""). */
+  ou?: boolean;
+  unit?: string;
 }
 
 /** Your own question's answers: yes or no, the maker's own words, or the cast's faces. */
-type OwnKind = "yesNo" | "choices" | "people";
+// "ou": your own over/under on a line in a unit (B0; its row in the setup is B4's).
+type OwnKind = "yesNo" | "choices" | "people" | "ou";
 
 /**
  * Make a game on the episode: the menu (For now: the first three the rules offer at your point and your own question; Call it:
@@ -142,7 +146,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const [picked, setPicked] = useState<string | null>(null);
   // The chip's All list is open (Back from a setup picked there comes back to it).
   const [listing, setListing] = useState(false);
-  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; own: OwnKind; choices: string[]; bots: number; line: number; pair: string[] }>>({});
+  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; own: OwnKind; choices: string[]; bots: number; line: number; pair: string[]; unit: string }>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const offers = read?.offers ?? [];
@@ -160,13 +164,13 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const moved = picked && !offer && picked !== "own" ? calls[0] ?? null : null;
   const o = offer ?? moved;
   // Computer players are optional (the user, 2026-12-02): off unless added; alone, offered at 2 from the start.
-  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", own: "yesNo", choices: ["", ""], bots: solo ? 2 : 0, line: o.line ?? 2.5, pair: [] }) : null;
+  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", own: "yesNo", choices: ["", ""], bots: solo ? 2 : 0, line: o.line ?? 2.5, pair: [], unit: "" }) : null;
   const set = (patch: Partial<NonNullable<typeof k>>) => o && k && setKept((x) => ({ ...x, [o.id]: { ...k, ...patch } }));
   const line = k?.line ?? 2.5;
   // An over/under on a count starts above what's been counted at your point, and never under 1.5 (0.5 asks what Anyone asks).
   const floor = o?.count ? Math.max(1.5, o.count.sofar + 0.5) : 0.5;
   const typed = (k?.choices ?? []).map((c) => c.trim()).filter(Boolean);
-  const ownOptions = k?.own === "people" ? people : k?.own === "choices" ? typed : ["Yes", "No"];
+  const ownOptions = k?.own === "people" ? people : k?.own === "choices" ? typed : k?.own === "ou" ? ouOptions(k.line, k.unit) : ["Yes", "No"];
   const options = o
     ? o.form === "own"
       ? ownOptions
@@ -192,7 +196,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
     setFailed(false);
     const ok = await onStart({
       offer: o.id, span: k.span, answer: options.includes(k.answer ?? "") ? k.answer : null, bots: k.bots,
-      ...(o.form === "own" ? (k.own === "people" ? { question: k.question, people: true } : { question: k.question, choices: k.own === "choices" ? typed : ["Yes", "No"] }) : {}),
+      ...(o.form === "own" ? (k.own === "people" ? { question: k.question, people: true } : k.own === "ou" ? { question: k.question, ou: true, line: k.line, unit: k.unit } : { question: k.question, choices: k.own === "choices" ? typed : ["Yes", "No"] }) : {}),
       ...(o.form === "ou" ? { line: k.line } : {}),
       ...(o.form === "h2h" ? { pair: k.pair } : {}),
     });

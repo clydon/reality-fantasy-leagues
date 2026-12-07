@@ -29,8 +29,36 @@ export type CallForm = "wins" | "leaves" | "who" | "anyone" | "ou" | "h2h" | "ow
 /** An over/under's line: a half, so there's no push; its default and its range. A count's is never under 1.5: 0.5 asks what
  *  "Anyone ...?" asks (BACKLOG 335's review, rule 1). */
 export const OU_LINE = { def: 2.5, min: 0.5, max: 19.5, count: 1.5 };
-/** An over/under's answers for a line. */
-export const ouOptions = (line: number) => [`Under ${line}`, `Over ${line}`];
+/** An over/under's answers for a line, said in its unit when it has one ("Under 45.5 minutes"). */
+export const ouOptions = (line: number, unit?: string | null) => [`Under ${line}${unit ? ` ${unit}` : ""}`, `Over ${line}${unit ? ` ${unit}` : ""}`];
+/** Your own question's over/under (docs/PLAN-create-a-game.md B0, decision 7; c-own): a half, so nobody ties, up to the minutes an
+ *  endurance challenge lasts and past them; counted in minutes, votes or times, or nothing said. The couch says what happened. */
+export const OWN_LINE = { def: 2.5, min: 0.5, max: 999.5 };
+export const OWN_UNITS = ["minutes", "votes", "times", ""] as const;
+/** Your own question's answers: up to four of your own words. */
+export const MAX_OWN_CHOICES = 4;
+const ownWords = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
+
+/**
+ * Your own question, made from the own offer and what the sheet sends: its words, and its answers: Yes or No, up to four of your
+ * own, the cast's faces (`people`), or (B0) an over/under (`ou`) on a line in a unit. `{ ask }`, or `{ error }` in words a 400 says.
+ */
+export function ownAsk(offer: CallAsk, body: { question?: unknown; choices?: unknown; people?: unknown; ou?: unknown; line?: unknown; unit?: unknown }): { ask: CallAsk; error?: undefined } | { ask?: undefined; error: string } {
+  const q = ownWords(body.question, 120);
+  if (q.length < 3) return { error: "Ask your question in a few words" };
+  const question = q.endsWith("?") ? q : `${q}?`;
+  if (body.people === true) return { ask: { ...offer, question, answers: "people", options: [] } };
+  if (body.ou === true) {
+    const line = body.line === undefined ? OWN_LINE.def : Number(body.line);
+    if (!Number.isFinite(line) || line < OWN_LINE.min || line > OWN_LINE.max || (line * 2) % 2 !== 1) return { error: `line: a half, ${OWN_LINE.min} to ${OWN_LINE.max}` };
+    const unit = body.unit == null ? "" : String(body.unit);
+    if (!(OWN_UNITS as readonly string[]).includes(unit)) return { error: `unit: ${OWN_UNITS.filter(Boolean).join(", ")}, or none` };
+    return { ask: { ...offer, question, answers: "choices", options: ouOptions(line, unit), line, unit: unit || null } };
+  }
+  const choices = Array.isArray(body.choices) ? [...new Set(body.choices.map((c) => ownWords(c, 40)).filter(Boolean))] : ["Yes", "No"];
+  if (choices.length < 2 || choices.length > MAX_OWN_CHOICES) return { error: `Two to ${MAX_OWN_CHOICES} answers` };
+  return { ask: { ...offer, question, answers: choices.join() === "Yes,No" ? "yesNo" : "choices", options: choices } };
+}
 /** A head to head nobody wins (both stayed, the same count): no points either way. Never one of its answers to tap. */
 export const EVEN = "Even";
 
@@ -103,6 +131,8 @@ export interface CallAsk {
   settler: "research" | "couch";
   /** An over/under's line (set in the setup; the offer's is its default). */
   line?: number | null;
+  /** Your own over/under's unit (B0): minutes, votes or times; null for none. */
+  unit?: string | null;
   /** An over/under on a count: what it counts (absent on the vote's, which the couch says). */
   count?: Counted | null;
   /** A head to head: what decides it (its two people are `options`, chosen in the setup). */
