@@ -123,7 +123,7 @@ export function HeldCover({ name, onShow, className = "relative" }: { name: stri
         />
       </svg>
       {hint && (
-        <span role="status" data-hold-hint className="absolute bottom-[calc(100%+10px)] right-0 z-10 whitespace-nowrap rounded-[4px] bg-foreground px-2.5 py-1.5 text-detail font-bold text-background shadow-plate">
+        <span role="status" data-hold-hint className="absolute right-[calc(100%+8px)] top-1/2 z-10 -translate-y-1/2 whitespace-nowrap rounded-[4px] bg-foreground px-2.5 py-1.5 text-detail font-bold text-background shadow-plate">
           Hold to show
         </span>
       )}
