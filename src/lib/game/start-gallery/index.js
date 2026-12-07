@@ -1173,9 +1173,12 @@ const CHANGES = [
     ],
   },
   {
+    // Just me (docs/design-round/couch-quiet-journey.md, the user took the recommendation 2026-12-06): at Start, nobody new is a game
+    // for one, so the couch isn't told it started (bold-sheet.tsx startGame) and it's never on their lists to join. Its words stay
+    // Manage this game's ("Nobody new": Settings Round 4, one set of words); its help line says what it means at Start.
     id: 'join', row: 'details', name: 'Who can join', line: 'Anyone on the couch, they ask first, or nobody new', icon: 'door',
     on: () => true,
-    controls: [segment('join', 'Joining', null, [['open', 'Anyone on the couch'], ['ask', 'They ask first'], ['locked', 'Nobody new']], 'open', field('extras.join', 'open'))],
+    controls: [segment('join', 'Joining', null, [['open', 'Anyone on the couch'], ['ask', 'They ask first'], ['locked', 'Nobody new', "Just you: nobody joins, and the couch isn't told"]], 'open', field('extras.join', 'open'))],
   },
   // Lineups hidden went in Settings Round 4: the app hides others' lineups until the lock whatever extras.hideStarters says, so the
   // control did nothing (settings rule 2). A game made with it keeps the field.

@@ -243,7 +243,9 @@ async function main() {
     const r = await session("sam", room, [{ name: "sam-room", go: wait(2000) }], { wait: "[data-msg], main" });
     if (r["sam-room"]) check(/victory lap/i.test(r["sam-room"].room ?? "") && /24–17/.test(r["sam-room"].room ?? ""), "the room's message wears the lap and its final", r["sam-room"].room ?? "none");
     const h = await session("sam", "/home", [{ name: "sam-hub", full: true, go: async (pg) => pg.locator("[data-feed-list]").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 120)) }], hubWait);
-    if (h["sam-hub"]) check(/reacted to the game/.test(h["sam-hub"].feed ?? ""), "Sam's feed has the lap", (h["sam-hub"].feed ?? "").slice(0, 200));
+    // Since 2026-12-06 the couch's feed is shielded from sports (docs/design-round/couch-quiet-journey.md): a lap lives on This week and
+    // in the league's room, never on the hub's feed.
+    if (h["sam-hub"]) check(!/reacted to the game|victory lap/i.test(h["sam-hub"].feed ?? ""), "Sam's feed leaves the lap to the league", (h["sam-hub"].feed ?? "").slice(0, 200));
 
     // Casey hiding sports scores: nothing of the lap, then all of it once she shows the week.
     await setting(pool, user("casey"), "hide_sports_scores", true);
@@ -270,7 +272,7 @@ async function main() {
       hubWait
     );
     if (c["casey-hidden"]) check(!/victory lap|24–17/i.test(c["casey-hidden"].all), "hiding: no lap, no score on the hub");
-    if (c["casey-shown"]) check(/took a victory lap/.test(c["casey-shown"].feed ?? ""), "after Show records: the lap");
+    if (c["casey-shown"]) check(!/took a victory lap/.test(c["casey-shown"].feed ?? ""), "after Show records: still no lap on the hub's feed (the league holds it)");
     await setting(pool, user("casey"), "hide_sports_scores", false);
 
     // alex: the rivalry win, Not this time, the sheet's quiet link. Riley: nothing.

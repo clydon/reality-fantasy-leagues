@@ -2,10 +2,14 @@
 
 // A league's page (docs/PLAN-sports-couch.md B1; the design: docs/design-round/league-page-spec.md, -first-view.md, -shape.md): its
 // own page, reached from the league's card in Your shows and search's league row, with its tabs under a bar of its own. This week
-// is a sport as a show (Casual first Round 1: docs/design-round/casual-r1-spec.md; docs/PLAN-sport-show.md slice 2), in the spec's
-// order: your move (the one yellow), your teams' game cards (the live one leading; a win's lap a quiet row on its final's card), the
-// couch's teams' (folded after three), your games here, Up next (one game for your team's next, as its picture: the user, 2026-11-29,
-// sports/game-tile.tsx), and every team. A card's pill is a call in a tap (sports/game-card.tsx). Scores,
+// is the league's front page (docs/design-round/couch-quiet-journey.md, 2026-12-06; before it casual-r1-spec.md and PLAN-sport-show.md
+// slice 2), organized by the game itself (round 22c; the user: "game should be just organized by actual game (patriots vs bills)"):
+// your move (the one yellow); On now and Coming up, each matchup you have a stake in (a game of yours on it, or your team's) as its game
+// card with what you play on it under it, your pick beside each, who's watching and the couch's games on it to join (sports/
+// your-games.tsx); your longer games (a week's Pick'em, a team's season) a row each; this week's finished matchups folded; the
+// couch's own matchups folded into one line; Up next (one game for your team's next, as its picture: the user, 2026-11-29,
+// sports/game-tile.tsx); the room's latest line; and the standings (the couch's divisions, All standings in place). A card's pill is a
+// call in a tap (sports/game-card.tsx). Scores,
 // Games, Standings and Chat are their own files (league-scores.tsx, league-games.tsx, league-standings.tsx, league-chat.tsx).
 //
 // Every result on it (a record, a score, the table) goes through Hide sports scores: a card says Started with Show the score, and the
@@ -13,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
 import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useRoomLatest, useSportsRecordings, useYourTeams, useLaps, useOwnCalls, type WeekGame, type WeekSide } from "../data";
@@ -25,7 +29,7 @@ import { SportsLabel } from "../sports/parts";
 import { begun, clockOf, dayOf, useHideSports, useNow, useSeenGames, useShownScores } from "../sports/scores";
 import { lineHeld } from "@/lib/sports/hide";
 import { useLeftPlaces } from "../sports/place";
-import { LeagueGameRows, openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
+import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
@@ -33,6 +37,9 @@ import { useWeekPicks } from "../sports/week-picks";
 import { LapRow, LapSheet, useOpenLap } from "../sports/lap";
 import type { OpenLap } from "../data";
 import { UpNextCard } from "../sports/game-tile";
+import { LongerGames, StakeFoot, useMatchups, type Matchup } from "../sports/your-games";
+import { useWatching, type JoinGame } from "../data";
+import { JoinGameSheet } from "../couch/join-game";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { LeagueScores } from "./league-scores";
 import { LeagueGames } from "./league-games";
@@ -266,15 +273,6 @@ export function useTableTeams(league: string): { teams: Team[]; solo: boolean; m
   return { teams, solo: !couch, meId: me?.id ?? "", ready: !!home && (couch ? couchQ.isFetched : ownQ.isFetched) };
 }
 
-/** A team's game this week: on now, else its next, else its last; how many more of its games are still to come this week. */
-function weekGameOf(team: string, games: WeekGame[], now: number): { g: WeekGame | null; more: number } {
-  const mine = games.filter((g) => g.sides.some((s) => s.id === team) && !(g.called && g.called !== "suspended"));
-  const on = mine.find((g) => begun(g, now) && g.state !== "post" && !g.final);
-  const next = mine.filter((g) => !begun(g, now));
-  const g = on ?? next[0] ?? mine.filter((x) => begun(x, now)).pop() ?? null;
-  return { g, more: next.filter((x) => x !== g).length };
-}
-
 /**
  * A league's game cards, drawn alike on This week and Schedule (docs/PLAN-sport-show.md slices 1-3): each with the call on it (the
  * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
@@ -345,92 +343,126 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
 }
 
 function ThisWeek({ league, name, now: lnow }: { league: string; name: string; now: LeagueNow | null }) {
-  const now = useNow();
   const { teams, solo, meId, ready } = useTableTeams(league);
-  const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const couchId = useCurrentCouch(useHome().data)?.id ?? null;
-  const [allCouch, setAllCouch] = useState(false);
-  const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
-  // Each team's game this week (on now, else its next, else its last), one card a game: yours first, then the couch's.
-  const order = (g: WeekGame) => (begun(g, now) && g.state !== "post" && !g.final ? 0 : !begun(g, now) ? 1 : 2);
-  const cardsOf = (list: Team[], skip: Set<string>) => {
-    const out: WeekGame[] = [];
-    for (const t of list) {
-      const g = weekGameOf(t.id, week.games, now).g;
-      if (g && !skip.has(g.id) && !out.some((x) => x.id === g.id)) out.push(g);
-    }
-    // The live one leads on game day; then what's to come by kickoff; then what's been played.
-    return out.sort((a, b) => order(a) - order(b) || (Date.parse(a.at ?? "") || 0) - (Date.parse(b.at ?? "") || 0));
-  };
-  const yours = cardsOf(mine, new Set());
-  const couchCards = solo ? [] : cardsOf(teams.filter((t) => !mine.includes(t)), new Set(yours.map((g) => g.id)));
-  const onCards = [...yours, ...couchCards];
+  const { live, coming, finished, couch, longer, ready: gamesReady } = useMatchups(league, lnow);
   const card = useGameCards(league);
-  // C3: your victory lap, when a team of yours just won (where Suggested will hold it: docs/PLAN-sport-show.md slice 5).
+  const watchingAll = useWatching(couchId, league).data?.watching ?? [];
+  const [joining, setJoining] = useState<JoinGame | null>(null);
+  const [moreComing, setMoreComing] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
+  const [couchOpen, setCouchOpen] = useState(false);
+  const followsAny = teams.some((t) => t.followers.some((f) => f.id === meId));
+  // C3: your victory lap, when a team of yours just won, on its final's card (the user, 2026-11-29: the win showed twice).
   const lapsQ = useLaps(solo ? null : couchId, league, []);
   const openLap = useOpenLap(lapsQ.data?.open);
-  // The couch's one-game calls: each is its card on the page, never a row in Your games here.
-  const callGames = new Set((useCallGames(solo ? null : couchId, league).data?.games ?? []).map((c) => c.leagueId));
   const [sheetLap, setSheetLap] = useState<OpenLap | null>(null);
-  const lap = !solo && couchId && openLap ? <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} /> : null;
-  const lapAlone = !solo && couchId && openLap ? <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} standalone /> : null;
-  const loading = !ready || week.loading;
-  const live = onCards.filter((g) => order(g) === 0).length;
-  const shownCouch = allCouch ? couchCards : couchCards.slice(0, 3);
-  // The order you'd ask about it (docs/PLAN-sports-polish.md step 2): your move when one's due, your teams' games (the live one
-  // leading), the couch's, your games here, then more to play and every team. A one-game call is its card, so it's no row of its own.
+  const lapOn = !solo && couchId && openLap ? openLap.event : null;
+  const loading = !ready || !gamesReady;
+  const shownComing = moreComing ? coming : coming.slice(0, COMING_FEW);
+  // A matchup as its card, what you play on it under it (StakeFoot), its lap when it's the win's.
+  const matchupCard = (m: Matchup) => (
+    <div key={m.event} data-matchup-card={m.event} data-lap-on={lapOn === m.event ? m.event : undefined} className="overflow-hidden rounded-[4px] bg-card">
+      {m.g ? card(m.g) : <FarMatchup m={m} />}
+      {lapOn === m.event && openLap && <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} />}
+      <StakeFoot m={m} couchId={couchId} onJoin={setJoining} watching={watchingAll.filter((w) => w.game === m.event && w.userId !== meId)} />
+    </div>
+  );
+  const lapElsewhere = lapOn && ![...live, ...coming, ...finished].some((m) => m.event === lapOn);
   return (
-    <div data-this-week>
+    <div data-this-week data-league-front>
       <MoveStrip league={league} />
-      <section data-your-teams={yours.length} className="mt-2">
-        <SportsLabel aside={live ? <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><i className="size-2 rounded-full bg-live" aria-hidden />On now · {live}</span> : null}>
-          Your teams
-        </SportsLabel>
-        {loading && !yours.length ? (
+      {live.length > 0 && (
+        <section data-on-now={live.length} className="mt-2">
+          <SportsLabel>On now</SportsLabel>
+          <div className="flex flex-col gap-2">{live.map(matchupCard)}</div>
+        </section>
+      )}
+      <section data-coming-up={coming.length} className="mt-2">
+        {(coming.length > 0 || !live.length) && <SportsLabel>Coming up</SportsLabel>}
+        {loading && !coming.length && !live.length ? (
           <div aria-busy className="h-[150px] animate-pulse rounded-[4px] bg-card" />
-        ) : !mine.length ? (
-          // Nobody followed yet: the ask, above the team list whose rows follow.
+        ) : !followsAny && !coming.length && !live.length ? (
+          // Nobody followed and nothing of yours: the ask, above the team list whose rows follow.
           <p data-follow-ask className="rounded-[4px] bg-card px-3.5 py-3 text-[15px] leading-snug">
             Follow a team: its games come here and on your scores strip. Every team is below.
           </p>
-        ) : !yours.length ? (
-          <p className="text-[14px] text-muted-foreground">{lnow && !lnow.on ? "The off-season: no games this week." : league.startsWith("football/") ? "A bye this week." : "No games this week."}</p>
+        ) : !coming.length && !live.length ? (
+          <p className="text-[14px] text-muted-foreground">{lnow && !lnow.on ? "The off-season: no games this week." : "Nothing more of yours this week."}</p>
         ) : (
-          <div className="flex flex-col gap-2">
-            {yours.map((g) =>
-              // The win's lap rides on its final's own card (the user, 2026-11-29: the win showed twice, and "victory lap" said nothing).
-              lap && openLap?.event === g.id ? (
-                <div key={g.id} data-lap-on={g.id} className="overflow-hidden rounded-[4px] bg-card">
-                  {card(g)}
-                  {lap}
-                </div>
-              ) : (
-                card(g)
-              )
-            )}
-          </div>
+          <div className="flex flex-col gap-2">{shownComing.map(matchupCard)}</div>
         )}
-        {lapAlone && openLap && !yours.some((g) => g.id === openLap.event) && <div className="mt-2 overflow-hidden rounded-[4px] bg-card">{lapAlone}</div>}
-        {couchId && <LapSheet lap={sheetLap} league={league} couchId={couchId} gifs={!!lapsQ.data?.gifs} onClose={() => setSheetLap(null)} />}
+        {coming.length > COMING_FEW && (
+          <button
+            type="button"
+            data-coming-more
+            aria-expanded={moreComing}
+            onClick={() => setMoreComing((x) => !x)}
+            className="nd-press mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-[15px] font-semibold text-muted-foreground"
+          >
+            {moreComing ? "Show less" : `Show ${coming.length - COMING_FEW} more ${coming.length - COMING_FEW === 1 ? "game" : "games"}`}
+            <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${moreComing ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+        )}
       </section>
-      {couchCards.length > 0 && (
-        <section data-couch-teams={couchCards.length} className="mt-2">
-          <SportsLabel>The couch&rsquo;s teams</SportsLabel>
-          <div className="flex flex-col gap-2">{shownCouch.map((g) => card(g))}</div>
-          {couchCards.length > shownCouch.length && (
-            <button type="button" data-couch-more onClick={() => setAllCouch(true)} className="nd-press mt-1 flex h-11 items-center gap-1 text-[14px] font-semibold">
-              {couchCards.length - shownCouch.length} more of the couch&rsquo;s games <ChevronRight className="size-4" aria-hidden />
-            </button>
-          )}
+      <LongerGames rows={longer} />
+      {finished.length > 0 && (
+        <section data-finished={finished.length} className="mt-2">
+          <button
+            type="button"
+            data-finished-fold
+            aria-expanded={doneOpen}
+            onClick={() => setDoneOpen((x) => !x)}
+            className="nd-press mt-2 flex min-h-11 w-full items-center gap-1 border-t border-border text-[14px] font-semibold text-muted-foreground"
+          >
+            {finished.length} finished this week
+            <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${doneOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {doneOpen && <div className="flex flex-col gap-2">{finished.map(matchupCard)}</div>}
         </section>
       )}
-      <YourGamesHere league={league} skip={callGames} />
+      {lapElsewhere && openLap && <div className="mt-2 overflow-hidden rounded-[4px] bg-card"><LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} standalone /></div>}
+      {couch.length > 0 && (
+        // The couch's own matchups (its teams', its games to join), folded to one line: if you don't care about the game you won't
+        // touch it (the user, 2026-12-06), so they're one tap away, never in the way.
+        <section data-couch-games={couch.length} className="mt-2">
+          <SportsLabel>The couch&rsquo;s games</SportsLabel>
+          <button
+            type="button"
+            data-couch-fold
+            aria-expanded={couchOpen}
+            onClick={() => setCouchOpen((x) => !x)}
+            className="nd-press flex min-h-12 w-full items-center gap-2 border-y border-border text-left text-[14px]"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              <b className="font-semibold">{couch[0].title}</b>
+              {couch.length > 1 && <span className="text-muted-foreground">{` and ${couch.length - 1} more`}</span>}
+            </span>
+            <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${couchOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {couchOpen && <div className="mt-2 flex flex-col gap-2">{couch.map(matchupCard)}</div>}
+        </section>
+      )}
+      {couchId && <LapSheet lap={sheetLap} league={league} couchId={couchId} gifs={!!lapsQ.data?.gifs} onClose={() => setSheetLap(null)} />}
+      {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       <UpNext league={league} teams={teams} meId={meId} lnow={lnow} />
       <RoomLine league={league} />
       <section data-every-team className="mt-2">
-        <SportsLabel>Every team</SportsLabel>
-        <LeagueStandings league={league} name={name} lnow={lnow} />
+        <LeagueStandings league={league} name={name} lnow={lnow} compact />
       </section>
+    </div>
+  );
+}
+
+/** Coming up's cards before Show more (a card is a game's whole picture: three, not five). */
+const COMING_FEW = 3;
+
+/** A matchup further off than the league's reads (next week and on): its words and its kickoff, no score. */
+function FarMatchup({ m }: { m: Matchup }) {
+  return (
+    <div data-far-matchup={m.event} className="flex min-h-14 items-center gap-3 px-3.5 py-2.5">
+      <b className="type-caption min-w-0 flex-1 truncate text-[19px] leading-none">{m.title}</b>
+      {m.at && <small className="flex-none text-[13px] text-muted-foreground">{`${dayOf(m.at)} ${clockOf(m.at)}`}</small>}
     </div>
   );
 }
@@ -552,17 +584,3 @@ function RoomLine({ league }: { league: string }) {
     </NavLink>
   );
 }
-
-/** Your games in the league, then starting one: the old sheet's rows, under the table (PFD's R5: never above it). */
-function YourGamesHere({ league, skip }: { league: string; skip: Set<string> }) {
-  const { yours } = useLeagueGames(league);
-  // No heading over nothing (BACKLOG 254 j): a one-game call is its card, not a row here.
-  if (!yours.some(({ g }) => !skip.has(g.leagueId))) return null;
-  return (
-    <section data-league-games className="mt-2">
-      <SportsLabel>Your games here</SportsLabel>
-      <LeagueGameRows league={league} quiet skip={skip} />
-    </section>
-  );
-}
-

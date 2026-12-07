@@ -136,7 +136,7 @@ async function main() {
             ["rivalry", "[data-rivalry]"],
             ["table", "[data-couch-table]"],
             ["season rivalries", "[data-season-rivalries]"],
-            ["your games", "[data-league-games]"],
+            ["coming up", "[data-coming-up]"],
             ["rest", "[data-league-rest]"],
             ["switcher", "[data-scores-switcher]"],
             ["show scores", "[data-show-scores]"],

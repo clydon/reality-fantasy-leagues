@@ -88,7 +88,7 @@ function FocusHub({ home, couch, hub }: { home: Home; couch: Couch | null; hub: 
       <Middle home={home} couch={couch} hub={hub} />
       <BothWatch home={home} couch={couch} />
       <CouchWatching home={home} couch={couch} />
-      <Feed hub={hub} />
+      <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       <MoreOnTheCouch home={home} hub={hub} />
       <Foot couchId={couch?.id ?? null} />
     </>
@@ -118,7 +118,7 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
       <Middle home={home} couch={couch} hub={hub} after={newCouch ? <GetGoing home={home} couch={couch} /> : undefined} />
       <BothWatch home={home} couch={couch} />
       <CouchWatching home={home} couch={couch} />
-      <Feed hub={hub} />
+      <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       <GrowNote home={home} hub={hub} />
       <Foot couchId={couch?.id ?? null} />
     </>

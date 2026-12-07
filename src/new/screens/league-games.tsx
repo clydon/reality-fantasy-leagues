@@ -1,8 +1,9 @@
 "use client";
 
 // A league's Games (docs/PLAN-sports-couch.md B1, session 3; redrawn 2026-11-29, the user: "Consider what it should look like to
-// not confuse the user and still be exciting": every game to start as its picture): your games here (the show launcher's rows, due
-// first), the couch's games here to join, then the games to start as tiles by how long they run (your team's next game, this week,
+// not confuse the user and still be exciting": every game to start as its picture): your games here (grouped Live now, Coming up and
+// Finished, as the front page's: sports/your-games.tsx), the couch's games here to join (those only their maker plays folded into
+// Playing alone: docs/design-round/couch-quiet-journey.md), then the games to start as tiles by how long they run (your team's next game, this week,
 // the season: game-tile.tsx), then rivals (the couch's rivalry games still to come, each a Start, a pair's every meeting a quiet
 // line), and Every kind of game (the whole gallery). No yellow: that's a due move's. No results anywhere: This week holds the
 // couch's week, Scores the league's, each game's page its season. Nothing is offered that can't be done: a sports start needs a
@@ -10,6 +11,7 @@
 
 import { useMemo, useState } from "react";
 import { GameTile, GameTiles } from "../sports/game-tile";
+import { JoinByMatchup, MatchupList, useCouchToJoin } from "../sports/your-games";
 import { SeasonCallSheet } from "../sports/season-call";
 import { useStartSport } from "../sports/start";
 import { useOwnCalls } from "../data";
@@ -17,10 +19,11 @@ import { useNextGame, useUpcomingGames } from "./league-page";
 import { Sheet } from "../ui/sheet";
 import type { WeekGame } from "../data";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { useCouchGames, useCurrentCouch, useHome, useLeagueTeams, useMySportsGames, type JoinGame } from "../data";
-import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
-import { LaunchRow, People } from "../show/whats-on";
+import { useCouchGames, useCurrentCouch, useHome, useLeagueTeams, type JoinGame } from "../data";
+import { JoinButton, JoinGameSheet } from "../couch/join-game";
+import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { LaunchRow, People } from "../show/whats-on";
 import { CouchLine } from "./team-page";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { begun, clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
@@ -38,19 +41,11 @@ const JOIN_SHOWN = 4;
 export function LeagueGames({ league, name, lnow }: { league: string; name: string; lnow: LeagueNow | null }) {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
-  const { yours, moveOf, ready } = useLeagueGames(league);
+  const { yours, ready } = useLeagueGames(league);
   const { teams, meId } = useTableTeams(league);
-  const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games;
   const [joining, setJoining] = useState<JoinGame | null>(null);
   const off = !!lnow && !lnow.on;
-
-  // The couch's games, by id: their faces for your rows, and the ones here you could join.
-  const seasons = new Set(yours.map((y) => y.seasonId));
-  const theirs = useMemo(() => new Map((couchGames ?? []).map((g) => [g.leagueId, g])), [couchGames]);
-  const mySeasons = useLeagueSeasons(league);
-  const toJoin = (couchGames ?? []).filter((g) => g.seasonId && (mySeasons.has(g.seasonId) || seasons.has(g.seasonId)) && joinable(g) && !g.you?.playing);
-  // Due first, as the show's launcher orders them.
-  const rows = [...yours].sort((a, b) => +!!moveOf(b.g.leagueId) - +!!moveOf(a.g.leagueId));
+  const rows = yours;
 
   // Until your couches and games are read, nothing is said about them: the no-couch view ("You don't play a game in NFL yet") showed
   // for the 6 to 9 seconds home took on production (the user, 2026-12-03, after a reload: "I got this error").
@@ -68,32 +63,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
 
   return (
     <div data-league-games-tab className="pb-2">
-      {rows.length > 0 && (
-        <section data-games-yours={rows.length}>
-          <SportsLabel>Your games here</SportsLabel>
-          <div className="flex flex-col">
-            {rows.map(({ g, seasonId }) => {
-              const m = moveOf(g.leagueId);
-              const faces = theirs.get(g.leagueId)?.faces ?? [];
-              return (
-                <LaunchRow
-                  key={g.leagueId}
-                  data={{ "data-games-yours-row": g.leagueId, "data-due": m ? "yes" : undefined }}
-                  name={sportsListName(g.name, g.on ?? null)}
-                  href={m?.href ?? paths.gamePage(seasonId, g.leagueId)}
-                  whole
-                  second={
-                    <>
-                      <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
-                      <small className={`min-w-0 truncate text-[13px] ${m ? "font-semibold text-chyron-line" : "text-muted-foreground"}`}>{m ? m.text.replace(/ \(([^)]+)\)$/, " · $1") : "All set"}</small>
-                    </>
-                  }
-                />
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <MatchupList league={league} lnow={lnow} />
       {!couch ? (
         // Solo (C4): your own games are above; Your team starts one on no couch (computer players are offered there); the couch line
         // last and quiet.
@@ -116,7 +86,7 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
         </p>
       ) : (
         <>
-          <WithTheCouch toJoin={toJoin} couchId={couch.id} onJoin={setJoining} />
+          <WithTheCouch league={league} lnow={lnow} couchId={couch.id} onJoin={setJoining} />
           <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} />
           <Rivals league={league} teams={teams} meId={meId} />
           <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
@@ -129,43 +99,59 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
   );
 }
 
-/** The sports seasons in this league that you or your couches play on (/api/sports/mine's seasons, A2), for its games to join. */
-function useLeagueSeasons(league: string): Set<string> {
-  const seasons = useMySportsGames(true).data?.seasons;
-  return useMemo(() => new Set((seasons ?? []).filter((s) => s.league === league).map((s) => s.seasonId)), [seasons, league]);
-}
-
 /** The couch's games here to join (nothing to join: nothing here). */
-function WithTheCouch({ toJoin, couchId, onJoin }: { toJoin: JoinGame[]; couchId: string; onJoin: (g: JoinGame) => void }) {
+/**
+ * The couch's games here to join: those with two or more in them first (four, then the rest a tap on), then the ones only their maker
+ * plays folded into one line, Playing alone (the user, 2026-12-06: games "started only intended to be solo ... muddies up the views").
+ * Nothing says a game was meant for one, so it's folded, never hidden: open, each row joins as any other.
+ */
+function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow: LeagueNow | null; couchId: string; onJoin: (g: JoinGame) => void }) {
   const [all, setAll] = useState(false);
+  const [alone, setAlone] = useState(false);
+  const { shared, alone: solo, all: toJoin } = useCouchToJoin(league);
   if (!toJoin.length) return null;
-  const shown = all || toJoin.length <= JOIN_SHOWN + 1 ? toJoin : toJoin.slice(0, JOIN_SHOWN);
+  const shown = all || shared.length <= JOIN_SHOWN + 1 ? shared : shared.slice(0, JOIN_SHOWN);
+  // By matchup (round 22c): under each game's head, its games by their kind; a game over several matchups by its whole name.
+  const row = (g: JoinGame, name = sportsListName(g.name, g.on)) => (
+    <LaunchRow
+      key={g.leagueId}
+      data={{ "data-join-row": g.leagueId }}
+      name={name}
+      second={
+        <>
+          <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
+          <small className="min-w-0 truncate text-[13px] text-muted-foreground">{g.faces.length === 1 ? `${g.faces[0].name} alone` : `${g.faces.length} playing${g.underway ? " · under way" : ""}`}</small>
+        </>
+      }
+      right={<JoinButton couchId={couchId} g={g} onJoin={onJoin} />}
+    />
+  );
   return (
     <section data-games-couch>
-      <SportsLabel aside={toJoin.length > 0 ? <span className="text-[13px] text-muted-foreground">{`${toJoin.length} to join`}</span> : null}>With the couch</SportsLabel>
-      {shown.length > 0 && (
-        <div data-games-join className="flex flex-col">
-          {shown.map((g) => (
-            <LaunchRow
-              key={g.leagueId}
-              data={{ "data-join-row": g.leagueId }}
-              name={sportsListName(g.name, g.on)}
-              second={
-                <>
-                  <People faces={g.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-                  <small className="min-w-0 truncate text-[13px] text-muted-foreground">{`${g.faces.length} playing${g.underway ? " · under way" : ""}`}</small>
-                </>
-              }
-              right={<JoinButton couchId={couchId} g={g} onJoin={onJoin} />}
-            />
-          ))}
-          {shown.length < toJoin.length && (
-            <button type="button" data-games-join-fold onClick={() => setAll(true)} className="nd-press flex min-h-12 items-center gap-1.5 border-t border-border text-left text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
-              {`${toJoin.length - shown.length} more to join`} <ChevronDown className="size-4" aria-hidden />
+      <SportsLabel aside={shared.length > 0 ? <span className="text-[13px] text-muted-foreground">{`${shared.length} to join`}</span> : null}>With the couch</SportsLabel>
+      <div data-games-join className="flex flex-col">
+        <JoinByMatchup league={league} lnow={lnow} games={shown} row={row} />
+        {shown.length < shared.length && (
+          <button type="button" data-games-join-fold onClick={() => setAll(true)} className="nd-press flex min-h-12 items-center gap-1.5 border-t border-border text-left text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+            {`${shared.length - shown.length} more to join`} <ChevronDown className="size-4" aria-hidden />
+          </button>
+        )}
+        {solo.length > 0 && (
+          <>
+            <button
+              type="button"
+              data-games-alone={solo.length}
+              aria-expanded={alone}
+              onClick={() => setAlone((a) => !a)}
+              className={`nd-press flex min-h-12 items-center gap-1.5 text-left text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground ${shown.length ? "border-t border-border" : ""}`}
+            >
+              {`Playing alone · ${solo.length}`}
+              <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${alone ? "rotate-180" : ""}`} aria-hidden />
             </button>
-          )}
-        </div>
-      )}
+            {alone && <JoinByMatchup league={league} lnow={lnow} games={solo} row={row} />}
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -228,12 +214,13 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
     ...(team ? [<GameTile key="team" data="season-team" icon="h2h" colors={[team.color]} name={`Every ${team.short} game`} line="Pick'em on each" length="The season" onClick={() => openSports(startOn(league, team.id, team.short, { kind: "season" }))} />] : []),
   ];
   // On now (docs/PLAN-make-a-game.md step 4, the third door): the league's games being played, each one Make a game on the rest of it.
+  // Headed as a start ("Make one on a live game"), so it never reads as Your games' Live now above it (BACKLOG 424 l).
   const onNow = games.filter((g) => begun(g, now) && !g.final && g.state !== "post").slice(0, 4);
   return (
     <>
       {onNow.length > 0 && (
         <section data-games-on-now>
-          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>On now</SportsLabel>
+          <SportsLabel aside={<span className="text-[13px] font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>Make one on a live game</SportsLabel>
           <GameTiles count={onNow.length}>
             {onNow.map((g) => (
               <GameTile key={g.id} data={`on-now-${g.id}`} icon="calls" colors={[g.sides[0]?.color, g.sides[1]?.color]} name={`${g.sides[0]?.short ?? "?"} at ${g.sides[1]?.short ?? "?"}`} line="Make a game on the rest of it" length="On now" onClick={() => openMakeGame({ league, event: g.id })} />
@@ -295,6 +282,10 @@ function Rivals({ league, teams, meId }: { league: string; teams: Team[]; meId: 
   ).data?.teams;
   const [all, setAll] = useState(false);
   const formMap = useMemo(() => new Map((forms ?? []).map((f) => [f.id, f])), [forms]);
+  // A meeting the couch already plays a rivalry on opens that game instead of starting a second (BACKLOG 424 f).
+  const couch = useCurrentCouch(useHome().data);
+  const couchGames = useCouchGames(couch?.id ?? null, !!couch).data?.games;
+  const onIt = useMemo(() => new Map((couchGames ?? []).filter((g) => g.picked === "rivalry" && g.event && !g.ended).map((g) => [g.event as string, g])), [couchGames]);
   const coming = rivalriesOf(teams, formMap, meId)
     .filter((r) => !r.final && (!r.at || Date.parse(r.at) > now))
     .sort((a, b) => +b.fans.some((f) => f.id === meId) - +a.fans.some((f) => f.id === meId) || (a.at ?? "").localeCompare(b.at ?? ""));
@@ -310,7 +301,7 @@ function Rivals({ league, teams, meId }: { league: string; teams: Team[]; meId: 
           const lastOfPair = !shown.slice(i + 1).some((x) => pair(x) === pair(r));
           return (
             <li key={r.id}>
-              <RivalRow r={r} teams={teams} meId={meId} league={league} />
+              <RivalRow r={r} teams={teams} meId={meId} league={league} game={onIt.get(r.id)} />
               {lastOfPair && left(r) > 1 && <EveryMeeting r={r} teams={teams} meId={meId} league={league} left={left(r)} />}
             </li>
           );
@@ -328,7 +319,7 @@ function Rivals({ league, teams, meId }: { league: string; teams: Team[]; meId: 
 const who = (f: Fan, meId: string) => (f.id === meId ? "you" : f.name);
 const cap = (s: string) => (s.startsWith("you") ? `Y${s.slice(1)}` : s);
 
-function RivalRow({ r, teams, meId, league }: { r: Rivalry; teams: Team[]; meId: string; league: string }) {
+function RivalRow({ r, teams, meId, league, game }: { r: Rivalry; teams: Team[]; meId: string; league: string; game?: JoinGame }) {
   const a = teams.find((t) => t.id === r.away);
   const b = teams.find((t) => t.id === r.home);
   // You first, whichever side you're on: a long name never cuts "you" off (the check).
@@ -349,16 +340,29 @@ function RivalRow({ r, teams, meId, league }: { r: Rivalry; teams: Team[]; meId:
         </span>
         <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{`${people} · ${when}`}</span>
       </span>
-      <button
-        type="button"
-        data-games-rival-start={r.id}
-        aria-label={`Start a game on ${a?.short ?? ""} at ${b?.short ?? ""}`}
-        onClick={() => side && openSports(startOn(league, side.id, side.short, { kind: "games", games: [r.id] }))}
-        className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
-      >
-        Start
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </button>
+      {game && game.seasonId ? (
+        // The couch's rivalry on this meeting: yours to open, or to join by picking a side on its page.
+        <NavLink
+          href={paths.gamePage(game.seasonId, game.leagueId)}
+          data-games-rival-open={r.id}
+          aria-label={`${game.you?.playing ? "Open" : "Join"} the rivalry on ${a?.short ?? ""} at ${b?.short ?? ""}`}
+          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+        >
+          {game.you?.playing ? "Open" : "Join"}
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </NavLink>
+      ) : (
+        <button
+          type="button"
+          data-games-rival-start={r.id}
+          aria-label={`Start a game on ${a?.short ?? ""} at ${b?.short ?? ""}`}
+          onClick={() => side && openSports(startOn(league, side.id, side.short, { kind: "games", games: [r.id] }))}
+          className="nd-press -mr-1 flex h-11 flex-none items-center gap-0.5 rounded-[3px] pl-2 pr-1 text-[14px] font-semibold focus-visible:outline-2 focus-visible:outline-foreground"
+        >
+          Start
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }

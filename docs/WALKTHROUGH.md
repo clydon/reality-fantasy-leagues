@@ -87,6 +87,51 @@ What held up: "Watched some already?" is clear (Tap the last one you've seen, a 
 - A team's schedule still shows two Follow buttons (already in PLAN-sport-show.md's noticed list).
 - The fixture's people show as usernames (zt_nd_riley): the fixture has no display names, not a bug.
 
+## Round 22 (2026-12-06, a human walkthrough design session: the couch quieter about sports, a league's front page)
+
+The user: "i need sports to be less noisy on the couch (less mentions in the feed, easier and more intuitive to see games) ... we
+can always mention 'User_X is currently watching' ... The Sports/League front page is extremely hard to navigate and understand ...
+The games can be folded or maybe organized ... (including ones started only intended to be solo)". `walkthrough.js --world=busy`
+(`scripts/dev-test/busy-couch-world.js`: the zt_nd couch on ZT Survivor 51 with eight football games piled up, four of them one
+person's, chat in four, Bills at Chiefs on now and Riley watching it, casey on the couch as a Survivor-only member). The people:
+Joanna (casey) before the episode, Andrew (riley) on game night, Conor (alex) with a pile. The journey:
+[design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md).
+
+**22a, as it was.** 20 steps; the surprises:
+
+| Where | You'd expect | What happened |
+|---|---|---|
+| Joanna's On the couch | Survivor talk; football a line at most | 4 of 6 rows football talk from games she isn't in ("Chiefs are cooked tonight · Chiefs, 2026 season"); a tap opened a league's Chat she doesn't follow |
+| The hub | "Riley is watching Bills at Chiefs" somewhere | Nowhere |
+| The league's front page, game night | The game on now that Andrew plays on | Next Tuesday's game first; Bills at Chiefs only as a row saying "Open the game" |
+| Your games here | Which is live, which is when | Rows saying "Open the game"; nothing about when |
+| The Games tab's With the couch | The couch's games to join | Every one-person game too: Conor's draft (Ask), his week's Pick'em, Sam's Cowboys season, Jordan's rivalry (Join) |
+| The front page's foot | Where the Jets stand | Every division of the league (60% of the page) |
+| The rivalry with Jordan | On This week | Not there; on the Games tab both Join (With the couch) and Start (Rivals) |
+
+**22b, as built**, with the journey's paths (`bz-paths`: Show more and Show less, a game and Back, All standings and Fewer, Playing
+alone). 34 steps; every path the journey promised is as expected after the walk's own fixes (a case-sensitive check against the new
+caps names, a renamed selector, a fold measured before Playwright scrolled to tap it). Joanna's feed is Survivor talk and "riley is
+watching Bills at Chiefs · Live" (a tap opens the league; Back returns to the hub where she was); Andrew's front page leads with the
+move, On now (the game, "You're playing: Pick'em: Chiefs"), then Your games grouped Live now and Coming up; Show more opens below
+without moving the head; Back from a game keeps the scroll (287 → 287); All standings opens in place and Fewer folds back with the
+head in view; Playing alone folds the one-person games.
+
+Still not as expected, on purpose or for later:
+- Andrew's hub first view: the live score is in the scores strip (ZBUF 7 · ZKC 3), but not how his Pick'em stands. The hub is
+  shielded from sports by design; his standing is one tap in, on the league.
+- Joanna's Show more: none (the feed is short without sports). As designed.
+
+Noticed, not filed here (BACKLOG 424): the week's Pick'em lists as "Pick'em · ZTCF 2026" where its move says "Week 12"; With the
+couch offers a Pick'em on a game already started; the Rivals row says Start for a meeting the couch already has a rivalry on; the
+hub's Up next names a team's season ("Chiefs, 2026 season") for a sports move.
+
+**22c, organized by the game itself** (the user: "game should be just organized by actual game (patriots vs bills)"). The same
+scenarios with `bz-paths` brought to the matchup cards (three cards, Show 1 more game, a game from its card and Back) and Conor's
+pile grown to nine games on five matchups (busy-couch-world.js). 34 steps, 30 of 31 checked as expected (Andrew's hub, by design).
+Found on the way: a one-game game's matchup was missing when its episode is linked once a part (counted rows, not distinct games);
+fixed in couch-joins.ts and mine.ts. A started one-game game is no longer offered to join.
+
 ## Round 21 (2026-12-06, a human walkthrough design session: a week's Pick'em)
 
 The user, after the one-sheet round (BACKLOG 422): "This needs to be approachable and intuitive for casual users. We also want

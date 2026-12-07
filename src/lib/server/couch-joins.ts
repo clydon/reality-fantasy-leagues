@@ -327,6 +327,9 @@ export interface JoinGame {
   sport?: boolean;
   /** A game of one sports game: when that game starts (its pick locks then). */
   kickoff?: string | null;
+  /** A game of one sports game: that game's provider id, so a league's pages put it on its matchup (docs/design-round/
+   *  couch-quiet-journey.md, round 22c: games organized by the game they're on). */
+  event?: string | null;
   /** A call (Make a game step 5; BACKLOG 308): its line in the game's chat once it's there (the sports game, who made it, its
    *  question, the game's moment it was made at, else when). Null for a call whose line isn't in yet; absent for any other game. */
   call?: { league: string; event: string; eventName: string | null; by: string; byId: string | null; text: string; at: number } | null;
@@ -430,6 +433,19 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
           }
         : {}),
     });
+  }
+  // Each one-game sports game's game (season_events: its episode's one linked game).
+  const one = out.filter((g) => g.sport && g.span && g.span.from === g.span.to && g.seasonId);
+  if (one.length) {
+    const { rows } = await pool.query(
+      // An episode's game may be linked once a part (a half, a quarter: Make a game's parts), so it's the distinct games that count.
+      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, count(DISTINCT e.event_id)::int AS n FROM season_events e
+         JOIN unnest($1::uuid[], $2::int[]) AS w(season_id, episode) ON e.season_id = w.season_id AND e.episode = w.episode
+        GROUP BY e.season_id, e.episode`,
+      [one.map((g) => g.seasonId), one.map((g) => g.span!.from)]
+    );
+    const eventOf = new Map(rows.filter((r) => r.n === 1).map((r) => [`${r.season_id}|${r.episode}`, r.event_id as string]));
+    for (const g of one) g.event = eventOf.get(`${g.seasonId}|${g.span!.from}`) ?? null;
   }
   return out;
 }

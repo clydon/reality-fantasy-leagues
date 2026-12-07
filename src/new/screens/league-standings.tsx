@@ -10,7 +10,7 @@
 // for the visit (a key of its own in showScore's set: it moves no season's mark). Before the setting is known, the skeleton.
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Eye } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { useLeagueStandings, useLeagueTeamList, useSportsRecordings } from "../data";
 import { Faces } from "../ui/bars";
 import { SportsLabel, TeamMark } from "../sports/parts";
@@ -46,7 +46,12 @@ function useView(league: string, s: Standings | null): [View | null, (v: View) =
   return [s ? (s.parents.length ? (picked ?? defaultView(s)) : "group") : null, pick];
 }
 
-export function LeagueStandings({ league, name, lnow }: { league: string; name: string; lnow: LeagueNow | null }) {
+/**
+ * The league's standings under their heading ("Standings"; "Every team" for a league with no table, where its teams are listed to
+ * follow). `compact` (the front page: docs/design-round/couch-quiet-journey.md, PFD R3): the divisions your teams and the couch's are in,
+ * and All standings opening the rest in place (couchFirst puts those divisions first, so nothing above them moves).
+ */
+export function LeagueStandings({ league, name, lnow, compact = false }: { league: string; name: string; lnow: LeagueNow | null; compact?: boolean }) {
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
   const known = useHideSportsKnown();
@@ -57,6 +62,7 @@ export function LeagueStandings({ league, name, lnow }: { league: string; name: 
   const { teams, meId } = useTableTeams(league);
   const [view, setView] = useView(league, s);
   const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   // A game in this league watched as if live, begun and not yet watched: the table would give its result away.
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
@@ -73,24 +79,44 @@ export function LeagueStandings({ league, name, lnow }: { league: string; name: 
       return { fans: t?.followers.length ?? 0, yours: !!t?.followers.some((f) => f.id === meId) };
     });
   }, [s, view, byTeam, meId]);
+  // The couch's divisions: those with a team of yours or a couch fan's (couchFirst orders them first), at least one.
+  const ours = groups.filter((g) => g.rows.some((r) => byTeam.has(r.e.team)));
+  const few = compact && !all && ours.length > 0 && ours.length < groups.length ? ours : null;
+  const shownGroups = few ?? groups;
   const words = s ? viewWords(s) : null;
   const columns = s ? columnsOf(s) : [];
   const notes = s ? notesOf(s) : [];
 
-  if (!known || q.isLoading) return <Skeleton />;
+  if (!known || q.isLoading)
+    return (
+      <>
+        <SportsLabel>Standings</SportsLabel>
+        <Skeleton />
+      </>
+    );
   if (q.isError)
     return (
+      <>
+      <SportsLabel>Standings</SportsLabel>
       <p data-standings-failed className="mt-6 flex items-center gap-2 text-[14px] text-muted-foreground">
         Standings didn&rsquo;t load.
         <button type="button" onClick={() => void q.refetch()} className="nd-press inline-flex h-11 items-center font-semibold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
           Try again
         </button>
       </p>
+      </>
     );
-  if (!s || !groups.length) return <TeamList league={league} name={name} fansOf={(id) => byTeam.get(id)?.followers ?? []} meId={meId} />;
+  if (!s || !groups.length)
+    return (
+      <>
+        <SportsLabel>Every team</SportsLabel>
+        <TeamList league={league} name={name} fansOf={(id) => byTeam.get(id)?.followers ?? []} meId={meId} />
+      </>
+    );
 
   return (
-    <div data-standings={view} className="pb-4">
+    <div data-standings={view} data-standings-compact={few ? "yes" : undefined} className="scroll-mt-[calc(var(--league-bar,0px)+8px)] pb-4">
+      <SportsLabel>Standings</SportsLabel>
       {words && !held && (
         <div role="group" aria-label="Group the table by" data-standings-view className="mt-4 grid h-11 grid-cols-2 rounded-[4px] p-[3px] outline-1 -outline-offset-1 outline-edge">
           {(["group", "parent"] as const).map((v) => (
@@ -141,9 +167,25 @@ export function LeagueStandings({ league, name, lnow }: { league: string; name: 
         </section>
       ) : (
         <>
-          {groups.map((g) => (
+          {shownGroups.map((g) => (
             <Group key={g.id} g={g} columns={columns} league={league} byTeam={byTeam} meId={meId} notes={notes.length > 0} open={open} setOpen={setOpen} conference={view === "parent"} />
           ))}
+          {compact && ours.length > 0 && ours.length < groups.length && (
+            <button
+              type="button"
+              data-standings-all
+              aria-expanded={all}
+              onClick={() => {
+                // Folding back keeps the Standings head where the eye is (the page would otherwise jump past what was read).
+                if (all) document.querySelector("[data-standings]")?.scrollIntoView({ block: "start" });
+                setAll((a) => !a);
+              }}
+              className="nd-press mt-2 flex min-h-11 w-full items-center justify-center gap-1 border-t border-border text-[15px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
+            >
+              {all ? "Fewer standings" : "All standings"}
+              <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${all ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
           {notes.length > 0 && (
             <ul data-standings-notes className="mt-4 flex flex-col gap-1.5">
               {notes.map((n) => (

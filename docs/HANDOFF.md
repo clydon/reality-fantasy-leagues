@@ -248,7 +248,11 @@ Newest first. The plan or archive section named holds the detail.
     your-games.tsx; each game's matchup from /api/sports/mine's `times` and couch-joins.ts `event`).
   - **The Games tab:** by matchup too (each game's head with both teams' marks); With the couch the same, one-person games folded into
     Playing alone, a started one-game game never offered.
-  - No migration. tsc, eslint and npm test (2,912) pass. Leftovers and open questions: BACKLOG 424.
+  - **22d** (the user: "Looks good continue", the recommendations taken): Just me at Start (nobody joins, the couch isn't told), a
+    watching line opens the game's sheet, no couch setting for sports in the feed, "Pick'em · Week 12", Up next named by the game,
+    Rivals' Join on a meeting with a rivalry, one watchers read, DESIGN.md's 14px `body-small`.
+  - No migration. Another session is editing the sports live view in this same checkout (reddit.ts, football.ts, sport.ts,
+    live-view.tsx): commit only this round's files. Leftovers: BACKLOG 424 (one-tap sports starts have no Just me).
 
 - **Any game from anyone's words** (2026-12-05, the user's go; [PLAN-describe-anything.md](PLAN-describe-anything.md)): cheapest
   and accurate, our model first, GPT as the backup, "Did you want this, or that?" for people who don't know the app's games. On

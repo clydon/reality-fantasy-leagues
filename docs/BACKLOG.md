@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 420 (2026-12-06), its next 421.
+  main session numbers past the blocks meanwhile: 400 to 424 (2026-12-06), its next 425.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -1172,6 +1172,25 @@ meeting, held for anyone hiding scores. Left:
 - **Player name plates** (the user, 2026-12-06: "I don't see player name plates"): Who's hurt is now the reveal's plate (ui/plate-parts.tsx
   PlayerPlate, sharing Wedge and FateTag with the reveal). On real rosters, check the headshots' crop in the 4:5 face.
 [S · sports · after the user's look]
+
+**424. The couch quieter, a league's front page organized: what's left (2026-12-06).** Built in walkthrough round 22 ([WALKTHROUGH.md](WALKTHROUGH.md);
+the journey [design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md); story https://claude.ai/artifact/Vto3B57iLC32iU3erSEkPE),
+not committed. The user looked and said "Looks good continue" (2026-12-06), taken as yes to the recommendations: (a) **Just me,
+built**: Start a game's Who can join, Nobody new, says "Just you: nobody joins, and the couch isn't told" (Manage's words kept: Settings
+Round 4), and a game started so tells nobody (start-gallery's join row,
+bold-sheet.tsx); left: the one-tap sports starts (Play this week's games, a tile that starts at once) have no Just me; (b) **no couch
+setting** for sports in the feed (decided: the league's Chat is the place); (c) **a watching line opens the game's sheet**, built.
+- ~~(d) The week's Pick'em lists as "Pick'em · ZTCF 2026"~~: a slate's one week is named by it ("Pick'em · Week 12": show-space.ts sportOn).
+- ~~(e) With the couch offers a one-game Pick'em on a game that has started~~: fixed in round 22c (your-games.tsx useCouchToJoin).
+- ~~(f) The Rivals row says Start for a meeting with a rivalry on~~: it says Join (or Open, yours), opening that game.
+- ~~(g) The hub's Up next names a sports move by a team's season~~: by its game ("Bills at Chiefs"), from the season's game names.
+- (h) "Fill in your sheet" is the engine's wording for Pick a few and a one-game Pick'em (254 a's family).
+- ~~(i) Your games' rows carry no team marks~~: round 22c organizes by matchup (the front page's cards, the Games tab's heads wear
+  both teams' marks). Left: a game-kind icon on a row.
+- ~~(j) On now's watchers and the hub's disagree~~: sports/watching.ts reads the live view's place too, as watching-now.ts does.
+- ~~(k) DESIGN.md's type ramp leaves out 14px~~: `body-small` added.
+- ~~(l) The Games tab's "On now" start section beside "Live now"~~: the start section is "Make one on a live game".
+[S–M · sports · after the user's look]
 
 ### Casual first: Round 2's designs still needed (2026-11-27, the user: "tackle the designs still needed first")
 

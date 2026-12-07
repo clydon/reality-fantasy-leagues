@@ -382,7 +382,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const r = await wizardApi.start(input.seasonId, input.couch.id, {
         spec: g.spec,
         name: say(g.name, input.nouns, true),
-        tell: true,
+        // Just me (Who can join: nobody new): nobody to tell.
+        tell: (g.spec as { extras?: { join?: string } }).extras?.join !== "locked",
         ...(another ? { another: true } : {}),
         ...(start.late ? { late: true } : {}),
         ...(input.ownPace ? {} : { pace }),

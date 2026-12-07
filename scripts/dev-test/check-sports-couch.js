@@ -678,15 +678,11 @@ async function browserChecks(pool, headers, couch) {
     await page.locator(`[data-league-card="${FB}"]`).click();
     const paged = await page.locator(`[data-league-bar="${FB}"]`).waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(paged && page.url().endsWith(`/league/${FB}/week`), "a tap opens the league's page on This week", page.url());
-    // A league as a show (docs/PLAN-sports-polish.md step 2's order): your teams' cards (the Eagles' live game), then your games here.
-    await page.locator('[data-your-teams] [data-game-card="93103"]').waitFor({ timeout: 20000 }).catch(() => {});
-    const lead = await page.evaluate(() => {
-      const g = document.querySelector("[data-league-games]");
-      const y = document.querySelector("[data-your-teams]");
-      const after = (a, b) => !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-      return { mine: !!document.querySelector('[data-your-teams] [data-game-card="93103"]'), rows: g?.querySelectorAll("[data-open-row]").length ?? 0, order: after(y, g) };
-    });
-    check(lead.mine && (only !== null || (lead.rows > 0 && lead.order)), "This week: your team's game card, then your games in the league", lead);
+    // The front page, by matchup (docs/design-round/couch-quiet-journey.md, round 22c): the Eagles' live game is On now's card, with
+    // what you play on it under it.
+    await page.locator('[data-on-now] [data-matchup-card="93103"], [data-coming-up] [data-matchup-card="93103"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+    const lead = await page.evaluate(() => ({ mine: !!document.querySelector('[data-matchup-card="93103"] [data-game-card="93103"]'), onNow: !!document.querySelector('[data-on-now] [data-matchup-card="93103"]') }));
+    check(lead.mine && lead.onNow, "This week: your team's live game leads, On now, as its card", lead);
     await wide("the league's page");
     await shot("6b-league-page");
     // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its gear opens Your settings for the league,

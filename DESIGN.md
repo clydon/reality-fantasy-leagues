@@ -104,6 +104,13 @@ typography:
     fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.4
+  body-small:
+    # The app's working secondary size (a row's second line, a link beside a heading, a fold's words): 14px, used everywhere in
+    # src/new; named here so the ramp says what the screens do (BACKLOG 424 k).
+    fontFamily: "Archivo, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.4
   detail:
     fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "13px"

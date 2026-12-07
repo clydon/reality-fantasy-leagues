@@ -76,6 +76,66 @@ export async function myGames(userId: string): Promise<MyGame[]> {
   return [...out.values()];
 }
 
+/** When each sports game of yours is played (docs/design-round/couch-quiet-journey.md: a league's Your games grouped Live now, Coming
+ *  up and Finished, the way the contest apps group theirs). Inside each game's span: the games of it on now, its next start, and
+ *  whether it's over (nothing on, nothing to come). */
+export interface GameTimes {
+  leagueId: string;
+  league: string;
+  /** Its games on now (begun, not final): their provider ids. */
+  live: string[];
+  /** Its next game's start (ISO), else null. */
+  next: string | null;
+  /** Nothing on and nothing to come. */
+  ended: boolean;
+  /** The one game it's on (its provider id) when it's on one, so a league's pages put it on that matchup (round 22c); null for a
+   *  game over several (a week's Pick'em, a team's season): a longer game. */
+  event: string | null;
+  /** How many games it's on, inside its span. */
+  games: number;
+}
+
+/** A game begun this long ago with no word from the provider still counts as on (a long game's length, overtime and all). */
+const ON_FOR_MS = 4.5 * 3600_000;
+
+export async function myGameTimes(userId: string, now = new Date()): Promise<GameTimes[]> {
+  const { rows } = await pool.query(
+    `SELECT l.id AS league_id, l.state, e.league, e.episode, e.event_id, e.starts_at, f.state AS ev_state, COALESCE(f.final, false) AS final
+       FROM league_memberships m
+       JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
+       ${LEAGUE_SEASON_JOIN}
+       JOIN season_events e ON e.season_id = ss.id
+       LEFT JOIN sports_events f ON f.league = e.league AND f.event_id = e.event_id
+      WHERE m.user_id = $1 AND s.kind = 'sport' AND l.state->'settings'->>'archivedAt' IS NULL AND ${NOT_A_CALL}`,
+    [userId]
+  );
+  const t = now.getTime();
+  const out = new Map<string, GameTimes>();
+  const eventsOf = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const state = r.state as LeagueState;
+    const from = StateLogic.startEpisode(state);
+    const to = StateLogic.endEpisode(state);
+    const g = out.get(r.league_id) ?? { leagueId: r.league_id as string, league: r.league as string, live: [], next: null, ended: true, event: null, games: 0 };
+    out.set(r.league_id, g);
+    if ((from != null && r.episode < from) || (to != null && r.episode > to) || !r.starts_at) continue;
+    // Distinct games: an episode's game may be linked once a part (Make a game's halves and quarters).
+    const seen = eventsOf.get(r.league_id) ?? new Set<string>();
+    eventsOf.set(r.league_id, seen);
+    if (!seen.has(r.event_id)) {
+      seen.add(r.event_id);
+      g.games = seen.size;
+      g.event = seen.size === 1 ? (r.event_id as string) : null;
+    }
+    const at = new Date(r.starts_at).getTime();
+    if (at > t) {
+      if (!g.next || at < Date.parse(g.next)) g.next = new Date(at).toISOString();
+    } else if (!r.final && r.ev_state !== "post" && (r.ev_state === "in" || t - at < ON_FOR_MS)) g.live.push(r.event_id as string);
+  }
+  for (const g of out.values()) g.ended = !g.live.length && !g.next;
+  return [...out.values()];
+}
+
 /** A sports season a game of yours or of your couches' is on, and its league ("football/nfl"). */
 export interface SportSeason {
   seasonId: string;

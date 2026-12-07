@@ -92,6 +92,7 @@ export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
 export type { SeasonDraft } from "@/lib/server/season-draft";
 export type { CouchHub, FeedItem, PlayingGame } from "@/lib/server/couch-hub";
+export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
@@ -2337,7 +2338,8 @@ import type { LeagueSlates } from "@/lib/server/sports/slate";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 import type { SportsWeek } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
-import type { MyGame, SportSeason } from "@/lib/server/sports/mine";
+import type { GameTimes, MyGame, SportSeason } from "@/lib/server/sports/mine";
+export type { GameTimes } from "@/lib/server/sports/mine";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
@@ -2457,7 +2459,7 @@ export function useYourTeams(enabled = true) {
 export function useMySportsGames(enabled = true) {
   return useQuery({
     queryKey: ["new-design", "my-sports-games"],
-    queryFn: () => get<{ games: MyGame[]; seasons: SportSeason[] }>("/api/sports/mine"),
+    queryFn: () => get<{ games: MyGame[]; seasons: SportSeason[]; times: GameTimes[] }>("/api/sports/mine"),
     staleTime: 60_000,
     enabled,
   });

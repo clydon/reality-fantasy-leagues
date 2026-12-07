@@ -119,6 +119,13 @@ async function up(pool, o = {}) {
       const e = espn.events.find((x) => x.id === event);
       Object.assign(e, { at: at.toISOString(), state: "in", score: [3, 7], clock: { period: 1, display: "4:12", detail: "4:12 - 1st" } });
       await pool.query("UPDATE season_events SET starts_at = $3 WHERE league = $1 AND event_id = $2", [FB, event, at]);
+      // Its episode on each season that holds it (a team's, the slate's week stays the week's): the hub's Up next reads the air time.
+      await pool.query(
+        `UPDATE season_episodes se SET air_at = $3 FROM season_events ev
+          WHERE ev.league = $1 AND ev.event_id = $2 AND se.season_id = ev.season_id AND se.number = ev.episode
+            AND NOT EXISTS (SELECT 1 FROM season_events o WHERE o.season_id = ev.season_id AND o.episode = ev.episode AND o.event_id <> ev.event_id)`,
+        [FB, event, at]
+      );
       await pool.query("UPDATE sports_events SET starts_at = $3, state = 'in' WHERE league = $1 AND event_id = $2", [FB, event, at]);
       await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
     },

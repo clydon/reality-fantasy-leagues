@@ -181,27 +181,3 @@ export async function takeBackLap(user: SessionUser, couchId: string, league: st
   );
 }
 
-/** The couch's laps lately, for its feed (couch-hub.ts): the newest few in every league. */
-export async function lapsForFeed(couchId: string, limit = 12): Promise<(Lap & { league: string })[]> {
-  const { rows } = await pool.query(
-    `SELECT l.league, l.game_id, l.user_id, l.team, l.opponent, l.score, m.id AS message_id, m.author_name, m.gif, m.text, m.created_at, m.sports_event_at
-       FROM sports_laps l JOIN chat_messages m ON m.id = l.message_id
-      WHERE l.couch_id = $1 AND NOT l.skipped AND l.created_at > now() - interval '14 days'
-      ORDER BY m.created_at DESC LIMIT ${limit}`,
-    [couchId]
-  );
-  return rows.map((r) => ({
-    league: r.league,
-    event: r.game_id,
-    userId: r.user_id,
-    name: r.author_name,
-    team: r.team,
-    opponent: r.opponent,
-    score: r.score as [number, number],
-    gif: r.gif ?? null,
-    line: r.text && r.text !== "GIF" ? r.text : null,
-    at: new Date(r.created_at).toISOString(),
-    eventAt: r.sports_event_at ? new Date(r.sports_event_at).toISOString() : null,
-    messageId: r.message_id,
-  }));
-}

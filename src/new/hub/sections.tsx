@@ -14,7 +14,6 @@ import {
   useInviteCode,
   useOnNow,
   useSetPlans,
-  useSportsRecordings,
   watching,
   type Couch,
   type CouchHub,
@@ -25,6 +24,7 @@ import {
   type Move,
   type PlayingGame,
   type WatchPlan,
+  type WatchingNow,
 } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { plainName } from "../couch/where";
@@ -39,9 +39,7 @@ import { Btn, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { NoSignal } from "../show/getting-ready";
-import { LapResultLine } from "../sports/lap";
-import { useHideSports, useShownScores } from "../sports/scores";
-import { gameDoor, toTheMove } from "../sports/sheets";
+import { gameDoor, openSports, toTheMove } from "../sports/sheets";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
@@ -79,6 +77,12 @@ const MOVE_TAG: Record<string, string> = {
 /** The show a move is for (a league on one of your shows), if any. */
 export function showOfMove(home: Home, m: Move): HomeShow | undefined {
   return home.shows.find((s) => s.games.some((g) => g.leagueId === m.leagueId));
+}
+
+/** A sport's season's game by its episode ("Bills at Chiefs": its game names' short form), else null (a show, or a slate's week). */
+function gameNameOf(show: HomeShow, episode: number | null | undefined): string | null {
+  if (show.show.kind !== "sport" || episode == null) return null;
+  return show.gameNames?.[episode]?.short ?? null;
 }
 
 /** "your Survivor lineup locks Wed 8:05 PM", from the move and its show. */
@@ -214,7 +218,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   const now = useNow(t != null && ticks(t));
   const finalWords = useFinalLine(reveal?.stage, reveal?.finalAt);
-  const name = showName(show);
+  // A team's season by the game the move or the next episode is ("Bills at Chiefs"), never "Chiefs, 2026 season" (BACKLOG 424 g).
+  const name = gameNameOf(show, move?.episode ?? up?.number ?? null) ?? showName(show);
   const href = paths.show(show.seasonId);
   // A sports game (the user, 2026-11-15: three lines for "Cowboys at Eagles, Nov 17 · Tue 10:07 PM · in 2 days"): the matchup with
   // its two marks on one line, the teams' colours behind it when there's no art, no repeated date or "Game 1".
@@ -297,7 +302,7 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
       : otherShow
         ? paths.show(otherShow.seasonId)
         : href;
-  const moreWords = `${more} more ${more === 1 ? "move" : "moves"}${!moreHere && otherShow ? ` · ${showName(otherShow)}` : ""}`;
+  const moreWords = `${more} more ${more === 1 ? "move" : "moves"}${!moreHere && otherShow ? ` · ${gameNameOf(otherShow, elsewhere[0]?.episode ?? null) ?? showName(otherShow)}` : ""}`;
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -909,16 +914,15 @@ function FeedRow({ e }: { e: FeedItem }) {
       : e.kind === "joined"
         ? "joined the couch"
         : e.kind === "watching"
-          ? `started watching ${e.label}`
+          ? // "added", not "started watching": "is watching" is someone watching now (the critique: three meanings of watching).
+            `added ${e.label}`
           : e.kind === "started"
-            ? `started ${e.sport ? "" : /^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text} · tap to join`
+            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text} · tap to join`
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
                 ? `called BINGO on Episode ${e.episode} · look at their card`
-                : e.kind === "lap"
-                  ? "reacted to the game"
-                  : null;
+                : null;
   const body = (
     <>
       <Avatar id={e.userId ?? e.name} name={e.name} size={34} />
@@ -933,17 +937,6 @@ function FeedRow({ e }: { e: FeedItem }) {
         {e.kind === "planned" && (
           <span data-feed-plan className="mt-0.5 block text-xs text-muted-foreground">
             {e.label} · Ep {e.episode} · {e.how === "live" ? "the live airing" : "starting together"} · {e.startsAt ? airTime(Date.parse(e.startsAt)) : ""} · {e.going} going
-          </span>
-        )}
-        {/* C3: a victory lap wears the final that earned it, then the GIF and the line. */}
-        {e.kind === "lap" && e.lap && (
-          <span data-feed-lap className="mt-0.5 block">
-            <LapResultLine r={e.lap} league={e.lap.league} after={e.label} />
-            {e.gif && (
-              // eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (0156)
-              <img src={e.gif.url} alt={e.gif.title || "GIF"} data-feed-gif className="mt-[5px] block max-h-[120px] w-[150px] rounded-[3px] object-cover" style={{ aspectRatio: `${e.gif.w} / ${e.gif.h}` }} />
-            )}
-            {e.text && <span className="mt-[5px] block break-words text-[15px]">{e.text}</span>}
           </span>
         )}
         {e.kind === "said" && (
@@ -973,14 +966,7 @@ function FeedRow({ e }: { e: FeedItem }) {
       </div>
     </>
   );
-  const cls = "flex items-start gap-2.5 border-t border-border py-[11px] text-left first:border-t-0";
-  // A lap opens its game's thread in the league's room.
-  if (e.kind === "lap" && e.lap)
-    return (
-      <NavLink data-feed="lap" href={`${paths.league(e.lap.league, "chat")}?thread=${encodeURIComponent(e.lap.event)}`} className={`${cls} nd-press`}>
-        {body}
-      </NavLink>
-    );
+  const cls = FEED_ROW;
   if (!e.seasonId) return <div data-feed={e.kind} className={cls}>{body}</div>;
   return (
     <NavLink
@@ -997,21 +983,82 @@ function FeedRow({ e }: { e: FeedItem }) {
   );
 }
 
-/** What the couch has been up to and said lately (couch-hub.ts), folded past where you are as the chat is. */
+const FEED_ROW = "flex items-start gap-2.5 border-t border-border py-[11px] text-left first:border-t-0";
+
+/**
+ * Someone on the couch watching something right now (couch-hub.ts watching, watching-now.ts): the top of On the couch, a show or a
+ * game, live or at their own pace, and never a score (docs/design-round/couch-quiet-journey.md). A show opens its Tonight, a game its
+ * league's front page.
+ */
+function WatchingRow({ w }: { w: WatchingNow }) {
+  // A game opens its own sheet over the hub (its score held for anyone hiding scores, as the sheet holds it); a show its Tonight.
+  const sheet = w.kind === "sport" && w.league && w.game && w.team ? { league: w.league, game: w.game, team: w.team } : null;
+  const href = w.kind === "show" && w.seasonId ? paths.show(w.seasonId, "tonight") : w.league ? paths.league(w.league, "week") : null;
+  const how = w.live ? "live" : "at their own pace";
+  const body = (
+    <>
+      <Avatar id={w.userId} name={w.name} size={34} />
+      <div className="min-w-0 flex-1 text-sm leading-[1.4]">
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1">
+            <b className="font-bold">{w.name}</b> is watching
+          </span>
+        </span>
+        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px]">
+          <span className="min-w-0 truncate font-semibold">{w.what}</span>
+          <span aria-hidden className="text-muted-foreground">·</span>
+          {w.live ? (
+            <span data-watching-live className="inline-flex flex-none items-center gap-1 font-semibold text-foreground">
+              <i aria-hidden className="size-[7px] rounded-full bg-live" />
+              Live
+            </span>
+          ) : (
+            <span className="flex-none text-muted-foreground">Own pace</span>
+          )}
+        </span>
+      </div>
+    </>
+  );
+  const label = `${w.name} is watching ${w.what}, ${how}.${sheet ? " Opens the game." : href ? (w.kind === "show" ? " Opens the show." : " Opens the league.") : ""}`;
+  if (sheet)
+    return (
+      <button type="button" data-feed="now" data-watching={w.kind} aria-label={label} onClick={() => openSports({ kind: "game", ...sheet })} className={`${FEED_ROW} nd-press w-full`}>
+        {body}
+      </button>
+    );
+  if (!href)
+    return (
+      <div data-feed="now" data-watching={w.kind} aria-label={label} className={FEED_ROW}>
+        {body}
+      </div>
+    );
+  return (
+    <NavLink data-feed="now" data-watching={w.kind} aria-label={label} href={href} className={`${FEED_ROW} nd-press`}>
+      {body}
+    </NavLink>
+  );
+}
+
+/** Watching lines first: three, then the rest a tap on. */
+const WATCHING_FEW = 3;
+
+/**
+ * What the couch has been up to and said lately (couch-hub.ts), folded past where you are as the chat is. Shielded from sports: a
+ * league's talk, its games and laps stay in the league; the one sports line here is who's watching now (the user, 2026-12-06).
+ * `sports`: you follow a league, so the empty feed says where its talk went.
+ */
 /** The feed's first few; the rest one tap on (the user, 2026-11-15: "bloated... could just show 4 and maybe a show more"). */
 const FEED_FEW = 4;
 
-export function Feed({ hub }: { hub: CouchHub | undefined }) {
+export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sports?: boolean }) {
   const chat = hub?.feed.find((e) => e.kind === "said" && e.seasonId);
   const [all, setAll] = useState(false);
+  const [allWatching, setAllWatching] = useState(false);
   // "Revealed Ep 5" lines are where everyone is, which the hub shows already (the people row, a band's faces): left out.
-  // A victory lap says who won: held for anyone hiding scores who hasn't shown its game (or is watching it as if live).
-  const hide = useHideSports();
-  const shownGames = useShownScores();
-  const recorded = new Set((useSportsRecordings().data?.recordings ?? []).map((r) => r.game));
-  const held = (e: FeedItem) => e.kind === "lap" && (!e.lap || (hide && !shownGames.has(e.lap.event)) || recorded.has(e.lap.event));
-  const feed = (hub?.feed ?? []).filter((e) => e.kind !== "revealed" && !held(e));
+  const feed = (hub?.feed ?? []).filter((e) => e.kind !== "revealed");
   const shown = all ? feed : feed.slice(0, FEED_FEW);
+  const now = hub?.watching ?? [];
+  const nowShown = allWatching ? now : now.slice(0, WATCHING_FEW);
   return (
     <section className="mt-8" data-feed-list>
       <SectionHead
@@ -1027,11 +1074,33 @@ export function Feed({ hub }: { hub: CouchHub | undefined }) {
       <div className="flex flex-col px-4 pt-1">
         {!hub ? (
           <div className="h-24 animate-pulse rounded-[4px] bg-card" aria-busy />
-        ) : feed.length ? (
+        ) : feed.length || now.length ? (
           <>
-            {shown.map((e) => (
-              <FeedRow key={e.id} e={e} />
-            ))}
+            {now.length > 0 && (
+              <div data-watching-now={now.length} className="flex flex-col">
+                <p className="type-caption pt-1 text-[13px] tracking-[0.04em] text-muted-foreground">Watching now</p>
+                {nowShown.map((w) => (
+                  <WatchingRow key={w.userId} w={w} />
+                ))}
+                {now.length > WATCHING_FEW && (
+                  <button
+                    type="button"
+                    data-watching-more
+                    aria-expanded={allWatching}
+                    onClick={() => setAllWatching((a) => !a)}
+                    className="nd-press flex min-h-11 items-center gap-1 pl-[44px] text-[14px] font-semibold text-muted-foreground"
+                  >
+                    {allWatching ? "Fewer" : `${now.length - WATCHING_FEW} more watching`}
+                    <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${allWatching ? "rotate-180" : ""}`} aria-hidden />
+                  </button>
+                )}
+              </div>
+            )}
+            <div className={`flex flex-col ${now.length && feed.length ? "border-t border-border" : ""}`}>
+              {shown.map((e) => (
+                <FeedRow key={e.id} e={e} />
+              ))}
+            </div>
             {feed.length > FEED_FEW && (
               <button
                 type="button"
@@ -1046,7 +1115,11 @@ export function Feed({ hub }: { hub: CouchHub | undefined }) {
             )}
           </>
         ) : (
-          <p className="py-3 text-sm leading-normal text-muted-foreground">Quiet so far. What the couch says and does shows up here.</p>
+          <p className="py-3 text-sm leading-normal text-muted-foreground">
+            {sports
+              ? "Quiet so far. What the couch says about its shows shows up here; sports talk is in each league’s Chat."
+              : "Quiet so far. What the couch says and does shows up here."}
+          </p>
         )}
       </div>
     </section>

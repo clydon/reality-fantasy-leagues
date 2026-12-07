@@ -232,6 +232,10 @@ function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_e
   if (!h) return null;
   const from = Number.isInteger(r.start_episode) ? (r.start_episode as number) : r.start_phase ? null : 1;
   const to = Number.isInteger(r.end_episode) ? (r.end_episode as number) : null;
+  // One week (or day, or round) of a league's slate: named by it ("Week 12", as its move names it), never the league's season ("NFL
+  // 2026": BACKLOG 424 d).
+  const term = h.show.terms.episode;
+  if (h.sportsSlate && from !== null && from === to && term) return { what: `${term} ${from}`, when: null };
   return sportsOn({ from, to, names: h.gameNames ?? null, season: h.seasonName || h.show.name, count: h.episodeCount });
 }
 
