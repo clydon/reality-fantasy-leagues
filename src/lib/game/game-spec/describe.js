@@ -823,7 +823,14 @@ function questionRule(q, w, each, ask, bank, s) {
   const c = isCardQuestion(q) && s ? cardOf(s) : null;
   const ended = /[.?!]$/.test(askOf(q));
   const lined = c && Number.isInteger(c.each) ? `${ended ? ' For' : ': for'} each of the ${c.each === 1 ? 'moment' : `${say(c.each)} moments`} on that ${w.part}'s card, ${CARD_ASKS[q.settle && q.settle.take] || CARD_ASKS.happened}: each its own question.` : '';
-  return `${when}${askOf(q)}${lined}${line}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
+  // B0 (PLAN-create-a-game.md): the votes against, or a moment about the next one voted out (the user's rule of 2026-12-07), and when
+  // it doesn't count.
+  const st = isObj(q.settle) ? q.settle : {};
+  const votes = st.by === 'results' && st.take === 'votes';
+  const void_ = st.about === 'votedOut'
+    ? ` On a night two are voted out, it's the first; a night nobody is${votes ? ", or votes research can't confirm," : ''} doesn't count either way.`
+    : votes ? " A night research can't confirm the votes doesn't count either way." : '';
+  return `${when}${askOf(q)}${lined}${line}${void_}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or
  *  to the question it's about (`of`, among the game's `ask`), and when it doesn't count. */

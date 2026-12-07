@@ -85,7 +85,7 @@ const SPORT_CAT = { fantasy: "stats", pools: "week", predict: "sportq", bets: "s
 const SPORT_PART = { "sp-cats": "cats", "sp-roto": "cats", "sp-pickem-team": "sportmenu", "sp-squares": "sportmenu", "sp-bracket": "season2", "ev-season": "stats", "sp-live": "live", "sp-weeks": "win" };
 
 // The questions' own rows: today's controls, and the design's new ones (create-a-game-journey.md).
-const Q_PART = { asked: "questions", closes: "questions", points: "questions", pick: "questions", from: "questions", each: "questions", fallback: "questions", over: "questions" };
+const Q_PART = { asked: "questions", closes: "questions", points: "questions", pick: "questions", from: "questions", each: "questions", fallback: "questions", over: "questions", moment: "questions", about: "questions", line: "questions" };
 const Q_NEW = [["moment", "What's counted (with Something else: your words)"], ["about", "About whom"], ["line", "The line, with its last five drawn"], ["words", "Your own question's words and answer kind"]];
 
 // ---------- read the mock and the code ----------
@@ -185,10 +185,11 @@ const CONTROLS = {
   "waivers.feel": s_("words"), "waivers.order": s_("rule"), "waivers.hours": s_("time"),
   "room.opens": s_("time"), "room.timer": s_("time"), "room.away": s_("edge"),
   "join.join": s_("words"),
-  "q.asked": D("asked", "a-ou"), "q.closes": s_("time"), "q.points": s_("num"), "q.pick": ["drawn", "pickslots", null], "q.from": s_("words"), "q.each": s_("words"), "q.fallback": s_("edge"), "q.over": ["drawn", "window", null],
+  "q.asked": D("asked", "a-ou"), "q.moment": D("sl:what", "a-ou-what"), "q.about": D("sl:about", "a-ou"), "q.line": D("sl:line", "a-ou"), "q.closes": s_("time"), "q.points": s_("num"), "q.pick": ["drawn", "pickslots", null], "q.from": s_("words"), "q.each": s_("words"), "q.fallback": s_("edge"), "q.over": ["drawn", "window", null],
 };
 const allControls = [...G.CHANGES.flatMap((c) => (c.controls || []).map((k) => [`${c.id}.${k.id}`, c, k])), ...G.QUESTION_CONTROLS.map((k) => [`q.${k.id}`, { name: "A question" }, k])];
-const picInMock = (pic) => pic === "bank" ? /bankhero/.test(mock) : new RegExp(`"${pic}"\\)`).test(mock);
+// A slot of the question's sentence (sl:<name>) is drawn by its data-sl in the mock (a-ou: what's counted, about whom, the line).
+const picInMock = (pic) => pic === "bank" ? /bankhero/.test(mock) : pic.startsWith("sl:") ? mock.includes(`data-sl="${pic.slice(3)}"`) : new RegExp(`"${pic}"\\)`).test(mock);
 const controlRows = [];
 let drawnN = 0, saidN = 0;
 for (const [id, c, k] of allControls) {
@@ -253,7 +254,7 @@ const lines = [
   "| Row | Part | Frame | |",
   "|---|---|---|---|",
   ...G.QUESTION_CONTROLS.map((k) => row(`${k.label || k.id} (${k.id})`, Q_PART[k.id] || null, "today's control; under the question's More in the design")),
-  ...Q_NEW.map(([id, label]) => row(`${label} (${id})`, id === "words" ? "ownq" : "questions", "new in the design")),
+  ...Q_NEW.filter(([id]) => !qControls.has(id)).map(([id, label]) => row(`${label} (${id})`, id === "words" ? "ownq" : "questions", "new in the design")),
   "",
 ];
 lines.push("## Every control: drawn or said (round 24c)", "", `${allControls.length} controls: ${drawnN} drawn (the picture changes with the value), ${saidN} said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).`, "", "| Control | | Frame | Why said |", "|---|---|---|---|", ...controlRows, "");

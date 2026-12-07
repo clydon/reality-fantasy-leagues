@@ -82,7 +82,10 @@ function expand(spec) {
 function pageFacts(page, extra = {}) {
   const pg = R.pageOf(page);
   const ctx = pg.ctx || {};
-  return { ...pg, show: ctx.show || extra.show || 'the show', phases: (Array.isArray(ctx.phases) ? ctx.phases : []).filter(isObj), properties: Array.isArray(ctx.properties) ? ctx.properties : [], ...extra };
+  // Who's still in as the starter has seen them (the page's pack), for a question about one of them (B0).
+  const pack = isObj(page) && isObj(page.pack) ? page.pack : null;
+  const cast = (pack && Array.isArray(pack.cast) ? pack.cast : []).filter((c) => isObj(c) && c.id && c.in !== false).map((c) => ({ id: c.id, name: c.name || c.id }));
+  return { ...pg, show: ctx.show || extra.show || 'the show', phases: (Array.isArray(ctx.phases) ? ctx.phases : []).filter(isObj), properties: Array.isArray(ctx.properties) ? ctx.properties : [], cast, ...extra };
 }
 
 /** The engine's verdict on a spec: our check (specProblems with the page's ctx), what it waits for, its type in the scoring sequence,
@@ -1221,6 +1224,8 @@ const QUESTION_KINDS = [
   { id: 'order', name: 'The order they go', answer: 'order', settle: { by: 'results', take: 'order' }, asked: 'once', points: 2, pick: 5, within: 2, needs: 'results' },
   { id: 'confidence', name: 'Rank who goes, surest first', answer: 'confidence', settle: { by: 'results', take: 'out' }, asked: 'each', points: 1, pick: 5, needs: 'results', homes: { 'multiply.on': ['rank'] } },
   { id: 'chips', name: 'Spread chips on who wins', answer: 'chips', settle: { by: 'results', take: 'winner' }, asked: 'once', points: 1, chips: 10, needs: 'winner' },
+  // B0 (PLAN-create-a-game.md; round 24's Conor: "the next one voted out gets more than 5.5 votes against them").
+  { id: 'votes', name: 'Votes against the next one out', answer: 'overUnder', settle: { by: 'results', take: 'votes', about: 'votedOut' }, asked: 'each', points: 2, needs: 'votes', line: 5.5 },
   { id: 'split', name: 'The final vote split', answer: 'split', settle: { by: 'results', take: 'split' }, asked: 'once', points: 5, needs: 'votes' },
   { id: 'pairs', name: 'Who outlasts whom', answer: 'pairs', settle: { by: 'results', take: 'outlast' }, asked: 'once', points: 1, pairs: 5, needs: 'results' },
   { id: 'role', name: 'Who has a secret role', answer: 'person', settle: { by: 'role', take: 'end' }, asked: 'once', points: 3, needs: 'roles' },
@@ -1243,7 +1248,97 @@ const QUESTION_CONTROLS = [
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
   segment('fallback', 'Unsure who is in a group', 'ask.fallback', [['void', "That week doesn't count"], ['carry-on', 'Follow the people'], ['next-stage', 'The next stage starts']], 'void', { read: (q) => q.fallback || 'void', write: (q, v) => ({ ...q, fallback: v }) }, true),
   stepper('over', 'Over the next (episodes)', [2, S.MAX_WINDOW], 3, { read: (q) => q.over || 3, write: (q, v) => ({ ...q, over: v }) }, true),
+  // B0 (PLAN-create-a-game.md decision 3: a question is a sentence with slots, what's counted, about whom, the line). Their options
+  // are the season's (optionsFor), so a screen reads them through questionControls; writing one rewords the question (askWords)
+  // unless it's in someone's own words.
+  { id: 'moment', label: "What's counted", kind: 'segment', vocab: null, options: [], def: null, more: false,
+    when: (q) => counted(q), optionsFor: (pg) => [...(pg && pg.votes ? [['votes', 'Votes against']] : []), ...((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)])],
+    read: (q) => (isVotes(q) ? 'votes' : q.settle && q.settle.moment) || null,
+    write: (q, v) => {
+      const st = { ...q.settle };
+      const whom = { ...(st.who !== undefined ? { who: st.who } : {}), ...(st.about !== undefined ? { about: st.about } : {}) };
+      if (v === 'votes') return { ...q, settle: { by: 'results', take: 'votes', ...whom } };
+      // From the votes to a moment: a count (an over/under's or a number's), else what the question's answer takes.
+      const take = isVotes(q) ? 'count' : st.take;
+      return { ...q, settle: { by: 'moment', moment: v, take, ...whom } };
+    } },
+  { id: 'about', label: 'About', kind: 'segment', vocab: null, options: [], def: 'all', more: false,
+    when: (q) => counted(q) && q.each !== 'game',
+    optionsFor: (pg, q) => [
+      ['all', 'Everyone, added up'],
+      ...(q && q.asked === 'each' && pg && pg.votes ? [['votedOut', 'The next one voted out']] : []),
+      ...(q && !isVotes(q) && q.closes !== 'finale' && S.EACH_SETTLES_FOR[q.answer] ? [['each', 'Each one still in']] : []),
+      ...((pg && pg.cast) || []).map((c) => [`who:${c.id}`, c.name]),
+    ],
+    read: (q) => (q.each === 'person' ? 'each' : q.settle && q.settle.who !== undefined ? `who:${q.settle.who}` : (q.settle && q.settle.about) || 'all'),
+    write: (q, v) => {
+      const { who, about, ...st } = q.settle || {};
+      void who; void about;
+      const x = { ...q, settle: st };
+      delete x.each;
+      if (v === 'each') return { ...x, each: 'person', closes: 'start' };
+      if (v === 'votedOut') return { ...x, asked: 'each', settle: { ...st, about: 'votedOut' } };
+      if (typeof v === 'string' && v.startsWith('who:')) return { ...x, settle: { ...st, who: v.slice(4) } };
+      return x;
+    } },
+  { id: 'line', label: 'The line', kind: 'stepper', vocab: null, range: [0.5, 9999.5], step: 1, def: 2.5, more: false,
+    when: (q) => q.answer === 'overUnder' && typeof q.line === 'number',
+    read: (q) => q.line,
+    // Always a half, so nobody pushes: 5 is 5.5.
+    write: (q, v) => ({ ...q, line: halfLine(v) }) },
 ];
+/** The most an over/under's line goes to (yards, minutes: a season's total passing yards). */
+const MAX_LINE = 9999.5;
+/** A line as a half, at least 0.5 (B0: an over/under never ties). */
+function halfLine(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0.5;
+  const h = Math.floor(Math.max(0.5, Math.min(MAX_LINE, n))) + 0.5;
+  return Math.min(MAX_LINE, h);
+}
+/** A question counted: about a moment (how many, whether), or the votes against. */
+const isVotes = (q) => isObj(q) && isObj(q.settle) && q.settle.by === 'results' && q.settle.take === 'votes';
+const counted = (q) => isObj(q) && isObj(q.settle) && (isVotes(q) || (q.settle.by === 'moment' && ['count', 'happened'].includes(q.settle.take) && q.card === undefined));
+/** Whom a counted question is about, in words (the about slot): '' for everyone. */
+function whomWords(q, pg) {
+  const st = (isObj(q) && q.settle) || {};
+  if (q.each === 'person') return 'each one still in';
+  if (st.about === 'votedOut') return 'the next one voted out';
+  if (st.who !== undefined) {
+    const c = ((pg && pg.cast) || []).find((x) => x.id === st.who);
+    return c ? c.name : 'one of them';
+  }
+  return '';
+}
+/** A counted question's words from its slots (B0's sentence): "Votes against the next one voted out: over or under 5.5?",
+ *  "Played an idol or advantage, by Kristin: over or under 0.5 times?", "How many times: Found an idol?". A question in its own
+ *  words (`own`: B0's own question) keeps them. */
+function askWords(q, pg) {
+  if (!counted(q) || q.own) return q.ask;
+  const st = q.settle;
+  const m = isVotes(q) ? null : ((pg && pg.moments) || []).find((x) => x.id === st.moment);
+  const what = isVotes(q) ? 'Votes against' : String((m && m.label) || st.moment || 'It').replace(/[.?!]\s*$/, '').trim();
+  const whom = whomWords(q, pg);
+  const by = whom ? (isVotes(q) ? ` ${whom}` : `, by ${whom}`) : isVotes(q) ? ', everyone added up' : '';
+  const unit = isVotes(q) ? '' : ' times';
+  let words;
+  if (q.answer === 'overUnder' && typeof q.line === 'number') words = `${what}${by}: over or under ${q.line}${unit}?`;
+  else if (st.take === 'happened') words = `${MOMENT_ASKS.happened}: ${what}${by}?`;
+  else words = `${isVotes(q) ? 'How many votes' : MOMENT_ASKS.count}: ${what}${by}?`;
+  return words.slice(0, 200);
+}
+/** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. */
+function questionControls(q, pg) {
+  return QUESTION_CONTROLS.filter((k) => !k.when || k.when(q)).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q) }));
+}
+/** One of a question's controls set, as a new spec: the question at `index` written and, unless it's in its own words, reworded. */
+function setQuestion(spec, index, controlId, value, pg) {
+  const list = asks(spec);
+  const k = QUESTION_CONTROLS.find((x) => x.id === controlId);
+  if (!k || !list[index]) return spec;
+  const q = k.write(clone(list[index]), value, pg);
+  return { ...clone(spec), ask: list.map((x, i) => (i === index ? { ...q, ask: askWords(q, pg) } : clone(x))) };
+}
 
 /** Whether this season has what a question kind needs (`needs`): results, a winner, groups, votes, trivia, a stage still to come,
  *  a secret role, the show's calls. */
@@ -1298,7 +1393,7 @@ function addQuestion(spec, kindId, pg) {
   if (!k) return { spec, question: null, index: -1, added: false, why: 'No such kind of question' };
   if (!kindFits(k, pg)) return { spec, question: null, index: -1, added: false, why: `This season can't settle "${k.name}"` };
   const q = questionOf(k, pg, freeId(spec, k.id));
-  return addAsk(spec, q);
+  return addAsk(spec, counted(q) ? { ...q, ask: askWords(q, pg) } : q);
 }
 /** A question added to a spec, unless one asking the same is there already, or there's no room (addQuestion's answer). */
 function addAsk(spec, q) {
@@ -1452,5 +1547,5 @@ function searchKnown(q, bases) {
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
-  searchKnown, botsFit, questionKindsFor, addQuestion,
+  searchKnown, botsFit, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
 };

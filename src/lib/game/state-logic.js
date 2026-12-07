@@ -9307,6 +9307,9 @@ class AnswerLogic {
     // Each person's secret role the same way (RoleLogic.roleOf, in one pass): the latest an episode recorded, else the default.
     const roles = formatOf(state).roles;
     const role = new Map();
+    // B0 (PLAN-create-a-game.md): the ways out the show's votes cause, for who was voted out in each episode and the votes against
+    // them (a question on the next one voted out).
+    const voteExits = BountyLogic.exitsOf(state);
     eps.forEach(ep => {
       (ep.groups || []).forEach(g => group.set(g.castawayId, g.tribeId || null));
       (ep.roles || []).forEach(r => role.set(r.castawayId, r.role));
@@ -9339,7 +9342,19 @@ class AnswerLogic {
         });
         roleOf = new Map(roles ? cast.map(c => [c.id, role.has(c.id) ? roles.roleFor(role.get(c.id)) : roles.default]) : []);
       }
-      episodes.set(ep.number, { out, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points });
+      // Who was voted out, in the results' order, and the votes against them from research's record when it's sure and names the
+      // same people (bounties read it the same way: BountyLogic.votesAt); left out while there's no record.
+      const votedOut = [];
+      (ep.events || []).forEach(e => { if(e && e.castawayId && voteExits.has(e.method) && !votedOut.includes(e.castawayId)) votedOut.push(e.castawayId); });
+      const rec = ep.voteRecord;
+      let votesAgainst;
+      if(rec){
+        const said = new Set(Array.isArray(rec.out) ? rec.out : []);
+        const agrees = rec.sure === true && Array.isArray(rec.votes) && said.size === votedOut.length && votedOut.every(id => said.has(id));
+        votesAgainst = agrees ? new Map() : null;
+        if(agrees) rec.votes.forEach(v => { if(Array.isArray(v) && v[0] !== v[1]) votesAgainst.set(v[1], (votesAgainst.get(v[1]) || 0) + 1); });
+      }
+      episodes.set(ep.number, { out, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
     });
     const winner = seasonWinner(state);
     const ended = seasonEnded(state);

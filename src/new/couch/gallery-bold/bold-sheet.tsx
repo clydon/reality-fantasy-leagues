@@ -1807,8 +1807,6 @@ function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input:
   const [adding, setAdding] = useState(false);
   // A question tapped opens its settings under it (asked when, open until, worth, from whom), as a change's controls open under it.
   const [open, setOpen] = useState<number | null>(null);
-  type QControl = (typeof gm.QUESTION_CONTROLS)[number] & { read: (q: Record<string, unknown>) => unknown; write: (q: Record<string, unknown>, v: unknown) => Record<string, unknown> };
-  const qControls = gm.QUESTION_CONTROLS as QControl[];
   const kinds = gm.questionKindsFor(pg);
   // The catalog's Add a question: it adds (or finds the same question already there) and says which, so the sheet opens it.
   const add = (id: string) => {
@@ -1847,11 +1845,8 @@ function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input:
             {open === i && (
               <div className="mb-3 grid grid-cols-2">
                 <Controls
-                  controls={qControls.map((k) => ({ ...k, value: k.read(q) }))}
-                  onSet={(id, value) => {
-                    const k = qControls.find((x) => x.id === id);
-                    if (k) onSpec({ ...game.spec, ask: asks.map((x, j) => (j === i ? k.write(x, value) : x)) });
-                  }}
+                  controls={gm.questionControls(q, pg)}
+                  onSet={(id, value) => onSpec(gm.setQuestion(game.spec, i, id, value, pg))}
                 />
               </div>
             )}

@@ -447,7 +447,7 @@ test("specProblems: what's wrong with a spec's shape", () => {
   // Nothing a game spec doesn't have: a misspelled key isn't quietly played as the default.
   assert.deepEqual(at({ ...P.outlast, scoring: { by: "moments" }, extras: { ...P.outlast.extras, sideBets: { points: 3 } } }), ["scoring", "extras.sideBets"]);
   assert.deepEqual(at({ ...P.outlast, get: { ...P.outlast.get, size: 3 } }), ["get.size"]);
-  assert.deepEqual(at(asks({ ...q, settle: { ...q.settle, who: "x" }, hint: "" })), ["ask[0].hint", "ask[0].settle.who"]);
+  assert.deepEqual(at(asks({ ...q, settle: { ...q.settle, whom: "x" }, hint: "" })), ["ask[0].hint", "ask[0].settle.whom"]);
   assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, waivers: { ...G.NO_WAIVERS, windows: { ...G.NO_WAIVERS.windows, often: 1 } } } }), ["extras.waivers.windows.often"]);
 });
 

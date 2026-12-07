@@ -487,6 +487,12 @@ const VOCAB = {
 //             { by: 'role', role: name, take: who | end | count } a secret role (The Traitors): who held it (in the
 //               episode, or ever in the game), who held it among those still in at its end (after the episode; asked
 //               once, those in at the game's last episode), and how many of them
+//             B0 (PLAN-create-a-game.md): { by: 'results', take: 'votes', about?, who? } the votes cast at the episode's votes,
+//               by research's vote record (formats/votes.js) when it's sure (a record that isn't voids it): everyone's added up, or
+//               against one person (`who`: a castaway id), or against the next one voted out (`about: 'votedOut'`: the first voted
+//               out in the episode, a way out the format's votes cause; nobody voted out voids it, the user's rule of 2026-12-07); a
+//               number or an over/under, asked each episode. A moment's count or whether it happened can be about one person or the
+//               next one voted out the same way, not everyone's
 //             A8: { by: 'results', take: order | split | outlast } the order they went home (the boot order, over the
 //               window), the season's jury vote split (the finalists' votes), who outlasted whom (pairs); { by: 'moment',
 //               take: order } everyone by how many times it happened to them (a leaderboard: a couple's judges' points);
@@ -540,7 +546,7 @@ const VOCAB = {
 /** Step 5 (live calls): how a drive ends, as its call's choice says it (sports/window.ts windowCall's words). */
 const DRIVE_ENDS = ['Touchdown', 'Field goal', 'Punt', 'Turnover'];
 const TAKES = {
-  results: ['winner', 'out', 'placed', 'top', 'stays', 'order', 'split', 'outlast'],
+  results: ['winner', 'out', 'placed', 'top', 'stays', 'order', 'split', 'outlast', 'votes'],
   moment: ['happened', 'count', 'who', 'most', 'first', 'order'],
   role: ['who', 'end', 'count'],
   phase: ['starts', 'happened'],
@@ -558,7 +564,7 @@ const TAKES = {
 const SEASON_TAKES = ['results:winner', 'results:placed', 'results:top', 'results:split'];
 /** The settles each kind of answer can be graded by ('by:take'). A choice is matched to whatever settles it: a count's (and
  *  an episode's) range, a yes or no, or names. */
-const NUMBERS = ['moment:count', 'role:count', 'phase:starts', 'final:total', 'final:margin', 'final:wins', 'stat:value', 'outside:rating'];
+const NUMBERS = ['moment:count', 'role:count', 'phase:starts', 'final:total', 'final:margin', 'final:wins', 'stat:value', 'outside:rating', 'results:votes'];
 /** Who's right, as people (A8's confidence and chips are graded by any of them). */
 const PEOPLE = ['results:winner', 'results:out', 'results:placed', 'results:top', 'results:stays', 'moment:who', 'moment:most', 'moment:first', 'role:who', 'role:end', 'points:most'];
 /** A14 part 1: the players' own answers, as a settle ('by:take'). A choice takes them too (it takes anything). */
@@ -2978,6 +2984,17 @@ function questionProblems(q, at, s, ids, league) {
     if (q.asked !== 'once') add('asked', `${what} is the season's: ask it once`);
     if (!league && isObj(s.span) && s.span.to !== null) add('settle', "It's known at the season's end, so the game runs to it: no end of its own");
   }
+  // B0: the votes against the next one voted out, and a moment about the next one voted out, are an episode's; a moment's count
+  // or whether it happened can be about one person (`who`) or the next one voted out (`about`), never both, never each person.
+  if (how === 'results:votes' && (q.asked !== 'each' || windowed(q))) add('asked', "The votes against the next one voted out are an episode's: ask it each episode");
+  if (st.who !== undefined || st.about !== undefined) {
+    if (how !== 'results:votes' && !(st.by === 'moment' && ['count', 'happened'].includes(st.take))) add('settle', 'Only the votes against, how many times a moment happens, or whether it does, is about one person or the next one voted out');
+    if (st.who !== undefined && (typeof st.who !== 'string' || !st.who)) add('settle.who', "About whom: a castaway's id");
+    if (st.about !== undefined && st.about !== 'votedOut') add('settle.about', "About the next one voted out: 'votedOut'");
+    if (st.who !== undefined && st.about !== undefined) add('settle.about', 'About one person or the next one voted out, not both');
+    if (each) add('each', 'A question about each person is about each of them: not one, nor the next one voted out');
+    if (st.about === 'votedOut' && (q.asked !== 'each' || windowed(q))) add('asked', "The next one voted out is an episode's: ask it each episode");
+  }
   // Who stays is one episode's (over a game, everyone but the winner leaves by its end).
   if (how === 'results:stays' && (q.asked !== 'each' || windowed(q))) add('asked', 'Who stays is an episode\'s: ask it each episode');
   // One question about each person still in, an answer for each, settled for each by their own moment or exit.
@@ -3178,7 +3195,7 @@ const KEYS = {
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
   question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown'],
-  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after'],
+  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about'],
   beat: ['by', 'none'],
 };
 /** The paths of keys a spec has that no game spec does. */
@@ -4629,6 +4646,8 @@ function settleProblems(s, ctx, opts) {
     if (st.by === 'results' && ctx.results === false) out.push([`ask[${i}].settle`, "The show's results don't say who goes home or wins"]);
     else if (st.by === 'results' && ['winner', 'placed', 'top', 'split'].includes(st.take) && ctx.winner === false) out.push([`ask[${i}].settle`, "Nobody wins this show: its results don't crown a winner"]);
     else if (st.by === 'results' && st.take === 'split' && ctx.jury === false) out.push([`ask[${i}].settle`, 'A jury vote split needs a finale a jury decides']);
+    // B0: the next one voted out needs a show that votes people out (ctx.votes).
+    if (((st.by === 'results' && st.take === 'votes') || st.about === 'votedOut') && ctx.votes === false) out.push([`ask[${i}].settle`, "Nobody on this show is voted out by the others' votes"]);
     // Each person's points by the game's rules (A8): every moment that scores in them is one research answers.
     if (st.by === 'points') {
       const scoring = moments.filter((m) => !m.off && defaultOf(m.defaultPoints, false) !== 0);

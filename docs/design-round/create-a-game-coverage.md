@@ -4,13 +4,12 @@ Written by `node scripts/dev-test/create-coverage.js` from the engine's catalog 
 [create-a-game-parts.md](create-a-game-parts.md)). Don't edit by hand. `--check` fails when the engine offers something with no
 part in the design, or a part's frame is gone from the mock.
 
-**56 show bases, 48 sports bases, 70 changes, 24 question kinds, 8 question controls; 49 mock frames.**
+**56 show bases, 48 sports bases, 70 changes, 25 question kinds, 11 question controls; 49 mock frames.**
 
 ## What the engine allows that Start a game doesn't offer today
 
 | | Proven by | Drawn in |
 |---|---|---|
-| A question's thing counted, about whom, its line and its words | QUESTION_CONTROLS has no line or moment | a-ou, a-ou-what, a-ou-ownwords, a-own |
 | Your own moments when making a game | flags.ts OWN_MOMENTS is off (plan step E8) | a-fantasy-scoring, d-scoring, d-bingo, e-stats |
 | A season's suggested moments | flags.ts SUGGESTED_MOMENTS is off (plan step E5) | a-menu's Try examples; d-bingo's squares |
 | A moment's points while making a game | The show's points has no controls (only the maker's Scoring page after start) | d-scoring |
@@ -20,8 +19,6 @@ part in the design, or a part's frame is gone from the mock.
 | The show's calls as an answer | gallery-coverage: ask.answer=calls has no home: its base only | d-qtwists (The show's calls is a base) |
 | A call that opens late, before the finale (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | not drawn yet: a question's Opens row |
 | Live: your own over/under with a line and unit | show-calls.tsx type OwnKind = "yesNo" \| "choices" \| "people" | c-own |
-| A question about whom: everyone, each one still in, one of them, the next one out | QUESTION_CONTROLS has no about | a-ou (the about slot) |
-| Votes against the next one voted out, as a season question | QUESTION_KINDS has no question settled by the votes against whoever goes home | a-menu's Over/under square, a-ou |
 | Your own question in a season game: its words, an over/under with a unit | the catalog makes no own question (start-gallery has no ownQuestion) | a-own, a-ou-ownwords |
 | Computer players' seats and how sharp, as the catalog's controls | the bot change has no controls (the sheet draws its own) | d-who-teams |
 | Make it…: four shortcuts for each kind of game, then More ways | the catalog has no MAKE_IT (ladders.ts climbs by goal) | d-fantasy |
@@ -235,6 +232,7 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 | The order they go (order) | Add a question: your words first, kinds drawn | a-add | order · results |
 | Rank who goes, surest first (confidence) | Add a question: your words first, kinds drawn | a-add | confidence · results |
 | Spread chips on who wins (chips) | Add a question: your words first, kinds drawn | a-add | chips · results |
+| Votes against the next one out (votes) | Add a question: your words first, kinds drawn | a-add | overUnder · results |
 | The final vote split (split) | Add a question: your words first, kinds drawn | a-add | split · results |
 | Who outlasts whom (pairs) | Add a question: your words first, kinds drawn | a-add | pairs · results |
 | Who has a secret role (role) | Add a question: your words first, kinds drawn | a-add | person · role |
@@ -259,14 +257,14 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 | Ask it about (each) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
 | Unsure who is in a group (fallback) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
 | Over the next (episodes) (over) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
-| What's counted (with Something else: your words) (moment) | The questions: each a sentence with slots | a-ou | new in the design |
-| About whom (about) | The questions: each a sentence with slots | a-ou | new in the design |
-| The line, with its last five drawn (line) | The questions: each a sentence with slots | a-ou | new in the design |
+| What's counted (moment) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
+| About (about) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
+| The line (line) | The questions: each a sentence with slots | a-ou | today's control; under the question's More in the design |
 | Your own question's words and answer kind (words) | Your own question | a-own | new in the design |
 
 ## Every control: drawn or said (round 24c)
 
-109 controls: 43 drawn (the picture changes with the value), 66 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
+112 controls: 46 drawn (the picture changes with the value), 66 said (the summary says it). [create-a-game-pictures.md](create-a-game-pictures.md).
 
 | Control | | Frame | Why said |
 |---|---|---|---|
@@ -379,3 +377,6 @@ The four drawn first (Who goes home, Does it happen, Over/under, How many) are i
 | A question › Ask it about | said | | a choice of words or of who: said in the summary |
 | A question › Unsure who is in a group | said | | what happens in an edge case: said in the summary when it matters |
 | A question › Over the next (episodes) | drawn: window | **to draw** | not in the mock yet |
+| A question › What's counted | drawn: sl:what | a-ou-what | |
+| A question › About | drawn: sl:about | a-ou | |
+| A question › The line | drawn: sl:line | a-ou | |

@@ -64,6 +64,8 @@ export interface PageFacts {
   phases: { id: string; name?: string; summary?: string }[];
   properties: { key: string; name: string; values: string[] }[];
   lastSeason?: string;
+  /** Who's still in as the starter has seen them (the page's pack): a question about one of them (B0). */
+  cast: { id: string; name: string }[];
 }
 
 export interface Verdict {
@@ -89,6 +91,8 @@ export interface Control {
   def: unknown;
   /** The recommended option, tagged under it (settings Round 4); left out where the control marks none. */
   rec?: unknown;
+  /** A stepper's step (a line steps by 1 from a half). */
+  step?: number;
   more: boolean;
   value?: unknown;
 }
@@ -160,4 +164,10 @@ export function questionKindsFor(pg: PageFacts): QuestionKind[];
 /** Add a question: the spec with it added and the question, so the screen opens it; a question asking the same as one there isn't
  *  added again (`added` false, `index` the one there); past the most questions, or a kind this season can't settle, `why`. */
 export function addQuestion(spec: Spec, kindId: string, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
+/** A question's controls on this page that apply to it, each with its value and (a slot's) the season's options (B0). */
+export function questionControls(q: Record<string, unknown>, pg: PageFacts): Control[];
+/** One of a question's controls set: the question at `index` written and, unless in its own words, reworded (askWords). */
+export function setQuestion(spec: Spec, index: number, controlId: string, value: unknown, pg: PageFacts): Spec;
+/** A counted question's words from its slots: what's counted, about whom, the line. */
+export function askWords(q: Record<string, unknown>, pg: PageFacts): string;
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

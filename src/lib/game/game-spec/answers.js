@@ -12,7 +12,11 @@
 //                   times it happened, who, Map moment id -> Map castaway id -> how many times it happened to them (a per-unit
 //                   moment's units: a couple's judges' points), and roles, Map castaway id -> their secret role as of it (a
 //                   show with roles; else empty); in: who was still in at its start; groups: Map castaway id -> the group
-//                   (tribe id) they were on in it, after any swap it recorded, or null
+//                   (tribe id) they were on in it, after any swap it recorded, or null. B0 (PLAN-create-a-game.md): votedOut,
+//                   who was voted out in it (a way out the format's votes cause), in the results' order ([] when nobody was;
+//                   the first is "the next one voted out", the user's rule of 2026-12-07); votesAgainst, Map castaway id -> the
+//                   votes against them there, from research's vote record when it's sure and names the same people voted out
+//                   (null when it isn't; left out while there's no record)
 //     winner        the season's winner (castaway id), or null
 //     ended         the season is over
 //     order         everyone by where they finished, the winner first, once the season is over (null before)
@@ -95,6 +99,30 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const ORDINAL = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 const NOBODY = "It didn't happen";
+/** B0 (PLAN-create-a-game.md): whom a question about a moment counts in an episode: one person (settle.who), or the first one voted
+ *  out there (settle.about 'votedOut', the user's rule of 2026-12-07: on a double boot the first; nobody voted out, void). Null:
+ *  everyone, as the moment's count is. { ids } or an off verdict. */
+function aboutWhom(st, e) {
+  if (st.who !== undefined) return inAt(e).includes(st.who) ? { ids: [st.who] } : off('They had gone home');
+  if (st.about === 'votedOut') {
+    const out = Array.isArray(e.votedOut) ? e.votedOut : [];
+    return out.length ? { ids: [out[0]] } : off('Nobody was voted out');
+  }
+  return null;
+}
+/** B0: the votes cast at an episode's votes (settle { by: 'results', take: 'votes' }), once its results say who went home, by
+ *  research's sure record (votesAgainst): everyone's added up, against one person, or against the next one voted out (aboutWhom).
+ *  A record that isn't sure, or nobody voted out on a question about the next one, voids it (no points either way); no record yet
+ *  waits, until its full results are in. */
+function votesVerdict(st, e) {
+  if (!e || e.out === null) return WAITING;
+  const whose = aboutWhom(st, e);
+  if (whose && whose.state === 'off') return whose;
+  if (e.votesAgainst === undefined) return e.events === null ? WAITING : off('Research recorded no votes');
+  if (!(e.votesAgainst instanceof Map)) return off("Research's votes don't add up");
+  const ids = whose ? whose.ids : [...e.votesAgainst.keys()];
+  return known([], ids.reduce((n, id) => n + (e.votesAgainst.get(id) || 0), 0));
+}
 /** L4 part 1a: a draw, the answer a question that takes one (`draw: true`) has right on a tie: never a team's id. */
 const DRAW = 'draw';
 
@@ -308,10 +336,15 @@ function overWindow(q, w, facts) {
   let count = 0;
   const counts = new Map();
   const groups = [];
+  // About one person (B0): void when they'd gone home before the window started.
+  if (st.who !== undefined && eps.length) {
+    const first = at(eps[0]);
+    if (first && first.out !== null && !inAt(first).includes(st.who)) return off('They had gone home');
+  }
   for (const n of eps) {
     const e = facts.episodes.get(n);
     if (!e || e.events === null) continue;
-    const c = e.events.get(st.moment) || 0;
+    const c = st.who !== undefined ? tally(e, st.moment).get(st.who) || 0 : e.events.get(st.moment) || 0;
     if (st.take === 'happened' && c > 0) return known(['yes']);
     count += c;
     for (const [id, k] of tally(e, st.moment)) {
@@ -844,6 +877,7 @@ function verdictFor(q, episode, facts) {
     const votes = [...(facts.jury || new Map()).values()].filter((n) => Number.isInteger(n) && n > 0).sort((a, b) => b - a);
     return votes.length ? known([votes.join('-')]) : off('No jury vote was recorded');
   }
+  if (how === 'results:votes') return votesVerdict(st, facts.episodes.get(episode));
   const windowedSettle = st.by === 'phase' || st.by === 'points' || st.take === 'first' || st.take === 'order';
   if (q.asked !== 'each' || windowedSettle || (Number.isInteger(q.over) && q.over > 1)) return overWindow(q, windowOf(q, episode, facts), facts);
   const e = facts.episodes.get(episode);
@@ -860,7 +894,9 @@ function verdictFor(q, episode, facts) {
     const who = holding(e, inAt(e), st.role);
     return who.length ? known(who) : off(`Nobody was a ${st.role}`);
   }
-  const c = e.events.get(st.moment) || 0;
+  const whose = aboutWhom(st, e);
+  if (whose && whose.state === 'off') return whose;
+  const c = whose ? whose.ids.reduce((n, id) => n + (tally(e, st.moment).get(id) || 0), 0) : e.events.get(st.moment) || 0;
   if (st.take === 'happened') return known([c > 0 ? 'yes' : 'no']);
   if (st.take === 'count') return known([], c);
   const counts = new Map([...tally(e, st.moment)].filter(([, k]) => k > 0));
