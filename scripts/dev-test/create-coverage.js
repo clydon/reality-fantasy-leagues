@@ -115,7 +115,7 @@ function row(what, partId, extra = "") {
 const GAPS = [
   ["A question's thing counted, about whom, its line and its words", !qControls.has("line") && !qControls.has("moment"), "QUESTION_CONTROLS has no line or moment", "a-ou, a-ou-what, a-ou-ownwords, a-own"],
   ["Your own moments when making a game", !flagOn("OWN_MOMENTS"), fs.existsSync(path.join(ROOT, "src/lib/server/own-moments.ts")) ? "flags.ts OWN_MOMENTS is off: Start takes a show's own moments (own-moments.ts, onto the couch's copy); its row is B2's, a sport's draft by stats has none yet (BACKLOG 431)" : "flags.ts OWN_MOMENTS is off (plan step E8)", "a-fantasy-scoring, d-scoring, d-bingo, e-stats"],
-  ["A season's suggested moments", !flagOn("SUGGESTED_MOMENTS"), "flags.ts SUGGESTED_MOMENTS is off (plan step E5)", "a-menu's Try examples; d-bingo's squares"],
+  ["A season's suggested moments", !flagOn("SUGGESTED_MOMENTS"), fs.existsSync(path.join(ROOT, "src/lib/server/suggested-moments.ts")) ? "flags.ts SUGGESTED_MOMENTS is off: Setup rates them and Start's read offers them (suggested-moments.ts); the desk's Setup row and Start a game's offer are screens to come (BACKLOG 432)" : "flags.ts SUGGESTED_MOMENTS is off (plan step E5)", "a-menu's Try examples; d-bingo's squares"],
   ["A moment's points while making a game", !G.CHANGES.find((c) => c.id === "shows")?.controls?.length, "The show's points has no controls (only the maker's Scoring page after start)", "d-scoring"],
   ["Sports: points for each stat", noHome.includes("score.by=stats"), "gallery-coverage: score.by=stats has no home", "e-stats"],
   ["Sports: a lock by the week", noHome.includes("closes=weekly"), "gallery-coverage: closes=weekly has no home", "e-cats, e-week"],

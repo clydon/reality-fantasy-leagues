@@ -25,6 +25,7 @@ import { refused } from "./game-writes";
 import { makeLeague } from "./new-game";
 import { copyOf } from "./ours";
 import { addOwnMoments, ownMomentsOf } from "./own-moments";
+import { suggestedMoments, type SuggestedMoment } from "./suggested-moments";
 import { leaguePhases, scheduleOf, settleIn } from "./phase-starts";
 import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
@@ -64,6 +65,8 @@ export interface WizardPage {
   tells: number;
   /** G5: the season's made-for games, for the rail. */
   made: MadeGame[];
+  /** E5: the season's suggested moments, a tap adding one at once (suggested-moments.ts; added-moments.ts addSuggested). */
+  suggested: SuggestedMoment[];
   /** Step 2.8's design round, on a sport's season: `team`, a team's season's team (it picks from that team's players: sports/scope.ts),
    *  else null (a league's slate, a matchup's own two teams); `filling` while its players are still being fetched (a season just added:
    *  nobody to count yet, so the sheet reads it again). Null on a show. */
@@ -85,11 +88,11 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const opts = await startOptions(user, seasonId, couchId, again, now, late, start);
   // An aired season at your own pace takes the wizard too (the user, 2026-11-09): it starts where the season's starts say.
   if (opts.blocked) return { ...opts, wizard: null, againSpec: null };
-  const [{ pack, ctx }, asks, tells, made, teams] = await Promise.all([packFor(user, seasonId, opts.couch.id, now), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId)]);
+  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
-  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions) : null };
+  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions) : null };
 }
 
 /** Run it back's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */

@@ -11,7 +11,7 @@ part in the design, or a part's frame is gone from the mock.
 | | Proven by | Drawn in |
 |---|---|---|
 | Your own moments when making a game | flags.ts OWN_MOMENTS is off: Start takes a show's own moments (own-moments.ts, onto the couch's copy); its row is B2's, a sport's draft by stats has none yet (BACKLOG 431) | a-fantasy-scoring, d-scoring, d-bingo, e-stats |
-| A season's suggested moments | flags.ts SUGGESTED_MOMENTS is off (plan step E5) | a-menu's Try examples; d-bingo's squares |
+| A season's suggested moments | flags.ts SUGGESTED_MOMENTS is off: Setup rates them and Start's read offers them (suggested-moments.ts); the desk's Setup row and Start a game's offer are screens to come (BACKLOG 432) | a-menu's Try examples; d-bingo's squares |
 | A pick game made from a draft's base (and back) | gallery-coverage: get.by=pick, score.by=survive have no home: they're bases, never changes | a-menu: a pool is its own square (by design) |
 | The show's calls as an answer | gallery-coverage: ask.answer=calls has no home: its base only | d-qtwists (The show's calls is a base) |
 | A call that opens late, before the finale (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | not drawn yet: a question's Opens row |

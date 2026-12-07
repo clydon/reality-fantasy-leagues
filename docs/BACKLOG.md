@@ -899,10 +899,13 @@ A moment about the game is your own yes or no question (built). Left: a sport's 
 oddity about a player (an overturned ABS call) has nowhere to score; it needs the couch's word as a stat line of its own. flags.ts
 OWN_MOMENTS turns on with B2's "Add your own moment" row (the sheet sends `own`; today's sheet is replaced, so it isn't wired). Size M.
 
-**432. E5: a season's suggested moments (2026-12-07; the plan's decision 28).** The desk's Setup runs our feasibility ask (the ChatGPT
-bot) over a per-kind list (own-moments.tsx suggestionsFor's) and stores those research answers reliably as the season's suggestions,
-with their question words; Start a game reads them (a tap adds one at once, as a G1 added moment); flags.ts SUGGESTED_MOMENTS on.
-Size M.
+**432. E5's screens: a season's suggested moments (2026-12-07; the plan's decision 28).** The engine and data are built:
+suggested-moments.ts rates the show's kind's list (suggested-moments.js, one list with the sheet's) in one ask to our bot and keeps
+the reliable ones about someone (season_moment_suggestions, migration 0473); GET/POST `/api/desk/seasons/[id]/suggested`; the
+wizard's read carries `suggested`; POST `/api/seasons/[id]/added-moments { suggested }` adds one at once (check-suggested-moments.js,
+12 of 12, with the stand-in bot). Left, both UI: the desk's Setup row to run it (beside Made-for games), and Start a game's offer
+(a-menu's Try examples, d-bingo's squares, the scoring part's moments), drawn with B2 through the design process; then flags.ts
+SUGGESTED_MOMENTS on. Size S once B2's frames are set.
 
 **433. The AI writer and the couch's word (2026-12-07).** Neither of Describe's requests offers "the couch settles it": the small ask
 and the shortlist (its first asks since 2026-12-06) list the catalog's question kinds, which your own question isn't, and the full

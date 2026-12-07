@@ -61,16 +61,35 @@ export async function addMoment(user: SessionUser, seasonId: string, body: { ask
   const offer = ((rows[0].result as { offers?: { moments?: Offer[] } } | null)?.offers?.moments ?? [])[index];
   if (!offer || typeof offer.question !== "string" || !offer.question.trim()) throw new HttpError(400, "Our check didn't offer a moment there");
   const words = rows[0].words as string;
-  // A couch that plays this season by its own copy of the rules (Make it ours) reads its copy's moments, not the season's.
-  if (rows[0].couch_id) {
-    const { rows: here } = await pool.query("SELECT id FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL AND state->'settings'->>'showId' = $2 AND state->'settings'->>'wikiSeason' = $3", [
-      rows[0].couch_id,
-      rows[0].slug,
-      String(rows[0].season_number),
-    ]);
-    if (await copyOf(here.map((r) => r.id as string))) throw new HttpError(409, "Your couch plays this season by its own rules, so a moment added to the season wouldn't reach its games");
-  }
+  if (rows[0].couch_id) await refuseOnCopy(rows[0].couch_id as string, rows[0].slug as string, rows[0].season_number as number);
+  return addOffer(user, seasonId, offer, words, now);
+}
 
+/** A couch that plays this season by its own copy of the rules (Make it ours) reads its copy's moments, not the season's: a moment
+ *  added to the season wouldn't reach its games. */
+async function refuseOnCopy(couchId: string, slug: string, seasonNumber: number) {
+  const { rows: here } = await pool.query("SELECT id FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL AND state->'settings'->>'showId' = $2 AND state->'settings'->>'wikiSeason' = $3", [couchId, slug, String(seasonNumber)]);
+  if (await copyOf(here.map((r) => r.id as string))) throw new HttpError(409, "Your couch plays this season by its own rules, so a moment added to the season wouldn't reach its games");
+}
+
+/**
+ * E5 (docs/PLAN-create-a-game.md decision 28; BACKLOG 432): one of the season's suggested moments added at once (suggested-moments.ts
+ * rated it reliable at the desk's Setup), the same way a typed one's offer is. `label`: the suggestion's.
+ */
+export async function addSuggested(user: SessionUser, seasonId: string, couchId: string | null, label: unknown, now = new Date()): Promise<AddedMomentResult> {
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  const { suggestedMoments } = await import("./suggested-moments");
+  const s = (await suggestedMoments(seasonId)).find((m) => m.label === label);
+  if (!s) throw new HttpError(404, "That isn't one of the season's suggested moments");
+  if (couchId) {
+    const { rows } = await pool.query("SELECT s.slug, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+    if (rows[0]) await refuseOnCopy(couchId, rows[0].slug as string, rows[0].season_number as number);
+  }
+  return addOffer(user, seasonId, { label: s.label, question: s.question, reliable: "high" }, s.label, now);
+}
+
+/** An offer (a typed ask's, or a suggestion's) added to the season's rulebook as a moment research asks from the next to air. */
+async function addOffer(user: SessionUser, seasonId: string, offer: Offer, words: string, now: Date): Promise<AddedMomentResult> {
   // The season's rulebook, made from its show's format if it has none yet (as the desk's pages make it).
   const made = (await ensureSeasonRulebook(pool, seasonId))?.row;
   if (!made) throw new HttpError(404, "Season not found");
