@@ -1,9 +1,9 @@
 # Plan: creating a game (design rounds 24 to 24d)
 
-> **Status (2026-12-07): Designed, decided by the user; B0 mostly built** (branch create-a-game-design, ea455e79 to a964a509, not
-> pushed). A human walkthrough design session and its three follow-ups, all on 2026-12-07. Every decision below is the user's or was
-> taken on their word ("take your recs"). Left of B0: E8's couch-settled moment about a person, and E5 (BACKLOG 431, 432). Next: B1,
-> the screens, after the user's look.
+> **Status (2026-12-07): Designed, decided by the user; B0 built** (branch create-a-game-design, ea455e79 to 8a86c44c, not pushed;
+> migrations 0472 and 0473, additive, applied locally only). A human walkthrough design session and its three follow-ups, all on
+> 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
+> is BACKLOG 430 to 434. Next: B1, the screens, after the user's look.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -115,9 +115,13 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   - Your own question in a season game (`ownQuestion`, `addOwnQuestion`), settled by the couch's word (decisions 25 to 27:
     `couch-word.js`, migration 0472 `couch_words`, `couch-words.ts`, POST `/api/seasons/[id]/couch-words`) or research.
   - Tests: `tests/create-*.test.js`, show-calls.test.js's own question; `scripts/dev-test/check-couch-words.js` on the local DB.
-  **Left of B0:** E8's couch-settled moment about a person (BACKLOG 431; a moment about the game is already your own yes or no
-  question, a research one is G1's added moment with What's worth points) and E5 (BACKLOG 432). The screens the engine changes reach
-  are BACKLOG 430.
+  - E8, your own moments at Start (own-moments.ts): onto the couch's Make it ours copy worth 0, their points in the new game,
+    answered and settled as the couch's own moments are (check-own-moments.js). E5, suggested moments (suggested-moments.ts,
+    migration 0473): the desk's Setup rates the show's kind's list with our bot; Start's read offers them; a tap adds one
+    (check-suggested-moments.js).
+  **Left after B0:** the screens it reaches (BACKLOG 430: the couch's Say move, E5's Setup row and offer, the flags turned on with
+  B2's rows), a sport's draft's own oddities (431), Describe and the couch's word, and the full request's size (433), research
+  settling your own episode number (434).
 - **B1, the sheet:** the header, say it with examples (Describe's answer behind it, unchanged), chips, squares with Your own last,
   Every kind of game as tiles. Replaces the gallery's Step 1 of 3.
 - **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
