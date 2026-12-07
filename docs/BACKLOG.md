@@ -904,10 +904,13 @@ bot) over a per-kind list (own-moments.tsx suggestionsFor's) and stores those re
 with their question words; Start a game reads them (a tap adds one at once, as a G1 added moment); flags.ts SUGGESTED_MOMENTS on.
 Size M.
 
-**433. The AI writer and the couch's word (2026-12-07).** The writer's prompt leaves the couch's word out (game-words manual.js
-`screens`), so Describe's measured accuracy (98% found) and the prompt's length are unchanged. Whether Describe should offer "the
-couch settles it" for what research can't answer is a call to measure first (scripts/dev-test/describe-questions.js). The prompt
-sits at 49,949 of its 50,000 characters: anything added to it needs a trim. Size M.
+**433. The AI writer and the couch's word (2026-12-07).** Neither of Describe's requests offers "the couch settles it": the small ask
+and the shortlist (its first asks since 2026-12-06) list the catalog's question kinds, which your own question isn't, and the full
+request (now only the fallback when our check refuses the small answer, and a typed change to a held game) leaves it out on purpose
+(game-words manual.js `screens`). Whether Describe should offer it for what research can't answer is a call to measure first
+(scripts/dev-test/describe-questions.js). The full request was never trimmed when the small ones came in: it sits at 49,949 of its
+test's 50,000-character cap, so anything added to the engine's vocabulary that it lists needs a trim there (or a fresh look at
+whether the fallback still needs every line). Size M.
 
 **434. Research settling your own episode number (2026-12-07).** Your own over/under on an episode's number ("the endurance challenge
 lasts 45.5 minutes") is settled by the couch only: G1's added moments are a yes or no about each person, so research has no way to
