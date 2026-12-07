@@ -892,12 +892,12 @@ built are the plan's decisions 24 to 28. Next: B1 (the sheet) after the user's l
 - The live own over/under: `ownAsk` takes it; its row in the setup (line stepper, unit chips) is B4's.
 Size M, spread over B1 to B5.
 
-**431. E8's last piece: a couch-settled moment about a person (2026-12-07; PLAN-create-a-game.md B0).** A moment about the game is
-your own yes or no question (built); a research one is G1's added moment plus What's worth points (built). Left: a moment the couch
-says happened to someone, scoring whoever holds them (the user's 2026-11-18 rule). Needs the league's own moments in the scoring
-catalog (today formatOf is the season's rulebook and ActiveRosterLogic.addEvent refuses any other kind), the couch's word on it
-(couch_words, its question `own-<id>`, an answer of who) stamped as events before scoring, and its points in the spec. Then flags.ts
-OWN_MOMENTS on. Size L.
+**431. E8's sports half: a couch-settled oddity about a player in a sport's draft (2026-12-07; PLAN-create-a-game.md B0).** The show
+half is built: Start's `own` puts a moment on the couch's Make it ours copy worth 0, answered and settled as the couch's own moments
+are, and gives it its points in the new game (own-moments.ts; the user's "the couch's copy, worth 0"; check-own-moments.js 13 of 13).
+A moment about the game is your own yes or no question (built). Left: a sport's draft scores by stats and has no rulebook copy, so an
+oddity about a player (an overturned ABS call) has nowhere to score; it needs the couch's word as a stat line of its own. flags.ts
+OWN_MOMENTS turns on with B2's "Add your own moment" row (the sheet sends `own`; today's sheet is replaced, so it isn't wired). Size M.
 
 **432. E5: a season's suggested moments (2026-12-07; the plan's decision 28).** The desk's Setup runs our feasibility ask (the ChatGPT
 bot) over a per-kind list (own-moments.tsx suggestionsFor's) and stores those research answers reliably as the season's suggestions,

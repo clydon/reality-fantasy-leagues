@@ -265,11 +265,13 @@ export async function changeOurs(
   scope: BackstageScope,
   body: { off?: unknown; add?: { label?: unknown; counted?: unknown; points?: unknown }; remove?: unknown },
   opts: { preview?: boolean } = {}
-): Promise<{ lines: PreviewLine[] } | { batch: string | null }> {
+): Promise<{ lines: PreviewLine[] } | { batch: string | null; added?: string }> {
   const { games } = await ruleGames(scope);
   if (!games.length) throw new HttpError(403, "Only a Commissioner changes the rules");
   const copy = await copyOf(games.map((g) => g.leagueId));
   if (!copy) throw new HttpError(409, "Make it ours first");
+  // The moment `add` made (its id), for a game that gives it points of its own (Start a game's own moments, own-moments.ts).
+  let added: string | undefined;
   const edits = await inForceEdits(pool, copy.id);
   const now = blocksAt(copy.blocks, edits, Infinity);
   const base = structuredClone(copy.blocks) as RulebookBlocks & { momentNotes?: Record<string, Record<string, unknown>> };
@@ -310,6 +312,7 @@ export async function changeOurs(
     for (let i = 2; used.has(id); i++) id = `${stem}${i}`;
     base.customMoments = [...(base.customMoments ?? []), { id, label, counted, answeredBy: "league" } as never];
     base.points = { ...(base.points ?? {}), [id]: Math.round(points * 2) / 2 };
+    added = id;
     text = `Added a moment the couch answers: ${label}`;
     tier = 1;
   } else if (typeof body.remove === "string") {
@@ -342,7 +345,7 @@ export async function changeOurs(
     batch,
     undo: { type: "rulebook", action: "blocks", rulebookId: copy.id, before: copy.blocks, version: saved.rulebook.version },
   }));
-  return { batch };
+  return { batch, ...(added ? { added } : {}) };
 }
 
 /** A show change waiting on the copy: Add it (in force from its episode, previewed first) or Skip it. */

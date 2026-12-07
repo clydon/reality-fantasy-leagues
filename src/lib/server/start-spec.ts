@@ -24,6 +24,7 @@ import { asksToday, packFor } from "./game-words";
 import { refused } from "./game-writes";
 import { makeLeague } from "./new-game";
 import { copyOf } from "./ours";
+import { addOwnMoments, ownMomentsOf } from "./own-moments";
 import { leaguePhases, scheduleOf, settleIn } from "./phase-starts";
 import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
@@ -39,7 +40,8 @@ import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, star
 //
 //   GET  /api/seasons/[id]/start?couch=&wizard=1   startOptions, plus `wizard`: the page, the season's last episode when it's
 //                                                   known, and the asks of our bot left today
-//   POST /api/seasons/[id]/start?couch=  { spec, name?, tell?, bots?, level?, late?, made? }   Start from a spec
+//   POST /api/seasons/[id]/start?couch=  { spec, name?, tell?, bots?, level?, late?, made?, own? }   Start from a spec (own: your
+//                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts)
 //   POST /api/seasons/[id]/start?couch=  { undo: leagueId }                                     the 10-second Undo
 //
 // Start it tells the couch (only those who watch the show or play it there: U1's note) after a 10-second hold: the push waits in
@@ -167,7 +169,7 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
@@ -181,6 +183,8 @@ export async function startFromSpec(
   const couch = opts.couch.id;
   const { ctx } = await packFor(user, seasonId, couch, now);
   const spec = structuredClone(body.spec) as Record<string, unknown>;
+  // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here (own-moments.ts), once the game is made.
+  const own = ownMomentsOf(body.own, spec, couch);
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
   // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
   // it's on now (ON_AIR_MS), opened past its start, as ever.
@@ -372,6 +376,12 @@ export async function startFromSpec(
   if (!leagueId) throw new HttpError(500, "Couldn't make the game, try again");
   if (staged) {
     await makeStages(user, leagueId, name, spec, { ...row, label: opts.label }, couch!, copy?.id ?? null, ctx, new Map(), false).catch(async (e) => {
+      await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
+      throw e;
+    });
+  }
+  if (own) {
+    await addOwnMoments(user, seasonId, couch!, leagueId, own).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
       throw e;
     });
