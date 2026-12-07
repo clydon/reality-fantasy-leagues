@@ -433,6 +433,15 @@ const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max,
 
 /** Computer players' most seats (computer-players.ts MAX_BOTS: tests/create-catalog-b0.test.js holds them equal). */
 const MAX_BOTS = 5;
+/** A sport's points for each stat (score.points), {} when it has none. */
+const statPoints = (s) => (isObj(s) && isObj(s.score) && isObj(s.score.points) ? s.score.points : {});
+/** A stat's points set (0 leaves it out). */
+function withStat(s, key, points) {
+  const map = { ...statPoints(s) };
+  if (!points) delete map[key];
+  else map[key] = points;
+  return { ...s, score: { ...s.score, points: map } };
+}
 /** A control on what Start sends with the game, not the spec (computer players: { bots: { n, level } }). */
 const startField = (key, def) => ({
   read: (o) => (isObj(o) && isObj(o.bots) && o.bots[key] !== undefined ? o.bots[key] : def),
@@ -1054,6 +1063,29 @@ const CHANGES = [
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'bounty')) }),
     controls: [chips('points', 'A bounty is', [[1, '1'], [2, '2'], [3, '3']], { min: 0.5, max: S.MAX_BOUNTY, step: 0.5 }, 2, field('score.bounty.points', 2))],
   },
+  // B0 (decisions 12 and 21: sports scoring, presets first, every stat editable under them; e-stats): a sport's draft scored by
+  // its stats, each stat's points. A sport that counts receptions has fantasy football's three presets by a reception's points.
+  {
+    id: 'stats', row: 'scoring', kinds: ['draft'], sport: true, name: 'Points for each stat', line: 'Standard, Half PPR, PPR, or each stat your way', icon: 'chart',
+    homes: { 'score.by': ['stats'] },
+    fits: (s, pg) => fitsOr(pg && pg.sport && isObj(s.score) && s.score.by === 'stats' && !Array.isArray(s.score.categories), "Points for each stat are a sport's points game"),
+    on: (s) => isObj(s.score) && s.score.by === 'stats' && !Array.isArray(s.score.categories),
+    controls: [
+      { ...segment('preset', 'Scoring', null, [['standard', 'Standard', 'No points for a catch'], ['half', 'Half PPR', 'Half a point a catch'], ['ppr', 'PPR', 'A point a catch'], ['own', 'Your own', 'Each stat as you set it']], 'half', {
+        read: (s) => { const r = statPoints(s).REC; return r === undefined || r === 0 ? 'standard' : r === 0.5 ? 'half' : r === 1 ? 'ppr' : 'own'; },
+        write: (s, v) => (v === 'own' ? s : withStat(s, 'REC', { standard: 0, half: 0.5, ppr: 1 }[v])),
+      }), when: (s, pg) => !!(pg && pg.ctx && Array.isArray(pg.ctx.stats) && pg.ctx.stats.some((x) => x.key === 'REC')) },
+      { id: 'points', label: 'Each stat', kind: 'stats', vocab: null, options: [], def: null, more: false,
+        // Every stat the sport counts, with its points here (0: it scores nothing); a yard's fraction ("1 per 25") is the screen's to say.
+        optionsFor: (pg, s) => ((pg && pg.ctx && Array.isArray(pg.ctx.stats) ? pg.ctx.stats : [])).map((x) => [x.key, String(x.label || x.key), statPoints(s)[x.key] || 0]),
+        read: (s) => ({ ...statPoints(s) }),
+        // { key, points }: one stat's; 0 leaves it out (scores nothing), one the sport doesn't count changes nothing.
+        write: (s, v, pg) => {
+          const known = pg && pg.ctx && Array.isArray(pg.ctx.stats) ? pg.ctx.stats.some((x) => x.key === (isObj(v) && v.key)) : false;
+          return known && Number.isFinite(Number(v.points)) ? withStat(s, v.key, Number(v.points)) : s;
+        } },
+    ],
+  },
   { id: 'streakx', row: 'scoring', kinds: ['pick'], name: 'Worth more on a streak', line: 'Each right pick in a row counts more', icon: 'streak', coming: 'later', homes: { 'multiply.on': ['streak'] }, on: () => false },
   { id: 'pickedx', row: 'scoring', kinds: ['draft'], name: 'Worth more drafted late', line: 'A late pick that scores counts more', icon: 'clock', coming: 'later', homes: { 'multiply.on': ['picked'] }, on: () => false },
 
@@ -1222,6 +1254,27 @@ const CHANGES = [
       segment('timer', 'A clock on each pick', null, S.DRAFT_TIMERS.map((t) => [t, t ? `${t / 60} min` : 'None']), 0, room('timer', 0)),
       segment('away', 'Someone away', null, [['wait', 'Wait for them'], ['queue', 'Use their list']], 'wait', room('away', 'wait'), true),
     ],
+  },
+  // B0 (decision 10: a lock by the day or the week; e-cats, e-week): when a sport's moves lock, each way our check plays here.
+  {
+    id: 'lock', row: 'details', sport: true, name: 'Lineups lock', line: "At each game's start, the day's first, or the week's first", icon: 'clock',
+    homes: { closes: ['daily', 'weekly', 'game'] },
+    fits: (s, pg) => fitsOr(pg && pg.sport, "A lock by the day or the week is a sport's"),
+    on: (s, pg) => !!(pg ? pg.sport : true),
+    // Its homes are the sport's own locks (homes above); at the start is every game's (the pace cards' At airtime).
+    controls: [{ ...segment('closes', 'They lock', null, [['game', "At each one's own game", 'The rest stay yours to change until theirs start'], ['daily', "Each day's first game", 'For every game that day'], ['weekly', "The week's first game", 'For every game that week'], ['start', 'As each part starts']], 'start', {
+      read: (s) => s.closes || 'start',
+      // Waivers every game day go only with a lock at each game (the engine's, BACKLOG 219): a lock by the day or the week brings them
+      // back to once a part, as a weekly league's are.
+      write: (s, v) => {
+        const w = isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null;
+        const out = { ...s, closes: v };
+        if (v !== 'game' && w && w.daily) out.extras = { ...s.extras, waivers: Object.fromEntries(Object.entries(w).filter(([k]) => k !== 'daily')) };
+        return out;
+      },
+    }),
+      optionsFor: (pg, s) => [['game', "At each one's own game", 'The rest stay yours to change until theirs start'], ['daily', "Each day's first game", 'For every game that day'], ['weekly', "The week's first game", 'For every game that week'], ['start', 'As each part starts']]
+        .filter(([v]) => (isObj(s) && s.closes === v) || check(changeById('lock').controls[0].write(clone(s), v), pg).ok) }],
   },
   {
     // Just me (docs/design-round/couch-quiet-journey.md, the user took the recommendation 2026-12-06): at Start, nobody new is a game
@@ -1571,7 +1624,7 @@ function fitToLimits(spec, pg) {
 function changeStates(spec, row, pg) {
   const kind = kindOf(spec);
   return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport))).map((c) => {
-    const on = !!(c.on && c.on(spec));
+    const on = !!(c.on && c.on(spec, pg));
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
     if (!why && !on && c.apply) {
@@ -1581,7 +1634,7 @@ function changeStates(spec, row, pg) {
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
     // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
     const lim = limitsFor(spec, pg);
-    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
+    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec, pg))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
     return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }

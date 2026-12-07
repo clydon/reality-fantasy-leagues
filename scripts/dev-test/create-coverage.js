@@ -144,7 +144,7 @@ const SAID = {
   words: "a choice of words or of who: said in the summary",
   time: "a time: said as the time",
   rule: "a rule of play: said in the summary",
-  list: "its own list on the part: each moment with − and + (d-scoring)",
+  list: "its own list on the part: each moment or stat with − and + (d-scoring, e-stats)",
 };
 const s_ = (why) => ["said", why];
 const CONTROLS = {
@@ -152,7 +152,7 @@ const CONTROLS = {
   "share.people": D("share", "d-who-share"),
   "handicap.points": D("handicap", "d-who-teams"), "handicap.newTo": s_("words"),
   "bot.n": s_("num"), "bot.level": s_("words"),
-  "shows.points": s_("list"),
+  "shows.points": s_("list"), "stats.preset": s_("words"), "stats.points": s_("list"), "lock.closes": s_("time"),
   "matchups.playoffs": D("bracket", "d-win-h2h"), "matchups.odd": s_("edge"), "matchups.quiet": s_("edge"),
   "weeks.ties": s_("edge"),
   "knockouts.at": D("knock", "d-win-knock"), "knockouts.every": D("knock", "d-win-knock"), "knockouts.out": D("knock", "d-win-knock"), "knockouts.tie": s_("edge"), "knockouts.quiet": s_("edge"), "knockouts.oneLeft": D("knock", "d-win-knock"),
