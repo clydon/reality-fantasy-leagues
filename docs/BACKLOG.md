@@ -922,9 +922,9 @@ answer a number about the episode. An added episode fact with a number, rated by
 **435. Start a game's sheet: what B1's last look left (2026-12-07).** Built in B1 (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem);
 listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the lit chip can sit half off its row (Questions: scroll it
 into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
-this season: word it from the moment's short name, or pick a shorter counted moment). Two calls wait on the user, in the story: the
-▾ on a square's values (kept as the mock draws them), and whether the one-tap ready-made game comes back now that Saved holds the
-season's made-for games. Size S.
+this season: word it from the moment's short name, or pick a shorter counted moment). One call waits on the user, in the story: the
+▾ on a square's values (kept as the mock draws them). (The made-for games under Saved, with no one-tap ready plate: the user's "fine",
+2026-12-07, the plan's decision 29.) Size S.
 
 **436. Revisit B1's stand-ins once the create-a-game plan is done (the user, 2026-12-07: "make sure we take note of these to revisit
 after the plan is done").** B1 left four things to later steps (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem, "Left for

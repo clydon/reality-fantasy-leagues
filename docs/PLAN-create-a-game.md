@@ -92,6 +92,10 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 28. **E5's suggested moments:** the desk's Setup runs our feasibility ask (the ChatGPT bot, no paid keys) over a per-kind list and
     keeps the ones research answers reliably as the season's suggestions; a tap adds one at once.
 
+**The user's word on B1 (2026-12-07).**
+29. **The ready-made games live under Saved** (the user: "Ready made under saved is fine"): the season's made-for games share the
+    Saved chip with your saved games; the gallery's one-tap ready plate isn't brought back.
+
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
 ## The build, in steps (each a session)
@@ -129,8 +133,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   from the catalog's categories and each game's verdict; tests/create-menu.test.js) and `gallery-bold/menu.tsx` (say it, examples from
   the season's own over/under, draft size and suggested moments, a sport's from its next matchup; squares drawn from the spec each
   opens; Your own; the tiles). Survivor 51's sheet is 949 px (it was 7,557). The old category gallery's code is gone. Your own fills
-  say it until B2 draws its screen; Saved holds your saved games and the season's made-for ones (the ready-made plate is gone, a call
-  for the user); a league's sheet has no This game chip until B5's matchup door. Left: BACKLOG 435.
+  say it until B2 draws its screen; Saved holds your saved games and the season's made-for ones (the ready-made plate is gone: the
+  user's "fine", decision 29); a league's sheet has no This game chip until B5's matchup door. Left: BACKLOG 435.
 - **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
 - **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
