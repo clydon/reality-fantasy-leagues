@@ -686,6 +686,9 @@ declare const StateLogic: {
     lineupFor(state: LeagueState, epId: string, playerId: string): string[];
     /** True when lineupFor is carrying an earlier episode's lineup rather than one set for this episode. */
     lineupIsCarried(state: LeagueState, epId: string, playerId: string): boolean;
+    /** Backups (E3, 2026-12-08): a lineup set without spoilers, its bench in order for a starter gone before the episode. */
+    setBackups(state: LeagueState, epId: string, playerId: string, order: string[] | null, size: number): boolean;
+    backupsIn(state: LeagueState, epId: string, playerId: string): string[];
     /** Settings Round 3b (BACKLOG 165): the starters the bench filled for a seat this episode ([] when none, or set by hand). */
     filledFor(state: LeagueState, epId: string, playerId: string): string[];
     isLineupLocked(state: LeagueState, epId: string, now?: number): boolean;

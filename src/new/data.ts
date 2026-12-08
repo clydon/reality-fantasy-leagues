@@ -436,12 +436,12 @@ export function useSeasonGame(seasonId: string, couchId: string | null, leagueId
   });
 }
 
-/** One game as it stands past your mark (GET .../games?only=&ahead=1; E3, BACKLOG 448): read only once a seat behind chooses to set the
- *  lineup open ahead of its locked week (its warning said it shows who's still in). */
+/** One game with its lineup the one open ahead of your locked week, on the team as you've seen it (GET .../games?only=&ahead=blind; E3,
+ *  BACKLOG 448): read once a seat behind opens that lineup to set it without spoilers. */
 export function useSeasonGameAhead(seasonId: string, couchId: string | null, leagueId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["new-design", "game-ahead", seasonId, couchId, leagueId],
-    queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${seasonId}/games?only=${encodeURIComponent(leagueId)}&ahead=1${couchId ? `&couch=${encodeURIComponent(couchId)}` : ""}`),
+    queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${seasonId}/games?only=${encodeURIComponent(leagueId)}&ahead=blind${couchId ? `&couch=${encodeURIComponent(couchId)}` : ""}`),
     staleTime: 0,
     enabled,
   });
@@ -778,8 +778,10 @@ const episode = (leagueId: string, epId: string) => `/api/leagues/${leagueId}/ep
 
 export const moves = {
   // Round 5 (B2): `captainId` names the captain with the lineup (null: none); left out, the captain stays as it is.
-  lineup: (leagueId: string, epId: string, playerId: string, castawayIds: string[], captainId?: string | null) =>
-    send(`${episode(leagueId, epId)}/lineups/${encodeURIComponent(playerId)}`, "PUT", captainId === undefined ? { castawayIds } : { castawayIds, captainId }),
+  // `blind` (E3): set without spoilers, from the team as you've seen it (the route keeps someone who has since left, says nothing).
+  // `backups` with `blind`: the bench in the order they'd come in for a starter who's gone (the user, 2026-12-08).
+  lineup: (leagueId: string, epId: string, playerId: string, castawayIds: string[], captainId?: string | null, blind?: boolean, backups?: string[]) =>
+    send(`${episode(leagueId, epId)}/lineups/${encodeURIComponent(playerId)}`, "PUT", { castawayIds, ...(captainId === undefined ? {} : { captainId }), ...(blind ? { blind: true, backups: backups ?? [] } : {}) }),
   // Round 5 (B2): a pool's second pick, beside a first already made (null takes it back).
   second: (leagueId: string, epId: string, playerId: string, castawayId: string | null) =>
     castawayId

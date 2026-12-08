@@ -158,6 +158,8 @@ export interface GameHere {
   readOnly?: true;
   /** A couch member who plays none of it, opening its page (show games slice 3): read-only, and everything a player reads about it. */
   watcher?: true;
+  /** Set without spoilers (E3): its lineup the one open ahead of your locked week, on the team as you've seen it. */
+  aheadBlind?: boolean;
   /** Every seat's mark, by player (seatsIn): a game at your own pace says where the others are. */
   marks?: Map<string, number | null>;
   /** Step A11 part 2b: a game of questions that races or knocks players out, its answers, read once for its walk (answer-points.ts
@@ -296,9 +298,9 @@ export async function seasonGames(
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
   const got = await gamesHere(user, seasonId, couchId, ro, o.only, o.running ? { over: "skip" } : {});
   const seen = got.seen;
-  // `ahead` (E3, BACKLOG 448): one game as it stands, past your mark, for the move open ahead of a week that's locked for you. Only when
-  // asked (the seat chose to see it), only a game played together (at your own pace nothing is ahead of your mark), never read-only.
-  const here = o.ahead && o.only && !ro ? got.here.map((h) => (StateLogic.GhostLogic.ownPace(h.state) ? h : { ...h, mark: null })) : got.here;
+  // `ahead` (E3, BACKLOG 448; the user 2026-12-08): one game at your mark as always, its lineup the one open ahead of the week that's
+  // locked for you, on the team as you've seen it (set without spoilers: gameView's aheadBlind). Never past your mark, never read-only.
+  const here = o.ahead && o.only && !ro ? got.here.map((h) => ({ ...h, aheadBlind: true })) : got.here;
   // B3: the running read leaves out a finished game with an end of its own (the state can't always say: then its view does).
   const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf).map(({ view }) => view);
   return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };
@@ -524,7 +526,7 @@ export async function viewWithCalls(user: SessionUser, seasonId: string, h: Game
   const marks = await paceMarks(h.game.leagueId, h.state, undefined, memo).catch(() => new Map<string, number>());
   // How it plays says when a moment the show adds counts (BACKLOG 243): the game's choice, else the show's default.
   const ref = h.state.settings.rulebook && !h.state.settings.newMoments ? { ...h.ref, newMoments: await showNewMoments(seasonId) } : h.ref;
-  const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks, watcher: !!h.watcher });
+  const view = gameView(ref, h.state, h.readOnly ? null : h.playerId, h.mark, h.userOf, calls ?? undefined, { marks, watcher: !!h.watcher, aheadBlind: !!h.aheadBlind });
   // A game at your own pace: where the others are, for its plate and its reveal button, and the season's last episode
   // (docs/PLAN-own-pace-games.md).
   if (!h.readOnly && StateLogic.GhostLogic.ownPace(h.state)) {

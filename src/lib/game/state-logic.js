@@ -4709,11 +4709,46 @@ class ActiveRosterLogic {
     if(!ep) return [];
     if(ep.lineups && Object.prototype.hasOwnProperty.call(ep.lineups, playerId)){
       const set = ep.lineups[playerId] || [];
-      if(!set.length || (!((state.midSeason && state.midSeason.log) || []).length && !IrLogic.moves(state).length)) return set;
+      const bk = ep.lineupBackups && ep.lineupBackups[playerId];
+      if(!bk && (!set.length || (!((state.midSeason && state.midSeason.log) || []).length && !IrLogic.moves(state).length))) return set;
       const gone = ActiveRosterLogic.letGoBefore(state, playerId, ep.number);
-      return gone.size && set.some(id => gone.has(id)) ? set.filter(id => !gone.has(id)) : set;
+      const kept0 = gone.size && set.some(id => gone.has(id)) ? set.filter(id => !gone.has(id)) : set;
+      return bk ? ActiveRosterLogic.withBackups(state, ep, playerId, kept0, bk) : kept0;
     }
     return ActiveRosterLogic.carriedLineup(state, ep, playerId);
+  }
+  // Backups (E3, the user 2026-12-08): a lineup set ahead without spoilers by a seat behind names its bench in order, and for each
+  // starter gone before the episode (gone home before it, or let go) the next backup who carries into it takes the spot; a spot stays
+  // empty only when every backup is gone too. `bk`: { order, size } (size: how many it started, which may count someone the lineup route
+  // left out because they were already off the team). A read rule like carriedLineup's: nothing is written at the lock, and a viewer at
+  // an earlier mark (GhostLogic.viewFor) sees the starters as chosen.
+  static withBackups(state, ep, playerId, set, bk){
+    const held = ActiveRosterLogic.heldFor(state, playerId, ep.number);
+    const kept = set.filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held));
+    const slots = ActiveRosterLogic.activeSlots(state) || Infinity;
+    const room = Math.min(Number.isInteger(bk.size) ? bk.size : set.length, slots) - kept.length;
+    if(!(room > 0)) return kept;
+    const order = Array.isArray(bk.order) ? bk.order : [];
+    return kept.concat(order.filter(cid => !kept.includes(cid) && ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held)).slice(0, room));
+  }
+  /** The starters a lineup's backups put in for an episode (withBackups): [] when none came in. For the reveal's "so Joe started". */
+  static backupsIn(state, epId, playerId){
+    const ep = state.episodes.find(e => e.id === epId);
+    const bk = ep && ep.lineupBackups && ep.lineupBackups[playerId];
+    if(!bk) return [];
+    const chosen = new Set((ep.lineups && ep.lineups[playerId]) || []);
+    return ActiveRosterLogic.lineupFor(state, epId, playerId).filter(cid => !chosen.has(cid));
+  }
+  /** A lineup's backups set (or taken away with null): the bench in the order they'd come in, and how many it started. */
+  static setBackups(state, epId, playerId, order, size){
+    const ep = state.episodes.find(e => e.id === epId);
+    if(!ep) return false;
+    if(order === null){
+      if(ep.lineupBackups) delete ep.lineupBackups[playerId];
+      return true;
+    }
+    ep.lineupBackups = { ...(ep.lineupBackups || {}), [playerId]: { order: [...order], size } };
+    return true;
   }
   // The lineup a player carries into an episode from their most recent earlier one (lineupFor's, for one not set for it).
   static carriedLineup(state, ep, playerId){

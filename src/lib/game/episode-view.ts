@@ -267,6 +267,8 @@ export interface RevealStarter {
   why: string;
   /** The tribe they were in for the episode (the reveal's plates; absent on a reveal made before they carried it). */
   tribe?: FaceTribe | null;
+  /** A backup who came in (a lineup set without spoilers, E3): whom for, and the episode they went home in. */
+  cameInFor?: { name: string; episode: number | null } | null;
 }
 
 export interface RevealGame {
@@ -301,7 +303,7 @@ export interface RevealPart {
   out: OutFace[];
   happened: Happened[];
   /** Weekly Lineup: your starters and what they scored. */
-  lineup: { gameName: string; starters: RevealStarter[]; total: number; soFar: boolean } | null;
+  lineup: { gameName: string; starters: RevealStarter[]; total: number; soFar: boolean; empty?: { name: string; episode: number | null }[] } | null;
   game: RevealGame | null;
   predictions: RevealGame | null;
   table: RevealTable;
@@ -331,11 +333,24 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const b = teamEpisodeBreakdown(after, ep.id, me);
     // The why names nothing that tells a still-in starter's secret role (its points are the game's own, as its table counts them).
     const tells = telling(after);
+    // A lineup set without spoilers (E3, the user 2026-12-08): the starters chosen who had gone home before it, each with the backup who
+    // came in for them, in order (ActiveRosterLogic.backupsIn), and those with nobody left to come in (an empty spot).
+    // The choice as made (the lineup route's lineupsBlind: it names anyone it left out for being already off the team), else as stored.
+    const chosen = ((ep as { lineupsBlind?: Record<string, string[]> }).lineupsBlind?.[me] ?? ep.lineups?.[me] ?? []) as string[];
+    const came = (ep as { lineupBackups?: Record<string, unknown> }).lineupBackups?.[me] ? (StateLogic.ActiveRosterLogic.backupsIn(after, ep.id, me) as string[]) : [];
+    const started = new Set(b.started.map((s) => s.c.id));
+    const goneOf = (id: string) => {
+      const c = after.castaways.find((x) => x.id === id);
+      return { name: c?.name ?? id, episode: after.episodes.find((e) => e.id === c?.exitEpisodeId)?.number ?? null };
+    };
+    const left = (ep as { lineupBackups?: Record<string, unknown> }).lineupBackups?.[me] ? chosen.filter((id) => !started.has(id)).map(goneOf) : [];
+    const forOf = new Map(came.map((id, i) => [id, left[i] ?? null]));
     lineup = {
       gameName: game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n) })),
+      starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
+      ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),
     };
   }
 

@@ -13,7 +13,8 @@
 //
 //   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
-//        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again
+//        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
+//        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
 //
@@ -437,6 +438,11 @@ async function movesBefore(r, n) {
   const did = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] }).moves;
   for (const seat of r.seats) {
     if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
+    // --hands-off=<arch>: that seat's moves are left to a person in the browser (a story's shots), the driver makes none.
+    if (opt("hands-off") === seat.arch) {
+      did[seat.label] = "left to the browser (--hands-off)";
+      continue;
+    }
     if (seat.arch === "forgets" && n === FORGET) {
       did[seat.label] = "forgot (no move this week)";
       continue;
@@ -449,11 +455,44 @@ async function movesBefore(r, n) {
       did[seat.label] = `kept Ep ${k}'s lineup (set once)`;
       continue;
     }
-    const want = lineupFor(st, seat, pid, k);
+    // Behind in a game played together (strict here): the Fan sets the open lineup without spoilers, from the team as they've seen it
+    // (the user, 2026-12-08), so a starter may have gone home since: their spot scores nothing.
+    const behindStrict = PACE === "strict" && seat.arch === "behind" && n > 1 && (await markOf(r, seat)) < n - 1;
+    const want = behindStrict ? lineupFor(st, seat, pid, (await markOf(r, seat)) + 1) : lineupFor(st, seat, pid, k);
     if (seat.arch === "live") did[seat.label] = await browserLineup(r, n, k, want);
+    else if (behindStrict) did[seat.label] = await blindLineup(r, seat, n, k, want);
     else did[seat.label] = await apiLineup(r, seat, k, want);
   }
 }
+/** A lineup set without spoilers through the lineup route (blind), as a seat behind: the route must answer nothing but ok (no state, no
+ *  refusal naming anyone), and the game keeps whoever is still on the team; a starter gone since the seat's mark leaves an empty spot. */
+async function blindLineup(r, seat, n, k, want) {
+  const st = await stateOf(r.leagueId);
+  const ep = epRow(st, k);
+  if (!ep) return `no Ep ${k} to set`;
+  const pid = r.pids[seat.username];
+  // Its backups: the rest of its team as it has seen it, in its own order of preference (the user, 2026-12-08).
+  const mark = await markOf(r, seat);
+  const view = S().GhostLogic.viewFor(st, pid, mark);
+  const known = view.castaways.filter((c) => c.status === "active" && (c.ownerIds || []).includes(pid)).map((c) => c.id);
+  const backups = preferOf(seat, view, known.filter((id) => !want.includes(id)));
+  const res = await (await apiOf(seat)).call("PUT", `/api/leagues/${r.leagueId}/episodes/${ep.id}/lineups/${pid}`, { castawayIds: want, blind: true, backups });
+  const after = await stateOf(r.leagueId);
+  const stored = S().ActiveRosterLogic.lineupFor(after, ep.id, pid) || [];
+  // Who the game should field: each starter still able to play, then for each one gone the next backup still able to.
+  const able = (id) => {
+    const c = after.castaways.find((x) => x.id === id);
+    return !!c && (c.ownerIds || []).includes(pid) && c.status === "active";
+  };
+  const gone = want.filter((id) => !able(id));
+  const expected = [...want.filter(able), ...backups.filter(able).slice(0, gone.length)];
+  const silent = res.status === 200 && JSON.stringify(res.body) === JSON.stringify({ ok: true });
+  const right = expected.length === stored.length && expected.every((id) => stored.includes(id));
+  r.episodes[n].probes.push({ what: `${seat.label}, watched through ${mark}, sets Ep ${k} without spoilers${gone.length ? ` (starting ${gone.map((id) => castName(st, id)).join(", ")}, gone since)` : ""}, backups ${backups.map((id) => castName(st, id).split(" ")[0]).join(", ") || "none"}`, expect: `answered with nothing but ok; fielded ${expected.map((id) => castName(after, id).split(" ")[0]).join(", ")}`, ok: silent && right, saw: `${res.status} ${JSON.stringify(res.body).slice(0, 40)}; fielded ${stored.map((id) => castName(after, id).split(" ")[0]).join(", ")}` });
+  if (gone.length) (r.backupsUsed ||= []).push({ episode: k, gone: gone.map((id) => castName(after, id)), cameIn: stored.filter((id) => !want.includes(id)).map((id) => castName(after, id)) });
+  return `Ep ${k}: set without spoilers ${want.map((id) => castName(st, id).split(" ")[0]).join(", ")}${gone.length ? ` (${gone.length} gone since: the backups cover)` : ""}`;
+}
+
 /** A lineup through the lineup route, as the seat. Returns what happened, in words. */
 async function apiLineup(r, seat, k, want) {
   const st = await stateOf(r.leagueId);
@@ -629,6 +668,9 @@ async function watchTo(r, seat, to) {
   const done = [];
   for (let k = from + 1; k <= to; k++) {
     const res = await a.call("POST", `/api/seasons/${r.season.seasonId}/reveal`, { episode: k, couch: r.couchId });
+    // The reveal says what the backups did (E3): "In for Jenna, gone Ep 1", or the spot left empty.
+    const said = JSON.stringify(res.body || {});
+    if (/"cameInFor"|"empty"/.test(said)) (r.revealSays ||= []).push({ seat: seat.label, episode: k, cameIn: (said.match(/"cameInFor"/g) || []).length, empty: /"empty":\[\{/.test(said) });
     if (res.status !== 200) {
       r.problems.push(`${seat.label} couldn't reveal Ep ${k}: ${res.status} ${JSON.stringify(res.body).slice(0, 140)}`);
       break;

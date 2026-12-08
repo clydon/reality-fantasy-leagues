@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 449 (2026-12-08), its next 450.
+  main session numbers past the blocks meanwhile: 400 to 450 (2026-12-08), its next 451.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -927,6 +927,12 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**450. The spec round trip doesn't know four settings Start a game writes (noticed 2026-12-08, left alone).** tests/game-spec.test.js
+"every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their
+settings carry `about`, `aboutOf` (the game card's sentence), `benchFill` (Settings Round 3b) and `recommended` (the lineup sizes'
+recommendation), which game-spec/settings.js neither owns nor lists as OUTSIDE. Decide per field: a rule of the game (owned by the spec)
+or the page's own (OUTSIDE); then the test passes on a database with such games. Size S.
+
 **449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** Five reviewers read the marks and the moves against
 docs/UI-REVIEW-RUBRIC.md; verdicts and the merged list in .ui-atlas/review/e3/review.md. What works: standings and the own-pace hold
 and reveal (every seat's totals and order at its own mark, "5 pts to catch Tinkerer"), a 6-tap blind draft, a 2-tap claim, the Final
@@ -936,7 +942,9 @@ finale it still offers Watch along, a lock and a bingo card. **Before any result
 pts · 0 Ep 0", and nothing says only the 3 starters score. **Replacements:** the card names one of several owed and gives a clock time
 with no date (the reviewers' "a promise already broken" came from 448's driver mistake, not the app). **The end:** nothing says how the champion won; strict has no finished card or
 finale recap; the reveal crops the show's winner off the out slide; standings still say "0.5 pts to catch". **Solo:** "1st of 1" and a
-podium of one need a yardstick. **Words:** one lock time in one form everywhere (four names for one instant at the first move; the hub's plate still says "Change
+podium of one need a yardstick. **Set without spoilers, with backups (built 2026-12-08):** the game page says "holds at
+Ep 0" for a seat that has watched nothing; the reveal's lineup rows cut the reason short ("In for Charlie, gone Ep 5 · …") and its
+title says "Your weekly lineup" for the Fantasy league; the backups list could show who'd come in first at a glance on the game page. **Words:** one lock time in one form everywhere (four names for one instant at the first move; the hub's plate still says "Change
 anything until it airs" for an own-pace game: 448 fixed the show's screens only); "Weekly
 Lineup" names the game on the castaway sheet, the Waivers header and Tonight's row; your own initial is "Z" (the username) on the
 draft wall, Tonight's ruler and the standings grid; "Ada plays for the computer". **Feels finished** (its own group, the user 2026-12-08: judge the

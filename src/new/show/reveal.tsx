@@ -866,7 +866,11 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
               </span>
               <span className="min-w-0">
                 <b className="block truncate text-[16px]">{first(s.name)}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">{s.why || "Nothing scored"}</small>
+                <small className="block truncate text-[13px] text-muted-foreground">
+                  {/* A backup who came in (E3): whom for, said first. */}
+                  {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone Ep ${s.cameInFor.episode}` : ""} · ` : ""}
+                  {s.why || "Nothing scored"}
+                </small>
               </span>
               <span className="flex flex-col items-end gap-1">
                 <b className={`type-num text-[22px] leading-none ${s.points > 0 ? "text-good" : s.points < 0 ? "text-live" : "text-muted-foreground"}`}>{signed(s.points)}</b>
@@ -886,6 +890,12 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
           );
         })}
         {!l.starters.length && <p className="text-[15px] text-muted-foreground">Nobody started this episode.</p>}
+        {/* Set without spoilers, every backup gone too (E3): the spot it left, said. */}
+        {(l.empty ?? []).map((e) => (
+          <p key={e.name} data-empty-spot className="rounded-[4px] bg-card px-3 py-2.5 text-[14px] text-muted-foreground">
+            {first(e.name)} went home{e.episode ? ` in Ep ${e.episode}` : ""}, and no backup was left: an empty spot.
+          </p>
+        ))}
       </div>
       <div className="mt-5 flex items-baseline gap-3">
         <b className="type-num text-[64px] leading-none">{signed(l.total)}</b>

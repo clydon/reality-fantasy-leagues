@@ -177,6 +177,18 @@ design list).
   every browser lineup, every guard, every pace probe and all four marks pass (.ui-atlas/e2e/play-confirmed/results.md). Story, before
   and after: https://claude.ai/artifact/RhPiFPa5ymZvKPDcU98A2V. "Back out of the lineup sheet keeps the change" is the design (closing
   the sheet saves and says so: BACKLOG 281), now what the guard expects.
+- **Set without spoilers, with backups (the user's idea and picks, 2026-12-08, built the same day):** a seat behind in a game
+  played together sets the lineup open ahead of its locked week only from its team as it has seen it (the user dropped "show me and
+  set it": setting from who's really left means watching ahead). **Set Ep N** opens that lineup straight away: someone who went home
+  since still shows and can be started; under it, **If someone's gone** lists the bench as backups, preset in draft order (the user's
+  pick: it plays better for each archetype), a tap makes someone first. Engine: ActiveRosterLogic.withBackups (a read rule like a
+  carried lineup's: each starter gone before the episode is replaced by the next backup who carries into it; a spot is empty only
+  when every backup is gone; a viewer at an earlier mark sees the starters as chosen), setBackups, backupsIn
+  (tests/lineup-backups.test.js). The lineup route takes `blind` with `backups`: it keeps the choice as made (`lineupsBlind`, for the
+  sheet), quietly leaves out anyone already off the team, answers only `{ ok: true }`; `games?only=&ahead=blind` reads it at the
+  seat's mark, its starters from the seat's own last choice (never the game's carried lineup, which would hint at who's gone). The
+  reveal says what happened ("Ozzy · In for Charlie, gone Ep 5", or a spot left empty). Confirmed: both strict seasons replayed, every
+  mark passes, 12 of 12 sets without spoilers fielded as expected in each, the reveal said it every time; in the browser as the Fan.
 - **Not counted:** "Back out of the lineup sheet saved a change" in two strict runs: each time the saved lineup held Kyle Fraser
   (evacuated in Ep 1) and the bench filled his spot between the reads; the guard can't tell that apart (the moves reviewer read it as
   a bug: to confirm in E4 with a lineup that has nobody gone). One page load aborted on :3013 (couch own, Ep 8).

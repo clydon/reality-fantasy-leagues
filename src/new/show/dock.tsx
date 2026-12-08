@@ -136,24 +136,21 @@ export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonI
 }
 
 /**
- * The lineup open ahead of a week that's locked for you (E3, BACKLOG 448; the user's pick 2026-12-08: say it, with a door). A seat behind
- * in a game played together sees its own week locked ("Ep 6 · Locked") while a later episode's lineup is still open: one row says which
- * and when it locks, and that the last lineup carries over (or that nothing is set); "Set Ep 8" asks first, since the lineup shows who's
- * still in (it gives away who went home in the episodes between), then opens that episode's lineup. Nothing is read past the seat's mark
- * until it says Show me; its mark doesn't move (only the reveal does).
+ * The lineup open ahead of a week that's locked for you (E3, BACKLOG 448; the user, 2026-12-08). A seat behind in a game played together
+ * sees its own week locked ("Ep 6 · Locked") while a later episode's lineup is still open: one row says which and when it locks, and
+ * that the last lineup carries over (or that nothing is set). "Set Ep 8" opens that lineup without spoilers: the team as the seat has
+ * seen it, anyone who went home since still shown (their spot then scores nothing: the bench only fills a carried lineup). There's no
+ * "show me" way: setting it from who's really left would mean watching ahead, which a seat behind doesn't mean to do (the user). Its
+ * mark never moves; closing it unchanged saves nothing.
  */
 export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const a = game.ahead!;
-  const [ask, setAsk] = useState(false);
-  const [peek, setPeek] = useState(false);
+  const [open, setOpen] = useState(false);
   const closeRef = useRef<(() => void) | null>(null);
-  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, peek);
+  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, open);
   const g = data.data?.games[0] ?? null;
   const ep = epName(show.words, a.episode, "short");
   const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
-  // The episodes the lineup would give away: from the one you're on to the one before it.
-  const from = game.lineup?.episode ?? a.episode - 1;
-  const between = from >= a.episode - 1 ? epName(show.words, from, "short") : `${epName(show.words, from, "short")} ${a.episode - 1 - from === 1 ? "and" : "to"} ${a.episode - 1}`;
   return (
     <>
       <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
@@ -163,34 +160,16 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
           </b>
           <span className="text-muted-foreground"> · {a.has ? "your lineup carries over" : "nothing set: it scores nothing"}</span>
         </p>
-        <button type="button" data-ahead-set onClick={() => setAsk(true)} className="nd-press h-9 flex-none rounded-full bg-card px-3.5 text-[13.5px] font-extrabold">
+        <button type="button" data-ahead-set onClick={() => setOpen(true)} className="nd-press h-9 flex-none rounded-full bg-card px-3.5 text-[13.5px] font-extrabold">
           Set {ep}
         </button>
       </div>
-      <Sheet open={ask} onOpenChange={setAsk} title={`Set ${ep} now?`}>
-        <p data-ahead-ask className="text-[15px] leading-snug">
-          It shows who&rsquo;s still in, so you&rsquo;ll see who went home in {between}. Or watch first: {ep} locks{when ? ` ${when}` : " when it airs"}.
+      <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your lineup for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+        <p data-ahead-blind-note className="mt-1 text-[13.5px] leading-snug text-muted-foreground">
+          Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.
         </p>
-        <div className="mt-4 flex flex-col gap-2 pb-1">
-          <Btn wide data-ahead-not-yet onClick={() => setAsk(false)}>
-            Not yet
-          </Btn>
-          {/* Both answers equal (the archetypes: ask in one tap, both answers equal); never a white plate. */}
-          <Btn
-            wide
-            data-ahead-show
-            onClick={() => {
-              setAsk(false);
-              setPeek(true);
-            }}
-          >
-            Show me and set it
-          </Btn>
-        </div>
-      </Sheet>
-      <Sheet open={peek} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setPeek(false))} title={g ? moveTitle(show, g) : `Your lineup for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
         {g && g.lineup ? (
-          <MovesBody key={`ahead-${g.leagueId}-${g.lineup.episode}`} show={show} play={[g]} only initial="lineup" initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setPeek(false)} />
+          <MovesBody key={`ahead-${g.leagueId}-${g.lineup.episode}`} show={show} play={[g]} only initial="lineup" initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
         ) : (
           <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
         )}
@@ -244,6 +223,9 @@ function MovesBody({
   // already fills the spot ("filled for you"), shown and changeable; never a sport's, never inside an episode night's window.
   const sport = show.header?.show.kind === "sport";
   const [fills] = useState<Record<string, string[]>>(() => (sport ? {} : Object.fromEntries(play.filter((g) => g.lineup && !g.late && lineupOpen(g)).map((g) => [g.leagueId, fillFor(g)]))));
+  // Backups for a lineup set without spoilers (the user, 2026-12-08): the bench in the order they'd come in, preset to the whole bench in
+  // draft order (the view's default), changed by tapping.
+  const [backups, setBackups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup?.blind).map((g) => [g.leagueId, g.lineup!.backups ?? []])));
   const [lineups, setLineups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup).map((g) => [g.leagueId, [...g.lineup!.starters.filter((id) => !(fills[g.leagueId] ?? []).length || !faceIn(g, id)?.left), ...(fills[g.leagueId] ?? [])]])));
   // Each game's whole pick, in order: one for a pool, up to `each` for a game that picks several.
   const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.pick).map((g) => [g.leagueId, g.pick!.picks.length ? g.pick!.picks : g.pick!.pick ? [g.pick!.pick] : []])));
@@ -285,9 +267,11 @@ function MovesBody({
       // The captain, when this game has one and it changed (sent with the lineup, as the route takes it).
       const cap = l && g.twists?.captain ? (captains[g.leagueId] ?? null) : undefined;
       const capChanged = cap !== undefined && cap !== g.twists?.captain?.castawayId;
-      if (l && lineupOpen(g) && (!sameSet(lineups[g.leagueId] ?? [], l.starters) || capChanged)) {
+      const order = l?.blind ? backupOrder(l.backups ?? [], backups[g.leagueId] ?? [], lineups[g.leagueId] ?? []) : null;
+      const backupsChanged = !!order && order.join() !== backupOrder(l!.backups ?? [], l!.backups ?? [], l!.starters).join();
+      if (l && lineupOpen(g) && (!sameSet(lineups[g.leagueId] ?? [], l.starters) || capChanged || backupsChanged)) {
         kinds.add("lineup");
-        jobs.push(() => write.lineup(g.leagueId, l.epId, g.playerId, lineups[g.leagueId], capChanged ? cap : undefined));
+        jobs.push(() => write.lineup(g.leagueId, l.epId, g.playerId, lineups[g.leagueId], capChanged ? cap : undefined, l.blind, order ?? undefined));
       }
       const offered = g.twists?.offered;
       for (const [slot, groupId] of Object.entries(l && lineupOpen(g) && offered ? (slotPicks[g.leagueId] ?? {}) : {})) {
@@ -368,6 +352,8 @@ function MovesBody({
           }}
           pickup={pickup(g.leagueId)}
           seasonId={seasonId}
+          backups={g.lineup?.blind ? backupOrder(g.lineup.backups ?? [], backups[g.leagueId] ?? [], lineups[g.leagueId] ?? []) : null}
+          onBackups={(b) => setBackups((x) => ({ ...x, [g.leagueId]: b }))}
           rows={!sport}
           league={sport ? (show.header?.sportsLeague ?? null) : null}
           filled={fills[g.leagueId] ?? []}
@@ -636,10 +622,15 @@ function LineupPanel({
   filled = [],
   couchId = null,
   league = null,
+  backups = null,
+  onBackups,
 }: {
   g: GameView;
   starters: string[];
   onStarters: (s: string[]) => void;
+  /** A lineup set without spoilers: its backups in order (who comes in for a starter gone before the episode), and their change. */
+  backups?: string[] | null;
+  onBackups?: (b: string[]) => void;
   pickup: Move | undefined;
   seasonId: string;
   /** A show's lineup: game-glance's rows (the rule, sparks, presets, filled for you); a sport's keeps its tiles. */
@@ -760,6 +751,7 @@ function LineupPanel({
       <>
         <LineupSwitch view={view} onView={setView} />
         <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} />
+        {backups && onBackups && <BackupRows g={g} order={backups} onOrder={onBackups} />}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
         {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
@@ -826,6 +818,46 @@ function LineupPanel({
       {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
       {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
     </>
+  );
+}
+
+/** Backups in order (the user, 2026-12-08): those chosen, then the rest of the bench in the view's order (draft order), never a starter. */
+function backupOrder(base: string[], chosen: string[], starters: string[]): string[] {
+  const out = [...chosen, ...base].filter((id) => !starters.includes(id));
+  return [...new Set(out)];
+}
+
+/**
+ * If someone's gone (a lineup set without spoilers; the user, 2026-12-08): the bench in the order they'd come in for a starter who went
+ * home before the episode. Preset to the whole bench in draft order, so there's nothing to do; a tap makes someone 1st. The team as the
+ * seat has seen it: nobody here is marked gone.
+ */
+function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrder: (b: string[]) => void }) {
+  if (!order.length) return null;
+  const ord = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+  return (
+    <div data-backups className="mt-4">
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If someone&rsquo;s gone</p>
+      <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in takes their spot. Tap to make someone first.</p>
+      {order.map((id, i) => {
+        const c = faceIn(g, id);
+        if (!c) return null;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-backup={id}
+            data-backup-place={i + 1}
+            onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
+            className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
+          >
+            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-[15px]" />
+            <b className="block truncate text-[15px]">{c.name}</b>
+            <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i] ?? `${i + 1}th`} backup</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

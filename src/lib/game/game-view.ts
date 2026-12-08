@@ -98,6 +98,12 @@ export interface LineupWeek {
 }
 
 export interface LineupMove {
+  /** Set without spoilers (E3, the user 2026-12-08): the lineup open ahead of a seat's locked week, read on the team as the seat has
+   *  seen it (who left since isn't shown, and can be started: their spot scores nothing, or the bench fills it where the game does). */
+  blind?: boolean;
+  /** Set without spoilers: the bench in the order they'd come in for a starter gone before the episode (ActiveRosterLogic.withBackups),
+   *  as stored, else the whole bench in draft order (the default: nothing to do). */
+  backups?: string[];
   epId: string;
   episode: number;
   airsAt: string | null;
@@ -471,7 +477,10 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const table = isPublic ? poolTop(everyone) : everyone;
   const catchUp = catchingUp ? { week: (seen as number) + 1, latest: StateLogic.SpoilerLogic.latestWithResults(full) } : null;
   const lineup = seat && pieces.hasActiveRoster ? lineupOf(view, me, now) : null;
-  const ahead = lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full) ? aheadOf(full, me, lineup.episode, now) : null;
+  const ahead0 = lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full) ? aheadOf(full, me, lineup.episode, now) : null;
+  // Set without spoilers: that lineup, on the team as this seat has seen it, in place of the locked week's (asked for by the seat).
+  const blind = ahead0 && own?.aheadBlind ? blindLineupOf(view, full, me, now) : null;
+  const ahead = ahead0;
   const pick = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
   const next = lineup?.episode ?? pick?.episode ?? StateLogic.SpoilerLogic.latestWithResults(view) + 1;
   const through = pieces.hasCalls || pieces.hasBingo ? (calls?.through ?? 0) : StateLogic.SpoilerLogic.latestWithResults(view);
@@ -525,7 +534,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     cast: castOf(view),
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
-    lineup,
+    lineup: blind ?? lineup,
     ahead,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,
@@ -536,7 +545,8 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     predictions: catchingUp || !seat ? [] : predictionsOf(view, me),
     progress,
     // Playing at your own pace with the aired episode still open to you: its results don't stand in the way of its own move.
-    revealFirst: hidden.length && !catchingUp && seat && !late ? hidden[0].number : null,
+    // Set without spoilers: the seat chose to set it without revealing, so no "Reveal Ep N first" stands in its way.
+    revealFirst: hidden.length && !catchingUp && seat && !late && !blind ? hidden[0].number : null,
     blocked: seat ? (() => { const ep = StateLogic.currentEpisode(view); return ep ? StateLogic.KnockoutLogic.moveProblem(view, me, ep.number) : null; })() : null,
     catchingUp,
     catchUp,
@@ -576,6 +586,8 @@ export interface OwnPace {
   /** A couch member who plays none of it, reading its page (show games slice 3): no seat, but everything a player reads about the
    *  game (each castaway's weeks, the places before the latest episode, the side bets), under the same lock and mark rules. */
   watcher?: boolean;
+  /** The lineup open ahead of the seat's locked week, on the team as the seat has seen it (GET .../games?only=&ahead=blind). */
+  aheadBlind?: boolean;
 }
 
 /** A head-to-head record without one matchup's result (one that waits on a late move). */
@@ -834,6 +846,33 @@ function aheadOf(full: LeagueState, me: string, own: number, now: number): GameV
   const l = lineupOf(full, me, now);
   if (!l || l.locked || l.episode <= own) return null;
   return { episode: l.episode, locksAt: l.locksAt ?? l.airsAt, has: StateLogic.activeRosterLineupFor(full, l.epId, me).length > 0 };
+}
+
+/** The lineup open ahead of a seat's locked week as it can set it without spoilers: the episode, its lock and slots from the game as
+ *  it stands, the team and who's in it from the seat's own view (someone who left since still shows, and stays in the lineup if
+ *  they're in it: nothing here may give it away). */
+function blindLineupOf(view: LeagueState, full: LeagueState, me: string, now: number): LineupMove | null {
+  const l = lineupOf(full, me, now);
+  if (!l || l.locked) return null;
+  const mine = view.castaways.filter((c) => c.ownerIds.includes(me));
+  const known = new Set(mine.filter((c) => c.status !== "eliminated").map((c) => c.id));
+  // Its starters, never from the game as it stands (a carried lineup there has already dropped whoever went home: a clue). In order:
+  // the choice made without spoilers for this episode, else the last one made for an earlier episode, else the lineup of the week the
+  // seat is on as it sees it (its own view); only those it knows are still in.
+  type Blind = { number: number; id: string; lineupsBlind?: Record<string, string[]>; lineupBackups?: Record<string, { order: string[] }> };
+  const eps = (full.episodes ?? []) as unknown as Blind[];
+  const here = eps.find((e) => e.id === l.epId);
+  const earlier = eps.filter((e) => e.number < l.episode && e.lineupsBlind?.[me]).sort((a, b) => b.number - a.number)[0];
+  const ownWeek = (view.episodes ?? []).filter((e) => e.number < l.episode).sort((a, b) => b.number - a.number)[0];
+  const seen = here?.lineupsBlind?.[me] ?? earlier?.lineupsBlind?.[me] ?? (ownWeek ? StateLogic.activeRosterLineupFor(view, ownWeek.id, me) : []);
+  const starters = seen.filter((id) => known.has(id)).slice(0, l.slots);
+  // Backups: as stored for this episode (else the last made), then anyone else on the bench as known, in draft order (teamOrder).
+  const bench = teamOrder(mine).map((c) => c.id).filter((id) => known.has(id) && !starters.includes(id));
+  const lastBackups = here?.lineupBackups?.[me]?.order ?? eps.filter((e) => e.number < l.episode && e.lineupBackups?.[me]).sort((a, b) => b.number - a.number)[0]?.lineupBackups?.[me]?.order ?? [];
+  const stored = lastBackups.filter((id) => bench.includes(id));
+  const backups = [...stored, ...bench.filter((id) => !stored.includes(id))];
+  const need = Math.min(l.slots, known.size);
+  return { ...l, blind: true, backups, need, starters, roster: teamOrder(mine).map((c) => c.id), set: starters.length >= need, carried: false, lineupSlots: slotsOf(view, mine.map((c) => c.id)) };
 }
 
 function lineupOf(view: LeagueState, me: string, now?: number): LineupMove | null {
