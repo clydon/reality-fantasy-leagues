@@ -8,7 +8,7 @@
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
 > **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
 > 36 built); **B5 (sports) built** the same day (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices settled, decisions 41
-> to 45, 42 built); next B5b (How it plays without opening a game: its design round, then a pause), then B6.
+> to 45, 42 built); **B5b (How it plays) designed** 2026-12-08 (story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc), its four calls waiting on the user; then its build, then B6.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -264,6 +264,14 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   Impeccable, a story), then pause: a small mark on the tile with a larger tap area than it shows; the first tap explaining in place
   and the second setting it up; a press and hold that peeks; a switch that turns every tile into its moving example. B6 then shoots
   each game's explainer too.
+  **Designed (2026-12-08, the design round, waiting on the user's calls; story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc):**
+  Intent's page spec [design-round/create-a-game-b5b-spec.md](design-round/create-a-game-b5b-spec.md) (with PFD's first-view
+  requirements R1 to R5); `scripts/dev-test/explain-words.js` works out every game's glance (four beats from its spec's parts: Once,
+  Before, During, To win) and its read (the engine's rules by when) and "Like X, plus Y" from the engine's short title: 50 of 50 show
+  games and 11 of 11 NFL. The explainer reads the page you're on (the user, 2026-12-08). The mock is
+  `.impeccable/mocks/create-a-game-explain/` (local; build.js reuses the create-a-game mock's CSS). Recommended: way E (a tile's tap
+  explains; a square keeps its tap, with a corner mark and press and hold), drawings still, the read straight under the glance, ‹ ›
+  to browse. Engine work for the build: rulesOf tags each rule with its part; a draft's rules say "Most points wins".
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
   **Every game, started and looked at (the user, 2026-12-07: "if not an automated test at least a scripted Claude test ... we test
