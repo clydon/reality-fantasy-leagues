@@ -246,7 +246,10 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   action) to learn what the game is"):** before choosing, a sentence or two about the game and a few of its real controls rendered
   still: how it's set up (team size, lives, the line) and how a move is made (a lineup, a pick, an over/under), with the season's real
   cast and made-up numbers, marked as an example. Not a preview (the user: "this is different from a game preview"): nothing plays
-  forward, no preview service, nothing saved. The words come from the game's spec, never typed per game. To mock several ways first, its own design round (Intent, PFD,
+  forward, no preview service, nothing saved. The words come from the game's spec, never typed per game. **Two depths in one popup**
+  (the user, 2026-12-07): a glance that's understood from what's drawn with almost no reading, and the whole of it for someone who
+  wants to read it through. The user's ideas here are a direction, not the spec ("you might have a better idea that's more
+  informative"): the round may propose its own. To mock several ways first, its own design round (Intent, PFD,
   Impeccable, a story), then pause: a small mark on the tile with a larger tap area than it shows; the first tap explaining in place
   and the second setting it up; a press and hold that peeks; a switch that turns every tile into its moving example. B6 then shoots
   each game's explainer too.
