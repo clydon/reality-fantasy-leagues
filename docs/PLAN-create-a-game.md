@@ -244,6 +244,14 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   agents, one batch of fixes, one confirming look. Tests: create-menu.test.js's This week (76 pass). Left: BACKLOG 442.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
+  **Every game, started and looked at (the user, 2026-12-07: "if not an automated test at least a scripted Claude test ... we test
+  all possibilities with screenshots and verify the walkthrough plays as intended"):** a reusable script in `scripts/dev-test/` opens
+  every show game (on Survivor 51 and a story show) and every sports game (NFL, then one daily sport) from the sheet or Every kind of
+  game, shoots its setup, changes one control in each row, starts it on zt- rows, and shoots what follows: Made with Undo, the game
+  page, its Games tab row and Tonight's row; the watch along makes each call kind through to its card. It writes a manifest of what
+  each shot should show, worked out from the game's spec, never typed. A Claude reviewer then reads each game's shots against its
+  manifest and gives each a verdict (as intended, wrong, or needs design), the walks included with their mis-taps and Back. Findings go
+  to the backlog; one batch of fixes, one confirming run. Playing a game over a season stays with the bench and the gameplay matrix.
 
 ## Open
 
