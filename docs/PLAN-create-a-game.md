@@ -95,6 +95,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 **The user's word on B1 (2026-12-07).**
 29. **The ready-made games live under Saved** (the user: "Ready made under saved is fine"): the season's made-for games share the
     Saved chip with your saved games; the gallery's one-tap ready plate isn't brought back.
+30. **A square's values keep their ▾** (the user took the recommendation): "5 each ▾", "5.5 ▾" say at a glance what can change; a tap
+    anywhere on the square opens the game, where that value is the control.
 
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
