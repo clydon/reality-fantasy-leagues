@@ -90,8 +90,9 @@ export function LeagueGames({ league, name, lnow }: { league: string; name: stri
           <WithTheCouch league={league} lnow={lnow} couchId={couch.id} onJoin={setJoining} />
           <StartTiles league={league} name={name} lnow={lnow} teams={teams} meId={meId} />
           <Rivals league={league} teams={teams} meId={meId} />
+          {/* The sheet itself (B5, BACKLOG 436): its own Every kind of game is then the one, a tap in. */}
           <button type="button" data-games-every onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name } })} className="nd-press mt-3 flex h-11 items-center gap-1 text-[14px] font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
-            Every kind of game <ChevronRight className="size-4" aria-hidden />
+            Start a game <ChevronRight className="size-4" aria-hidden />
           </button>
           <JoinGameSheet couchId={couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
         </>
@@ -196,7 +197,8 @@ function StartTiles({ league, name, lnow, teams, meId }: { league: string; name:
         <GameTile key="pickem" data="next-pickem" icon="picks" colors={[next.g.sides[0].color, next.g.sides[1].color]} name="Pick'em" line="Call who wins" length="1 game" onClick={() => onGame("sp-pickem-team")} />,
         ...(sport === "football" || sport === "basketball" ? [<GameTile key="squares" data="next-squares" icon="s-squares" name="Squares" line="A grid on the score" length="1 game" onClick={() => onGame("sp-squares")} />] : []),
         <GameTile key="draft" data="next-draft" icon="fantasy" name="Game-night draft" line="3 players each" length="1 game" onClick={() => onGame("sp-game-draft")} />,
-        <GameTile key="make" data="next-make" icon="calls" name="Make a game" line="A pool, an over/under, a half" length="1 game" onClick={() => openMakeGame({ league, event: next.g.id })} />,
+        // B5 (decision 16): Start a game on this matchup, its This game (a player's line, a pool, the total, your own).
+        <GameTile key="make" data="next-make" icon="calls" name="More on it" line="A player's line, a pool, your own" length="1 game" onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: name, event: next.g.id } })} />,
       ]
     : [];
   const weekTiles =

@@ -927,6 +927,24 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**442. A sport's Start a game: B5's five choices and what its last look left (2026-12-07).** Built in B5 (story
+https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; PLAN-create-a-game.md's B5 line; page spec design-round/create-a-game-b5-spec.md). **The user's
+choices** (each recommended): (1) This game's squares six as b-menu draws them (built, recommended) or eight with a game-night draft
+and the most of a stat (the page spec's list); (2) the season chip on a matchup: the league's season games (built) or the matchup team's
+Every Eagles game and Eagles' wins first, opening on its games (recommended); (3) a sport's draft: the team first (decision 8, built,
+recommended) or scoring first as e-stats draws it (both checks asked); (4) no heart on This game's setups (built, recommended: a made
+game isn't a catalog game, as decision 39) or saving made games; (5) the engine's four noes logged as engine work (recommended): your own
+moments in a sport's draft (431), which games as checkboxes, a pick'em tiebreaker, another line on a player's line. **Listed, not
+chased** (DESIGN-PROCESS.md's one confirming look): Your own on This game opens on its one game but defaults to Asked each game and says
+"Game 1 to the last game"; SportPick under the spoiler shield opens with every player folded and a white Pick / Stats switch (app-wide,
+near 350); a sport's team part draws "?" seats; the line's preset can read a held game's numbers (the note and bars don't); the season
+chip's squares share three faces (B1's drawing); chosen stat columns aren't sorted first; Make a game's own words ("Calls close at the
+start", "for Jones"); 20 and 21 px sizes off the ramp. By design: the live view's Make a game and On now keep round 20's sheet (the
+sports watch along, its rebuild a step of its own); Squares and Your own on a league's This game hop to the team's games ("Getting
+games…", Back to that sheet). **For B6's walks:** check-make-game.js, check-player-spans.js and walkthrough.js tap `[data-make-door]`
+on a game to come (now `[data-start-door]`) and `[data-open-row="start-game"]` (gone); story-create-sheet.js's bb* frames shoot today's
+doors and SKIP from now on. Size S.
+
 **441. The watch along's Make a game: what B4's last look left (2026-12-07).** Built in B4 (story
 https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; PLAN-create-a-game.md's B4 line). **Decided:** the user took all five
 recommendations ("I'll take all recs"; the plan's decisions 36 to 40): a call you just made shows as its card for 8 s, then folds

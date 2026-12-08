@@ -63,3 +63,13 @@ test("a sport's chips go by how long a game runs: this game, this week, the seas
   assert.ok(ids("season").includes("sp-league"));
   for (const b of bases) assert.ok(["game", "week", "season"].some((c) => ids(c).includes(b.id)), `${b.id} (${b.len}) is on a chip`);
 });
+
+test("B5 (e-week): a sport's This week holds its week's pick'em and confidence pool beside its one-week games", () => {
+  const ids = ["sp-pickem", "sp-confidence", "sp-week-draft", "sp-league"];
+  const bases = SP.SPORT_BASES.filter((b) => ids.includes(b.id));
+  const sport = { bases, cats: SP.SPORT_CATS, state: () => "plays", sport: true };
+  const week = M.chipBases("week", sport).map((b) => b.id);
+  assert.ok(week.includes("sp-pickem") && week.includes("sp-confidence") && week.includes("sp-week-draft"), week.join(","));
+  assert.ok(!week.includes("sp-league"), "a season league stays The season's");
+  assert.ok(M.chipBases("season", sport).some((b) => b.id === "sp-pickem"), "and the season's pick'em stays The season's too");
+});

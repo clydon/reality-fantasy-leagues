@@ -36,7 +36,8 @@ const NOW_MAX = 5;
 /** A sport's chips, by how long a game runs (its `len` in sports.json): one game, this week, or the season. */
 const SPORT_CHIPS = [
   { id: 'game', name: 'This game', lens: ['1 game', 'Their games', '1 event', '1 tournament'] },
-  { id: 'week', name: 'This week', lens: ['This week'] },
+  // B5 (e-week): a week's pick'em and confidence pool are this week's too, opened on one week (the Games tab's tiles do the same).
+  { id: 'week', name: 'This week', lens: ['This week'], also: ['sp-pickem', 'sp-confidence'] },
   { id: 'season', name: 'The season', lens: ['Season', 'Playoffs'] },
   { id: 'saved', name: 'Saved' },
 ];
@@ -65,7 +66,7 @@ function chipBases(chipId, { bases, cats, state, story = false, sport = false })
   const plays = bases.filter((b) => state(b.id) === 'plays');
   if (sport) {
     const chip = SPORT_CHIPS.find((c) => c.id === chipId);
-    return chip && chip.lens ? plays.filter((b) => chip.lens.includes(b.len)) : [];
+    return chip && chip.lens ? plays.filter((b) => chip.lens.includes(b.len) || (chip.also || []).includes(b.id)) : [];
   }
   const catsById = new Map(cats.map((c) => [c.id, c]));
   if (chipId === 'now') {

@@ -50,8 +50,11 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
   if (k.kind === "stepper" && k.range) {
     const v = Number(value) || 0;
     const lo = Math.max(k.range[0], k.limit?.min ?? -Infinity);
-    const hi = Math.min(k.range[1], k.limit?.max ?? Infinity);
-    const note = limitWords(k, v, lo, hi);
+    // A value already past the engine's own most (a sport's lineup slots set 9 starters where the stepper's range stops at 8: B5's
+    // check) stays as it is, never under a "most" smaller than itself; + is held there, and nothing claims a most it's over.
+    const over = v > Math.min(k.range[1], k.limit?.max ?? Infinity);
+    const hi = over ? v : Math.min(k.range[1], k.limit?.max ?? Infinity);
+    const note = over ? null : limitWords(k, v, lo, hi);
     return (
       <Row
         control

@@ -793,6 +793,220 @@ async function main() {
         await tap(PAGE, "[data-gallery-every]");
         await PAGE.locator("[data-gallery=every]").waitFor({ timeout: 10000 });
       });
+      // ---- B5's before (--only='^bb' --out=.ui-atlas/stories/create-sports/before): today's two doors on a matchup. One-off: they
+      // SKIP once B5 replaces the doors (kept as the record of how the before was shot). ----
+      const gamePage = async (pp) => {
+        await pp.goto(`${BASE}/league/${S.nfl}/week`, { waitUntil: "domcontentloaded" });
+        await pp.locator("[data-game-card]").first().waitFor({ timeout: 60000 });
+        await wait(pp, 800);
+      };
+      // A game still to come's sheet: the last card on the week whose sheet has a door to make a game on it.
+      // This week first, then the next (a Monday has only its night game left, often already on).
+      const comingSheet = async (pp, door = "[data-make-door], [data-start-door]") => {
+        await gamePage(pp);
+        for (let week = 0; week < 2; week++) {
+          if (week) {
+            const next = pp.locator('[data-step][aria-pressed="true"] + [data-step]');
+            if (!(await next.count())) return false;
+            await next.evaluate((e) => e.click());
+            await wait(pp, 2500);
+          }
+          const n = await pp.locator("[data-game-card]").count();
+          for (let i = n - 1; i >= Math.max(0, n - 4); i--) {
+            await pp.locator("[data-game-card] [data-card-open]").nth(i).evaluate((e) => e.click());
+            const ok = await pp.locator(`[data-game-sheet] :is(${door})`).first().waitFor({ timeout: 6000 }).then(() => true, () => false);
+            if (ok) return true;
+            await pp.keyboard.press("Escape");
+            await wait(pp, 400);
+          }
+        }
+        return false;
+      };
+      await frame("bb1-games", "Today: the league's Games tab (tiles by length, Make a game a tile, Every kind of game at the end)", async () => {
+        await PAGE.goto(`${BASE}/league/${S.nfl}/games`, { waitUntil: "domcontentloaded" });
+        await PAGE.locator("[data-games-every]").waitFor({ timeout: 60000 });
+        await wait(PAGE, 1200);
+      });
+      await frame("bb2-gamesheet", "Today: a game's sheet: Make a game on this one, and Start a game on · This game (two names for one act)", async () => {
+        if (!(await comingSheet(PAGE, "[data-make-door]"))) return false;
+        await PAGE.locator("[data-start-on]").evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+      });
+      await frame("bb3-make", "Today: Make a game on this one: its own sheet, round 20's squares", async () => {
+        if (!(await comingSheet(PAGE, "[data-make-door]"))) return false;
+        await tap(PAGE, "[data-make-door]");
+        await PAGE.locator("[data-make-square]").first().waitFor({ timeout: 20000 });
+      });
+      await frame("bb4-make-player", "Today: a player's over/under in Make a game: its setup", async () => {
+        if (!(await comingSheet(PAGE, "[data-make-door]"))) return false;
+        await tap(PAGE, "[data-make-door]");
+        await PAGE.locator("[data-make-square]").first().waitFor({ timeout: 20000 });
+        await tap(PAGE, '[data-make-chip="ou"]');
+        const sq = PAGE.locator('[data-make-square^="ou-"]:not([data-make-square="ou-score"]) > button').first();
+        if (!(await sq.count())) return false;
+        await sq.click();
+        await PAGE.locator('[data-make-view="setup"]').waitFor({ timeout: 10000 });
+      });
+      await frame("bb5-thisgame", "Today: Start a game on · This game: the sheet on the team's games", async () => {
+        if (!(await comingSheet(PAGE, "[data-make-door]"))) return false;
+        await tap(PAGE, '[data-open-row="start-game"]');
+        await PAGE.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
+        await wait(PAGE, 900);
+      });
+      await frame("bb6-points", "Today: a season league's scoring (Season points)", async () => {
+        await sheet(PAGE, S.nfl);
+        await tap(PAGE, '[data-gallery-chip="season"]');
+        await tap(PAGE, '[data-gallery-base="sp-points"]');
+        await PAGE.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      });
+      await frame("bb7-points-row", "Today: Season points' Scoring row opened", async () => {
+        await sheet(PAGE, S.nfl);
+        await tap(PAGE, '[data-gallery-chip="season"]');
+        await tap(PAGE, '[data-gallery-base="sp-points"]');
+        await PAGE.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+        await tap(PAGE, '[data-gallery-row="scoring"]');
+        await wait(PAGE, 600);
+      });
+      await frame("bb8-pickem", "Today: Pick'em on the league (every game, week by week)", async () => {
+        await sheet(PAGE, S.nfl);
+        await tap(PAGE, '[data-gallery-chip="season"]');
+        await tap(PAGE, '[data-gallery-base="sp-pickem"]');
+        await PAGE.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      });
+      // ---- B5's after (--only='^b5' --out=.ui-atlas/stories/create-sports/after; mock frames b-menu, b-player, e-stats, e-cats,
+      // e-week): one Start a game on a matchup, its This game squares and their setups, a sport's own scoring. ----
+      const leagueSheet = async (pp, league = S.nfl) => {
+        await pp.goto(`${BASE}/league/${league}/games`, { waitUntil: "domcontentloaded" });
+        await pp.locator("[data-games-every]").waitFor({ timeout: 60000 });
+        await tap(pp, "[data-games-every]");
+        await pp.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
+        await pp.locator('[data-gallery-base="make-ou-lead"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+        await wait(pp, 1200);
+      };
+      const square = async (pp, id) => {
+        await tap(pp, `[data-gallery-base="${id}"]`);
+        await pp.locator("[data-gallery=make] [data-make-setup]").waitFor({ timeout: 20000 });
+        await wait(pp, 1500);
+      };
+      await frame("b5-menu", "The league's Start a game: This game first, the matchup's row, its squares drawn as their answer, Your own last (b-menu)", () => leagueSheet(PAGE));
+      await frame("b5-matchups", "The matchup's ▾: the week's games still to come, in place", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, "[data-gallery-matchup]");
+      });
+      await frame("b5-door", "A game's sheet: one Start a game on this one (Make a game on this one and Start a game on · This game, merged)", async () => {
+        if (!(await comingSheet(PAGE, "[data-start-door]"))) return false;
+      });
+      await frame("b5-door-sheet", "The game's door opens the same sheet, on This game with this matchup", async () => {
+        if (!(await comingSheet(PAGE, "[data-start-door]"))) return false;
+        await tap(PAGE, "[data-start-door]");
+        await PAGE.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
+        await PAGE.locator('[data-gallery-base^="make-"]').first().waitFor({ timeout: 30000 }).catch(() => {});
+        await wait(PAGE, 1200);
+      });
+      await frame("b5-player", "A player's line (b-player): the sentence, the player, the stat, the line beside his last five by opponent, When, the box score settles it", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-lead");
+      });
+      await frame("b5-player-step", "The line + three times (yards step 5): the bars and \"N of 5 went over\" follow", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-lead");
+        for (let i = 0; i < 3; i++) await tap(PAGE, '[data-setup-stepper="make-line"] button[aria-label^="Raise"]');
+      });
+      await frame("b5-player-stat", "The stat changed in place: rushing yards, the line drawn again from his average", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-lead");
+        await tap(PAGE, '[data-gallery-row="make-stat"], [data-setup-row="make-stat"]');
+        await tap(PAGE, '[data-setup-pick="make-stat"] [data-option="RYDS"]');
+        await wait(PAGE, 1200);
+      });
+      await frame("b5-player-pick", "Change ›: every player of both teams, SportPick's faces and numbers", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-lead");
+        await tap(PAGE, "[data-make-who]");
+        await PAGE.locator("[data-make-players]").waitFor({ timeout: 10000 });
+        await wait(PAGE, 1200);
+      });
+      await frame("b5-total", "Total points: the line, ESPN's line under it, When", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-score");
+      });
+      await frame("b5-pickem", "Pick'em: who wins, the two sides, When", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-winner");
+      });
+      await frame("b5-pool", "A touchdown pool: what counts, players each, in private or in turns, When", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-pool");
+      });
+      await frame("b5-player-back", "Back keeps every choice: the line stepped, the player list opened, Back: the line as you left it", async () => {
+        await leagueSheet(PAGE);
+        await square(PAGE, "make-ou-lead");
+        for (let i = 0; i < 2; i++) await tap(PAGE, '[data-setup-stepper="make-line"] button[aria-label^="Raise"]');
+        await tap(PAGE, "[data-make-who]");
+        await PAGE.locator("[data-make-players]").waitFor({ timeout: 10000 });
+        await tap(PAGE, '[role="dialog"] button[aria-label^="Back"]');
+        await PAGE.locator("[data-gallery=make]").waitFor({ timeout: 10000 });
+        await wait(PAGE, 800);
+      });
+      const seasonGame = async (pp, base, league = S.nfl, chip = "season") => {
+        await leagueSheet(pp, league);
+        await tap(pp, `[data-gallery-chip="${chip}"]`);
+        await tap(pp, `[data-gallery-base="${base}"]`);
+        await pp.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+        await wait(pp, 900);
+      };
+      await frame("b5-stats", "Season points (e-stats): points for each stat in view, Half PPR, each stat with − and +, Another stat; How you win, Lineups lock", () => seasonGame(PAGE, "sp-points"));
+      await frame("b5-stats-ppr", "A preset to one stat changed: PPR, then a passing TD + one (to 5): the summary says it", async () => {
+        await seasonGame(PAGE, "sp-points");
+        await tap(PAGE, '[data-setup-seg="stats-preset"] [data-option="ppr"]');
+        await tap(PAGE, '[data-setup-stepper="stat-PTD"] button[aria-label^="More"]');
+      });
+      await frame("b5-stats-another", "Another stat, a mis-tap: added with Undo", async () => {
+        await seasonGame(PAGE, "sp-points");
+        await tap(PAGE, '[data-setup-row="stats-another"]');
+        await tap(PAGE, '[data-setup-pick="stats-another"] [data-option] >> nth=0');
+        await wait(PAGE, 300);
+      }, { full: false });
+      await frame("b5-stats-undo", "Undo: the stat's gone again, the rest as set", async () => {
+        await seasonGame(PAGE, "sp-points");
+        await tap(PAGE, '[data-setup-row="stats-another"]');
+        await tap(PAGE, '[data-setup-pick="stats-another"] [data-option] >> nth=0');
+        await undoToast(PAGE);
+      });
+      await frame("b5-lock", "Lineups lock opened: each game's start, or the week's first", async () => {
+        await seasonGame(PAGE, "sp-points");
+        await tap(PAGE, '[data-setup-row="lock"]');
+      });
+      await frame("b5-week", "This week's pick'em (e-week): its games, how picks score (against the spread dashed: coming), picks lock", () => seasonGame(PAGE, "sp-pickem", S.nfl, "week"));
+      await frame("b5-week-conf", "Confidence chosen: rank them N to 1", async () => {
+        await seasonGame(PAGE, "sp-pickem", S.nfl, "week");
+        await tap(PAGE, '[data-setup-pick="week-score"] [data-option="conf"]');
+      });
+      await frame("b5-cats", "Head-to-head categories on the NBA (e-cats): the stat columns as chips, How you win, Lineups lock", async () => {
+        await seasonGame(PAGE, "sp-cats", "basketball/nba");
+      });
+      await frame("b5-season", "The season chip", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, '[data-gallery-chip="season"]');
+      });
+      await frame("b5-own", "Your own on This game (b-own): about this one game, on the matchup's team's games; ESPN doesn't record it, so the couch settles it", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, "[data-gallery-own]");
+        await PAGE.locator("[data-gallery=ownq]").waitFor({ timeout: 90000 });
+        await PAGE.locator("[data-setup-own-text]").fill("Does a fan run onto the field?");
+        await wait(PAGE, 300);
+      });
+      await frame("b5-every", "Every kind of game, a sport's (b-every): the one, a tap in from the sheet", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, "[data-gallery-every]");
+        await PAGE.locator("[data-gallery=every]").waitFor({ timeout: 10000 });
+      });
+      await frame("bb9-cats", "Today: Head-to-head categories (the stat columns)", async () => {
+        await sheet(PAGE, S.nfl);
+        await tap(PAGE, "[data-gallery-every]");
+        await PAGE.locator("[data-gallery=every]").waitFor({ timeout: 10000 });
+        await tap(PAGE, '[data-gallery-base="sp-cats"]');
+        await PAGE.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      });
     }
   } finally {
     fs.writeFileSync(path.join(OUT, "overlaps.json"), JSON.stringify(OVERLAPS, null, 2));

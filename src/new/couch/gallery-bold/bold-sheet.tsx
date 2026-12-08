@@ -38,7 +38,13 @@ import { toast } from "../../ui/toast";
 import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { OwnMomentsPart, type OwnMoment } from "./own-moments";
-import { sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
+import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
+import { MakePlayers, MakeSetup, matchWords, type MatchGame } from "./matchup";
+import { LockRow, StatColumns, StatPoints, WeekPicks, isWeekPicks } from "./sport-parts";
+import type { Mark } from "./sport";
+import type { Draft } from "../../sports/make-model";
+import { openSports, useLeagueWeek } from "../../sports/sheets";
+import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
 
@@ -125,7 +131,10 @@ type Level =
   | { k: "community" }
   | { k: "cgame"; i: number }
   | { k: "rules" }
-  | { k: "done" };
+  | { k: "done" }
+  /** B5: a matchup's square, set up on the shared parts (Make a game's data), and its player list. */
+  | { k: "make"; d: Draft; title: string }
+  | { k: "makeplayer" };
 
 type BotLevel = "easy" | "normal" | "sharp";
 type Bots = { n: number; level: BotLevel };
@@ -253,7 +262,7 @@ export interface StartCtx {
   setCatchUp: (n: number | null) => void;
   practice?: StartPractice;
   again: string | null;
-  screen: "describe" | null;
+  screen: "describe" | "own" | null;
   /** "next": every game opens on just the next episode or game (a team's Next game); "season": on the season (a team's Their
    *  season), where the game can run it. */
   length: "next" | "season" | null;
@@ -261,6 +270,8 @@ export interface StartCtx {
    *  players"); the gallery stays one Back away. */
   base?: string | null;
   bots?: number | null;
+  /** B5 (decision 16): the matchup a sport's sheet opens on (its This game chip), a game's ESPN id; none: the next one. */
+  event?: string | null;
 }
 
 export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, start }: { open: boolean; onOpenChange: (o: boolean) => void; o: WizardOptions | undefined; loading: boolean; error: Error | null; couchId: string | null; start: StartCtx }) {
@@ -327,7 +338,17 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const showInfo = home?.shows.find((s) => s.seasonId === input.seasonId)?.show ?? null;
   const flavor = sport ? `sport ${sport.league}` : `${showInfo?.kind ?? (input.sport ? "sport" : "competition")} ${input.label}`;
   const bases = sport ? sport.bases : gm.BASES;
-  const marks = useTeamMarks(sport, o.wizard?.scope?.team ?? null);
+  const marks0 = useTeamMarks(sport, o.wizard?.scope?.team ?? null);
+  // B5: the coming days' games carry every team's own code and colour (ESPN's), so the matchup's row, its list and a week's pick'em
+  // wear each team's TeamMark, not a code made from its name.
+  const [today] = useState(() => Date.now());
+  const soon = useLeagueWeek(sport?.league ?? "", eastDay(today, 0), eastDay(today, 9), !!sport);
+  const marks = useMemo(() => {
+    if (!soon.games.length) return marks0;
+    const m = new Map(marks0);
+    for (const g of soon.games) for (const sd of g.sides) if (sd.id && sd.abbreviation) m.set(sd.id, { abbr: sd.abbreviation, color: sd.color ?? null, short: sd.short });
+    return m;
+  }, [marks0, soon.games]);
   const flavorKind = sport ? "sport" : showInfo?.kind ?? "competition";
   const [levels, setLevels] = useState<Level[]>(() => (start.screen === "describe" ? [{ k: "gallery" }, { k: "describe" }] : [{ k: "gallery" }]));
   const level = levels[levels.length - 1];
@@ -350,6 +371,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // The sheet (B1): the chip you're on, the words in say it (Describe's, unchanged behind it), Your own's ask, and Every kind of
   // game's search and the categories opened there; all kept while you go a level down and come Back.
   const [chip, setChip] = useState(o.sport ? "game" : "now");
+  // B5: the matchup This game is on (decision 16): the one its door named, else the next to play; ▾ picks another still to come.
+  const [matchId, setMatchId] = useState<string | null>(start.event ?? null);
+  const upcoming = useMemo(() => ((sport?.pack?.games ?? []) as MatchGame[]).filter((g) => !g.started && g.id && g.sides.length === 2), [sport]);
+  const matchup = upcoming.find((g) => g.id === matchId) ?? (nextGame(sport?.pack ?? null) as MatchGame | null) ?? upcoming[0] ?? null;
+  const [footEl, setFootEl] = useState<HTMLElement | null>(null);
+  /** A level's draft changed (the make level's own, or the one under the player list). */
+  const setDraftAt = (depth: number, d: Draft) => setLevels((ls) => ls.map((l, i) => (i === depth && l.k === "make" ? { ...l, d } : l)));
   const [typed, setTyped] = useState("");
   const sayRef = useRef<HTMLInputElement>(null);
   const [everyQ, setEveryQ] = useState("");
@@ -624,6 +652,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     setGame({ ...g, name: "Your own question" });
     push({ k: "ownq", mode: "new" });
   };
+  // B5: opened for Your own (a matchup's This game, on its team's games): the own question's level, once its host is known.
+  const ownOpened = useRef(false);
+  useEffect(() => {
+    if (ownOpened.current || start.screen !== "own" || !verdicts.size) return;
+    ownOpened.current = true;
+    openOwn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [start.screen, verdicts]);
   /** A level swapped for another at the same depth (Add a question → what it added), so Back goes to the setup. */
   const swap = (l: Level) => setLevels((ls) => [...ls.slice(0, -1), l]);
   /** Add a question's kind: added with Undo and opened; the same question again opens the one there (decision 5). */
@@ -682,6 +718,17 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   /** The summary over Start (decision 8's "the game as set, in the engine's sentence"): what everyone does, then how long. */
   const summaryOf = (g: Game): string => {
     const stretch = `${sportSay(input, stretchLine(g.span, input))}.`;
+    // B5 (e-week): a sport's pick'em in its own words: the games, how they're ranked, when picks lock (never a show's question template).
+    if (sport && isWeekPicks(g.spec)) {
+      const q = ((g.spec.ask ?? []) as Record<string, unknown>[])[0] ?? {};
+      const f = typeof g.span.from === "number" ? g.span.from : null;
+      const t = typeof g.span.to === "number" ? g.span.to : null;
+      const n = ((sport.pack?.games ?? []) as MatchGame[]).filter((x) => !x.started && (f == null || x.episode >= f) && (t == null || x.episode <= t)).length;
+      const one = f != null && f === t;
+      const where = one ? epOf(input, f, "long") : sportSay(input, stretchLine(g.span, input));
+      const lock = (g.spec as { closes?: string }).closes === "weekly" ? `Picks lock at the ${input.ep}'s first game.` : "Picks lock at each game's start.";
+      return `${one && n ? `Pick all ${n} games of ${where}` : `Pick every game, ${where.replace(/^./, (c) => c.toLowerCase())}`}${q.confidence ? ", ranked by confidence" : ""}. ${lock}`;
+    }
     const asks = (Array.isArray(g.spec.ask) ? g.spec.ask : []) as Record<string, unknown>[];
     // A game of one question says it as the person set it (a-ou, a-own): when, who, the question, how it's answered, how long.
     if (gm.kindOf(g.spec) === "questions" && asks.length === 1 && !(g.spec.score as { bank?: unknown } | undefined)?.bank) {
@@ -697,7 +744,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
     const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // The span once: the engine's sentence may already say it.
-    const says = first.toLowerCase().includes(stretch.replace(/\.$/, "").toLowerCase()) || /finale|last game/i.test(first);
+    const says = first.toLowerCase().includes(stretch.replace(/\.$/, "").toLowerCase()) || /finale|last game|\b(weeks|days|games|rounds|episodes) \d+\s*[–-]\s*\d+/i.test(first);
     // The engine says a line and then its value again ("over or under 5.5 (5.5)"): once (BACKLOG 437).
     return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim();
   };
@@ -762,6 +809,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           stats={stats}
           said={said}
           top={top}
+          marks={marks}
         />
       ),
       foot: (
@@ -849,8 +897,78 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         }}
         onEvery={() => push({ k: "every" })}
         resume={resumePlate}
+        thisGame={
+          sport && matchup?.id
+            ? {
+                // Your own on This game is about this one game (b-own): opened on the matchup's home team's games, where a game is one
+                // game, not the league's week (B5's check).
+                onOwn: () => {
+                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
+                  if (!h) return openOwn();
+                  onOpenChange(false);
+                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, screen: "own" } });
+                },
+                league: sport.league,
+                games: upcoming,
+                chosen: matchup,
+                onPick: setMatchId,
+                onMake: (d, title) => push({ k: "make", d, title }),
+                // A one-game game of the catalog's that plays on a team's games, not the league's week (Squares, a game-night draft):
+                // opened on the matchup's home team's games, as the Games tab's tiles do (B5's page spec, call 2).
+                onTeamGame: (baseId) => {
+                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
+                  if (!h) return;
+                  onOpenChange(false);
+                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, base: baseId } });
+                },
+              }
+            : null
+        }
       />
     );
+  } else if (level.k === "make" && sport && matchup?.id) {
+    // B5: a matchup's square (b-player): its setup on the shared parts, its Start bar in the foot.
+    const depth = levels.length - 1;
+    title = level.title;
+    subtitle = matchWords(matchup, marks);
+    backTo = { label: "Back to Start a game", onClick: back };
+    body = (
+      <MakeSetup
+        key={matchup.id}
+        league={sport.league}
+        event={matchup.id}
+        d={level.d}
+        setD={(d) => setDraftAt(depth, d)}
+        input={input}
+        onPlayer={() => push({ k: "makeplayer" })}
+        foot={footEl}
+        tells={tellsLine(input, null)}
+        onMade={(r) => {
+          onOpenChange(false);
+          nav.push(paths.gamePage(r.seasonId, r.leagueId));
+        }}
+      />
+    );
+    foot = <div ref={setFootEl} data-make-foot />;
+  } else if (level.k === "makeplayer" && sport && matchup?.id) {
+    const depth = levels.length - 2;
+    const under = levels[depth];
+    title = "Choose a player";
+    subtitle = matchWords(matchup, marks);
+    backTo = { label: "Back", onClick: back };
+    body =
+      under?.k === "make" ? (
+        <MakePlayers
+          key={matchup.id}
+          league={sport.league}
+          event={matchup.id}
+          d={under.d}
+          onPick={(id) => {
+            setDraftAt(depth, { ...under.d, of: id, line: null });
+            back();
+          }}
+        />
+      ) : null;
   } else if (level.k === "every") {
     title = "Every kind of game";
     subtitle = `${input.label} · ${everyCount({ bases, state: (id) => verdicts.get(id)?.state as GameState | undefined })} games`;
@@ -1286,6 +1404,8 @@ function BaseBody(p: {
   said?: string | null;
   /** Your own question's screen (a-own): its own part in place of the game's, and no Make it. */
   top?: ReactNode;
+  /** A sport's teams' marks (B5: a week's pick'em lists its games). */
+  marks?: Map<string, Mark>;
 }) {
   const { gm, input, game, lock } = p;
   const pg = input.pg;
@@ -1364,9 +1484,16 @@ function BaseBody(p: {
   // Secret Traitors make the game what it is (d-traitors): drawn on the setup, not only a level down under Twists.
   const traitors = p.top ? null : (gm.changeStates(game.spec, "twists", pgB).find((c) => c.id === "traitors" && c.on) ?? null);
   const scored = kind === "draft" || kind === "pick";
+  // B5: a sport's own scoring in view (e-stats: points for each stat; e-cats: the stat columns), in place of the Scoring row; a week's
+  // pick'em (e-week) in place of its question's sentence.
+  const sportScore = (game.spec.score ?? {}) as { by?: string; categories?: unknown };
+  const statsPart = !!input.sport && !p.top && sportScore.by === "stats";
+  const weekPicks = !!input.sport && !p.top && kind === "questions" && isWeekPicks(game.spec);
+  const setScoring = (s: Spec) => p.setGame({ ...game, spec: s, before: "scoring" in game.before ? game.before : { ...game.before, scoring: game.spec } });
+  const setDetails = (s: Spec) => p.setGame({ ...game, spec: s, before: "details" in game.before ? game.before : { ...game.before, details: game.spec } });
   // The parts in view (decision 8): the game's own, how you get them (drafts), scoring (drafts and picks), bets (a bets game), how you
   // win (every game, decision 19), how long and pace. The rest fold under More rules, each with its value on its row.
-  const inView = new Set<string>(["compete", ...(kind === "draft" || (kind !== "questions" && !play.headline) ? ["play"] : []), ...(scored ? ["scoring"] : []), ]);
+  const inView = new Set<string>(["compete", ...(kind === "draft" || (kind !== "questions" && !play.headline) ? ["play"] : []), ...(scored && !statsPart ? ["scoring"] : []), ]);
   const folded = ALL_ROWS.filter((r) => (!!p.top || !inView.has(r)) && !(r === "play" && (kind === "questions" || play.headline)) && !(r === "scoring" && !values.scoring));
   const [opened, setOpened] = useState<string | null>(null);
   const toggle = (id: string) => setOpened((x) => (x === id ? null : id));
@@ -1504,7 +1631,19 @@ function BaseBody(p: {
             </p>
           )}
           {/* The game's own (part 1): a question's sentence, a sheet's sentences, a team's numbers. */}
-          {kind === "questions" && one && qSetup(0, p.said ?? null)}
+          {kind === "questions" && one && !weekPicks && qSetup(0, p.said ?? null)}
+          {weekPicks && (
+            <WeekPicks
+              gm={gm}
+              spec={game.spec}
+              pg={pgB}
+              input={input}
+              games={(p.sport?.pack?.games ?? []) as never}
+              marks={p.marks ?? new Map()}
+              onSpec={(s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } })}
+              lockRow={<LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Picks lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} picks />}
+            />
+          )}
           {bank && <BankTop gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => p.setGame({ ...game, spec: s, before: "bets" in game.before ? game.before : { ...game.before, bets: game.spec } })} />}
           {kind === "questions" && asks.length > 1 && (
             <section data-gallery-own-part>
@@ -1513,7 +1652,7 @@ function BaseBody(p: {
               <QuestionList asks={asks as never} input={input} onOpen={p.onQuestion} staked={bank} skip={(q) => q.answer === "ticket"} />
             </section>
           )}
-          {kind === "questions" && (
+          {kind === "questions" && !weekPicks && (
             <AddButton data="question" onClick={p.onAddQuestion} disabled={asks.length >= 12 ? "A game asks up to 12 questions" : null}>
               {bank ? "Add a bet" : one ? "Add another question" : "Add a question"}
             </AddButton>
@@ -1528,6 +1667,8 @@ function BaseBody(p: {
             </div>
           )}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} />}
+          {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
+          {statsPart && <StatPoints gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
           {capPart && (
             <section data-setup-cap className="mt-2.5">
               <BankHero n={Number(capPart.controls.find((k) => k.id === "total")?.value ?? 100)} line={`points to spend on ${Number((game.spec.get as { each?: number } | undefined)?.each ?? 3)}`} />
@@ -1568,6 +1709,7 @@ function BaseBody(p: {
           ALL_ROWS.filter((r) => inView.has(r)).sort((a, b) => ["play", "scoring", "bets", "compete"].indexOf(a) - ["play", "scoring", "bets", "compete"].indexOf(b)).map((r) => (
             <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(kind === "stages" && r === "play" ? "season" : r)} />
           ))}
+          {statsPart && kind === "draft" && <LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />}
           {lengthPace}
         </Group>
       )}

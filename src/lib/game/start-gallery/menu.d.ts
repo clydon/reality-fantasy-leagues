@@ -9,7 +9,7 @@ export interface MenuOpts {
   sport?: boolean;
 }
 export const SHOW_CHIPS: { id: string; name: string; cats?: string[] }[];
-export const SPORT_CHIPS: { id: string; name: string; lens?: string[] }[];
+export const SPORT_CHIPS: { id: string; name: string; lens?: string[]; also?: string[] }[];
 export const NOW: { cats: string[]; first?: string[] }[];
 export function chipBases(chipId: string, o: MenuOpts): Base[];
 export function chipsFor(o: MenuOpts): { id: string; name: string; n: number | null }[];

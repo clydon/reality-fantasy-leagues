@@ -2625,11 +2625,11 @@ export const sportsApi = {
   },
   /** One player's average a game in one stat, from their season line (Make a game's line for someone the kept finals hardly know). */
   makeLine: (league: string, athlete: string, stat: string) =>
-    get<{ perGame: number | null; games: number }>(`/api/sports/make?league=${encodeURIComponent(league)}&athlete=${encodeURIComponent(athlete)}&stat=${encodeURIComponent(stat)}`),
+    get<{ perGame: number | null; games: number; last: MakeLineGame[] }>(`/api/sports/make?league=${encodeURIComponent(league)}&athlete=${encodeURIComponent(athlete)}&stat=${encodeURIComponent(stat)}`),
 };
 
-export type { MakeOptions, MakePlayer, MakeAgain } from "@/lib/server/sports/make";
-import type { MakeOptions } from "@/lib/server/sports/make";
+export type { MakeOptions, MakePlayer, MakeAgain, MakeLineGame } from "@/lib/server/sports/make";
+import type { MakeOptions, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeAsk } from "@/lib/sports/make-game";
 
 /** Make a game's options (docs/PLAN-make-a-game.md step 4): the two teams' players with their averages, and the couch's Again. */

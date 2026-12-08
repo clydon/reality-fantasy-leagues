@@ -84,10 +84,28 @@ export async function makeOptions(user: SessionUser, league: string, teams: stri
       }
     }
   }
+  // Where the kept finals hardly know someone (a league the app hasn't kept many finals of), the provider's season line from its
+  // league-wide leaders (the Players tab's read, cached hours): B5's square names the stat's real leader, not the roster's first.
+  const thin = [...athletes].some((a) => (sums.get(a)?.n ?? 0) < 2);
+  let leaders: Map<string, { games: number; stats: Record<string, number> }> | null = null;
+  if (thin && p?.leaders) {
+    try {
+      const l = await p.leaders(league);
+      leaders = new Map((l?.people ?? []).filter((x) => athletes.has(x.id)).map((x) => [x.id, { games: x.games, stats: x.stats }]));
+    } catch (e) {
+      if (!(e instanceof SportsUnavailable)) console.error("[make] leaders:", e);
+    }
+  }
   const players: MakePlayer[] = rosters.flatMap((r) =>
     r.people.map((x) => {
       const got = sums.get(x.id);
-      const avg = got && got.n >= 2 ? Object.fromEntries(Object.entries(got.s).map(([k, v]) => [k, Math.round((v / got.n) * 10) / 10])) : {};
+      const led = leaders?.get(x.id);
+      const avg =
+        got && got.n >= 2
+          ? Object.fromEntries(Object.entries(got.s).map(([k, v]) => [k, Math.round((v / got.n) * 10) / 10]))
+          : led && led.games >= 2
+            ? Object.fromEntries(keys.map((k) => [k, Math.round(((led.stats[k] ?? 0) / led.games) * 10) / 10]))
+            : {};
       const parts = x.name.trim().split(/\s+/);
       const suffix = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i;
       const short = parts.length > 1 && suffix.test(parts[parts.length - 1]) ? parts[parts.length - 2] : parts[parts.length - 1];
@@ -114,13 +132,26 @@ async function againOf(user: SessionUser, couchId: string, league: string): Prom
   return { leagueId: r.id as string, seasonId: (r.season_id as string | null) ?? null, name: r.name as string, at: (r.created_at as Date).toISOString(), make: r.make as MakeAsk };
 }
 
-/** One player's average a game in one stat, from their season line at the provider (cached there), null when it has none. */
-export async function makeLine(league: string, athlete: string, stat: string, providers?: SportsProvider[]): Promise<{ perGame: number | null; games: number }> {
+/** A game of theirs in the line's stat (B5's last five): the game, when, the other side's code, their number in it. */
+export interface MakeLineGame {
+  event: string;
+  at: string | null;
+  opponent: string | null;
+  value: number;
+}
+
+/**
+ * One player's average a game in one stat, from their season line at the provider (cached there), null when it has none; and their
+ * last games in it, newest last, from the provider's game log (docs/PLAN-create-a-game.md B5: a player's line beside his last five).
+ * Every game the log has: the client leaves out a game still held from the viewer (the spoiler shield's window).
+ */
+export async function makeLine(league: string, athlete: string, stat: string, providers?: SportsProvider[]): Promise<{ perGame: number | null; games: number; last: MakeLineGame[] }> {
   const sport = sportOf(league);
   const def = sport?.stat(stat);
   if (!sport || !def || !/^[\w.-]{1,40}$/.test(athlete)) throw new HttpError(400, "Say whose and which number");
   const p = (providers ?? sportsProviders())[0];
-  if (!p) return { perGame: null, games: 0 };
+  if (!p) return { perGame: null, games: 0, last: [] };
+  const last = await lastGames(p, league, athlete, stat);
   const year = new Date().getUTCFullYear();
   try {
     for (const y of [year, year + 1, year - 1]) {
@@ -133,10 +164,26 @@ export async function makeLine(league: string, athlete: string, stat: string, pr
       };
       const gp = v("GP");
       const total = v(def.short);
-      if (gp && total !== null) return { perGame: Math.round((total / gp) * 10) / 10, games: gp };
+      if (gp && total !== null) return { perGame: Math.round((total / gp) * 10) / 10, games: gp, last };
     }
   } catch (e) {
     if (!(e instanceof SportsUnavailable)) console.error("[make] season line:", e);
   }
-  return { perGame: null, games: 0 };
+  return { perGame: null, games: 0, last };
+}
+
+/** Their games played this regular season, oldest first, from the provider's game log: the client leaves out what's held from you,
+ *  draws the last five and averages the rest (a season is at most 162 small rows). */
+async function lastGames(p: SportsProvider, league: string, athlete: string, stat: string): Promise<MakeLineGame[]> {
+  if (!p.gameLog) return [];
+  try {
+    const log = (await p.gameLog(league, athlete)) ?? [];
+    const now = Date.now();
+    return log
+      .filter((g) => g.result && (!g.at || Date.parse(g.at) < now))
+      .map((g) => ({ event: g.event, at: g.at, opponent: g.opponent, value: g.stats[stat] ?? 0 }));
+  } catch (e) {
+    if (!(e instanceof SportsUnavailable)) console.error("[make] game log:", e);
+    return [];
+  }
 }

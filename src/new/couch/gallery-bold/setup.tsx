@@ -135,7 +135,7 @@ export function Stepper({ value, onSet, step = 1, min = 0.5, max = 9999.5, unit,
 }
 
 /** A radio list in a group's opened row (mock .pick): the chosen row lifted, its ring filled. */
-function Pick({ items, value, onPick, label, data }: { items: { id: string; name: ReactNode; aside?: ReactNode }[]; value: string | null; onPick: (id: string) => void; label: string; data: string }) {
+export function Pick({ items, value, onPick, label, data }: { items: { id: string; name: ReactNode; aside?: ReactNode }[]; value: string | null; onPick: (id: string) => void; label: string; data: string }) {
   return (
     <div role="radiogroup" aria-label={label} data-setup-pick={data} className="overflow-hidden rounded-[12px] bg-background [&>*+*]:border-t [&>*+*]:border-border/70">
       {items.map((it) => {
@@ -276,7 +276,7 @@ export function countsOf(q: Q, stats: CastStats | null | undefined, cast: { id: 
 }
 
 /** The last five drawn against the line (decision 3): bars, the line dashed across them, "2 of 5 went over". */
-export function LastFive({ counts, line, input, label }: { counts: { ep: number; n: number }[]; line: number; input: Input; label: string }) {
+export function LastFive({ counts, line, input, label }: { counts: { ep: number; n: number; tag?: string }[]; line: number; input: Input; label: string }) {
   const last = counts.slice(-5);
   const over = last.filter((c) => c.n > line).length;
   // Scaled from just under the lowest, so a bar a little over the line clears it visibly (PFD's check: 6 against 5.5 read as on it).
@@ -287,13 +287,13 @@ export function LastFive({ counts, line, input, label }: { counts: { ep: number;
   return (
     <div data-setup-lastfive className="pt-1">
       <PartLabel aside={`${over} of ${last.length} went over`}>{label}</PartLabel>
-      <div role="img" aria-label={`${last.map((c) => `${epOf(input, c.ep)} ${c.n}`).join(", ")}; the line ${line}`} className="relative flex h-[100px] items-end gap-1.5 pr-11">
+      <div role="img" aria-label={`${last.map((c) => `${c.tag ? `Against ${c.tag}` : epOf(input, c.ep)} ${c.n}`).join(", ")}; the line ${line}`} className="relative flex h-[100px] items-end gap-1.5 pr-11">
         {last.map((c) => (
           <div key={c.ep} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1">
             <i style={{ height: h(c.n) }} className={`relative z-[1] flex w-full justify-center rounded-t-[5px] pt-1 text-[13px] font-extrabold not-italic tabular-nums transition-[height] duration-300 ${c.n > line ? "bg-foreground/[0.42] text-foreground" : "bg-foreground/[0.08] text-muted-foreground"}`}>
               {c.n}
             </i>
-            <small className="h-4 text-center text-[11.5px] font-bold text-muted-foreground">{epOf(input, c.ep, "tag")}</small>
+            <small className="h-4 text-center text-[11.5px] font-bold text-muted-foreground">{c.tag ?? epOf(input, c.ep, "tag")}</small>
           </div>
         ))}
         <div aria-hidden className="absolute left-0 right-11 z-0 border-t-2 border-dashed border-foreground/70 transition-[bottom] duration-300" style={{ bottom: 20 + h(line) }}>
@@ -307,7 +307,7 @@ export function LastFive({ counts, line, input, label }: { counts: { ep: number;
 // ---------- a question as its sentence ----------
 
 /** A changeable part of the sentence: a light lift with ▾, or the line, outlined in bone. */
-function Slot({ children, onClick, open, line = false, data }: { children: ReactNode; onClick: () => void; open: boolean; line?: boolean; data: string }) {
+export function Slot({ children, onClick, open, line = false, data }: { children: ReactNode; onClick: () => void; open: boolean; line?: boolean; data: string }) {
   return (
     <button
       type="button"

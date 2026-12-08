@@ -1624,8 +1624,11 @@ function limitsFor(spec, pg) {
   const s = isObj(spec) ? spec : {};
   if (isDraft(s) && pool) {
     const shared = s.get.own === 'shared' && s.get.order !== 'draw';
-    if (shared) out['size.each'] = { max: Math.min(S.MAX_LINEUP_TEAM, pool), why: `The most: everyone still in (${pool})` };
-    else if (people) out['size.each'] = { max: Math.max(1, Math.min(S.MAX_LINEUP_TEAM, Math.floor(pool / people))), why: `The most: ${pool} still in, shared by ${people}` };
+    // Only where the pool holds a team below the engine's own most (a sport's league of players never does: B5's check read "The most:
+    // 2602 still in, shared by 4"); a sport's pool is its players, never "still in".
+    const left = pg && pg.sport ? 'players' : 'still in';
+    if (shared && pool < S.MAX_LINEUP_TEAM) out['size.each'] = { max: pool, why: `The most: everyone ${left === 'players' ? 'playing' : 'still in'} (${pool})` };
+    else if (!shared && people && Math.floor(pool / people) < S.MAX_LINEUP_TEAM) out['size.each'] = { max: Math.max(1, Math.floor(pool / people)), why: `The most: ${pool} ${left}, shared by ${people}` };
   }
   if (people) {
     out['traitors.count'] = { max: Math.max(1, Math.min(S.MAX_ROLE_SEATS, people - 1)), why: `Leaves someone of the ${people} to fool` };

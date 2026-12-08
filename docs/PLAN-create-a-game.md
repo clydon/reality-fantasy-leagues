@@ -7,7 +7,8 @@
 > (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
 > **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
-> 36 built); then B5.
+> 36 built); **B5 (sports) built** the same day, waiting on the user's review (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices are BACKLOG 442);
+> then B6.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -221,6 +222,26 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   own question (readOwn, the worded line). The user took all five recommendations (decisions 36 to 40); 36 built after. Left: BACKLOG
   441's open list.
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
+  **Built (2026-12-07, not pushed; story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4, frames b5-* by `scripts/dev-test/story-create-sheet.js
+  --only='^b5-' --out=.ui-atlas/stories/create-sports/after`, today's doors bb* in `.../create-sports/before`, mock beside build in
+  `.../create-sports/pairs`):** Intent's page spec is [design-round/create-a-game-b5-spec.md](design-round/create-a-game-b5-spec.md); its
+  structural calls were settled by the rules, not brought to the user. Both doors (a game's sheet, the league's Games tab) open the same
+  sheet once, on the league's week, on This game with the matchup's row (TeamMarks from the coming days' games, ▾ the week's games still
+  to come); the game's door is `StartDoor` (team.tsx, `[data-start-door]`) before kickoff, Make a game on the rest of it while it's on;
+  the Games tab's line says Start a game. This game keeps Make a game's data (the live engine): its model moved to
+  `sports/make-model.ts` (`useMakeModel`, used by make-game.tsx too) and its squares and setups are rebuilt on the shared parts in
+  `gallery-bold/matchup.tsx` (`MatchupRow`, `ThisGameSquares`: Pick'em, Total points, Player over/under, a pool, Squares from the
+  catalog, Your own; `MakeSetup`: the sentence with slots, the player with Change › to SportPick, the stat in place, the line stepping
+  by the stat's grain, his last five by opponent, When as a segment, the box score settles it, the summary over Start; levels `make` and
+  `makeplayer` in bold-sheet.tsx). Squares and Your own on a league's This game open on the matchup's home team's games (`screen:
+  "own"`). His games come from ESPN's game log through `/api/sports/make?athlete=` (`last`), held games left out of the bars and the
+  average; averages fall back to ESPN's season leaders where the app kept few finals (make.ts). A sport's own scoring in the setup
+  (`gallery-bold/sport-parts.tsx`): `StatPoints` (Standard · Half PPR · PPR, each stat with − and +, "1 per 25", All N that score,
+  Another stat added in view with Undo), `StatColumns` (a categories game's columns as chips), `LockRow` (Lineups lock or Picks lock),
+  `WeekPicks` (the week's games, how picks score with Against the spread dashed: coming, picks lock; its own summary). This week holds a
+  week's pick'em and confidence pool (menu.js `also`). Fixed on the way: a sport's draft no longer says "The most: 8" under 9 or "2602
+  still in" (limitsFor, CtlRow); the span said once in a summary. Process: PFD evaluate and Impeccable critique once each as their own
+  agents, one batch of fixes, one confirming look. Tests: create-menu.test.js's This week (76 pass). Left: BACKLOG 442.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
 
@@ -230,6 +251,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B3's choices (BACKLOG 438):** limits by the episodes left: **built** (decision 34); Ways to bet as built
   (decision 35; the engine work is BACKLOG 439).
 - **B4's choices (BACKLOG 441):** all five settled as recommended (decisions 36 to 40; 36 built).
+- **B5's choices (BACKLOG 442):** This game's six squares or eight; the matchup team's season squares; team or scoring first on a
+  sport's draft; no heart on This game's setups; the engine's four noes logged as engine work.
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

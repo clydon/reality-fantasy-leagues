@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ChevronRight, Gamepad2, MessageCircle } from "lucide-react";
 import { openMakeGame } from "./make-open";
+// Called on a tap only, so the cycle with sheets.tsx (which shows GameView) never runs at load.
+import { openSports } from "./sheets";
 import { useCouchGames, useGameSeasons, useHome, useLaps, useMySportsGames, useRoomCounts, useSetRecording, useSetWatching, useSportRail, useWatching, type JoinGame, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -168,11 +170,15 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
           {held && <MoreAction data="show-score" title="Show the score" line="Shows it now, on every screen" onClick={showIt} />}
         </div>
       )}
-      {/* Make a game (docs/PLAN-make-a-game.md step 4; the journey's door): on this one before it starts, on the rest of it while it's
-          on, at your moment. Outlined: Watch along (or the pick) keeps the one yellow. */}
-      {couch && !called && !g.final && g.state !== "post" && (
-        <MakeDoor league={s.league} game={g.id} on={started} />
-      )}
+      {/* One Start a game on this one (docs/PLAN-create-a-game.md B5, decision 16: it replaces "Make a game on this one" and "Start a
+          game on · This game"): Start a game on the league's week, on This game with this matchup. While it's on, Make a game on the
+          rest of it, at your moment (the sports watch along). Outlined: Watch along (or the pick) keeps the one yellow. */}
+      {couch && !called && !g.final && g.state !== "post" &&
+        (started ? (
+          <MakeDoor league={s.league} game={g.id} on />
+        ) : (
+          <StartDoor onClick={() => openSports({ kind: "start", target: { kind: "slate", league: s.league, leagueName: s.leagueName ?? s.league, event: g.id }, back: { kind: "game", league: s.league, team: s.team.id, game: g.id } })} />
+        ))}
       {/* C2: I'm watching, from the hour before it starts until it's over (presence, for the couch): under Watch along once it's on. */}
       {couch && !called && g.state !== "post" && !g.final && g.at && Date.parse(g.at) - now < 3_600_000 && <WatchingRow league={s.league} game={g.id} couchId={couch.id} meId={meId} />}
       {/* C3: the winning fan's ask, under the couch line (the bug above says the score). */}
@@ -241,8 +247,7 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
                   each row goes to Start a game with the length filled. A call on this game is its card's pill (one tap: This week,
                   Schedule), so the sheet doesn't start one itself. */}
               <section data-start-on>
-                <SportsLabel>Start a game on</SportsLabel>
-                <OpenRow data="start-game" title="This game" line={`Every kind of game · Pick'em, Squares, a draft`} onClick={() => onStart({ kind: "games", games: [g.id] })} />
+                {(series || onSlate || left > 1) && <SportsLabel>Or a bigger game</SportsLabel>}
                 {series && (
                   <OpenRow data="start-series" title="The series" line={`${series.games.length} games${series.from && series.to ? ` · ${seriesDates(series.from, series.to)}` : ""} · both teams' players`} onClick={() => onStart({ kind: "games", games: series.games })} />
                 )}
@@ -276,7 +281,26 @@ export function GameView({ g, s, onStart, onStarted, onSlate }: { g: Game; s: Te
   );
 }
 
-/** Make a game's door on a game's sheet: "on this one" before it starts, "on the rest of it" while it's on. */
+/** Start a game on a game still to come (B5): the one door, the sheet on This game with this matchup. */
+function StartDoor({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-start-door
+      onClick={onClick}
+      className="nd-press mt-3 flex min-h-[72px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2.5 text-left outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
+    >
+      <Gamepad2 className="size-6 flex-none" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="type-caption block text-[22px] leading-tight">Start a game on this one</span>
+        <span className="mt-0.5 block text-[13px] text-muted-foreground">Pick&rsquo;em, the total, a player&rsquo;s line, Squares, or your own</span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** Make a game's door on a game's sheet: "on the rest of it" while it's on (before, Start a game's StartDoor). */
 function MakeDoor({ league, game, on }: { league: string; game: string; on: boolean }) {
   return (
     <button
