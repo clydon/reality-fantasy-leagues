@@ -335,6 +335,10 @@ export interface GameView extends GameRefIn {
   plays: GamePlays;
   cast: CastFace[];
   lineup: LineupMove | null;
+  /** A seat behind in a game played together whose own week has locked while a later episode's lineup is still open (E3, BACKLOG 448:
+   *  "Ep 6 · Locked" hid the Ep 8 move): that episode, when it locks, and whether any lineup stands for it. Spoiler-safe: never who's in
+   *  it or who's still in (opening it is the seat's choice: GET .../games?only=&ahead=1). */
+  ahead?: { episode: number; locksAt: string | null; has: boolean } | null;
   /** Cast properties (chunk 5): the game's lineup slots and which each castaway can fill (everyone's: a matchup pairs both sides
    *  slot by slot), or null without slots. */
   slotPlan: LineupMove["lineupSlots"];
@@ -467,6 +471,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const table = isPublic ? poolTop(everyone) : everyone;
   const catchUp = catchingUp ? { week: (seen as number) + 1, latest: StateLogic.SpoilerLogic.latestWithResults(full) } : null;
   const lineup = seat && pieces.hasActiveRoster ? lineupOf(view, me, now) : null;
+  const ahead = lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full) ? aheadOf(full, me, lineup.episode, now) : null;
   const pick = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
   const next = lineup?.episode ?? pick?.episode ?? StateLogic.SpoilerLogic.latestWithResults(view) + 1;
   const through = pieces.hasCalls || pieces.hasBingo ? (calls?.through ?? 0) : StateLogic.SpoilerLogic.latestWithResults(view);
@@ -521,6 +526,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
     lineup,
+    ahead,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,
     call: calls?.move ?? null,
@@ -820,6 +826,14 @@ export function castOf(view: LeagueState): CastFace[] {
       points: outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? (stats ? (stats.get(c.id) ?? 0) : castawayEventStats(view, c.id).total) : null,
     };
   });
+}
+
+/** The lineup still open past a behind seat's own (locked) week, on the game as it stands: its episode, its lock, whether a lineup
+ *  stands for it (carried or set; counting who's still in would give away who went home). Null when there's none. */
+function aheadOf(full: LeagueState, me: string, own: number, now: number): GameView["ahead"] {
+  const l = lineupOf(full, me, now);
+  if (!l || l.locked || l.episode <= own) return null;
+  return { episode: l.episode, locksAt: l.locksAt ?? l.airsAt, has: StateLogic.activeRosterLineupFor(full, l.epId, me).length > 0 };
 }
 
 function lineupOf(view: LeagueState, me: string, now?: number): LineupMove | null {

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Heart, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { airTime, lockTime } from "../clock";
-import { moves as write, setGroupSlot, useAfterSave, useSeasonStats, type GameView, type Move } from "../data";
+import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -116,7 +116,7 @@ function moveTitle(show: ShowData, g: GameView): string {
 function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
   const locks = g.lineup ? (g.lineup.locksAt ?? g.lineup.airsAt) : (g.pick?.airsAt ?? null);
   const shut = g.lineup ? g.lineup.locked : g.pick ? !g.pick.open : false;
-  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
+  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : g.ownPace ? "until you start watching" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
   return [g.name, when].filter(Boolean).join(" · ");
 }
 
@@ -135,6 +135,70 @@ export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonI
   return <MovesBody key={`${game.leagueId}:${JSON.stringify(game.pick?.picks ?? game.pick?.pick ?? null)}:${game.lineup?.starters.join(",") ?? ""}`} show={show} play={[game]} initial={game.pick ? "pool" : "lineup"} initialLeague={game.leagueId} seasonId={seasonId} until={until} inWindow={inWindow} place="page" />;
 }
 
+/**
+ * The lineup open ahead of a week that's locked for you (E3, BACKLOG 448; the user's pick 2026-12-08: say it, with a door). A seat behind
+ * in a game played together sees its own week locked ("Ep 6 · Locked") while a later episode's lineup is still open: one row says which
+ * and when it locks, and that the last lineup carries over (or that nothing is set); "Set Ep 8" asks first, since the lineup shows who's
+ * still in (it gives away who went home in the episodes between), then opens that episode's lineup. Nothing is read past the seat's mark
+ * until it says Show me; its mark doesn't move (only the reveal does).
+ */
+export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
+  const a = game.ahead!;
+  const [ask, setAsk] = useState(false);
+  const [peek, setPeek] = useState(false);
+  const closeRef = useRef<(() => void) | null>(null);
+  const data = useSeasonGameAhead(seasonId, show.couch?.id ?? null, game.leagueId, peek);
+  const g = data.data?.games[0] ?? null;
+  const ep = epName(show.words, a.episode, "short");
+  const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
+  // The episodes the lineup would give away: from the one you're on to the one before it.
+  const from = game.lineup?.episode ?? a.episode - 1;
+  const between = from >= a.episode - 1 ? epName(show.words, from, "short") : `${epName(show.words, from, "short")} ${a.episode - 1 - from === 1 ? "and" : "to"} ${a.episode - 1}`;
+  return (
+    <>
+      <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
+        <p className="min-w-0 flex-1 text-[14px] leading-snug">
+          <b className="text-foreground">
+            {ep} locks{when ? ` ${when}` : " when it airs"}
+          </b>
+          <span className="text-muted-foreground"> · {a.has ? "your lineup carries over" : "nothing set: it scores nothing"}</span>
+        </p>
+        <button type="button" data-ahead-set onClick={() => setAsk(true)} className="nd-press h-9 flex-none rounded-full bg-card px-3.5 text-[13.5px] font-extrabold">
+          Set {ep}
+        </button>
+      </div>
+      <Sheet open={ask} onOpenChange={setAsk} title={`Set ${ep} now?`}>
+        <p data-ahead-ask className="text-[15px] leading-snug">
+          It shows who&rsquo;s still in, so you&rsquo;ll see who went home in {between}. Or watch first: {ep} locks{when ? ` ${when}` : " when it airs"}.
+        </p>
+        <div className="mt-4 flex flex-col gap-2 pb-1">
+          <Btn wide data-ahead-not-yet onClick={() => setAsk(false)}>
+            Not yet
+          </Btn>
+          {/* Both answers equal (the archetypes: ask in one tap, both answers equal); never a white plate. */}
+          <Btn
+            wide
+            data-ahead-show
+            onClick={() => {
+              setAsk(false);
+              setPeek(true);
+            }}
+          >
+            Show me and set it
+          </Btn>
+        </div>
+      </Sheet>
+      <Sheet open={peek} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setPeek(false))} title={g ? moveTitle(show, g) : `Your lineup for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+        {g && g.lineup ? (
+          <MovesBody key={`ahead-${g.leagueId}-${g.lineup.episode}`} show={show} play={[g]} only initial="lineup" initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setPeek(false)} />
+        ) : (
+          <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
+        )}
+      </Sheet>
+    </>
+  );
+}
+
 /** Whether a game's lineup can be set right now (not behind on results, not locked). */
 const lineupOpen = (g: GameView) => !g.revealFirst && !!g.lineup && !g.lineup.locked;
 /** Whether a game's pick can be made right now. */
@@ -151,6 +215,7 @@ function MovesBody({
   until,
   inWindow = false,
   closeRef,
+  onDone,
   place = "sheet",
   only = false,
 }: {
@@ -162,6 +227,8 @@ function MovesBody({
   until: string | null;
   /** Where the sheet's close asks first: this body's save (it closes the sheet itself, saving first when something changed). */
   closeRef?: { current: (() => void) | null };
+  /** Closing a sheet of its own (AheadRow's): in place of the moves sheet's. */
+  onDone?: () => void;
   /** Episode night (strip-night.ts): the sheet is open in the window (moves open until you start watching). */
   inWindow?: boolean;
   /** "page": one game's moves drawn in place on its league page (MovesInPlace): no sheet to close, its button in the move's words. */
@@ -250,17 +317,19 @@ function MovesBody({
         });
       }
     }
-    if (!jobs.length) return place === "sheet" ? closeMoves() : undefined;
+    if (!jobs.length) return place === "sheet" ? (onDone ?? closeMoves)() : undefined;
     setSaving(true);
     try {
       for (const job of jobs) await job();
       await after();
-      if (place === "sheet") closeMoves();
+      if (place === "sheet") (onDone ?? closeMoves)();
       const still = tabs.some((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
       const left = tabs.find((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
       const leftWords = left ? (left.kind === "pool" ? "Pick who survives" : "Fill your lineup") : null;
-      toast(still ? (inWindow && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
+      // At your own pace nothing locks at airtime: the move waits until you start watching (E3, BACKLOG 448).
+      const ownAll = play.length > 0 && play.every((g) => g.ownPace);
+      toast(still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
       askAfterSave([...kinds]);
     } catch (e) {
@@ -461,6 +530,8 @@ function MovesBody({
           const behind = eps.filter((n) => n < up).length;
           // A live game's episode that aired and you haven't started watching: starting to is what locks it.
           if (lateMoves.length) return "Starting to watch does.";
+          // At your own pace, always (E3, BACKLOG 448: the footer said "Airtime does").
+          if (play.every((g) => g.ownPace)) return "Starting to watch it does.";
           // Catching up, starting to watch it locks it too (the lock-in route, 2026-12-02).
           return !behind ? "Airtime does." : behind === eps.length ? "Starting to watch it does." : "Airtime does, or starting an episode you’re catching up on.";
         })()}

@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, Hand, Lock, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
 import { airTime, calm, timeOf, ticks } from "../clock";
 import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
@@ -17,6 +17,7 @@ import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { first } from "./moves";
+import { draftRoomPage } from "./draft-words";
 import { useCastNames } from "../sports/faces";
 import { Face } from "./parts";
 import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
@@ -117,6 +118,14 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const [settings, setSettings] = useState(false);
   const games = (data.data?.games ?? []).filter((g) => g.kind === kind);
   const game = pickGame(games, chosen);
+  // The other room's address with a draft open there (a blind draft reached by the Draft room's, or the other way round): straight to
+  // it, in place of "No draft room here" (E3, BACKLOG 448).
+  const router = useRouter();
+  const elsewhere = !game ? (data.data?.games ?? []).find((g) => draftRoomPage(g.kind) !== draftRoomPage(kind)) ?? null : null;
+  const elsewhereHref = elsewhere ? `${paths.showPage(seasonId, draftRoomPage(elsewhere.kind))}?game=${elsewhere.leagueId}` : null;
+  useEffect(() => {
+    if (elsewhereHref) router.replace(elsewhereHref);
+  }, [elsewhereHref, router]);
   const name = show.header?.show.name ?? "Show";
   const leave = () => nav.back(paths.show(seasonId), isTabOf(seasonId));
   const sport = show.header?.show.kind === "sport";
@@ -1097,11 +1106,32 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   const live = game.phase === "live";
   const youLocked = !!game.you && game.locked.includes(game.you);
   const [picking, setForWho] = useState<string | null>(null);
-  const [team, setTeam] = useState<string[]>([]);
+  // Your own picks not locked in yet survive Back and a reload (E3, BACKLOG 448: Back with 3 of 5 picked lost all three): kept for this
+  // game in the tab's session, cleared once you lock in. Picks made for someone away aren't kept.
+  const keepKey = `gys.blind-picks.${game.leagueId}.${game.you ?? ""}`;
+  const keptOwn = (): string[] => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(keepKey) ?? "[]");
+      const free = new Set(game.cast.map((c) => c.id));
+      return Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string" && free.has(id)) : [];
+    } catch {
+      return [];
+    }
+  };
+  const [team, setTeam] = useState<string[]>(keptOwn);
   const [busy, setBusy] = useState(false);
   const [looking, setLooking] = useState<DraftFace | null>(null);
   // Picking for someone ends once they're in (they locked in themselves, or someone else did it for them).
   const forWho = picking && !game.locked.includes(picking) ? picking : null;
+  useEffect(() => {
+    if (forWho || !game.you) return;
+    try {
+      if (team.length) sessionStorage.setItem(keepKey, JSON.stringify(team));
+      else sessionStorage.removeItem(keepKey);
+    } catch {
+      /* no session storage: picks live on the screen only */
+    }
+  }, [team, forWho, keepKey, game.you]);
   const acting = forWho ?? game.you;
   const lockedHere = !forWho && youLocked;
   const shown = lockedHere ? (game.mine ?? []) : team;
@@ -1128,7 +1158,8 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
     const ok = await write(game.leagueId, { action: "lock", playerId: acting, castawayIds: team }, forName ? `Locked in for ${forName}` : "Locked in. You can change it until everyone is in.");
     setBusy(false);
     if (ok) {
-      setTeam([]);
+      // Back to your own picks after locking in for someone away; your own lock clears them.
+      setTeam(forName ? keptOwn() : []);
       setForWho(null);
     }
   }
@@ -1173,7 +1204,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
             type="button"
             onClick={() => {
               setForWho(null);
-              setTeam([]);
+              setTeam(keptOwn());
             }}
             className="font-bold text-chyron-line"
           >

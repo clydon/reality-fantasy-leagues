@@ -520,6 +520,7 @@ async function browserLineup(r, n, k, want) {
     const saved = S().ActiveRosterLogic.lineupFor(st, epRow(st, k)?.id, r.pids[r.seats[0].username]) || [];
     const flip = offered.find((id) => !(saved.length ? saved : []).includes(id)) || offered[0];
     await tapStarter(flip);
+    const halfDone = await startersNow();
     await E2E.shot(p, path.join(dir, `ep${n}-half-done.jpg`));
     const at = p.url();
     await p.goBack({ waitUntil: "domcontentloaded" }).catch(() => {});
@@ -529,7 +530,10 @@ async function browserLineup(r, n, k, want) {
     const after = stillIn(S().ActiveRosterLogic.lineupFor(await stateOf(r.leagueId), epRow(st, k)?.id, r.pids[r.seats[0].username]) || []);
     saved.splice(0, saved.length, ...stillIn(saved));
     const sheetGone = !(await p.locator("[data-moves-save]").isVisible().catch(() => false));
-    guards.push({ at: `Ep ${n}`, what: "the lineup sheet with one change, then the phone's Back", expect: "the sheet closes, nothing saved", ok: sheetGone && after.length === saved.length && after.every((id) => saved.includes(id)), saw: `${sheetGone ? "the sheet closed" : "the sheet stayed"}; ${p.url() === at ? "same page" : `went to ${p.url().replace(BASE, "")}`}; saved lineup ${after.length === saved.length && after.every((id) => saved.includes(id)) ? "unchanged" : "CHANGED"}` });
+    // By design (BACKLOG 281, dock.tsx MovesSheet): closing the sheet, the phone's Back included, keeps what you chose and says so.
+    const onScreen = stillIn(halfDone);
+    const kept = after.length === onScreen.length && after.every((id) => onScreen.includes(id));
+    guards.push({ at: `Ep ${n}`, what: "the lineup sheet with one change, then the phone's Back", expect: "the sheet closes and keeps the change (closing saves: BACKLOG 281)", ok: sheetGone && kept, saw: `${sheetGone ? "the sheet closed" : "the sheet stayed"}; ${p.url() === at ? "same page" : `went to ${p.url().replace(BASE, "")}`}; saved lineup ${after.length === saved.length && after.every((id) => saved.includes(id)) ? "unchanged" : "CHANGED"}` });
     await E2E.shot(p, path.join(dir, `ep${n}-after-back.jpg`));
     await open();
   }
@@ -660,6 +664,11 @@ async function season(r) {
     // before episode n airs (past the claims' processing, a day before), the hourly job runs them, and the lineups are set.
     if (n > 1) await claims(r, n);
     await setClock(r, n, 12 * 3600 * 1000);
+    // A day passes: the week's claim run is a day after it opened (WaiverLogic: waiverProcessHours after opening, when it has no air
+    // time to go by), and a run takes a minute of real time per episode. Moving the schedule can't move a time the week stored, so the
+    // open week is aged by its hours (as setClock moves the schedule), then the hourly job runs its claims. Without this the next
+    // results process and close the week at one moment, which the engine rightly fills nothing for.
+    await ageWeek(r);
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: () => {} });
     if (n > 1) await claimed(r, n);
     await movesBefore(r, n);
@@ -738,6 +747,18 @@ async function claims(r, n) {
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
   }
 }
+/** The open waiver week's stored times moved back by its processing hours and a minute (its openedAt and processAt; closesAt where it
+ *  has one), as if that much time had passed since it opened. Test-bank time only: the copy's clock does the same for the schedule. */
+async function ageWeek(r) {
+  const st = await stateOf(r.leagueId);
+  const periods = (st.midSeason && st.midSeason.waivers && st.midSeason.waivers.periods) || [];
+  const p = [...periods].reverse().find((x) => x.phase === "open");
+  if (!p) return false;
+  const back = ((Number(st.settings.waiverProcessHours) || 24) * 3600 + 60) * 1000;
+  for (const k of ["openedAt", "processAt", "byHandAt"]) if (p[k]) p[k] = new Date(Date.parse(p[k]) - back).toISOString();
+  await pool().query("UPDATE leagues SET state = $2 WHERE id = $1", [r.leagueId, JSON.stringify(st)]);
+  return true;
+}
 /** After the hourly job: who came in for whom (each seat's team, before and after). */
 async function claimed(r, n) {
   const st = await stateOf(r.leagueId);
@@ -768,10 +789,10 @@ async function engineFor(r, seat, st) {
   const table = scores.map((x) => ({ name: names[x.playerId] || x.name, total: Math.round(x.total * 10) / 10 })).sort((a, b) => b.total - a.total);
   const E = r.season.episodeCount;
   const latest = S().SpoilerLogic.latestWithResults(st);
-  const firstResults = latest >= 1;
   // Its next move: at own pace the episode after its mark; together the next one to air.
   const next = PACE === "own" ? (seen < E ? seen + 1 : null) : latest < E ? latest + 1 : null;
-  const lock = next === null ? null : PACE === "own" && firstResults ? "when you start watching" : "at airtime";
+  // At your own pace a move waits until you start watching, from Episode 1 on (the pace probes: taken an hour after airing, every week).
+  const lock = next === null ? null : PACE === "own" ? "when you start watching" : "at airtime";
   const air = next === null ? null : (await one("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [r.season.seasonId, next]))?.air_at;
   const team = view.castaways.filter((c) => (c.ownerIds || []).includes(pid));
   const gone = team.filter((c) => c.status !== "active").map((c) => c.name);
@@ -794,6 +815,9 @@ async function pageFor(p, r) {
   const m = out.panel && /Ep (\d+) · your lineup/.exec(out.panel);
   out.next = m ? Number(m[1]) : null;
   out.lockWords = out.panel ? (/(Locks[^·]*|until you start watching|when you start watching|Locked[^·]*)/i.exec(out.panel) || [null])[0] : null;
+  // The lineup open ahead of a locked week (behind, in a game played together): its episode and its words.
+  const ahead = p.locator("[data-ahead]").first();
+  out.ahead = (await ahead.count()) ? { episode: Number(await ahead.getAttribute("data-ahead")), text: (await ahead.innerText()).replace(/\s+/g, " ") } : null;
   out.goneRows = await p.locator("[data-lineup-row]").evaluateAll((els) => els.filter((e) => /opacity-45/.test(e.className)).map((e) => e.querySelector("[data-cast-name]")?.textContent?.trim() || ""));
   return out;
 }
@@ -898,9 +922,12 @@ async function atMark(r, mark, n) {
       add("the standings: in order of total", ordered, rows.map((x) => `${x.place}. ${x.name}`).join(" "), "highest first");
       // The move due: its episode, and how it locks.
       if (!eng.over) {
-        add("the move due: which episode", pg.next === eng.next, pg.panel || "(no move panel)", `Ep ${eng.next} · your lineup`);
-        const lockOk = lockAgrees(eng.lock === "at airtime" ? `at airtime (${clockOf(eng.air)})` : "when you start watching (own pace)", pg.lockWords);
-        add("the move due: when it locks", lockOk, pg.lockWords || "(none said)", eng.lock === "at airtime" ? `at airtime (${clockOf(eng.air)})` : "when you start watching (own pace)");
+        // Behind in a game played together, the move due can be the row ahead of the locked week: its episode and lock time count.
+        const viaAhead = !!pg.ahead && pg.ahead.episode === eng.next;
+        add("the move due: which episode", pg.next === eng.next || viaAhead, viaAhead ? `${pg.panel} | ahead: ${pg.ahead.text}` : pg.panel || "(no move panel)", `Ep ${eng.next} · your lineup`);
+        const lockWant = eng.lock === "at airtime" ? `at airtime (${clockOf(eng.air)})` : "when you start watching (own pace)";
+        const lockSaw = viaAhead ? pg.ahead.text : pg.lockWords;
+        add("the move due: when it locks", lockAgrees(lockWant, lockSaw), lockSaw || "(none said)", lockWant);
       }
       // Who's gone, as far as this seat has watched, and nothing past it.
       const goneOk = eng.gone.every((x) => pg.goneRows.includes(x)) && pg.goneRows.every((x) => eng.gone.includes(x));
@@ -983,11 +1010,17 @@ function report() {
     const frac = (xs) => (xs.length ? `${xs.filter((x) => x.ok).length}/${xs.length}` : "–");
     const probes = Object.values(r.episodes || {}).flatMap((e) => e.probes || []);
     const guards = [...((r.draft && r.draft.guards) || []), ...(r.guards || [])];
+    // Runs from before the guard knew closing the sheet saves (BACKLOG 281): a kept change is the design, not a failure.
+    for (const g of guards) if (!g.ok && /the lineup sheet with one change, then the phone's Back/.test(g.what) && /CHANGED/.test(g.saw)) Object.assign(g, { ok: true, note: "kept by design: closing the sheet saves (BACKLOG 281)" });
     const draft = (r.draft && r.draft.checks) || [];
     const markCell = (k) => {
       const m = r.marks && r.marks[k];
       if (!m) return "–";
-      const cs = Object.values(m.seats).flatMap((x) => rejudge((x && x.checks) || []));
+      const cs = Object.values(m.seats).flatMap((x) => {
+        const checks = (x && x.checks) || [];
+        if (r.pace === "own") for (const c of checks) if (c.what === "the move due: when it locks" && /^at airtime/.test(c.want)) c.want = "when you start watching (own pace)";
+        return rejudge(checks);
+      });
       return frac(cs);
     };
     const moves = Object.values(r.episodes || {}).flatMap((e) => Object.values(e.moves || {}));
@@ -998,6 +1031,8 @@ function report() {
     for (const [k, m] of Object.entries(r.marks || {}))
       for (const [who, x] of Object.entries(m.seats || {})) {
         if (x && x.error) fails.push(`- **${name}** ${k}, ${who}: the look stopped: ${x.error}`);
+        // Runs from before the own-pace expectation was fixed: at own pace the lock is "when you start watching" from Episode 1 on.
+        if (r.pace === "own") for (const c of (x && x.checks) || []) if (c.what === "the move due: when it locks" && /^at airtime/.test(c.want)) c.want = "when you start watching (own pace)";
         rejudge((x && x.checks) || []);
         for (const c of (x && x.checks) || []) if (!c.ok) fails.push(`- **${name}** ${k} (Ep ${m.at}), ${who} (watched through ${x.seen}): ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
       }

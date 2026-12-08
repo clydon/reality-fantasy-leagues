@@ -292,9 +292,13 @@ export async function seasonGames(
   seasonId: string,
   couchId: string | null,
   ro: ReadOnly | null = null,
-  o: { running?: boolean; only?: ReadonlySet<string> } = {}
+  o: { running?: boolean; only?: ReadonlySet<string>; ahead?: boolean } = {}
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
-  const { seen, here } = await gamesHere(user, seasonId, couchId, ro, o.only, o.running ? { over: "skip" } : {});
+  const got = await gamesHere(user, seasonId, couchId, ro, o.only, o.running ? { over: "skip" } : {});
+  const seen = got.seen;
+  // `ahead` (E3, BACKLOG 448): one game as it stands, past your mark, for the move open ahead of a week that's locked for you. Only when
+  // asked (the seat chose to see it), only a game played together (at your own pace nothing is ahead of your mark), never read-only.
+  const here = o.ahead && o.only && !ro ? got.here.map((h) => (StateLogic.GhostLogic.ownPace(h.state) ? h : { ...h, mark: null })) : got.here;
   // B3: the running read leaves out a finished game with an end of its own (the state can't always say: then its view does).
   const out = (await viewsOf(user, seasonId, here)).filter(({ h, view }) => !o.running || !view.over || view.to === null || !!h.game.stageOf).map(({ view }) => view);
   return { seenThrough: Number.isFinite(seen) ? seen : null, games: out };

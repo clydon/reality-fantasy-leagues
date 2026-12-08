@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
-import { dayDiff } from "../clock";
+import { dayDiff, lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { gameColour } from "../games";
 import { useNav } from "../nav";
@@ -325,6 +325,26 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
     const mine = night.filter((x) => x.leagueId === g.leagueId);
     if (mine.length) {
       mine.forEach((x, i) => groups.push(i ? x : { ...x, stat }));
+      // Behind in a game played together, this week locked and a later lineup still open (E3, BACKLOG 448): its deadline under it, to the
+      // game page (whose row asks before showing who's still in).
+      if (g.ahead) {
+        const a = g.ahead;
+        groups.push({
+          key: `ahead-${g.leagueId}`,
+          leagueId: g.leagueId,
+          name: `${epName(show.words, a.episode, "short")} lineup`,
+          colour: gameColour(g.gameName),
+          tab: "lineup",
+          kind: "none",
+          faces: [],
+          open: 0,
+          due: false,
+          locked: false,
+          note: `Locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"} · ${a.has ? "your lineup carries over" : "nothing set yet"}`,
+          stat: null,
+          go: () => open.game(g.leagueId),
+        });
+      }
       continue;
     }
     const team = (g.you?.team ?? []).map((id) => g.cast.find((c) => c.id === id)).filter((c): c is GameView["cast"][number] => !!c && !c.knocked);

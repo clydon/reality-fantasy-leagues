@@ -927,32 +927,26 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
-**448. E3's objective bugs: the Fantasy league through a season (2026-12-08; PLAN-e2e-games.md E3).** Six seasons of Survivor 50
-(the couch, solo and with a computer player, at own pace and strict) played in the real app by `scripts/dev-test/e2e-play.js`; results in
-.ui-atlas/e2e/play/results.md. (1) **autoFill never fills** (the biggest): in all 72 waiver weeks no replacement was filled for a
-seat that didn't claim (each week runs `noClaim` and its `autoFills` stays empty), while Waivers and the push promise "Forget, and
-whoever's free with the most points comes in"; by the finale every seat owes 2 to 5 and teams wither to one castaway. A seat behind
-is also told "Reveal Ep 1 first to claim" and is never filled after it reveals. The playing seat's own claims land (got) or miss
-often (missed 4 to 11 a season): look at why while there. (2) **Own pace's lock words:** an up-to-date seat's game page ("Locks Tue
-2:27 PM"), lineup sheet ("Airtime does") and Save toast ("Change anything until …") say airtime, while the move stays open until they
-start watching (the route takes it an hour after airing, every week). (3) **Strict, behind:** a seat two behind sees "Ep 6 · your
-lineup · Locked" while its Ep 8 lineup is open before airtime and shown nowhere (game page or strip). (4) **The blind draft drops picks
-on Back** (3 of 5 picked, Back, return: 0); the Draft room address says "No draft room here" while a blind draft is open. One batch of
-fixes, then the confirming run (`e2e-play.js run` for the six cases). Size M.
-
 **449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** Five reviewers read the marks and the moves against
 docs/UI-REVIEW-RUBRIC.md; verdicts and the merged list in .ui-atlas/review/e3/review.md. What works: standings and the own-pace hold
 and reveal (every seat's totals and order at its own mark, "5 pts to catch Tinkerer"), a 6-tap blind draft, a 2-tap claim, the Final
 tab naming the champion, nothing ahead for seats behind. The changes asked, by screen: **Tonight's strip** says "Locked for Ep 7"
 (or "All set" over an empty, locked lineup) when the next lineup or a replacement is due, and one strict tap opens nothing; after the
 finale it still offers Watch along, a lock and a bingo card. **Before any result:** standings rank everyone "Tied 1st", rows read "0
-pts · 0 Ep 0", and nothing says only the 3 starters score. **Replacements:** the card names one of several owed, gives a clock time
-with no date, and keeps a promise already broken (448). **The end:** nothing says how the champion won; strict has no finished card or
+pts · 0 Ep 0", and nothing says only the 3 starters score. **Replacements:** the card names one of several owed and gives a clock time
+with no date (the reviewers' "a promise already broken" came from 448's driver mistake, not the app). **The end:** nothing says how the champion won; strict has no finished card or
 finale recap; the reveal crops the show's winner off the out slide; standings still say "0.5 pts to catch". **Solo:** "1st of 1" and a
-podium of one need a yardstick. **Words:** one lock time in one form everywhere (four names for one instant at the first move); "Weekly
+podium of one need a yardstick. **Words:** one lock time in one form everywhere (four names for one instant at the first move; the hub's plate still says "Change
+anything until it airs" for an own-pace game: 448 fixed the show's screens only); "Weekly
 Lineup" names the game on the castaway sheet, the Waivers header and Tonight's row; your own initial is "Z" (the username) on the
-draft wall, Tonight's ruler and the standings grid; "Ada plays for the computer". **Finish:** grid names cut to "Drive-…", the watch
-button's label clipped, the strip's to-do list one tap more than the lineup, white plates on Waivers. Size L (a design round).
+draft wall, Tonight's ruler and the standings grid; "Ada plays for the computer". **Feels finished** (its own group, the user 2026-12-08: judge the
+presentation as well as the function; 1 of 58 screens rated production-ready, 48 close, 9 rough): the big moments land flat (the champion
+a static podium, no moment for the winner; the draft reveal with no moment and no next step; the reveal's lineup slide 40% empty black);
+controls at 390 (the watch button's label clipped, grid names cut to "Drive-…", toasts over Save, a heading under the sticky header);
+placeholders and one-off styling (a grid of empty dashed squares for the coming bingo card, white plates on Waivers, the draft opening
+see-through over the game page); the strip's to-do list one tap more than the lineup. **How this round runs:** after 448's fixes and the
+rerun, each of these screens through the impeccable critique (presentation: intuitive, exciting, production-grade), beside the rubric's
+works list. Size L (a design round).
 
 **447. The design list from E2's UI review (2026-12-08; PLAN-e2e-games.md, the review stage).** Nine reviewers read 43 kinds of game as
 made (setup, Made, the game page, the Games tab row, solo and bots) against docs/UI-REVIEW-RUBRIC.md; verdicts in
@@ -2054,6 +2048,7 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- 448 done (2026-12-08): E3's bugs. Own pace's lock words say "Until you start watching" (game page, sheet and its footer, Save toast, strip); a seat behind in a game played together sees the lineup open ahead of its locked week, with a door that asks before showing who's still in (the user's pick: GameView.ahead, `games?only=&ahead=1`, dock.tsx AheadRow, the Start card's plate); the blind draft keeps your unlocked picks across Back; the Draft room's address sends you to the blind draft open. "autoFill never fills" was the driver's own clock (fixed there). Confirmed: six seasons replayed, every check passes (.ui-atlas/e2e/play-confirmed/).
 - 446 done (2026-12-08): Just me is a way of playing (nobody new joins, Start tells nobody); a lock weeks away keeps its date on the strip and dock (lockTime); an Other stepper lands on its step's multiples (a race to 60).
 - **400** done (2026-12-05): ChatGPT walled off the bot's automated browser from 01:08 UTC; a session copied in from the PC didn't take, a
   sign-in by the user in a plain Chrome on the VM itself did (viewed over noVNC: llm-browser-api/deploy/remote-login.sh start | finish).

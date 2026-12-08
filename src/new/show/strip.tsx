@@ -127,6 +127,14 @@ export function stripState(show: ShowData): StripState | null {
   // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
   // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
   const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  // Behind in a game played together, your week locked and a later lineup still open (E3, BACKLOG 448): its deadline, to the game page
+  // (its row asks before showing who's still in). Never straight to the lineup: that would give away who went home.
+  const ahead = (show.play ?? []).find((g) => g.ahead && !g.over);
+  // Before the episode night's strip when that only says your own (locked) week is all set or locked: the open deadline is the news.
+  if (ahead?.ahead && (!night || night.tone !== "due")) {
+    const a = ahead.ahead;
+    return { tone: "soon", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} lineup · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
+  }
   if (night && !(draftFirst && night.tone === "set")) return night;
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
   const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week);
@@ -195,7 +203,9 @@ export function stripState(show: ShowData): StripState | null {
   if (!up || !others.length || others.every((g) => g.over)) return null;
   const done = doneCards(others, show.words.names);
   // The air time is the control's: the strip says until when in words (R1: each fact once).
-  return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line: done.length ? "Change anything until it airs" : null };
+  // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).
+  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : "Change anything until it airs";
+  return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line: done.length ? line : null };
 }
 
 /** The strip, and under it a runner's job when there's one (Settings Round 3b: manage/jobs.tsx RunnerLine, quiet, never a second

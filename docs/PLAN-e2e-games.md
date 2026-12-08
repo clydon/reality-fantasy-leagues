@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0, E1 and E2 done and confirmed; E3's first representative game (the Fantasy league) run, waiting on the user's review (results below).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-08): E0, E1 and E2 done and confirmed; E3's first representative game (the Fantasy league) run, its bugs fixed and confirmed; next the design round (BACKLOG 449), then the Survival pool with lives.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -165,12 +165,18 @@ design list).
   standings' order and numbers at every seat's own mark, nothing ahead for a seat behind (no later boots, no champion until they've
   watched the finale), who's out, and the end: "Final · You won", "Tinkerer won · you 2nd of 4", the computer player as a champion.
   The first move 20/20 in every case; the end 29-30/30.
-- **Fails (objective, BACKLOG 448):** (1) autoFill never fills: in all 72 waiver weeks of the six seasons no replacement was filled
-  for a seat that didn't claim (Waivers promises "Forget, and whoever's free with the most points comes in"); by the finale every seat
-  owes 2 to 5 and teams wither to one castaway; (2) at own pace, an up-to-date seat's game page, lineup sheet and Save toast say the
+- **Fails (objective, BACKLOG 448):** (1) ~~autoFill never fills~~: the driver's, not the app's (a run never let a day pass
+  between a week opening and its claim run, so the next results processed and closed each week at one moment; fixed in the driver,
+  ageWeek, and autoFill then fills); (2) at own pace, an up-to-date seat's game page, lineup sheet and Save toast say the
   move locks at airtime ("Locks Tue 2:27 PM", "Airtime does") while it stays open until they start watching; (3) at strict, a seat
   behind sees "Ep 6 · your lineup · Locked" while its Ep 8 lineup is open before airtime and shown nowhere; (4) Back in the blind
   draft drops the picks not yet locked in (3 of 5 picked, Back, back: 0).
+- **Fixed and confirmed (2026-12-08, the same day):** own pace's lock words; the lineup open ahead of a behind seat's locked week,
+  said with a door that asks before it shows who's still in (the user's pick, shaped through impeccable); the blind draft keeping your
+  unlocked picks across Back; the Draft room's address sending you to the blind draft. All six seasons replayed after: every draft,
+  every browser lineup, every guard, every pace probe and all four marks pass (.ui-atlas/e2e/play-confirmed/results.md). Story, before
+  and after: https://claude.ai/artifact/RhPiFPa5ymZvKPDcU98A2V. "Back out of the lineup sheet keeps the change" is the design (closing
+  the sheet saves and says so: BACKLOG 281), now what the guard expects.
 - **Not counted:** "Back out of the lineup sheet saved a change" in two strict runs: each time the saved lineup held Kyle Fraser
   (evacuated in Ep 1) and the bench filled his spot between the reads; the guard can't tell that apart (the moves reviewer read it as
   a bug: to confirm in E4 with a lineup that has nobody gone). One page load aborted on :3013 (couch own, Ep 8).

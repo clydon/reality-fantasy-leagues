@@ -27,7 +27,9 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const one = new URL(req.url).searchParams.get("only");
   const only = one && isUuid(one) ? new Set([one]) : undefined;
   const readOnly = await readOnlyFor(req, user, seasonId, couchId);
-  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only });
+  // `&ahead=1` with `only`: that game as it stands past your mark (the lineup open ahead of a week locked for you, opened by choice).
+  const ahead = !!only && new URL(req.url).searchParams.get("ahead") === "1";
+  const mine = await seasonGames(user, seasonId, couchId, readOnly, { running, only, ahead });
   if (one && only && couchId && !readOnly && !mine.games.length) return NextResponse.json(await couchOthers(user, seasonId, couchId, { only: one }));
   return NextResponse.json(mine);
 });

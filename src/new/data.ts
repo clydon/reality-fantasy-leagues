@@ -436,6 +436,17 @@ export function useSeasonGame(seasonId: string, couchId: string | null, leagueId
   });
 }
 
+/** One game as it stands past your mark (GET .../games?only=&ahead=1; E3, BACKLOG 448): read only once a seat behind chooses to set the
+ *  lineup open ahead of its locked week (its warning said it shows who's still in). */
+export function useSeasonGameAhead(seasonId: string, couchId: string | null, leagueId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["new-design", "game-ahead", seasonId, couchId, leagueId],
+    queryFn: () => get<{ seenThrough: number | null; games: GameView[] }>(`/api/seasons/${seasonId}/games?only=${encodeURIComponent(leagueId)}&ahead=1${couchId ? `&couch=${encodeURIComponent(couchId)}` : ""}`),
+    staleTime: 0,
+    enabled,
+  });
+}
+
 /** The couch's games on a show that you don't play and that are still on, each at your own mark (GET .../games?others=1): the
  *  castaway sheet's In the couch's games, read only when a sheet asks. */
 export function useCouchOthers(seasonId: string, couchId: string | null) {

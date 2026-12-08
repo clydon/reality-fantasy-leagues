@@ -15,7 +15,7 @@ import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoNight, BingoRow } from "./bingo";
-import { MovesInPlace } from "./dock";
+import { AheadRow, MovesInPlace } from "./dock";
 import { Backdrop, InPlaceQuestions, Notes, OptionalLine, SeasonGrid, Stages, StagesDone, Strip, TwistChooser } from "./game-page-parts";
 import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
@@ -529,6 +529,8 @@ function lockWords(p: LeagueProps): string {
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
   if (wg.late) return "Until you start watching";
   if (n.ep <= (show.latestAired ?? 0)) return "Locks when you reveal it";
+  // At your own pace a move locks when you start watching it, never at airtime (E3, BACKLOG 448: the page said airtime).
+  if (wg.ownPace) return "Until you start watching";
   return n.locks ? `Locks ${when(n.locks)}` : "";
 }
 
@@ -594,6 +596,8 @@ function LineupEntry(p: LeagueProps) {
   return (
     <Panel due={n.state === "due"} data="lineup">
       <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} times={times} />
+      {/* Behind, in a game played together: the lineup still open ahead of this locked week (E3, BACKLOG 448). */}
+      {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {/* A secret role (slice 6): one quiet line, for its holder and for everyone else (never who). */}
       <RoleLine roles={p.roles} players={gl.field.length} />
       {/* The top scorer's twist (slice 5): what it could make the episode, said once on the head; the chooser has it as a move first. */}
