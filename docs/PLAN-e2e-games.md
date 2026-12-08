@@ -73,6 +73,9 @@ data ui to see if it properly reflects the game)").
      this week's opponent and a record, a race as distance to the line, a bank as a balance, knockouts as who's out and when, a
      stage as where you are in the season? Can you see why your score is what it is (the drill-down to the episode and the player)?
      Does the end name the champion and say how they won?
+   - *Context and comparison* (the user, 2026-12-08): does the UI give each player everything they need to understand where the
+     game stands for them, and to compare themselves with the others where the game is a competition (their matchup, the gap to
+     the leader, who's still alive, what the others picked once it's shown)?
    - *The lay of the land and busy tests* (DESIGN-ROUND-PACKET.md): one thing first, Joanna and Andrew on instinct, Conor finding
      the numbers beside the decision.
    Each "needs a change" names the screen and the change; together they become the design list for the next round (UI-REVIEW-MAP.md's
