@@ -927,13 +927,10 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
-**441. The watch along's Make a game: B4's five choices and what its last look left (2026-12-07).** Built in B4 (story
-https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; PLAN-create-a-game.md's B4 line). **The user's five calls** (each recommended): (1) a call you just made:
-A, open as its card marked Just now for the stack's 8 s, then fold (c-card), or B, as built, folded straight to its line (W2: yours is
-answered, so it doesn't wait on you); (2) lines on a half, as built and as the engine has always had them, or whole lines with a push
-("exactly on the line: nobody scores", the mock's), which is engine work; (3) Ask the couch something read plainly, as built, or by our AI
-(440); (4) no heart beside Start, as built (a call is a one-off, no saved calls in the engine), or saved calls (engine work); (5)
-Answered with in full when you came from Your own number, as built (c-own), or folded to one row (PFD's R2 count). **Listed, not chased**
+**441. The watch along's Make a game: what B4's last look left (2026-12-07).** Built in B4 (story
+https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; PLAN-create-a-game.md's B4 line). **Decided:** the user took all five
+recommendations ("I'll take all recs"; the plan's decisions 36 to 40): a call you just made shows as its card for 8 s, then folds
+(**built**); lines on a half; Ask the couch something read plainly (our AI stays 440); no heart beside Start; Answered with in full. **Listed, not chased**
 (DESIGN-PROCESS.md's one confirming look): the vote's over/under square says who settles it where c-ou says "Usually 4" (the read has
 no usual for the vote); the Made toast sits over the chat's line (the watch along's toast floor); Make it wears the chosen style (B1's
 SayIt, every door); 18, 30 and 12 px sizes in the create-a-game parts aren't on DESIGN.md's scale; on the card, Delete in Live Red, the
@@ -943,7 +940,7 @@ data-call-line-note); B4's frames use the shared ones (data-gallery-chip, data-g
 
 **440. Our AI making a live call from your words (2026-12-07, B4).** The watch along's Ask the couch something reads your words plainly
 (lib/game/show-calls.ts `readOwn`: a number makes an over/under on its half, "who" the cast, else yes or no) into your own question;
-nothing writes a call from words the way Describe writes a season game. If the user wants it (BACKLOG 441's third choice): a small ask
+nothing writes a call from words the way Describe writes a season game. Not planned (the user took the plain reading, decision 38); if it's ever wanted: a small ask
 to our bot (no paid keys) returning the own question's words, answer kind, line and unit, or one of the episode's offers, within a wait
 that suits mid-episode, with `readOwn` as the instant fallback. Size M.
 

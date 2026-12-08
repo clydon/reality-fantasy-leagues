@@ -6,8 +6,8 @@
 > is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review
 > (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
-> **B4 (the watch along) built** the same day, waiting on the user's review (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; five choices, BACKLOG 441);
-> then B5.
+> **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
+> 36 built); then B5.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -120,6 +120,16 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
     nothing, a pot, a lone answer and a jackpot are their own kinds of bet game under More rules › Bets. Letting them sit on a bank is
     engine work, logged as BACKLOG 439.
 
+**The user's word on B4 (2026-12-07: "I'll take all recs").**
+36. **A call you just made shows as its card** (1A): marked Just now for the stack's 8 s, then folded to its line (c-card). **Built** the
+    same day: fold.tsx's `arrived` (a card new since the last read may open itself), set by watch-along.tsx while your call's Undo lasts.
+37. **Lines on a half** (2A): your own over/under's line is a half, so nobody ties, as the engine has always had it; the mock's whole 45
+    and "exactly on the line: nobody scores" aren't built.
+38. **Ask the couch something reads your words plainly** (3A): `readOwn`, instant mid-episode, "From your words" under the field; our AI
+    making a live call stays BACKLOG 440, not planned.
+39. **No heart beside Start in the watch along** (4A): a call is a one-off; there are no saved calls.
+40. **Answered with stays in full** when you came from Your own number (5A), as c-own draws it.
+
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
 ## The build, in steps (each a session)
@@ -208,7 +218,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   setup as it was (watch-along.tsx `undone`; journey path 6). Process: the journey doc as the spec (nothing new met); each mock frame
   beside its render (`.ui-atlas/stories/create-watch/pairs`; story-mock.js gained `--css` to draw c-card's card above its backdrop);
   PFD evaluate and Impeccable critique once each as their own agents, one batch of fixes, one confirming look. Tests: show-calls.test.js's
-  own question (readOwn, the worded line). Left: BACKLOG 441 (five choices for the user and the open list).
+  own question (readOwn, the worded line). The user took all five recommendations (decisions 36 to 40); 36 built after. Left: BACKLOG
+  441's open list.
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
@@ -218,9 +229,7 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
 - **B3's choices (BACKLOG 438):** limits by the episodes left: **built** (decision 34); Ways to bet as built
   (decision 35; the engine work is BACKLOG 439).
-- **B4's choices (BACKLOG 441), waiting on the user:** a call you just made shown as its card for a moment or folded to its line; lines on a
-  half or whole; Ask the couch something read plainly or by our AI (440); a heart beside Start (saved calls); Answered with folded when
-  you came from Your own number.
+- **B4's choices (BACKLOG 441):** all five settled as recommended (decisions 36 to 40; 36 built).
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

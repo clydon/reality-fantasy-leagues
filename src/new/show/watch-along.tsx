@@ -1379,7 +1379,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               return {
                 id: v.id,
                 waiting: v.openness === "open" && !v.yours,
-                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : null,
+                // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
+                change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
                 line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
                 card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
               };

@@ -665,8 +665,10 @@ async function main() {
       await tap(pp, "[data-call-foot-setup] [data-gallery-start], [data-call-start]");
       // The stack folds a call that doesn't wait on you to its line (W2): its line opens the card.
       await pp.locator('[data-fold^="c:"]').first().waitFor({ timeout: 15000 });
-      await wait(pp, 600);
-      if (!(await pp.locator("[data-show-call]:visible").count())) await tap(pp, '[data-fold^="c:"] [data-fold-line]');
+      // A call you just made opens itself as its card, "Just now", for 8 s (decision 36); its line opens it after that.
+      const self = await pp.locator("[data-show-call]:visible").first().waitFor({ timeout: 3000 }).then(() => true, () => false);
+      console.log(`MADE-CARD ${self ? "opened itself" : "folded: opened from its line"}`);
+      if (!self) await tap(pp, '[data-fold^="c:"] [data-fold-line]');
       await pp.locator("[data-show-call]:visible").first().waitFor({ timeout: 8000 });
       // The whole card above the split's seam, its foot (who settles it) in view.
       await pp.locator("[data-show-call]:visible").first().evaluate((e) => e.scrollIntoView({ block: "end" }));

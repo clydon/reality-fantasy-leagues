@@ -22,8 +22,8 @@ const still = () => typeof window !== "undefined" && window.matchMedia("(prefers
 
 /** What changed on a card: `key` is new each time it changes; `line` replaces the card's fact for a while ("Linnea +5 · Reward"),
  *  `chip` its place ("Now 1st", white: Score it is the screen's one yellow), `plus` floats off ("+5"), and the points count from
- *  `from` to `to`. */
-export type FoldChange = { key: string; line?: string | null; chip?: string | null; plus?: string | null; from?: number | null; to?: number | null };
+ *  `from` to `to`. `arrived`: a card new since the last read opens itself too (a call you just made: decision 36). */
+export type FoldChange = { key: string; line?: string | null; chip?: string | null; plus?: string | null; from?: number | null; to?: number | null; arrived?: boolean };
 /** `waiting`: a call waiting on you (open, outlined; nothing opens itself over it). `first`: open until you fold it (the cast card
  *  for a watcher with no games). */
 export type FoldItem = { id: string; waiting?: boolean; first?: boolean; change?: FoldChange | null };
@@ -78,9 +78,9 @@ export function useFolds(night: string, items: FoldItem[]): Folds {
   useEffect(() => {
     const before = seen.current;
     seen.current = new Map(items.map((i) => [i.id, i.change?.key ?? null]));
-    // The first read, and a card that's only just arrived, aren't changes.
+    // The first read, and a card that's only just arrived, aren't changes (unless it says it `arrived`: a call you just made).
     if (!before) return;
-    const fresh = items.filter((i) => i.change && before.has(i.id) && before.get(i.id) !== i.change.key);
+    const fresh = items.filter((i) => i.change && (before.has(i.id) ? before.get(i.id) !== i.change.key : !!i.change.arrived));
     if (!fresh.length) return;
     const now = Date.now();
     setSaid((s) => {
