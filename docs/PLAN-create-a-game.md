@@ -243,10 +243,10 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   still in" (limitsFor, CtlRow); the span said once in a summary. Process: PFD evaluate and Impeccable critique once each as their own
   agents, one batch of fixes, one confirming look. Tests: create-menu.test.js's This week (76 pass). Left: BACKLOG 442.
 - **B5b, How it plays without opening a game (the user, 2026-12-07: "end goal is the user doesn't have to click in (a committing
-  action) to learn what the game is"):** a brief description of a game and a moving example on Start a game's tiles and squares,
-  before choosing. The example is the game's real small view (its Games tab row's) on fixed made-up data stepping through about three
-  moments, labelled Example, with the season's faces where it has them; the words come from the game's spec, never typed per game; it
-  ends in "Play it through ›" (Try it) where previews are on. To mock several ways first, its own design round (Intent, PFD,
+  action) to learn what the game is"):** before choosing, a sentence or two about the game and a few of its real controls rendered
+  still: how it's set up (team size, lives, the line) and how a move is made (a lineup, a pick, an over/under), with the season's real
+  cast and made-up numbers, marked as an example. Not a preview (the user: "this is different from a game preview"): nothing plays
+  forward, no preview service, nothing saved. The words come from the game's spec, never typed per game. To mock several ways first, its own design round (Intent, PFD,
   Impeccable, a story), then pause: a small mark on the tile with a larger tap area than it shows; the first tap explaining in place
   and the second setting it up; a press and hold that peeks; a switch that turns every tile into its moving example. B6 then shoots
   each game's explainer too.
