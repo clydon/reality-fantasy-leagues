@@ -242,6 +242,14 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   week's pick'em and confidence pool (menu.js `also`). Fixed on the way: a sport's draft no longer says "The most: 8" under 9 or "2602
   still in" (limitsFor, CtlRow); the span said once in a summary. Process: PFD evaluate and Impeccable critique once each as their own
   agents, one batch of fixes, one confirming look. Tests: create-menu.test.js's This week (76 pass). Left: BACKLOG 442.
+- **B5b, How it plays without opening a game (the user, 2026-12-07: "end goal is the user doesn't have to click in (a committing
+  action) to learn what the game is"):** a brief description of a game and a moving example on Start a game's tiles and squares,
+  before choosing. The example is the game's real small view (its Games tab row's) on fixed made-up data stepping through about three
+  moments, labelled Example, with the season's faces where it has them; the words come from the game's spec, never typed per game; it
+  ends in "Play it through ›" (Try it) where previews are on. To mock several ways first, its own design round (Intent, PFD,
+  Impeccable, a story), then pause: a small mark on the tile with a larger tap area than it shows; the first tap explaining in place
+  and the second setting it up; a press and hold that peeks; a switch that turns every tile into its moving example. B6 then shoots
+  each game's explainer too.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
   **Every game, started and looked at (the user, 2026-12-07: "if not an automated test at least a scripted Claude test ... we test
