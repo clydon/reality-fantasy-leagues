@@ -984,10 +984,19 @@ async function main() {
       await frame("b5-cats", "Head-to-head categories on the NBA (e-cats): the stat columns as chips, How you win, Lineups lock", async () => {
         await seasonGame(PAGE, "sp-cats", "basketball/nba");
       });
-      await frame("b5-season", "The season chip", async () => {
+      await frame("b5-season", "The season chip: the matchup team's Every game and its wins first (decision 42), then the league's season games", async () => {
         await leagueSheet(PAGE);
         await tap(PAGE, '[data-gallery-chip="season"]');
+        await PAGE.locator('[data-gallery-base="team-every"], [data-gallery-base="team-call"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+        await wait(PAGE, 800);
       });
+      await frame("b5-season-call", "Their wins: the season call, where they finish", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, '[data-gallery-chip="season"]');
+        await tap(PAGE, '[data-gallery-base="team-call"]');
+        await PAGE.locator("[data-season-sheet]").waitFor({ timeout: 10000 });
+        await wait(PAGE, 600);
+      }, { full: false });
       await frame("b5-own", "Your own on This game (b-own): about this one game, on the matchup's team's games; ESPN doesn't record it, so the couch settles it", async () => {
         await leagueSheet(PAGE);
         await tap(PAGE, "[data-gallery-own]");

@@ -927,9 +927,19 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**443. The engine's four noes from B5's mock (the user, 2026-12-07: "ill take your recs"; PLAN-create-a-game.md decision 45).** Each
+drawn in the mock, none in the engine: (1) your own moments in a sport's draft, the couch's word as a stat line of its own (BACKLOG 431's
+work); (2) which games of the week a pick'em asks, as checkboxes (today `each: 'game'` asks every one); (3) a pick'em's tiebreaker (the
+week's last game's total, say); (4) another line on a player's over/under (Make a game makes one question; more lines are a prop sheet
+on the matchup's team's games). Each with its rule in game-spec, its check and tests, then its row in B5's parts (sport-parts.tsx,
+matchup.tsx). Size M.
+
 **442. A sport's Start a game: B5's five choices and what its last look left (2026-12-07).** Built in B5 (story
-https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; PLAN-create-a-game.md's B5 line; page spec design-round/create-a-game-b5-spec.md). **The user's
-choices** (each recommended): (1) This game's squares six as b-menu draws them (built, recommended) or eight with a game-night draft
+https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; PLAN-create-a-game.md's B5 line; page spec design-round/create-a-game-b5-spec.md). **Decided:**
+the user took all five recommendations ("ill take your recs"; the plan's decisions 41 to 45): six squares; the matchup team's season
+first (**built**: Every Patriots game, their wins as the season call); the team first on a sport's draft; no heart on This game's setups;
+the engine's noes logged (443). Found while building 42: `/api/sports/own` (the season call's read) answered 500 on the local
+rfl_castprops dev server, so the wins square, which needs it, wasn't shot; the Every game square shows without it. The choices were: (1) This game's squares six as b-menu draws them (built, recommended) or eight with a game-night draft
 and the most of a stat (the page spec's list); (2) the season chip on a matchup: the league's season games (built) or the matchup team's
 Every Eagles game and Eagles' wins first, opening on its games (recommended); (3) a sport's draft: the team first (decision 8, built,
 recommended) or scoring first as e-stats draws it (both checks asked); (4) no heart on This game's setups (built, recommended: a made

@@ -902,6 +902,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             ? {
                 // Your own on This game is about this one game (b-own): opened on the matchup's home team's games, where a game is one
                 // game, not the league's week (B5's check).
+                onTeamSeason: (t) => {
+                  onOpenChange(false);
+                  openSports({ kind: "start", target: { kind: "team", league: sport.league, team: t.id, teamName: t.short, when: { kind: "season" }, base: "sp-pickem-team" } });
+                },
                 onOwn: () => {
                   const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
                   if (!h) return openOwn();

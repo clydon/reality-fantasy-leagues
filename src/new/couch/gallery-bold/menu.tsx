@@ -14,7 +14,7 @@ import { FOCUS, PICKED } from "./parts";
 import { epOf, lockWords, say, withSpan, type Community, type Input, type Span } from "./model";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
-import { MatchupRow, ThisGameSquares, type MatchGame } from "./matchup";
+import { MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
 import type { Draft } from "../../sports/make-model";
 
 // Start a game's first screen, the sheet (docs/PLAN-create-a-game.md step B1; mock frames a-menu, a-menu-typed, b-menu, a-every,
@@ -345,6 +345,8 @@ export interface ThisGame {
   onTeamGame: (baseId: string) => void;
   /** Your own, about this one game. */
   onOwn: () => void;
+  /** The matchup team's Every game (pick'em on each), on its games. */
+  onTeamSeason: (team: { id: string; short: string }) => void;
 }
 
 /** The catalog's one-game games This game shows beside Make a game's: five and Your own, as b-menu draws it (the rest are a tap away in
@@ -463,11 +465,15 @@ export function MenuBody(p: MenuProps) {
             ))}
           </>
         ) : (
-          list.map((b) => {
+          <>
+          {/* The matchup team's season first (decision 42): Every Eagles game and their wins. */}
+          {tg && chip === "season" && <TeamSeasonSquares league={tg.league} chosen={tg.chosen} marks={p.marks} onEvery={tg.onTeamSeason} />}
+          {list.map((b) => {
             const spec = squareSpec(gm, b, input, sport, chip);
             const name = say(b.name, input.nouns, true);
             return <MenuSquare key={b.id} id={b.id} lead={chip === "now"} name={name} d={drawn(gm, b, spec, input, people, sport ? sportIcon(b.id) : undefined)} onOpen={() => p.onGame(b, spec)} />;
-          })
+          })}
+          </>
         )}
         {!(tg && chip === "game") && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
       </div>

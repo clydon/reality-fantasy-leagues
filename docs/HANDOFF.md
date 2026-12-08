@@ -313,8 +313,9 @@ Newest first. The plan or archive section named holds the detail.
   **B5 (sports) built** the same day, not pushed: one Start a game on a matchup (a game's sheet and the league's Games tab open the same
   sheet once, on This game with the matchup's row), This game's squares and setups on the shared parts with Make a game's data (a
   player's line beside his last five by opponent, the total, pick'em, a pool), a sport's own scoring (points for each stat with presets,
-  the stat columns, when lineups lock) and a week's pick'em. Story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4. **Waiting on the user's review:
-  BACKLOG 442's five choices.** Then B6. Left: BACKLOG 435, 441's and 442's open lists.
+  the stat columns, when lineups lock) and a week's pick'em. Story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4. Its five choices settled (the
+  user took all recs: decisions 41 to 45; 42, the matchup team's season first, built; 45's engine work is BACKLOG 443). **Next: B6, the
+  checks.** Left: BACKLOG 435, 441's and 442's open lists.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's

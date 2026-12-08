@@ -7,8 +7,8 @@
 > (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
 > **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
-> 36 built); **B5 (sports) built** the same day, waiting on the user's review (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices are BACKLOG 442);
-> then B6.
+> 36 built); **B5 (sports) built** the same day (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices settled, decisions 41
+> to 45, 42 built); then B6.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -130,6 +130,17 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
     making a live call stays BACKLOG 440, not planned.
 39. **No heart beside Start in the watch along** (4A): a call is a one-off; there are no saved calls.
 40. **Answered with stays in full** when you came from Your own number (5A), as c-own draws it.
+
+**The user's word on B5 (2026-12-07: "ill take your recs").**
+41. **This game shows six squares** (1): Pick'em, Total points, Player over/under, a pool, Squares, Your own, as b-menu draws them; a
+    game-night draft is in Every kind of game, the most of a stat in the live view's Make a game.
+42. **The matchup team's season first** (2): on a matchup's sheet The season opens with that team's Every game (pick'em on each, on its
+    games) and its wins (the season call: no couch game counts a team's wins), then the league's season games. The team is the one you
+    follow, else the home side. **Built** the same day: matchup.tsx `TeamSeasonSquares` (frame b5-season).
+43. **A sport's draft keeps the team first** (3), decision 8's order; points for each stat follow it.
+44. **No heart on This game's setups** (4): a made game isn't a catalog game, as decision 39.
+45. **The engine's four noes are engine work** (5): BACKLOG 443 (your own moments in a sport's draft, which games, a pick'em tiebreaker,
+    another line on a player's line).
 
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
@@ -270,8 +281,7 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B3's choices (BACKLOG 438):** limits by the episodes left: **built** (decision 34); Ways to bet as built
   (decision 35; the engine work is BACKLOG 439).
 - **B4's choices (BACKLOG 441):** all five settled as recommended (decisions 36 to 40; 36 built).
-- **B5's choices (BACKLOG 442):** This game's six squares or eight; the matchup team's season squares; team or scoring first on a
-  sport's draft; no heart on This game's setups; the engine's four noes logged as engine work.
+- **B5's choices (BACKLOG 442):** all five settled as recommended (decisions 41 to 45; 42 built, 45 logged as BACKLOG 443).
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

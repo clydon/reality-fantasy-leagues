@@ -4,7 +4,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { useSportsHeld, type MakePlayer } from "../../data";
+import { useOwnCalls, useSportsHeld, type MakePlayer } from "../../data";
+import { useTableTeams } from "../../screens/league-page";
+import { SeasonCallSheet } from "../../sports/season-call";
+import { useHideSports, useNow } from "../../sports/scores";
+import { paceWins } from "@/lib/sports/own-calls";
 import { Face } from "../../show/parts";
 import { TeamMark } from "../../sports/parts";
 import { Glyph } from "../../sports/make-glyphs";
@@ -205,6 +209,51 @@ export function ThisGameSquares({ league, event, catalog, own, onMake }: { leagu
         <MenuSquare key={c.id} id={c.id} name={c.name} d={c.d} onOpen={c.onOpen} />
       ))}
       {own}
+    </>
+  );
+}
+
+// ---------- The season, on a matchup ----------
+
+/**
+ * The matchup team's season, first on The season (decision 42, the user's "I'll take your recs": the mock's b-menu-season): Every Eagles
+ * game (pick'em on each, opened on the team's games) and Call the Eagles' season (the season call: no couch game counts a team's wins,
+ * so the fan's own call is the real thing). The team is the one of the two you follow, else the home side.
+ */
+export function TeamSeasonSquares({ league, chosen, marks, onEvery }: { league: string; chosen: MatchGame; marks: Map<string, Mark>; onEvery: (team: { id: string; short: string }) => void }) {
+  const { teams, meId } = useTableTeams(league);
+  const mine = chosen.sides.find((s) => teams.some((t) => t.id === s.id && t.followers.some((f) => f.id === meId))) ?? chosen.sides.find((s) => s.home) ?? chosen.sides[1];
+  const m = mine ? markOf(marks, mine) : null;
+  const own = useOwnCalls(league, mine ? [mine.id] : [], !!mine).data;
+  const hide = useHideSports();
+  const [calling, setCalling] = useState(false);
+  const now = useNow();
+  if (!mine || !m) return null;
+  const season = own?.schedules[mine.id] ?? [];
+  const toGo = season.filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now)).length;
+  const called = own?.seasons.find((x) => x.team === mine.id);
+  const record = { w: season.filter((x) => x.result === "W").length, l: season.filter((x) => x.result === "L").length, t: season.filter((x) => x.result === "T").length };
+  const wins = called ? called.wins : toGo ? record.w + paceWins(hide ? { w: 0, l: 0, t: 0 } : record, toGo) : null;
+  const plural = /s$/.test(m.short) ? `${m.short}'` : `${m.short}'s`;
+  return (
+    <>
+      {(!own || toGo > 1) && (
+        <MenuSquare
+          id="team-every"
+          name={`Every ${m.short} game`}
+          d={{ art: <span className="flex items-center gap-2"><TeamMark abbr={m.abbr} color={m.color} size="sm" /><span className="text-[15px] font-semibold leading-tight text-muted-foreground">every game</span></span>, line: "Pick'em on each", slots: own ? [<ValueSlot key="l">{toGo} left</ValueSlot>] : [] }}
+          onOpen={() => onEvery({ id: mine.id, short: m.short })}
+        />
+      )}
+      {own && (toGo > 1 || called) && (
+        <MenuSquare
+          id="team-call"
+          name={`${plural} wins`}
+          d={{ art: wins != null ? <ValueSlot big>{wins}</ValueSlot> : <TeamMark abbr={m.abbr} color={m.color} size="sm" />, line: called ? "Your call on the season" : "Call where they finish", slots: [] }}
+          onOpen={() => setCalling(true)}
+        />
+      )}
+      {own && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: mine.id, short: m.short, abbreviation: m.abbr, color: m.color }} record={hide ? null : record} left={toGo} />}
     </>
   );
 }
