@@ -74,3 +74,6 @@ next-env.d.ts
 # Third-party reaction GIFs a Tonight mock uses (KLIPY; their sources are in provenance.json beside them): kept local, never committed
 /tools/ui-atlas/mocks/tonight-assets/*.gif
 /.check-out/
+
+# Real people's photos for local test screenshots (scripts/dev-test/test-art.js): never in the public repo
+/public/test-art/

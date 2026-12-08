@@ -20,7 +20,7 @@
 // it asks no bot): Survivor 50, The Traitors 4, The Challenge 41, Dancing with the Stars 34 (Below Deck 11 and 12 don't load:
 // "Who's in it is still missing").
 //
-//   node scripts/dev-test/e2e-create.js up     [--db=reality_fantasy_leagues] [--shards=n]   the zt-e2e- copies of the seasons, four zt_e2e_
+//   node scripts/dev-test/e2e-create.js up     [--db=reality_fantasy_leagues] [--shards=n] [--no-art]   (test-art.js: real art, cached)   the zt-e2e- copies of the seasons, four zt_e2e_
 //                                                                              people and a couch for each show
 //   node scripts/dev-test/e2e-create.js run    [--base-url=http://localhost:3013] [--ids=a,b | --only=<regex>] [--again]
 //                                              [--keep] (leave each game; by default it's taken off after its shots)
@@ -179,6 +179,9 @@ async function up() {
     );
   fx.solo.user = solo.id;
   fx.users = Object.fromEntries(Object.entries(users).map(([k, u]) => [k, u.id]));
+  // Real art on every season (test-art.js: the app's own finders, cached locally, compressed), so the shots look like the app; a
+  // season that has it keeps it (--no-art skips).
+  if (!has("no-art")) for (const sea of Object.values(fx.seasons)) await require("./test-art").artFor(sea.seasonId).catch((e) => console.log(`art: ${e.message}`));
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(FIXTURE, JSON.stringify(fx, null, 1));
   return fx;
