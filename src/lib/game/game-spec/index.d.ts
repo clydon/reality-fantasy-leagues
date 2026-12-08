@@ -777,6 +777,8 @@ export interface SpecDescription {
   parts: { text: string; at: "preset" | "about" | "get" | "count" | "span" | "score" | "ask" | "rank" | null }[];
   /** How it works, a rule a line. */
   rules: string[];
+  /** B5b: each rule's part, when it happens, one per rule (null when a stage's can't be placed). */
+  ruleAt: ("start" | "each" | "win" | "odd")[] | null;
   /** The details nobody asked about. */
   details: { id: string; label: string; value: string; recommended: boolean }[];
   /** G4: the game at a glance: a title (up to 28 characters) and one line of chips joined by " · " (up to 60: when it plays, what

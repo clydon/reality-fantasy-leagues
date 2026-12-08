@@ -317,8 +317,11 @@ Newest first. The plan or archive section named holds the detail.
   user took all recs: decisions 41 to 45; 42, the matchup team's season first, built; 45's engine work is BACKLOG 443). Left: BACKLOG 435, 441's and 442's open lists.
   **B5b (How it plays without opening a game) designed** 2026-12-08, a design round, nothing in src/: a popup with a glance (four beats
   drawn from the spec's parts) and the engine's rules by when, words for every game from `scripts/dev-test/explain-words.js`. Story
-  https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc; spec design-round/create-a-game-b5b-spec.md. **Waiting on the user's four calls**
-  (the way in, E recommended; still drawings; the read under the glance; ‹ › browsing), then its build, then B6, the checks.
+  https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc; spec design-round/create-a-game-b5b-spec.md. **Built** the same day on the
+  user's "take recs and build" (decisions 46 to 49): the engine's rules tagged by when (`ruleAt`), start-gallery/explain.js,
+  gallery-bold/how-it-plays.tsx, the mark and a held press on squares, Every kind of game's tiles explaining (story
+  https://claude.ai/artifact/NQSxKnTpznVmAxtyMHemX7). **Next: B6, the checks.**
+  Left: BACKLOG 444.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's

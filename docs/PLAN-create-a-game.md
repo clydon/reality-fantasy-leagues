@@ -8,7 +8,7 @@
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
 > **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
 > 36 built); **B5 (sports) built** the same day (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices settled, decisions 41
-> to 45, 42 built); **B5b (How it plays) designed** 2026-12-08 (story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc), its four calls waiting on the user; then its build, then B6.
+> to 45, 42 built); **B5b (How it plays) built** 2026-12-08 (design story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc; decisions 46 to 49); next B6.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -142,6 +142,16 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 45. **The engine's four noes are engine work** (5): BACKLOG 443 (your own moments in a sport's draft, which games, a pick'em tiebreaker,
     another line on a player's line).
 
+**The user's word on B5b (2026-12-08: "Continue", then "Yes: take recs and build").**
+46. **The way in is E:** on Every kind of game a tile's tap explains its game (a dashed one too, in place of the toast); on the sheet a
+    square's tap still sets it up (decision 30), and a mark in its top-right corner (drawn 22 px, 44 px to tap) or a press held opens
+    How it plays. **Built.**
+47. **The drawings are still:** outlined, no fill and no ▾, so Set it up is the one live thing; a tap on one scrolls to its part of the
+    read. **Built.**
+48. **The read sits straight under the glance,** its first heading over the foot, no disclosure. **Built.**
+49. **‹ › browse the list** the popup was opened from (the chip's squares, the category's tiles, This game's squares), with the sheet's
+    own stepper and swipe. **Built.**
+
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
 ## The build, in steps (each a session)
@@ -272,6 +282,15 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   `.impeccable/mocks/create-a-game-explain/` (local; build.js reuses the create-a-game mock's CSS). Recommended: way E (a tile's tap
   explains; a square keeps its tap, with a corner mark and press and hold), drawings still, the read straight under the glance, ‹ ›
   to browse. Engine work for the build: rulesOf tags each rule with its part; a draft's rules say "Most points wins".
+  **Built (2026-12-08, not pushed; story https://claude.ai/artifact/NQSxKnTpznVmAxtyMHemX7; frames h1–h10 and hb1–hb3 by `scripts/dev-test/story-create-sheet.js --only='^h'
+  --out=.ui-atlas/stories/create-explain/built`):** the engine tags each rule with when it happens (describe.js `ruleAt`, beside
+  `rules`, through check() and a sport's gallery rows; a stock market's own lines tagged inside; a stage's rules keep their stage's
+  parts) and a draft's points total says "Most points wins."; `start-gallery/explain.js` (glanceOf, readOf, likeOf; the dev script now
+  runs it over every game, `--check`); `gallery-bold/how-it-plays.tsx` (HowItPlays on the shared Sheet, `low` at two thirds, its
+  stepper and foot; the strip's drawings, real faces only in moves in alphabetical order); menu.tsx (HowMark and a held press on every
+  square, Every kind of game's tiles explain, `howOf`, `kinOf`); matchup.tsx (This game's squares explained from `makeSpec` and
+  `describeSpec`, Squares' Set it up naming the team's games). Tests: tests/create-explain.test.js (every game's glance and read, the
+  tags, Like X, a sport's and a stage's). Left: BACKLOG 444.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
   **Every game, started and looked at (the user, 2026-12-07: "if not an automated test at least a scripted Claude test ... we test

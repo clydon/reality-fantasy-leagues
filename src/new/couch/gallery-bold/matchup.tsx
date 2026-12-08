@@ -4,6 +4,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
+import * as Explain from "@/lib/game/start-gallery/explain.js";
+import { describeSpec } from "@/lib/game/game-spec/index.js";
+import type { HowItem } from "./how-it-plays";
 import { useOwnCalls, useSportsHeld, type MakePlayer } from "../../data";
 import { useTableTeams } from "../../screens/league-page";
 import { SeasonCallSheet } from "../../sports/season-call";
@@ -18,7 +21,7 @@ import type { Input } from "./model";
 import { MenuSquare, Slot as ValueSlot, type Drawn } from "./menu";
 import { FOCUS, StartBar } from "./parts";
 import { Group, LastFive, Opened, PartLabel, Pick, Row, Seg, SettleLine, Slot, Stepper } from "./setup";
-import type { Mark } from "./sport";
+import { sportIcon, type Mark } from "./sport";
 
 // A matchup's Start a game (docs/PLAN-create-a-game.md B5, decision 16; frames b-menu and b-player; the page spec:
 // docs/design-round/create-a-game-b5-spec.md): the matchup's row under the chips, This game's squares drawn as their answer, and each
@@ -115,6 +118,33 @@ export interface CatalogSquare {
   name: string;
   d: Drawn;
   onOpen: () => void;
+  /** B5b: its How it plays, built when opened. */
+  how?: () => HowItem;
+}
+
+const MAKE_ICON: Record<string, string> = { winner: sportIcon("sp-pickem"), "ou-score": sportIcon("sp-totals"), "ou-lead": "overunder", pool: "picks", most: "most" };
+
+/** B5b: one of Make a game's squares explained: its spec (makeSpec) drawn and the engine's own rules (describeSpec) on a game's
+ *  words; its question (makeWords) is the line under its name. One game repeats nothing. */
+function makeHow(league: string, M: MakeModel, slot: string, d: Draft, name: string, span: string | null, onMake: (d: Draft, title: string) => void): HowItem {
+  const ask = M.askOf(d);
+  const made = MG.makeSpec(league, ask);
+  const spec = "spec" in made ? made.spec : null;
+  const words = MG.makeWords(league, ask);
+  const desc = spec ? describeSpec(spec, { show: span ?? "this game", castaway: "player", castaways: "players", part: { singular: "game", plural: "games" } }) : null;
+  return {
+    key: `make-${slot}`,
+    name,
+    icon: MAKE_ICON[slot] ?? "overunder",
+    line: words.sentence,
+    state: spec ? "plays" : "off",
+    why: "why" in made ? made.why : null,
+    about: words.sentence,
+    glance: spec ? Explain.glanceOf(spec, "game", { one: true }) : null,
+    read: desc ? Explain.readOf(desc) : null,
+    span,
+    setUp: { label: "Set it up", go: () => onMake(d, name) },
+  };
 }
 
 const Faces = ({ people }: { people: { name: string; photo: string | null }[] }) => (
@@ -149,7 +179,7 @@ function pickSquares(M: MakeModel, league: string): { slot: (typeof PICKS)[numbe
 }
 
 /** This game's squares: Make a game's, drawn as their answer, with the catalog's one-game ones among them and Your own last. */
-export function ThisGameSquares({ league, event, catalog, own, onMake }: { league: string; event: string; catalog: CatalogSquare[]; own: ReactNode; onMake: (d: Draft, title: string) => void }) {
+export function ThisGameSquares({ league, event, catalog, own, onMake, span = null, onHow }: { league: string; event: string; catalog: CatalogSquare[]; own: ReactNode; onMake: (d: Draft, title: string) => void; span?: string | null; onHow?: (items: HowItem[], i: number) => void }) {
   const M = useMakeModel(league, event, null);
   const loading = !M.ready;
   const picked = pickSquares(M, league);
@@ -200,13 +230,17 @@ export function ThisGameSquares({ league, event, catalog, own, onMake }: { leagu
   };
   // Five and Your own, as b-menu draws them: the most of a stat stays in Make a game's own sheet (the watch along's), a named choice.
   const head = picked.filter((x) => x.slot !== "most").map(({ slot, s }) => ({ slot, s, ...draw(slot, s) }));
+  // B5b: every square of This game in one list, as the sheet shows them, for How it plays to step through.
+  // A catalog game here is about this one game too: the matchup's time for its span, "The game" for its read, nothing repeating.
+  const onGame = (h: HowItem): HowItem => ({ ...h, span: span ?? h.span, glance: h.glance ? { ...h.glance, part: "game", one: true, repeats: null } : null });
+  const how = (i: number) => onHow?.([...head.map((x) => makeHow(league, M, x.slot, x.s.d, x.name, span, onMake)), ...catalog.flatMap((c) => (c.how ? [onGame(c.how())] : []))], i);
   return (
     <>
       {loading
         ? [0, 1, 2, 3].map((i) => <span key={i} aria-hidden className="min-h-[164px] animate-pulse rounded-[16px] bg-secondary" />)
-        : head.map((x) => <MenuSquare key={x.s.id} id={`make-${x.slot}`} name={x.name} d={x.d} onOpen={() => onMake(x.s.d, x.name)} />)}
-      {catalog.map((c) => (
-        <MenuSquare key={c.id} id={c.id} name={c.name} d={c.d} onOpen={c.onOpen} />
+        : head.map((x, i) => <MenuSquare key={x.s.id} id={`make-${x.slot}`} name={x.name} d={x.d} onOpen={() => onMake(x.s.d, x.name)} onHow={onHow ? () => how(i) : undefined} />)}
+      {catalog.map((c, i) => (
+        <MenuSquare key={c.id} id={c.id} name={c.name} d={c.d} onOpen={c.onOpen} onHow={onHow && c.how && !loading ? () => how(head.length + catalog.slice(0, i).filter((x) => x.how).length) : undefined} />
       ))}
       {own}
     </>

@@ -7,6 +7,8 @@
 // couch. Each frame keeps <id>.jpg (the first view), <id>.full.jpg (the whole sheet when it scrolls) and <id>.txt (its words); OVERLAP
 // lines and overlaps.json list words drawn over words (DESIGN-PROCESS.md); index.json each frame's measures. A frame it can't reach
 // prints SKIP. Round 24's frames of today's app (the before) are in .ui-atlas/stories/create-a-game/before.
+// B5b's frames (h1–h10 on Survivor 51, hb1–hb3 on the sport; --only='^h' --out=.ui-atlas/stories/create-explain/built): How it
+// plays, from a square's mark, a held press and Every kind of game's tile; its ‹ ›, the read, a dashed game, and Set it up.
 // B4's frames (c1–c18, --only='^c' --no-sport): the watch along's Make a game, in alex's watch along of Survivor 51's last aired
 // episode at --at (23:00 by default), paused; the calls a frame makes are deleted after each (zt couch only).
 //
@@ -609,6 +611,71 @@ async function main() {
       await coming.click();
       await wait(p, 500);
     }, { full: false });
+    // ---- B5b: How it plays (decisions 46 to 49) ----
+    const how = async (pp) => {
+      await pp.locator("[data-how]").waitFor({ timeout: 15000 });
+      await pp.locator("[data-how] img").first().waitFor({ timeout: 8000 }).catch(() => {});
+      await wait(pp, 700);
+    };
+    const mark = async (pp, id) => {
+      const m = pp.locator(`[data-gallery-base="${id}"] + [data-how-mark]`).first();
+      await m.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+      await m.click();
+      await how(pp);
+    };
+    const everyTile = async (pp, id) => {
+      await sheet(pp, S.s51);
+      await tap(pp, "[data-gallery-every]");
+      await pp.locator("[data-gallery=every]").waitFor({ timeout: 10000 });
+      const t = pp.locator(`[data-gallery-tile="${id}"]`).first();
+      await t.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      await t.click();
+      await how(pp);
+    };
+    await frame("h1-marks", "The sheet's squares: a mark in each one's corner (its 44 px area); the square's tap still sets it up", () => sheet(p, S.s51), { full: false });
+    await frame("h2-fantasy", "A square's mark: How it plays over the sheet, the glance first (Fantasy league)", async () => {
+      await sheet(p, S.s51);
+      await mark(p, "fantasy");
+    }, { full: false });
+    await frame("h3-read", "A tap on a drawing scrolls to its part of the read: Each episode, in the engine's words", async () => {
+      await sheet(p, S.s51);
+      await mark(p, "fantasy");
+      await p.locator('[data-how-beat="each"]').first().click();
+      await wait(p, 900);
+    }, { full: false });
+    await frame("h4-next", "› steps to the chip's next game, the counter following (Survival pool)", async () => {
+      await sheet(p, S.s51);
+      await mark(p, "fantasy");
+      await p.locator('[role="dialog"] [data-sheet-next]').last().click();
+      await wait(p, 900);
+    }, { full: false });
+    await frame("h5-hold", "A press held on a square peeks too (an accelerator beside the mark)", async () => {
+      await sheet(p, S.s51);
+      const sq = p.locator('[data-gallery-base="overunder"]').first();
+      await sq.evaluate((e) => e.scrollIntoView({ block: "center" }));
+      // A finger held still: a pointer down, 700 ms, then up (React's own pointer events, as a phone sends them).
+      await sq.dispatchEvent("pointerdown", { pointerId: 1, pointerType: "touch", isPrimary: true, clientX: 100, clientY: 100, bubbles: true });
+      await wait(p, 700);
+      await sq.dispatchEvent("pointerup", { pointerId: 1, pointerType: "touch", isPrimary: true, clientX: 100, clientY: 100, bubbles: true });
+      await how(p);
+    }, { full: false });
+    await frame("h6-every", "Every kind of game: a tile's tap explains (Last one standing: like Survival pool, plus 2 lives)", () => everyTile(p, "lives"), { full: false });
+    await frame("h7-outlast", "Outlast from Every kind of game: draft 3, then just watch", () => everyTile(p, "outlast"), { full: false });
+    await frame("h8-traitors", "Secret Traitors: like Outlast, plus 2 secret Traitors", () => everyTile(p, "traitors"), { full: false });
+    await frame("h9-coming", "A dashed game explains too, and says why in plain words (in place of a toast)", async () => {
+      await sheet(p, S.s51);
+      await tap(p, "[data-gallery-every]");
+      const coming = p.locator('[data-gallery-tile][data-state="coming"]').first();
+      await coming.scrollIntoViewIfNeeded();
+      await coming.click();
+      await how(p);
+    }, { full: false });
+    await frame("h10-setup", "Set it up: the popup closes and the game's setup opens, as the tile's tap did before", async () => {
+      await everyTile(p, "lives");
+      await p.locator("[data-how-setup]").click();
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      await wait(p, 900);
+    }, { full: false });
     // ---- Other shows ----
     if (S.bd13) await frame("o1-belowdeck", "Below Deck 13, no results yet: its own words and games", () => sheet(p, S.bd13));
     if (S.c42) await frame("o2-challenge", "The Challenge 42, all aired", () => sheet(p, S.c42));
@@ -888,6 +955,27 @@ async function main() {
         await wait(pp, 1500);
       };
       await frame("b5-menu", "The league's Start a game: This game first, the matchup's row, its squares drawn as their answer, Your own last (b-menu)", () => leagueSheet(PAGE));
+      // B5b on a sport: This game's squares explained from makeSpec and the engine's rules; Squares says where Set it up goes.
+      const howOn = async (id) => {
+        await leagueSheet(PAGE);
+        const m = PAGE.locator(`[data-gallery-base="${id}"] + [data-how-mark]`).first();
+        await m.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+        await m.click();
+        await PAGE.locator("[data-how]").waitFor({ timeout: 15000 });
+        await wait(PAGE, 900);
+      };
+      await frame("hb1-player", "Sport · This game's Player over/under explained: call it before kickoff, the box score settles it", () => howOn("make-ou-lead"), { full: false });
+      await frame("hb2-squares", "Sport · Squares: Set it up says it opens on the home team's games", () => howOn("sp-squares"), { full: false });
+      await frame("hb3-season", "Sport · a season's game from Every kind of game: the roster's faces, no stat line", async () => {
+        await leagueSheet(PAGE);
+        await tap(PAGE, "[data-gallery-every]");
+        await PAGE.locator("[data-gallery=every]").waitFor({ timeout: 10000 });
+        const t = PAGE.locator('[data-gallery-tile="sp-league"]').first();
+        await t.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        await t.click();
+        await PAGE.locator("[data-how]").waitFor({ timeout: 15000 });
+        await wait(PAGE, 900);
+      }, { full: false });
       await frame("b5-matchups", "The matchup's ▾: the week's games still to come, in place", async () => {
         await leagueSheet(PAGE);
         await tap(PAGE, "[data-gallery-matchup]");

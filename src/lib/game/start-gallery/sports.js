@@ -173,7 +173,7 @@ function galleryRow(base, { g, pg, league, family, kind }, o) {
   if (!base.sports.includes(family) || (Array.isArray(base.leagues) && !base.leagues.includes(league))) return null;
   const b = sportBase(base, league);
   const len = lenOn(b, kind);
-  const row = { id: b.id, cat: b.cat, name: b.name, aka: b.aka || [], plain: b.plain, about: b.about, effort: b.effort, len, on: b.on, gap: b.gap || null, needs: b.needs || null, short: null, sentence: null, rules: null, type: null, spec: null, fitted: null };
+  const row = { id: b.id, cat: b.cat, name: b.name, aka: b.aka || [], plain: b.plain, about: b.about, effort: b.effort, len, on: b.on, gap: b.gap || null, needs: b.needs || null, short: null, sentence: null, rules: null, ruleAt: null, type: null, spec: null, fitted: null };
   if (!b.on.includes(kind)) {
     return o.all ? { ...row, len: b.len, state: 'elsewhere', why: `Made for ${pageWords(b.on[0])}` } : null;
   }
@@ -194,7 +194,7 @@ function galleryRow(base, { g, pg, league, family, kind }, o) {
   const span = { from: pg.from, to: ONE.has(len) ? pg.from : null };
   spec = g.baseSpec({ spec }, span, pg);
   const v = g.check(spec, pg);
-  return { ...row, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, sentence: v.sentence, rules: v.rules, type: v.type, spec, fitted: spec.__fitted || null };
+  return { ...row, state: v.ok ? 'plays' : 'off', why: v.ok ? null : v.problems[0] || v.waits[0] || "Our check doesn't place it", short: v.short, sentence: v.sentence, rules: v.rules, ruleAt: v.ruleAt, type: v.type, spec, fitted: spec.__fitted || null };
 }
 
 /** The page sportGallery and sportGame read: its facts, league, family and kind (null: no sport of ours). */

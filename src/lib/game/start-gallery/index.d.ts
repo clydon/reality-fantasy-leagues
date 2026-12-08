@@ -76,7 +76,11 @@ export interface Verdict {
   short: { title: string; line: string; more: number } | null;
   sentence: string | null;
   rules: string[] | null;
+  /** B5b: each rule's part, when it happens (start, each, win, odd), one per rule. */
+  ruleAt: RulePart[] | null;
 }
+
+export type RulePart = "start" | "each" | "win" | "odd";
 
 export type ControlKind = "segment" | "chips" | "stepper" | "switch" | "text" | "checklist";
 export interface Control {

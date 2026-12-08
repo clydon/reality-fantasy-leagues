@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, type ReactNode, type RefObject } from "react";
-import { ArrowUpDown, Check, ChevronDown, ChevronRight, Plus, Shuffle, Sparkles, User, X } from "lucide-react";
+import { useMemo, useRef, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { ArrowUpDown, Check, ChevronDown, ChevronRight, Info, Plus, Shuffle, Sparkles, User, X } from "lucide-react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import * as Menu from "@/lib/game/start-gallery/menu.js";
+import * as Explain from "@/lib/game/start-gallery/explain.js";
 import type { CastStat } from "@/lib/game/cast-stats";
 import { useRoster, useSeasonStats, type WizardOptions } from "../../data";
 import { Face } from "../../show/parts";
 import { TeamMark } from "../../sports/parts";
 import { Pictogram } from "./icons";
 import { FOCUS, PICKED } from "./parts";
-import { epOf, lockWords, say, withSpan, type Community, type Input, type Span } from "./model";
+import { epOf, lockWords, say, stretchLine, withSpan, type Community, type Input, type Span } from "./model";
+import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
 import { MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
@@ -259,24 +261,109 @@ export function drawn(gm: GM, base: Base, spec: Spec | null, input: Input, peopl
   return { art: pic, line: plain, slots: [] };
 }
 
-export function MenuSquare({ id, name, d, onOpen, lead = false }: { id: string; name: string; d: Drawn; onOpen: () => void; lead?: boolean }) {
+/** B5b: a press held on a square peeks at How it plays (an accelerator beside the mark; decision 46). The tap after a hold
+ *  doesn't open the game, and a finger that moves is a scroll, not a hold. */
+function useHold(onHold: (() => void) | undefined) {
+  const t = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const held = useRef(false);
+  if (!onHold) return {};
+  const stop = () => {
+    if (t.current) window.clearTimeout(t.current.timer);
+    t.current = null;
+  };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      held.current = false;
+      stop();
+      t.current = { x: e.clientX, y: e.clientY, timer: window.setTimeout(() => ((held.current = true), (t.current = null), onHold()), 450) };
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (t.current && Math.hypot(e.clientX - t.current.x, e.clientY - t.current.y) > 8) stop();
+    },
+    onPointerUp: stop,
+    onPointerCancel: stop,
+    onPointerLeave: stop,
+    onContextMenu: (e: MouseEvent) => e.preventDefault(),
+    onClickCapture: (e: MouseEvent) => {
+      if (!held.current) return;
+      held.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  };
+}
+
+/** How it plays' mark (decision 46): drawn 22 px in every square's top-right corner, its tap area 44 px; a near-miss opens the
+ *  explainer, the safe side (PFD R5). */
+export const HowMark = ({ name, onHow, className = "" }: { name: string; onHow: () => void; className?: string }) => (
+  <button type="button" data-how-mark onClick={onHow} aria-label={`How ${name} plays`} className={`absolute right-1 top-1 grid size-11 place-items-center rounded-full text-muted-foreground ${FOCUS} ${className}`}>
+    <Info className="size-[22px]" strokeWidth={1.75} aria-hidden />
+  </button>
+);
+
+export function MenuSquare({ id, name, d, onOpen, onHow, lead = false }: { id: string; name: string; d: Drawn; onOpen: () => void; onHow?: () => void; lead?: boolean }) {
+  const hold = useHold(onHow);
   return (
-    <button
-      type="button"
-      data-gallery-base={id}
-      {...(lead ? { "data-gallery-lead": id } : {})}
-      onClick={onOpen}
-      aria-label={d.line ? `${name}: ${d.line}` : name}
-      className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform active:scale-[0.98] ${FOCUS}`}
-    >
-      <span className="flex h-[60px] min-w-0 items-center gap-1.5" aria-hidden>
-        {d.art}
-      </span>
-      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
-      {d.line && <span className="mt-[3px] line-clamp-2 text-[13.5px] leading-[1.3] text-muted-foreground">{d.line}</span>}
-      {d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
-    </button>
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        data-gallery-base={id}
+        {...(lead ? { "data-gallery-lead": id } : {})}
+        onClick={onOpen}
+        {...hold}
+        aria-label={d.line ? `${name}: ${d.line}` : name}
+        className={`nd-press flex min-h-[164px] w-full min-w-0 flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS}`}
+      >
+        {/* The drawing leaves the mark its corner (PFD's caveat: one fixed place on every square). */}
+        <span className={`flex h-[60px] min-w-0 items-center gap-1.5 ${onHow ? "pr-9" : ""}`} aria-hidden>
+          {d.art}
+        </span>
+        <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
+        {d.line && <span className="mt-[3px] line-clamp-2 text-[13.5px] leading-[1.3] text-muted-foreground">{d.line}</span>}
+        {d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
+      </button>
+      {onHow && <HowMark name={name} onHow={onHow} />}
+    </div>
   );
+}
+
+// ---------- How it plays (B5b) ----------
+
+type Kin = { id: string; name: string; state: string; short: GalleryModule.Verdict["short"]; spec: Spec | null };
+
+/** The page's playable games with their engine titles, for "Like X, plus Y" (explain.js likeOf). */
+export function kinOf(gm: GM, input: Input, bases: Base[], verdicts: Map<string, { state: string; why: string | null }>, sport: SportView | null): Kin[] {
+  return bases.flatMap((b) => {
+    if (verdicts.get(b.id)?.state !== "plays") return [];
+    const spec = sport ? (sport.specs.get(b.id) ?? null) : gm.baseSpec(b, b.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null }, input.pg);
+    const v = spec ? gm.check(spec, input.pg) : null;
+    return v?.short ? [{ id: b.id, name: say(b.name, input.nouns, true), state: "plays", short: v.short, spec }] : [];
+  });
+}
+
+/** A catalog game's How it plays: the glance and the read from the spec its square opens (else the base's), on the page's words. */
+export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { state: string; why: string | null } | undefined, kin: Kin[], sport: SportView | null, setUp: { label: string; go: () => void } | null): HowItem {
+  const state = v?.state ?? "coming";
+  const plays = state === "plays";
+  const s = plays ? (spec ?? (sport ? (sport.specs.get(b.id) ?? null) : gm.baseSpec(b, { from: input.from, to: null }, input.pg))) : null;
+  const verdict = s ? gm.check(s, input.pg) : null;
+  const name = say(b.name, input.nouns, true);
+  const like = verdict?.short ? Explain.likeOf({ id: b.id, name, state, short: verdict.short, spec: s }, kin) : null;
+  const span = (s?.span ?? null) as Span | null;
+  const one = !!span && typeof span.from === "number" && span.to === span.from;
+  return {
+    key: b.id,
+    name,
+    icon: sport ? sportIcon(b.id) : b.id,
+    line: like ? `Like ${like.like}, plus ${like.plus}` : say(b.plain, input.nouns, true),
+    state,
+    why: v?.why ?? null,
+    about: say(b.about, input.nouns, true),
+    glance: verdict ? Explain.glanceOf(s, input.ep, { one }) : null,
+    read: verdict ? Explain.readOf(verdict) : null,
+    span: span ? stretchLine(span, input) : null,
+    setUp: plays ? setUp : null,
+  };
 }
 
 /** The last square of every list (decision 2): your own, in your words. The watch along's Over/under names it "Your own number"
@@ -332,6 +419,26 @@ export interface MenuProps {
   resume: ReactNode;
   /** B5 (decision 16): a sport's matchup, This game's: the games to come, the one chosen, and what its squares open. */
   thisGame?: ThisGame | null;
+  /** B5b: How it plays, opened from a square's mark or a held press: the list it steps through, where, and the faces it draws. */
+  onHow?: (h: HowOpen) => void;
+}
+
+export interface HowOpen {
+  items: HowItem[];
+  i: number;
+  /** What the list is ("For now", "Pools", "This game"): "2 of 6 · Pools". */
+  group: string;
+  people: { name: string; photo: string | null }[];
+}
+
+/** The faces still in as far as you've seen (the Cast tab's own read), photos first; a sport's from its roster. */
+function usePeople(input: Input, sport: SportView | null) {
+  const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport);
+  const roster = useRoster(sport ? input.seasonId : null, !!sport);
+  return useMemo(() => {
+    if (sport) return (roster.data?.groups ?? []).flatMap((x) => x.people).filter((x) => x.photoUrl).map((x) => ({ name: x.name, photo: x.photoUrl ?? null }));
+    return ((stats.data?.cast ?? []) as CastStat[]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo }));
+  }, [sport, roster.data, stats.data]);
 }
 
 export interface ThisGame {
@@ -347,6 +454,8 @@ export interface ThisGame {
   onOwn: () => void;
   /** The matchup team's Every game (pick'em on each), on its games. */
   onTeamSeason: (team: { id: string; short: string }) => void;
+  /** Whose games Squares and a game-night draft open on (the matchup's home side): Set it up says so (B5b). */
+  homeShort?: string;
 }
 
 /** The catalog's one-game games This game shows beside Make a game's: five and Your own, as b-menu draws it (the rest are a tap away in
@@ -394,13 +503,18 @@ export function MenuBody(p: MenuProps) {
   const chips = tg && !chips0.some((c) => c.id === "game") ? [{ id: "game", name: "This game", n: null }, ...chips0] : chips0;
   const chip = chips.some((c) => c.id === p.chip) ? p.chip : chips[0]?.id ?? "now";
   const list = chip === "saved" ? [] : Menu.chipBases(chip, opts);
-  // The faces still in as far as you've seen (the Cast tab's own read), photos first; a sport's from its roster.
-  const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport);
-  const roster = useRoster(sport ? input.seasonId : null, !!sport);
-  const people = useMemo(() => {
-    if (sport) return (roster.data?.groups ?? []).flatMap((x) => x.people).filter((x) => x.photoUrl).map((x) => ({ name: x.name, photo: x.photoUrl ?? null }));
-    return ((stats.data?.cast ?? []) as CastStat[]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo }));
-  }, [sport, roster.data, stats.data]);
+  const people = usePeople(input, sport);
+  // B5b: How it plays for a list of squares, built when a mark or a hold opens it (each game checked then, not on every render).
+  const group = chips.find((c) => c.id === chip)?.name ?? "";
+  const howFor = (bs: Base[], i: number) => {
+    if (!p.onHow) return;
+    const kin = kinOf(gm, input, p.bases, p.verdicts, sport);
+    const items = bs.map((b) => {
+      const spec = squareSpec(gm, b, input, sport, chip);
+      return howOf(gm, input, b, spec, p.verdicts.get(b.id), kin, sport, { label: "Set it up", go: () => p.onGame(b, spec) });
+    });
+    p.onHow({ items, i, group, people });
+  };
   const chosenGame = p.thisGame?.chosen ?? null;
   const tries = useMemo(() => examplesOf(gm, input, p.o, sport, p.marks, chosenGame), [gm, input, p.o, sport, p.marks, chosenGame]);
   const g = sport && chip === "game" && !tg ? nextGame(sport.pack) : null;
@@ -440,6 +554,8 @@ export function MenuBody(p: MenuProps) {
             event={tg.chosen.id!}
             own={<OwnSquare line={ownLine} onOpen={tg.onOwn} />}
             onMake={tg.onMake}
+            span={tg ? sidesOf(tg.chosen, short) + (tg.chosen.at ? ` · ${lockWords(tg.chosen.at)}` : "") : null}
+            onHow={p.onHow ? (items, i) => p.onHow!({ items, i, group: "This game", people }) : undefined}
             catalog={THIS_GAME_CATALOG.flatMap((id) => {
               const b = p.bases.find((x) => x.id === id);
               const v = p.verdicts.get(id);
@@ -447,7 +563,10 @@ export function MenuBody(p: MenuProps) {
               const spec = v.state === "plays" ? squareSpec(gm, b, input, sport, chip, tg.chosen) : (sport?.specs.get(id) ?? null);
               const name = say(b.name, input.nouns, true);
               const d = drawn(gm, b, spec, input, people, sportIcon(b.id));
-              return [{ id, name, d: id === "sp-squares" ? { ...d, art: <MiniSquares />, line: "A grid on the score" } : d, onOpen: () => (v.state === "plays" ? p.onGame(b, spec) : tg.onTeamGame(id)) }];
+              const onOpen = () => (v.state === "plays" ? p.onGame(b, spec) : tg.onTeamGame(id));
+              // A game that plays on the team's games says where Set it up goes (the page spec's "Set it up on Patriots games").
+              const how = () => howOf(gm, input, b, spec ?? sport?.specs.get(id) ?? sport?.away.get(id) ?? null, { state: "plays", why: null }, [], sport, { label: v.state === "plays" || !tg.homeShort ? "Set it up" : `Set it up on ${tg.homeShort} games`, go: onOpen });
+              return [{ id, name, d: id === "sp-squares" ? { ...d, art: <MiniSquares />, line: "A grid on the score" } : d, onOpen, how }];
             })}
           />
         ) : chip === "saved" ? (
@@ -471,7 +590,7 @@ export function MenuBody(p: MenuProps) {
           {list.map((b) => {
             const spec = squareSpec(gm, b, input, sport, chip);
             const name = say(b.name, input.nouns, true);
-            return <MenuSquare key={b.id} id={b.id} lead={chip === "now"} name={name} d={drawn(gm, b, spec, input, people, sport ? sportIcon(b.id) : undefined)} onOpen={() => p.onGame(b, spec)} />;
+            return <MenuSquare key={b.id} id={b.id} lead={chip === "now"} name={name} d={drawn(gm, b, spec, input, people, sport ? sportIcon(b.id) : undefined)} onOpen={() => p.onGame(b, spec)} onHow={p.onHow ? () => howFor(list, list.indexOf(b)) : undefined} />;
           })}
           </>
         )}
@@ -501,6 +620,8 @@ export interface EveryProps {
   onBase: (b: Base) => void;
   onSay: (words: string) => void;
   onSurprise: () => void;
+  /** B5b (decision 46, way E): a tile's tap explains its game; its Set it up is onBase. A dashed tile explains why, in place of a toast. */
+  onHow?: (h: HowOpen) => void;
 }
 
 const PER = 6;
@@ -518,6 +639,13 @@ export function EveryBody(p: EveryProps) {
   // Same-named games: each shows its line, so two Pick'ems read apart.
   const names = new Map<string, number>();
   for (const b of all.values()) names.set(b.name, (names.get(b.name) ?? 0) + 1);
+  const people = usePeople(input, sport);
+  const howFor = (bs: Base[], b: Base, group: string) => {
+    if (!p.onHow) return p.onBase(b);
+    const kin = kinOf(gm, input, p.bases, p.verdicts, sport);
+    const items = bs.map((x) => howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, p.verdicts.get(x.id), kin, sport, { label: "Set it up", go: () => p.onBase(x) }));
+    p.onHow({ items, i: bs.indexOf(b), group, people });
+  };
   return (
     <div data-gallery-every-list className="flex flex-col">
       <label className="flex h-[52px] items-center gap-2.5 rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] outline-edge/70 focus-within:outline-foreground">
@@ -562,7 +690,7 @@ export function EveryBody(p: EveryProps) {
                     type="button"
                     data-gallery-tile={b.id}
                     data-state={st}
-                    onClick={() => p.onBase(b)}
+                    onClick={() => howFor(c.bases, b, c.name)}
                     aria-label={`${b.name}${dashed ? `: ${st === "coming" ? "coming" : p.verdicts.get(b.id)?.why ?? "needs setting up"}` : `: ${b.plain}`}`}
                     className={`nd-press flex min-h-[104px] min-w-0 flex-col rounded-[12px] p-2.5 text-left transition-transform active:scale-[0.97] ${FOCUS} ${dashed ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
                   >

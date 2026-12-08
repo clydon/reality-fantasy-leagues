@@ -35,6 +35,7 @@ export function Sheet({
   crumb,
   plain,
   tall,
+  low,
   children,
 }: {
   open: boolean;
@@ -50,6 +51,8 @@ export function Sheet({
   plain?: boolean;
   /** Its full height whatever it holds (a search: the field and its results never move as the results change). */
   tall?: boolean;
+  /** At most two thirds of the screen (How it plays, B5b: its glance first, the read scrolled to; PFD's first view). */
+  low?: boolean;
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -78,7 +81,7 @@ export function Sheet({
           }}
           {...swipe}
           data-keyboard={keyboard ? "" : undefined}
-          className={`nd-fixed-x fixed bottom-0 z-[81] flex max-h-[88dvh] ${tall ? "h-[88dvh]" : ""} flex-col rounded-t-[14px] bg-card text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
+          className={`nd-fixed-x fixed bottom-0 z-[81] flex ${low ? "max-h-[68dvh]" : "max-h-[88dvh]"} ${tall ? "h-[88dvh]" : ""} flex-col rounded-t-[14px] bg-card text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
           style={
             keyboard
               ? // Over the keyboard: its bottom on it, and no taller than the viewport that's left (the handle at the top of it).

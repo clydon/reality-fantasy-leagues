@@ -11,7 +11,7 @@
 //   pageFacts(page)        what the changes need to know of the season's page (roll.js pageOf)
 //   baseSpec(base, span)   a base's game on a span, its preset's parts expanded so a change adds to them, and taking the season's
 //                          own stage, moments and card where it names Survivor's that the season doesn't have (BACKLOG 404)
-//   check(spec, pg)        the engine's verdict: { ok, problems, waits, type, short, sentence }
+//   check(spec, pg)        the engine's verdict: { ok, problems, waits, type, short, sentence, rules, ruleAt }
 //   galleryFor(page, span) every base on this page: plays, why not, coming, needs
 //   changeStates(spec, row, pg)  a row's changes: on, fits (or why not), its controls' values
 //   applyChange / setControl / dropChange   a change made, set or taken off, as a new spec (never in place)
@@ -108,7 +108,7 @@ function check(spec, pg) {
   } catch {
     words = null;
   }
-  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null };
+  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null };
 }
 
 // ---------- the gallery ----------

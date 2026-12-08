@@ -268,6 +268,8 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Each castaway earns 1 point, plus 1 for every boot they outlast.",
     "So they end on their place in the boot order: the last one standing carries you.",
     "No lineups to set. Just watch.",
+    // B5b (How it plays): a draft's points total says who wins, as a pool's and a sheet's always did.
+    "Most points wins.",
     BETS,
   ]);
   assert.deepEqual(sheet("active-roster", (s) => { S.updateSettings(s, "startEpisode", 3); S.updateSettings(s, "endEpisode", 9); }), [
@@ -275,6 +277,7 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "Before each episode, start three. Only starters score.",
     "Points come from what happens: Idols & Advantages, Challenges, Tribal Council, Journeys & Exile, Endgame and Leaving the game.",
     "Lineups lock when the episode starts. Change yours as often as you like until then.",
+    "Most points wins.",
     BETS,
     "Scoring starts at Episode 3; the episodes before it are history.",
     "It ends with Episode 9: nothing after it scores, and the table there is final.",

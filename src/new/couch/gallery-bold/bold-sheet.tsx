@@ -16,7 +16,8 @@ import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, runJob, setJob } from "./ai-jobs";
-import { EveryBody, MenuBody } from "./menu";
+import { EveryBody, MenuBody, type HowOpen } from "./menu";
+import { HowItPlays } from "./how-it-plays";
 import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
@@ -381,6 +382,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [typed, setTyped] = useState("");
   const sayRef = useRef<HTMLInputElement>(null);
   const [everyQ, setEveryQ] = useState("");
+  // B5b: How it plays, over the sheet; Set it up closes it first, then does what the square's tap does.
+  const [how, setHow] = useState<(HowOpen & { at: number }) | null>(null);
+  const openHow = (h: HowOpen) =>
+    setHow({ ...h, at: h.i, items: h.items.map((x) => (x.setUp ? { ...x, setUp: { ...x.setUp, go: () => (setHow(null), x.setUp!.go()) } } : x)) });
   const [everyOpened, setEveryOpened] = useState<string[]>([]);
   /** Say it's Make it: our AI reads the words (Describe's own ask, D4's answer and its game's screen behind it, unchanged). */
   const sayIt = () => {
@@ -896,6 +901,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           openBase(b);
         }}
         onEvery={() => push({ k: "every" })}
+        onHow={openHow}
         resume={resumePlate}
         thisGame={
           sport && matchup?.id
@@ -913,6 +919,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                   openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup.id!] }, screen: "own" } });
                 },
                 league: sport.league,
+                homeShort: (() => {
+                  const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
+                  return h ? (marks.get(h.id)?.short ?? h.name) : undefined;
+                })(),
                 games: upcoming,
                 chosen: matchup,
                 onPick: setMatchId,
@@ -989,6 +999,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         setQ={setEveryQ}
         opened={everyOpened}
         setOpened={setEveryOpened}
+        onHow={openHow}
         onBase={(b) => {
           const v = verdicts.get(b.id);
           if (v && v.state !== "plays") return toast.quiet(`${say(b.name, input.nouns, true)}: ${v.why ?? "Coming"}`);
@@ -1330,11 +1341,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   }, [said]);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} back={backTo} foot={foot}>
-      <div ref={scroller} data-gallery={level.k} data-gallery-base-open={game?.base.id} className="min-h-[58dvh] pb-2">
-        <PicProvider value={picCtx}>{body}</PicProvider>
-      </div>
-    </Sheet>
+    <>
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} back={backTo} foot={foot}>
+        <div ref={scroller} data-gallery={level.k} data-gallery-base-open={game?.base.id} className="min-h-[58dvh] pb-2">
+          <PicProvider value={picCtx}>{body}</PicProvider>
+        </div>
+      </Sheet>
+      {how && open && <HowItPlays items={how.items} index={how.at} onIndex={(at) => setHow({ ...how, at })} onClose={() => setHow(null)} people={how.people} group={how.group} />}
+    </>
   );
 }
 

@@ -23,6 +23,9 @@ export interface SportView {
   verdicts: Map<string, { id: string; state: "plays" | "off" | "coming" | "needs"; why: string | null; fitted: { each: number; to: number | "shared"; pool: number; people: number } | null }>;
   /** Each game ready to open: its span set, fitted to who's left. */
   specs: Map<string, Spec>;
+  /** B5b: a game made for another page (Squares, a game-night draft: a team's games), its spec on one game, only to explain it
+   *  (How it plays); it opens on that page. */
+  away: Map<string, Spec>;
 }
 
 /** A sport's game types drawn with the show gallery's pictograms, by what they are. */
@@ -80,6 +83,7 @@ export function sportView(sm: SM, page: { ctx: SpecContext; pack?: Pack }, leagu
   const bases: Base[] = [];
   const verdicts: SportView["verdicts"] = new Map();
   const specs = new Map<string, Spec>();
+  const away = new Map<string, Spec>();
   for (const v of vs) {
     // A game type for another page is still on the shelf (a fan looking for it here finds where it plays), dashed with why.
     const elsewhere = v.state === "elsewhere";
@@ -87,9 +91,14 @@ export function sportView(sm: SM, page: { ctx: SpecContext; pack?: Pack }, leagu
     const state: "plays" | "off" | "coming" | "needs" = v.state === "elsewhere" ? "needs" : v.state;
     verdicts.set(v.id, { id: v.id, state, why: elsewhere ? v.why ?? "Plays on the league's whole season" : v.why, fitted: v.fitted });
     if (v.spec && !elsewhere) specs.set(v.id, v.spec);
+    if (elsewhere) {
+      const raw = sm.SPORT_BASES.find((b) => b.id === v.id);
+      const one = raw ? sm.sportSpec(raw, league, { from: 1, to: 1 }) : null;
+      if (one) away.set(v.id, one as Spec);
+    }
   }
   const cats = (sm.SPORT_CATS as unknown as Cat[]).map((c) => ({ ...c, ...(CAT_WORDS[c.id] ?? {}) }));
-  return { league, family: sm.familyOf(league), pack: (page.pack as Pack | undefined) ?? null, cats, bases, verdicts, specs };
+  return { league, family: sm.familyOf(league), pack: (page.pack as Pack | undefined) ?? null, cats, bases, verdicts, specs, away };
 }
 
 /** The sport's next game to play, from its page's games: the ready plate's game. */

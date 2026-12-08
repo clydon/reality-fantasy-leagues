@@ -1299,6 +1299,7 @@ function marketRules(s, b, w) {
   out.push(b.left === 'lost'
     ? `What you don't spend in the draft is lost: after it, you trade with what you sell for.`
     : `What you don't spend in the draft is cash to trade with.`);
+  const trades = out.length;
   const when = tradeWhen(s, w);
   const fee = b.trade.fee ? `, each trade costing ${b.trade.fee}` : '';
   out.push(`${cap(when)}, until the next ${w.part} starts, sell one of yours at today's price and buy someone at theirs: ${swaps >= s.get.each ? 'as many as your team' : swaps === 1 ? 'one trade' : `up to ${say(swaps)} trades`} each time${fee}. What you sell for goes into your cash, and nobody spends more than they have.`);
@@ -1307,6 +1308,8 @@ function marketRules(s, b, w) {
   out.push(s.get.own === 'shared' ? `Anyone still in can be bought, by more than one of you.` : `You can buy only someone nobody holds.`);
   out.push("Don't trade and you keep who you have.");
   if (s.rank.by === 'worth') out.push(`Most worth wins: your cash plus your team at today's prices. Ties go to the most points.`);
+  // B5b: each line's part (tagRules' parts): the money before it starts, the trades each episode, worth how you win.
+  Object.defineProperty(out, 'at', { value: out.map((x, i) => (i < trades ? 'start' : /^Most worth wins/.test(x) ? 'win' : 'each')), enumerable: false });
   return out;
 }
 /** How keepers across seasons work (A10 part 4: get.keep), a rule a line: who can be kept, what a keeper costs, whether
@@ -1369,7 +1372,11 @@ function drawRules(s, w) {
     out.push(`Your team's prices add up to no more than the cap when you draft it and whenever you change it. Prices move after every ${w.part}: a team that goes over keeps its ${w.castaway}s, but a change can't take it further over. Someone gone home counts as ${b.gone === 'last' ? 'what they cost when they went' : 'nothing'}.`);
   }
   // A10 part 3c: buying and selling each week.
-  if (b && b.trade) out.push(...marketRules(s, b, w));
+  if (b && b.trade) {
+    const m = marketRules(s, b, w);
+    Object.defineProperty(out, 'at', { value: [...out.map(() => 'start'), ...m.at], enumerable: false, configurable: true });
+    out.push(...m);
+  }
   if (s.get.order === 'draw') {
     out.push(s.get.own === 'shared'
       ? `Nobody picks: when the draft starts, everyone is dealt ${say(s.get.each)} at random, each from a hat of their own, so the same ${w.castaway} can be on more than one team.`
@@ -1432,8 +1439,20 @@ function squaresRules(s, w) {
 }
 
 /** How it works: today's five games say what the Rules sheet says (game-rules.ts), the rest in the same voice. */
+/** B5b (How it plays): each rule's part, when it happens, for a game's explainer to place them. `at(part)` marks where a part starts;
+ *  the rules array keeps its shape (every reader of `rules` unchanged) and carries `.at`, one part per rule: start (before it starts:
+ *  the draft, roles, a bank, calls made once), each (each episode: the move, how it scores, the lock), win (how you win), odd (the odd
+ *  cases: where scoring starts and ends, side predictions, a finale's own rule, an end when one is left). */
+function tagRules(rules, marks) {
+  const at = rules.map((_, i) => marks.reduce((p, [n, q]) => (n <= i ? q : p), 'start'));
+  Object.defineProperty(rules, 'at', { value: at, enumerable: false });
+  return rules;
+}
+
 function rulesOf(s, w) {
   const rules = [];
+  const marks = [];
+  const at = (part) => marks.push([rules.length, part]);
   const by = s.get.by;
   const count = countKind(s.count);
   const shared = s.get.own === 'shared';
@@ -1450,8 +1469,14 @@ function rulesOf(s, w) {
     if (moves) rules.push(sharedMovesRule(moves, w));
     // A12 part 1: a draft that opens at its game's start drafts from who's still in then.
     if (isObj(s.extras.draft) && s.extras.draft.opens === 'start') rules.push(`The draft opens once it's known where the game starts and the ${w.part} before it has results, so you draft from who's still in.`);
-    rules.push(...drawRules(s, w));
+    const draws = drawRules(s, w);
+    draws.forEach((x, i) => {
+      at((draws.at && draws.at[i]) || 'start');
+      rules.push(x);
+    });
+    at('start');
     rules.push(...keepRules(s, w));
+    at('each');
     if (count === 'start') rules.push(`Before each ${w.part}, start ${say(s.count.start)}. Only starters score.`);
     // (Round 5, B2: the captain's step beside starting, so How it plays' first steps say it.)
     if (count === 'start' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
@@ -1474,20 +1499,34 @@ function rulesOf(s, w) {
     const joinedSaid = s.score.by === 'moments' || s.score.by === 'place' ? joinedRules(s.score) : [];
     if (joinedSaid.length && s.score.by === 'moments') rules.push(...joinedSaid, joinedHow(s.score));
     // A14 part 3: a bounty (an Outlast's after how a place scores, below).
-    if (s.score.by === 'moments') rules.push(...bountyRules(s, w), ...rolesRules(s, w), ...twistRules(s, w));
+    if (s.score.by === 'moments') {
+      rules.push(...bountyRules(s, w));
+      at('start');
+      rules.push(...rolesRules(s, w));
+      at('each');
+      rules.push(...twistRules(s, w));
+    }
     if (count === 'start') rules.push(lockRule('Lineups', s, w), ...benchRule(s, w));
     rules.push(...groupSlotRules(s, w));
     if (s.score.by === 'place' && s.score.reverse === true) {
       rules.push(`Each ${w.castaway} earns 1 point, plus 1 for everyone who outlasts them.`);
       rules.push('So the first one out scores the most and the winner 1: the earlier yours go home, the better.');
       rules.push("While they're still in, they count what they'd score if they went home next.");
-      rules.push(...bountyRules(s, w), ...rolesRules(s, w));
+      rules.push(...bountyRules(s, w));
+      at('start');
+      rules.push(...rolesRules(s, w));
+      at('each');
       rules.push('No lineups to set. Just watch.');
     } else if (s.score.by === 'place') {
       rules.push(`Each ${w.castaway} earns 1 point, plus 1 for every boot they outlast.`);
+      at('win');
       rules.push('So they end on their place in the boot order: the last one standing carries you.');
+      at('each');
       if (joinedSaid.length) rules.push(...joinedSaid, joinedHow(s.score));
-      rules.push(...bountyRules(s, w), ...rolesRules(s, w));
+      rules.push(...bountyRules(s, w));
+      at('start');
+      rules.push(...rolesRules(s, w));
+      at('each');
       rules.push('No lineups to set. Just watch.');
     }
     // A10 part 3c: a stock market's moves are its trades (drawRules says them).
@@ -1501,11 +1540,13 @@ function rulesOf(s, w) {
     const asks = draftQuestions(s);
     if (asks.length) {
       const each = asks.some((q) => q.asked !== 'once');
+      at(each ? 'each' : 'start');
       rules.push(`Answer ${say(asks.length)} ${asks.length === 1 ? 'question' : 'questions'} too${each ? '' : ' before it starts'}, their points added to your team's:`);
       for (const q of asks) rules.push(questionRule(q, w, each, s.ask));
       rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
     }
     // A11 part 5: teams of players; C2 part 4b: said first when they're knocked out or race, whose rules say who wins.
+    at('win');
     const teamsOut = !!teamParts(s) && !!knockoutParts(s);
     const teams = teamRules(s, w, !!matchupParts(s) || !!weekParts(s) || teamsOut);
     if (teamsOut) rules.push(...teams);
@@ -1520,7 +1561,10 @@ function rulesOf(s, w) {
     rules.push(...categoryRules(s, w));
     // C5: weeks won.
     rules.push(...weekRules(s, w));
+    // B5b: a draft's points total says who wins, as a pool's and a sheet's do.
+    if (s.rank.by === 'total' && !isObj(s.rank.race) && !teamParts(s) && !knockoutParts(s) && !matchupParts(s) && !weekParts(s) && !categoryParts(s)) rules.push('Most points wins.');
   } else if (by === 'pick' && momentsPick(s)) {
+    at('each');
     // C5: a pick each episode, one or several, scored by what they do in it.
     const n = s.get.each;
     rules.push(`No draft. Before each ${w.part}, pick ${n === 1 ? `one ${w.castaway}` : `${say(n)} ${w.castaways}`} still in: ${n === 1 ? 'they score' : 'each scores'} what they do in it.`);
@@ -1533,12 +1577,14 @@ function rulesOf(s, w) {
     else if (s.get.repeat === 'cycle') rules.push(`You can't pick the same ${w.castaway} again until you've used everyone still in, and never two ${w.parts} in a row.`);
     else rules.push(`Pick anyone still in, every ${w.part}: the same ${n === 1 ? w.castaway : w.castaways} as last time too.`);
     rules.push(lockRule('Picks', s, w));
+    at('win');
     rules.push(...handicapRules(s, w));
     rules.push(...teamRules(s, w, !!matchupParts(s) || !!weekParts(s)));
     rules.push(...matchupRules(s, w));
     rules.push(...weekRules(s, w));
     if (!teamParts(s) && !matchupParts(s) && !weekParts(s)) rules.push('Most points wins.');
   } else if (by === 'pick') {
+    at('each');
     rules.push(s.score.means === 'scores'
       ? `No draft. Before each ${w.part}, pick one ${w.castaway} you think scores in it.`
       : `No draft. Before each ${w.part}, pick one ${w.castaway} you think stays in.`);
@@ -1554,7 +1600,9 @@ function rulesOf(s, w) {
     rules.push(points
       ? `Right: you score ${isNum(s.score.points) && s.score.points !== 1 ? pointsWord(s.score.points) : 'a point'}. Wrong, or no pick: nothing.`
       : 'Right: your streak grows. Wrong, or no pick: it resets. Your best streak still counts.');
+    at('odd');
     rules.push(...finaleRule(s, w));
+    at('each');
     rules.push(...poolRules(s, w));
     // A11 part 2: a pick that never repeats, and what a night with nobody left to pick does.
     const never = poolOf(s).never;
@@ -1565,6 +1613,7 @@ function rulesOf(s, w) {
         : `Once you've picked everyone still in, you've nobody left to pick: that counts as a missed pick.`);
     } else if (s.get.repeat === 'any') rules.push(`Pick anyone still in, every ${w.part}: the same ${w.castaway} as last time too.`);
     else rules.push(`You can't pick the same ${w.castaway} again until you've used everyone still in, and never two ${w.parts} in a row.`);
+    at('win');
     if (points) {
       // Its handicap, its teams and head to head say themselves (and who wins, when they decide it).
       rules.push(...handicapRules(s, w));
@@ -1578,21 +1627,32 @@ function rulesOf(s, w) {
       : 'Longest streak wins; ties go to the most right picks.');
     // A11 part 2: last one standing's end (the default, all out by points, is the line above's "Ties go to the most points").
     const { oneLeft, allOut } = poolOf(s);
+    at('odd');
     if (oneLeft === 'ends') rules.push(`Once one of you is left, or none, it's over: nobody picks after that ${w.part}.`);
     if (allOut === 'share') rules.push(`If everyone still in goes out the same ${w.part}, you're all out and share the win, whatever your points.`);
     if (allOut === 'back') rules.push(`If everyone still in goes out the same ${w.part}, you're all back in for the next, with the lives you had.`);
   } else if (s.score.by === 'answers' && callsAsk(s.ask)) {
+    at('each');
     rules.push('No draft, no team. Before each show starts, make two calls about what will happen in it.');
     rules.push('The couch says what happened as it watches: two of you agreeing settles a call.');
     rules.push('Change your calls until it starts. Nobody sees them until then.');
+    at('win');
     rules.push(`Most right calls ${byEnd(s, w)} wins.`);
   } else if (by === 'card') {
+    at('each');
     rules.push('No draft, no team. Every show you get a new bingo card: eight things that might happen, the middle one free.');
     rules.push('Tick a square when it happens. Three in a row, down or across makes a line.');
     rules.push('A square counts once the couch agrees it happened: two of you ticking it, or saying so, settles it.');
+    at('win');
     rules.push(isNum(s.score.points) && s.score.points !== 1 ? `Each line is worth ${pointsWord(s.score.points)}. Most points ${byEnd(s, w)} wins.` : `Most lines ${byEnd(s, w)} wins.`);
   } else if (by === 'squares') {
-    rules.push(...squaresRules(s, w));
+    // Taking squares and the draw before it starts; then each pay; its last line who wins.
+    const sq = squaresRules(s, w);
+    rules.push(...sq.slice(0, 2));
+    at('each');
+    rules.push(...sq.slice(2, -1));
+    at('win');
+    if (sq.length > 2) rules.push(sq[sq.length - 1]);
   }
   if (s.score.by === 'answers' && !callsAsk(s.ask)) {
     const each = s.ask.some((q) => q.asked !== 'once');
@@ -1600,10 +1660,15 @@ function rulesOf(s, w) {
     // C7: each line of the card a question, the card said first.
     const card = cardOf(s);
     const asked = s.ask.filter((q) => !isTicket(q)).reduce((n, q) => n + questionLines(q, s), 0);
+    at(each ? 'each' : 'start');
     rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}${each ? '' : ' before it starts'}:`);
     if (card && card.of.length && Number.isInteger(card.each) && s.ask.some(isCardQuestion)) rules.push(cardSentence(card, w), ...hostRules(card, w));
     const bank = bankOf(s);
-    for (const q of s.ask) rules.push(questionRule(q, w, each, s.ask, bank, s));
+    for (const q of s.ask) {
+      at(each && q.asked !== 'once' ? 'each' : 'start');
+      rules.push(questionRule(q, w, each, s.ask, bank, s));
+    }
+    at(each ? 'each' : 'start');
     // A9's parlays.
     for (const p of parlaysOf(s.score)) {
       const legs = p.of.map((id) => s.ask.find((q) => q.id === id)).filter(Boolean);
@@ -1611,12 +1676,15 @@ function rulesOf(s, w) {
       rules.push(`A parlay: right on ${listOf(legs.map((q) => `"${q.ask}"`))} together, and your points on them are ${times}.${legs.some((q) => q.share === 'split') ? " On a split pot, it's your share that is." : ''}${legs.some((q) => q.wager !== undefined) ? ' A stake you win on them is too.' : ''}`);
     }
     // C6: a bank, every stake drawn from it.
+    if (bank) at('start');
     if (bank) rules.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
+    at(each ? 'each' : 'start');
     // L3 part 2f part 2: a question about each game locks game by game.
     if (s.ask.some((q) => q.each === 'game')) rules.push(`Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
     else rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
     // A11 part 2b: a race, cuts and lives say who wins; part 4b, head to head.
     const asks = answerParts(s);
+    at('win');
     // A11 part 5b: a handicap.
     rules.push(...handicapRules(s, w));
     // A11 part 5: teams of players say who wins themselves, unless head to head does.
@@ -1629,14 +1697,17 @@ function rulesOf(s, w) {
   }
   // A11 part 4: a draft's head to head, and a game of questions' (part 4b), say themselves (matchupRules); a sports spec's, which
   // the engine doesn't play yet, its name.
+  at('win');
   const rank = categoryParts(s) ? null : {
     matchups: matchupParts(s) ? null : `You play someone head to head each ${w.part}: the most points wins it.`,
   }[s.rank.by];
   if (rank) rules.push(rank);
   // A10 part 4b: a team two people share.
   if (seatPeople(s) > 1) {
+    at('start');
     rules.push(`Sharing a team: up to ${say(seatPeople(s))} of you can hold one ${by === 'pick' ? 'place' : 'team'}, joining by an invite to it. Any of you can make its moves, and the last one made counts. It's one ${by === 'pick' ? 'place' : 'team'} in the game's table.`);
   }
+  at('odd');
   // Side bets count only beside a draft (a pool, Weekly Calls and Weekly Bingo never scored them).
   if (isObj(s.extras.bets) && betsFit(s)) {
     rules.push(`Predictions: a right answer earns its points (usually ${s.extras.bets.points}), once at least two of you have answered.`);
@@ -1660,7 +1731,7 @@ function rulesOf(s, w) {
     const name = phaseWord(endPhase, w);
     rules.push(end === null ? `It ends when ${name} starts: nothing from then on scores, and the table there is final.` : `It ends with ${w.Part} ${end}, before ${name}: nothing after it scores, and the table there is final.`);
   } else if (end !== null) rules.push(end === spanStart(s.span) ? `It's one ${w.part}: ${w.Part} ${end}, then it's over.` : `It ends with ${w.Part} ${end}: nothing after it scores, and the table there is final.`);
-  return rules;
+  return tagRules(rules, marks);
 }
 
 // Settings Round 4: Start a game's and Manage this game's words for when a replacement comes (settings-r4-spec.md, the glossary).
@@ -1810,7 +1881,12 @@ function describeStages(s, ctx) {
   });
   // A12 part 4b: a stage on another season counts its own episodes, and the game ends with its own stages wherever they play.
   if (others.length) rules.push(`A stage on ${others.join(' or ')} plays that season's episodes, each counted as you've seen them there; the game ends once its own stages are over, wherever they play.`);
-  each.forEach((x) => rules.push(`${x.label}${x.on ? ` (${x.on})` : ''}: ${x.d.sentence}`, ...x.d.rules.map((r) => `${x.label}: ${r}`)));
+  // B5b: the overall's lines are how you win, how stages change the odd cases; each stage's own rules keep their parts.
+  const ruleAt = rules.map((_, i) => (i === 0 ? 'win' : 'odd'));
+  each.forEach((x) => {
+    rules.push(`${x.label}${x.on ? ` (${x.on})` : ''}: ${x.d.sentence}`, ...x.d.rules.map((r) => `${x.label}: ${r}`));
+    ruleAt.push('start', ...x.d.rules.map((_, i) => (Array.isArray(x.d.ruleAt) && x.d.ruleAt[i]) || 'each'));
+  });
   // A14 part 1: the players vote on each stage a change (or a grouping that lasts) would start.
   if (ch.ok === 'vote' && (moved || stages.some((st) => stageSide(st)))) parts.push({ text: `${/\.$/.test(overall) ? '' : '.'} You vote on each new stage.`, at: 'extras' });
   const e = isObj(s.extras) ? s.extras : {};
@@ -1818,7 +1894,7 @@ function describeStages(s, ctx) {
     { id: 'join', label: 'Who can join', recommended: e.join === null, value: e.lockedDown ? "Nobody new while it's frozen" : own(JOIN_WORDS, e.join) || JOIN_WORDS.open },
     { id: 'lockedDown', label: 'Freeze rules and joining', recommended: e.lockedDown !== true, value: e.lockedDown ? 'Frozen: nobody new, and the rules stay as they are' : 'Off' },
   ];
-  return { name: null, sentence: parts.map((p) => p.text).join(''), parts, rules, details, short: stagesShort(s, ctx) };
+  return { name: null, sentence: parts.map((p) => p.text).join(''), parts, rules, ruleAt: ruleAt.length === rules.length ? ruleAt : null, details, short: stagesShort(s, ctx) };
 }
 
 // ---------- the short form (G4: Randomize's "easy to read at a glance") ----------
@@ -2041,7 +2117,10 @@ function describeSpec(spec, ctx) {
     name,
     sentence: parts.map((p) => p.text).join(''),
     parts,
-    rules: rulesOf(s, w),
+    ...(() => {
+      const rules = rulesOf(s, w);
+      return { rules, ruleAt: rules.at };
+    })(),
     details: detailsOf(s, w),
     short: shortOf(s, w, name),
   };

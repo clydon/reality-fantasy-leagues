@@ -927,6 +927,13 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**444. How it plays: what B5b's build left (2026-12-08).** Built in B5b (PLAN-create-a-game.md's B5b line and decisions 46 to 49;
+the design story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc). **Listed, not chased:** a desktop mouse held on a square doesn't
+peek in the headless check (a touch held does; the mark works for both); the popup's header has no pictogram (the shared Sheet's title is
+text; the mock drew one); the watch along's call squares have no mark, on purpose (a call's square is its question); a story show's
+popup (non-competition) and the ‹ › swipe in motion aren't shot yet; This game's Your own and the most of a stat have no mark (Your own
+explains itself, the most of a stat lives in Make a game's own sheet). B6's every-game script shoots each game's popup too. Size S.
+
 **443. The engine's four noes from B5's mock (the user, 2026-12-07: "ill take your recs"; PLAN-create-a-game.md decision 45).** Each
 drawn in the mock, none in the engine: (1) your own moments in a sport's draft, the couch's word as a stat line of its own (BACKLOG 431's
 work); (2) which games of the week a pick'em asks, as checkboxes (today `each: 'game'` asks every one); (3) a pick'em's tiebreaker (the

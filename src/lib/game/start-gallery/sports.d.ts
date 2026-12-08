@@ -71,6 +71,7 @@ export interface SportVerdict {
   short: Verdict["short"];
   sentence: string | null;
   rules: string[] | null;
+  ruleAt: Verdict["ruleAt"];
   type: string | null;
   /** The game to start (or open on the base's screen): its span set, fitted to who's left. */
   spec: Spec | null;
