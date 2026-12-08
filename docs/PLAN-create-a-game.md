@@ -135,11 +135,13 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
-- **B6, the checks:** `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
+- **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
 
 ## Open
 
+- **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
+  sport's matchup door, Make it with our AI on), and BACKLOG 435.
 - The caption under a picture and the summary over Start can say the same thing: the copy pass keeps one.
 - Together's hearts sit a little wide; two drawn controls not drawn yet (a question's name slots, its window).
 - A call that opens late (BACKLOG 326) needs its Opens row drawn.

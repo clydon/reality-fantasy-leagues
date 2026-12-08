@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 435 (2026-12-07), its next 436.
+  main session numbers past the blocks meanwhile: 400 to 436 (2026-12-07), its next 437.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -925,6 +925,20 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). Two calls wait on the user, in the story: the
 ▾ on a square's values (kept as the mock draws them), and whether the one-tap ready-made game comes back now that Saved holds the
 season's made-for games. Size S.
+
+**436. Revisit B1's stand-ins once the create-a-game plan is done (the user, 2026-12-07: "make sure we take note of these to revisit
+after the plan is done").** B1 left four things to later steps (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem, "Left for
+later steps"). After B6, check each was really closed by its step, on the built screens at 390, and close or reopen it here:
+- **Your own's own screen (B2).** B1's Your own square only puts you in say it ("Your question, in your words") for our AI; B2 draws
+  a-own (the question, answered with, who settles it said before Start). Check the square opens that screen on every door.
+- **The step lines after the sheet (B2).** Set it up and Describe still say "Step 2 of 3" / "Step 1 of 3" and go back to "All games",
+  while the sheet no longer has steps. Check every level's header and Back label match the sheet's.
+- **A sport's matchup door (B5).** A league's sheet opens from its Games tab's "Every kind of game ›", so a second "Every kind of game"
+  sits one tap in, and there's no This game chip (a league has no single matchup). B5's one Start a game on a matchup, with its
+  Cowboys-at-Eagles row, should give This game its place. Check the league's and the matchup's doors both open the sheet once.
+- **Make it with our AI on.** B1's frames had the AI off ("Our AI is away"); re-shoot say it → Make it → the game from your words with
+  the bot running (story-create-sheet.js a13-make), and check the wait keeps the screen awake.
+Also BACKLOG 435 (B1's last look and its two calls for the user). Size S.
 
 **415. Two halves where a season has no stage still to come and no known length (the user's call).** Since BACKLOG 404
 (2026-12-06) Two halves splits at a season's next stage, else its middle when the length is known; with neither (the bank's
