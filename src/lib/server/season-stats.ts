@@ -13,6 +13,7 @@ import { resolveFormat } from "@db/show-formats.js";
 import type { SessionUser } from "./auth-helpers";
 import { unsettledFacts } from "./community-results";
 import { pool } from "./db";
+import { stampVoteRecords } from "./vote-records";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { games } from "./show-space";
@@ -179,6 +180,9 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
 
 export async function seasonStats(user: SessionUser, seasonId: string, couchId: string | null, range: { from?: string | null; to?: string | null }): Promise<SeasonStats> {
   const [f, properties] = await Promise.all([seasonFactsFor(user, seasonId, couchId), seasonCastProperties(seasonId)]);
+  // Who voted for whom, from the season's research, on the episodes you've seen (the facts stop at your mark): the stats' `votes`.
+  const { rows: [which] } = await pool.query(`SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]);
+  if (which) await stampVoteRecords(pool, f.facts, { always: true, show: which.slug, season: Number(which.n) });
   const stats = castStats(f.facts, { seen: f.mark, book: f.book, from: range.from, to: range.to, colours: f.colours });
   const unsure = await unsettledFacts(seasonId, f.mark);
   const views = propertyViews(properties);

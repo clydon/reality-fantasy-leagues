@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 436 (2026-12-07), its next 437.
+  main session numbers past the blocks meanwhile: 400 to 437 (2026-12-07), its next 438.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -886,7 +886,8 @@ built are the plan's decisions 24 to 28. Next: B1 (the sheet) after the user's l
   void night ("Nobody was voted out") are unreviewed.
 - The couch's word (settle `couch`): a rules line on the game page for now (grammar.ts). It needs its **Say** move (one of you
   says what happened, the others see it and can say otherwise within 24 hours, the summary of who said what), on the game page,
-  Tonight's rows, the strip and Your moves, and a push for a dispute. Drawn with Start a game's own question in B2.
+  Tonight's rows, the strip and Your moves, and a push for a dispute. B2 (2026-12-07) says who settles it before Start, on every
+  question and on your own moments; the Say move is the game page's, not a setup screen's, so it's still open here.
 - Make it…, the limits' greyed + with why, computer players' controls, the moment points list, points for each stat and the lock:
   the catalog carries them; B2, B3 and B5 draw them.
 - The live own over/under: `ownAsk` takes it; its row in the setup (line stepper, unit chips) is B4's.
@@ -905,7 +906,8 @@ the reliable ones about someone (season_moment_suggestions, migration 0473); GET
 wizard's read carries `suggested`; POST `/api/seasons/[id]/added-moments { suggested }` adds one at once (check-suggested-moments.js,
 12 of 12, with the stand-in bot). Left, both UI: the desk's Setup row to run it (beside Made-for games), and Start a game's offer
 (a-menu's Try examples, d-bingo's squares, the scoring part's moments), drawn with B2 through the design process; then flags.ts
-SUGGESTED_MOMENTS on. Size S once B2's frames are set.
+SUGGESTED_MOMENTS on. Size S once B2's frames are set. B2 (2026-12-07) left SUGGESTED_MOMENTS off: Scoring's Your own moments offer
+the static oddity suggestions; the season's rated ones wait for the desk's row to have run.
 
 **433. The AI writer and the couch's word (2026-12-07).** Neither of Describe's requests offers "the couch settles it": the small ask
 and the shortlist (its first asks since 2026-12-06) list the catalog's question kinds, which your own question isn't, and the full
@@ -925,13 +927,27 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**437. Start a game's setup: B2's three choices and what its last look left (2026-12-07).** Built in B2 (story
+https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; PLAN-create-a-game.md's B2 line). **The user's three calls** (both checks flagged
+them; built as the mock and decisions draw them): (1) a question's sentence and its rows both shown, or the sentence as the only
+control with its list under the slot; (2) Asked in the question's group, or with How long and Pace; (3) dashed for both your own and
+can't-be-played, or can't-be-played dimmed and solid. **Listed, not chased** (DESIGN-PROCESS.md's one confirming look): a sheet of two
+or more questions' summary is the engine's sentence and repeats the line ("over or under 5.5 (5.5)", game-words); your own
+over/under's summary reads "…last?, over or under"; Scoring's "Yours · the couch settles it" wraps three lines beside its stepper; a
+betting pool lists Build a ticket among its bets as "A question"; More ways and More kinds keep the mock's centred grey (both checks
+read it as disabled); the app's toast covers Done for its ten seconds. **For B6's walks:** older dev checks (wizard-coverage.js,
+walkthrough.js, check-start-a-game.js, check-team-control.js and others) tap rows that now sit under More rules (the new rows still
+carry `data-gallery-row`). Size S.
+
 **436. Revisit B1's stand-ins once the create-a-game plan is done (the user, 2026-12-07: "make sure we take note of these to revisit
 after the plan is done").** B1 left four things to later steps (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem, "Left for
 later steps"). After B6, check each was really closed by its step, on the built screens at 390, and close or reopen it here:
-- **Your own's own screen (B2).** B1's Your own square only puts you in say it ("Your question, in your words") for our AI; B2 draws
-  a-own (the question, answered with, who settles it said before Start). Check the square opens that screen on every door.
-- **The step lines after the sheet (B2).** Set it up and Describe still say "Step 2 of 3" / "Step 1 of 3" and go back to "All games",
-  while the sheet no longer has steps. Check every level's header and Back label match the sheet's.
+- **Your own's own screen (B2).** B1's Your own square only put you in say it ("Your question, in your words") for our AI; B2 drew
+  a-own (the question, answered with, who settles it said before Start): built, the square opens it on a show's and a league's sheet
+  (2026-12-07; the watch along's is B4's). Check the square opens that screen on every door.
+- **The step lines after the sheet (B2).** Set it up and Describe said "Step 2 of 3" / "Step 1 of 3" and went back to "All games";
+  B2 heads every level by its game and where it runs, Back to Start a game (2026-12-07). Check every level's header and Back label
+  match the sheet's.
 - **A sport's matchup door (B5).** A league's sheet opens from its Games tab's "Every kind of game ›", so a second "Every kind of game"
   sits one tap in, and there's no This game chip (a league has no single matchup). B5's one Start a game on a matchup, with its
   Cowboys-at-Eagles row, should give This game its place. Check the league's and the matchup's doors both open the sheet once.

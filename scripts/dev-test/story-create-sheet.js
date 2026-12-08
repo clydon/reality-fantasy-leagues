@@ -1,5 +1,6 @@
 // Dev-only test bank: Start a game's sheet (docs/PLAN-create-a-game.md step B1: the header, say it with examples, chips, squares with
-// Your own last, Every kind of game as tiles) in each situation, for its screenshot story and its check. Real renders at a phone's
+// Your own last, Every kind of game as tiles) and its setup (step B2: frames s1–s23, b4: the sentence with slots, Add a question, Your
+// own question, who settles it, More rules, the parts in order, Back keeping every choice) in each situation, for its screenshot story and its check. Real renders at a phone's
 // size on a dev server reading a database with real seasons (rfl_castprops: Survivor 51 mid-season, Below Deck 13 with no results
 // yet, The Challenge 42 all aired, and the stand-in sports seasons check-sports-couch.js leaves), as zt_nd_alex on gallery-fixture.js's
 // couch. Each frame keeps <id>.jpg (the first view), <id>.full.jpg (the whole sheet when it scrolls) and <id>.txt (its words); OVERLAP
@@ -97,8 +98,10 @@ async function sheet(p, seasonId) {
   await p.goto(seasonId.includes("/") ? `${BASE}/league/${seasonId}/games` : `${BASE}/show/${seasonId}/games`, { waitUntil: "domcontentloaded" });
   await p.evaluate(() => localStorage.removeItem("gys_saved_games"));
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  const start = p.locator("[data-start-row], [data-play-start], [data-games-every]").first();
-  await start.waitFor({ timeout: 90000 });
+  // The Games tab's own Start a game (Tonight's "a game for the next episode" row opens every game on one episode).
+  await p.locator("[data-start-row], [data-play-start], [data-games-every]").first().waitFor({ timeout: 90000 });
+  const own = p.locator('[data-start-row="start"], [data-play-start]');
+  const start = (await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start], [data-games-every]").first();
   await start.click();
   await p.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
   await p.locator("[data-gallery-menu] [data-gallery-base] img").first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -180,6 +183,170 @@ async function main() {
       await p.locator("[data-gallery=describe]").waitFor({ timeout: 20000 });
       await wait(p, 2500);
     }, { full: false });
+    // ---- B2, the setup (docs/PLAN-create-a-game.md; mock frames a-ou, a-ou-what, a-ou-ownwords, a-ou-rules, a-add, a-own,
+    // d-fantasy, d-scoring, d-win, d-qtwists, d-bank, d-more) ----
+    const setup = async (pp, base, chip = null) => {
+      await sheet(pp, S.s51);
+      if (chip) await tap(pp, `[data-gallery-chip="${chip}"]`);
+      await tap(pp, `[data-gallery-base="${base}"]`);
+      await pp.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      await wait(pp, 800);
+    };
+    const undoToast = (pp) => tap(pp, '[data-toast] button:has-text("Undo")');
+    const pickWhat = async (pp, id) => {
+      if (!(await pp.locator(`[data-setup-pick=what] [data-option="${id}"]`).count())) await tap(pp, "[data-setup-more-moments]");
+      await tap(pp, `[data-setup-pick=what] [data-option="${id}"]`);
+    };
+    const backBtn = '[role="dialog"] [data-sheet-back]';
+    await frame("s1-ou", "The over/under's setup: the question as a sentence with slots, its rows, the last five you've seen, who settles it", () => setup(p, "overunder"));
+    await frame("s2-ou-what", "A slot tapped: What's counted opens in place, the show's moments with their usual, then your own words", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-slot=what]");
+    }, { full: false });
+    await frame("s3-ou-idols", "Idols played picked by mistake: the sentence, the line's usual and its chart follow", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-slot=what]");
+      await pickWhat(p, "idolPlayed");
+      await p.locator("[data-setup-sentence]").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    }, { full: false });
+    await frame("s4-ou-line", "Back to Votes against, then the line up to 6.5: the chart and the summary say it", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-slot=what]");
+      await pickWhat(p, "idolPlayed");
+      await pickWhat(p, "votes");
+      await tap(p, "[data-setup-row=what]");
+      await tap(p, '[data-setup-stepper=line] button[aria-label^="Raise"]');
+      await p.locator("[data-setup-row=line]").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    }, { full: false });
+    await frame("s5-ou-about", "About opened: the next one voted out, everyone added up, or one of them", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-slot=about]");
+      await p.locator("[data-setup-row=about]").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    }, { full: false });
+    await frame("s6-ou-ownwords", "Something else, in your own words: the couch settles it, said before Start", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-slot=what]");
+      await p.locator("[data-setup-typein=own-what] textarea").fill("Minutes the endurance challenge lasts");
+      await tap(p, "[data-setup-typein=own-what] button");
+      await p.locator("[data-setup-settle]").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+    }, { full: false });
+    await frame("s7-ou-rules", "More rules unfolded: each with its value, the details and Every rule under them", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-row=more]");
+      await p.locator("[data-setup-row=more]").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    }, { full: false });
+    await frame("s8-add", "Add another question: your own words first, then four kinds drawn as answers", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-add=question]");
+      await p.locator("[data-gallery=addq]").waitFor({ timeout: 10000 });
+    });
+    await frame("s9-added", "Who goes home tapped: added with Undo, and it opens", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-add=question]");
+      await tap(p, '[data-setup-kind="out"]');
+      await p.locator("[data-gallery=question]").waitFor({ timeout: 10000 });
+      await wait(p, 300);
+    }, { full: false });
+    await frame("s10-two", "Back: the setup's questions as a list of sentences, each with its kind's icon", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-add=question]");
+      await tap(p, '[data-setup-kind="out"]');
+      await p.locator("[data-gallery=question]").waitFor({ timeout: 10000 });
+      await tap(p, backBtn);
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+    }, { full: false });
+    await frame("s11-undo", "Undo on the toast: the question taken back, the setup as it was", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-add=question]");
+      await tap(p, '[data-setup-kind="out"]');
+      await p.locator("[data-gallery=question]").waitFor({ timeout: 10000 });
+      await undoToast(p);
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+    }, { full: false });
+    await frame("s12-own", "Your own (the last square): your question, how it's answered, who settles it before Start", async () => {
+      await sheet(p, S.s51);
+      await tap(p, "[data-gallery-own]");
+      await p.locator("[data-gallery=ownq]").waitFor({ timeout: 10000 });
+      await p.locator("[data-setup-own-text]").fill("Does someone cry?");
+      await wait(p, 300);
+    });
+    await frame("s13-own-research", "Ask research instead: it settles through the show's own moment, said; the couch is one tap back", async () => {
+      await sheet(p, S.s51);
+      await tap(p, "[data-gallery-own]");
+      await p.locator("[data-setup-own-text]").fill("Does someone find an idol?");
+      await tap(p, "[data-settle-alt]");
+      await p.locator("[data-setup-settle=own]").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    }, { full: false });
+    await frame("s14-own-back", "Let the couch settle it instead: back to the couch's word, nothing else changed", async () => {
+      await sheet(p, S.s51);
+      await tap(p, "[data-gallery-own]");
+      await p.locator("[data-setup-own-text]").fill("Does someone find an idol?");
+      await tap(p, "[data-settle-alt]");
+      await tap(p, "[data-settle-alt]");
+      await p.locator("[data-setup-settle=own]").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    }, { full: false });
+    await frame("s15-own-ou", "Answered with Over/under: a line and its unit, minutes stepping by 5", async () => {
+      await sheet(p, S.s51);
+      await tap(p, "[data-gallery-own]");
+      await p.locator("[data-setup-own-text]").fill("How long does the endurance challenge last?");
+      await tap(p, '[data-setup-seg=own-kind] [data-option="overUnder"]');
+      await tap(p, '[data-setup-seg=own-unit] [data-option="minutes"]');
+      await tap(p, '[data-setup-stepper=own-line] button[aria-label^="Lower"]');
+    }, { full: false });
+    await frame("s16-own-add", "Add a question › In your words: Next opens your own question, to add to this game", async () => {
+      await setup(p, "overunder");
+      await tap(p, "[data-setup-add=question]");
+      await p.locator("[data-setup-own-q]").fill("Does someone cry?");
+      await tap(p, "[data-setup-own-next]");
+      await p.locator("[data-gallery=ownq]").waitFor({ timeout: 10000 });
+    }, { full: false });
+    await frame("s17-fantasy", "A fantasy league: its own numbers first, then how you get them, scoring, how you win, how long, pace; Make it…", () => setup(p, "fantasy"));
+    await frame("s18-scoring", "Scoring: the show's points, then your own moments (the couch settles them)", async () => {
+      await setup(p, "fantasy");
+      await tap(p, "[data-setup-row=scoring]");
+      await p.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+      const own = p.locator("[data-gallery-own-input]");
+      if (await own.count()) {
+        await own.fill("Cries on camera");
+        await own.press("Enter");
+        await p.locator("[data-gallery-own-moments]").evaluate((e) => e.scrollIntoView({ block: "center" }));
+      }
+    });
+    await frame("s19-win", "How you win, a row on every setup", async () => {
+      await setup(p, "fantasy");
+      await tap(p, "[data-setup-row=compete]");
+      await p.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+    });
+    await frame("s20-makeit", "Make it… › Head to head: made with Undo, its part opened with it chosen", async () => {
+      await setup(p, "fantasy");
+      await tap(p, "[data-gallery-makeit]");
+      await p.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+      await wait(p, 300);
+    }, { full: false });
+    await frame("s21-sheet", "A prediction sheet: its questions as sentences, each with its kind's icon, then who settles them", () => setup(p, "sheet", "questions"));
+    await frame("s22-bank", "A betting pool: its bets in view, Add a bet", () => setup(p, "bank", "bets"));
+    await frame("s23-keeps-1", "Back keeps every choice (1): the line set to 6.5 and Pace opened…", async () => {
+      await setup(p, "overunder");
+      await tap(p, '[data-setup-stepper=line] button[aria-label^="Raise"]');
+      await tap(p, "[data-setup-row=pace]");
+      await p.locator("[data-setup-row=pace]").evaluate((e) => e.scrollIntoView({ block: "center" }));
+    }, { full: false });
+    await frame("s23-keeps-2", "Back keeps every choice (2): …More rules › Bets, a level down…", async () => {
+      await setup(p, "overunder");
+      await tap(p, '[data-setup-stepper=line] button[aria-label^="Raise"]');
+      await tap(p, "[data-setup-row=more]");
+      await tap(p, "[data-setup-row=bets]");
+      await p.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+    }, { full: false });
+    await frame("s23-keeps-3", "Back keeps every choice (3): …and Back: still 6.5, the summary says so", async () => {
+      await setup(p, "overunder");
+      await tap(p, '[data-setup-stepper=line] button[aria-label^="Raise"]');
+      await tap(p, "[data-setup-row=more]");
+      await tap(p, "[data-setup-row=bets]");
+      await p.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+      await tap(p, backBtn);
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+    }, { full: false });
     // ---- Every kind of game ----
     await frame("e1-every", "Every kind of game: tiles by category, six each, search on top", async () => {
       await sheet(p, S.s51);
@@ -228,6 +395,13 @@ async function main() {
       await frame("b2-season", "A sport · The season", async () => {
         await sheet(PAGE, S.nfl);
         await tap(PAGE, '[data-gallery-chip="season"]');
+      });
+      await frame("b4-own", "A sport · Your own: ESPN doesn't record it, so the couch settles it (b-own)", async () => {
+        await sheet(PAGE, S.nfl);
+        await tap(PAGE, "[data-gallery-own]");
+        await PAGE.locator("[data-gallery=ownq]").waitFor({ timeout: 10000 });
+        await PAGE.locator("[data-setup-own-text]").fill("Does a fan run onto the field?");
+        await wait(PAGE, 300);
       });
       await frame("b3-every", "A sport · Every kind of game", async () => {
         await sheet(PAGE, S.nfl);

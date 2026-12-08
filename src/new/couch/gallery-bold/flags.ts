@@ -8,8 +8,8 @@ export const TRY_IT = true;
 /** Ask the couch first: the game posted to the couch's chat with I'm in and Not for me (no such post exists yet; a later step). */
 export const ASK_FIRST = false;
 
-/** Your own moments: a moment in a few words, settled by the couch or research, carried in the spec (the plan's E8). */
-export const OWN_MOMENTS = false;
+/** Your own moments: a moment in a few words and its points, in Scoring, settled by the couch's word (the plan's E8; on with B2). */
+export const OWN_MOMENTS = true;
 
 /** A season's suggested moments (crying, a blindside) one tap from a moment game (the plan's E5: rated at the season's setup). */
 export const SUGGESTED_MOMENTS = false;

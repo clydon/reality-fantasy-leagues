@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Calculator, ChevronRight, Heart, Play, Search, Sofa, Swords, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, Heart, Play, Search, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type * as SportsModule from "@/lib/game/start-gallery/sports.js";
 import type { Base, ChangeState, Spec } from "@/lib/game/start-gallery/index.js";
-import { useAfterReveal, useHome, wizardApi, type WizardOptions } from "../../data";
-import { kickerOf } from "../../ui/title-card";
+import { useAfterReveal, useHome, useSeasonStats, wizardApi, type WizardOptions } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { keepToPath, PracticeFinish, PracticeStrip, useNudge } from "../../tour/practice";
@@ -26,18 +25,18 @@ import { DraftControl, type Setting } from "./draft-control";
 import { draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
+import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
+import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
-import { ChipRow, ChoiceSquare, ControlView, Controls, EffortMark, Label, MakeIt, OptionCard, PICKED, QuestionHead, RuleLine, StartBar, StepLine, Timeline, TitleCard } from "./parts";
+import { ChipRow, ChoiceSquare, ControlView, Controls, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, Timeline } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { baseOfGame, communityOf, costWords, effortOf, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
+import { baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, type Community, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
-import { nextStep, type Goal, type Step } from "./ladders";
-import { OwnMomentsBody, type OwnMoment } from "./own-moments";
-import { sportIcon, sportStep, sportView, useTeamMarks, type Mark, type SportView } from "./sport";
-import { TeamMark } from "../../sports/parts";
+import { OwnMomentsPart, type OwnMoment } from "./own-moments";
+import { sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
 
@@ -116,13 +115,14 @@ type Level =
   | { k: "every" }
   | { k: "base" }
   | { k: "change"; row: string; focus?: string }
-  | { k: "questions"; q?: number }
+  | { k: "question"; i: number }
+  | { k: "addq" }
+  | { k: "ownq"; mode: "new" | "add" }
   | { k: "ask" }
   | { k: "describe" }
   | { k: "community" }
   | { k: "cgame"; i: number }
   | { k: "rules" }
-  | { k: "own" }
   | { k: "done" };
 
 type BotLevel = "easy" | "normal" | "sharp";
@@ -217,19 +217,34 @@ function whereLine(input: Input): string {
   return `${input.label} · ${epOf(input, input.from, "long")} next`;
 }
 
-/** A rule's change, headed by the question it answers (Round 2c: every view says what it's for). */
-const ROW_ASK: Record<string, string> = {
-  who: "Who's playing?",
-  compete: "How does someone win?",
-  bets: "Any bets?",
-  scoring: "What scores?",
-  twists: "Any twists?",
+/** A part's level, titled as its row is named on the setup (d-win's HOW YOU WIN, d-scoring's SCORING). */
+const ROW_TITLE: Record<string, string> = {
+  who: "Who's playing",
+  compete: "How you win",
+  bets: "Bets",
+  scoring: "Scoring",
+  twists: "Twists",
   season: "Over the season",
   details: "The details",
 };
+/** The episodes a game's span runs (a question's Asked draws them); to the finale with its number not known yet, the ones listed so
+ *  far and `more`. Null when it doesn't start at a number. */
+function spanEpisodes(span: Span, input: Input): { list: number[]; more: boolean } | null {
+  const f = span.from;
+  if (typeof f !== "number") return null;
+  const t = span.to === null ? input.total : span.to;
+  if (typeof t === "number") return t < f ? null : { list: Array.from({ length: t - f + 1 }, (_, i) => f + i), more: false };
+  const listed = input.listed.map((e) => e.number).filter((n) => n >= f);
+  return { list: listed.length ? listed : [f], more: true };
+}
+/** Alone (Just me, or a couch of one): your own word settles the couch's (decision 27). */
+const aloneIn = (game: Game, input: Input) => (game.spec as { extras?: { join?: string } }).extras?.join === "locked" || input.couch.members <= 1;
+/** Your own question's game takes its words as its name. */
+const ownName = (words: string) => {
+  const w = words.trim().replace(/\s+/g, " ");
+  return w.length > 40 ? `${w.slice(0, 39).trimEnd()}…` : w || "Your own question";
+};
 const EXCLUSIVE = new Set(["who", "compete", "bets", "season"]);
-const ROW_ICON: Record<string, string> = { who: "teams", compete: "trophy", bets: "bank", play: "fantasy", scoring: "seasonpred", twists: "twist", season: "halves", details: "keeper", questions: "sheet" };
-
 /** Where this start came from, and what it can change: the episode on now (Include it), where an own-pace game starts, Run it back's
  *  game, the tour's practice, the view to open on (Describe's See it). */
 export interface StartCtx {
@@ -313,7 +328,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const refresh = useAfterReveal();
   const qc = useQueryClient();
   const showInfo = home?.shows.find((s) => s.seasonId === input.seasonId)?.show ?? null;
-  const art = showInfo?.artUrl ?? null;
   const flavor = sport ? `sport ${sport.league}` : `${showInfo?.kind ?? (input.sport ? "sport" : "competition")} ${input.label}`;
   const bases = sport ? sport.bases : gm.BASES;
   const marks = useTeamMarks(sport, o.wizard?.scope?.team ?? null);
@@ -340,7 +354,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // game's search and the categories opened there; all kept while you go a level down and come Back.
   const [chip, setChip] = useState(o.sport ? "game" : "now");
   const [typed, setTyped] = useState("");
-  const [ownMode, setOwnMode] = useState(false);
   const sayRef = useRef<HTMLInputElement>(null);
   const [everyQ, setEveryQ] = useState("");
   const [everyOpened, setEveryOpened] = useState<string[]>([]);
@@ -352,6 +365,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     push({ k: "describe" });
   };
   const [game, setGame] = useState<Game | null>(null);
+  // Your own question as it's written (a-own), kept while you go a level down and come Back.
+  const [ownDraft, setOwnDraft] = useState<OwnDraft>(NEW_OWN);
+  // The season's stats as far as you've seen them (the line's last five; Add a question's faces): never past your mark.
+  const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport).data as CastStats | undefined;
+  const faces = useMemo(() => ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo })), [stats]);
   const keptNow = useKept();
   // Left part-way (closed before Start): kept for the visit, for Choose a game's Pick up where you left off (BACKLOG 292).
   const keepRef = useRef<{ game: Game | null; levels: Level[] }>({ game: null, levels: [] });
@@ -403,6 +421,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         ...(input.playoffs && g.span.to === null ? { timing: "final" } : {}),
         // Computer players, while this game is one they play (a change since may have made it one they don't yet).
         ...(g.bots && !gm.botsFit(g.spec) ? { bots: g.bots.n, level: g.bots.level } : {}),
+        // E8: your own moments, onto the couch's copy worth 0 and their points here (server/own-moments.ts).
+        ...(g.own?.length ? { own: (g.own as OwnMoment[]).map((m) => ({ label: m.label, counted: "yesNo" as const, points: m.points })) } : {}),
         // `unchanged`: no rule changed on the setup screen, so the sentence describes this game (the server keeps it only then).
         made: { how: g.from, base: g.base.id, ...(about ? { about, unchanged: !Object.keys(g.before ?? {}).length } : {}), ...(start.again ? { again: start.again } : {}), ...extra },
       });
@@ -552,15 +572,55 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (!game) return;
     setGame({ ...game, spec: next, before: row in game.before ? game.before : { ...game.before, [row]: game.spec } });
   };
-  /** Make it…: the step the goal named, its rule marked (or the easier game swapped in), with Undo on the toast. */
-  const makeIt = (st: Step) => {
+  /** Make it… (decision 20; the catalog's makeIt): the change made, its part opened with it chosen, "Made it: … · Undo". */
+  const makeItNow = (id: string) => {
     if (!game) return;
+    const r = gm.makeIt(game.spec, id, pg);
+    if (!r) return toast.quiet("That doesn't fit this game as it's set");
     const was = game;
-    if (st.base) {
-      const fitted = (st.spec as unknown as { __fitted?: Game["fitted"] }).__fitted ?? null;
-      setGame({ ...game, base: st.base, spec: withSpan(st.spec, game.span), before: {}, name: st.base.name, fitted });
-    } else setGame({ ...game, spec: st.spec, before: st.row && !(st.row in game.before) ? { ...game.before, [st.row]: game.spec } : game.before });
-    toast(`${st.goal === "comp" ? "More competitive" : st.goal === "casual" ? "More casual" : "Different scoring"}: ${st.says}`, { undo: () => setGame(was) });
+    setGame({ ...game, spec: r.spec, before: r.row in game.before ? game.before : { ...game.before, [r.row]: game.spec }, bots: r.start ? { n: r.start.bots.n, level: r.start.bots.level as BotLevel } : game.bots });
+    toast(r.said, { undo: () => setGame(was) });
+    push({ k: "change", row: r.row, focus: id });
+  };
+  /** Your own question's host: the season's first game of questions that plays (the over/under, a sport's props), on its own length. */
+  const ownHost = (): { b: Base; spec: Spec } | null => {
+    const plays = bases.filter((b) => verdicts.get(b.id)?.state === "plays");
+    const first = ["overunder", "props", "sheet"].map((id) => plays.find((b) => b.id === id)).filter(Boolean) as Base[];
+    for (const b of [...first, ...plays]) {
+      const spec = sport ? sport.specs.get(b.id) ?? null : gm.baseSpec(b, { from: input.from, to: null }, pg);
+      if (spec && gm.kindOf(spec) === "questions") return { b, spec };
+    }
+    return null;
+  };
+  /** Your own (the last square, every door): its own screen, a-own, with who settles it said before Start. */
+  const openOwn = () => {
+    const h = ownHost();
+    if (!h) return toast.quiet(`Your own question needs a game of questions on ${input.label}`);
+    const g = gameFor(h.b, h.spec, (h.spec.span as Span | undefined) ?? undefined);
+    if (!g) return;
+    setOwnDraft(NEW_OWN);
+    setGame({ ...g, name: "Your own question" });
+    push({ k: "ownq", mode: "new" });
+  };
+  /** A level swapped for another at the same depth (Add a question → what it added), so Back goes to the setup. */
+  const swap = (l: Level) => setLevels((ls) => [...ls.slice(0, -1), l]);
+  /** Add a question's kind: added with Undo and opened; the same question again opens the one there (decision 5). */
+  const addKind = (id: string) => {
+    if (!game) return;
+    const r = gm.addQuestion(game.spec, id, pg);
+    if (r.index < 0) return toast.quiet(r.why ?? "Couldn't add it");
+    const ask = say(String(r.question?.ask ?? ""), input.nouns, true);
+    if (r.added) {
+      const was = game;
+      change("play", r.spec);
+      toast(`Added: ${ask}`, {
+        undo: () => {
+          setGame(was);
+          setLevels((ls) => ls.filter((l) => l.k !== "question"));
+        },
+      });
+    } else toast.quiet(`Already asked: ${ask} Here it is.`);
+    swap({ k: "question", i: r.index });
   };
   // Your saved games: the heart beside Start saves a game as you've set it, and takes it off again.
   const saved = useSaved();
@@ -597,8 +657,29 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   let body: ReactNode = null;
   let foot: ReactNode = null;
 
+  /** The summary over Start (decision 8's "the game as set, in the engine's sentence"): what everyone does, then how long. */
+  const summaryOf = (g: Game): string => {
+    const stretch = `${sportSay(input, stretchLine(g.span, input))}.`;
+    const asks = (Array.isArray(g.spec.ask) ? g.spec.ask : []) as Record<string, unknown>[];
+    // A game of one question says it as the person set it (a-ou, a-own): when, who, the question, how it's answered, how long.
+    if (gm.kindOf(g.spec) === "questions" && asks.length === 1 && !(g.spec.score as { bank?: unknown } | undefined)?.bank) {
+      const q = asks[0];
+      const when = q.asked === "each" ? `Each ${input.ep}` : "Once";
+      const ask = say(String(q.ask ?? ""), input.nouns, true);
+      if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
+      const kind = kindOfQuestion(q).word;
+      return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
+    }
+    const v = gm.check(g.spec, pg);
+    const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
+    // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
+    const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
+    // The span once: the engine's sentence may already say it.
+    const says = first.includes(stretch.replace(/\.$/, "")) || /finale|last game/i.test(first);
+    return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.trim();
+  };
   /** A game's own screen and its Start bar: Set it up's, and under Describe's answer (D4, with the words their game came from). */
-  const gameScreen = (game: Game, said: string | null = null, compact = false) => {
+  const gameScreen = (game: Game, said: string | null = null, top: ReactNode = null, blocked: string | null = null) => {
     const lock0 = lockOf(game.spec, game.span, input, game.pace);
     const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
     const first = input.listed.find((e) => typeof game.span.from === "number" && e.number === game.span.from);
@@ -624,7 +705,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           game={game}
           setGame={setGame}
           lock={lock}
-          onRow={(row) => (row === "questions" ? push({ k: "questions" }) : push({ k: "change", row }))}
+          onRow={(row) => push({ k: "change", row })}
           onPopular={(id, row) => {
             const st = gm.changeStates(game.spec, row, pg).find((c) => c.id === id);
             if (!st || (st.why && !st.on)) return;
@@ -639,19 +720,15 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           }}
           onPreview={() => tryIt(game)}
           onRules={() => push({ k: "rules" })}
-          community={community.filter((c) => c.base?.id === game.base.id)}
-          savedKeys={savedKeys}
-          onCommunity={(i) => push({ k: "cgame", i })}
-          art={art}
-          seasonNumber={home?.shows.find((x) => x.seasonId === input.seasonId)?.seasonNumber ?? null}
-          onStep={makeIt}
-          onOwn={() => push({ k: "own" })}
+          onMakeIt={makeItNow}
+          onQuestion={(i) => push({ k: "question", i })}
+          onAddQuestion={() => push({ k: "addq" })}
           sport={sport}
-          marks={marks}
           o={o}
           start={start}
+          stats={stats}
           said={said}
-          compact={compact}
+          top={top}
         />
       ),
       foot: (
@@ -667,10 +744,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                 }
               : null
           }
-          label={`Start ${Object.keys(game.before).length || game.own.length ? "your " : ""}${game.name}`}
+          label="Start it"
+          summary={summaryOf(game)}
           tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null)}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
-          disabled={small ? null : cantStart(game.spec)}
+          disabled={blocked ?? (small ? null : cantStart(game.spec))}
           busy={busy}
           save={{ on: savedKeys.has(keyOf(game.base.id, game.spec)), onToggle: () => toggleSave(game) }}
           onStart={() => startGame(game)}
@@ -723,18 +801,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         chip={chip}
         setChip={setChip}
         typed={typed}
-        setTyped={(t) => {
-          setTyped(t);
-          if (!t) setOwnMode(false);
-        }}
+        setTyped={setTyped}
         onSay={sayIt}
-        ownMode={ownMode}
-        onOwn={() => {
-          // Your own: your words in say it, our AI sets the question up (its own screen, who settles it said before Start, is B2's).
-          setOwnMode(true);
-          scrollRoot()?.scrollTo({ top: 0, behavior: "smooth" });
-          sayRef.current?.focus({ preventScroll: true });
-        }}
+        ownMode={false}
+        onOwn={openOwn}
         fieldRef={sayRef}
         saved={savedList}
         community={community}
@@ -751,7 +821,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   } else if (level.k === "every") {
     title = "Every kind of game";
     subtitle = `${input.label} · ${everyCount({ bases, state: (id) => verdicts.get(id)?.state as GameState | undefined })} games`;
-    backTo = { label: "Start a game", onClick: back };
+    backTo = { label: "Back to Start a game", onClick: back };
     body = (
       <EveryBody
         gm={gm}
@@ -786,31 +856,26 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       />
     );
   } else if (game && level.k === "base") {
-    title = "Set it up";
-    subtitle = <StepLine step={2} text={`Set it up · ${game.from === "saved" ? "your saved game" : game.from === "community" ? "a ready-made game" : input.label}`} />;
-    backTo = { label: "All games", onClick: back };
+    // The setup (B2): the game's name over where it runs, as the sheet's header says where you are; Back to the sheet.
+    title = say(game.name, input.nouns, true);
+    subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;
+    backTo = { label: "Back to Start a game", onClick: back };
     ({ body, foot } = gameScreen(game));
   } else if (game && level.k === "change") {
     const row = level.row;
     const states = gm.changeStates(game.spec, row, pg);
     const playName = gm.playRow(game.spec).name;
-    title = ROW_ASK[row] ?? (row === "play" ? playName : gm.ROWS.find((r) => r.id === row)?.name ?? row);
-    subtitle = <StepLine step={2} text={`Set it up · ${game.name}`} />;
-    backTo = { label: game.name, onClick: back };
-    body = <ChangeBody row={row} states={states} exclusive={EXCLUSIVE.has(row)} focus={level.focus} gm={gm} game={game} pg={pg} nouns={input.nouns} onSpec={(s) => change(row, s)} onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])} onSheet={(sheet) => sheet === "question" && push({ k: "questions" })} onSay={setSaid} onBots={(b) => setGame({ ...game, bots: b })} />;
-    foot = (
-      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-[16px] font-bold outline-1 -outline-offset-1 outline-input">
-        Done
-      </button>
-    );
-  } else if (game && level.k === "questions") {
-    title = "What everyone answers";
-    subtitle = <StepLine step={2} text={`Set it up · ${game.name}`} />;
-    backTo = { label: game.name, onClick: back };
+    const qGame = gm.kindOf(game.spec) === "questions";
+    title = ROW_TITLE[row] ?? (row === "play" ? (gm.kindOf(game.spec) === "draft" ? "How you get them" : qGame ? "Ways to ask" : playName) : gm.ROWS.find((r) => r.id === row)?.name ?? row);
+    subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
+    // A game of questions' own row: its ways to ask (its questions are on the setup itself, and Add a question is its own level).
+    const shown = row === "play" && qGame ? states.filter((c) => c.id !== "addq" && !c.sheet) : states;
+    const scoredByMoments = row === "scoring" && OWN_MOMENTS && !input.sport && !!input.couch.id && (gm.expand(game.spec).score as { by?: string } | undefined)?.by === "moments" && !Array.isArray(game.spec.stages);
     body = (
       <>
-        <QuestionsBody gm={gm} game={game} input={input} onSpec={(s) => change("play", s)} />
-        <QuestionsMore gm={gm} game={game} pg={pg} onSpec={(s) => change("play", s)} onSay={setSaid} />
+        <ChangeBody row={row} states={shown} exclusive={EXCLUSIVE.has(row)} focus={level.focus} gm={gm} game={game} pg={pg} nouns={input.nouns} onSpec={(s) => change(row, s)} onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])} onSheet={(sheet) => sheet === "question" && push({ k: "addq" })} onSay={setSaid} onBots={(b) => setGame({ ...game, bots: b })} />
+        {scoredByMoments && <OwnMomentsPart flavor={flavor} moments={game.own} alone={aloneIn(game, input)} onChange={(own) => setGame({ ...game, own })} />}
       </>
     );
     foot = (
@@ -818,10 +883,110 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         Done
       </button>
     );
+  } else if (game && level.k === "question") {
+    // One of a sheet's questions (d-qtwists ›): its sentence and rows, who settles it; Remove with Undo.
+    const list = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
+    const q = list[level.i];
+    title = `Question ${level.i + 1}`;
+    subtitle = `${q ? `${kindOfQuestion(q).word} · ` : ""}${say(game.name, input.nouns, true)}, ${list.length} questions`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
+    const i = level.i;
+    body = q ? (
+      <div className="flex flex-col">
+        <QuestionSetup
+          gm={gm}
+          spec={game.spec}
+          index={i}
+          input={input}
+          stats={stats}
+          episodes={spanEpisodes(game.span, input)}
+          alone={aloneIn(game, input)}
+          onSpec={(sp) => change("play", sp)}
+          onOwnWhat={(w) => setGame(ownWhatGame(gm, game, i, w, pg))}
+          onAsk={(m) => setGame(askedAgain(gm, game, i, pg, m))}
+        />
+        <Group data="question-more" className="mt-[22px]">
+          <Row control data="worth" label="Worth" sub="Points for a right answer" value={<Stepper data="q-worth" label="Worth" value={Number(q.points ?? 0)} min={0} max={10} unit={Number(q.points) === 1 ? "point" : "points"} onSet={(v) => change("play", gm.setQuestion(game.spec, i, "points", Math.round(v), pg))} />} />
+        </Group>
+        {list.length > 1 && (
+          <button
+            type="button"
+            data-setup-remove-q
+            onClick={() => {
+              const was = game;
+              change("play", { ...game.spec, ask: list.filter((_, j) => j !== i) } as Spec);
+              back();
+              toast(`Taken off: ${say(String(q.ask ?? ""), input.nouns, true)}`, { undo: () => setGame(was) });
+            }}
+            className="mt-4 h-11 self-start text-[14px] font-semibold text-muted-foreground underline decoration-1 underline-offset-[3px]"
+          >
+            Take this question off
+          </button>
+        )}
+      </div>
+    ) : null;
+    foot = (
+      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge">
+        Done
+      </button>
+    );
+  } else if (game && level.k === "addq") {
+    const n = Array.isArray(game.spec.ask) ? game.spec.ask.length : 0;
+    title = "Add a question";
+    subtitle = `${say(game.name, input.nouns, true)} · ${n} ${n === 1 ? "question" : "questions"} so far`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
+    body = (
+      <AddQuestionBody
+        gm={gm}
+        input={input}
+        people={faces}
+        onOwn={(words) => {
+          setOwnDraft({ ...NEW_OWN, words });
+          swap({ k: "ownq", mode: "add" });
+        }}
+        onKind={addKind}
+      />
+    );
+  } else if (game && level.k === "ownq") {
+    // Your own question (a-own): the words, answered with, who settles it said before Start (decisions 4, 25 to 27).
+    const r = gm.ownQuestion(ownDraft.words, ownOptions(ownDraft), pg);
+    const why = ownDraft.words.trim().length < 3 ? "Say your question first" : r.why;
+    const ownBody = <OwnQuestionBody draft={ownDraft} setDraft={setOwnDraft} input={input} alone={aloneIn(game, input)} why={r.question ? null : why} />;
+    title = "Your own question";
+    if (level.mode === "new") {
+      subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;
+      backTo = { label: "Back to Start a game", onClick: back };
+      const g2: Game = r.question ? { ...game, spec: { ...game.spec, ask: [r.question] } as Spec, name: ownName(ownDraft.words) } : game;
+      ({ body, foot } = gameScreen(g2, null, ownBody, r.question ? null : why));
+    } else {
+      subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
+      backTo = { label: `Back to ${game.name}`, onClick: back };
+      body = ownBody;
+      foot = (
+        <button
+          type="button"
+          data-setup-own-add
+          disabled={!r.question}
+          onClick={() => {
+            const a = gm.addOwnQuestion(game.spec, ownDraft.words, ownOptions(ownDraft), pg);
+            if (a.index < 0) return toast.quiet(a.why ?? "Couldn't add it");
+            const was = game;
+            if (a.added) {
+              change("play", a.spec);
+              toast(`Added: ${say(String(a.question?.ask ?? ""), input.nouns, true)}`, { undo: () => setGame(was) });
+            } else toast.quiet("You've asked that one already");
+            back();
+          }}
+          className="nd-press flex h-[52px] w-full items-center justify-center rounded-[12px] text-[16px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-foreground disabled:text-muted-foreground disabled:outline-edge"
+        >
+          {r.question ? "Add it" : why}
+        </button>
+      );
+    }
   } else if (game && level.k === "ask") {
     title = "Ask the couch first";
-    subtitle = <StepLine step={3} text={`Start · ${input.couch.name}`} />;
-    backTo = { label: game.name, onClick: back };
+    subtitle = `${say(game.name, input.nouns, true)} · ${input.couch.name}`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
     const line = stretchLine(game.span, input);
     body = <AskBody gm={gm} input={input} game={game} line={line} />;
     foot = (
@@ -841,10 +1006,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     // D4: an answer with a game leads into that game's own screen under it (every setting a tap from its control, Try it), with
     // its Start bar; until then, Describe alone.
     const shown = answer && game && game.answerKey === answer.key ? game : null;
-    const screen = shown ? gameScreen(shown, answer!.said, true) : null;
+    const screen = shown ? gameScreen(shown, answer!.said) : null;
     title = shown ? "From your words" : "Describe your game";
-    subtitle = <StepLine step={shown ? 2 : 1} text={shown ? `Set it up · ${input.label}` : `Choose a game · ${input.label}`} />;
-    backTo = { label: "All games", onClick: back };
+    subtitle = shown ? `${input.label} · ${sportSay(input, stretchLine(shown.span, input))}` : whereLine(input);
+    backTo = { label: "Back to Start a game", onClick: back };
     body = (
       <>
         <DescribeBody
@@ -867,14 +1032,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     foot = screen?.foot ?? null;
   } else if (level.k === "community") {
     title = "Community and saved games";
-    subtitle = <StepLine step={1} text={`Choose a game · ${input.label}`} />;
-    backTo = { label: "All games", onClick: back };
+    subtitle = whereLine(input);
+    backTo = { label: "Back to Start a game", onClick: back };
     body = <CommunityList input={input} community={community} saved={savedList} savedKeys={savedKeys} onGame={(i) => push({ k: "cgame", i })} onSaved={openSaved} />;
   } else if (level.k === "cgame") {
     const c = community[level.i];
     title = c?.name ?? "A community game";
-    subtitle = <StepLine step={3} text="Start · a ready-made game" />;
-    backTo = { label: levels.length > 2 && levels[levels.length - 2].k === "community" ? "Community and saved" : "All games", onClick: back };
+    subtitle = `Made for ${input.label}`;
+    backTo = { label: levels.length > 2 && levels[levels.length - 2].k === "community" ? "Back to Community and saved" : "Back to Start a game", onClick: back };
     body = c ? (
       <CommunityGame
         gm={gm}
@@ -919,8 +1084,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     }
   } else if (game && level.k === "rules") {
     title = "Every rule";
-    subtitle = <StepLine step={2} text={`Set it up · ${game.name}`} />;
-    backTo = { label: game.name, onClick: back };
+    subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
     const v = gm.check(game.spec, pg);
     body = (
       <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-[15px] leading-snug">
@@ -933,20 +1098,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         ))}
       </div>
     );
-  } else if (game && level.k === "own") {
-    title = "Your own moments";
-    subtitle = <StepLine step={2} text={`Set it up · ${game.name}`} />;
-    backTo = { label: game.name, onClick: back };
-    body = <OwnMomentsBody flavor={flavor} unit={input.ep} moments={game.own} onChange={(own) => setGame({ ...game, own })} />;
-    foot = (
-      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-[16px] font-bold outline-1 -outline-offset-1 outline-input">
-        Done
-      </button>
-    );
   } else if (game && level.k === "done") {
     title = "Ready to start";
-    subtitle = <StepLine step={3} text={`Start · ${game.name}`} />;
-    backTo = { label: game.name, onClick: back };
+    subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
+    backTo = { label: `Back to ${game.name}`, onClick: back };
     body = <DoneBody gm={gm} input={input} game={game} onWait={() => setGame({ ...game, pace: "own" })} onAsk={ASK_FIRST ? () => push({ k: "ask" }) : null} />;
     const dlock0 = lockOf(game.spec, game.span, input, game.pace);
     const dlock = dlock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : dlock0;
@@ -1066,21 +1221,17 @@ function BaseBody(p: {
   onUndo: (row: string) => void;
   onPreview: () => void;
   onRules: () => void;
-  community: Community[];
-  savedKeys: Set<string>;
-  onCommunity: (i: number) => void;
-  art: string | null;
-  seasonNumber: number | null;
-  onStep: (s: Step) => void;
-  onOwn: () => void;
+  onMakeIt: (id: string) => void;
+  onQuestion: (i: number) => void;
+  onAddQuestion: () => void;
   sport: SportView | null;
-  marks: Map<string, Mark>;
   o: WizardOptions;
   start: StartCtx;
-  /** D4: the words of theirs this game came from (Describe's answer), said on its title card. */
+  stats: CastStats | null | undefined;
+  /** D4: the words of theirs this game came from (Describe's answer), said in its sentence or over its parts. */
   said?: string | null;
-  /** D4: under an answer, its title card compact (no kicker, a smaller name), so how it plays clears the Start bar. */
-  compact?: boolean;
+  /** Your own question's screen (a-own): its own part in place of the game's, and no Make it. */
+  top?: ReactNode;
 }) {
   const { gm, input, game, lock } = p;
   const pg = input.pg;
@@ -1102,13 +1253,8 @@ function BaseBody(p: {
     presetRest.current = true;
     if (!late) setLate(true);
   }, [restOf, askedLength, late, setLate]);
-  // The words take the game's own draft size (fitted, changed or saved), and the fitted note shows only while it's still the size.
-  const size = sizeFit(gm, game.base, game.spec);
-  // Whose players (step 2.8's design round): a sport's game that picks players says whose, and the base's "from the two teams" names
-  // the scope's team; the fitted note goes (it counts the page's whole pool, not the scope's).
+  // Whose players (step 2.8's design round): a sport's game that picks players says whose.
   const whose = p.sport && picksPlayers(game.spec) ? whoseOf(p.o, game.span) : null;
-  const sentences = sayWhose(fitWords(say(game.base.about, input.nouns), size), whose).split(/(?<=\.)\s+/).filter(Boolean);
-  const fitNote = !whose && game.fitted && size && game.fitted.to === size.to ? game.fitted : null;
   // Try it is offered only when the desk opens previews to you, with how many you have left this week under it (the flow spec's §1).
   const allowance = usePreviewAllowance();
   const kind = gm.kindOf(game.spec);
@@ -1117,8 +1263,6 @@ function BaseBody(p: {
   const rowLine = (row: string) => (gm.rowLine(row, game.spec, pg) ?? "").replace(/ · The show's points|The show's points · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
   // A length's card says what its title doesn't: one episode's day, else where it runs from and to.
   const lengthLine = (l: (typeof lengths)[number]) => {
-    // Step 2.7 (impeccable clarify): the regular season says where it ends (a stats game's is Week 17, not the 18th), and through the
-    // final says what it adds.
     if (l.id === "regular" && typeof l.span.to === "number") return `Through ${epOf(input, l.span.to, "long")}`;
     if (l.id === "final") return "Playoffs included";
     if (l.id === "next") {
@@ -1132,204 +1276,293 @@ function BaseBody(p: {
     return n ? `${n} ${n === 1 ? input.ep : input.eps}` : sportSay(input, stretchLine(l.span, input));
   };
   const ownTeams = ownTeamsOf(game.spec);
-  // Make it… (U0's quick changes, by goal): each goal's next step on this game, or why there's none.
-  const GOALS: [Goal, string, ReactNode][] = [
-    ["comp", "More competitive", <Swords key="c" className="size-5" aria-hidden />],
-    ["casual", "More casual", <Sofa key="s" className="size-5" aria-hidden />],
-    ["score", "Different scoring", <Calculator key="d" className="size-5" aria-hidden />],
-  ];
-  const goals = GOALS.map(([g, label, icon]) => {
-    const swap = p.sport ? sportStep(g, game.base, p.sport, game.span) : null;
-    const st: Step | { why: string } = swap ? { goal: g, says: swap.says, spec: swap.spec, row: null, base: swap.base } : nextStep(gm, g, game.base, game.spec, game.span, pg, input.ep);
-    return { goal: g, label, icon, next: "says" in st ? st.says : null, why: "why" in st ? st.why : null, onTap: () => ("says" in st ? p.onStep(st) : undefined) };
-  });
-  const isBase = game.name === game.base.name;
   const setLength = (id: string) => {
     const l = lengths.find((x) => x.id === id);
     if (!l) return;
     p.setGame({ ...game, span: l.span, spec: withSpan(game.spec, l.span) });
   };
-  const rows = ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"].filter((r) => !(r === "play" && play.headline));
   // A rule's value in the engine's own words: Your team reads what it is ("Draft 5, start 3"), not the names of its changes;
   // Scoring reads the show's points until something changes them.
   const shortParts = (gm.check(game.spec, pg).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
     if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
-    if (r === "play") return game.spec.get?.by === "draft" ? teamLine(game.spec, input.nouns.person, input.nouns.people) : shortParts[0] ?? (rowLine(r) || defaultLine(r));
+    if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : shortParts[0] ?? (rowLine(r) || defaultLine(r));
     if (r === "scoring") return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : "The show's points");
     return rowLine(r) || defaultLine(r);
   };
   // Each row's value read once per game (rowLine checks every change of its row: not again on every render; the review, B1).
+  const ALL_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"];
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const values = useMemo(() => Object.fromEntries(rows.map((r) => [r, valueOf(r)])), [game.spec, pg, input.sport, withBots?.n, withBots?.level]);
-  const rowName = (r: string) => (r === "play" ? play.name : gm.ROWS.find((x) => x.id === r)?.name ?? r);
+  const values = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, valueOf(r)])), [game.spec, pg, input.sport, withBots?.n, withBots?.level]);
+  const rowName = (r: string) => (r === "play" ? (kind === "draft" ? "How you get them" : play.name) : r === "compete" ? "How you win" : gm.ROWS.find((x) => x.id === r)?.name ?? r);
+  const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
+  const bank = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
+  const scored = kind === "draft" || kind === "pick";
+  // The parts in view (decision 8): the game's own, how you get them (drafts), scoring (drafts and picks), bets (a bets game), how you
+  // win (every game, decision 19), how long and pace. The rest fold under More rules, each with its value on its row.
+  const inView = new Set<string>(["compete", ...(kind === "draft" || (kind !== "questions" && !play.headline) ? ["play"] : []), ...(scored ? ["scoring"] : []), ...(bank ? ["bets"] : [])]);
+  const folded = ALL_ROWS.filter((r) => (!!p.top || !inView.has(r)) && !(r === "play" && (kind === "questions" || play.headline)) && !(r === "scoring" && !values.scoring));
+  const [opened, setOpened] = useState<string | null>(null);
+  const toggle = (id: string) => setOpened((x) => (x === id ? null : id));
+  const lockWord = input.ownPace || lock.value === "own" ? PLAIN_LOCK.own.title : PLAIN_LOCK.live.title;
+  const lengthWord = lengths.find((l) => l.id === lid)?.label ?? sportSay(input, stretchLine(game.span, input));
+  // A game's one question, its worth in More rules (a-ou-rules: "Worth 2 points a question").
+  const one = kind === "questions" && asks.length === 1 ? asks[0] : null;
+  const worth = one ? Number(one.points ?? 0) : null;
+  const word = (r: string) => {
+    const v = values[r] ?? "";
+    if (r === "bets") return /^no bets$/i.test(v) ? "no bets" : v.toLowerCase();
+    if (r === "twists") return /^none$/i.test(v) ? "no twists" : v.toLowerCase();
+    if (r === "who") return v.replace(/^The couch.*$/, "the couch").toLowerCase();
+    return null;
+  };
+  // More rules' line (a-ou-rules, d-fantasy, a-own): what it holds, worth and bets first; your own question's says how long and pace.
+  const foldWords = (p.top
+    ? [sportSay(input, stretchLine(game.span, input)), lockWord === PLAIN_LOCK.own.title ? "your own pace" : "together", word("bets")]
+    : [worth != null && !bank ? `Worth ${worth}` : null, ...["bets", "twists", "who"].filter((r) => folded.includes(r)).map(word)]
+  ).filter(Boolean) as string[];
+  // The episodes a question can be asked in (its span), drawn under Asked.
+  const spanEps = spanEpisodes(game.span, input);
+  // Alone (Just me): your own word stands (decision 27).
+  const alone = (game.spec as { extras?: { join?: string } }).extras?.join === "locked" || input.couch.members <= 1;
+  const qSetup = (i: number, from: string | null = null) => (
+    <QuestionSetup
+      gm={gm}
+      spec={game.spec}
+      index={i}
+      input={input}
+      stats={p.stats}
+      episodes={spanEps}
+      alone={alone}
+      from={from}
+      onSpec={(s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } })}
+      onOwnWhat={(w) => p.setGame(ownWhatGame(gm, game, i, w, pg))}
+      onAsk={(m) => p.setGame(askedAgain(gm, game, i, pg, m))}
+    />
+  );
+  const makeIt = p.top ? { first: [], more: [] } : gm.makeItFor(game.spec, pg);
+  const [moreWays, setMoreWays] = useState(false);
+  const settled = asks.map((q) => (q.settle as { by?: string } | undefined)?.by);
+  // How long and Pace, a row each opening in place: in view on a setup, under More rules on your own question (a-own).
+  const lengthPace = (
+    <>
+        <Row data="length" label="How long" value={lengthWord} open={opened === "length"} onClick={() => toggle("length")} />
+        {opened === "length" && (
+          <Opened data="length">
+            <section data-gallery-length>
+              <Timeline cells={strip.cells} stages={strip.stages} />
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {lengths.map((l) => (
+                  <OptionCard key={l.id} data={`length-${l.id}`} title={l.label} line={l.ok ? lengthLine(l) : undefined} off={l.ok ? null : shortWhy(l.why ?? "")} chosen={l.id === lid} onPick={() => setLength(l.id)} />
+                ))}
+              </div>
+              <StartsFrom o={p.o} start={p.start} input={input} rest={restOf} />
+            </section>
+          </Opened>
+        )}
+        <Row data="pace" label="Pace" sub={lockWord === PLAIN_LOCK.own.title ? `Each of you plays as you watch` : `Moves lock as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
+        {opened === "pace" && (
+          <Opened data="pace">
+            <section data-gallery-lock={lock.value}>
+              {input.ownPace && <p className="text-[14px] leading-snug text-muted-foreground">Every {input.ep} is out: each of you plays one at a time, whenever you watch it.{ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}</p>}
+              {!input.ownPace && input.marks.length > 1 && (
+                <div data-gallery-couch-marks className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">
+                  <span className="text-muted-foreground">Where your couch is:</span>
+                  {input.marks.map((m) => {
+                    const behind = Math.max(0, input.aired - m.seen);
+                    return (
+                      <span key={m.userId} className={`inline-flex items-center gap-1.5 ${behind >= 2 ? "font-semibold" : ""}`}>
+                        <Avatar id={m.userId} name={m.name} size={22} colour={colourOf(m.userId)} />
+                        {m.you ? "you" : m.name} <span className="tabular-nums text-muted-foreground">{behind ? `${behind} behind` : "up to date"}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {!input.ownPace && (
+                <div className="flex flex-col gap-2">
+                  {(["own", "live"] as const).map((m) => {
+                    const cost = m === "live" ? lockOf(game.spec, game.span, input, "live").costs : null;
+                    const phasedOwn = lock.phased && m === "own";
+                    return (
+                      <OptionCard
+                        key={m}
+                        data={`lock-${m}`}
+                        title={PLAIN_LOCK[m].title}
+                        line={PLAIN_LOCK[m].line(input, ownTeams)}
+                        note={cost ? `${cost.name} is ${cost.behind} behind: they'd have to catch up or skip a move` : null}
+                        off={phasedOwn && Array.isArray(game.spec.stages) ? "A game in stages can't wait for people yet" : null}
+                        chosen={(lock.value === "strict" ? "live" : lock.value) === m}
+                        onPick={() => p.setGame({ ...game, pace: m })}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+              {lock.costs && lock.phased && (
+                <div data-gallery-lock-costs className="mt-2 flex items-center gap-3 rounded-[8px] bg-background px-3 py-2">
+                  <p className="min-w-0 flex-1 text-[14px] leading-snug">
+                    {costWords(lock.value, lock.costs, input)}
+                    {Array.isArray(game.spec.stages) ? <span className="block text-[13px] text-muted-foreground">A game in stages can&rsquo;t wait for people yet.</span> : null}
+                  </p>
+                  {typeof game.span.from === "object" ? (
+                    <button type="button" data-gallery-wait onClick={() => p.setGame({ ...game, span: { from: input.from, to: game.span.to }, spec: withSpan(game.spec, { from: input.from, to: game.span.to }), pace: "own" })} className="nd-press h-11 flex-none rounded-[8px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+                      Start from {input.from} instead
+                    </button>
+                  ) : Array.isArray(game.spec.stages) ? (
+                    <button type="button" data-gallery-wait onClick={() => { const og = gm.applyChange(game.spec, "onegame", input.pg); p.setGame({ ...game, spec: withSpan(og, game.span), pace: "own", before: { ...game.before, season: game.before.season ?? game.spec } }); }} className="nd-press h-11 flex-none rounded-[8px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
+                      One game instead
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </section>
+          </Opened>
+        )}
+    </>
+  );
+  const couchN = settled.filter((b) => b === "couch").length;
   return (
     <div className="flex flex-col">
-      <TitleCard
-        name={say(game.name, input.nouns, true)}
-        kicker={p.compact ? undefined : kickerOf(input.show, p.seasonNumber)}
-        small={p.compact}
-        art={p.art}
-        aka={isBase && game.from !== "describe" ? game.base.aka ?? [] : []}
-        said={p.said ?? null}
-        sentence={sentences[0]}
-        mark={
-          p.sport ? (
-            <span className="flex flex-none gap-1 pb-1">
-              {(whoseOf(p.o, game.span)?.teams ?? (p.sport.pack?.teams ?? []).slice(0, 2)).map((t) => {
-                const m = p.marks.get(t.id);
-                return m ? <TeamMark key={t.id} abbr={m.abbr} color={m.color} /> : null;
-              })}
-            </span>
-          ) : undefined
-        }
-      />
-      {whose && (
-        <p data-gallery-whose className="mt-2.5 text-[15px] leading-snug">
-          <b className="font-semibold">{(game.spec.get as { by?: string }).by === "pick" ? "Pick from:" : "Draft from:"}</b> {whoseWords(whose)}
-          <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
-        </p>
-      )}
-      <div data-gallery-effort className="mt-3 flex items-center gap-2">
-        <EffortMark level={effortOf(game.base.effort)} />
-        <p className="min-w-0 flex-1 text-[15px] leading-snug">
-          <b className="font-semibold">Everyone:</b> {game.base.effort.replace(/^./, (c) => c.toLowerCase())}
-          {fitNote && (
-            <span data-gallery-fitted className="block text-[13px] text-muted-foreground">
-              {fitNote.to === "shared" ? `Two of you can have the same one: ${fitNote.pool} left for ${fitNote.people}` : `${fitNote.to} each: ${fitNote.pool} ${input.nouns.people} left for ${fitNote.people} of you`}
-            </span>
-          )}
-        </p>
-        {TRY_IT && allowance?.open && (
-          <button type="button" data-gallery-preview onClick={p.onPreview} className="nd-press flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
-            <Play className="size-4" aria-hidden /> Try it
-          </button>
-        )}
-      </div>
-      {TRY_IT && allowance?.open && (
-        <p data-gallery-preview-left className="mt-1 text-right text-[13px] text-muted-foreground">
-          {allowanceLine(allowance)}
-        </p>
-      )}
-      {game.base.moment && <MomentRow input={input} game={game} setGame={p.setGame} gm={gm} />}
-
-      <section data-gallery-length className="mt-7">
-        <QuestionHead id="length" question="How long?" answer={lengths.find((l) => l.id === lid)?.label ?? sportSay(input, stretchLine(game.span, input))} detail={lid === "next" ? null : sportSay(input, stretchLine(game.span, input))} />
-        <Timeline cells={strip.cells} stages={strip.stages} />
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {lengths.map((l) => (
-            <OptionCard key={l.id} data={`length-${l.id}`} title={l.label} line={l.ok ? lengthLine(l) : undefined} off={l.ok ? null : shortWhy(l.why ?? "")} chosen={l.id === lid} onPick={() => setLength(l.id)} />
-          ))}
-        </div>
-        <StartsFrom o={p.o} start={p.start} input={input} rest={restOf} />
-      </section>
-
-      <section data-gallery-lock={lock.value} className="mt-8">
-        <QuestionHead
-          id="lock"
-          question="Together, or at your own pace?"
-          answer={input.ownPace || lock.value === "own" ? PLAIN_LOCK.own.title : PLAIN_LOCK.live.title}
-          detail={input.ownPace ? `Every ${input.ep} is out: each of you plays one at a time, whenever you watch it.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : null}
-        />
-        {!input.ownPace && input.marks.length > 1 && (
-          <div data-gallery-couch-marks className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px]">
-            <span className="text-muted-foreground">Where your couch is:</span>
-            {input.marks.map((m) => {
-              const behind = Math.max(0, input.aired - m.seen);
-              return (
-                <span key={m.userId} className={`inline-flex items-center gap-1.5 ${behind >= 2 ? "font-semibold" : ""}`}>
-                  <Avatar id={m.userId} name={m.name} size={22} colour={colourOf(m.userId)} />
-                  {m.you ? "you" : m.name} <span className="tabular-nums text-muted-foreground">{behind ? `${behind} behind` : "up to date"}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-        {!input.ownPace && (
-          <div className="flex flex-col gap-2">
-            {(["live", "own"] as const).map((m) => {
-              const cost = m === "live" ? lockOf(game.spec, game.span, input, "live").costs : null;
-              const phasedOwn = lock.phased && m === "own";
-              return (
-                <OptionCard
-                  key={m}
-                  data={`lock-${m}`}
-                  title={PLAIN_LOCK[m].title}
-                  line={PLAIN_LOCK[m].line(input, ownTeams)}
-                  note={cost ? `${cost.name} is ${cost.behind} behind: they'd have to catch up or skip a move` : null}
-                  off={phasedOwn && Array.isArray(game.spec.stages) ? "A game in stages can't wait for people yet" : null}
-                  chosen={(lock.value === "strict" ? "live" : lock.value) === m}
-                  onPick={() => p.setGame({ ...game, pace: m })}
-                />
-              );
-            })}
-          </div>
-        )}
-        {lock.costs && lock.phased && (
-          <div data-gallery-lock-costs className="mt-2 flex items-center gap-3 rounded-[3px] bg-secondary px-3 py-2">
-            <p className="min-w-0 flex-1 text-[14px] leading-snug">
-              {costWords(lock.value, lock.costs, input)}
-              {lock.phased && Array.isArray(game.spec.stages) ? <span className="block text-[13px] text-muted-foreground">A game in stages can&rsquo;t wait for people yet.</span> : null}
+      {p.top ?? (
+        <>
+          {p.said && !one && (
+            <p data-gallery-said className="mb-3 text-[13.5px] leading-snug text-muted-foreground">
+              From your words: &ldquo;{p.said}&rdquo;
             </p>
-            {!lock.phased ? (
-              <button type="button" data-gallery-wait onClick={() => p.setGame({ ...game, pace: "own" })} className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
-                Wait for {lock.costs.name}
+          )}
+          {whose && (
+            <p data-gallery-whose className="mb-3 text-[15px] leading-snug">
+              <b className="font-semibold">{(game.spec.get as { by?: string }).by === "pick" ? "Pick from:" : "Draft from:"}</b> {whoseWords(whose)}
+              <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
+            </p>
+          )}
+          {/* The game's own (part 1): a question's sentence, a sheet's sentences, a team's numbers. */}
+          {kind === "questions" && one && qSetup(0, p.said ?? null)}
+          {kind === "questions" && asks.length > 1 && (
+            <section data-gallery-own-part>
+              {bank && <PartLabel aside={`each ${input.ep}`}>The bets</PartLabel>}
+              <QuestionList asks={asks as never} input={input} onOpen={p.onQuestion} staked={bank} />
+            </section>
+          )}
+          {kind === "questions" && (
+            <AddButton data="question" onClick={p.onAddQuestion} disabled={asks.length >= 12 ? "A game asks up to 12 questions" : null}>
+              {bank ? "Add a bet" : one ? "Add another question" : "Add a question"}
+            </AddButton>
+          )}
+          {kind === "questions" && asks.length > 1 && (
+            <div className="mt-2.5">
+              {couchN ? (
+                <SettleLine data="sheet" by="couch" lead={`The couch settles ${couchN === asks.length ? "them" : couchN === 1 ? "one" : couchN}:`} rest={` ${alone ? "your own word stands." : "whoever runs the game says what happened, or two of you agree."}${couchN < asks.length ? ` Research checks the rest after each ${input.ep}.` : ""}`} />
+              ) : (
+                <SettleLine data="sheet" by={input.sport ? "box" : "research"} lead={input.sport ? "The box score settles them" : "Research checks every one"} rest={input.sport ? " at the final whistle." : ` after each ${input.ep}, then everyone's told.`} />
+              )}
+            </div>
+          )}
+          {kind === "draft" && (
+            <section data-gallery-own-part className="rounded-[14px] bg-secondary p-3.5">
+              <TeamControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={input.nouns.person} people={input.nouns.people} {...teamWiring(gm, game.spec, pg, (s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } }))} />
+            </section>
+          )}
+          {game.base.moment && <MomentRow input={input} game={game} setGame={p.setGame} gm={gm} />}
+        </>
+      )}
+
+      {!p.top && (
+        <Group data="main" className="mt-[22px]">
+        {!p.top &&
+          ALL_ROWS.filter((r) => inView.has(r)).sort((a, b) => ["play", "scoring", "bets", "compete"].indexOf(a) - ["play", "scoring", "bets", "compete"].indexOf(b)).map((r) => (
+            <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(kind === "stages" && r === "play" ? "season" : r)} />
+          ))}
+          {lengthPace}
+        </Group>
+      )}
+
+      {makeIt.first.length > 0 && (
+        <section data-gallery-make-section className="mt-[22px]">
+          <PartLabel aside="one tap, with Undo">Make it…</PartLabel>
+          <div className="grid grid-cols-2 gap-2.5">
+            {[...makeIt.first, ...(moreWays ? makeIt.more : [])].map((m) => (
+              <button key={m.id} type="button" data-gallery-makeit={m.id} onClick={() => p.onMakeIt(m.id)} className={`nd-press flex min-h-16 min-w-0 items-center gap-3 rounded-[12px] bg-secondary p-2 pr-3 text-left ${FOCUS}`}>
+                <span aria-hidden className="grid size-12 flex-none place-items-center rounded-[9px] bg-foreground/[0.08]">
+                  <Pictogram id={gm.changeById(m.id)?.icon ?? "trophy"} className="size-7" />
+                </span>
+                <b className="min-w-0 text-[15.5px] font-bold leading-tight">{m.name}</b>
               </button>
-            ) : typeof game.span.from === "object" ? (
-              <button type="button" data-gallery-wait onClick={() => p.setGame({ ...game, span: { from: input.from, to: game.span.to }, spec: withSpan(game.spec, { from: input.from, to: game.span.to }), pace: "own" })} className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
-                Start from {input.from} instead
+            ))}
+          </div>
+          {makeIt.more.length > 0 && (
+            <button type="button" data-gallery-makeit-more aria-expanded={moreWays} onClick={() => setMoreWays(!moreWays)} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 px-2 text-center font-bold text-foreground/80 ${FOCUS}`}>
+              <span>{moreWays ? "Fewer ways" : `More ways: ${makeIt.more.map((m) => m.name.replace(/^(A|An) /, "").toLowerCase()).join(", ")}`}</span>
+              <ChevronDown className={`size-4 flex-none transition-transform ${moreWays ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
+        </section>
+      )}
+
+      <Group data="more" className={makeIt.first.length ? "mt-2.5" : "mt-[22px]"}>
+        <Row data="more" label="More rules" sub={foldWords.slice(0, 3).join(" · ") || null} open={opened === "more"} onClick={() => toggle("more")} />
+        {opened === "more" && (
+          <div data-gallery-rows className="animate-in fade-in slide-in-from-top-1.5 duration-200 motion-reduce:animate-none [&>*+*]:border-t [&>*+*]:border-border/70">
+            {p.top && lengthPace}
+            {one && !bank && !p.top && (
+              <Row
+                control
+                data="worth"
+                label="Worth"
+                sub="Points for a right answer"
+                value={<Stepper data="worth" label="Worth" value={worth ?? 0} min={1} max={10} unit={worth === 1 ? "point" : "points"} onSet={(v) => p.setGame({ ...game, spec: gm.setQuestion(game.spec, 0, "points", Math.round(v), pg) })} />}
+              />
+            )}
+            {folded.map((r) => (
+              <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2 font-semibold text-muted-foreground">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(r)} />
+            ))}
+            <div className="px-3.5 py-3">
+              <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
+              <button type="button" data-gallery-every-rule onClick={p.onRules} className="mt-2 h-11 text-left text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
+                Every rule, in the engine&rsquo;s words
               </button>
-            ) : Array.isArray(game.spec.stages) ? (
-              <button type="button" data-gallery-wait onClick={() => { const one = gm.applyChange(game.spec, "onegame", input.pg); p.setGame({ ...game, spec: withSpan(one, game.span), pace: "own", before: { ...game.before, season: game.before.season ?? game.spec } }); }} className="nd-press h-11 flex-none rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
-                One game instead
-              </button>
-            ) : null}
+            </div>
           </div>
         )}
-      </section>
-
-
-
-      <section data-gallery-make-section className="mt-8">
-        <QuestionHead id="rules" question="The rules" detail="Change them by goal, or one at a time." />
-        <Label>Make it…</Label>
-        <MakeIt items={goals} />
-      </section>
-
-      {(() => {
-        const bank = (game.spec.score as { bank?: { start?: number } } | undefined)?.bank?.start;
-        if (!bank) return null;
-        const bet = Math.round(bank / 2);
-        return (
-          <p data-gallery-example className="mt-5 rounded-[3px] border border-border px-3 py-2 text-[13px] leading-snug text-muted-foreground">
-            <b className="font-semibold text-foreground">How a bet works:</b> everyone starts with {bank}. Bet {bet} on who goes home: right, you have {bank + bet}; wrong, {bank - bet}. Points, never money.
-          </p>
-        );
-      })()}
-      <div data-gallery-rows className="mt-6">
-        <Label>One at a time</Label>
-        {play.headline && <RuleLine data="play" icon={kind === "questions" ? "sheet" : kind === "stages" ? "redraft" : ROW_ICON.play} label={play.name} value={kind === "stages" ? (game.spec.stages ?? []).map((st) => st.name).join(" · ") : questionsLine(game.spec)} changed={"play" in game.before} onClick={() => p.onRow(kind === "questions" ? "questions" : kind === "stages" ? "season" : "play")} onUndo={() => p.onUndo("play")} />}
-        {rows.map((r) => (
-          <RuleLine key={r} data={r} icon={ROW_ICON[r]} label={rowName(r)} value={values[r]} changed={r in game.before} onClick={() => p.onRow(r)} onUndo={() => p.onUndo(r)} />
-        ))}
-        {OWN_MOMENTS && <RuleLine data="own" icon="onemoment" label="Your own moments" value={game.own.length ? `${game.own.map((m) => m.label).join(", ")} · the couch settles ${game.own.length === 1 ? "it" : "them"}` : "None yet · add what the results won't catch"} changed={game.own.length > 0} onClick={p.onOwn} />}
-      </div>
-      <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
-
-      {p.community.length > 0 && (
-        <div data-gallery-kind-community className="mt-5">
-          <Label>Ready games like it</Label>
-          {p.community.slice(0, 3).map((c) => (
-            <CommunityRow key={c.i} c={c} saved={!!c.base && p.savedKeys.has(keyOf(c.base.id, c.spec))} onOpen={() => p.onCommunity(c.i)} />
-          ))}
-        </div>
+      </Group>
+      {TRY_IT && allowance?.open && (
+        <button type="button" data-gallery-preview onClick={p.onPreview} className={`nd-press mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold outline-1 -outline-offset-1 outline-edge/60 ${FOCUS}`}>
+          <Play className="size-4" aria-hidden /> Try it first <span className="font-medium text-muted-foreground">· {allowanceLine(allowance)}</span>
+        </button>
       )}
-      <button type="button" data-gallery-every-rule onClick={p.onRules} className="mt-4 h-11 text-left text-[14px] font-semibold underline decoration-1 underline-offset-[3px]">
-        Every rule
-      </button>
     </div>
   );
+}
+
+/** Your own words for what's counted (a-ou-ownwords): the question becomes your own over/under on the same line, settled by the couch
+ *  (research can't count an episode's own number yet: BACKLOG 434). */
+function ownWhatGame(gm: GM, game: Game, i: number, words: string, pg: Input["pg"]): Game {
+  const list = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
+  const q = list[i] ?? {};
+  const line = typeof q.line === "number" ? q.line : 2.5;
+  const r = gm.ownQuestion(`${words.replace(/[?.!]+$/, "")}: over or under ${line}`, { answer: "overUnder", line, asked: q.asked === "once" ? "once" : "each", points: Number(q.points ?? 2), by: "couch" }, pg);
+  if (!r.question) {
+    toast.quiet(r.why ?? "Say it in a few words");
+    return game;
+  }
+  const next = { ...game.spec, ask: list.map((x, j) => (j === i ? { ...r.question, id: x.id ?? r.question!.id } : x)) } as Spec;
+  return { ...game, spec: next, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } };
+}
+
+/** Back from your own words to the show's: the question as Add a question's over/under makes it on this season, on the same line. */
+function askedAgain(gm: GM, game: Game, i: number, pg: Input["pg"], moment: string): Game {
+  const list = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
+  const kind = gm.questionKindsFor(pg).find((k) => k.answer === "overUnder" && k.id !== "ou") ?? gm.questionKindsFor(pg).find((k) => k.id === "ou");
+  if (!kind) return game;
+  const r = gm.addQuestion({ ...game.spec, ask: [] } as Spec, kind.id, pg);
+  const fresh = Array.isArray(r.spec.ask) ? (r.spec.ask[0] as Record<string, unknown>) : null;
+  if (!fresh) return game;
+  const was = list[i];
+  const q = { ...fresh, id: was.id ?? fresh.id, asked: was.asked ?? fresh.asked, points: was.points ?? fresh.points };
+  const back = { ...game.spec, ask: list.map((x, j) => (j === i ? q : x)) } as Spec;
+  return { ...game, spec: gm.setQuestion(back, i, "moment", moment, pg) };
 }
 
 /**
@@ -1455,13 +1688,6 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
 
 const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: "The show's points", twists: "None", season: "One game all the way", details: "As recommended" };
 const defaultLine = (r: string) => DEFAULT_LINE[r] ?? "";
-function questionsLine(spec: Spec): string {
-  const a = Array.isArray(spec.ask) ? spec.ask : [];
-  if (!a.length) return "None yet";
-  const names = a.map((q) => String((q as { ask?: string }).ask ?? "")).filter(Boolean);
-  return `${a.length} · ${names.slice(0, 2).join(", ")}${names.length > 2 ? "…" : ""}`;
-}
-
 // ---------- a change ----------
 
 /** A control's settings wired to a game (D4b's controls): folded in through the catalog, answering the game after them; our check's
@@ -1582,94 +1808,6 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
       )}
       <p data-gallery-change-lead className={`mb-4 leading-snug ${team ? "border-t border-border/70 pt-5 text-[15px] text-muted-foreground" : "text-[16px]"}`}>{p.exclusive ? `Pick one for ${game.name}.` : team ? "More for your team: each says what it changes." : `Turn on what suits ${game.name}; each says what it changes.`}</p>
       <div className="grid grid-cols-2 gap-3 [grid-auto-flow:dense]">{cells}</div>
-    </div>
-  );
-}
-
-// ---------- the questions ----------
-
-function QuestionsBody({ gm, game, input, onSpec }: { gm: GM; game: Game; input: Input; onSpec: (s: Spec) => void }) {
-  const pg = input.pg;
-  const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
-  const [adding, setAdding] = useState(false);
-  // A question tapped opens its settings under it (asked when, open until, worth, from whom), as a change's controls open under it.
-  const [open, setOpen] = useState<number | null>(null);
-  const kinds = gm.questionKindsFor(pg);
-  // The catalog's Add a question: it adds (or finds the same question already there) and says which, so the sheet opens it.
-  const add = (id: string) => {
-    const r = gm.addQuestion(game.spec, id, pg);
-    if (r.added) onSpec(r.spec);
-    if (r.index >= 0) setOpen(r.index);
-    setAdding(false);
-  };
-  return (
-    <div className="flex flex-col">
-      <p data-gallery-questions-lead className="mb-3 text-[16px] leading-snug">The questions everyone answers, each before it locks.</p>
-      {asks.map((q, i) => {
-        // BACKLOG 407: a question's own problem only when the game as a whole doesn't check (alone, a card game's question reads as
-        // broken), and never in the engine's own words (a field's name, a value in quotes); a bank game's questions are staked.
-        const whole = gm.check(game.spec, pg).ok;
-        const staked = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
-        // Checked with the questions it builds on (a ticket's legs), not alone: alone, a ticket's legs would read as missing.
-        const legs = (q.settle as { of?: unknown } | undefined)?.of;
-        const with_ = Array.isArray(legs) ? asks.filter((x) => x === q || legs.includes(x.id)) : [q];
-        const v = gm.check({ ...game.spec, ask: with_ } as Spec, pg);
-        return (
-          <div key={String(q.id ?? i)} className="border-t border-border first:border-t-0">
-            <div data-gallery-question={String(q.id ?? i)} className="flex min-h-[56px] items-center gap-3 py-2">
-              <span className="type-caption grid size-8 flex-none place-items-center rounded-[3px] bg-secondary text-[17px]">{i + 1}</span>
-              <button type="button" data-gallery-question-open={i} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 text-left">
-                <b className="block text-[15px] font-semibold leading-snug">{String(q.ask ?? "")}</b>
-                <small className="block text-[13px] text-muted-foreground">
-                  {String(q.asked ?? "once") === "each" ? `Each ${input.ep}` : "Once"} · {staked && !Number(q.points) ? "staked from your bank" : `${String(q.points ?? 0)} ${Number(q.points) === 1 ? "point" : "points"}`}
-                  {!whole && !v.ok && v.problems[0] ? ` · ${/\(\w+: |\w+\.\w+: |: '/.test(v.problems[0]) ? "our check can't place it yet" : v.problems[0]}` : ""}
-                </small>
-              </button>
-              <button type="button" aria-label={`Remove ${String(q.ask ?? "this question")}`} onClick={() => onSpec({ ...game.spec, ask: asks.filter((_, j) => j !== i) })} className="h-10 px-2 text-[13px] text-muted-foreground">
-                Remove
-              </button>
-            </div>
-            {open === i && (
-              <div className="mb-3 grid grid-cols-2">
-                <Controls
-                  controls={gm.questionControls(q, pg)}
-                  onSet={(id, value) => onSpec(gm.setQuestion(game.spec, i, id, value, pg))}
-                />
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {!adding ? (
-        <button type="button" data-gallery-add-question disabled={asks.length >= 12} onClick={() => setAdding(true)} className="nd-press mt-3 flex h-12 w-full items-center justify-center rounded-[3px] text-[15px] font-bold outline-1 -outline-offset-1 outline-input disabled:opacity-40">
-          Add a question
-        </button>
-      ) : (
-        <div data-gallery-question-kinds className="mt-5">
-          <Label>Add a question: pick its kind</Label>
-          <div className="grid grid-cols-2 gap-2">
-          {kinds.map((k) => (
-            <button key={k.id} type="button" data-gallery-question-kind={k.id} onClick={() => add(k.id)} className="nd-press min-h-[52px] rounded-[4px] bg-secondary px-3 py-2 text-left text-[14px] font-semibold leading-tight">
-              {k.name}
-            </button>
-          ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A game of questions' other ways to ask (a new card each episode, from the moments or our bot), under its questions: the play
- *  row's changes, which its headline row opens straight onto the questions. */
-function QuestionsMore({ gm, game, pg, onSpec, onSay }: { gm: GM; game: Game; pg: Input["pg"]; onSpec: (s: Spec) => void; onSay: (s: string) => void }) {
-  const [focus, setFocus] = useState<string | undefined>(undefined);
-  const states = gm.changeStates(game.spec, "play", pg).filter((c) => c.id !== "addq" && !c.sheet);
-  if (!states.length) return null;
-  return (
-    <div data-gallery-questions-more className="mt-8">
-      <Label>More ways to ask</Label>
-      <ChangeBody row="play" states={states} exclusive={false} focus={focus} gm={gm} game={game} pg={pg} onSpec={onSpec} onFocus={setFocus} onSheet={() => undefined} onSay={onSay} />
     </div>
   );
 }

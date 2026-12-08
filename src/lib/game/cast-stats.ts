@@ -131,6 +131,9 @@ export interface CastStats {
   featured: string[];
   patterns: Pattern[];
   cast: CastStat[];
+  /** Votes against the first voted out each episode you've seen, from research's vote record when it's sure (answers.js reads it
+   *  the same way): [episode, votes]. A night nobody was voted out isn't listed. Start a game's line draws its last five (B2). */
+  votes?: [number, number][];
 }
 
 export interface StatsBook {
@@ -308,7 +311,16 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     .filter((t) => stillIn.some((c) => c.group === t.name))
     .map((t) => ({ name: t.name, colour: opts.colours?.[t.name.toLowerCase()] ?? t.color }));
   const blocks = opts.book?.blocks;
+  const votes: [number, number][] = [];
+  for (const ep of state.episodes) {
+    if (ep.number < 1 || ep.number > through) continue;
+    const rec = (ep as { voteRecord?: { sure?: boolean; out?: unknown; votes?: unknown } }).voteRecord;
+    const gone = rec && rec.sure === true && Array.isArray(rec.out) ? rec.out[0] : null;
+    if (typeof gone !== "string" || !Array.isArray(rec?.votes)) continue;
+    votes.push([ep.number, (rec.votes as unknown[]).filter((v) => Array.isArray(v) && v[1] === gone && v[0] !== v[1]).length]);
+  }
   return {
+    votes,
     through,
     from,
     to,

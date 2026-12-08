@@ -98,7 +98,7 @@ function Stepper({ value, name, data, less, more, onLess, onMore, onStop }: { va
   const plus = useRef<HTMLButtonElement>(null);
   return (
     <span className="flex flex-none items-center gap-1">
-      <button type="button" data-team-step={`${data}-less`} aria-label={`Fewer ${name}`} disabled={!less} onClick={onLess} className={`grid size-11 place-items-center rounded-[3px] bg-background disabled:opacity-35 ${FOCUS}`}>
+      <button type="button" data-team-step={`${data}-less`} aria-label={`Fewer ${name}`} disabled={!less} onClick={onLess} className={`grid size-11 place-items-center rounded-[10px] outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-35 ${FOCUS}`}>
         <Minus className="size-4" aria-hidden />
       </button>
       <b data-team-value={data} className="type-caption w-9 text-center text-[22px] tabular-nums">
@@ -116,7 +116,7 @@ function Stepper({ value, name, data, less, more, onLess, onMore, onStop }: { va
           plus.current?.animate?.([{ transform: "scale(1)" }, { transform: "scale(.96)", offset: 0.4 }, { transform: "scale(1)" }], { duration: 180, easing: "cubic-bezier(.2,.8,.3,1)" });
           onStop();
         }}
-        className={`grid size-11 place-items-center rounded-[3px] bg-background ${more ? "" : "opacity-35"} ${FOCUS}`}
+        className={`grid size-11 place-items-center rounded-[10px] outline-[1.5px] -outline-offset-[1.5px] outline-edge ${more ? "" : "opacity-35"} ${FOCUS}`}
       >
         <Plus className="size-4" aria-hidden />
       </button>

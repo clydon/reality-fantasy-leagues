@@ -293,7 +293,10 @@ Newest first. The plan or archive section named holds the detail.
   **B1 (the sheet) built** the same day, not pushed: say it first with the season's examples, chips, squares drawn as their game with
   Your own last, Every kind of game as tiles (story https://claude.ai/artifact/NhxDHEufoDN16Cd5qt4Nem; the user's two calls settled: decisions 29, ready-made under Saved,
   and 30, the ▾ kept on a square's values).
-  Waiting on the user's review; then B2. Left from B1: BACKLOG 435.
+  **B2 (the setup) built** the same day, not pushed: the parts in order, a question as a sentence with slots and the last five you've
+  seen against its line, Add a question, Your own question (the Your own square on every door), who settles it before Start, More
+  rules folded, your own moments in Scoring (OWN_MOMENTS on). Story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h.
+  **Waiting on the user's review and three named choices (BACKLOG 437); then B3.** Left from B1: BACKLOG 435.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's

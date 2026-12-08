@@ -3,7 +3,8 @@
 > **Status (2026-12-07): Designed, decided by the user; B0 built** (branch create-a-game-design, ea455e79 to 8a86c44c, not pushed;
 > migrations 0472 and 0473, additive, applied locally only). A human walkthrough design session and its three follow-ups, all on
 > 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
-> is BACKLOG 430 to 434. **B1 (the sheet) built** the same day, waiting on the user's review; then B2.
+> is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review
+> (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h, three choices for the user); then B3.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -138,6 +139,18 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   say it until B2 draws its screen; Saved holds your saved games and the season's made-for ones (the ready-made plate is gone: the
   user's "fine", decision 29); a league's sheet has no This game chip until B5's matchup door. Left: BACKLOG 435.
 - **B2, the setup:** the parts in order, the question sentence, Add a question, Your own question, who settles it, More rules.
+  **Built (2026-12-07, not pushed; story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h, frames s1–s23 and b4 by
+  `scripts/dev-test/story-create-sheet.js`):** `gallery-bold/setup.tsx` (Part, Group, Row, the sentence with slots, QuestionSetup
+  with what's counted, about whom, the line and the last five you've seen, Asked; who settles it; QuestionList with each kind's icon;
+  AddQuestionBody; OwnQuestionBody) and bold-sheet.tsx's BaseBody in the parts order (the game's own, How you get them, Scoring, How
+  you win, How long and Pace opening in place, Make it…'s four from `makeItFor`, More rules folded with its values, the summary over
+  Start it). New levels: a question (`question`), Add a question (`addq`), Your own question (`ownq`, new from the Your own square on
+  every door, or added to a game). Every level after the sheet is headed by its game ("Over / under · Survivor 51 · Episode 12 to the
+  finale") and goes Back to Start a game; the step lines are gone. Your own moments (E8) sit in Scoring and Start sends `own`
+  (flags.ts OWN_MOMENTS on). The line's chart reads the season's stats as far as you've seen: moments from its events, the votes from
+  research's vote record, now stamped on the stats read (vote-records.ts `always`, cast-stats.ts `votes`). Process: round 24's
+  journey doc as Intent's spec and its R1–R5 as PFD's rules (nothing new met); PFD evaluate and Impeccable critique once each, one
+  batch of fixes, one confirming look. Left: BACKLOG 437 (the user's three choices and the open list).
 - **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
@@ -145,6 +158,10 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
 
 ## Open
+
+- **B2's three choices for the user (BACKLOG 437):** the sentence and its rows both shown (as built) or the sentence as the only
+  control; Asked in the question's group (as built) or with How long and Pace; dashed for both your own and can't-be-played (as
+  built, decisions 2 and 11) or dimmed-solid for can't-be-played.
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

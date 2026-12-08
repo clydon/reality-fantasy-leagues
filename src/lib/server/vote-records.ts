@@ -15,11 +15,14 @@ import type { LeagueState } from "@/lib/game/types";
 // Read with the caller's `db`, in a savepoint inside a write, as card-choices.ts is.
 
 /** Stamps a league's episodes with their records of who voted for whom. A failure is logged and leaves the stamps it had. */
-export async function stampVoteRecords(db: Pool | PoolClient, state: LeagueState): Promise<void> {
+/** `always`: stamp a state that has no bounty too (the season's stats read: Start a game's votes line draws the last five, B2). */
+export async function stampVoteRecords(db: Pool | PoolClient, state: LeagueState, opts: { always?: boolean; show?: string; season?: number } = {}): Promise<void> {
   const episodes = state.episodes ?? [];
   const clear = () => episodes.forEach((ep) => delete ep.voteRecord);
-  if (!StateLogic.BountyLogic.of(state)) return clear();
-  const s = state.settings ?? {};
+  if (!opts.always && !StateLogic.BountyLogic.of(state)) return clear();
+  const st = state.settings ?? {};
+  // A season's facts carry no show: its slug and number come with them (`show`, `season`).
+  const s = { showId: opts.show ?? st.showId, wikiSeason: opts.season ?? st.wikiSeason };
   if (!s.showId || s.wikiSeason == null || !Number.isFinite(Number(s.wikiSeason))) return clear();
   const format = StateLogic.formatOf(state);
   if (!Formats.votesOf(format).length) return clear();

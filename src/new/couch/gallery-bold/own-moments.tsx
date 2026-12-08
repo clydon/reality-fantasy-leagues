@@ -1,98 +1,83 @@
 "use client";
 
 import { useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
-import { ChipRow, Label } from "./parts";
+import { Plus, X } from "lucide-react";
 import { suggestionsFor } from "@/lib/game/suggested-moments.js";
+import { FOCUS } from "./parts";
+import { Group, PartLabel, Stepper } from "./setup";
 
-// Your own moments (the user, 2026-11-18: "i do want sports to include custom moments. in all likelyhood the espn api wont capture
-// oddities like fan ran on field, or overturned ABS calls (mlb), so giving the user freedom to do something similar to shows (custom
-// moments) is a unique touch"). One screen for shows and sports alike: a moment in a few words, its points, and who settles it. The
-// couch settles one the results won't carry (whoever sees it taps it, the others confirm); our research asks after each episode or
-// game for one recaps report. TEMP (the bold pass): kept with the game being made and said on Start; the engine's step that
-// carries a couch-settled moment into a sport's game is in docs/PLAN-start-a-game-redo.md.
+// Your own moments (the user, 2026-11-18: "i do want sports to include custom moments ... oddities like fan ran on field"; the plan's
+// E8, decision 26): a moment in a few words and its points, in Scoring's part (mock frames a-fantasy-scoring, d-scoring). Start sends
+// them as `own` (server/own-moments.ts): each goes onto the couch's Make it ours copy worth 0 and scores its points in this game,
+// answered and settled as the couch's own moments are: whoever runs the game says it happened, or two of you agree. A sport's draft
+// scores by stats, so it has no place for them yet (BACKLOG 431).
 
 export interface OwnMoment {
   label: string;
   points: number;
-  by: "couch" | "research";
 }
+
+/** The most a start adds (server/own-moments.ts MAX_OWN). */
+export const MAX_OWN = 5;
 
 /** Suggestions in each world's own oddities: what its data never records (one list with the desk's Setup: suggested-moments.js). */
 export { suggestionsFor };
 
-export function OwnMomentsBody({ flavor, unit, moments, onChange }: { flavor: string; unit: string; moments: OwnMoment[]; onChange: (m: OwnMoment[]) => void }) {
+export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: string; moments: OwnMoment[]; onChange: (m: OwnMoment[]) => void; alone: boolean }) {
   const [text, setText] = useState("");
+  const full = moments.length >= MAX_OWN;
   const add = (label: string) => {
-    const l = label.trim();
-    if (!l || moments.some((m) => m.label.toLowerCase() === l.toLowerCase())) return;
-    onChange([...moments, { label: l, points: 3, by: "couch" }]);
+    const l = label.trim().replace(/\s+/g, " ");
+    if (l.length < 3 || full || moments.some((m) => m.label.toLowerCase() === l.toLowerCase())) return;
+    onChange([...moments, { label: l, points: 1 }]);
     setText("");
   };
   const set = (i: number, m: Partial<OwnMoment>) => onChange(moments.map((x, j) => (j === i ? { ...x, ...m } : x)));
-  const sugg = suggestionsFor(flavor).filter((s) => !moments.some((m) => m.label === s));
+  const sugg = suggestionsFor(flavor).filter((s) => !moments.some((m) => m.label === s)).slice(0, 4);
   return (
-    <div data-gallery-own-moments className="flex flex-col">
-      <p className="text-[16px] leading-snug">Something the results won&rsquo;t catch? Add it, and it scores like any other moment.</p>
-      <form
-        className="mt-4 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(text);
-        }}
-      >
-        <label className="flex h-11 min-w-0 flex-1 items-center rounded-[4px] border border-input bg-background px-3 focus-within:border-chyron-line">
-          <input data-gallery-own-input value={text} onChange={(e) => setText(e.target.value)} placeholder="A moment, in a few words" aria-label="A moment, in a few words" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
-        </label>
-        <button type="submit" data-gallery-own-add disabled={!text.trim()} className="nd-press h-11 flex-none rounded-[3px] px-4 text-[15px] font-bold outline-1 -outline-offset-1 outline-input disabled:opacity-40">
-          Add
-        </button>
-      </form>
-      {sugg.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2" data-gallery-own-suggest>
+    <section data-gallery-own-moments className="mt-8">
+      <PartLabel aside={alone ? "your word settles them" : "the couch settles them"}>Your own moments</PartLabel>
+      <Group data="own-moments">
+        {moments.map((m, i) => (
+          <div key={m.label} data-gallery-own-moment={i} className="flex min-h-[60px] items-center gap-2 py-1.5 pl-3.5 pr-1.5">
+            <span className="min-w-0 flex-1">
+              <b className="block font-bold leading-snug">{m.label}</b>
+              <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-good">Yours · {alone ? "your word" : "the couch"} settles it</span>
+            </span>
+            <Stepper data={`own-moment-${i}`} label={`Points for ${m.label}`} value={m.points} min={1} max={10} onSet={(v) => set(i, { points: Math.round(v) })} />
+            <button type="button" aria-label={`Take off ${m.label}`} onClick={() => onChange(moments.filter((_, j) => j !== i))} className={`grid size-10 flex-none place-items-center text-muted-foreground ${FOCUS}`}>
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+        ))}
+        <form
+          className="flex min-h-[52px] items-center gap-2 px-3.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add(text);
+          }}
+        >
+          <Plus className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+          <input data-gallery-own-input value={text} disabled={full} onChange={(e) => setText(e.target.value)} placeholder={full ? `Up to ${MAX_OWN} of your own` : "Add your own moment: Someone cries"} aria-label="Add your own moment" maxLength={60} enterKeyHint="done" className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted-foreground" />
+          {text.trim().length >= 3 && !full && (
+            <button type="submit" data-gallery-own-add className={`nd-press h-9 flex-none rounded-[9px] bg-foreground/[0.12] px-3 text-[14px] font-extrabold outline-[1.5px] -outline-offset-[1.5px] outline-foreground ${FOCUS}`}>
+              Add
+            </button>
+          )}
+        </form>
+      </Group>
+      {sugg.length > 0 && !full && (
+        <div className="mt-2.5 flex flex-wrap gap-1.5" data-gallery-own-suggest>
           {sugg.map((s) => (
-            <button key={s} type="button" onClick={() => add(s)} className="inline-flex min-h-11 items-center gap-1.5 rounded-[2px] bg-secondary px-3 text-left text-[14px] font-semibold outline-1 -outline-offset-1 outline-border">
-              <Plus className="size-4 flex-none" aria-hidden /> {s}
+            <button key={s} type="button" onClick={() => add(s)} className={`nd-press inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-left text-[14px] font-semibold outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 ${FOCUS}`}>
+              <Plus className="size-3.5 flex-none" aria-hidden /> {s}
             </button>
           ))}
         </div>
       )}
-      {moments.length > 0 && (
-        <div className="mt-6" data-gallery-own-list>
-          <Label>Added</Label>
-          {moments.map((m, i) => (
-            <div key={m.label} className="border-t border-border py-3 first-of-type:border-t-0">
-              <div className="flex items-center gap-3">
-                <b className="min-w-0 flex-1 text-[16px] font-semibold leading-snug">{m.label}</b>
-                <span className="flex flex-none items-center gap-1" aria-label={`${m.points} points`}>
-                  <button type="button" aria-label="Fewer points" onClick={() => set(i, { points: Math.max(1, m.points - 1) })} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-input">
-                    <Minus className="size-4" aria-hidden />
-                  </button>
-                  <span className="type-caption w-12 text-center text-[20px] tabular-nums">{m.points}</span>
-                  <button type="button" aria-label="More points" onClick={() => set(i, { points: Math.min(20, m.points + 1) })} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-input">
-                    <Plus className="size-4" aria-hidden />
-                  </button>
-                </span>
-                <button type="button" aria-label={`Take off ${m.label}`} onClick={() => onChange(moments.filter((_, j) => j !== i))} className="grid size-11 flex-none place-items-center text-muted-foreground">
-                  <X className="size-5" aria-hidden />
-                </button>
-              </div>
-              <div className="mt-2">
-                <ChipRow
-                  data="gallery-own-by"
-                  items={[
-                    { id: "couch", label: "The couch settles it", ok: true },
-                    { id: "research", label: "Research settles it", ok: true },
-                  ]}
-                  value={m.by}
-                  onPick={(by) => set(i, { by: by as OwnMoment["by"] })}
-                />
-              </div>
-            </div>
-          ))}
-          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">The couch settles it: whoever sees it taps it, and the others confirm. Our research asks recaps after each {unit}, for moments they report.</p>
-        </div>
-      )}
-    </div>
+      <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
+        Each scores its points for whoever has that {flavor.startsWith("sport") ? "player" : "person"}. {alone ? "You run the game, so your word on it stands." : "Whoever runs the game says it happened, or two of you agree."}
+      </p>
+    </section>
   );
 }

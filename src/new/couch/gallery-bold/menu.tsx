@@ -346,7 +346,10 @@ function squareSpec(gm: GM, b: Base, input: Input, sport: SportView | null, chip
   const r = gm.addQuestion(s, kind.id, input.pg);
   if (!r.added || !Array.isArray(r.spec.ask)) return s;
   const one = { ...r.spec, ask: [r.spec.ask[r.index]] } as Spec;
-  return gm.check(one, input.pg).ok ? one : s;
+  if (!gm.check(one, input.pg).ok) return s;
+  // Asked each episode, it runs the rest of the season (a-ou: "Ep 6 to the finale"), where the season allows it.
+  const season = withSpan(one, { from: input.from, to: null });
+  return gm.check(season, input.pg).ok ? season : one;
 }
 
 export function MenuBody(p: MenuProps) {

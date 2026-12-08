@@ -363,18 +363,25 @@ export function RuleLine({ icon, label, value, changed, onClick, onUndo, data }:
  *  square stays outlined either way, so Start is still the one heavy fill; the heart itself fills when it's saved. */
 export function SaveHeart({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
-    <button type="button" data-gallery-save aria-pressed={on} aria-label={on ? "Saved. Tap to take it off your saved games" : "Save this game"} title={on ? "Saved" : "Save"} onClick={onToggle} className={`nd-press grid size-[52px] flex-none place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-input ${FOCUS}`}>
+    <button type="button" data-gallery-save aria-pressed={on} aria-label={on ? "Saved. Tap to take it off your saved games" : "Save this game"} title={on ? "Saved" : "Save"} onClick={onToggle} className={`nd-press grid size-[52px] flex-none place-items-center rounded-[12px] outline-[1.5px] -outline-offset-[1.5px] outline-edge ${FOCUS}`}>
       <Heart className="size-6" strokeWidth={2.25} fill={on ? "currentColor" : "none"} aria-hidden />
     </button>
   );
 }
 
-export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, busy, save, warn }: { line: string; label: string; tells: string; asked: string | null; onStart: () => void; onAsk?: (() => void) | null; disabled?: string | null; busy?: boolean; save?: { on: boolean; onToggle: () => void }; warn?: { text: string; fix: { label: string; onClick: () => void } | null; blocks?: boolean } | null }) {
+export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, busy, save, warn, summary }: { line: string; label: string; summary?: string; tells: string; asked: string | null; onStart: () => void; onAsk?: (() => void) | null; disabled?: string | null; busy?: boolean; save?: { on: boolean; onToggle: () => void }; warn?: { text: string; fix: { label: string; onClick: () => void } | null; blocks?: boolean } | null }) {
   return (
     <div data-gallery-startbar>
-      <p className={`truncate text-center text-[14px] text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
-        {disabled ?? line}
-      </p>
+      {summary && !disabled ? (
+        // The game as set, in the engine's sentence (B2, decision 8): its first clause the lead, the rest quiet.
+        <p data-gallery-summary className={`text-[14.5px] leading-[1.4] text-muted-foreground ${warn ? "mb-1" : "mb-2.5"}`}>
+          <b className="font-bold text-foreground">{summary.split(/(?<=[:.;])\s/)[0]}</b> {summary.split(/(?<=[:.;])\s/).slice(1).join(" ")}
+        </p>
+      ) : (
+        <p className={`truncate text-center text-[14px] text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
+          {disabled ?? line}
+        </p>
+      )}
       {warn && !disabled && (
         <p data-gallery-start-warn className="mb-1 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-[14px] leading-snug">
           <span>{warn.text}</span>
@@ -387,7 +394,7 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
       )}
       <div className="flex gap-2">
         {save && <SaveHeart on={save.on} onToggle={save.onToggle} />}
-        <button type="button" data-gallery-start onClick={onStart} disabled={!!disabled || busy || !!warn?.blocks} className="nd-press type-caption flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[3px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110 disabled:bg-secondary disabled:text-muted-foreground">
+        <button type="button" data-gallery-start onClick={onStart} disabled={!!disabled || busy || !!warn?.blocks} className="nd-press type-caption flex h-[52px] min-w-0 flex-1 items-center justify-center rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110 disabled:bg-secondary disabled:text-muted-foreground">
           <span className="truncate">{busy ? "Starting…" : label}</span>
         </button>
       </div>
@@ -422,15 +429,15 @@ export function ChoiceSquare({ c, chosen, onPick }: { c: ChangeState; chosen: bo
       data-off={off ? "" : undefined}
       onClick={onPick}
       aria-pressed={chosen}
-      className={`nd-press flex min-h-[112px] flex-col rounded-[4px] p-3 text-left ${FOCUS} ${chosen ? CHOSEN : off ? "border border-dashed border-edge text-muted-foreground" : "bg-secondary"}`}
+      className={`nd-press flex min-h-[112px] flex-col rounded-[14px] p-3 text-left ${FOCUS} ${chosen ? CHOSEN : off ? "border border-dashed border-edge text-muted-foreground" : "bg-secondary"}`}
     >
       <span className="flex items-start justify-between gap-2">
         <Pictogram id={c.icon} className={`size-8 ${off ? "opacity-55" : ""}`} />
         {chosen && <Check className="size-5" strokeWidth={3} aria-hidden />}
         {c.coming && !chosen && <span className="type-caption text-[11px] tracking-[0.05em]">Coming</span>}
       </span>
-      <b className="mt-auto pt-2 text-[15px] font-semibold leading-tight">{c.name}</b>
-      <span className="mt-0.5 line-clamp-3 text-[14px] leading-snug text-muted-foreground">{off ? c.why : c.line}</span>
+      <b className="mt-3 text-[15px] font-semibold leading-tight">{c.name}</b>
+      <span className={`mt-0.5 text-[14px] leading-snug text-muted-foreground ${off ? "" : "line-clamp-3"}`}>{off ? c.why : c.line}</span>
     </button>
   );
 }
