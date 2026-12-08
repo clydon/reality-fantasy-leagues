@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0 and E1 done; E2 built and run (results below); E3 next.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-08): E0, E1 and E2 done and confirmed (results below); E3 next.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -72,6 +72,12 @@ season's default of 45, so 60 can't be set. In every made game the saved game is
 tab. Found on the way (objective): Just me on a couch of four does nothing but a toast (Start still tells 3); Tonight's strip says
 Seal your winner locks at Episode 1 where the Games tab says the finale. The driver runs in shards on separate dev servers
 (`--shard=k/n`, each shard its own people and couches).
+**Confirmed 2026-12-08** (after the fixes 49190921 to 644c3c1b, round e2r 5a25cd4f, display names 27cc4571 and 4b718072; four servers,
+`--seats`): of the 193 ideas made by taps, **the couch 173 and bots 173 made as the same game, solo 87 (88 n/a: held off for one person, said
+with its need since e2r); 14 skip** (no taped season: the shows without a tape and the five sports ideas How long made reachable). Every
+failure left is the taped season's (6 ideas: the stand-in Dancing with the Stars page's moment, Survivor 50 not settling the title quote,
+no blindside moment). In every made game the saved game is the sheet's, every game shows on its Games tab, and a computer player is
+seated in every bots game.
 
 **The review stage, reused by every step** (the user, 2026-12-08: judge "the UI both as a presentation (intuitive and exciting,
 feels like a proper production-ready app controls) and functionality", built "where it makes most sense for long term reuse").

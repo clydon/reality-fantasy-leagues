@@ -602,12 +602,19 @@ async function makeOne(p, row, cr, fx) {
     await wait(p, 1200);
     await shot(p, path.join(dir, "2-made.jpg"));
     const undo = await p.getByRole("button", { name: /^undo$/i }).count();
-    const lg = await one(
+    // A cold server's first Start can take longer than the toast's wait: the league is waited for (up to a minute), not read once.
+    const madeQ = () =>
+      one(
       `SELECT l.id, l.slug, l.state->'settings' AS settings FROM leagues l JOIN league_memberships m ON m.league_id = l.id
         WHERE m.user_id = $1 AND l.created_at >= $2 AND l.stage_of IS NULL ORDER BY l.created_at DESC LIMIT 1`,
       // (a game in stages makes its game and a league for each stage, stage_of naming the game: the game is what was made)
       [maker, t0],
     );
+    let lg = await madeQ();
+    for (let i = 0; !lg && i < 30; i++) {
+      await wait(p, 2000);
+      lg = await madeQ();
+    }
     if (!lg) return { ...out, objective: { verdict: "fail", at: "Start", why: "Start made no league" } };
     out.league = lg.id;
     out.undo = !!undo;
@@ -657,7 +664,8 @@ async function run() {
   const found = JSON.parse(fs.readFileSync(path.resolve(".ui-atlas/e2e/creatable.json"), "utf8"));
   const rows = new Map(Cap.rowsOf(TRACKER).map((r) => [r.id, r]));
   const IDS = opt("ids", null)?.split(","), ONLY = opt("only", null);
-  const todo = found.filter((x) => x.verdict !== "say-only" && (!IDS || IDS.includes(x.id)) && (!ONLY || new RegExp(ONLY).test(x.id))).filter((x, i) => i % SHARDS === SHARD - 1);
+  // The shard's ideas first (by their place among all that play), then any --ids or --only within them.
+  const todo = found.filter((x) => x.verdict !== "say-only").filter((x, i) => i % SHARDS === SHARD - 1).filter((x) => (!IDS || IDS.includes(x.id)) && (!ONLY || new RegExp(ONLY).test(x.id)));
   const done = allResults();
   fs.mkdirSync(CASE_OUT, { recursive: true });
   const results = fs.existsSync(RESULTS) ? JSON.parse(fs.readFileSync(RESULTS, "utf8")) : {};

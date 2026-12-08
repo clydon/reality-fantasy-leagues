@@ -294,8 +294,10 @@ Newest first. The plan or archive section named holds the detail.
   https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **Then fixed** (49190921, 644c3c1b: the couch-size check, Just me, lock dates,
   games by their own names, the strip's draft, spans compared) **and round e2r designed and built** (5a25cd4f: a game before its
   first result, a game the couch is too small for; docs/design-round/e2r-*.md; story https://claude.ai/artifact/Hu6kgpGF6kx2SZyCE781YQ),
-  with real art on test seasons (test-art.js). **Waiting on the user's review of e2r**, then E2's one confirming run (all three
-  cases, shards on :3013/:3015/:3016), then E3.
+  with real art on test seasons (test-art.js). The user approved e2r; people by first name (display name, at most 15: 27cc4571, 4b718072;
+  migration 0474 renames the couch's seats on the next deploy). **E2 confirmed:** couch 173, bots 173, solo 87 (+88 n/a) of 193, every
+  failure left the taped season's (PLAN-e2e-games.md). **Next: E3** (a representative game through a taped season, four marks, both paces,
+  the three cases), then E4 with the review stage (ui-review.js).
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
