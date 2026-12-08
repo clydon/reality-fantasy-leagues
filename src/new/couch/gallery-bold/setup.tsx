@@ -55,7 +55,7 @@ export function Row({ label, sub, value, open, go, onClick, data, changed, onUnd
   const inner = (
     <>
       <span className="min-w-0 shrink">
-        <span className="flex items-center gap-2 text-[15.5px] font-bold leading-snug">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-bold leading-snug">
           {label}
           {changed && <em className="type-caption tag-slide rounded-[2px] bg-quiet-tag px-1.5 text-[11px] not-italic tracking-[0.05em] text-quiet-tag-foreground">Changed</em>}
         </span>
@@ -591,10 +591,11 @@ function AskedEpisodes({ episodes, more, each, input }: { episodes: number[]; mo
 // ---------- a sheet of questions ----------
 
 /** A sheet that mixes kinds (d-qtwists): each question its sentence, its kind's icon and word first, then when and its worth. */
-export function QuestionList({ asks, input, onOpen, staked }: { asks: Q[]; input: Input; onOpen: (i: number) => void; staked: boolean }) {
+export function QuestionList({ asks, input, onOpen, staked, skip }: { asks: Q[]; input: Input; onOpen: (i: number) => void; staked: boolean; skip?: (q: Q) => boolean }) {
   return (
     <Group data="questions">
       {asks.map((q, i) => {
+        if (skip?.(q)) return null;
         const kk = kindOfQuestion(q);
         const couch = (q.settle as { by?: string } | undefined)?.by === "couch";
         return (

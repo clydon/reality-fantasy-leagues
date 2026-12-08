@@ -369,14 +369,25 @@ export function SaveHeart({ on, onToggle }: { on: boolean; onToggle: () => void 
   );
 }
 
+/** The summary over Start: three lines, a tap opens the rest (and closes it). */
+function Summary({ text, className }: { text: string; className: string }) {
+  const [all, setAll] = useState(false);
+  const parts = text.split(/(?<=[:.;])\s/);
+  return (
+    <button type="button" data-gallery-summary aria-expanded={all} onClick={() => setAll(!all)} className={`block w-full text-left text-[14.5px] leading-[1.4] text-muted-foreground ${all ? "" : "line-clamp-3"} ${FOCUS} ${className}`}>
+      <b className="font-bold text-foreground">{parts[0]}</b> {parts.slice(1).join(" ")}
+    </button>
+  );
+}
+
 export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, busy, save, warn, summary }: { line: string; label: string; summary?: string; tells: string; asked: string | null; onStart: () => void; onAsk?: (() => void) | null; disabled?: string | null; busy?: boolean; save?: { on: boolean; onToggle: () => void }; warn?: { text: string; fix: { label: string; onClick: () => void } | null; blocks?: boolean } | null }) {
   return (
-    <div data-gallery-startbar>
+    // A toast rises above the Start bar, never over Start (data-toast-floor: ui/toast.tsx floorOf).
+    <div data-gallery-startbar data-toast-floor>
       {summary && !disabled ? (
-        // The game as set, in the engine's sentence (B2, decision 8): its first clause the lead, the rest quiet.
-        <p data-gallery-summary className={`text-[14.5px] leading-[1.4] text-muted-foreground ${warn ? "mb-1" : "mb-2.5"}`}>
-          <b className="font-bold text-foreground">{summary.split(/(?<=[:.;])\s/)[0]}</b> {summary.split(/(?<=[:.;])\s/).slice(1).join(" ")}
-        </p>
+        // The game as set, in the engine's sentence (B2, decision 8): its first clause the lead, the rest quiet; three lines at most,
+        // a tap reads it all (B3's checks: a long game's sentence took half the screen).
+        <Summary text={summary} className={warn ? "mb-1" : "mb-2.5"} />
       ) : (
         <p className={`truncate text-center text-[14px] text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
           {disabled ?? line}

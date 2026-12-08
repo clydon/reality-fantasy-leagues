@@ -21,6 +21,8 @@ import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";
 import { DescribeBody, type AnswerGame } from "./describe";
 import { openQuestions } from "./open-questions";
 import { TeamControl, teamLine, type TeamSet } from "./team-control";
+import { BankHero, PicProvider, SEAT_COLOURS, type PicCtx } from "./pictures";
+import { BankTop, ChangeLevel, DraftWayPart, PicAndCtls, TeamPart, WaysToBet, perOneOf } from "./change-level";
 import { DraftControl, type Setting } from "./draft-control";
 import { draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
@@ -28,7 +30,7 @@ import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
-import { ChipRow, ChoiceSquare, ControlView, Controls, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, Timeline } from "./parts";
+import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, Timeline } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
@@ -127,11 +129,6 @@ type Level =
 
 type BotLevel = "easy" | "normal" | "sharp";
 type Bots = { n: number; level: BotLevel };
-const BOT_LEVELS: [BotLevel, string][] = [
-  ["easy", "Easy"],
-  ["normal", "Normal"],
-  ["sharp", "Sharp"],
-];
 /** "2 computer players". */
 const botsWords = (b: Bots) => `${b.n} computer ${b.n === 1 ? "player" : "players"}`;
 
@@ -370,6 +367,31 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // The season's stats as far as you've seen them (the line's last five; Add a question's faces): never past your mark.
   const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport).data as CastStats | undefined;
   const faces = useMemo(() => ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo })), [stats]);
+  // The pictures' world (B3): the couch (computer players after you), the cast still in as far as you've seen, the game's episodes,
+  // the next stage, the show's groups, a usual team's pace; never past your mark.
+  const picCtx = useMemo<PicCtx>(() => {
+    const members = input.marks.map((m) => ({ id: m.userId, name: m.name, you: m.you }));
+    const seats = Math.max(members.length, input.couch.members);
+    const couch = [...members, ...Array.from({ length: seats - members.length }, (_, i) => ({ id: `seat-${i}`, name: "?" })), ...Array.from({ length: game?.bots?.n ?? 0 }, (_, i) => ({ id: `bot-${i}`, name: "Bot", bot: true }))].map((m, i) => ({ ...m, colour: SEAT_COLOURS[i % SEAT_COLOURS.length] }));
+    const se = game ? spanEpisodes(game.span, input) : null;
+    const next = input.stages.find((s, i) => i > 0 && s.at != null && s.at > input.from) ?? null;
+    const asks = (Array.isArray(game?.spec.ask) ? game!.spec.ask : []) as { ask?: string; answer?: string }[];
+    return {
+      couch,
+      faces,
+      eps: se?.list ?? [],
+      more: !!se?.more,
+      stageAt: next?.at ?? null,
+      stageName: next?.name ?? null,
+      groups: ((stats?.groups ?? []) as { name: string; colour: string }[]).filter((g) => g.colour),
+      perOne: perOneOf(stats),
+      ep: input.ep,
+      person: input.nouns.person,
+      people: input.nouns.people,
+      group: (input.nouns as { group?: string }).group ?? "group",
+      bets: asks.filter((q) => q.answer !== "ticket" && q.ask).map((q) => say(String(q.ask), input.nouns, true).replace(/\?$/, "")),
+    };
+  }, [input, game, faces, stats]);
   const keptNow = useKept();
   // Left part-way (closed before Start): kept for the visit, for Choose a game's Pick up where you left off (BACKLOG 292).
   const keepRef = useRef<{ game: Game | null; levels: Level[] }>({ game: null, levels: [] });
@@ -666,7 +688,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const q = asks[0];
       const when = q.asked === "each" ? `Each ${input.ep}` : "Once";
       const ask = say(String(q.ask ?? ""), input.nouns, true);
-      if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
+      if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
       const kind = kindOfQuestion(q).word;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
     }
@@ -676,7 +698,18 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // The span once: the engine's sentence may already say it.
     const says = first.includes(stretch.replace(/\.$/, "")) || /finale|last game/i.test(first);
-    return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.trim();
+    // The engine says a line and then its value again ("over or under 5.5 (5.5)"): once (BACKLOG 437).
+    return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim();
+  };
+  /** A part's level's summary (B3): the engine's sentences after its first (each part says itself: "Every two episodes the lowest
+   *  scorer over them is out."), so a value set on the level is said as it changes; the team's and scoring's in the first. */
+  const levelSummaryOf = (g: Game, row: string): string => {
+    const v = gm.check(g.spec, pg);
+    const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
+    const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
+    const rest = all.slice(1).filter((x) => row === "scoring" || !/^Scored by the show's rules\.?$/i.test(x));
+    const lead = row === "play" || row === "scoring" || !rest.length ? [first] : [];
+    return [...lead, ...rest].join(" ").replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim() || summaryOf(g);
   };
   /** A game's own screen and its Start bar: Set it up's, and under Describe's answer (D4, with the words their game came from). */
   const gameScreen = (game: Game, said: string | null = null, top: ReactNode = null, blocked: string | null = null) => {
@@ -867,22 +900,43 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const playName = gm.playRow(game.spec).name;
     const qGame = gm.kindOf(game.spec) === "questions";
     title = ROW_TITLE[row] ?? (row === "play" ? (gm.kindOf(game.spec) === "draft" ? "How you get them" : qGame ? "Ways to ask" : playName) : gm.ROWS.find((r) => r.id === row)?.name ?? row);
-    subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
+    // How you get them says what the draft is shared among (d-draftway): who's still in, and how many of you.
+    const seats = input.couch.members + (game.bots?.n ?? 0);
+    subtitle = row === "play" && gm.kindOf(game.spec) === "draft" && pg.pool ? `${say(game.name, input.nouns, true)} · ${pg.pool} still in, ${seats} of you` : `${say(game.name, input.nouns, true)} · ${input.label}`;
     backTo = { label: `Back to ${game.name}`, onClick: back };
     // A game of questions' own row: its ways to ask (its questions are on the setup itself, and Add a question is its own level).
     const shown = row === "play" && qGame ? states.filter((c) => c.id !== "addq" && !c.sheet) : states;
     const scoredByMoments = row === "scoring" && OWN_MOMENTS && !input.sport && !!input.couch.id && (gm.expand(game.spec).score as { by?: string } | undefined)?.by === "moments" && !Array.isArray(game.spec.stages);
     body = (
       <>
-        <ChangeBody row={row} states={shown} exclusive={EXCLUSIVE.has(row)} focus={level.focus} gm={gm} game={game} pg={pg} nouns={input.nouns} onSpec={(s) => change(row, s)} onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])} onSheet={(sheet) => sheet === "question" && push({ k: "addq" })} onSay={setSaid} onBots={(b) => setGame({ ...game, bots: b })} />
+        <ChangeBody
+          row={row}
+          states={shown}
+          exclusive={EXCLUSIVE.has(row)}
+          focus={level.focus}
+          gm={gm}
+          game={game}
+          pg={pg}
+          nouns={input.nouns}
+          stage={{ at: picCtx.stageAt, name: picCtx.stageName }}
+          onSpec={(s) => change(row, s)}
+          onFocus={(id) => setLevels((ls) => [...ls.slice(0, -1), { k: "change", row, focus: id }])}
+          onSheet={(sheet) => sheet === "question" && push({ k: "addq" })}
+          onSay={setSaid}
+          onBots={(b) => {
+            // More seats, smaller limits: the game fitted to them, said with Undo (round 24c).
+            const fit = gm.fitToLimits(game.spec, { ...pg, bots: b?.n ?? 0 });
+            setGame({ ...game, bots: b, spec: fit.spec });
+            if (fit.fitted.length) toast(fit.fitted.map((f) => f.said).join("; "), { undo: () => setGame(game) });
+          }}
+        />
         {scoredByMoments && <OwnMomentsPart flavor={flavor} moments={game.own} alone={aloneIn(game, input)} onChange={(own) => setGame({ ...game, own })} />}
       </>
     );
-    foot = (
-      <button type="button" data-gallery-done onClick={back} className="nd-press flex h-[52px] w-full items-center justify-center rounded-[3px] text-[16px] font-bold outline-1 -outline-offset-1 outline-input">
-        Done
-      </button>
-    );
+    // The level's foot is the game's Start bar (the mock's setup()): its summary leads with the game, so a value the picture doesn't
+    // draw is said there as it changes (round 24c: "said in the summary over Start").
+    const gfoot = gameScreen(game).foot;
+    foot = <StartBar {...gfoot.props} summary={`${say(game.name, input.nouns, true)}: ${levelSummaryOf(game, row)}`} />;
   } else if (game && level.k === "question") {
     // One of a sheet's questions (d-qtwists ›): its sentence and rows, who settles it; Remove with Undo.
     const list = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
@@ -1156,7 +1210,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} back={backTo} foot={foot}>
       <div ref={scroller} data-gallery={level.k} data-gallery-base-open={game?.base.id} className="min-h-[58dvh] pb-2">
-        {body}
+        <PicProvider value={picCtx}>{body}</PicProvider>
       </div>
     </Sheet>
   );
@@ -1298,10 +1352,18 @@ function BaseBody(p: {
   const rowName = (r: string) => (r === "play" ? (kind === "draft" ? "How you get them" : play.name) : r === "compete" ? "How you win" : gm.ROWS.find((x) => x.id === r)?.name ?? r);
   const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
   const bank = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
+  // B3: the couch's limits count its computer players; a game's own parts read and write through them.
+  const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+  const setPlay = (s: Spec) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } });
+  const playStates = kind === "draft" || kind === "pick" ? gm.changeStates(game.spec, "play", pgB) : [];
+  const capPart = playStates.find((c) => c.id === "cap" && c.on) ?? null;
+  const picks = playStates.find((c) => c.id === "pickmeans" && c.on && c.controls.length) ?? null;
+  // Secret Traitors make the game what it is (d-traitors): drawn on the setup, not only a level down under Twists.
+  const traitors = p.top ? null : (gm.changeStates(game.spec, "twists", pgB).find((c) => c.id === "traitors" && c.on) ?? null);
   const scored = kind === "draft" || kind === "pick";
   // The parts in view (decision 8): the game's own, how you get them (drafts), scoring (drafts and picks), bets (a bets game), how you
   // win (every game, decision 19), how long and pace. The rest fold under More rules, each with its value on its row.
-  const inView = new Set<string>(["compete", ...(kind === "draft" || (kind !== "questions" && !play.headline) ? ["play"] : []), ...(scored ? ["scoring"] : []), ...(bank ? ["bets"] : [])]);
+  const inView = new Set<string>(["compete", ...(kind === "draft" || (kind !== "questions" && !play.headline) ? ["play"] : []), ...(scored ? ["scoring"] : []), ]);
   const folded = ALL_ROWS.filter((r) => (!!p.top || !inView.has(r)) && !(r === "play" && (kind === "questions" || play.headline)) && !(r === "scoring" && !values.scoring));
   const [opened, setOpened] = useState<string | null>(null);
   const toggle = (id: string) => setOpened((x) => (x === id ? null : id));
@@ -1440,10 +1502,12 @@ function BaseBody(p: {
           )}
           {/* The game's own (part 1): a question's sentence, a sheet's sentences, a team's numbers. */}
           {kind === "questions" && one && qSetup(0, p.said ?? null)}
+          {bank && <BankTop gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => p.setGame({ ...game, spec: s, before: "bets" in game.before ? game.before : { ...game.before, bets: game.spec } })} />}
           {kind === "questions" && asks.length > 1 && (
             <section data-gallery-own-part>
               {bank && <PartLabel aside={`each ${input.ep}`}>The bets</PartLabel>}
-              <QuestionList asks={asks as never} input={input} onOpen={p.onQuestion} staked={bank} />
+              {/* A ticket is a way to bet, drawn under Ways to bet, not one of the bets (BACKLOG 437). */}
+              <QuestionList asks={asks as never} input={input} onOpen={p.onQuestion} staked={bank} skip={(q) => q.answer === "ticket"} />
             </section>
           )}
           {kind === "questions" && (
@@ -1460,10 +1524,36 @@ function BaseBody(p: {
               )}
             </div>
           )}
-          {kind === "draft" && (
-            <section data-gallery-own-part className="rounded-[14px] bg-secondary p-3.5">
-              <TeamControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={input.nouns.person} people={input.nouns.people} {...teamWiring(gm, game.spec, pg, (s) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } }))} />
+          {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} />}
+          {capPart && (
+            <section data-setup-cap className="mt-2.5">
+              <BankHero n={Number(capPart.controls.find((k) => k.id === "total")?.value ?? 100)} line={`points to spend on ${Number((game.spec.get as { each?: number } | undefined)?.each ?? 3)}`} />
+              <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary">
+                <PicAndCtls c={capPart} spec={game.spec} onSet={(id, v) => setPlay(gm.setControl(game.spec, "cap", id, v, pgB))} />
+              </div>
             </section>
+          )}
+          {traitors && (
+            <section data-setup-traitors className="mt-[22px]">
+              <PartLabel>{traitors.name}</PartLabel>
+              <div className="overflow-hidden rounded-[14px] bg-secondary">
+                <PicAndCtls c={traitors} spec={game.spec} onSet={(id, v) => p.setGame({ ...game, spec: gm.setControl(game.spec, "traitors", id, v, pgB), before: "twists" in game.before ? game.before : { ...game.before, twists: game.spec } })} />
+              </div>
+            </section>
+          )}
+          {picks && (
+            <section data-gallery-own-part data-setup-picks className="overflow-hidden rounded-[14px] bg-secondary">
+              <PicAndCtls c={picks} spec={game.spec} labels={{ means: "Pick", each: `Picks ${input.ep === "episode" ? "an" : "a"} ${input.ep}` }} onSet={(id, v) => setPlay(gm.setControl(game.spec, "pickmeans", id, v, pgB))} />
+            </section>
+          )}
+          {bank && (
+            <WaysToBet
+              gm={gm}
+              spec={game.spec}
+              pg={pgB}
+              onPick={(c) => (c.why && !c.on ? toast.quiet(`${c.name}: ${c.why}`) : p.onPopular(c.id, "bets"))}
+              onSet={(c, id, v) => p.setGame({ ...game, spec: gm.setControl(game.spec, c.id, id, v, pgB), before: "bets" in game.before ? game.before : { ...game.before, bets: game.spec } })}
+            />
           )}
           {game.base.moment && <MomentRow input={input} game={game} setGame={p.setGame} gm={gm} />}
         </>
@@ -1725,90 +1815,54 @@ function teamWiring(gm: GM, spec: Spec, pg: Input["pg"], onSpec: (s: Spec) => vo
   };
 }
 
-function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean; focus?: string; gm: GM; game: Game; pg: Input["pg"]; nouns?: Input["nouns"]; onSpec: (s: Spec) => void; onFocus: (id: string) => void; onSheet: (s: string) => void; onSay: (s: string) => void; onBots?: (b: Bots | null) => void }) {
-  const { states, gm, game, pg } = p;
-  // The square whose controls show: the one tapped last, else the first that's on.
-  const focus = p.focus ?? states.find((s) => s.on)?.id ?? (game.bots && states.some((s) => s.start === "bot") ? "bot" : null);
+function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean; focus?: string; gm: GM; game: Game; pg: Input["pg"]; nouns?: Input["nouns"]; stage: { at: number | null; name: string | null }; onSpec: (s: Spec) => void; onFocus: (id: string) => void; onSheet: (s: string) => void; onSay: (s: string) => void; onBots?: (b: Bots | null) => void }) {
+  const { gm, game } = p;
+  // The couch's limits count its computer players (limitsFor reads pg.bots).
+  const pg = { ...p.pg, bots: game.bots?.n ?? 0 };
+  const states = p.states.map((c) => ({ ...c, controls: gm.changeStates(game.spec, p.row, pg).find((x) => x.id === c.id)?.controls ?? c.controls }));
+  const botsOff = gm.botsFit(game.spec);
+  const bots = game.bots && !botsOff ? game.bots : null;
+  /** A tap on a change: a sheet opens its own; computer players on and off; one that can't be had says why; a setting of the game
+   *  (one of a few, or nothing to turn off) stays on; a toggle comes off on a second tap. */
   const pick = (c: ChangeState) => {
     if (c.sheet) return p.onSheet(c.sheet);
-    // Computer players (E1a): on with one at Normal, off again on a second tap; dashed with why on a game they can't play yet.
     if (c.start === "bot") {
-      const why = c.why ?? gm.botsFit(game.spec);
-      if (why) return p.onSay(`${c.name}: ${why}`);
+      const why = c.why ?? botsOff;
+      if (why && !bots) return p.onSay(`${c.name}: ${why}`);
       p.onFocus(c.id);
-      if (!game.bots) p.onBots?.({ n: 1, level: "normal" });
-      else if (focus === c.id) p.onBots?.(null);
-      return;
+      return p.onBots?.(bots ? null : { n: 1, level: "normal" });
     }
     if (c.start) return p.onSay(`${c.name}: Start tells nobody, and the game is yours alone.`);
-    if (c.why && !c.on) return p.onSay(`${c.name}: ${c.why}`);
+    if (c.why && !c.on) return p.onSay(c.why.startsWith(c.name) ? c.why : `${c.name}: ${c.why}`);
     p.onFocus(c.id);
     if (c.on) {
-      if (!p.exclusive && gm.changeById(c.id) && (gm.CHANGES.find((x) => x.id === c.id) as { apply?: unknown } | undefined)) {
-        // A change that's a setting of the game (how many, the draft) stays on; one that's a toggle comes off on a second tap.
-        const ch = gm.CHANGES.find((x) => x.id === c.id) as unknown as { off?: unknown; apply?: unknown };
-        if (ch.off && focus === c.id) p.onSpec(gm.dropChange(game.spec, c.id, pg));
-      }
+      const ch = gm.CHANGES.find((x) => x.id === c.id) as unknown as { off?: unknown } | undefined;
+      if (!p.exclusive && ch?.off) p.onSpec(gm.dropChange(game.spec, c.id, pg));
       return;
     }
     p.onSpec(gm.applyChange(game.spec, c.id, pg));
   };
-  const cells: ReactNode[] = [];
-  // A draft's Your team opens on the team (round 1), then how the draft runs (round 2), each one control; the row's toggles below.
-  const team = states.some((c) => c.id === "size" && c.on);
-  const draft = team ? states.find((c) => c.id === "draft" && c.on) : undefined;
-  const botsOff = gm.botsFit(game.spec);
-  const bots = game.bots && !botsOff ? game.bots : null;
-  states.forEach((c) => {
-    if (c.start === "bot" && botsOff && !c.why) c = { ...c, why: botsOff };
-    if (c.start === "bot") {
-      cells.push(<ChoiceSquare key={c.id} c={bots ? { ...c, line: `${botsWords(bots)}, ${bots.level === "normal" ? "playing as a regular would" : bots.level === "easy" ? "playing it easy" : "playing sharp"}` } : c} chosen={!!bots} onPick={() => pick(c)} />);
-      if (bots && focus === c.id)
-        cells.push(
-          <Controls
-            key="bot-controls"
-            controls={[
-              { id: "n", label: "How many", kind: "stepper", range: [1, 5], def: 1, more: false, value: bots.n },
-              { id: "level", label: "How sharp", kind: "segment", options: BOT_LEVELS, def: "normal", more: false, value: bots.level },
-            ]}
-            onSet={(id, v) => p.onBots?.(id === "n" ? { ...bots, n: Math.max(1, Math.min(5, Number(v) || 1)) } : { ...bots, level: v as BotLevel })}
-          />
-        );
-      return;
-    }
-    // Your team (D4b round 1) and the draft (round 2) lead the level as controls (below), not as squares among the row's changes.
-    if (c.id === "size" && team) return;
-    if (c.id === "draft" && draft) return;
-    cells.push(<ChoiceSquare key={c.id} c={c} chosen={c.on} onPick={() => pick(c)} />);
-    if (c.id === focus && c.on && c.controls.length) {
-      // The controls go right after the row this square ends, across both columns.
-      const i = cells.length;
-      const fill = i % 2 === 1 ? 1 : 0;
-      void fill;
-      cells.push(
-        <Controls
-          key={`${c.id}-controls`}
-          controls={c.controls}
-          onSet={(id, v) => p.onSpec(gm.setControl(game.spec, c.id, id, v, pg))}
-        />,
-      );
-    }
-  });
+  const kind = gm.kindOf(game.spec);
+  const top = p.row === "play" && kind === "draft" && states.some((c) => c.id === "draft" && c.on) ? <DraftWayPart gm={gm} spec={game.spec} pg={pg} onSpec={p.onSpec} person={p.nouns?.person ?? "castaway"} /> : null;
   return (
-    <div className="flex flex-col">
-      {team && (
-        <div className="mb-7">
-          <TeamControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={p.nouns?.person ?? "castaway"} people={p.nouns?.people ?? "castaways"} {...teamWiring(gm, game.spec, pg, p.onSpec)} />
-        </div>
-      )}
-      {draft && (
-        <div className="mb-7 border-t border-border/70 pt-6">
-          <DraftControl spec={game.spec} pool={pg.pool} couch={pg.couch ? pg.couch + (game.bots?.n ?? 0) : null} person={p.nouns?.person ?? "castaway"} people={p.nouns?.people ?? "castaways"} controls={draft.controls} {...settingsWiring(gm, game.spec, pg, p.onSpec)} />
-        </div>
-      )}
-      <p data-gallery-change-lead className={`mb-4 leading-snug ${team ? "border-t border-border/70 pt-5 text-[15px] text-muted-foreground" : "text-[16px]"}`}>{p.exclusive ? `Pick one for ${game.name}.` : team ? "More for your team: each says what it changes." : `Turn on what suits ${game.name}; each says what it changes.`}</p>
-      <div className="grid grid-cols-2 gap-3 [grid-auto-flow:dense]">{cells}</div>
-    </div>
+    <ChangeLevel
+      row={p.row}
+      states={states}
+      exclusive={p.exclusive}
+      focus={p.focus}
+      gm={gm}
+      spec={game.spec}
+      pg={pg}
+      kind={kind}
+      bots={bots}
+      botsWhy={botsOff}
+      stage={p.stage}
+      top={top}
+      onSpec={p.onSpec}
+      onPick={pick}
+      onSet={(c, id, v) => p.onSpec(gm.setControl(game.spec, c.id, id, v, pg))}
+      onBots={(b) => p.onBots?.(b ? { n: Math.max(1, Math.min(gm.MAX_BOTS, b.n)), level: b.level as BotLevel } : null)}
+    />
   );
 }
 

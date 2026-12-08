@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 437 (2026-12-07), its next 438.
+  main session numbers past the blocks meanwhile: 400 to 438 (2026-12-07), its next 439.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -927,15 +927,29 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**438. Start a game's pictures and limits: B3's two choices and what its last look left (2026-12-07).** Built in B3 (story
+https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Waiting on you:** (1) **limits by the episodes left:** with two episodes left
+you can set 5 lives, knockouts every 4 or a race to 100; decision 14 limits by the couch and the cast only. Recommended: add the
+episodes left as a third limit (Lives and Every how many stop there, "The most: 2 episodes left"); else keep decision 14 and let the
+picture and caption say it, as built. (2) **Ways to bet on a betting pool:** the mock drew A stake on each guess beside the bank; in the
+engine a stake (and double or nothing, a pot, a lone answer, a jackpot) replaces the bank, so the build offers only what keeps it (Parlay,
+Build a ticket) and the rest stay under More rules › Bets. Recommended: keep it; the other way is engine work. **Listed, not chased**
+(DESIGN-PROCESS.md's one confirming look): the sheet's sticky header cuts content with no edge (the Sheet, app-wide); a stepper low on a
+level can change a picture above the view (only the draft's ways scroll it back); d-scoring's list of the show's moments with − and +
+isn't on the Scoring level (The show's points stays a row; B0's editor is the maker's Scoring page); the cap's prices are the mock's
+sample and keepers are silhouettes; on a merged season One from each has one tribe to ring, and a shake-up marks only a stage whose start
+is known; a caption can repeat the summary (the copy pass); d-stages-minis isn't shot (mini-games open their own sheet); Last one
+standing, Together and Most worth are dimmed with the engine's reason on a fantasy league where the mock drew them playable.
+**For B6's walks:** check-draft-control.js reads the old way words ("By turns", "Everyone picks their own"); a part's level ends in
+Start, not Done (`data-gallery-done` is gone). Size S.
+
 **437. Start a game's setup: B2's three choices and what its last look left (2026-12-07).** Built in B2 (story
 https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; PLAN-create-a-game.md's B2 line). **The user's three calls** (both checks flagged
 them): (1) a question's sentence and its rows both shown: **kept** (the user, 2026-12-07, "1 A"); (2) Asked in the question's group:
 **kept** ("2A"); (3) dashed edges: **kept as the mock draws them** (the user dislikes dashed styling in general, but: "Let's just go
-with the original mock up. I can always change it"; the plan's decision 33). **Listed, not chased** (DESIGN-PROCESS.md's one confirming look): a sheet of two
-or more questions' summary is the engine's sentence and repeats the line ("over or under 5.5 (5.5)", game-words); your own
-over/under's summary reads "…last?, over or under"; Scoring's "Yours · the couch settles it" wraps three lines beside its stepper; a
-betting pool lists Build a ticket among its bets as "A question"; More ways and More kinds keep the mock's centred grey (both checks
-read it as disabled); the app's toast covers Done for its ten seconds. **For B6's walks:** older dev checks (wizard-coverage.js,
+with the original mock up. I can always change it"; the plan's decision 33). **Listed, not chased** (DESIGN-PROCESS.md's one confirming look; B3 fixed the
+summary's repeated line, your own over/under's "…last?, over or under", Scoring's three-line tag, a ticket listed as "A question" and the
+toast over Done): More ways and More kinds keep the mock's centred grey (both checks read it as disabled). **For B6's walks:** older dev checks (wizard-coverage.js,
 walkthrough.js, check-start-a-game.js, check-team-control.js and others) tap rows that now sit under More rules (the new rows still
 carry `data-gallery-row`). Size S.
 

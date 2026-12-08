@@ -42,7 +42,8 @@ export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: s
           <div key={m.label} data-gallery-own-moment={i} className="flex min-h-[60px] items-center gap-2 py-1.5 pl-3.5 pr-1.5">
             <span className="min-w-0 flex-1">
               <b className="block font-bold leading-snug">{m.label}</b>
-              <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-good">Yours · {alone ? "your word" : "the couch"} settles it</span>
+              {/* Who settles them is said once, over the group (BACKLOG 437: the tag wrapped three lines beside its stepper). */}
+              <span className="text-[11.5px] font-extrabold uppercase tracking-[0.06em] text-good">Yours</span>
             </span>
             <Stepper data={`own-moment-${i}`} label={`Points for ${m.label}`} value={m.points} min={1} max={10} onSet={(v) => set(i, { points: Math.round(v) })} />
             <button type="button" aria-label={`Take off ${m.label}`} onClick={() => onChange(moments.filter((_, j) => j !== i))} className={`grid size-10 flex-none place-items-center text-muted-foreground ${FOCUS}`}>

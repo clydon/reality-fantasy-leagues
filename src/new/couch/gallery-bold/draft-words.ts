@@ -19,7 +19,8 @@ export function draftOf(spec: Spec) {
   return { way, shared: g.own !== "exclusive", money, priced };
 }
 
-export const WAY_TITLE: Record<Way, string> = { draw: "Out of a hat", blind: "Everyone picks their own", auction: "Bids", snake: "By turns" };
+// B3: the same words as How you get them's ways (d-draftway), on the setup's row and wherever the draft is said.
+export const WAY_TITLE: Record<Way, string> = { draw: "Out of a hat", blind: "Pick your own, in private", auction: "Bids", snake: "Draft in turns" };
 
 /** What each way asks of everyone, before anything else about it; picking your own reads as the game prices it. */
 export function wayAsks(way: Way, priced: "bids" | "market" | "cap" | null) {

@@ -615,6 +615,18 @@
 .tag-slide {
   animation: tag-slide 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Start a game's pictures (gallery-bold/pictures.tsx, B3): only what's new since the last value pops in (a heart, a face, a mask),
+   never the whole picture; none under reduced motion. */
+@keyframes pic-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pic-pop {
+  animation: pic-pop 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pic-pop { animation: none; }
+}
 /* The live view's football field, play by play (live-strip.tsx's Field, drawn by field-motion.js): the header (the snap, then
    the play's result), the field from above at 358 by 96 scaled to its width, and what's laid over it (the possession tag, the
    yards, the plates, the lower third). Its colours are the field's own, the same in either theme. */

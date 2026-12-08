@@ -1650,7 +1650,19 @@ function fitToLimits(spec, pg) {
     s = write(s, now);
     fitted.push({ key, was: v, now, said: words(v, now, l) });
   };
-  if (isDraft(s)) fit('size.each', (x) => x.get.each, (x, v) => setControl(x, 'size', 'each', v, pg), (was, now, l) => `Teams fitted to ${now} each (was ${was}): ${l.why.replace(/^The most: /, '')}`);
+  if (isDraft(s)) fit('size.each', (x) => x.get.each, (x, v) => setControl(x, 'size', 'each', v, pg), (was, now, l) => `Teams fitted to ${now} each (was ${was}): ${l.why.replace(/^The most: /, '').replace(', shared by ', ' for ')}`);
+  // B3: a team fitted down fits who plays too: a lineup you set is fewer than the team, your best few no more than it.
+  if (isDraft(s) && isObj(s.count) && isInt(s.get.each, 1)) {
+    const each = s.get.each;
+    const start = s.count.start;
+    const best = s.count.best;
+    const was = isInt(start) && start >= each && each > 1 ? start : isInt(best) && best > each ? best : null;
+    if (was !== null) {
+      const now = isInt(start) ? each - 1 : each;
+      s = setControl(s, 'size', 'n', now, pg);
+      fitted.push({ key: 'size.n', was, now, said: `${now} ${isInt(start) ? (now === 1 ? 'plays' : 'play') : 'count'} (was ${was})` });
+    }
+  }
   const roles = isObj(s.score) && isObj(s.score.roles) ? s.score.roles : null;
   if (roles) fit('traitors.count', (x) => x.score.roles.count, (x, v) => setControl(x, 'traitors', 'count', v, pg), (was, now) => `Traitors down to ${now} (was ${was})`);
   if (isObj(s.rank) && isObj(s.rank.teams)) fit('teams.of', (x) => x.rank.teams.of, (x, v) => setControl(x, 'teams', 'of', v, pg), (was, now) => `${now} teams (was ${was})`);

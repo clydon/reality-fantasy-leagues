@@ -83,7 +83,8 @@ test("changing the way fits the team, and says so", () => {
   s = C.setControl(s, "draft", "order", "snake", small);
   const r = C.fitToLimits(s, small);
   assert.equal(r.spec.get.each, 3);
-  assert.deepEqual(r.fitted.map((f) => f.said), ["Teams fitted to 3 each (was 5): 13 still in, shared by 4"]);
+  // B3: who plays fits with the team (a lineup you set is fewer than it).
+  assert.deepEqual(r.fitted.map((f) => f.said), ["Teams fitted to 3 each (was 5): 13 still in for 4", "2 play (was 3)"]);
   assert.ok(C.check(r.spec, small).ok);
   assert.deepEqual(C.fitToLimits(r.spec, small).fitted, [], "nothing more to fit");
   // Traitors past the couch.

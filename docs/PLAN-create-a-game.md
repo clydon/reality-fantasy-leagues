@@ -4,7 +4,8 @@
 > migrations 0472 and 0473, additive, applied locally only). A human walkthrough design session and its three follow-ups, all on
 > 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
 > is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review
-> (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h, three choices for the user); then B3.
+> (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
+> built** the same day, waiting on the user's review (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs, two choices: BACKLOG 438); then B4.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -160,6 +161,22 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   journey doc as Intent's spec and its R1–R5 as PFD's rules (nothing new met); PFD evaluate and Impeccable critique once each, one
   batch of fixes, one confirming look. Left: BACKLOG 437 (the user's three choices and the open list).
 - **B3, the pictures and limits:** the 43 drawn controls' pictures, the limits that follow the couch and cast.
+  **Built (2026-12-07, not pushed; story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs, frames p1–p30 and p11b by `scripts/dev-test/story-create-sheet.js
+  --only='^p' --out=.ui-atlas/stories/create-pictures/after`):** `gallery-bold/pictures.tsx` (Pic: a picture at its held height with its
+  line, held to two lines; only what's new pops in, `.pic-pop` in globals.css, none under reduced motion; PicCtx: the couch with a colour
+  per seat and its computer players, the cast still in as far as you've seen, the game's episodes, the next stage, the show's groups, a
+  usual team's points an episode from the season's points so far; the pictures of the pictures doc's table, ChangePicture by change, the
+  How you win tiles' WinArt, BankHero) and `gallery-bold/change-level.tsx` (CtlRow: a catalog control held to its `limit`, the + greyed
+  and "The most: …" under its label, the engine's own most said too; TRow: a change as a row with its box, its picture and controls open
+  under it; WinPart: the tiles in one panel, the chosen way's picture and values under it; ChangeLevel: Who's playing's and Over the
+  season's ways as one choice, every other row's changes in the mock's groups; TeamPart, DraftWayPart, BankTop, WaysToBet). Every part's
+  level now ends in the Start bar with a summary that leads with the part's own sentences (the mock's foot, replacing B2's Done); the
+  toast rises above the Start bar (`data-toast-floor`); a long summary shows three lines and a tap reads the rest. The catalog's
+  `fitToLimits` fits who plays with the team (a team fitted to 2 can't have 3 playing); its words "13 still in for 4". Ways to bet on a
+  betting pool are the ways that keep the bank (Parlay, Build a ticket); a ticket is no longer listed as "A question". BACKLOG 437's copy
+  slips fixed. Process: the pictures doc as the spec (nothing new met, so no Intent or PFD solve); each mock frame beside its render; PFD
+  evaluate and Impeccable critique once each as their own agents; one batch of fixes, one confirming look. Tests:
+  `tests/create-pictures-b3.test.js`. Left: BACKLOG 438 (two choices for the user and the open list).
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
@@ -168,6 +185,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 ## Open
 
 - **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
+- **B3's choices (BACKLOG 438):** limits by the episodes left (a third limit beside the couch and the cast), and whether a stake, double
+  or nothing or a pot can combine with a bank.
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

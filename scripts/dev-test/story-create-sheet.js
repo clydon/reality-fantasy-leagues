@@ -1,6 +1,7 @@
 // Dev-only test bank: Start a game's sheet (docs/PLAN-create-a-game.md step B1: the header, say it with examples, chips, squares with
 // Your own last, Every kind of game as tiles) and its setup (step B2: frames s1–s23, b4: the sentence with slots, Add a question, Your
-// own question, who settles it, More rules, the parts in order, Back keeping every choice) in each situation, for its screenshot story and its check. Real renders at a phone's
+// own question, who settles it, More rules, the parts in order, Back keeping every choice) and its pictures and limits (step B3: frames
+// p1–p30, one picture at the head of each part, steppers that stop at what this couch and cast allow) in each situation, for its screenshot story and its check. Real renders at a phone's
 // size on a dev server reading a database with real seasons (rfl_castprops: Survivor 51 mid-season, Below Deck 13 with no results
 // yet, The Challenge 42 all aired, and the stand-in sports seasons check-sports-couch.js leaves), as zt_nd_alex on gallery-fixture.js's
 // couch. Each frame keeps <id>.jpg (the first view), <id>.full.jpg (the whole sheet when it scrolls) and <id>.txt (its words); OVERLAP
@@ -109,7 +110,8 @@ async function sheet(p, seasonId) {
 }
 const tap = async (p, sel) => {
   const el = p.locator(sel).first();
-  await el.scrollIntoViewIfNeeded().catch(() => {});
+  // Centred, so a level's Start bar (B3: it's the level's foot now) never sits over what's tapped.
+  await el.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
   await el.click();
   await wait(p, 450);
 };
@@ -347,6 +349,211 @@ async function main() {
       await tap(p, backBtn);
       await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
     }, { full: false });
+    // ---- B3, the pictures and the limits (docs/PLAN-create-a-game.md; docs/design-round/create-a-game-pictures.md; mock frames
+    // d-fantasy, d-win*, d-draftway*, d-cap, d-scoring, d-bank, d-traitors, d-who-*, d-stages*, d-pool, d-qtwists). Shoot with
+    // --only='^p' --out=.ui-atlas/stories/create-pictures/after. ----
+    /** A game opened from the sheet: its square under a chip, else found in Every kind of game by its name. */
+    const openGame = async (pp, id, name, season = S.s51) => {
+      await sheet(pp, season);
+      for (const chip of [null, "fantasy", "picks", "questions", "bets", "party"]) {
+        if (chip) await tap(pp, `[data-gallery-chip="${chip}"]`);
+        if (await pp.locator(`[data-gallery-menu] [data-gallery-base="${id}"]`).count()) {
+          await tap(pp, `[data-gallery-menu] [data-gallery-base="${id}"]`);
+          break;
+        }
+        if (chip === "party") {
+          await tap(pp, "[data-gallery-every]");
+          await pp.locator("[data-gallery-find]").fill(name);
+          await wait(pp, 400);
+          await tap(pp, `[data-gallery-tile="${id}"]`);
+        }
+      }
+      await pp.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      await wait(pp, 800);
+    };
+    /** A part's level: its row in view, else under More rules. */
+    const level = async (pp, row) => {
+      if (!(await pp.locator(`[data-setup-row="${row}"]`).count())) await tap(pp, "[data-setup-row=more]");
+      await tap(pp, `[data-setup-row="${row}"]`);
+      await pp.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
+      await wait(pp, 400);
+    };
+    /** A stepper tapped n times, stopping where it greys (a limit or the engine's most). */
+    const step = async (pp, id, dir, n = 1) => {
+      const b = pp.locator(`[data-setup-stepper="${id}"] button[aria-label^="${dir}"]`).first();
+      for (let i = 0; i < n; i++) {
+        if (await b.isDisabled()) break;
+        await tap(pp, `[data-setup-stepper="${id}"] button[aria-label^="${dir}"]`);
+      }
+    };
+    const choose = (pp, id) => tap(pp, `[data-gallery-choice="${id}"]`);
+    const way = (pp, group, id) => tap(pp, `[data-setup-ways="${group}"] [data-option="${id}"]`);
+    const seg = (pp, id, v) => tap(pp, `[data-setup-seg="${id}"] [data-option="${v}"]`);
+    const into = (pp, sel, block = "center") => pp.locator(sel).first().evaluate((e, b) => e.scrollIntoView({ block: b }), block);
+    await frame("p1-team", "A fantasy league: the team as faces, the bench dimmed behind a rule; On a team, Who scores, how many of them (d-fantasy)", () => openGame(p, "fantasy", "Fantasy league"));
+    await frame("p2-team-all", "Everyone counts: every face lit, the bench and its rule gone, How many of them folds away", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await seg(p, "plays", "all");
+    }, { full: false });
+    await frame("p3-turns", "How you get them › Draft in turns: the snake drawn; the team fitted to the cast, said with Undo (d-draftway)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "play");
+      await way(p, "draft", "snake");
+      await wait(p, 300);
+    }, { full: false });
+    await frame("p4-turns-limit", "Back on the setup: On a team stops at what the cast allows, its + greyed, and says why", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "play");
+      await way(p, "draft", "snake");
+      await tap(p, backBtn);
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+      await wait(p, 5200);
+    }, { full: false });
+    await frame("p5-turns-undo", "Undo on the toast: back to picking your own, the team as it was", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "play");
+      await way(p, "draft", "snake");
+      await undoToast(p);
+      await wait(p, 300);
+    }, { full: false });
+    await frame("p6-bids", "Bids: one face, a bid of the budget; Everyone bids with under the ways (d-draftway-bids)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "play");
+      await way(p, "draft", "auction");
+      await into(p, "[data-setup-ways=draft]", "start");
+    }, { full: false });
+    await frame("p7-who-can-have", "Who you can have: one from each tribe, a slot for a pair, keepers, each its picture as it's turned on", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "play");
+      await way(p, "draft", "snake");
+      for (const id of ["spread", "slots", "keepers"]) await choose(p, id);
+    });
+    await frame("p8-win", "How you win: each way a small picture of how it ends; Race to a target chosen, its track below (d-win)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "compete");
+      await choose(p, "race");
+    });
+    for (const [id, to, note] of [["p9-race-100", "100", "A race to 100: the track's ticks follow, past the finale, the most points then wins"], ["p10-race-25", "25", "A race to 25: a few weeks at a usual team's pace"]])
+      await frame(id, note, async () => {
+        await openGame(p, "fantasy", "Fantasy league");
+        await level(p, "compete");
+        await choose(p, "race");
+        await seg(p, "to", to);
+        await into(p, "[data-setup-win-part]");
+      }, { full: false });
+    await frame("p11-knock", "Knockouts every 3, half out: the couch down the season, one left, the rest faded (d-win-knock)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "compete");
+      await choose(p, "knockouts");
+      await step(p, "every", "Raise", 2);
+      await seg(p, "out", "half");
+      await into(p, "[data-setup-win-part]", "start");
+    }, { full: false });
+    if (S.c42)
+      await frame("p11b-knock-season", "Knockouts over a whole season (The Challenge 42, all aired, at your own pace): the couch down the season, one left, the episodes after faded", async () => {
+        await openGame(p, "fantasy", "Fantasy league", S.c42);
+        await level(p, "compete");
+        await choose(p, "knockouts");
+        await into(p, "[data-setup-win-part]", "start");
+      }, { full: false });
+    for (const [id, n] of [["p12-h2h-2", "2"], ["p13-h2h-4", "4"]])
+      await frame(id, `Head to head, a final of the top ${n}: its bracket (d-win-h2h)`, async () => {
+        await openGame(p, "fantasy", "Fantasy league");
+        await level(p, "compete");
+        await choose(p, "matchups");
+        await seg(p, "playoffs", n);
+        await into(p, "[data-setup-win-part]", "start");
+      }, { full: false });
+    for (const [id, up, note] of [["p14-lives-2", 0, "Last one standing: 2 lives, 2 hearts, the tile above them too (d-win-standing)"], ["p15-lives-4", 2, "Lives to 4: two hearts pop in, the tile follows"], ["p16-lives-5", 3, "Lives to 5: the engine's most, its + greyed"]])
+      await frame(id, note, async () => {
+        await openGame(p, "lives", "Last one standing");
+        await level(p, "compete");
+        await step(p, "lives", "Raise", up);
+        await into(p, "[data-setup-win-part]", "start");
+      }, { full: false });
+    await frame("p17-lives-more", "A wrong pick forgiven and a buyback for 5: a shield, a token and its cost", async () => {
+      await openGame(p, "lives", "Last one standing");
+      await level(p, "compete");
+      await step(p, "mulligans", "Raise");
+      await step(p, "buyback", "Raise");
+      await step(p, "cost", "Raise", 5);
+      await into(p, "[data-setup-win-part]", "start");
+    }, { full: false });
+    await frame("p18-lives-back", "Back keeps every choice: lives at 4, Back, How you win again: still 4", async () => {
+      await openGame(p, "lives", "Last one standing");
+      await level(p, "compete");
+      await step(p, "lives", "Raise", 2);
+      await tap(p, backBtn);
+      await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+      await level(p, "compete");
+      await into(p, "[data-setup-win-part]", "start");
+    }, { full: false });
+    await frame("p19-coop", "Together on a prediction sheet: shared hearts over the couch (d-win-coop)", async () => {
+      await openGame(p, "sheet", "Prediction sheet");
+      await level(p, "compete");
+      await choose(p, "coop");
+      await into(p, "[data-setup-win-part]", "start");
+    }, { full: false });
+    await frame("p20-scoring", "Scoring: a captain wearing ×2; the finale lit ×2 on the season (d-scoring)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "scoring");
+      await choose(p, "captain");
+      await choose(p, "times");
+    });
+    await frame("p21-bank", "A betting pool: the big number, 100 / 500 / 1,000, A guess can take, At zero; Ways to bet in the page, a parlay and a ticket on (d-bank)", async () => {
+      await openGame(p, "bank", "Betting pool");
+      await choose(p, "parlay");
+    });
+    await frame("p22-traitors", "Secret Traitors: raised to 3, stopped there with why; masked, linked, named (d-traitors)", async () => {
+      await openGame(p, "traitors", "Secret Traitors");
+      await level(p, "twists");
+      if (!(await p.locator('[data-trow="traitors"][data-on]').count())) await choose(p, "traitors");
+      await step(p, "count", "Raise", 4);
+      await into(p, '[data-trow="traitors"]', "start");
+    }, { full: false });
+    await frame("p23-traitors-mole", "One Traitor, named Mole: one mask, no link", async () => {
+      await openGame(p, "traitors", "Secret Traitors");
+      await level(p, "twists");
+      if (!(await p.locator('[data-trow="traitors"][data-on]').count())) await choose(p, "traitors");
+      await step(p, "count", "Lower", 4);
+      const name = p.locator('[data-control="name"] input');
+      await name.fill("Mole");
+      await name.press("Enter");
+      await into(p, '[data-trow="traitors"]', "start");
+    }, { full: false });
+    await frame("p24-teams", "Who's playing › In teams, raised to 4: one each, + greyed with why (d-who-teams)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "who");
+      await way(p, "who", "teams");
+      await step(p, "of", "Raise", 3);
+    });
+    await frame("p25-share", "Share a team: one team card with its people (d-who-share)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "who");
+      await way(p, "who", "share");
+      await step(p, "people", "Raise");
+    }, { full: false });
+    await frame("p26-also", "Also: computer players beside you, a head start for newcomers", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "who");
+      await choose(p, "bot");
+      await choose(p, "handicap");
+      await into(p, '[data-trow="handicap"]');
+    }, { full: false });
+    await frame("p27-stages", "Over the season › A redraft on a shake-up: the strip, the ways, what starts a new draft (d-stages-shake)", async () => {
+      await openGame(p, "fantasy", "Fantasy league");
+      await level(p, "season");
+      await way(p, "season", "shakeup");
+    });
+    await frame("p28-pool", "A survival pool: picks drawn as silhouettes, ticked for who stays (d-pool)", async () => {
+      await openGame(p, "pool", "Survival pool");
+    });
+    await frame("p29-host", "A prediction sheet's twists: a rotating host and their questions as lines (d-qtwists)", async () => {
+      await openGame(p, "sheet", "Prediction sheet");
+      await level(p, "twists");
+      await choose(p, "host");
+    });
+    await frame("p30-cap", "A salary cap: the cap as the big number, a team like this filling it (d-cap)", () => openGame(p, "cap", "Salary cap"));
     // ---- Every kind of game ----
     await frame("e1-every", "Every kind of game: tiles by category, six each, search on top", async () => {
       await sheet(p, S.s51);
