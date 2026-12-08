@@ -281,6 +281,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Every game idea, end to end in the UI** (the user, 2026-12-08: "see if that can be created in the ui rather than just being
+  engine compatible ... Creation, gameplay, mid point, and end game"): [PLAN-e2e-games.md](PLAN-e2e-games.md). **E0 done:**
+  `scripts/dev-test/creatable.js` finds a tap path in Start a game for 180 of the engine's 241 playable ideas (156 by taps, 24 with
+  a stepper's number); the 61 left are mostly a question's slots the greedy search missed, then 19 details, 8 stages, 2 keepers.
+  **Next: E1** (settle the 61), then E2 (made in the UI, all 180), E3 (played through taped seasons, four marks), E4 (the review).
+
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
   B6. Story https://claude.ai/artifact/7Hu6um6AuEuniy4JC1WMS1. A fresh icon set is parked (BACKLOG 429).
