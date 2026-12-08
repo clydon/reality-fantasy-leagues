@@ -291,8 +291,11 @@ Newest first. The plan or archive section named holds the detail.
   Challenge 41, DWTS 34): couch 174 / solo 117 (+60 n/a) / bots 174 made as the same game, the rest the taped season's but one
   (BACKLOG 446); results in .ui-atlas/e2e/create/. **The review stage** (docs/UI-REVIEW-RUBRIC.md, `ui-review.js`) judged the 43 kinds
   as made: one bug (a ready-made square skips its couch-size check) and a design list (BACKLOG 447); story
-  https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **Waiting on the user's review.** Then: E2 compares a game's span (it doesn't
-  yet: "Episodes 8 to 10" passed as a season game), E3 (played through taped seasons, four marks, the three cases), E4.
+  https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **Then fixed** (49190921, 644c3c1b: the couch-size check, Just me, lock dates,
+  games by their own names, the strip's draft, spans compared) **and round e2r designed and built** (5a25cd4f: a game before its
+  first result, a game the couch is too small for; docs/design-round/e2r-*.md; story https://claude.ai/artifact/Hu6kgpGF6kx2SZyCE781YQ),
+  with real art on test seasons (test-art.js). **Waiting on the user's review of e2r**, then E2's one confirming run (all three
+  cases, shards on :3013/:3015/:3016), then E3.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
