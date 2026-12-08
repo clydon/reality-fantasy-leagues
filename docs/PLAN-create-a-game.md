@@ -8,7 +8,7 @@
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
 > **B4 (the watch along) built** the same day (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; its five choices settled, decisions 36 to 40,
 > 36 built); **B5 (sports) built** the same day (story https://claude.ai/artifact/CNhhiJ1JHpiUzLtpBhE7A4; its five choices settled, decisions 41
-> to 45, 42 built); then B6.
+> to 45, 42 built); next B5b (How it plays without opening a game: its design round, then a pause), then B6.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
