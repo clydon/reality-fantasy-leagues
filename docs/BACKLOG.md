@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 438 (2026-12-07), its next 439.
+  main session numbers past the blocks meanwhile: 400 to 439 (2026-12-07), its next 440.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -927,9 +927,17 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**439. A betting pool's other ways to bet, on top of its bank (engine; the user, 2026-12-07: "2A, log the engine work").** Today a
+stake on a guess, double or nothing, split the pot, only a lone right answer and a jackpot are each their own kind of bet game: turning
+one on in a betting pool takes the bank away (start-gallery CHANGES, row `bets`; probed in B3). The mock (d-bank) drew a stake beside
+the bank. The work: give each a rule for moving points between bank balances (a right bet paid from what the wrong ones staked, so a
+long shot few picked pays more; a week nobody's right rolling into a jackpot; a pot split among the right ones; a lone right answer
+taking it all; double or nothing staking any of your balance), in game-spec's scoring and its check, with tests; then the catalog's
+apply keeps the bank, and B3's WaysToBet (change-level.tsx) lists them, since it shows whatever keeps the bank. Size M.
+
 **438. Start a game's pictures and limits: B3's two choices and what its last look left (2026-12-07).** Built in B3 (story
-https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Decided (1), to build:** the episodes left as a third limit (the user, 2026-12-07: "1A"; the plan's decision 34). **Waiting on
-you:** (2) below. (1) was: **limits by the episodes left:** with two episodes left
+https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Decided:** (1) the episodes left as a third limit, to build (the user, 2026-12-07: "1A"; the plan's decision 34); (2) Ways to bet
+as built (the user: "2A"; decision 35; the engine work is 439). (1) was: **limits by the episodes left:** with two episodes left
 you can set 5 lives, knockouts every 4 or a race to 100; decision 14 limits by the couch and the cast only. Recommended: add the
 episodes left as a third limit (Lives and Every how many stop there, "The most: 2 episodes left"); else keep decision 14 and let the
 picture and caption say it, as built. (2) **Ways to bet on a betting pool:** the mock drew A stake on each guess beside the bank; in the

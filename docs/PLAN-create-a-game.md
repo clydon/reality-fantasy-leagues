@@ -112,6 +112,9 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 34. **Limits follow the episodes left too** (the user: "1A"): beside this couch and this cast, a stepper stops at what the game's
     episodes left can hold (Lives, Knockouts' Every how many), greys its + and says why ("The most: 2 episodes left"); a race's track
     says when it runs past. To build: BACKLOG 438.
+35. **A betting pool's Ways to bet are the ways that keep its bank** (the user: "2A"): Parlay and Build a ticket; a stake, double or
+    nothing, a pot, a lone answer and a jackpot are their own kinds of bet game under More rules › Bets. Letting them sit on a bank is
+    engine work, logged as BACKLOG 439.
 
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
@@ -190,8 +193,8 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 ## Open
 
 - **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
-- **B3's choices (BACKLOG 438):** limits by the episodes left: **decided, add them** (decision 34, to build); whether a stake, double
-  or nothing or a pot can combine with a bank: waiting on the user.
+- **B3's choices (BACKLOG 438):** limits by the episodes left: **decided, add them** (decision 34, to build); Ways to bet as built
+  (decision 35; the engine work is BACKLOG 439).
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.
