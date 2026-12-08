@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 439 (2026-12-07), its next 440.
+  main session numbers past the blocks meanwhile: 400 to 447 (2026-12-08), its next 448.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -926,6 +926,44 @@ listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the li
 into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
+
+**447. The design list from E2's UI review (2026-12-08; PLAN-e2e-games.md, the review stage).** Nine reviewers read 43 kinds of game as
+made (setup, Made, the game page, the Games tab row, solo and bots) against docs/UI-REVIEW-RUBRIC.md; verdicts in
+.ui-atlas/review/e2e-create/ (review.md merges them); story https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **One bug (objective):** a
+ready-made square skips the couch-size check its own change has: Secret Traitors for one person with two Traitors (and two players,
+two Traitors with a bot), Match the majority alone (every answer scores), and Out of a hat, auction and the host offered to one
+person then waiting forever. **The design list, by how many kinds ask:** the Games tab row names the base kind, not the game made
+(36 of 43: Secret Traitors as OUTLAST); the strip's move is wrong (18: "All set" while the draft is yours to start, "Invite someone to
+the couch" on a couch of four whose people haven't joined); a place before anything happens ("1st of 1", "T1 of 2": 26, and every
+solo page); raw usernames ("zt_e2e_maker starts it", a "Z" tile: 21) and "1 people"; the game's own rule lost after the setup (26:
+no pot, cut, opponent, prices, bounty on the page); computer players unmarked (36); bingo's card with no squares and Trivia's blank
+page; a solo tile that vanishes with no reason (19); 12 episode chips against "13 episodes" (11). Made with Undo reads production-ready
+in 29 kinds. Size L (a design round).
+
+**446. What E2 found the screens getting wrong (2026-12-08; PLAN-e2e-games.md E2, objective).** (1) **Just me does nothing on a
+couch of more than one:** Who's playing › Just me only toasts "Start tells nobody, and the game is yours alone"; the game doesn't
+change (CHANGES solo is `on: () => false`, nothing sets extras.join "locked"), the row never shows chosen, and Start still says "Tells 3
+who watch it". Either it sets the game to nobody joining (and Start tells nobody) or it isn't offered. (2) **Two lock times for one
+sheet:** Seal your winner (open until the finale) is "Fill in your sheet · Locks Wed 7:00 PM" (Episode 1) on Tonight's strip and
+"locks Wed, Mar 10" (the finale, right) on the Games tab's Also row (show/strip.tsx vs show/whats-on.tsx QuickRow). (3) **A race's
+target can't land on a round number:** Race to a target starts at the season's length × 3.6 rounded to 5 (45 on a 13-episode season);
+its Other stepper steps by 10 up to 1,000, so 60 can't be set without a chip first. Size S.
+
+**445. Start a game: the ideas the sheet can't make, named by E1 (2026-12-08; PLAN-e2e-games.md E1).** `creatable.js` (a beam now, a
+question's kind with its slot as one move, only the controls the question screen draws) makes 190 of the engine's 241 playable ideas
+by taps; each of the other 51 has a `tap` note on its tracker row, and `creatable.js --check` holds them. **44 UI gaps, by screen:**
+(A, 10 ideas) a question's What's counted for Who does it, Who does it most, Who does it first and chips (the row shows only for How many
+and Does it happen); (B, 3) a question's Asked has Each and Once, not the engine's Every few episodes and Each stage; (C, 4) What's
+counted lists only research's moments, not the results' (quit), the couch's own (fired by the captain), a stage starting or an episode
+fact; (E, 2) How many to name isn't on a question's screen; (F, 3) Add a question lacks who stays and how many with a secret role make
+the end; (G, 4) a sport's one-game questions asked once (who wins, the total, the margin) beside a stat question; (H, 1) a sport's week
+draft scored by stats (soccer); (I, 1) a streak's wrong picks forgiven; (J, 3) How they joined's multiplier (x0.5 only, no steps, no
+per slot); (K, 2) two ways to bet at once; (L, 1) worth less the later you call it; (M, 1) a bingo line's points; (N, 1) who draws a
+card; (O, 8) a stage's own game in Over the season (its kind, name, start, a second show). **On purpose:** the retired late lock (2,
+pace replaces it) and a weekly order of the game's own points (1). **Needs the couch:** Keepers (2, last season's game). **The same
+game:** 2 (research-only points vs the couch's moments at 0). E0 had also counted controls the screen doesn't draw (Open until, How
+many to name, From, Over the next, Asked's other two): that's why two ideas moved to gaps. Next: a design round's list (A, B and C
+first: they're the most ideas for one row each). Size M.
 
 **444. How it plays: what B5b's build left (2026-12-08).** Built in B5b (PLAN-create-a-game.md's B5b line and decisions 46 to 49;
 the design story https://claude.ai/artifact/DMkKooqcspY6dQyPu9K9jc). **Listed, not chased:** a desktop mouse held on a square doesn't

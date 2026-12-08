@@ -379,7 +379,9 @@ async function down() {
 // ---------- up: the season's copy, the players ----------
 
 /** A zt- copy of a recorded season: the show (same name and format), the season (moved to start next week), its episodes and cast. */
-async function copySeason(show, season, loadedId = null) {
+// `slug`: the copy's show slug (zt-pt-<show> by default; e2e-create.js keys its own zt-e2e-<show>, so neither one's down takes the
+// other's).
+async function copySeason(show, season, loadedId = null, { slug = SLUG(show) } = {}) {
   const { pool } = appCode();
   const Tapes = require("./tapes");
   const tape = Tapes.readTape(show, season);
@@ -393,7 +395,7 @@ async function copySeason(show, season, loadedId = null) {
     `INSERT INTO shows (slug, name, castaway_term, tribe_term, wiki_api_url, cast_section_heading, research_domains, format, kind, set_up_at, listing, episode_term, art_off)
      SELECT $2, name, castaway_term, tribe_term, wiki_api_url, cast_section_heading, research_domains, format, kind, set_up_at, listing, episode_term, true
        FROM shows WHERE id = $1 RETURNING id`,
-    [real.sid, SLUG(show)]
+    [real.sid, slug]
   );
   // The real season moved forward a whole number of weeks, to start about a week from today (weekdays and same-night
   // double episodes kept): every episode is still to air by the clock, so its lineups and picks stay open until its results

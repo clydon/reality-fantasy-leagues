@@ -1,0 +1,61 @@
+# The UI review rubric
+
+One rubric for every review of real screens: E2's games as made, E3's games at their marks, any story's shots. The packer
+(`scripts/dev-test/ui-review.js`) groups a run's shots and writes each group's manifest; a reviewer reads one group against this page
+and writes one verdict file in the shape below. The user, 2026-12-08: judge "the UI both as a presentation (intuitive and exciting,
+feels like a proper production-ready app controls) and functionality", and "our test need to determine objectively if the game works,
+then subjectively if it plays well thru the ui".
+
+The objective verdict (does the game work: pass or fail, by script) is never this page's. This page is the subjective one, in two
+parts kept apart, so a screen that works but looks unfinished, or looks finished but misleads, reads as exactly that.
+
+## Each screen gets two verdicts
+
+**1. Works for a person** (*as intended · needs a change · broken*)
+- **What to do now:** can someone tell what to do, how, and by when, from wherever they are (Tonight's strip, the game page, the Games
+  tab)? Is a move that's waiting obvious, and one that's done confirmed? How many taps?
+- **The game as its rules work:** lives as lives, a streak as a streak, head to head as this week's opponent and a record, a race as
+  distance to the line, a bank as a balance, knockouts as who's out and when, a stage as where you are in the season. Can you see why
+  your score is what it is?
+- **Context and comparison:** does each player get everything they need to understand where the game stands for them, and, where it's
+  a competition, how they compare (their matchup, the gap to the leader, who's still alive, what others picked once shown)?
+- **Words that agree:** do this screen's words agree with each other and with the other screens (a lock time, a count, who's told)? A
+  promise the game doesn't keep is *broken*.
+- **The human guards:** a mis-tap or Back costs nothing; a double tap does one thing; every tap answers at once.
+- **Alone and with bots:** solo, does it still read as a game (standings of one, a score against what?); with bots, do their moves and
+  places read as players'?
+
+**2. Feels finished** (*production-ready · close · rough*)
+- **Intuitive:** the one thing first (the lay of the land test), Joanna and Andrew on instinct, Conor finding the numbers beside the
+  decision (the busy test; docs/DESIGN-ROUND-PACKET.md).
+- **Exciting:** does it feel like the show and the game, with something to look forward to, or like a form? Motion and pictures that
+  carry the game, not decoration.
+- **Production-grade controls:** controls look and behave like a shipped app's (steppers, segments, sheets, toasts), sized for a thumb,
+  nothing clipped, overlapping or misaligned at 390, no placeholder words, no debug, no empty boxes.
+- **One system:** the design system's type, colour and spacing (UX direction A, Lower Third); cards on a sheet as the mock draws them.
+
+## A verdict file
+
+`<group>.json` beside the group's manifest:
+
+```json
+{
+  "group": "pool",
+  "screens": [
+    {
+      "shot": "win.standing/3-game.jpg",
+      "screen": "game page",
+      "works": "needs a change",
+      "finished": "close",
+      "notes": [
+        { "lens": "context", "what": "1st of 1 before anyone else has joined reads as a result", "change": "say who's in and who's still to join until the first lock", "kind": "works" }
+      ]
+    }
+  ],
+  "summary": "one or two sentences for the group"
+}
+```
+
+`works`: as intended · needs a change · broken. `finished`: production-ready · close · rough. A note's `kind` is `works` or
+`finished`; `change` names the screen and the change, never a fix made on the spot. `ui-review.js report` merges the files into the
+design list (by screen, then by how many groups ask for the same change) for the next design round (docs/UI-REVIEW-MAP.md's screens).

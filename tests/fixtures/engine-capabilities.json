@@ -172,6 +172,7 @@
         },
         {
           "id": "when.everyN",
+          "tap": {"gap": "a question's setup, Asked: Every few episodes and Each stage (the engine's Asked has four; the screen offers Each and Once)"},
           "what": "Every 2 episodes",
           "step": "A7",
           "spec": {
@@ -207,6 +208,7 @@
         },
         {
           "id": "when.perPhase",
+          "tap": {"gap": "a question's setup, Asked: Every few episodes and Each stage (the engine's Asked has four; the screen offers Each and Once)"},
           "what": "Once per phase",
           "step": "A7",
           "spec": {
@@ -279,6 +281,7 @@
         },
         {
           "id": "when.ownLock",
+          "tap": {"say": "on purpose: the late lock is retired (BACKLOG 64); the game's pace (own, live, strict) is the setting that keeps a move open"},
           "what": "Your own lock when you watch late",
           "step": "A7",
           "spec": {
@@ -495,6 +498,7 @@
         },
         {
           "id": "what.who",
+          "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
           "what": "Who a moment happened to (who finds an idol)",
           "step": "A6",
           "spec": {
@@ -1001,6 +1005,7 @@
         },
         {
           "id": "answer.chips",
+          "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
           "what": "Spread 10 chips",
           "step": "A8",
           "spec": {
@@ -1241,6 +1246,7 @@
         },
         {
           "id": "settle.phase",
+          "tap": {"gap": "a question's setup, What's counted lists only research's moments: not the results' (quit, medevac), the couch's own (fired by the captain), a stage starting (the merge) or an episode fact (the title quote)"},
           "what": "A phase of the season (the merge happened)",
           "step": "A7",
           "spec": {
@@ -1277,6 +1283,7 @@
         },
         {
           "id": "settle.facts",
+          "tap": {"gap": "a question's setup, What's counted lists only research's moments: not the results' (quit, medevac), the couch's own (fired by the captain), a stage starting (the merge) or an episode fact (the title quote)"},
           "what": "Episode facts (the title quote)",
           "step": "A13",
           "spec": {
@@ -1772,6 +1779,7 @@
         },
         {
           "id": "score.linePoints",
+          "tap": {"gap": "a bingo card's Scoring, points for each line"},
           "what": "Points per bingo line",
           "step": "A9",
           "spec": {
@@ -2148,6 +2156,7 @@
         },
         {
           "id": "shape.stages",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "Stages (a second draft at the merge)",
           "step": "A12",
           "spec": {
@@ -2161,6 +2170,7 @@
         },
         {
           "id": "shape.phaseRules",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "Rules per phase",
           "step": "A12",
           "spec": {
@@ -2174,6 +2184,7 @@
         },
         {
           "id": "shape.episodes",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "Stages by episode: the season's two halves, each its own game, plus an overall",
           "step": "A12",
           "spec": {
@@ -2187,6 +2198,7 @@
         },
         {
           "id": "shape.minis",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "A season of mini-games",
           "step": "A12",
           "spec": {
@@ -2201,6 +2213,7 @@
         },
         {
           "id": "shape.twoWays",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "A game that scores two ways (bingo lines plus answers)",
           "step": "A12",
           "spec": {
@@ -2214,6 +2227,7 @@
         },
         {
           "id": "shape.twoShows",
+          "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
           "what": "One game across two shows",
           "step": "A12",
           "spec": {
@@ -2228,6 +2242,7 @@
         },
         {
           "id": "shape.keepers",
+          "tap": {"needs": "a game on this couch last season: Keepers shows on a draft's How you get them then"},
           "what": "Keepers across seasons",
           "step": "A10",
           "spec": {
@@ -2537,6 +2552,7 @@
     },
     {
       "id": "p8",
+      "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
       "page": {
         "show": "The Challenge",
         "season": 42,
@@ -2602,6 +2618,7 @@
     },
     {
       "id": "p11",
+      "tap": {"gap": "Scoring, How they joined: how much it multiplies (x0.5 only), a step down each episode, and per slot"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -2689,6 +2706,7 @@
     },
     {
       "id": "p14",
+      "tap": {"gap": "a question's Worth, worth less the later you call it (shrink), and a lone right answer on a once question"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -2792,6 +2810,7 @@
     },
     {
       "id": "p16",
+      "tap": {"gap": "Bets, two ways together (a parlay with a lone right answer, a parlay with a pot): one way at a time today (BACKLOG 439's engine work is the bank's)"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3010,6 +3029,7 @@
     },
     {
       "id": "p23",
+      "tap": {"gap": "Scoring, How they joined: how much it multiplies (x0.5 only), a step down each episode, and per slot"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3070,6 +3090,7 @@
     },
     {
       "id": "p25",
+      "tap": {"gap": "Bets, two ways together (a parlay with a lone right answer, a parlay with a pot): one way at a time today (BACKLOG 439's engine work is the bank's)"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3156,6 +3177,7 @@
     },
     {
       "id": "p27",
+      "tap": {"gap": "Scoring, How they joined: how much it multiplies (x0.5 only), a step down each episode, and per slot"},
       "page": { "show": "Survivor", "season": 51, "rulebook": "survivor" },
       "words": "Draft 3 players exclusively for the season. If someone gets eliminated you can replace them with anyone, owned or free however now their points count as half. If your replacement gets voted out, you can replace them but then the replacement's replacement points count as quartered.",
       "spec": {
@@ -3171,6 +3193,7 @@
     },
     {
       "id": "p28",
+      "tap": {"gap": "a card's part, Who draws the card (our bot), with a bank and a ticket"},
       "page": { "show": "Survivor", "season": 51, "rulebook": "survivor" },
       "words": "have a starting bank of 500 points, have a prediction sheet randomly generated each week. That sheet you have to assign a player who you think will achieve that objective. You you wager for your entire prediction sheet. more objectives you pick multiply your earnings.",
       "spec": {
@@ -3190,6 +3213,7 @@
     },
     {
       "id": "p31",
+      "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
       "page": { "show": "Survivor", "season": 51, "rulebook": "survivor" },
       "words": "From 200 starting points create 9 wacky, creative but likely player moments in a bingo sheet. A player guesses which player will make that moment (like \"seen in the pool\", \"kisses\", \"on winning team\", etc.) and how much they wager for that specific square. Players must answer all 9 squares",
       "spec": {"get":{"by":"none"},"score":{"by":"answers","bank":{"start":200}},"rank":{"by":"total"},"ask":[{"id":"s1","ask":"Who wins immunity?","answer":"person","points":0,"wager":"total","settle":{"by":"moment","moment":"individualImmunity","take":"who"}},{"id":"s2","ask":"Who finds an idol?","answer":"person","points":0,"wager":"total","settle":{"by":"moment","moment":"idolFound","take":"who"}},{"id":"s3","ask":"Who wins the reward?","answer":"person","points":0,"wager":"total","settle":{"by":"moment","moment":"rewardWin","take":"who"}}]},
@@ -3587,6 +3611,7 @@
     },
     {
       "id": "s14",
+      "tap": {"say": "on purpose: an order of the game's own weekly points is a game about the game, said in words, not a kind on the sheet"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3702,6 +3727,7 @@
     },
     {
       "id": "s17",
+      "tap": {"needs": "a game on this couch last season: Keepers shows on a draft's How you get them then"},
       "page": {
         "show": "The Challenge",
         "season": 42,
@@ -3756,6 +3782,7 @@
     },
     {
       "id": "s20",
+      "tap": {"gap": "Over the season, a stage's own game (its kind, its name, when it starts, a second show's season): today's stage games are fixed"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3813,6 +3840,7 @@
     },
     {
       "id": "s23",
+      "tap": {"gap": "How you win, A streak: Wrong picks forgiven (it's under Lives only)"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -3852,6 +3880,7 @@
     },
     {
       "id": "s25",
+      "tap": {"gap": "a question's setup, Asked: Every few episodes and Each stage (the engine's Asked has four; the screen offers Each and Once)"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -4127,6 +4156,7 @@
     },
     {
       "id": "s33",
+      "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -4245,6 +4275,7 @@
     },
     {
       "id": "s37",
+      "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
       "page": {
         "show": "The Traitors (US)",
         "season": 5,
@@ -4342,6 +4373,7 @@
     },
     {
       "id": "s41",
+      "tap": {"say": "on purpose: the late lock is retired (BACKLOG 64); the game's pace (own, live, strict) is the setting that keeps a move open"},
       "page": {
         "show": "Survivor",
         "season": 51,
@@ -4555,6 +4587,7 @@
     },
     {
       "id": "s48",
+      "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
       "page": {
         "show": "The Challenge",
         "season": 42,
@@ -4934,6 +4967,7 @@
       },
       {
         "id": "w003",
+        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "example",
         "page": {
           "sport": "basketball",
@@ -5427,6 +5461,7 @@
       },
       {
         "id": "w017",
+        "tap": {"gap": "a question's setup, What's counted lists only research's moments: not the results' (quit, medevac), the couch's own (fired by the captain), a stage starting (the merge) or an episode fact (the title quote)"},
         "group": "solo",
         "page": {
           "show": "Below Deck",
@@ -5999,6 +6034,7 @@
       },
       {
         "id": "w031",
+        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "popular",
         "page": {
           "sport": "baseball",
@@ -6159,6 +6195,7 @@
       },
       {
         "id": "w035",
+        "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
         "group": "popular",
         "page": {
           "show": "The Amazing Race",
@@ -6211,6 +6248,7 @@
       },
       {
         "id": "w036",
+        "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
         "group": "niche",
         "page": {
           "show": "The Great British Bake Off",
@@ -6330,6 +6368,7 @@
       },
       {
         "id": "w039",
+        "tap": {"gap": "Add a question, a kind the engine settles that it doesn't offer (who stays, how many with a secret role make the end)"},
         "group": "niche",
         "page": {
           "show": "Married at First Sight UK",
@@ -6860,6 +6899,7 @@
       },
       {
         "id": "w051",
+        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "sports",
         "page": {
           "sport": "football",
@@ -6986,6 +7026,7 @@
       },
       {
         "id": "w053",
+        "tap": {"gap": "a question's setup, How many to name (pick) isn't on the screen"},
         "group": "sports",
         "page": {
           "sport": "racing",
@@ -7068,6 +7109,7 @@
       },
       {
         "id": "w055",
+        "tap": {"gap": "a sport's setup, Scoring: points for each stat on this sport's week draft"},
         "group": "sports",
         "page": {
           "sport": "soccer",
@@ -7140,6 +7182,7 @@
       },
       {
         "id": "w057",
+        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "sports",
         "page": {
           "sport": "basketball",
@@ -7209,6 +7252,7 @@
       },
       {
         "id": "w058",
+        "tap": {"same": "the sheet holds a show's points to what research settles (score.only): the same game as the couch's two moments at 0"},
         "group": "not-competition",
         "page": {
           "show": "Below Deck",
@@ -7330,6 +7374,7 @@
       },
       {
         "id": "w062",
+        "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
         "group": "not-competition",
         "page": {
           "show": "The White Lotus",
@@ -7387,6 +7432,7 @@
       },
       {
         "id": "w063",
+        "tap": {"gap": "Add a question, a kind the engine settles that it doesn't offer (who stays, how many with a secret role make the end)"},
         "group": "not-competition",
         "page": {
           "show": "The Bachelor",
@@ -7647,6 +7693,7 @@
       },
       {
         "id": "w069",
+        "tap": {"same": "the sheet holds a show's points to what research settles (score.only): the same game as the couch's two moments at 0"},
         "group": "span",
         "page": {
           "show": "Below Deck",
@@ -7739,6 +7786,7 @@
       },
       {
         "id": "w071",
+        "tap": {"gap": "Add a question, a kind the engine settles that it doesn't offer (who stays, how many with a secret role make the end)"},
         "group": "predictions",
         "page": {
           "show": "The Traitors (US)",
@@ -7805,6 +7853,7 @@
       },
       {
         "id": "w072",
+        "tap": {"gap": "a question's setup, What's counted lists only research's moments: not the results' (quit, medevac), the couch's own (fired by the captain), a stage starting (the merge) or an episode fact (the title quote)"},
         "group": "predictions",
         "page": {
           "show": "Survivor",
@@ -7919,6 +7968,7 @@
       },
       {
         "id": "w074",
+        "tap": {"gap": "a question's setup, What's counted: a Who does it, Who does it most, Who does it first or chips question can't choose its moment (the row shows only for How many and Does it happen)"},
         "group": "predictions",
         "page": {
           "show": "Dancing with the Stars",
@@ -8684,6 +8734,7 @@
       },
       {
         "id": "w102",
+        "tap": {"gap": "a question's setup, How many to name (pick) isn't on the screen"},
         "group": "small",
         "page": {
           "show": "The Traitors (US)",

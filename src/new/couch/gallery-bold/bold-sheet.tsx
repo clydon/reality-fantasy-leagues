@@ -1345,6 +1345,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} back={backTo} foot={foot}>
         <div ref={scroller} data-gallery={level.k} data-gallery-base-open={game?.base.id} className="min-h-[58dvh] pb-2">
           <PicProvider value={picCtx}>{body}</PicProvider>
+          {/* Dev only: the game as the sheet holds it, for e2e-create.js to check each tap against the move it replays (PLAN-e2e-games E2). */}
+          {process.env.NODE_ENV !== "production" && game && <output hidden data-e2e-game={JSON.stringify({ base: game.base.id, spec: game.spec, span: game.span, pace: game.pace ?? null, bots: game.bots ?? null })} />}
         </div>
       </Sheet>
       {how && open && <HowItPlays items={how.items} index={how.at} onIndex={(at) => setHow({ ...how, at })} onClose={() => setHow(null)} people={how.people} group={how.group} />}

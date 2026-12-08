@@ -310,6 +310,9 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B4's choices (BACKLOG 441):** all five settled as recommended (decisions 36 to 40; 36 built).
 - **B5's choices (BACKLOG 442):** all five settled as recommended (decisions 41 to 45; 42 built, 45 logged as BACKLOG 443).
 
+- **What the sheet can't make (PLAN-e2e-games.md E1, 2026-12-08): BACKLOG 445.** 44 of the engine's playable ideas need a control the
+  sheet doesn't draw, grouped by screen (a question's What's counted and Asked first); each idea's tracker row names its gap.
+
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.
 - The caption under a picture and the summary over Start can say the same thing: the copy pass keeps one.

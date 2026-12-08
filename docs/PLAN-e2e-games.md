@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0 done; E1 next.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-08): E0 and E1 done; E2 built and run (results below); E3 next.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -37,7 +37,16 @@ found** (8 s, no database). The 61, by cause:
   rules, two ways of scoring at once).
 - **2 keepers:** they need last season's game on the couch (dashed "needs" by design).
 
-**E1, settle the 61.** A wider search (a beam, not greedy; two moves at once for a question's kind and its slots) over the 61,
+**E1, settle the 61 (done 2026-12-08).** `creatable.js` now searches with a beam (12 wide, 7 deep, from the 4 nearest bases, every
+moment of a base that leaves one open), a question's kind with one of its slots as one move, a change with one of its controls as one
+move, chips' Other numbers, and only the controls a question's screen draws (What's counted, About, The line, Asked as Each or Once,
+Worth 0 to 10: E0 had counted Open until, How many to name, From and Over the next, which no screen offers). It compares what the
+engine reads the same as the same (a question's id is its key: a parlay's legs by place; a handicap's defaults; who can join left
+recommended on a shared game). **190 made by taps (179 exactly, 11 with a stepper's number); of the 51 left, 44 UI gaps, 3 Say it
+only on purpose, 2 need last season's game on the couch, 2 the same game written another way.** Each has a `tap` note on its tracker
+row; the gaps by screen are BACKLOG 445 (a question's What's counted for person questions, 10 ideas; Asked's other two, 3; What's
+counted beyond research's moments, 4; a stage's own game, 8; ...). `creatable.js --check` exits 1 when an idea loses its path or a
+note goes stale. E1's plan, as written: A wider search (a beam, not greedy; two moves at once for a question's kind and its slots) over the 61,
 then each left either named a UI gap (on PLAN-create-a-game.md's open list, to design) or marked Say-it-only on purpose (its
 row in the tracker says so). `creatable.js --check` exits 1 when an idea that played by taps no longer does.
 
@@ -48,6 +57,38 @@ same shape**. On a zt couch on a taped season loaded as a zt season of the idea'
 The Traitors 4, The Challenge 41, Dancing with the Stars 34, Below Deck 12; a sport's on the NFL stand-in). Shots: the setup as
 set, Made with Undo, the game page, its Games tab row. A path that can't be tapped (a control hidden, a row missing) fails with the
 step it stopped at: a UI finding.
+
+**E2, built (2026-12-08).** `scripts/dev-test/e2e-create.js` (up, run, report, down): the zt-e2e- copies of Survivor 50, The
+Traitors 4, The Challenge 41 and Dancing with the Stars 34 (playtest.js copySeason, its slug now a parameter), four zt_e2e_ people on a
+couch per show; each idea's path tapped at 390 on :3013, every tap checked on the sheet's dev-only readout (`data-e2e-game` in
+bold-sheet.tsx), Start, then the league's game as the engine reads it (gameOf(settings): settings.game only exists behind the
+game-specs flag) compared with the idea. Below Deck's tapes don't load ("Who's in it is still missing"); shows without a tape and the
+sports skip. Results: .ui-atlas/e2e/create/results.md (and solo/, bots/). **Run 2026-12-08:** of the 190, the couch 174 made as
+the same game, solo 117 (60 n/a: a change or a base the sheet rightly holds off for one person, said with its reason), bots 174 (a
+computer player seated in every one); 9 skip in each (no tape of that show here). Of each case's failures, all but one are the taped
+season not offering what the tracker's stand-in page did (a moment only the stand-in Dancing with the Stars page names, Survivor 50
+not settling the title quote, no blindside moment); the one left, p22, is the sheet's: a race target's stepper steps by 10 from the
+season's default of 45, so 60 can't be set. In every made game the saved game is the sheet's game; every game shows on its Games
+tab. Found on the way (objective): Just me on a couch of four does nothing but a toast (Start still tells 3); Tonight's strip says
+Seal your winner locks at Episode 1 where the Games tab says the finale. The driver runs in shards on separate dev servers
+(`--shard=k/n`, each shard its own people and couches).
+
+**The review stage, reused by every step** (the user, 2026-12-08: judge "the UI both as a presentation (intuitive and exciting,
+feels like a proper production-ready app controls) and functionality", built "where it makes most sense for long term reuse").
+The subjective verdict is its own stage, not part of any run: [UI-REVIEW-RUBRIC.md](UI-REVIEW-RUBRIC.md) is the one rubric (each
+screen gets *works for a person* and *feels finished*, kept apart), `scripts/dev-test/ui-review.js pack` groups any run's shots by
+kind of game with a manifest of what each shot is, a reviewer writes one verdict file a group in the rubric's shape, and `report`
+merges them into the design list. E2's creation shots are its first input (the setup, Made, the game page as made, its Games tab
+row: screens E3's marks never look at); E3's marks and E4 add their shots and reuse it unchanged, so a screen's verdict can be
+compared run to run.
+
+**Who's playing: three cases** (the user, 2026-12-08: "we need two extra cases in the matrix of tests: solo, and bots"). Every step
+of this plan runs each game as **the couch** (four people), **solo** (one person on a couch of one, the practice couch: Just me on a
+couch of four only says Start tells nobody) and **with bots** (the couch with a computer player, where bots play the game; where they
+don't, the case is n/a with the engine's reason). E2: `--case=solo|bots` (a change the sheet holds off for one person is n/a, not a
+fail; solo checks one person in the game, bots a computer seat). E3 and E4: the solo seat and the bot seats at each mark, both paces;
+the subjective review asks of solo whether the game still reads as a game alone (standings of one, a score against what?), and of bots
+whether their moves and places read as players'.
 
 **What every run proves: two verdicts, kept apart** (the user, 2026-12-08: "our test need to determine objectively if the game
 works, then subjectively if it plays well thru the ui or if we need some UI changes (look at the actions ui and the standings and

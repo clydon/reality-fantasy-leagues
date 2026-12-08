@@ -285,7 +285,14 @@ Newest first. The plan or archive section named holds the detail.
   engine compatible ... Creation, gameplay, mid point, and end game"): [PLAN-e2e-games.md](PLAN-e2e-games.md). **E0 done:**
   `scripts/dev-test/creatable.js` finds a tap path in Start a game for 180 of the engine's 241 playable ideas (156 by taps, 24 with
   a stepper's number); the 61 left are mostly a question's slots the greedy search missed, then 19 details, 8 stages, 2 keepers.
-  **Next: E1** (settle the 61), then E2 (made in the UI, all 180), E3 (played through taped seasons, four marks), E4 (the review).
+  **E1 done** (190 made by taps; the other 51 each have a tracker `tap` note: 44 UI gaps in BACKLOG 445, 3 Say it only on purpose,
+  2 Keepers, 2 the same game; `creatable.js --check`). **E2 built** (`scripts/dev-test/e2e-create.js`, three cases: the couch, solo,
+  bots, the user's 2026-12-08 ask) and run on :3013 against reality_fantasy_leagues (zt-e2e- copies of Survivor 50, Traitors 4,
+  Challenge 41, DWTS 34): couch 174 / solo 117 (+60 n/a) / bots 174 made as the same game, the rest the taped season's but one
+  (BACKLOG 446); results in .ui-atlas/e2e/create/. **The review stage** (docs/UI-REVIEW-RUBRIC.md, `ui-review.js`) judged the 43 kinds
+  as made: one bug (a ready-made square skips its couch-size check) and a design list (BACKLOG 447); story
+  https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **Waiting on the user's review.** Then: E2 compares a game's span (it doesn't
+  yet: "Episodes 8 to 10" passed as a season game), E3 (played through taped seasons, four marks, the three cases), E4.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
