@@ -58,7 +58,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
   if (!isUuid(id)) throw new HttpError(404, "Fact not found");
   const { rows } = await pool.query(
     `SELECT d.*, ss.show_id, ss.season_number, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS season_name, s.slug,
-            COALESCE(NULLIF(trim(lu.name), ''), lu.username) AS locked_name, sc.photo_url
+            left(split_part(COALESCE(NULLIF(trim(lu.name), ''), lu.username), ' ', 1), 15) AS locked_name, sc.photo_url
        FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id JOIN shows s ON s.id = ss.show_id
        LEFT JOIN "user" lu ON lu.id = d.locked_by
        LEFT JOIN season_cast sc ON sc.season_id = d.season_id AND sc.name = COALESCE(d.applied->>'castawayName', d.castaway_name)
@@ -78,7 +78,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
         : method || d.kind;
 
   const { rows: subs } = await pool.query(
-    `SELECT er.id, er.source, er.researched_at, er.covers, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.name AS couch, f.method AS said, f.research_id IS NOT NULL AS yes
+    `SELECT er.id, er.source, er.researched_at, er.covers, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch, f.method AS said, f.research_id IS NOT NULL AS yes
        FROM episode_research er LEFT JOIN "user" u ON u.id = er.submitted_by LEFT JOIN couches c ON c.id = er.couch_id
        LEFT JOIN fact_sources f ON f.research_id = er.id AND f.decision_id = $1
       WHERE er.show_id = $2 AND er.season_number = $3 AND er.episode_number = $4 AND er.source <> 'combined' AND er.withdrawn_at IS NULL
@@ -95,7 +95,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
     method: s.yes && d.kind !== "event" && s.said && s.said !== method ? s.said : null,
   });
   const { rows: flags } = await pool.query(
-    `SELECT x.reason, x.note, x.link, x.status, x.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+    `SELECT x.reason, x.note, x.link, x.status, x.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
        FROM fact_disputes x LEFT JOIN "user" u ON u.id = x.user_id WHERE x.decision_id = $1 ORDER BY x.created_at`,
     [id]
   );

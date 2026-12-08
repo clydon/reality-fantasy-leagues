@@ -363,7 +363,7 @@ async function readCalls(user: SessionUser, seasonId: string, n: number, ctx: Co
   out.verdicts = Object.fromEntries(questions.map((q) => [q.key, verdictOf(q.key, q.by, facts.get(n) ?? null, settled.get(q.key)?.settled ?? null)]));
   if (couch) {
     const { rows } = await pool.query(
-      `SELECT c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, c.question, c.answer, max(c.updated_at) OVER (PARTITION BY c.user_id) AS at
+      `SELECT c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, c.question, c.answer, max(c.updated_at) OVER (PARTITION BY c.user_id) AS at
          FROM episode_calls c JOIN "user" u ON u.id = c.user_id
         WHERE c.season_id = $1 AND c.episode = $2 AND ${SHARED("$3", "$4")}`,
       [seasonId, n, user.id, couch]

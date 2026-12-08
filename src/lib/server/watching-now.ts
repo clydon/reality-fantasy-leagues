@@ -37,7 +37,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
   const [shows, { rows: sports }] = await Promise.all([
     couchOnNow(user, couchId).then((r) => r.now).catch(() => []),
     pool.query(
-      `SELECT DISTINCT ON (x.user_id) x.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, x.league, x.game_id, x.live,
+      `SELECT DISTINCT ON (x.user_id) x.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, x.league, x.game_id, x.live,
               e.teams, e.name AS event_name
          FROM (
            SELECT w.user_id, w.league, w.game_id, true AS live, w.created_at AS at FROM sports_watching w

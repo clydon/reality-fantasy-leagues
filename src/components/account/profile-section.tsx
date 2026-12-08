@@ -51,9 +51,9 @@ export function ProfileSection() {
           up onto the last field's line. Set here rather than on the shared Input, whose other call
           sites (the admin catalog's `w-16`/`w-20` cells) depend on the intrinsic width. */}
       <label className="mb-2 block text-xs font-semibold text-muted-foreground">Display name</label>
-      <Input className="mb-3 w-full" value={name} onChange={(e) => setName(e.target.value)} />
+      <Input className="mb-3 w-full" value={name} onChange={(e) => setName(e.target.value)} maxLength={15} />
       <label className="mb-2 block text-xs font-semibold text-muted-foreground">Username</label>
-      <Input className="mb-3 w-full" value={username} onChange={(e) => setUsername(e.target.value)} />
+      <Input className="mb-3 w-full" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={20} />
       <label className="mb-2 block text-xs font-semibold text-muted-foreground">Email</label>
       <p className="mb-3 rounded-md border border-dashed border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
         {realEmail(user.email) ?? "No email on this account — you log in with your username."}

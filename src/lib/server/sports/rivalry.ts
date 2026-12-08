@@ -64,7 +64,7 @@ export async function couchRivalries(viewer: SessionUser, couchId: string, leagu
   if (!games.size) return [];
   const list = [...games.values()];
   const { rows: answers } = await pool.query(
-    `SELECT a.league_id, a.question, a.answer, m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+    `SELECT a.league_id, a.question, a.answer, m.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
        FROM game_answers a
        JOIN unnest($1::uuid[], $2::int[]) AS w(league_id, episode) ON a.league_id = w.league_id AND a.episode = w.episode
        JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id

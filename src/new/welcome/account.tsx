@@ -139,7 +139,7 @@ export function AccountForm({ callbackURL, cta = "Create account", onMade }: { c
         }
       }}
     >
-      <Field id="acct-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="alex" maxLength={30} {...invalid} />
+      <Field id="acct-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="alex" maxLength={20} {...invalid} />
       <Field id="acct-email" label="Email" hint="(optional, for resetting your password)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
       <Field id="acct-password" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" {...invalid} />
       {error && (
@@ -188,7 +188,7 @@ export function UsernameSheet({ open, email, onDone }: { open: boolean; email: s
           onDone(u);
         }}
       >
-        <Field id="pick-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={30} aria-invalid={!!error} />
+        <Field id="pick-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} aria-invalid={!!error} />
         <p className="text-[13px] leading-snug text-muted-foreground">This is the name your couch sees.</p>
         {error && (
           <p role="alert" className="text-[14px] font-semibold text-live">

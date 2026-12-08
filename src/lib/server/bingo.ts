@@ -329,7 +329,7 @@ async function readBingo(user: SessionUser, seasonId: string, n: number, ctx: Co
   // You've seen it: the couch's cards (each against what's settled), who made a line first, and the squares in their called lines
   // still waiting on a say.
   const { rows } = await pool.query(
-    `SELECT c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, c.squares, c.called_lines, array_agg(m.square) AS squares_ticked,
+    `SELECT c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, c.squares, c.called_lines, array_agg(m.square) AS squares_ticked,
             array_agg((extract(epoch FROM m.marked_at) * 1000)::bigint) AS ticked_at
        FROM bingo_cards c JOIN "user" u ON u.id = c.user_id JOIN bingo_marks m ON m.card_id = c.id
       WHERE c.season_id = $1 AND c.episode = $2 AND ${couch ? SHARED("$3", "$4") : "c.user_id = $3"}
@@ -390,7 +390,7 @@ async function watchingTogether(userId: string, otherId: string, seasonId: strin
 async function theirBingo(user: SessionUser, seasonId: string, n: number, ctx: Context, ofId: string): Promise<EpisodeBingo> {
   if (!ctx.couch) throw new HttpError(404, "Their card is for the couch you share");
   const { rows } = await pool.query(
-    `SELECT c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, c.squares, c.called_lines, array_agg(m.square ORDER BY m.marked_at) AS ticked
+    `SELECT c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, c.squares, c.called_lines, array_agg(m.square ORDER BY m.marked_at) AS ticked
        FROM bingo_cards c JOIN "user" u ON u.id = c.user_id JOIN bingo_marks m ON m.card_id = c.id
       WHERE c.season_id = $1 AND c.episode = $2 AND c.user_id = $5 AND ${SHARED("$3", "$4")}
       GROUP BY c.id, c.user_id, u.username, u.name`,
@@ -444,7 +444,7 @@ async function theirBingo(user: SessionUser, seasonId: string, n: number, ctx: C
 async function togetherTicks(userId: string, seasonId: string, n: number, couchId: string): Promise<BingoMate[]> {
   const here = (p: string) => `${p}.left_at IS NULL AND ${p}.seen_at > now() - interval '${PRESENT_MS} milliseconds'`;
   const { rows } = await pool.query(
-    `SELECT c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, c.squares, array_agg(m.square) AS ticked
+    `SELECT c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, c.squares, array_agg(m.square) AS ticked
        FROM watch_sessions s
        JOIN watch_session_people me ON me.session_id = s.id AND me.user_id = $1 AND ${here("me")}
        JOIN watch_session_people p ON p.session_id = s.id AND p.user_id <> $1 AND ${here("p")}
@@ -641,7 +641,7 @@ export async function rerollBingo(user: SessionUser, seasonId: string, couchId: 
  */
 export async function bingoLinesOn(seasonId: string, n: number, only?: string[], bookIn?: CallBook): Promise<{ userId: string; name: string; mates: string[] }[]> {
   const { rows } = await pool.query(
-    `SELECT c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name,
+    `SELECT c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name,
             (SELECT s->>'key' FROM jsonb_array_elements(c.squares) s WHERE s->>'key' <> 'free' LIMIT 1) AS first_key
        FROM bingo_cards c JOIN "user" u ON u.id = c.user_id
       WHERE c.season_id = $1 AND c.episode = $2 AND EXISTS (SELECT 1 FROM bingo_marks m WHERE m.card_id = c.id)`,

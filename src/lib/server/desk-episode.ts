@@ -357,18 +357,18 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     seasonBot(id),
     pool.query(
       `SELECT d.id, d.kind, d.castaway_name, d.method, d.event_type, d.applied, d.status, d.fact_status, d.locked_at, d.locked_by,
-              COALESCE(NULLIF(trim(lu.name), ''), lu.username) AS locked_name, d.created_at
+              left(split_part(COALESCE(NULLIF(trim(lu.name), ''), lu.username), ' ', 1), 15) AS locked_name, d.created_at
          FROM season_decisions d LEFT JOIN "user" lu ON lu.id = d.locked_by
         WHERE d.season_id = $1 AND d.episode_number = $2 AND (d.fact_status IS NOT NULL OR d.status <> 'pending')
         ORDER BY (d.kind = 'elimination') DESC, d.created_at`,
       [id, n]
     ),
     pool.query<SubRow>(
-      `SELECT er.id, er.source, er.researched_at, er.submitted_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.name AS couch,
+      `SELECT er.id, er.source, er.researched_at, er.submitted_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch,
               r.slot, r.seconds, q.asked_by, q.asked_name
          FROM episode_research er LEFT JOIN "user" u ON u.id = er.submitted_by LEFT JOIN couches c ON c.id = er.couch_id
          LEFT JOIN LATERAL (SELECT b.id, b.slot, b.seconds FROM bot_research_runs b WHERE b.season_id = $4 AND b.result->>'submission' = er.id::text LIMIT 1) r ON true
-         LEFT JOIN LATERAL (SELECT dr.asked_by, COALESCE(NULLIF(trim(au.name), ''), au.username) AS asked_name FROM desk_runs dr JOIN "user" au ON au.id = dr.asked_by WHERE dr.run_id = r.id LIMIT 1) q ON true
+         LEFT JOIN LATERAL (SELECT dr.asked_by, left(split_part(COALESCE(NULLIF(trim(au.name), ''), au.username), ' ', 1), 15) AS asked_name FROM desk_runs dr JOIN "user" au ON au.id = dr.asked_by WHERE dr.run_id = r.id LIMIT 1) q ON true
         WHERE er.show_id = $1 AND er.season_number = $2 AND er.episode_number = $3 AND er.source <> 'combined' AND er.withdrawn_at IS NULL
         ORDER BY er.researched_at`,
       [s.show_id, s.season_number, n, id]
@@ -556,14 +556,14 @@ const FLAG: Record<string, string> = { "didnt-happen": "it didn't happen", "wron
 async function episodeHistory(s: SeasonRow, n: number, factIds: string[], meId: string): Promise<DeskLine[]> {
   const [{ rows: subs }, { rows: lines }] = await Promise.all([
     pool.query(
-      `SELECT er.id, er.source, er.researched_at, er.submitted_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.name AS couch,
+      `SELECT er.id, er.source, er.researched_at, er.submitted_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch,
               (SELECT count(*)::int FROM fact_sources f WHERE f.research_id = er.id) AS facts
          FROM episode_research er LEFT JOIN "user" u ON u.id = er.submitted_by LEFT JOIN couches c ON c.id = er.couch_id
         WHERE er.show_id = $1 AND er.season_number = $2 AND er.episode_number = $3 AND er.source <> 'combined'`,
       [s.show_id, s.season_number, n]
     ),
     pool.query(
-      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
         WHERE (c.entity = 'season' AND c.entity_id = $1 AND c.action = 'episode' AND c.after->>'episode' = $2)
            OR (c.entity = 'fact' AND c.entity_id = ANY($3::text[]))

@@ -27,7 +27,7 @@ async function leagueRows(ids: string[]): Promise<Row[]> {
 
 async function membersOf(ids: string[]): Promise<Map<string, string>> {
   const { rows } = await pool.query(
-    `SELECT DISTINCT m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name FROM league_memberships m JOIN "user" u ON u.id = m.user_id
+    `SELECT DISTINCT m.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name FROM league_memberships m JOIN "user" u ON u.id = m.user_id
       WHERE m.league_id = ANY($1::uuid[])`,
     [ids]
   );

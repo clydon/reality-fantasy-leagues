@@ -235,7 +235,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     groupColors(s.id),
     secretRoles(s.id),
     pool.query(
-      `SELECT c.field, c.before, c.after, c.changed_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, l.name AS league
+      `SELECT c.field, c.before, c.after, c.changed_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, l.name AS league
          FROM season_cast_changes c LEFT JOIN "user" u ON u.id = c.changed_by LEFT JOIN leagues l ON l.id = c.by_league
         WHERE c.season_cast_id = $1 ORDER BY c.changed_at DESC LIMIT 30`,
       [id]

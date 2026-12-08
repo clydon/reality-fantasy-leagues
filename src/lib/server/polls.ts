@@ -106,7 +106,7 @@ interface PollRow {
 async function pollsOut(userId: string, rows: PollRow[], marks: Map<string, number>, headers: Map<string, SeasonHeader>, schedules: Map<string, SeasonSchedule>, now: Date): Promise<Poll[]> {
   if (!rows.length) return [];
   const { rows: votes } = await pool.query(
-    `SELECT v.poll_id, v.user_id, v.option, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name FROM couch_poll_votes v JOIN "user" u ON u.id = v.user_id
+    `SELECT v.poll_id, v.user_id, v.option, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name FROM couch_poll_votes v JOIN "user" u ON u.id = v.user_id
       WHERE v.poll_id = ANY($1::uuid[]) ORDER BY v.voted_at`,
     [rows.map((r) => r.id)]
   );
@@ -142,7 +142,7 @@ async function pollsOut(userId: string, rows: PollRow[], marks: Map<string, numb
   });
 }
 
-const POLL_COLUMNS = `p.id, p.season_id, p.episode, p.question, p.cast_poll, p.options, p.created_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS by_name, p.closes_at`;
+const POLL_COLUMNS = `p.id, p.season_id, p.episode, p.question, p.cast_poll, p.options, p.created_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS by_name, p.closes_at`;
 
 /**
  * Which polls a viewer may see on a season: one for an episode no further than the one after their mark (open, or closed and

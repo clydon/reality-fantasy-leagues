@@ -85,7 +85,7 @@ export function madeLine(r: { via?: string | null; who?: string | null; template
 async function seasonBooks() {
   const { rows } = await pool.query(
     `SELECT r.id, r.name, r.kind, r.blocks, r.provenance, r.review_status, r.parent_id, r.created_by, r.approved_by = r.created_by AS desk, s.id AS show_id, s.name AS show, ss.season_number,
-            p.name AS parent_name, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, (SELECT count(*)::int FROM rulebook_checks k WHERE k.rulebook_id = r.id) AS checks
+            p.name AS parent_name, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, (SELECT count(*)::int FROM rulebook_checks k WHERE k.rulebook_id = r.id) AS checks
        FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id
        LEFT JOIN rulebooks p ON p.id::text = r.parent_id LEFT JOIN "user" u ON u.id = r.created_by
       WHERE r.owner_kind = 'season' AND r.status <> 'archived' AND s.archived = false

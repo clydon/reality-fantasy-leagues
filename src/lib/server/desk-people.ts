@@ -52,7 +52,7 @@ export interface PeopleList {
   counts?: Record<PeopleFilter, number>;
 }
 
-const PERSON = `u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.email, u.role = 'admin' AS admin,
+const PERSON = `u.id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, u.email, u.role = 'admin' AS admin,
   (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, u."createdAt" AS joined, ${LAST_ACTIVE} AS active,
   (SELECT count(*)::int FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = u.id AND l.deleted_at IS NULL) AS games,
   st.colour,
@@ -68,7 +68,7 @@ const WHERE_FILTER: Record<PeopleFilter, string> = {
 const ORDER: Record<PeopleSort, string> = {
   new: `u."createdAt" DESC, u.id`,
   active: `active DESC NULLS LAST, u."createdAt" DESC, u.id`,
-  name: `lower(COALESCE(NULLIF(trim(u.name), ''), u.username)), u.id`,
+  name: `lower(left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)), u.id`,
 };
 
 
@@ -231,14 +231,14 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
       [id]
     ),
     pool.query(
-      `SELECT c.action, c.created_at, c.undone_at, c.user_id, c.undone_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, COALESCE(NULLIF(trim(v.name), ''), v.username) AS undoer
+      `SELECT c.action, c.created_at, c.undone_at, c.user_id, c.undone_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, left(split_part(COALESCE(NULLIF(trim(v.name), ''), v.username), ' ', 1), 15) AS undoer
          FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id LEFT JOIN "user" v ON v.id = c.undone_by
         WHERE c.entity = 'person' AND c.entity_id = $1 AND c.action IN ('stop', 'back-in')`,
       [id]
     ),
     // An hour as them that ended without Return (the admin signed out, or it ran out): ended by the hour's end, at least.
     pool.query(
-      `SELECT a.after->>'until' AS until, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM admin_changes a LEFT JOIN "user" u ON u.id = a.user_id
+      `SELECT a.after->>'until' AS until, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM admin_changes a LEFT JOIN "user" u ON u.id = a.user_id
         WHERE a.entity = 'person' AND a.entity_id = $1 AND a.action = 'act' AND (a.after->>'until')::timestamptz < now()
           AND NOT EXISTS (SELECT 1 FROM admin_changes e WHERE e.entity = 'person' AND e.entity_id = $1 AND e.action = 'act-end' AND e.after->>'sessionId' = a.after->>'sessionId')`,
       [id]

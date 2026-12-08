@@ -86,9 +86,9 @@ export function SignUpForm() {
         be reset by email.
       </p>
       <div className="flex flex-col gap-3.5">
-        <Field label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} {...invalid} />
+        <Field label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} {...invalid} />
         <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" {...invalid} />
-        <Field label="Display name" hint="(optional)" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+        <Field label="Display name" hint="(optional)" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={15} />
         <Field
           label="Password"
           hint="(8 or more characters)"

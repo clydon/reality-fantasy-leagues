@@ -83,10 +83,15 @@ export const auth = betterAuth({
         before: async (user) => ({
           data: {
             ...user,
+            // A display name is at most 15 characters (the user, 2026-12-08: an arbitrary limit, so long names aren't an edge case).
+            name: String(user.name ?? "").trim().slice(0, 15),
             emailVerified: isPlaceholderEmail(user.email) || user.emailVerified === true,
             ...((await openSignups()) ? { approved: true } : {}),
           },
         }),
+      },
+      update: {
+        before: async (data) => (typeof data.name === "string" ? { data: { ...data, name: data.name.trim().slice(0, 15) } } : { data }),
       },
     },
   },

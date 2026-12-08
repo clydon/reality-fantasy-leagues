@@ -135,7 +135,7 @@ const BUDGET_MS = 280_000;
 /** Don't start the cast's ask with less than this left: pause, and the page carries on. */
 const CAST_NEEDS_MS = 90_000;
 
-const ROW = `s.*, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who`;
+const ROW = `s.*, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who`;
 
 async function openRow(seasonId: string): Promise<SetupRow | null> {
   const { rows } = await pool.query<SetupRow>(`SELECT ${ROW} FROM show_setups s LEFT JOIN "user" u ON u.id = s.started_by WHERE s.season_id = $1 AND s.done_at IS NULL`, [seasonId]);
@@ -380,7 +380,7 @@ export async function makeState(user: SessionUser, seasonId: string, couchId: st
   let rulebookId: string | null = null;
   if (ready) {
     const { rows } = await pool.query(
-      `SELECT COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, s.couch_id, s.rulebook_id FROM show_setups s LEFT JOIN "user" u ON u.id = s.done_by WHERE s.season_id = $1 AND s.done_at IS NOT NULL ORDER BY s.done_at DESC LIMIT 1`,
+      `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, s.couch_id, s.rulebook_id FROM show_setups s LEFT JOIN "user" u ON u.id = s.done_by WHERE s.season_id = $1 AND s.done_at IS NOT NULL ORDER BY s.done_at DESC LIMIT 1`,
       [seasonId]
     );
     madeBy = rows[0] && (rows[0].couch_id === couch || !rows[0].couch_id) ? rows[0].who : null;

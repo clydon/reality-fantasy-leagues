@@ -24,7 +24,7 @@ export async function readLeagueArt(viewer: SessionUser, couchId: string | null)
     // The couch's art: per league, its owner's choice, else the first member's (by when they joined). A choice of a picture counts
     // only while the picture's there. Only for someone on the couch.
     const { rows } = await pool.query(
-      `SELECT DISTINCT ON (kv.key) kv.key AS league, kv.value AS art, m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, p.version
+      `SELECT DISTINCT ON (kv.key) kv.key AS league, kv.value AS art, m.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, p.version
          FROM couch_members m
          JOIN user_settings st ON st.user_id = m.user_id
          CROSS JOIN LATERAL jsonb_each_text(st.league_art) kv

@@ -251,7 +251,7 @@ export async function deskSetup(id: string, now = new Date()): Promise<DeskSetup
     pool.query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 AND source = 'listing' AND air_at IS NOT NULL ORDER BY number", [id]),
     // Who set its times by hand, for the Schedule's aside: the latest When it airs still standing.
     pool.query(
-      `SELECT COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
+      `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
         WHERE c.entity = 'season' AND c.entity_id = $1 AND c.action = 'when' AND c.undone_at IS NULL ORDER BY c.created_at DESC LIMIT 1`,
       [id]
     ),

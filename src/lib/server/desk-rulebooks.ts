@@ -186,7 +186,7 @@ export async function deskRulebook(id: string, user?: SessionUser): Promise<Desk
   const now = blocksAt(r.blocks, edits, Infinity);
   const using = await leaguesUsing(pool, id);
   const { rows: all } = await pool.query(
-    `SELECT e.id, e.kind, e.from_episode, e.summary, e.ops, e.status, COALESCE(e.approved_at, e.created_at) AS at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+    `SELECT e.id, e.kind, e.from_episode, e.summary, e.ops, e.status, COALESCE(e.approved_at, e.created_at) AS at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
        FROM rulebook_edits e LEFT JOIN "user" u ON u.id = e.created_by WHERE e.rulebook_id = $1 AND e.source <> 'migration' ORDER BY COALESCE(e.approved_at, e.created_at) DESC`,
     [id]
   );
@@ -195,9 +195,9 @@ export async function deskRulebook(id: string, user?: SessionUser): Promise<Desk
     const before = blocksAt(r.blocks, edits.filter((x) => x.fromEpisode < e.from_episode || (x.fromEpisode === e.from_episode && x.id !== e.id && Date.parse(x.at) < Date.parse(e.at))), Infinity);
     return opLines(e.ops ?? [], before, applyOps(before, e.ops ?? []));
   };
-  const { rows: lock } = await pool.query("SELECT r.locked_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM rulebooks r LEFT JOIN \"user\" u ON u.id = r.locked_by WHERE r.id = $1", [id]);
+  const { rows: lock } = await pool.query("SELECT r.locked_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM rulebooks r LEFT JOIN \"user\" u ON u.id = r.locked_by WHERE r.id = $1", [id]);
   const { rows: tips } = await pool.query(
-    `SELECT g.id, g.about, g.note, g.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM rulebook_suggestions g LEFT JOIN "user" u ON u.id = g.user_id
+    `SELECT g.id, g.about, g.note, g.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM rulebook_suggestions g LEFT JOIN "user" u ON u.id = g.user_id
       WHERE g.rulebook_id = $1 AND g.status = 'open' ORDER BY g.created_at`,
     [id]
   );
@@ -281,7 +281,7 @@ async function researchOf(r: Rulebook, now: RulebookBlocks, season: Awaited<Retu
   const [{ rows: runs }, { rows: answers }] = await Promise.all([
     pool.query("SELECT kind, started_at FROM desk_runs WHERE rulebook_id = $1 AND done_at IS NULL AND asked_at > now() - make_interval(secs => $2)", [r.id, ASK_WAIT_MS / 1000]),
     pool.query(
-      `SELECT DISTINCT ON (a.kind) a.id, a.kind, a.source, a.answer, a.created_at, a.through_episode, a.settled, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+      `SELECT DISTINCT ON (a.kind) a.id, a.kind, a.source, a.answer, a.created_at, a.through_episode, a.settled, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM rulebook_answers a LEFT JOIN "user" u ON u.id = a.by_user
         WHERE a.rulebook_id = $1 AND a.settled_at IS NULL ORDER BY a.kind, a.created_at DESC`,
       [r.id]

@@ -310,7 +310,7 @@ async function runsOf(seasonId: string, tz: string, now: Date, limit: number): P
          FROM bot_research_runs r LEFT JOIN couches c ON c.id = r.couch_id LEFT JOIN "user" u ON u.id = r.asked_by
          -- A Run now still asking: who asked is on its queued row until it ends.
          LEFT JOIN LATERAL (
-           SELECT COALESCE(NULLIF(trim(du.name), ''), du.username) AS who FROM desk_runs d LEFT JOIN "user" du ON du.id = d.asked_by
+           SELECT left(split_part(COALESCE(NULLIF(trim(du.name), ''), du.username), ' ', 1), 15) AS who FROM desk_runs d LEFT JOIN "user" du ON du.id = d.asked_by
             WHERE r.slot = 'now' AND r.asked_by IS NULL AND r.finished_at IS NULL AND d.season_id = r.season_id AND d.kind = r.kind
               AND d.episode_number = r.episode_number AND d.started_at IS NOT NULL AND d.done_at IS NULL
             LIMIT 1
@@ -320,7 +320,7 @@ async function runsOf(seasonId: string, tz: string, now: Date, limit: number): P
     ),
     pool.query("SELECT count(*)::int AS n FROM bot_research_runs WHERE season_id = $1", [seasonId]),
     pool.query(
-      `SELECT d.id, d.kind, d.episode_number, d.for_season, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+      `SELECT d.id, d.kind, d.episode_number, d.for_season, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM desk_runs d LEFT JOIN "user" u ON u.id = d.asked_by WHERE d.season_id = $1 AND d.done_at IS NULL AND d.started_at IS NULL AND d.kind <> 'cast' ORDER BY d.asked_at DESC`,
       [seasonId]
     ),
@@ -429,7 +429,7 @@ export async function deskResearch(id: string, origin: string | null = null, now
     seasonBot(id),
     deskSetup(id, now),
     pool.query(
-      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
+      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
         WHERE c.entity = 'season' AND c.entity_id = $1 AND c.action IN ('bot', 'run') ORDER BY c.created_at DESC LIMIT 40`,
       [id]
@@ -437,7 +437,7 @@ export async function deskResearch(id: string, origin: string | null = null, now
     pool.query<RunRow>("SELECT id, episode_number, slot, kind, started_at, ok, message, NULL AS result, seconds, NULL AS progress, NULL AS couch, NULL AS who FROM bot_research_runs WHERE season_id = $1 ORDER BY started_at DESC LIMIT 200", [id]),
     pool.query("SELECT count(*)::int AS n FROM bot_research_runs WHERE season_id = $1 AND started_at > now() - interval '7 days'", [id]),
     pool.query(
-      `SELECT er.episode_number, er.source, er.researched_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.name AS couch
+      `SELECT er.episode_number, er.source, er.researched_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch
          FROM episode_research er LEFT JOIN "user" u ON u.id = er.submitted_by LEFT JOIN couches c ON c.id = er.couch_id
         WHERE er.show_id = $1 AND er.season_number = $2 AND er.source <> 'combined' AND er.withdrawn_at IS NULL ORDER BY er.researched_at`,
       [season.show_id, season.season_number]

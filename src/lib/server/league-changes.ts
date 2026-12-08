@@ -67,8 +67,8 @@ interface ChangeRow {
   created_at: Date;
 }
 
-const ROW_COLUMNS = `c.id, c.batch, c.league_id, c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.kind, c.tier, c.episode, c.text, c.undo,
-  c.undo_until, c.undone_at, COALESCE(NULLIF(trim(ub.name), ''), ub.username) AS undone_by_name, c.created_at`;
+const ROW_COLUMNS = `c.id, c.batch, c.league_id, c.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.kind, c.tier, c.episode, c.text, c.undo,
+  c.undo_until, c.undone_at, left(split_part(COALESCE(NULLIF(trim(ub.name), ''), ub.username), ' ', 1), 15) AS undone_by_name, c.created_at`;
 const ROW_JOINS = `LEFT JOIN "user" u ON u.id = c.user_id LEFT JOIN "user" ub ON ub.id = c.undone_by`;
 
 /**

@@ -294,7 +294,7 @@ export async function couchMembers(couchIds: string[]): Promise<Map<string, Couc
   const out = new Map<string, CouchMember[]>(couchIds.map((id) => [id, []]));
   if (!couchIds.length) return out;
   const { rows } = await pool.query(
-    `SELECT cm.couch_id, cm.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, cm.role, cm.joined_at, s.colour,
+    `SELECT cm.couch_id, cm.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, cm.role, cm.joined_at, s.colour,
             (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture
        FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL JOIN "user" u ON u.id = cm.user_id
        LEFT JOIN user_settings s ON s.user_id = cm.user_id LEFT JOIN user_pictures p ON p.user_id = cm.user_id

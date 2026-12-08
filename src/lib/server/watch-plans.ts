@@ -135,7 +135,7 @@ type PlanRow = {
 
 async function planRows(where: string, params: unknown[]): Promise<PlanRow[]> {
   const { rows } = await pool.query(
-    `SELECT p.id, p.couch_id, p.season_id, p.episode, p.how, p.starts_at, p.created_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS host_name, p.created_at, p.cancelled_at,
+    `SELECT p.id, p.couch_id, p.season_id, p.episode, p.how, p.starts_at, p.created_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS host_name, p.created_at, p.cancelled_at,
             COALESCE((SELECT json_agg(json_build_object('userId', pp.user_id, 'answer', pp.answer, 'invited', pp.invited))
                         FROM watch_plan_people pp WHERE pp.plan_id = p.id), '[]'::json) AS people
        FROM watch_plans p LEFT JOIN "user" u ON u.id = p.created_by

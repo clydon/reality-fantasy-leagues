@@ -136,7 +136,7 @@ export async function couchResults(
 ): Promise<{ results: LiveResult[]; names: Map<string, string> }> {
   const { rows } = await (opts.db ?? pool).query<TapRow>(
     `SELECT r.id, r.entry, r.kind, r.moment, r.method, r.people, r.segment, r.slot, r.units, r.group_name, r.on_people, r.on_moment, r.member, r.votes,
-            t.user_id, t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name
+            t.user_id, t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
        FROM live_results r
        JOIN live_result_taps t ON t.result_id = r.id
        JOIN "user" u ON u.id = t.user_id
