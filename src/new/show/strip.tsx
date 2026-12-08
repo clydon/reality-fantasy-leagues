@@ -124,7 +124,10 @@ export function stripState(show: ShowData): StripState | null {
   for (const g of behind) paced.add(g.leagueId);
   const open = show.moves.filter((m) => isRequired(m) && !paced.has(m.leagueId));
   const night = nightState(show, open);
-  if (night) return night;
+  // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
+  // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
+  const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  if (night && !(draftFirst && night.tone === "set")) return night;
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
   const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week);
   if (mine.length && !up?.live) {
@@ -176,7 +179,8 @@ export function stripState(show: ShowData): StripState | null {
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you
   // have no team yet). Not one that can't open yet (a later stage's, waiting on the results before it: its game's page says when).
-  const soon = (show.play ?? []).find((g) => !paced.has(g.leagueId) && !g.over && g.draftSoon && !g.draftSoon.waits && g.yourRole);
+  // At your own pace too: a draft is together first, before anyone's pace (E2's review: "All set" with no team).
+  const soon = (show.play ?? []).find((g) => !g.over && g.draftSoon && !g.draftSoon.waits && g.yourRole);
   if (soon?.draftSoon) {
     const seasonId = show.header?.seasonId ?? "";
     const w = draftSoonWords(soon.draftSoon, soon.yourRole === "commissioner", (iso) => draftWhen(iso), ep);

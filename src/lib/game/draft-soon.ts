@@ -24,11 +24,11 @@ export interface DraftSoon {
   needs: "cast" | "players" | null;
 }
 
-/** The draft as it stands before it starts, or null once it has (or for a game with no draft, or one at your own pace, whose
- *  plate says it). `runnerIds`: the game's Commissioners' seats (show-space.ts games), for the name. Nothing in it is a result. */
+/** The draft as it stands before it starts, or null once it has (or for a game with no draft). `runnerIds`: the game's Commissioners' seats (show-space.ts games), for the name. Nothing in it is a result. */
 export function draftSoonOf(state: LeagueState, runnerIds?: string[] | null): DraftSoon | null {
   const kind = draftKindOf(state);
-  if (!kind || state.settings.archivedAt || StateLogic.isDraftStarted(state) || StateLogic.GhostLogic.ownPace(state)) return null;
+  // At your own pace too (E2's review): a draft is together first, so the strip says it on every tab, not only the game's pace plate.
+  if (!kind || state.settings.archivedAt || StateLogic.isDraftStarted(state)) return null;
   const runner = (runnerIds ?? []).map((id) => state.players.find((p) => p.id === id)).find((p) => !!p);
   const needs = draftNeeds(state);
   return {
