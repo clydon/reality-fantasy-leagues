@@ -99,6 +99,14 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 30. **A square's values keep their ▾** (the user took the recommendation): "5 each ▾", "5.5 ▾" say at a glance what can change; a tap
     anywhere on the square opens the game, where that value is the control.
 
+**The user's word on B2 (2026-12-07).**
+31. **A question's sentence and its rows both stay** (the user: "1 A"): the slots and the labelled rows under them, a slot opening its
+    row in place.
+32. **Asked stays in the question's group** (the user: "2A"): it belongs to each question (a sheet's six each have their own).
+33. **The mock's dashed edges stay, and Asked stays as built** (the user: "I don't like dashed styling in general", then "Let's just go
+    with the original mock up. I can always change it"): Your own, coming and can't-be-played keep the mock's dashed edge; Asked
+    keeps its episode strip. A look without dashes is the user's to ask for later.
+
 **Graphics.** The current pictograms (gallery-bold/icons.tsx) stay until a fresh set arrives: BACKLOG 429.
 
 ## The build, in steps (each a session)
@@ -159,9 +167,7 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 
 ## Open
 
-- **B2's three choices for the user (BACKLOG 437):** the sentence and its rows both shown (as built) or the sentence as the only
-  control; Asked in the question's group (as built) or with How long and Pace; dashed for both your own and can't-be-played (as
-  built, decisions 2 and 11) or dimmed-solid for can't-be-played.
+- **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

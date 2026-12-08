@@ -929,9 +929,9 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 
 **437. Start a game's setup: B2's three choices and what its last look left (2026-12-07).** Built in B2 (story
 https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; PLAN-create-a-game.md's B2 line). **The user's three calls** (both checks flagged
-them; built as the mock and decisions draw them): (1) a question's sentence and its rows both shown, or the sentence as the only
-control with its list under the slot; (2) Asked in the question's group, or with How long and Pace; (3) dashed for both your own and
-can't-be-played, or can't-be-played dimmed and solid. **Listed, not chased** (DESIGN-PROCESS.md's one confirming look): a sheet of two
+them): (1) a question's sentence and its rows both shown: **kept** (the user, 2026-12-07, "1 A"); (2) Asked in the question's group:
+**kept** ("2A"); (3) dashed edges: **kept as the mock draws them** (the user dislikes dashed styling in general, but: "Let's just go
+with the original mock up. I can always change it"; the plan's decision 33). **Listed, not chased** (DESIGN-PROCESS.md's one confirming look): a sheet of two
 or more questions' summary is the engine's sentence and repeats the line ("over or under 5.5 (5.5)", game-words); your own
 over/under's summary reads "…last?, over or under"; Scoring's "Yours · the couch settles it" wraps three lines beside its stepper; a
 betting pool lists Build a ticket among its bets as "A question"; More ways and More kinds keep the mock's centred grey (both checks
