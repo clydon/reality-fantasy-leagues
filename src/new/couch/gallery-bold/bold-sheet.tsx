@@ -697,7 +697,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
     const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // The span once: the engine's sentence may already say it.
-    const says = first.includes(stretch.replace(/\.$/, "")) || /finale|last game/i.test(first);
+    const says = first.toLowerCase().includes(stretch.replace(/\.$/, "").toLowerCase()) || /finale|last game/i.test(first);
     // The engine says a line and then its value again ("over or under 5.5 (5.5)"): once (BACKLOG 437).
     return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim();
   };
@@ -1333,7 +1333,10 @@ function BaseBody(p: {
   const setLength = (id: string) => {
     const l = lengths.find((x) => x.id === id);
     if (!l) return;
-    p.setGame({ ...game, span: l.span, spec: withSpan(game.spec, l.span) });
+    // A shorter game fits its lives and its knockouts' cut to the episodes it has left (decision 34), said with Undo.
+    const fit = gm.fitToLimits(withSpan(game.spec, l.span), pgB);
+    p.setGame({ ...game, span: l.span, spec: fit.spec });
+    if (fit.fitted.length) toast(fit.fitted.map((f) => f.said).join("; "), { undo: () => p.setGame(game) });
   };
   // A rule's value in the engine's own words: Your team reads what it is ("Draft 5, start 3"), not the names of its changes;
   // Scoring reads the show's points until something changes them.

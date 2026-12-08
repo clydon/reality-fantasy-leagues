@@ -488,6 +488,26 @@ async function main() {
       await level(p, "compete");
       await into(p, "[data-setup-win-part]", "start");
     }, { full: false });
+    // Decision 34: the episodes a game has left limit it too (a season whose length is known: The Challenge 42).
+    if (S.c42) {
+      const oneEp = async () => {
+        await openGame(p, "lives", "Last one standing", S.c42);
+        await level(p, "compete");
+        await step(p, "lives", "Raise", 2);
+        await tap(p, backBtn);
+        await p.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+        await tap(p, "[data-setup-row=length]");
+        await tap(p, '[data-gallery-option="length-next"]');
+        await wait(p, 400);
+      };
+      await frame("p31-one-episode", "Decision 34: Last one standing at 4 lives, made one episode long: the lives fitted to 1, said with Undo", oneEp, { full: false });
+      await frame("p32-lives-limit", "…and How you win: 1 life, its + greyed, \"The most: 1 episode left\"", async () => {
+        await oneEp();
+        await wait(p, 5200);
+        await level(p, "compete");
+        await into(p, "[data-setup-win-part]", "start");
+      }, { full: false });
+    }
     await frame("p19-coop", "Together on a prediction sheet: shared hearts over the couch (d-win-coop)", async () => {
       await openGame(p, "sheet", "Prediction sheet");
       await level(p, "compete");

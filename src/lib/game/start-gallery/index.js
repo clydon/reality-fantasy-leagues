@@ -1609,6 +1609,14 @@ const seatsOf = (pg) => (couchOf(pg) ? couchOf(pg) + (pg && isInt(pg.bots, 0) ? 
  * Teams: one each at most. Sharing a team: the couch. Keepers: the team. A ticket's least never past its most. The engine's own
  * ranges still hold underneath (a team 1 to 14).
  */
+/** How many episodes a game runs from its start, when that's known: its own last episode, else the season's (pg.left from pg.from). */
+function episodesLeft(s, pg) {
+  const span = isObj(s.span) ? s.span : null;
+  const from = span && isInt(span.from, 1) ? span.from : pg && isInt(pg.from, 1) ? pg.from : null;
+  const last = pg && isInt(pg.from, 1) && isInt(pg.left, 1) ? pg.from + pg.left - 1 : null;
+  const to = span && isInt(span.to, 1) ? span.to : last;
+  return from !== null && to !== null && to >= from ? to - from + 1 : null;
+}
 function limitsFor(spec, pg) {
   const out = {};
   const people = seatsOf(pg);
@@ -1625,6 +1633,17 @@ function limitsFor(spec, pg) {
     out['share.people'] = { max: Math.max(2, Math.min(S.MAX_SEAT_PEOPLE, people)), why: `There are ${people} of you` };
   }
   if (isDraft(s) && isInt(s.get.each, 1)) out['keepers.each'] = { max: Math.min(3, s.get.each), why: `A team is ${s.get.each}` };
+  // Decision 34 (the user, 2026-12-07): the episodes this game has left hold it too. Lives a run can't lose, or a cut that never comes,
+  // stop at them. Only where they're fewer than the engine's own most, and only when the season's length is known (never a guess).
+  const eps = episodesLeft(s, pg);
+  if (eps) {
+    const why = `${eps} ${pg && pg.sport ? (eps === 1 ? 'game' : 'games') : eps === 1 ? 'episode' : 'episodes'} left`;
+    if (eps < 5) {
+      out['standing.lives'] = { max: eps, why };
+      out['coop.lives'] = { max: eps, why };
+    }
+    if (eps < 10) out['knockouts.every'] = { max: eps, why };
+  }
   const ticket = asks(s).find((q) => q.answer === 'ticket');
   if (ticket) {
     const legs = (ticket.settle && Array.isArray(ticket.settle.of) ? ticket.settle.of.length : S.MAX_TICKET_LEGS) || S.MAX_TICKET_LEGS;
@@ -1667,6 +1686,13 @@ function fitToLimits(spec, pg) {
   if (roles) fit('traitors.count', (x) => x.score.roles.count, (x, v) => setControl(x, 'traitors', 'count', v, pg), (was, now) => `Traitors down to ${now} (was ${was})`);
   if (isObj(s.rank) && isObj(s.rank.teams)) fit('teams.of', (x) => x.rank.teams.of, (x, v) => setControl(x, 'teams', 'of', v, pg), (was, now) => `${now} teams (was ${was})`);
   if (isObj(s.extras) && isObj(s.extras.seats)) fit('share.people', (x) => x.extras.seats.people, (x, v) => setControl(x, 'share', 'people', v, pg), (was, now) => `${now} on a team (was ${was})`);
+  // Decision 34: a game made shorter brings its lives and its knockouts' cut down with it.
+  const winOf = (id) => (changeStates(s, 'compete', pg).find((c) => c.id === id && c.on) || null);
+  for (const [id, ctl, words] of [['standing', 'lives', (was, now, l) => `${now} ${now === 1 ? 'life' : 'lives'} each (was ${was}): ${l.why}`], ['coop', 'lives', (was, now, l) => `${now} shared ${now === 1 ? 'life' : 'lives'} (was ${was}): ${l.why}`], ['knockouts', 'every', (was, now, l) => `A cut every ${now} (was ${was}): ${l.why}`]]) {
+    const st = lim[`${id}.${ctl}`] ? winOf(id) : null;
+    const k = st && st.controls.find((x) => x.id === ctl);
+    if (k) fit(`${id}.${ctl}`, () => k.value, (x, v) => setControl(x, id, ctl, v, pg), words);
+  }
   if (isDraft(s) && isObj(s.get.keep)) fit('keepers.each', (x) => x.get.keep.each, (x, v) => setControl(x, 'keepers', 'each', v, pg), (was, now) => `Keep ${now} (was ${was})`);
   return { spec: s, fitted };
 }

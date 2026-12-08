@@ -41,3 +41,28 @@ test("Traitors stop one short of the couch; teams at one each", () => {
   const states = g.changeStates(s, "twists", p);
   assert.equal(states.find((c) => c.id === "traitors").controls.find((k) => k.id === "count").limit.max, 3);
 });
+
+// Decision 34 (the user, 2026-12-07: "1A"): the episodes a game has left hold it too.
+const lives = (p) => g.baseSpec(g.baseById("lives"), { from: 12, to: null }, p);
+const winControl = (s, p, id, k) => g.changeStates(s, "compete", p).find((c) => c.id === id).controls.find((x) => x.id === k);
+
+test("two episodes left: Last one standing's lives stop at 2, and say why", () => {
+  const p = { ...pg(), from: 12, left: 2 };
+  const k = winControl(lives(p), p, "standing", "lives");
+  assert.equal(k.limit.max, 2);
+  assert.equal(k.limit.why, "2 episodes left");
+});
+
+test("a season whose length isn't known yet isn't limited by a guess", () => {
+  const p = { ...pg(), from: 12, left: null };
+  assert.equal(winControl(lives(p), p, "standing", "lives").limit, undefined);
+});
+
+test("a game made shorter brings its lives down with it, said for the toast", () => {
+  const long = { ...pg(), from: 6, left: 8 };
+  let s = g.setControl(lives(long), "standing", "lives", 4, long);
+  s = { ...s, span: { from: 12, to: 13 } };
+  const f = g.fitToLimits(s, long);
+  assert.equal(winControl(f.spec, long, "standing", "lives").value, 2);
+  assert.match(f.fitted.find((x) => x.key === "standing.lives").said, /^2 lives each \(was 4\): 2 episodes left$/);
+});

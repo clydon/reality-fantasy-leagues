@@ -302,7 +302,8 @@ Newest first. The plan or archive section named holds the detail.
   and the rest of the pictures doc's table), steppers that stop at what this couch and cast allow with why, the draft's way fitting the
   team with Undo, How you win as tiles, every part's level as the mock's toggle rows ending in Start with its summary. Story
   https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs.
-  **Waiting on the user's review and two named choices (BACKLOG 438); then B4.** Left from B1: BACKLOG 435.
+  Its two choices settled (decisions 34, built: limits follow the episodes left too; 35: Ways to bet keep the bank, the engine work
+  logged as BACKLOG 439). **Next: B4, the watch along.** Left from B1: BACKLOG 435.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's

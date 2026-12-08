@@ -936,7 +936,7 @@ taking it all; double or nothing staking any of your balance), in game-spec's sc
 apply keeps the bank, and B3's WaysToBet (change-level.tsx) lists them, since it shows whatever keeps the bank. Size M.
 
 **438. Start a game's pictures and limits: B3's two choices and what its last look left (2026-12-07).** Built in B3 (story
-https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Decided:** (1) the episodes left as a third limit, to build (the user, 2026-12-07: "1A"; the plan's decision 34); (2) Ways to bet
+https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Decided:** (1) the episodes left as a third limit, **built** (the user, 2026-12-07: "1A"; the plan's decision 34; frames p31, p32); (2) Ways to bet
 as built (the user: "2A"; decision 35; the engine work is 439). (1) was: **limits by the episodes left:** with two episodes left
 you can set 5 lives, knockouts every 4 or a race to 100; decision 14 limits by the couch and the cast only. Recommended: add the
 episodes left as a third limit (Lives and Every how many stop there, "The most: 2 episodes left"); else keep decision 14 and let the

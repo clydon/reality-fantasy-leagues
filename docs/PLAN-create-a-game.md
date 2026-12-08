@@ -5,7 +5,8 @@
 > 2026-12-07. Every decision below is the user's or was taken on their word ("take your recs"). What B0 leaves for screens and later
 > is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review
 > (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
-> built** the same day, waiting on the user's review (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs, two choices: BACKLOG 438); then B4.
+> built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
+> then B4.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -111,7 +112,9 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 **The user's word on B3 (2026-12-07).**
 34. **Limits follow the episodes left too** (the user: "1A"): beside this couch and this cast, a stepper stops at what the game's
     episodes left can hold (Lives, Knockouts' Every how many), greys its + and says why ("The most: 2 episodes left"); a race's track
-    says when it runs past. To build: BACKLOG 438.
+    says when it runs past. **Built** the same day: `limitsFor` reads the episodes a game has left (its own last episode, else the
+    season's, only when its length is known), `fitToLimits` fits Lives and the cut to them, and How long's change fits with Undo
+    (frames p31, p32; tests/create-pictures-b3.test.js).
 35. **A betting pool's Ways to bet are the ways that keep its bank** (the user: "2A"): Parlay and Build a ticket; a stake, double or
     nothing, a pot, a lone answer and a jackpot are their own kinds of bet game under More rules › Bets. Letting them sit on a bank is
     engine work, logged as BACKLOG 439.
@@ -193,7 +196,7 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 ## Open
 
 - **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
-- **B3's choices (BACKLOG 438):** limits by the episodes left: **decided, add them** (decision 34, to build); Ways to bet as built
+- **B3's choices (BACKLOG 438):** limits by the episodes left: **built** (decision 34); Ways to bet as built
   (decision 35; the engine work is BACKLOG 439).
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
