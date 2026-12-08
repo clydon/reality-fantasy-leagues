@@ -49,19 +49,59 @@ The Traitors 4, The Challenge 41, Dancing with the Stars 34, Below Deck 12; a sp
 set, Made with Undo, the game page, its Games tab row. A path that can't be tapped (a control hidden, a row missing) fails with the
 step it stopped at: a UI finding.
 
-**E3, played to the end.** The games E2 made, played through their taped season by `blind.js`'s loop (moves by each seat's habit
-through the app's own writes, results from tape each episode, computer players, its end checks), stopping at four marks: **the
-first move** (the draft or the first lock), **mid-season** (half the episodes), **the finale's eve**, **the end** (after the last
-reveal). At each mark, a seat's look at 390 (`playtest-looks.js`'s way): the game page, Tonight, the move sheet, the reveal, the
-standings and the champion. For a representative set (one per engine family and key dial, about 25: a lineup, best ball, Outlast,
-a pool with lives, a sheet, an over/under, bingo, a bank, head to head with playoffs, knockouts, a race, co-op, Traitors, a stock
-market, stages...), the playing seat's moves are made in the browser instead (the lineup, the pick, the answers, the draft,
-waivers), mis-taps and Back included (the walks' way).
+**What every run proves: two verdicts, kept apart** (the user, 2026-12-08: "our test need to determine objectively if the game
+works, then subjectively if it plays well thru the ui or if we need some UI changes (look at the actions ui and the standings and
+data ui to see if it properly reflects the game)").
 
-**E4, the manifest and the review.** For each game and mark, what the screen should show, worked out from its spec and the
-engine's table (whose move is due, who leads, lives left, who's out, the champion): never typed. A Claude reviewer reads each
-mark's shots against it and gives a verdict (as intended, wrong, needs design), the walks included. Findings go to the backlog;
-one batch of fixes, one confirming run; then a screenshot story of each family's four marks.
+1. **Objective: does the game work?** Pass or fail, by script, no judgement:
+   - *The engine:* blind.js's end checks (the game ends, every score a finite number, nothing scored on a void or off pick, no
+     offered answer refused, no move problem) and each family's own (a market's cash never below nothing, a slot never scoring
+     unheld, a stage starting where its trigger fires, lives and streaks as the rules say).
+   - *The screens agree with the engine:* at every mark, what the page shows is read from the page and compared with the engine's
+     view of the same seat at the same moment: the standings' order and numbers, each seat's record (wins, lives, streak, bank),
+     who's out, whose move is due and when it locks, the champion at the end. A number on screen that the engine doesn't give is a
+     fail.
+   - *The moves the screens offer are the moves the rules allow:* every move made through the UI is accepted, a move the rules
+     forbid isn't offered (a pick used up, a castaway gone, a full roster), and a locked move can't be made (see pace below).
+   - *Nothing early:* a seat behind sees nothing of an episode it hasn't watched, on any page (the spoiler checks' way).
+2. **Subjective: does it play well through the UI?** A reviewer's verdict per game and mark (as intended · works but the UI needs
+   a change · broken), from the shots and the walk, against a fixed rubric:
+   - *The actions UI:* can a person tell what to do now, how and by when, from wherever they are (Tonight's strip, the game page,
+     the Games tab)? How many taps? Does a mis-tap or Back cost anything (the human guards)? Is a move that's waiting obvious, and
+     one that's done confirmed?
+   - *The standings and data UI:* does it show the game as its rules work: lives as lives, a streak as a streak, head to head as
+     this week's opponent and a record, a race as distance to the line, a bank as a balance, knockouts as who's out and when, a
+     stage as where you are in the season? Can you see why your score is what it is (the drill-down to the episode and the player)?
+     Does the end name the champion and say how they won?
+   - *The lay of the land and busy tests* (DESIGN-ROUND-PACKET.md): one thing first, Joanna and Andrew on instinct, Conor finding
+     the numbers beside the decision.
+   Each "needs a change" names the screen and the change; together they become the design list for the next round (UI-REVIEW-MAP.md's
+   screens), not fixes made on the spot.
+
+**Pace: the same game three ways** (the user: "games that can only be played locked at episode airing and games that can be
+played at our pace"). A game's pace is its setting (PLAN-own-pace-games.md): **own pace** (a move waits until you've watched),
+**live** (a move stays open after airing until you've watched or the next episode airs) and **live, strict** (everything locks at
+airtime). Every representative game runs at own pace and at strict; live where its rule differs from both. The couch's seats stand
+at different marks: one watches live, one a few episodes behind, one catches up in a binge, one forgets a week (the friend-group
+archetypes). Objectively: strict refuses a move after airtime and says so; own pace keeps a behind seat's move open and shows them
+nothing ahead; a binge reveals in order; a missed week counts as the rules say. Subjectively: does each seat understand where it
+stands and what it can still do?
+
+**E3, played to the end.** The games E2 made, played through their taped season by `blind.js`'s loop (moves by each seat's habit
+through the app's own writes, results from tape each episode, computer players), each seat at its own mark, stopping at four marks:
+**the first move** (the draft or the first lock), **mid-season** (half the episodes), **the finale's eve**, **the end** (after the
+last reveal). At each mark: the objective checks above, then a look at 390 as each seat (`playtest-looks.js`'s way: the game page,
+Tonight, the move sheet, the reveal, the standings, the champion). For the representative set (one per engine family and key
+dial, about 25: a lineup, best ball, Outlast, a pool with lives, a sheet, an over/under, bingo, a bank, head to head with playoffs,
+knockouts, a race, co-op, Traitors, a stock market, stages...), at each pace, the playing seat's moves are made in the browser
+instead (the lineup, the pick, the answers, the draft, waivers), mis-taps and Back included (the walks' way).
+
+**E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
+engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It
+drives the objective checks (a script reads the page against it) and frames the subjective review (a Claude reviewer reads the
+shots and walk against the rubric). The report keeps the two apart: **does it work** (pass/fail per check) and **does it play well**
+(the verdicts and the changes asked for), by family and pace. Objective fails are bugs: one batch of fixes, one confirming run.
+Subjective changes go to the user as the next design round's list; then a screenshot story of each family's four marks at each pace.
 
 **Order and size.** E1 (a session), E2 (a session: the driver, then all 180 runs, about two hours unattended, resumable), E3
 (a session or two: the representative 25 by hand-free browser moves, the rest by writes, checkpointed per mark), E4 (a session).
@@ -69,8 +109,9 @@ Runs touch zt rows only, on the local database; no paid AI (results come from ta
 
 ## Decisions (the main session's, under "run the show"; the user can overturn any)
 
-1. **Every idea is made in the UI (E2); every idea is played to the end (E3), its moves by writes; about 25 also have their moves
-   made in the browser.** All 180 by browser moves would be days of runs for little more than the 25 show.
+1. **Every idea is made in the UI (E2); every idea is played to the end (E3) with the objective checks, its moves by writes;
+   about 25 representative games also have their moves made in the browser, at own pace and at strict, with the subjective
+   review.** All 180 by browser moves would be days of runs for little more than the 25 show.
 2. **A taped season of the idea's show kind,** not a generated one: real results, real exits, real format changes.
 3. **B6 becomes E2 to E4** for show and sports games made from the catalog; B6's coverage gate (`create-coverage.js --check` on
    the built screens' ids) and its walks stay with it.
