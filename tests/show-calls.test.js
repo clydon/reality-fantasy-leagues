@@ -432,11 +432,21 @@ test("your own question: Yes or No, your own words, the cast, or an over/under o
   assert.equal(ok({ question: "Who cries first", people: true }).answers, "people");
   const ou = ok({ question: "The endurance challenge lasts", ou: true, line: 45.5, unit: "minutes" });
   assert.deepEqual([ou.answers, ou.options, ou.line, ou.unit, ou.settler], ["choices", ["Under 45.5 minutes", "Over 45.5 minutes"], 45.5, "minutes", "couch"]);
+  assert.equal(ou.question, "The endurance challenge lasts: over or under 45.5 minutes?", "the question says its line (B4, c-card)");
+  assert.equal(ok({ question: "Idols played tonight?", ou: true, line: 1.5 }).question, "Idols played tonight: over or under 1.5?");
+  assert.equal(ok({ question: "Over or under 3.5 tears tonight", ou: true, line: 3.5 }).question, "Over or under 3.5 tears tonight?", "already said: kept");
   assert.deepEqual(ok({ question: "Idols played tonight", ou: true, line: 1.5 }).options, ["Under 1.5", "Over 1.5"], "no unit said");
   assert.equal(ok({ question: "Idols played tonight", ou: true, line: 1.5 }).unit, null);
   assert.match(no({ question: "Lasts", ou: true, line: 45 }), /a half/, "never a tie");
   assert.match(no({ question: "Lasts", ou: true, line: 1000.5 }), /a half/);
   assert.match(no({ question: "Lasts", ou: true, line: 2.5, unit: "hours" }), /^unit/);
+  // B4: Ask the couch something, read plainly (no AI makes live calls).
+  assert.deepEqual(C.readOwn("The immunity challenge lasts 45 min"), { question: "The immunity challenge lasts", own: "ou", line: 45.5, unit: "minutes" });
+  assert.deepEqual(C.readOwn("Does Jelly get over 3 votes?"), { question: "Does Jelly get", own: "ou", line: 3.5, unit: "votes" });
+  assert.deepEqual(C.readOwn("Idols played 1.5"), { question: "Idols played", own: "ou", line: 1.5, unit: "" });
+  assert.equal(C.readOwn("Who cries first?").own, "people");
+  assert.deepEqual(C.readOwn("Does   someone cry?"), { question: "Does someone cry?", own: "yesNo", line: 2.5, unit: "" });
+  assert.equal(C.ownAsk(own, { question: C.readOwn("The immunity challenge lasts 45 min").question, ou: true, line: 45.5, unit: "minutes" }).ask.question, "The immunity challenge lasts: over or under 45.5 minutes?");
   // Decided by what the couch says, like the vote's over/under.
   const call = { id: "c", ask: ou, anchor: { after: 0 }, madeAtMs: 0, spanMs: 2 * MIN };
   assert.equal(C.decisionOf(call, [], null, [{ answer: "Over 45.5 minutes", confirmedAt: 1, atMs: 10 * MIN }]).answer, "Over 45.5 minutes");

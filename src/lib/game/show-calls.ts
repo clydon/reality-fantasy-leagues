@@ -35,6 +35,28 @@ export const ouOptions = (line: number, unit?: string | null) => [`Under ${line}
  *  endurance challenge lasts and past them; counted in minutes, votes or times, or nothing said. The couch says what happened. */
 export const OWN_LINE = { def: 2.5, min: 0.5, max: 999.5 };
 export const OWN_UNITS = ["minutes", "votes", "times", ""] as const;
+/** A unit your own over/under counts in, and its usual line (c-ou's "Your own number · 45 min"): a half, so nobody ties. */
+export type OwnUnit = (typeof OWN_UNITS)[number];
+export const OWN_UNIT_LINE: Record<OwnUnit, number> = { minutes: 45.5, votes: 3.5, times: 2.5, "": 2.5 };
+
+/**
+ * Ask the couch something (docs/PLAN-create-a-game.md B4, the watch along's say it): your words read plainly into your own question,
+ * nothing sent. A number in them makes an over/under on it (a whole number becomes the half above it: "lasts 45 min" asks over or
+ * under 45.5 minutes; its unit when said), a "who" the cast's faces, anything else Yes or no. No AI makes live calls (BACKLOG 440).
+ */
+export function readOwn(words: string): { question: string; own: "yesNo" | "people" | "ou"; line: number; unit: OwnUnit } {
+  const w = words.trim().replace(/\s+/g, " ");
+  const num = /(?:\s+(?:over|under|more than|longer than|at least))?\s+(\d+(?:\.\d+)?)\s*(min(?:ute)?s?|votes?|times?)?\b/i.exec(w);
+  if (num) {
+    const u = (num[2] ?? "").toLowerCase();
+    const unit: OwnUnit = u.startsWith("min") ? "minutes" : u.startsWith("vote") ? "votes" : u.startsWith("time") ? "times" : "";
+    const n = Number(num[1]);
+    const half = Math.abs(n % 1) === 0.5 ? n : Math.floor(n) + 0.5;
+    const question = (w.slice(0, num.index) + w.slice(num.index + num[0].length)).replace(/[\s?.!:]+$/, "").trim();
+    return { question: question || w, own: "ou", line: Math.min(OWN_LINE.max, Math.max(OWN_LINE.min, half)), unit };
+  }
+  return { question: w, own: /^who\b/i.test(w) ? "people" : "yesNo", line: OWN_UNIT_LINE[""], unit: "" };
+}
 /** Your own question's answers: up to four of your own words. */
 export const MAX_OWN_CHOICES = 4;
 const ownWords = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
@@ -53,7 +75,9 @@ export function ownAsk(offer: CallAsk, body: { question?: unknown; choices?: unk
     if (!Number.isFinite(line) || line < OWN_LINE.min || line > OWN_LINE.max || (line * 2) % 2 !== 1) return { error: `line: a half, ${OWN_LINE.min} to ${OWN_LINE.max}` };
     const unit = body.unit == null ? "" : String(body.unit);
     if (!(OWN_UNITS as readonly string[]).includes(unit)) return { error: `unit: ${OWN_UNITS.filter(Boolean).join(", ")}, or none` };
-    return { ask: { ...offer, question, answers: "choices", options: ouOptions(line, unit), line, unit: unit || null } };
+    // Its question says the line (c-card: "The endurance challenge lasts: over or under 45.5 minutes?"), unless your words already do.
+    const said = /over or under|over\/under/i.test(q) ? question : `${q.replace(/[\s?.!:]+$/, "")}: over or under ${line}${unit ? ` ${unit}` : ""}?`;
+    return { ask: { ...offer, question: said, answers: "choices", options: ouOptions(line, unit), line, unit: unit || null } };
   }
   const choices = Array.isArray(body.choices) ? [...new Set(body.choices.map((c) => ownWords(c, 40)).filter(Boolean))] : ["Yes", "No"];
   if (choices.length < 2 || choices.length > MAX_OWN_CHOICES) return { error: `Two to ${MAX_OWN_CHOICES} answers` };

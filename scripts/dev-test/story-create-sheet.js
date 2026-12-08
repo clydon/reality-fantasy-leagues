@@ -7,6 +7,8 @@
 // couch. Each frame keeps <id>.jpg (the first view), <id>.full.jpg (the whole sheet when it scrolls) and <id>.txt (its words); OVERLAP
 // lines and overlaps.json list words drawn over words (DESIGN-PROCESS.md); index.json each frame's measures. A frame it can't reach
 // prints SKIP. Round 24's frames of today's app (the before) are in .ui-atlas/stories/create-a-game/before.
+// B4's frames (c1–c18, --only='^c' --no-sport): the watch along's Make a game, in alex's watch along of Survivor 51's last aired
+// episode at --at (23:00 by default), paused; the calls a frame makes are deleted after each (zt couch only).
 //
 //   A dev server on the real-seasons database, its AI keys blanked (Make it then shows our AI away, never a paid ask):
 //     NEXT_DIST_DIR=.next-real AUTH_DATABASE_URL=<…/rfl_castprops> BETTER_AUTH_URL=http://localhost:3012 ANTHROPIC_API_KEY= \
@@ -610,6 +612,160 @@ async function main() {
     // ---- Other shows ----
     if (S.bd13) await frame("o1-belowdeck", "Below Deck 13, no results yet: its own words and games", () => sheet(p, S.bd13));
     if (S.c42) await frame("o2-challenge", "The Challenge 42, all aired", () => sheet(p, S.c42));
+    // ---- B4, the watch along's Make a game (mock frames c-menu, c-ou, c-own, c-card) ----
+    // Survivor 51's last aired episode in alex's watch along, set to 23:00 and paused, then the game button in the chat bar. The calls
+    // a frame makes are taken back after each (zt couch only).
+    const s51 = fx.seasons.find((s) => s.id === S.s51);
+    const EP = s51?.aired ?? 0;
+    const AT = opt("at", "23:00");
+    const dropCalls = () => pool.query("DELETE FROM show_calls WHERE season_id = $1 AND couch_id = $2", [S.s51, fx.couchId]).catch(() => {});
+    const live = async (pp) => {
+      await dropCalls();
+      await pp.goto(`${BASE}/show/${S.s51}/tonight`, { waitUntil: "domcontentloaded" });
+      await pp.evaluate(() => Object.keys(localStorage).filter((k) => /watch|clock/i.test(k)).forEach((k) => localStorage.removeItem(k)));
+      await pp.goto(`${BASE}/show/${S.s51}/tonight?page=watch&ep=${EP}`, { waitUntil: "domcontentloaded" });
+      await pp.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+      await pp.locator("[data-watch-along] [data-watch-start]").waitFor({ timeout: 60000 });
+      const where = pp.locator('[data-start="set"], [data-start="pick"]').first();
+      await where.click();
+      await pp.locator("[data-watch-time]").first().waitFor({ timeout: 10000 });
+      await pp.locator("[data-watch-time]").first().fill(AT);
+      await pp.locator('[role="dialog"]:visible').last().getByRole("button", { name: "Set" }).click();
+      await wait(pp, 800);
+      await pp.keyboard.press("Escape");
+      await wait(pp, 500);
+      const pause = pp.locator('[data-watch-pause][aria-label^="Pause"]').first();
+      if (await pause.count()) await pause.click();
+      await wait(pp, 800);
+      await pp.locator("[data-call-game]").first().click();
+      await pp.locator("[data-call-squares]").waitFor({ timeout: 30000 });
+      await pp.locator("[data-call-squares] img").first().waitFor({ timeout: 8000 }).catch(() => {});
+      await wait(pp, 700);
+    };
+    const callChip = (pp, id) => tap(pp, `[data-call-menu] [data-gallery-chip="${id}"], [data-call-chip="${id}"]`);
+    const callOwn = async (pp) => {
+      const own = pp.locator('[data-call-squares] [data-gallery-own], [data-call-square="own"] button').first();
+      await own.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+      await own.click();
+      await pp.locator("[data-call-question]").waitFor({ timeout: 10000 });
+      await wait(pp, 400);
+    };
+    const ownKind = (pp, id) => tap(pp, `[data-setup-seg="call-own-kind"] [data-option="${id}"], [data-call-own-kind="${id}"]`);
+    const sheetBack = (pp) => tap(pp, '[role="dialog"] [data-sheet-back], [role="dialog"] button[aria-label^="Back"]');
+    // Your own number, from the Over/under chip, worded and answered Over (c-own).
+    const ownNumber = async (pp) => {
+      await live(pp);
+      await callChip(pp, "ou");
+      await callOwn(pp);
+      await pp.locator("[data-call-question]").fill("The endurance challenge lasts");
+      if (!(await pp.locator('[data-setup-seg="call-own-kind"] [data-option="ou"][aria-checked="true"]').count())) await ownKind(pp, "ou");
+      await tap(pp, '[data-call-answer^="Over"]');
+    };
+    const startIt = async (pp) => {
+      await tap(pp, "[data-call-foot-setup] [data-gallery-start], [data-call-start]");
+      // The stack folds a call that doesn't wait on you to its line (W2): its line opens the card.
+      await pp.locator('[data-fold^="c:"]').first().waitFor({ timeout: 15000 });
+      await wait(pp, 600);
+      if (!(await pp.locator("[data-show-call]:visible").count())) await tap(pp, '[data-fold^="c:"] [data-fold-line]');
+      await pp.locator("[data-show-call]:visible").first().waitFor({ timeout: 8000 });
+      // The whole card above the split's seam, its foot (who settles it) in view.
+      await pp.locator("[data-show-call]:visible").first().evaluate((e) => e.scrollIntoView({ block: "end" }));
+      await wait(pp, 900);
+    };
+    if (S.s51 && EP) {
+      await frame("c1-menu", "The watch along · Make a game as it opens: Ask the couch something, chips, For now's squares, Your own last (c-menu)", () => live(p));
+      await frame("c2-ou", "The Over/under chip: the show's lines drawn as their line, Your own number last (c-ou)", async () => {
+        await live(p);
+        await callChip(p, "ou");
+        await wait(p, 300);
+      });
+      await frame("c3-calls", "The Call it chip: three, All 13, Your own last", async () => {
+        await live(p);
+        await callChip(p, "calls");
+      });
+      await frame("c4-h2h", "The Head to head chip, Your own last", async () => {
+        await live(p);
+        if (!(await p.locator('[data-call-chip="h2h"], [data-gallery-chip="h2h"]').count())) return false;
+        await callChip(p, "h2h");
+      });
+      await frame("c5-own-chip", "Today: Your own is the fifth chip, off screen at 390 (scrolled to it)", async () => {
+        await live(p);
+        if (!(await p.locator('[data-call-chip="own"]').count())) return false;
+        await p.locator('[data-call-chip="own"]').evaluate((e) => e.scrollIntoView({ inline: "center" }));
+        await wait(p, 300);
+      }, { full: false });
+      await frame("c6-own", "Your own question from For now: the question, answered with, your answer, who settles it", async () => {
+        await live(p);
+        await callOwn(p);
+      });
+      await frame("c7-own-ou", "Your own number: the endurance challenge, over or under 45.5 minutes, your answer Over, who settles it, the summary over Start (c-own)", () => ownNumber(p));
+      await frame("c8-card", "Started: the call as everyone sees it on the watch along, Undo in its toast (c-card)", async () => {
+        await ownNumber(p);
+        await startIt(p);
+      }, { full: false });
+      await frame("c9-undo", "Undo: the call is taken back and its setup opens again as it was (the journey's path 6)", async () => {
+        await ownNumber(p);
+        await startIt(p);
+        await tap(p, '[data-toast] button:has-text("Undo")');
+        await p.locator("[data-call-question]").waitFor({ timeout: 10000 });
+        await wait(p, 600);
+      });
+      await frame("c10-say", "Ask the couch something: an example tapped fills the field, Make it", async () => {
+        await live(p);
+        if (!(await p.locator("[data-call-menu] [data-gallery-try]").count())) return false;
+        await tap(p, "[data-call-menu] [data-gallery-try] >> nth=0");
+      }, { full: false });
+      await frame("c11-said", "Make it: the words read plainly into your own question, an over/under on 45.5 minutes", async () => {
+        await live(p);
+        if (!(await p.locator("[data-call-menu] [data-gallery-try]").count())) return false;
+        await tap(p, "[data-call-menu] [data-gallery-try] >> nth=0");
+        await tap(p, "[data-gallery-say-go]");
+        await p.locator("[data-call-question]").waitFor({ timeout: 10000 });
+      });
+      await frame("c12-stepped", "Your own number stepped + twice, by 5 minutes: 55.5", async () => {
+        await ownNumber(p);
+        await tap(p, '[data-setup-stepper="call-own-line"] button[aria-label^="Raise"]');
+        await tap(p, '[data-setup-stepper="call-own-line"] button[aria-label^="Raise"]');
+      }, { full: false });
+      await frame("c13-back", "Back: the Over/under chip kept, its Your own number square now says 55.5 min", async () => {
+        await ownNumber(p);
+        await tap(p, '[data-setup-stepper="call-own-line"] button[aria-label^="Raise"]');
+        await tap(p, '[data-setup-stepper="call-own-line"] button[aria-label^="Raise"]');
+        await sheetBack(p);
+        await p.locator('[data-call-menu="ou"]').waitFor({ timeout: 10000 });
+      }, { full: false });
+      await frame("c14-unmark", "A mis-tap: Over tapped again comes off (a double tap undoes)", async () => {
+        await ownNumber(p);
+        await tap(p, '[data-call-answer^="Over"]');
+      }, { full: false });
+      await frame("c15-calls-own", "Call it's Your own: answered with the castaways", async () => {
+        await live(p);
+        await callChip(p, "calls");
+        await callOwn(p);
+        await p.locator("[data-call-question]").fill("Who cries first");
+      });
+      await frame("c16-line", "A show's line: votes against whoever's voted out, its line as a stepper, who settles it", async () => {
+        await live(p);
+        await callChip(p, "ou");
+        await tap(p, "[data-call-squares] [data-call-square] >> nth=0 >> button");
+        await p.locator("[data-call-setup]").waitFor({ timeout: 10000 });
+      });
+      await frame("c17-h2h", "A head to head: the two picked, your answer, who settles it", async () => {
+        await live(p);
+        if (!(await p.locator('[data-gallery-chip="h2h"], [data-call-chip="h2h"]').count())) return false;
+        await callChip(p, "h2h");
+        await tap(p, "[data-call-squares] [data-call-square] >> nth=0 >> button");
+        await tap(p, "[data-call-pick] >> nth=0");
+        await tap(p, "[data-call-pick] >> nth=1");
+      });
+      await frame("c18-more", "More rules opened: computer players, someone to beat", async () => {
+        await live(p);
+        await callOwn(p);
+        await tap(p, '[data-setup-row="call-more"]');
+        await tap(p, '[data-setup-stepper="call-bots"] button[aria-label^="Raise"]');
+      });
+      await dropCalls();
+    }
     // ---- A sport ----
     const LEAGUE = opt("league", "football/nfl");
     if (LEAGUE && !has("no-sport")) {

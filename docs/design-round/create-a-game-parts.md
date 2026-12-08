@@ -37,7 +37,7 @@ design and a frame of the mock, and fails (`--check`) when the engine gains some
 | A pick game from a draft's base | get.by=pick, score.by=survive have no home | By design: a pool is its own square, not a change |
 | The show's calls as an answer | ask.answer=calls has no home | By design: its base (The show's calls) |
 | A call that opens late (opens: { last }) | QUESTION_CONTROLS has no opens (BACKLOG 326) | Not drawn yet: a question's Opens row under its More |
-| Live: your own over/under with a line and unit | show-calls.tsx OwnKind is yesNo, choices, people | Over/under as an answer kind, line and unit (c-own) |
+| Live: your own over/under with a line and unit | show-calls.tsx OwnKind is yesNo, choices, people | Over/under as an answer kind, line and unit (c-own). **Built** in B0 (the engine) and B4 (its screen: Your own number, the last square of the watch along's Over/under; the line, its unit and the card, 2026-12-07) |
 
 ## The parts, in order
 

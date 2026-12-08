@@ -6,7 +6,8 @@
 > is BACKLOG 430 to 434. **B1 (the sheet) built** the same day; **B2 (the setup) built** the same day, waiting on the user's review
 > (story https://claude.ai/artifact/NBAAdU6nBvCgmtSF2bmo6h; its three choices settled, decisions 31 to 33); **B3 (the pictures and the limits)
 > built** the same day (story https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; its two choices settled, decisions 34 and 35, 34 built);
-> then B4.
+> **B4 (the watch along) built** the same day, waiting on the user's review (story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS; five choices, BACKLOG 441);
+> then B5.
 
 How people make a game, on all three doors: a show's Start a game (the Games tab), a sport's Start a game (a league, a matchup), and
 Make a game in the watch along. It replaces BACKLOG 316 (the 2026-11-30 design, never built) and closes BACKLOG 428 when built.
@@ -189,6 +190,25 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
   evaluate and Impeccable critique once each as their own agents; one batch of fixes, one confirming look. Tests:
   `tests/create-pictures-b3.test.js`. Left: BACKLOG 438 (two choices for the user and the open list).
 - **B4, the watch along:** Your own as the last square, the own over/under, the ask line.
+  **Built (2026-12-07, not pushed; story https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS, frames c1–c18 by `scripts/dev-test/story-create-sheet.js
+  --only='^c' --no-sport --out=.ui-atlas/stories/create-watch/after`, today's sheet in `.../create-watch/before`):** the structural call
+  was settled by the rules, not brought to the user: the watch along's offers come from the live engine (show-calls.ts callOffers),
+  not the season catalog BoldSheet reads, so `show/show-calls.tsx` MakeCallSheet keeps its data and is rebuilt from B1 to B3's parts
+  (SayIt, MenuChips, MenuSquare and OwnSquare from menu.tsx; PartLabel, Group, Row, Opened, Seg, Stepper, SettleLine from setup.tsx;
+  StartBar from parts.tsx); what a person sees is the same either way. The sheet: Ask the couch something with two examples from the
+  episode's next segment; chips For now · Over/under · Call it · Head to head (Your own no longer a chip, decision 15); For now one
+  square of each kind (faces, a line, Yes and No) as c-menu draws; every chip three squares then Your own (Over/under's: Your own
+  number, 45.5 ▾ min; Call it's: answered with the cast), its All list on a chip. The setup: your own question (Answered with as four:
+  Yes or no, Over/under with its line, a half, stepping 5 in minutes, and its unit, Your answers, the cast), your answer as one connected
+  panel, answers close in, who settles it (SettleLine) and again under Start, More rules folding computer players, the summary over
+  Start it. Say it reads your words plainly (`readOwn` in lib/game/show-calls.ts: a number makes an over/under, "who" the cast) with
+  "From your words" under the field; no AI makes live calls (BACKLOG 440). The engine: your own over/under's question says its line
+  and unit (`ownAsk`: "The endurance challenge lasts: over or under 45.5 minutes?"), so the card's buttons say "Under 45.5". The card:
+  chosen answers the grey lift (no white blocks), its foot "the couch settles it once it closes" while open. Undo on Made reopens the
+  setup as it was (watch-along.tsx `undone`; journey path 6). Process: the journey doc as the spec (nothing new met); each mock frame
+  beside its render (`.ui-atlas/stories/create-watch/pairs`; story-mock.js gained `--css` to draw c-card's card above its backdrop);
+  PFD evaluate and Impeccable critique once each as their own agents, one batch of fixes, one confirming look. Tests: show-calls.test.js's
+  own question (readOwn, the worded line). Left: BACKLOG 441 (five choices for the user and the open list).
 - **B5, sports:** one Start a game on a matchup (the two doors merged), points per stat, categories and roto, a week's picks.
 - **B6, the checks:** (then BACKLOG 436, B1's stand-ins, revisited on the built screens) `create-coverage.js --check` with the built screens' ids in place of the mock's frames; the mock's walks as
   `walkthrough.js` scenarios on the app; then the screenshot story at 390 before it ships.
@@ -198,6 +218,9 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
 - **B2's choices (BACKLOG 437):** all three settled as the mock draws them (decisions 31 to 33).
 - **B3's choices (BACKLOG 438):** limits by the episodes left: **built** (decision 34); Ways to bet as built
   (decision 35; the engine work is BACKLOG 439).
+- **B4's choices (BACKLOG 441), waiting on the user:** a call you just made shown as its card for a moment or folded to its line; lines on a
+  half or whole; Ask the couch something read plainly or by our AI (440); a heart beside Start (saved calls); Answered with folded when
+  you came from Your own number.
 
 - **After B6, revisit B1's stand-ins (the user, 2026-12-07): BACKLOG 436** (Your own's screen, the step lines after the sheet, a
   sport's matchup door, Make it with our AI on), and BACKLOG 435.

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ArrowDownUp, Check, ChevronRight, Eye, HelpCircle, Minus, MoreHorizontal, Plus, SlidersHorizontal, UserRound, X as Cross, Zap } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, ChevronRight, Eye, MoreHorizontal, Plus, UserRound, X as Cross, Zap } from "lucide-react";
 import { scoreApi, showCallsApi, type CallsRead, type CallView, type ScoreAdd, type ScoreIt } from "../data";
 import { toast } from "../ui/toast";
 import { CallTally } from "../sports/call-card";
@@ -9,31 +9,37 @@ import { Avatar } from "../ui/bars";
 import { FoldButton, JustNow } from "../ui/fold";
 import { Sheet } from "../ui/sheet";
 import { CastFace } from "./live-view";
-import { EVEN, ouOptions, shortGroupNames } from "@/lib/game/show-calls";
+import { Face } from "./parts";
+import { MenuChips, MenuSquare, OwnSquare, SayIt, Slot } from "../couch/gallery-bold/menu";
+import { Group, Opened, PartLabel, Row, Seg, SettleLine, Stepper } from "../couch/gallery-bold/setup";
+import { FOCUS, PICKED, StartBar } from "../couch/gallery-bold/parts";
+import { EVEN, MAX_OWN_CHOICES, OU_LINE, OWN_LINE, OWN_UNIT_LINE as UNIT_LINE, ouOptions, readOwn, shortGroupNames, type OwnUnit } from "@/lib/game/show-calls";
 
 // Show calls' screens (docs/PLAN-show-calls.md step 5; the design: docs/design-round/night-game-journey.md, its mock
-// .impeccable/mocks/night-game/): Make a game on the episode (the sports sheet's shape: chips, squares drawn as the answer, a setup
-// of controls, Start it), the call card (the sports call card's anatomy: whose call and the time left on one small line, the
+// .impeccable/mocks/night-game/): Make a game on the episode (since B4 of docs/PLAN-create-a-game.md, Start a game's grammar on its
+// third door: say it, chips, squares drawn as the answer with Your own last, a setup of the shared parts, Start it), the call card (the sports call card's anatomy: whose call and the time left on one small line, the
 // question, answer buttons, faces on the answers once it closes, "You called it, +1"), and Score it's Calls waiting. What's offered
 // is the server's (show-calls.ts callOffers: the rulebook, the stage, your point): nothing here decides what a show can ask.
 
 type Offer = CallsRead["offers"][number];
-type Chip = "now" | "calls" | "ou" | "h2h" | "own";
-// The sports sheet's chips, as a show has them (BACKLOG 335): Over/under and Head to head only where the rulebook offers one.
-const CHIPS: { id: Chip; label: string }[] = [
-  { id: "now", label: "For now" },
-  { id: "calls", label: "Call it" },
-  { id: "ou", label: "Over/under" },
-  { id: "h2h", label: "Head to head" },
-  { id: "own", label: "Your own" },
+type Chip = "now" | "ou" | "calls" | "h2h";
+// B4 (docs/PLAN-create-a-game.md decisions 1, 7 and 15; mock frames c-menu, c-ou): the sheet's chips, in the mock's order; Over/under
+// and Head to head only where the rulebook offers one. Your own is no chip: it's the last square of every chip.
+const CHIPS: { id: Chip; name: string }[] = [
+  { id: "now", name: "For now" },
+  { id: "ou", name: "Over/under" },
+  { id: "calls", name: "Call it" },
+  { id: "h2h", name: "Head to head" },
 ];
-const chipOf = (o: Offer): Chip => (o.form === "own" ? "own" : o.form === "ou" ? "ou" : o.form === "h2h" ? "h2h" : "calls");
-/** A chip's squares at first view (the busy test: BACKLOG 335's review, rule 4); the rest behind its All, the sports sheet's twin. */
-const FIRST = 4;
-const ALL_WORDS: Partial<Record<Chip, string>> = { calls: "All calls", ou: "All over/unders", h2h: "All head to heads" };
+const chipOf = (o: Offer): Chip | null => (o.form === "own" ? null : o.form === "ou" ? "ou" : o.form === "h2h" ? "h2h" : "calls");
+/** A chip's squares at first view: three and Your own, two by two (the busy test); the rest behind its All, as a list. */
+const FIRST = 3;
+const ALL_WORDS: Record<Chip, string> = { now: "All calls", calls: "All calls", ou: "All over/unders", h2h: "All head to heads" };
 /** How often something happens, said plainly: "About 2 an episode" (a count is only offered from once an episode up). */
 const usualWords = (n: number) => (n >= 0.75 ? `about ${Math.round(n)} an episode` : n >= 0.3 ? "about every other episode" : "now and then");
 const upFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** An over/under's question without its line ("Votes against whoever's voted out: over or under 2.5?" → its subject). */
+const subjectOf = (q: string) => q.replace(/:\s*over or under.*$/i, "");
 const SPANS = [1, 2, 5];
 
 /** mm:ss of an episode moment. */
@@ -42,8 +48,37 @@ export const clockWords = (ms: number) => `${Math.floor(ms / 60_000)}:${String(M
 /** A group's colour, from Score it's groups. */
 const colourOf = (sc: ScoreIt | null, g: string) => sc?.groups.find((x) => x.name === g)?.color ?? "var(--color-edge)";
 
-/** A square's picture: the answers themselves (the groups' colours, four faces, Yes and No). */
-function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[] }) {
+/** Faces on a square (B1's: round, overlapping, three at most), photos from Score it's cast. */
+function SquareFaces({ people, sc, from = 0 }: { people: string[]; sc: ScoreIt; from?: number }) {
+  const photo = (p: string) => sc.cast.find((c) => c.name === p)?.photo ?? null;
+  const all = [...people].sort((a, b) => Number(!!photo(b)) - Number(!!photo(a)));
+  const at = all.length ? (from * 3) % all.length : 0;
+  const shown = [...all.slice(at), ...all.slice(0, at)].slice(0, 3);
+  return (
+    <span className="flex items-center" aria-hidden>
+      {shown.map((p, i) => (
+        <span key={p} className={`relative size-[38px] flex-none overflow-hidden rounded-full bg-foreground/[0.08] shadow-[0_0_0_2px_var(--color-secondary)] ${i ? "-ml-2" : ""}`}>
+          <Face src={photo(p)} name={p} loading="lazy" className="size-full object-cover object-[50%_18%] text-[13px]" />
+        </span>
+      ))}
+      {people.length > 3 && <span className="pl-1.5 text-[14px] font-extrabold text-muted-foreground">+{people.length - 3}</span>}
+    </span>
+  );
+}
+
+const Blocks = ({ words }: { words: string[] }) => (
+  <span className="flex gap-1.5" aria-hidden>
+    {words.map((w) => (
+      <b key={w} className="grid h-[34px] place-items-center rounded-[8px] bg-foreground/[0.08] px-2.5 text-[18px] font-extrabold [font-stretch:62%]">
+        {w}
+      </b>
+    ))}
+  </span>
+);
+
+/** A square's picture: the answers themselves (B1's grammar: an over/under's line as its slot ▾, faces, the groups' colours, the
+ *  two to pick, Yes and No). */
+function Art({ o, sc, people, from = 0 }: { o: Offer; sc: ScoreIt | null; people: string[]; from?: number }) {
   if (o.answers === "groups")
     return (
       <span className="flex gap-1.5" aria-hidden>
@@ -52,70 +87,43 @@ function Art({ o, sc, people }: { o: Offer; sc: ScoreIt | null; people: string[]
         ))}
       </span>
     );
-  if (o.form === "ou")
-    return (
-      <span className="flex items-center gap-1.5" aria-hidden>
-        <span className="type-num text-[44px] leading-none">{o.options[0]?.replace(/^Under /, "") ?? ""}</span>
-        <ArrowDownUp className="size-6" />
-      </span>
-    );
+  if (o.form === "ou") return <Slot big>{o.line ?? o.options[0]?.replace(/^Under /, "") ?? ""}</Slot>;
   // Head to head: two empty face frames, "or" between them (the two are yours to pick in the setup; real faces here read as a pick).
   if (o.form === "h2h")
     return (
       <span className="flex items-center gap-2" aria-hidden>
-        <span className="grid size-10 place-items-center rounded-[8px] bg-foreground/[.08] text-muted-foreground outline-1 -outline-offset-1 outline-dashed outline-edge">
+        <span className="grid size-[38px] place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground">
           <UserRound className="size-5" />
         </span>
-        <span className="type-caption text-[15px] text-muted-foreground">or</span>
-        <span className="grid size-10 place-items-center rounded-[8px] bg-foreground/[.08] text-muted-foreground outline-1 -outline-offset-1 outline-dashed outline-edge">
+        <span className="text-[14px] font-bold text-muted-foreground">or</span>
+        <span className="grid size-[38px] place-items-center rounded-full bg-foreground/[0.08] text-muted-foreground">
           <UserRound className="size-5" />
         </span>
       </span>
     );
-  if (o.answers === "people" && sc)
-    return (
-      <span className="flex items-center -space-x-3" aria-hidden>
-        {people.slice(0, 4).map((p) => (
-          <CastFace key={p} name={p} sc={sc} size={34} />
-        ))}
-        {people.length > 4 && <span className="pl-4 text-[15px] font-extrabold text-muted-foreground">+{people.length - 4}</span>}
-      </span>
-    );
-  // Sized to the square at 390 (its Yes and No ran past the edge beside the question's tile: PLAN-show-calls.md, Noticed; BACKLOG 342).
-  return (
-    <span className="flex min-w-0 items-center gap-1" aria-hidden>
-      {o.form === "own" && (
-        <span className="grid size-11 flex-none place-items-center rounded-[10px] bg-foreground/[.08]">
-          <HelpCircle className="size-6" />
-        </span>
-      )}
-      <span className="type-caption grid h-9 flex-none place-items-center rounded-[8px] bg-foreground/[.08] px-2.5 text-[18px]">Yes</span>
-      <span className="type-caption grid h-9 flex-none place-items-center rounded-[8px] bg-foreground/[.08] px-2.5 text-[18px]">No</span>
-    </span>
-  );
+  if (o.answers === "people" && sc) return <SquareFaces people={people} sc={sc} from={from} />;
+  return <Blocks words={["YES", "NO"]} />;
 }
 
-/** A square's one line under its question: the segment (unless the question already names it), or what settles it. */
+/** A square's one line under its question: the segment (unless the question already names it), how often, or what settles it. */
 const subOf = (o: Offer) =>
-  o.form === "own"
-    ? "You and the couch say what happened"
-    : o.form === "ou" && o.count
-      ? o.count.sofar
-        ? `${o.count.sofar} so far tonight`
-        : o.count.usual != null
-          ? upFirst(usualWords(o.count.usual))
-          : "All episode, as it's scored"
-      : o.form === "ou"
-        ? "The couch says, research checks it"
-        : o.form === "h2h"
-          ? "Pick the two"
-          : o.next
-            ? "The next one, from your point"
-            : o.segmentName && !o.question.includes(o.segmentName)
-              ? o.segmentName
-              : o.form === "anyone"
-                ? "Any time tonight"
-                : "";
+  o.form === "ou" && o.count
+    ? o.count.sofar
+      ? `${o.count.sofar} so far tonight`
+      : o.count.usual != null
+        ? upFirst(usualWords(o.count.usual))
+        : "All episode, as it's scored"
+    : o.form === "ou"
+      ? "The couch says, research checks it"
+      : o.form === "h2h"
+        ? "Pick the two"
+        : o.next
+          ? "The next one, from your point"
+          : o.segmentName && !o.question.includes(o.segmentName)
+            ? o.segmentName
+            : o.form === "anyone"
+              ? "Any time tonight"
+              : null;
 
 export interface MakeCallBody {
   offer: string;
@@ -132,21 +140,46 @@ export interface MakeCallBody {
   unit?: string;
 }
 
-/** Your own question's answers: yes or no, the maker's own words, or the cast's faces. */
-// "ou": your own over/under on a line in a unit (B0; its row in the setup is B4's).
+/** Your own question's answers: yes or no, the maker's own words, the cast's faces, or (B4, c-own) an over/under on a line in a unit. */
 type OwnKind = "yesNo" | "choices" | "people" | "ou";
+type Unit = OwnUnit;
+interface Kept { span: number; answer: string | null; question: string; own: OwnKind; choices: string[]; bots: number; line: number; pair: string[]; unit: Unit; more: boolean; said?: string | null }
+
+const UNITS: [Unit, string][] = [
+  ["minutes", "minutes"],
+  ["votes", "votes"],
+  ["times", "times"],
+  ["", "no unit"],
+];
+
+/** Two things to ask, from this episode (c-menu's Try): a number about the next segment still to come, and a who. */
+const triesOf = (offers: Offer[]) => {
+  const seg = offers.find((o) => o.segmentName && o.form === "wins")?.segmentName ?? offers.find((o) => o.segmentName)?.segmentName ?? null;
+  return [seg ? `The ${seg.toLowerCase()} lasts 45 min` : "The next challenge lasts 45 min", "Who cries first?"];
+};
 
 /**
- * Make a game on the episode: the menu (For now: the first three the rules offer at your point and your own question; Call it:
- * every call left tonight; Your own), then a setup (the answers, yours tapped in it or later on the card, how long answers stay open,
- * the one line of what happens), Start it. Back goes from the setup to the menu, keeping what was set on that square.
+ * Make a game on the episode (B4: the sheet's grammar on its third door; mock frames c-menu, c-ou, c-own): say it (Ask the couch
+ * something), chips, squares drawn as their answer with Your own the last square of every chip (in Over/under, Your own number), then
+ * Every kind of game. A square opens its setup (its answers, yours tapped in it or later on the card, how long answers stay open, who
+ * settles it, More rules, the summary over Start it). Back goes from the setup to the menu, keeping what was set on that square.
  */
-export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean }) {
+export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false, undone = 0 }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean; undone?: number }) {
   const [chip, setChip] = useState<Chip>("now");
+  // The square open: an offer's id, or your own ("own", "own-ou" from Over/under, "own-people" from Call it): each keeps its own setup.
   const [picked, setPicked] = useState<string | null>(null);
+  // The square last made: a call's Undo (`undone` counts them) opens its setup again, as it was (the journey's path 6).
+  const [made, setMade] = useState<string | null>(null);
+  const [undoneSeen, setUndoneSeen] = useState(undone);
+  if (undone !== undoneSeen) {
+    setUndoneSeen(undone);
+    if (made) setPicked(made);
+  }
   // The chip's All list is open (Back from a setup picked there comes back to it).
   const [listing, setListing] = useState(false);
-  const [kept, setKept] = useState<Record<string, { span: number; answer: string | null; question: string; own: OwnKind; choices: string[]; bots: number; line: number; pair: string[]; unit: string }>>({});
+  const [typed, setTyped] = useState("");
+  const field = useRef<HTMLInputElement | null>(null);
+  const [kept, setKept] = useState<Record<string, Kept>>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const offers = read?.offers ?? [];
@@ -154,35 +187,33 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   const out = new Set(read?.out ?? []);
   const calls = offers.filter((o) => o.form !== "own");
   const own = offers.find((o) => o.form === "own") ?? null;
-  const chips = CHIPS.filter((c) => c.id === "now" || c.id === "own" || offers.some((o) => chipOf(o) === c.id));
-  const list = chip === "now" ? [...calls.slice(0, 3), ...(own ? [own] : [])] : offers.filter((o) => chipOf(o) === chip);
-  // At most four at first view, most frequent first (the server's order); the rest behind All.
-  const shown = chip === "now" || chip === "own" ? list : list.slice(0, FIRST);
+  const chips = CHIPS.filter((c) => c.id === "now" || calls.some((o) => chipOf(o) === c.id));
+  const at0 = chips.some((c) => c.id === chip) ? chip : "now";
+  const list = at0 === "now" ? calls : calls.filter((o) => chipOf(o) === at0);
+  // Three at first view, most frequent first (the server's order); the rest behind All; Your own always last.
+  // For now: one of each kind first (the next call's faces or groups, the top line, a yes or no), as c-menu draws them, so the
+  // squares tell kinds apart before they're read (both B4 checks); then the next most frequent.
+  const kinds = [calls.find((x) => x.form !== "ou" && x.form !== "anyone" && x.form !== "h2h"), calls.find((x) => x.form === "ou"), calls.find((x) => x.form === "anyone" || x.answers === "yesNo")].filter((x): x is Offer => !!x);
+  const mixed = [...new Set([...kinds, ...calls])].slice(0, FIRST);
+  const shown = at0 === "now" ? mixed : list.slice(0, FIRST);
   const most = Math.max(1, ...list.map((x) => x.usual ?? 0));
-  const offer = offers.find((o) => o.id === picked) ?? null;
+  const ownPick = !!picked?.startsWith("own");
+  const offer = ownPick ? own : (offers.find((o) => o.id === picked) ?? null);
   // The square chosen was scored at your point while the sheet was open: the next one instead, said once.
-  const moved = picked && !offer && picked !== "own" ? calls[0] ?? null : null;
+  const moved = picked && !offer && !ownPick ? (calls[0] ?? null) : null;
   const o = offer ?? moved;
+  const key = ownPick ? picked! : (o?.id ?? "");
   // Computer players are optional (the user, 2026-12-02): off unless added; alone, offered at 2 from the start.
-  const k = o ? (kept[o.id] ?? { span: 2, answer: null, question: "", own: "yesNo", choices: ["", ""], bots: solo ? 2 : 0, line: o.line ?? 2.5, pair: [], unit: "" }) : null;
-  const set = (patch: Partial<NonNullable<typeof k>>) => o && k && setKept((x) => ({ ...x, [o.id]: { ...k, ...patch } }));
-  const line = k?.line ?? 2.5;
+  const fresh = (): Kept => ({ span: 2, answer: null, question: "", own: picked === "own-ou" ? "ou" : picked === "own-people" ? "people" : "yesNo", choices: ["", ""], bots: solo ? 2 : 0, line: picked === "own-ou" ? UNIT_LINE.minutes : (o?.line ?? OU_LINE.def), pair: [], unit: picked === "own-ou" ? "minutes" : "", more: false });
+  const k = o ? (kept[key] ?? fresh()) : null;
+  const set = (patch: Partial<Kept>) => o && k && setKept((x) => ({ ...x, [key]: { ...k, ...patch } }));
+  const line = k?.line ?? OU_LINE.def;
   // An over/under on a count starts above what's been counted at your point, and never under 1.5 (0.5 asks what Anyone asks).
-  const floor = o?.count ? Math.max(1.5, o.count.sofar + 0.5) : 0.5;
-  const typed = (k?.choices ?? []).map((c) => c.trim()).filter(Boolean);
-  const ownOptions = k?.own === "people" ? people : k?.own === "choices" ? typed : k?.own === "ou" ? ouOptions(k.line, k.unit) : ["Yes", "No"];
-  const options = o
-    ? o.form === "own"
-      ? ownOptions
-      : o.form === "h2h"
-        ? (k?.pair ?? [])
-        : o.answers === "people"
-          ? people
-          : o.form === "ou"
-            ? [`Under ${line}`, `Over ${line}`]
-            : o.options
-    : [];
-  const ownReady = k?.own !== "choices" || (typed.length >= 2 && new Set(typed.map((c) => c.toLowerCase())).size === typed.length);
+  const floor = o?.count ? Math.max(OU_LINE.count, o.count.sofar + 0.5) : OU_LINE.min;
+  const typedChoices = (k?.choices ?? []).map((c) => c.trim()).filter(Boolean);
+  const ownOptions = k?.own === "people" ? people : k?.own === "choices" ? typedChoices : k?.own === "ou" ? ouOptions(k.line, k.unit) : ["Yes", "No"];
+  const options = o ? (o.form === "own" ? ownOptions : o.form === "h2h" ? (k?.pair ?? []) : o.answers === "people" ? people : o.form === "ou" ? ouOptions(line) : o.options) : [];
+  const ownReady = k?.own !== "choices" || (typedChoices.length >= 2 && new Set(typedChoices.map((c) => c.toLowerCase())).size === typedChoices.length);
   const closes = at + (k?.span ?? 2) * 60_000;
   const close = () => {
     setPicked(null);
@@ -195,252 +226,255 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
     setBusy(true);
     setFailed(false);
     const ok = await onStart({
-      offer: o.id, span: k.span, answer: options.includes(k.answer ?? "") ? k.answer : null, bots: k.bots,
-      ...(o.form === "own" ? (k.own === "people" ? { question: k.question, people: true } : k.own === "ou" ? { question: k.question, ou: true, line: k.line, unit: k.unit } : { question: k.question, choices: k.own === "choices" ? typed : ["Yes", "No"] }) : {}),
+      offer: o.id,
+      span: k.span,
+      answer: options.includes(k.answer ?? "") ? k.answer : null,
+      bots: k.bots,
+      ...(o.form === "own" ? (k.own === "people" ? { question: k.question, people: true } : k.own === "ou" ? { question: k.question, ou: true, line: k.line, unit: k.unit } : { question: k.question, choices: k.own === "choices" ? typedChoices : ["Yes", "No"] }) : {}),
       ...(o.form === "ou" ? { line: k.line } : {}),
       ...(o.form === "h2h" ? { pair: k.pair } : {}),
     });
     setBusy(false);
-    if (ok) close();
-    else setFailed(true);
+    if (ok) {
+      setMade(picked);
+      setTyped("");
+      close();
+    } else setFailed(true);
   };
-  const canStart = !!o && (o.form !== "own" || ((k?.question.trim().length ?? 0) >= 3 && ownReady)) && (o.form !== "h2h" || k?.pair.length === 2);
-  // How it's decided, in one line before Start (R5).
-  const how =
-    o?.form === "own" || (o?.form === "ou" && !o.count)
-      ? o?.form === "ou"
-        ? "You and the couch say what happened. Research checks it after."
-        : "You and the couch say what happened."
-      : o?.form === "ou"
-        ? `Over the moment the count passes ${line}, Under at the episode's end. Research corrects it if it's wrong.`
-        : o?.form === "h2h" && o.versus?.by === "more"
-          ? "Decided at the episode's end, from what's scored. Research corrects it if it's wrong."
-          : o?.entry || o?.form === "who" || o?.form === "h2h"
-            ? "Decided the moment someone scores it. Research corrects it if it's wrong."
-            : "Research fills it in with tomorrow's results.";
+  const why = !o
+    ? null
+    : o.form === "own" && (k?.question.trim().length ?? 0) < 3
+      ? "Ask your question in a few words first"
+      : o.form === "own" && !ownReady
+        ? "Two answers or more, each different"
+        : o.form === "h2h" && k?.pair.length !== 2
+          ? "Pick the two first"
+          : null;
+  // Who settles it, said before Start (decision 4; c-own): the couch's word on your own question and the vote's over/under; else
+  // what's scored, research correcting it.
+  const says = o?.form === "own" || (o?.form === "ou" && !o.count);
+  const settle = !o
+    ? null
+    : says
+      ? { by: "couch" as const, lead: solo ? "You say what happened." : "You and the couch say what happened.", rest: solo ? " Tap it on the card once answers close." : ` Whoever sees it taps it on the card once answers close; if two of you differ, the latest word counts.${o.form === "ou" ? " Research checks it after." : ""}` }
+      : o.form === "ou"
+        ? { by: "research" as const, lead: "Decided as it's scored:", rest: ` Over the moment the count passes ${line}, Under at the episode's end. Research corrects it if it's wrong.` }
+        : o.form === "h2h" && o.versus?.by === "more"
+          ? { by: "research" as const, lead: "Decided at the episode's end", rest: " from what's scored. Research corrects it if it's wrong." }
+          : o.entry || o.form === "who" || o.form === "h2h"
+            ? { by: "research" as const, lead: "Decided the moment someone scores it.", rest: " Research corrects it if it's wrong." }
+            : { by: "research" as const, lead: "Research fills it in", rest: " with tomorrow's results." };
+  const ownQuestion = (kk: Kept) => {
+    const q = kk.question.trim().replace(/[\s?.!:]+$/, "");
+    return kk.own === "ou" && !/over or under|over\/under/i.test(q) ? `${q}: over or under ${kk.line}${kk.unit ? ` ${kk.unit}` : ""}?` : `${q}?`;
+  };
+  const who = `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : ""}`;
+  const many = solo || !!k?.bots;
+  const summary = o && k ? `${who} ${o.form === "own" ? (many ? "answer" : "answers") : many ? "call" : "calls"}: ${o.form === "own" ? ownQuestion(k) : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question} Closes at ${clockWords(closes)} in the episode, for everyone at their own point.` : "";
+  const ownSquare = (id: "own" | "own-ou" | "own-people") =>
+    own && (
+      <OwnSquare
+        key={id}
+        onOpen={() => setPicked(id)}
+        name={id === "own-ou" ? "Your own number" : "Your own"}
+        line={id === "own-ou" ? "How long, how many: anything" : "Ask the couch anything"}
+        art={
+          id === "own-ou" ? (
+            <>
+              <span className="inline-flex h-[52px] flex-none items-center gap-0.5 rounded-[8px] pl-3 pr-2 text-[30px] font-extrabold tabular-nums outline-[1.5px] -outline-offset-[1.5px] outline-edge [font-stretch:62%]">
+                {(kept["own-ou"] ?? { line: UNIT_LINE.minutes }).line}
+                <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+              </span>
+              <span className="text-[15px] font-bold text-muted-foreground">{UNIT_SHORT[(kept["own-ou"] ?? { unit: "minutes" as Unit }).unit]}</span>
+            </>
+          ) : undefined
+        }
+      />
+    );
+  const sayGo = () => {
+    if (!own || typed.trim().length < 3) return;
+    const r = readOwn(typed);
+    setKept((x) => ({ ...x, own: { ...(x.own ?? { span: 2, answer: null, choices: ["", ""], bots: solo ? 2 : 0, pair: [], more: false }), ...r, answer: null, said: typed.trim() } }));
+    setPicked("own");
+  };
   return (
     <Sheet
       open={open}
       tall
       onOpenChange={(x) => !x && close()}
-      title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question) : listing ? (ALL_WORDS[chip] ?? "Make a game") : "Make a game"}
+      title={o ? (o.form === "own" ? "Your own question" : o.form === "ou" ? subjectOf(o.question) : o.question) : listing ? ALL_WORDS[at0] : "Make a game"}
       subtitle={<span data-call-sub>Episode {episode} · at your {clockWords(at)}</span>}
       back={o ? { label: "Back", onClick: () => { setPicked(null); setFailed(false); } } : listing ? { label: "Back", onClick: () => setListing(false) } : undefined}
       foot={
-        o ? (
+        o && k ? (
           <div data-call-foot-setup>
-            {moved && <p data-call-moved className="mb-1 text-[14px] font-bold text-chyron-line">That&rsquo;s been scored at your point: {moved.question} instead</p>}
-            {failed && <p data-call-failed className="mb-1 text-[14px] font-bold text-destructive">Didn&rsquo;t start. Try again.</p>}
-            <p data-call-summary className="text-[14px] leading-snug text-muted-foreground">
-              <b className="font-bold text-foreground">
-                {o.form === "own" ? "Everyone answers your question." : `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : ""} call: ${o.question}`}
-              </b> Answers close at {clockWords(closes)} in the
-              episode, for everyone at their own point. {how}
-            </p>
-            <button type="button" data-call-start disabled={!canStart || busy} onClick={() => void start()} className="nd-press type-caption mt-2.5 grid h-14 w-full place-items-center rounded-[10px] bg-chyron text-[26px] text-chyron-foreground disabled:opacity-50">
-              {failed ? "Try again" : "Start it"}
-            </button>
+            <StartBar
+              line=""
+              label={failed ? "Try again" : "Start it"}
+              summary={summary}
+              disabled={why}
+              busy={busy}
+              tells={`${says ? (solo ? "You settle it" : "The couch settles it") : "Research checks it"} · ${solo ? "just you" : "Undo for 10 s"}`}
+              asked={null}
+              onStart={() => void start()}
+              warn={failed ? { text: "Didn't start. Your setup's kept.", fix: null } : null}
+            />
           </div>
         ) : undefined
       }
     >
       {!o && listing ? (
         // All of a chip (the sports sheet's All stats, its twin): most likely first, how often each happens this season.
-        <ul data-call-all={chip}>
-          {list.map((x) => (
-            <li key={x.id}>
-              <button type="button" data-call-row={x.id} onClick={() => setPicked(x.id)} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2.5 text-left">
-                <span className="min-w-0 flex-1">
-                  <b className="block text-[16px] font-semibold leading-snug">{x.question}</b>
-                  {x.usual != null && (
-                    <span aria-hidden className="mt-1.5 block h-1 rounded-full bg-secondary">
-                      <span className="block h-1 rounded-full bg-muted-foreground" style={{ width: `${Math.max(3, Math.round((Math.log10(x.usual + 1) / Math.log10(most + 1)) * 100))}%` }} />
-                    </span>
-                  )}
-                </span>
-                <span className="w-[92px] flex-none text-right text-[13px] leading-snug text-muted-foreground">{x.usual != null ? upFirst(usualWords(x.usual)) : subOf(x)}</span>
-                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : !o ? (
-        <>
-          <div role="tablist" aria-label="Kinds of game" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-            {chips.map((c) => (
-              <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-call-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-full px-4 text-[15px] font-semibold ${chip === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
-                {c.label}
-              </button>
+        <Group data="call-all">
+          <ul data-call-all={at0}>
+            {list.map((x) => (
+              <li key={x.id} className="border-t border-border/70 first:border-t-0">
+                <button type="button" data-call-row={x.id} onClick={() => setPicked(x.id)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2.5 text-left ${FOCUS}`}>
+                  <span className="min-w-0 flex-1">
+                    <b className="block text-[15.5px] font-bold leading-snug">{x.question}</b>
+                    {x.usual != null && (
+                      <span aria-hidden className="mt-1.5 block h-1 rounded-full bg-background">
+                        <span className="block h-1 rounded-full bg-muted-foreground" style={{ width: `${Math.max(3, Math.round((Math.log10(x.usual + 1) / Math.log10(most + 1)) * 100))}%` }} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="w-[92px] flex-none text-right text-[13px] leading-snug text-muted-foreground">{x.usual != null ? upFirst(usualWords(x.usual)) : subOf(x)}</span>
+                  <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+                </button>
+              </li>
             ))}
-          </div>
-          <p className="mt-3 flex items-start gap-2 text-[14px] leading-snug text-muted-foreground">
-            <SlidersHorizontal className="mt-0.5 size-4 flex-none" aria-hidden />
-            <span>One question on what happens next: everyone answers it in a tap, at their own point in the episode.</span>
-          </p>
+          </ul>
+        </Group>
+      ) : !o ? (
+        <div data-call-menu={at0} className="flex flex-col">
+          {own && <SayIt value={typed} onChange={setTyped} onGo={sayGo} tries={triesOf(calls)} fieldRef={field} placeholder="Ask the couch something" label="Ask the couch something: it becomes your own question" />}
+          <MenuChips chips={chips.map((c) => ({ id: c.id, name: c.name, n: null }))} value={at0} onPick={(id) => setChip(id as Chip)} />
           {!read ? (
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-[176px] animate-pulse rounded-[12px] bg-secondary" />
+                <div key={i} className="h-[164px] animate-pulse rounded-[16px] bg-secondary" />
               ))}
             </div>
           ) : (
-            <ul data-call-squares className="mt-3 grid grid-cols-2 gap-2.5">
-              {shown.map((x) => (
-                <li key={x.id} data-call-square={x.id} className="relative flex min-h-[176px] flex-col rounded-[12px] bg-secondary p-3">
-                  <button type="button" aria-label={`${x.form === "own" ? "Your own question" : x.question}: set it up`} onClick={() => setPicked(x.id)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
-                  <div className="pointer-events-none flex min-h-[60px] items-center">
-                    <Art o={x} sc={sc} people={people} />
-                  </div>
-                  <b className="pointer-events-none mt-3 text-[17px] font-bold leading-tight">{x.form === "own" ? "Your own question" : x.question}</b>
-                  <span className="pointer-events-none mt-auto pt-2 text-[13px] leading-snug text-muted-foreground">{subOf(x)}</span>
-                </li>
+            <div role="tabpanel" data-call-squares className="mt-3.5 grid min-h-[338px] grid-cols-2 content-start gap-2.5">
+              {shown.map((x, i) => (
+                <div key={x.id} data-call-square={x.id} className="grid">
+                  <MenuSquare id={x.id} name={x.form === "ou" ? subjectOf(x.question) : x.question} d={{ art: <Art o={x} sc={sc} people={people.filter((p) => !out.has(p))} from={i} />, line: subOf(x), slots: [] }} onOpen={() => setPicked(x.id)} />
+                </div>
               ))}
-            </ul>
+              {ownSquare(at0 === "ou" ? "own-ou" : at0 === "calls" ? "own-people" : "own")}
+            </div>
           )}
-          {read && list.length > shown.length && (
-            <button type="button" data-call-all-open={chip} onClick={() => setListing(true)} className="nd-press mt-2.5 flex h-14 w-full items-center gap-3 rounded-[12px] px-4 text-left outline-1 -outline-offset-1 outline-edge">
-              <span className="type-caption text-[26px] leading-none tabular-nums">{list.length}</span>
-              <span className="flex-1 text-[15px] font-bold">{ALL_WORDS[chip]}</span>
+          {read && at0 !== "now" && list.length > shown.length && (
+            <button type="button" data-call-all-open={at0} onClick={() => setListing(true)} className={`nd-press mt-2.5 flex min-h-[52px] w-full items-center gap-3 rounded-[14px] bg-secondary px-3.5 text-left ${FOCUS}`}>
+              <span className="type-caption text-[24px] leading-none tabular-nums">{list.length}</span>
+              <span className="flex-1 text-[15px] font-bold">{ALL_WORDS[at0]}</span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </button>
           )}
           {onEvery && (
-            <button type="button" data-call-every onClick={onEvery} className="nd-press mt-3 flex h-12 w-full items-center justify-center gap-1 text-[15px] font-bold text-muted-foreground">
+            <button type="button" data-call-every onClick={onEvery} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 font-bold text-muted-foreground ${FOCUS}`}>
               Every kind of game <ChevronRight className="size-4" aria-hidden />
             </button>
           )}
-        </>
+        </div>
       ) : (
-        <div data-call-setup={o.id}>
-          {o.form === "own" && (
-            <>
-              <Label>The question</Label>
-              <input
-                data-call-question
-                value={k?.question ?? ""}
-                maxLength={120}
-                onChange={(e) => set({ question: e.target.value })}
-                placeholder="Ask anything that happens tonight"
-                aria-label="Your question"
-                className="h-14 w-full rounded-[10px] bg-secondary px-3.5 text-[17px] font-bold outline-1 -outline-offset-1 outline-edge focus:outline-foreground"
-              />
-            </>
-          )}
+        <div data-call-setup={o.id} className="flex flex-col pt-1">
+          {moved && <p data-call-moved className="mb-3 text-[14px] font-bold text-chyron-line">That&rsquo;s been scored at your point: {moved.question} instead</p>}
           {o.form === "own" && k && (
             <>
-              <Label>Answered with</Label>
-              <div role="radiogroup" aria-label="Answered with" className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    ["yesNo", "Yes or No"],
+              <PartLabel>The question</PartLabel>
+              <label className={`flex h-[52px] items-center rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] ${k.question ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
+                {/* The one thing to fill in: it takes the focus when it's empty (PFD's check). */}
+                <input data-call-question autoFocus={!k.question} value={k.question} maxLength={120} onChange={(e) => set({ question: e.target.value })} placeholder={k.own === "ou" ? "The endurance challenge lasts" : k.own === "people" ? "Who cries first?" : "Does someone cry?"} aria-label="Your question" className="h-full min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground" />
+              </label>
+              {k.said && <span data-call-said className="mt-2 block text-[13.5px] font-medium leading-snug text-muted-foreground">From your words: &ldquo;{k.said}&rdquo;</span>}
+              <div className="mt-[22px]">
+                <PartLabel>Answered with</PartLabel>
+                <Seg<OwnKind>
+                  data="call-own-kind"
+                  label="Answered with"
+                  cols={2}
+                  options={[
+                    ["yesNo", "Yes or no"],
+                    ["ou", "Over/under"],
                     ["choices", "Your answers"],
-                    ["people", sc?.words.people ? sc.words.people.replace(/^./, (c) => c.toUpperCase()) : "The cast"],
-                  ] as [OwnKind, string][]
-                ).map(([id, label]) => (
-                  <button key={id} type="button" role="radio" aria-checked={k.own === id} data-call-own-kind={id} onClick={() => set({ own: id, answer: null })} className={`nd-press h-12 rounded-[8px] px-1 text-[15px] font-bold ${k.own === id ? "bg-foreground text-background" : "outline-[1.5px] -outline-offset-[1.5px] outline-edge"}`}>
-                    {label}
-                  </button>
-                ))}
+                    ["people", sc?.words.people ? upFirst(sc.words.people) : "The cast"],
+                  ]}
+                  value={k.own}
+                  onPick={(v) => set({ own: v, answer: null })}
+                />
+                {k.own === "ou" && (
+                  <Group data="call-own-line" className="mt-2.5">
+                    <Row control data="call-own-line" label="The line" sub="A half, so nobody ties" value={<Stepper data="call-own-line" label="The line" value={k.line} step={k.unit === "minutes" ? 5 : 1} min={OWN_LINE.min} max={OWN_LINE.max} unit={UNIT_SHORT[k.unit]} onSet={(v) => set({ line: v, answer: null })} />} />
+                    <Opened data="call-own-unit">
+                      <Seg<Unit> data="call-own-unit" label="It counts in" options={UNITS} value={k.unit} onPick={(v) => set({ unit: v, answer: null, line: k.line === UNIT_LINE[k.unit] ? UNIT_LINE[v] : k.line })} />
+                    </Opened>
+                  </Group>
+                )}
+                {k.own === "choices" && (
+                  <Group data="call-choices" className="mt-2.5">
+                    {k.choices.map((c, i) => (
+                      <div key={i} className="flex min-h-[50px] items-center gap-2 px-3.5">
+                        <span className="type-caption w-5 flex-none text-[15px] text-muted-foreground">{String.fromCharCode(65 + i)}</span>
+                        <input data-call-choice={i} value={c} maxLength={40} onChange={(e) => set({ choices: k.choices.map((x, j) => (j === i ? e.target.value : x)), answer: null })} placeholder={i === 0 ? "An answer" : i === 1 ? "Another" : "One more"} aria-label={`Answer ${i + 1}`} className="h-11 min-w-0 flex-1 bg-transparent text-[15.5px] outline-none placeholder:text-muted-foreground" />
+                        {i >= 2 && (
+                          <button type="button" aria-label={`Take off answer ${i + 1}`} onClick={() => set({ choices: k.choices.filter((_, j) => j !== i), answer: null })} className={`grid size-9 flex-none place-items-center text-muted-foreground ${FOCUS}`}>
+                            <Cross className="size-4" aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {k.choices.length < MAX_OWN_CHOICES && (
+                      <button type="button" data-call-add-choice onClick={() => set({ choices: [...k.choices, ""] })} className={`flex min-h-[50px] w-full items-center gap-2 px-3.5 text-left font-semibold text-muted-foreground ${FOCUS}`}>
+                        <Plus className="size-4" aria-hidden /> Another answer <small className="font-medium">· up to {MAX_OWN_CHOICES}</small>
+                      </button>
+                    )}
+                  </Group>
+                )}
               </div>
-              {k.own === "choices" && (
-                <div data-call-choices className="mt-2.5 flex flex-col gap-2">
-                  {k.choices.map((c, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input
-                        data-call-choice={i}
-                        value={c}
-                        maxLength={40}
-                        onChange={(e) => set({ choices: k.choices.map((x, j) => (j === i ? e.target.value : x)), answer: null })}
-                        placeholder={i === 0 ? "An answer" : i === 1 ? "Another" : "One more"}
-                        aria-label={`Answer ${i + 1}`}
-                        className="h-12 min-w-0 flex-1 rounded-[8px] bg-secondary px-3 text-[16px] font-bold outline-1 -outline-offset-1 outline-edge focus:outline-foreground"
-                      />
-                      {i >= 2 && (
-                        <button type="button" aria-label={`Remove answer ${i + 1}`} onClick={() => set({ choices: k.choices.filter((_, j) => j !== i), answer: null })} className="nd-press grid size-12 flex-none place-items-center rounded-[8px] text-muted-foreground">
-                          <Cross className="size-5" aria-hidden />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {k.choices.length < 4 && (
-                    <button type="button" data-call-add-choice onClick={() => set({ choices: [...k.choices, ""] })} className="nd-press flex h-11 items-center gap-1.5 self-start text-[15px] font-bold text-muted-foreground">
-                      <Plus className="size-4" aria-hidden /> An answer <small className="font-semibold">· up to 4</small>
-                    </button>
-                  )}
-                </div>
-              )}
             </>
           )}
           {o.form === "ou" && k && (
-            <>
-              <Label>The line</Label>
-              {/* The sports sheet's over/under control (make-game.tsx): − the number +. */}
-              <div data-call-line className="flex items-center gap-4">
-                <StepButton label="Lower the line" onClick={() => set({ line: Math.max(floor, line - 1), answer: null })} disabled={line <= Math.max(0.5, floor)}>
-                  <Minus className="size-5" aria-hidden />
-                </StepButton>
-                <span className="type-caption min-w-[4ch] text-center text-[56px] leading-none tabular-nums" aria-live="polite">
-                  {line}
-                </span>
-                <StepButton label="Raise the line" onClick={() => set({ line: Math.min(19.5, line + 1), answer: null })} disabled={line >= 19.5}>
-                  <Plus className="size-5" aria-hidden />
-                </StepButton>
-              </div>
-              <p data-call-line-note className="mt-2 text-[14px] text-muted-foreground">
-                {o.count
-                  ? [o.count.sofar ? `${o.count.sofar} so far, at your point` : "None yet, at your point", o.count.usual != null ? usualWords(o.count.usual) : null].filter(Boolean).join(" · ")
-                  : "Votes against whoever leaves"}
-              </p>
-            </>
+            <Group data="call-line">
+              <Row
+                control
+                data="call-line"
+                label="The line"
+                sub={o.count ? [o.count.sofar ? `${o.count.sofar} so far, at your point` : "None yet, at your point", o.count.usual != null ? usualWords(o.count.usual) : null].filter(Boolean).join(" · ") : undefined}
+                value={<Stepper data="call-line" label="The line" value={line} min={floor} max={OU_LINE.max} onSet={(v) => set({ line: v, answer: null })} />}
+              />
+            </Group>
           )}
           {o.form === "h2h" && k && (
             <>
-              <Label>
-                The two <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal text-muted-foreground">{k.pair.length === 2 ? "tap another to swap" : `tap ${2 - k.pair.length} more`}</small>
-              </Label>
+              <PartLabel aside={k.pair.length === 2 ? "tap another to swap" : `tap ${2 - k.pair.length} more`}>The two</PartLabel>
               <PickTwo people={people.filter((p) => !out.has(p))} sc={sc} pair={k.pair} onPair={(pair) => set({ pair, answer: pair.includes(k.answer ?? "") ? k.answer : null })} />
             </>
           )}
           {(o.form !== "h2h" || (k?.pair.length ?? 0) === 2) && options.length > 0 && (
-            <>
-              <Label>
-                {o.form === "who" && o.many ? "Your call" : "The answers"}{" "}
-                <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal text-muted-foreground">
-                  {o.form === "who" && o.many ? "more than one can be right · tap one" : "tap yours now, or on the card"}
-                </small>
-              </Label>
-              <Answers options={options} kind={o.form === "own" && k?.own === "people" ? "people" : o.form === "own" && k?.own === "choices" ? "choices" : o.answers} sc={sc} mine={k?.answer ?? null} onPick={(a) => set({ answer: k?.answer === a ? null : a })} />
-            </>
+            <div className="mt-[22px] first:mt-0">
+              <PartLabel aside={o.form === "who" && o.many ? "more than one can be right · tap one" : "now, or on the card"}>{o.form === "who" && o.many ? "Your call" : "Your answer"}</PartLabel>
+              <Answers joined options={options} kind={o.form === "own" && k?.own === "people" ? "people" : o.form === "own" && k?.own === "choices" ? "choices" : o.answers} sc={sc} mine={k?.answer ?? null} onPick={(a) => set({ answer: k?.answer === a ? null : a })} />
+            </div>
           )}
-          <Label>Answers close in</Label>
-          <div role="radiogroup" aria-label="Answers close in" className="grid grid-cols-3 gap-2">
-            {SPANS.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={k?.span === m} data-call-span={m} onClick={() => set({ span: m })} className={`nd-press h-12 rounded-[8px] text-[15px] font-bold ${k?.span === m ? "bg-foreground text-background" : "outline-[1.5px] -outline-offset-[1.5px] outline-edge"}`}>
-                {m} min
-              </button>
-            ))}
+          <div className="mt-[22px]">
+            <PartLabel>Answers close in</PartLabel>
+            <Seg<number> data="call-span" label="Answers close in" options={SPANS.map((m) => [m, `${m} min`] as [number, string])} value={k?.span} onPick={(m) => set({ span: m })} />
           </div>
-          {k && (k.bots > 0 || solo) ? (
-            <>
-              <Label>
-                Computer players <small className="ml-1.5 text-[13px] font-semibold normal-case tracking-normal text-muted-foreground">someone to beat</small>
-              </Label>
-              <div data-call-bots className="flex items-center gap-4">
-                <button type="button" aria-label="One fewer computer player" disabled={k.bots === 0} onClick={() => set({ bots: Math.max(0, k.bots - 1) })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
-                  −
-                </button>
-                <span className="type-num w-6 text-center text-[36px]" aria-live="polite">
-                  {k.bots}
-                </span>
-                <button type="button" aria-label="One more computer player" disabled={k.bots === 5} onClick={() => set({ bots: Math.min(5, k.bots + 1) })} className="nd-press grid size-12 place-items-center rounded-[8px] text-[22px] font-bold outline-[1.5px] -outline-offset-[1.5px] outline-edge disabled:opacity-40">
-                  +
-                </button>
-              </div>
-            </>
-          ) : (
-            <button type="button" data-call-add-bots onClick={() => set({ bots: 2 })} className="nd-press mt-4 flex h-11 items-center gap-1.5 text-[15px] font-bold text-muted-foreground">
-              + Add computer players <small className="font-semibold">· optional</small>
-            </button>
+          {settle && (
+            <div className="mt-[22px]">
+              <SettleLine data="call" by={settle.by} lead={settle.lead} rest={settle.rest} />
+            </div>
+          )}
+          {k && (
+            // More rules (decision 6): what a call plays fine without, its value in its line.
+            <Group data="call-more" className="mt-[22px]">
+              <Row data="call-more" label="More rules" value={<span className="text-[14px] font-semibold text-muted-foreground">{k.bots ? `${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : "No computer players"}</span>} open={k.more} onClick={() => set({ more: !k.more })} />
+              {k.more && (
+                <Row control data="call-bots" label="Computer players" sub="Someone to beat" value={<Stepper data="call-bots" label="Computer players" value={k.bots} step={1} min={0} max={5} onSet={(v) => set({ bots: Math.round(v) })} />} />
+              )}
+            </Group>
           )}
         </div>
       )}
@@ -448,18 +482,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
   );
 }
 
-function Label({ children }: { children: React.ReactNode }) {
-  return <p className="mb-2.5 mt-5 text-[13px] font-extrabold uppercase tracking-[.1em] text-muted-foreground first:mt-1">{children}</p>;
-}
-
-/** The sports sheet's step button (make-game.tsx's StepButton, its look). */
-function StepButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="nd-press grid size-12 place-items-center rounded-[6px] outline-1 -outline-offset-1 outline-edge disabled:opacity-40">
-      {children}
-    </button>
-  );
-}
+const UNIT_SHORT: Record<Unit, string | null> = { minutes: "min", votes: "votes", times: "times", "": null };
 
 /**
  * A head to head's two, picked from the cast still in at your point: the answers' face grid, two can be on (a third tap swaps out the
@@ -477,7 +500,7 @@ function PickTwo({ people, sc, pair, onPair }: { people: string[]; sc: ScoreIt |
             aria-pressed={on}
             data-call-pick={p}
             onClick={() => onPair(on ? pair.filter((x) => x !== p) : [...pair, p].slice(-2))}
-            className={`nd-press relative flex flex-col items-center gap-1 rounded-[8px] px-1 py-1.5 text-center text-[13px] font-bold ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+            className={`nd-press relative flex flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center text-[13px] font-bold ${FOCUS} ${on ? PICKED : "outline-1 -outline-offset-1 outline-edge"}`}
           >
             {sc ? <CastFace name={p} sc={sc} size={50} /> : null}
             <span className="w-full truncate">{p.split(" ")[0]}</span>
@@ -493,8 +516,12 @@ function PickTwo({ people, sc, pair, onPair }: { people: string[]; sc: ScoreIt |
  * A call's answers as buttons (the sports card's): groups with their colour, people as faces with their names (four across, the
  * rest behind "+N"), Yes / No or the maker's own. Faces of who called each once it's closed (`who`). A tap on yours takes it back.
  */
-function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
+function Answers({ options, kind, sc, mine, onPick, who, right, disabled, unitOff = false, joined = false }: {
   options: string[];
+  /** The setup's: one connected panel, the chosen one lifted (c-own); the card's stay separate tiles (c-card). */
+  joined?: boolean;
+  /** An over/under whose question says its unit: the buttons say "Under 45.5", not "Under 45.5 minutes" (c-card). */
+  unitOff?: boolean;
   kind: CallView["answers"];
   sc: ScoreIt | null;
   mine: string | null;
@@ -509,11 +536,11 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
   const faces = (kind === "people" || kind === "two") && !!sc;
   const shown = faces && !all && options.length > 8 ? options.slice(0, 7) : options;
   const short = kind === "groups" ? shortGroupNames(options) : null;
-  const label = (a: string) => short?.get(a) ?? a;
+  const label = (a: string) => short?.get(a) ?? (unitOff ? a.replace(/^((?:Under|Over) [\d.]+) .+$/, "$1") : a);
   // Three across leaves about 75 px for a name: a word longer than that ("Gladiators") stacks the three as rows instead.
   const across = options.length !== 3 || options.every((a) => label(a).split(/\s+/).every((w) => w.length <= 8));
   return (
-    <div role="radiogroup" className={`grid gap-2 ${two ? "grid-cols-2" : faces ? "grid-cols-4" : !across ? "grid-cols-1" : options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+    <div role="radiogroup" aria-label="Your answer" className={`grid ${joined ? "gap-[3px] rounded-[14px] bg-background p-[3px]" : "gap-2"} ${two ? "grid-cols-2" : faces ? "grid-cols-4" : !across ? "grid-cols-1" : options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
       {shown.map((a) => {
         const on = mine === a;
         const won = !!right?.includes(a);
@@ -529,8 +556,8 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled }: {
             disabled={disabled}
             aria-label={`${a}${on ? ". Your call. Double tap to take it back" : ""}`}
             onClick={() => onPick?.(a)}
-            className={`nd-press relative flex disabled:opacity-100 ${faces ? "flex-col items-center gap-1 rounded-[8px] px-1 py-1.5 text-center" : "min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-left"} text-[15px] font-bold ${
-              on ? "bg-foreground text-background" : won ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-good" : "outline-1 -outline-offset-1 outline-edge"
+            className={`nd-press relative flex disabled:opacity-100 ${faces ? "flex-col items-center gap-1 rounded-[10px] px-1 py-1.5 text-center" : "min-h-[52px] items-center gap-2 rounded-[10px] px-3 text-left"} text-[15px] font-bold ${FOCUS} ${
+              on ? PICKED : won ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-good" : joined ? "text-foreground/85" : "outline-1 -outline-offset-1 outline-edge"
             }`}
           >
             {faces ? <CastFace name={a} sc={sc!} size={two ? 64 : 50} /> : kind === "groups" ? <i aria-hidden className="block h-[22px] w-3 flex-none rounded-[3px]" style={{ background: colourOf(sc, a) }} /> : null}
@@ -612,7 +639,8 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
         ? `${d!.answer} · You called it, +1`
         : `${d!.answer}${v.yours ? ` · You had ${v.yours}` : ""}`
     : open
-      ? `${v.count} in · ${v.yours ? "change it until it closes" : "one tap"}`
+      ? // The couch's word (its own question, the vote's over/under): who settles it, said on the card (c-card).
+        `${v.count} in · ${says ? "the couch settles it once it closes" : v.yours ? "change it until it closes" : "one tap"}`
       : v.carriedTo
         ? "Carried to the next episode · calls change until it starts"
         : v.letGo
@@ -650,11 +678,12 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
             who={open ? undefined : who}
             disabled={busy || (!open && !waiting) || (waiting && !says && !v.entry)}
             onPick={(a) => (open ? acts.answer(v, v.yours === a ? null : a) : waiting ? (says ? acts.say(v, a) : acts.score(v, a)) : undefined)}
+            unitOff={v.answers === "choices" && /over or under [\d.]+ \S+\?$/i.test(v.question)}
           />
         )}
       </div>
       {decided && d!.split && !d!.corrected && <p className="mt-2 text-[13px] text-muted-foreground">Two answers came in: the most recent counts. Tap the right one to say so.</p>}
-      {(open || waiting) && !covered && (
+      {(waiting || (open && !says)) && !covered && (
         <p data-call-hint className="mt-2 flex items-start gap-2 text-[13px] leading-snug text-muted-foreground">
           <Zap className="mt-px size-3.5 flex-none" aria-hidden />
           {v.sofar != null && v.line != null ? (
@@ -679,7 +708,7 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
           <button type="button" data-call-letgo disabled={busy} onClick={() => acts.letGo(v)} className="nd-press h-10 rounded-full bg-secondary px-4 text-[14px] font-bold">
             Let it go
           </button>
-          <button type="button" data-call-carry-it disabled={busy} onClick={() => acts.carry(v)} className="nd-press h-10 rounded-full bg-foreground px-4 text-[14px] font-bold text-background">
+          <button type="button" data-call-carry-it disabled={busy} onClick={() => acts.carry(v)} className={`nd-press h-10 rounded-full px-4 text-[14px] font-bold ${PICKED}`}>
             Carry it
           </button>
         </div>
@@ -693,7 +722,7 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
           <button type="button" onClick={() => setEnding(false)} className="nd-press ml-auto h-9 rounded-full bg-secondary px-3.5 text-[14px] font-bold">
             Keep it
           </button>
-          <button type="button" data-call-end onClick={() => { setEnding(false); acts.end(v); }} className="nd-press h-9 rounded-full bg-foreground px-3.5 text-[14px] font-bold text-background">
+          <button type="button" data-call-end onClick={() => { setEnding(false); acts.end(v); }} className={`nd-press h-9 rounded-full px-3.5 text-[14px] font-bold ${PICKED}`}>
             End it
           </button>
           {canDelete && (

@@ -130,7 +130,7 @@ export function MenuChips({ chips, value, onPick }: { chips: { id: string; name:
 // ---------- squares ----------
 
 /** A value a tap can change, drawn on the square (the whole square opens the game, where it changes). */
-const Slot = ({ children, big = false }: { children: ReactNode; big?: boolean }) => (
+export const Slot = ({ children, big = false }: { children: ReactNode; big?: boolean }) => (
   <span className={`inline-flex flex-none items-center gap-0.5 whitespace-nowrap rounded-[8px] bg-foreground/[0.08] font-extrabold ${big ? "h-[52px] pl-3 pr-2 text-[30px] tabular-nums [font-stretch:62%]" : "h-[30px] pl-[9px] pr-1.5 text-[14px]"}`}>
     {children}
     <ChevronDown className={`${big ? "size-4" : "size-[15px]"} text-muted-foreground`} aria-hidden />
@@ -276,22 +276,25 @@ export function MenuSquare({ id, name, d, onOpen, lead = false }: { id: string; 
   );
 }
 
-/** The last square of every list (decision 2): your own, in your words. */
-export function OwnSquare({ line, onOpen }: { line: string; onOpen: () => void }) {
+/** The last square of every list (decision 2): your own, in your words. The watch along's Over/under names it "Your own number"
+ *  and draws its line (`name`, `art`; c-ou). */
+export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: string; onOpen: () => void; name?: string; art?: ReactNode }) {
   return (
     <button
       type="button"
       data-gallery-own
       onClick={onOpen}
-      aria-label={`Your own: ${line}`}
+      aria-label={`${name}: ${line}`}
       className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
     >
-      <span className="flex h-[60px] items-center" aria-hidden>
-        <span className="grid size-12 place-items-center rounded-[12px] bg-secondary">
-          <Plus className="size-6" aria-hidden />
-        </span>
+      <span className="flex h-[60px] items-center gap-2" aria-hidden>
+        {art ?? (
+          <span className="grid size-12 place-items-center rounded-[12px] bg-secondary">
+            <Plus className="size-6" aria-hidden />
+          </span>
+        )}
       </span>
-      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">Your own</b>
+      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
       <span className="mt-[3px] text-[13.5px] leading-[1.3] text-muted-foreground">{line}</span>
     </button>
   );

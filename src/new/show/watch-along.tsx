@@ -338,6 +338,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
   const [calls, setCalls] = useState<CallsRead | null>(null);
   const [makeOpen, setMakeOpen] = useState(false);
+  const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
   // hadn't started), once.
@@ -989,7 +990,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     });
     if (ok && made) {
       const id = (made as { id: string }).id;
-      toast(couchId ? "Made · the couch hears in 10 s" : "Made", { undo: () => void callWrite(() => showCallsApi.undo(seasonId, couchId, n, id)) });
+      // Undo takes it back and opens its setup again, as it was (docs/PLAN-create-a-game.md B4; the journey's path 6).
+      toast(couchId ? "Made · the couch hears in 10 s" : "Made", {
+        undo: () =>
+          void callWrite(() => showCallsApi.undo(seasonId, couchId, n, id)).then((back) => {
+            if (!back) return;
+            setUndone((x) => x + 1);
+            setMakeOpen(true);
+          }),
+      });
     }
     return ok;
   };
@@ -1665,6 +1674,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         at={clockAt(clock, now)}
         onStart={makeCall}
         solo={!couchId}
+        undone={undone}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });

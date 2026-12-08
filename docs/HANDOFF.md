@@ -303,7 +303,12 @@ Newest first. The plan or archive section named holds the detail.
   team with Undo, How you win as tiles, every part's level as the mock's toggle rows ending in Start with its summary. Story
   https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs.
   Its two choices settled (decisions 34, built: limits follow the episodes left too; 35: Ways to bet keep the bank, the engine work
-  logged as BACKLOG 439). **Next: B4, the watch along.** Left from B1: BACKLOG 435.
+  logged as BACKLOG 439).
+  **B4 (the watch along) built** the same day, not pushed, **waiting on the user's review**: Make a game in the watch along on the
+  sheet's grammar (Ask the couch something with this episode's examples, chips For now · Over/under · Call it · Head to head, squares
+  drawn as their answer with Your own the last square of every chip, Your own number in Over/under), its setup on the shared parts,
+  your own over/under with its line and unit, who settles it beside Start, Undo bringing the setup back. Story
+  https://claude.ai/artifact/7VWmKJREQSqsUoYXedNqFS. Five choices for the user: BACKLOG 441. **Next, after the user's word: B5, sports.** Left from B1: BACKLOG 435.
 - **The spoiler shield** (BACKLOG 427; 2026-12-07, a human walkthrough design session, the user's "yes start building it"): **live**
   since 2026-12-07 14:02 (2877eaf0, the user's "push it to prod"; rehearsed on a production copy: 9 of 9 accounts held, 6 sport
   follows caught up, none left behind; rollback snapshot pre-shield-2026-12-07, 7 days; logs since: no 5xx). Sports scores held by default for everyone (a weekly league's current week, a daily league's
