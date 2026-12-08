@@ -46,6 +46,8 @@ export interface Base {
 
 export interface PageFacts {
   ctx: SpecContext;
+  /** Computer players seated beside the couch's people (the sheet's), counted as players by check and the couch's limits. */
+  bots?: number;
   from: number;
   left: number | null;
   later: { id: string; name: string }[];
@@ -153,7 +155,7 @@ export function pageFacts(page: { ctx: SpecContext; pack: Pack } | SpecContext, 
 export function check(spec: Spec, pg: PageFacts): Verdict;
 export function baseById(id: string): Base | null;
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
-export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs"; why: string | null; short?: Verdict["short"]; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
+export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
 export function changeById(id: string): (typeof CHANGES)[number] | null;

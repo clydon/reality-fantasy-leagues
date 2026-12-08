@@ -28,6 +28,7 @@ import { AgainRow, finalLine } from "./whats-on";
 import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
+import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
@@ -74,6 +75,16 @@ export interface LeagueProps {
 }
 
 const when = (iso: string) => lockTime(Date.parse(iso));
+
+/** What comes first in a game with nothing to set yet: a trivia round about an episode opens once you've watched it; else the first
+ *  move opens before its first episode. */
+function firstOf(wg: GameView, show: ShowData): { title: string; line: string } {
+  const from = typeof wg.from === "number" ? wg.from : (show.upNext?.number ?? 1);
+  const ep = (n: number) => epName(show.words, n, "short");
+  const trivia = wg.page.questions.some((q) => q.control === "trivia");
+  if (trivia) return { title: `First round: questions about ${ep(from)}`, line: `They open once you've watched it, the same for everyone` };
+  return { title: `Nothing to set yet`, line: `Your first move opens before ${ep(from)}` };
+}
 
 export function LeaguePage(p: LeagueProps) {
   const { show, wg } = p;
@@ -198,8 +209,10 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           sentence={p.firstVisit && g.sentence ? g.sentence : null}
           onAway={p.onAway}
         />
-        {/* The twists' chips stay under the kind line. */}
-        {m.chips.length > 0 && (
+        {/* Before its first result, the rule it's played by as its pictures (round e2r, R3); else the twists' chips under the kind line. */}
+        {p.firstVisit && !wg.over && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
+          <RulePics show={show} wg={wg} roles={p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null} onOpen={() => p.drill.open({ kind: "league-rules", waiverNote })} />
+        ) : m.chips.length > 0 && (
           <p data-game-chips className="relative -mt-1.5 flex flex-wrap gap-1.5 px-4 pb-1">
             {m.chips.map((c) => (
               <span key={c} className="type-caption rounded-[2px] bg-quiet-tag px-1.5 py-0.5 text-[11px] tracking-[0.06em] text-quiet-tag-foreground">
@@ -216,7 +229,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -418,6 +431,12 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel>
         <b className="block text-[17px]">{n.title}</b>
         {n.sub && <small className="text-[13.5px] text-muted-foreground">{n.sub}</small>}
+      </Panel>
+    ) : !wg.over ? (
+      // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
+      <Panel data="first">
+        <b className="block text-[17px]">{firstOf(wg, show).title}</b>
+        <small className="text-[13.5px] text-muted-foreground">{firstOf(wg, show).line}</small>
       </Panel>
     ) : null;
   return (

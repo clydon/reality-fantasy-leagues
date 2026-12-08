@@ -97,7 +97,8 @@ function chipsFor({ bases, cats, state, story = false, sport = false }) {
  * under Bingo & trivia and Party games) are the same game: each category lists it once.
  */
 function everyKind({ bases, cats, state, story = false }) {
-  const rank = { plays: 0, needs: 1, coming: 2 };
+  // A kind the couch is too small for (round e2r) shows, after what plays: never hidden for being out of reach.
+  const rank = { plays: 0, small: 1, needs: 2, coming: 3 };
   const catsById = new Map(cats.map((c) => [c.id, c]));
   const shown = bases.filter((b) => state(b.id) in rank);
   return cats
@@ -111,7 +112,7 @@ function everyKind({ bases, cats, state, story = false }) {
 
 /** How many kinds of game Every kind of game shows here (each once, wherever it's shelved). */
 function everyCount({ bases, state }) {
-  return bases.filter((b) => ['plays', 'needs', 'coming'].includes(state(b.id))).length;
+  return bases.filter((b) => ['plays', 'small', 'needs', 'coming'].includes(state(b.id))).length;
 }
 
 module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, chipBases, chipsFor, everyKind, everyCount };

@@ -93,7 +93,9 @@ function pageFacts(page, extra = {}) {
 /** The engine's verdict on a spec: our check (specProblems with the page's ctx), what it waits for, its type in the scoring sequence,
  *  and its words (describeSpec: the short form for a line, the sentence for the rules). */
 function check(spec, pg) {
-  const ctx = (pg && pg.ctx) || {};
+  // Computer players are players (round e2r): the engine's couch counts them beside the people (pg.bots: the sheet's seats).
+  const ctx0 = (pg && pg.ctx) || {};
+  const ctx = pg && isInt(pg.bots, 1) && isInt(ctx0.couch, 1) ? { ...ctx0, couch: ctx0.couch + pg.bots } : ctx0;
   let problems = [];
   try {
     problems = S.specProblems(spec, ctx).map((p) => p.problem || String(p));
@@ -413,6 +415,15 @@ function galleryFor(page, span) {
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
+    // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
+    // them would make up the count, the way in (`bots`: how many).
+    const small = couchProblem(spec, pg);
+    if (small) {
+      const need = Number((small.match(/needs (\d+)/) || [])[1]) || 2;
+      const short = need - (couchOf(pg) || 1);
+      const bots = !botsFit(spec) && short >= 1 && short <= MAX_BOTS ? short : 0;
+      return { id: b.id, state: 'small', why: small, need, bots };
+    }
     const v = check(spec, pg);
     return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null };
   });

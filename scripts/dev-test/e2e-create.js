@@ -459,6 +459,8 @@ async function openBase(p, label) {
     await tap(p, "[data-gallery-every]", "Every kind of game");
     const tile = `[data-gallery-tile="${id}"]`;
     if (!(await p.locator(tile).count())) for (const all of await p.locator("[data-gallery-every-all]").all()) await all.click().catch(() => {});
+    // A kind the couch is too small for shows dashed with its need (round e2r): held off, said.
+    if ((await p.locator(tile).first().getAttribute("data-state").catch(() => null)) === "small") throw new Error(`held off: ${(await p.locator(`${tile} [data-tile-why]`).first().innerText().catch(() => "too small a couch")).trim()}`);
     await tap(p, tile, `the tile ${id}`);
   }
   // A tile may open How it plays first: its Set it up goes on.
@@ -622,6 +624,7 @@ async function makeOne(p, row, cr, fx) {
   } catch (e) {
     await shot(p, path.join(dir, "stopped.jpg")).catch(() => {});
     const why0 = String((e && e.message) || e);
+    if (/^held off: /.test(why0)) return { ...out, objective: { verdict: CASE === "solo" ? "n/a" : "fail", at: cr.path[0], why: `${CASE === "solo" ? "not offered to one person" : "held off on a couch of four"}: ${why0.split(String.fromCharCode(10))[0]}` } };
     if (/^no the tile /.test(why0)) {
       // Alone, a base for a couch isn't offered (teams): n/a. Otherwise the taped season doesn't offer it: the season's, said apart.
       if (CASE === "solo") return { ...out, objective: { verdict: "n/a", at: cr.path[0], why: `not offered to one person: ${why0.split(String.fromCharCode(10))[0]}` } };

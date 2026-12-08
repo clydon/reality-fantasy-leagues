@@ -519,10 +519,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     }
   };
   /** Why Start can't go yet (the engine's own reason), or null. */
-  const cantStart = (spec: Spec): string | null => {
+  const cantStart = (spec: Spec, bots = 0): string | null => {
     if (refreshing) return "Reading the season again…";
     // Counted as Start's server counts it: a team's season's game, from its scope's players (step 2.8).
-    const v = gm.check(scoped(spec, whoseOf(o, (spec.span as Span | undefined) ?? null)), pg);
+    const v = gm.check(scoped(spec, whoseOf(o, (spec.span as Span | undefined) ?? null)), { ...pg, bots });
     if (!v.ok) return v.problems[0] ? `Can't start yet: ${v.problems[0]}` : v.waits[0] ? `Not yet: ${v.waits[0]}` : "Can't start yet";
     if (input.ownPace && Array.isArray(spec.stages)) return "A game in stages can't be played at your own pace yet";
     return null;
@@ -746,7 +746,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const kind = kindOfQuestion(q).word;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
     }
-    const v = gm.check(g.spec, pg);
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
     const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
@@ -758,7 +758,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   /** A part's level's summary (B3): the engine's sentences after its first (each part says itself: "Every two episodes the lowest
    *  scorer over them is out."), so a value set on the level is said as it changes; the team's and scoring's in the first. */
   const levelSummaryOf = (g: Game, row: string): string => {
-    const v = gm.check(g.spec, pg);
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     const rest = all.slice(1).filter((x) => row === "scoring" || !/^Scored by the show's rules\.?$/i.test(x));
@@ -836,7 +836,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           summary={summaryOf(game)}
           tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec)}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
-          disabled={blocked ?? (small ? null : cantStart(game.spec))}
+          disabled={blocked ?? (small ? null : cantStart(game.spec, game.bots?.n ?? 0))}
           busy={busy}
           save={{ on: savedKeys.has(keyOf(game.base.id, game.spec)), onToggle: () => toggleSave(game) }}
           onStart={() => startGame(game)}
@@ -1002,8 +1002,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         opened={everyOpened}
         setOpened={setEveryOpened}
         onHow={openHow}
-        onBase={(b) => {
+        onBase={(b, o) => {
           const v = verdicts.get(b.id);
+          // Too small a couch, with computer players to make up the count (round e2r): the setup opens with them seated.
+          if (v && v.state === "small" && o?.bots) return openBase(b, undefined, undefined, "base", undefined, { n: o.bots, level: "normal" });
           if (v && v.state !== "plays") return toast.quiet(`${say(b.name, input.nouns, true)}: ${v.why ?? "Coming"}`);
           const ready = sport?.specs.get(b.id);
           if (ready) return openBase(b, ready, (ready.span as Span | undefined) ?? undefined);
@@ -1275,7 +1277,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = "Every rule";
     subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
     backTo = { label: `Back to ${game.name}`, onClick: back };
-    const v = gm.check(game.spec, pg);
+    const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 });
     body = (
       <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-[15px] leading-snug">
         <p className="text-[16px] font-semibold">{game.name}, in the engine&rsquo;s own words.</p>
@@ -1302,7 +1304,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         label={`Start ${say(game.name, input.nouns, true)}`}
         tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec)}
         asked={null}
-        disabled={cantStart(game.spec)}
+        disabled={cantStart(game.spec, game.bots?.n ?? 0)}
         busy={busy}
         save={{ on: savedKeys.has(keyOf(game.base.id, game.spec)), onToggle: () => toggleSave(game) }}
         onStart={() => startGame(game)}
@@ -1482,7 +1484,7 @@ function BaseBody(p: {
   };
   // A rule's value in the engine's own words: Your team reads what it is ("Draft 5, start 3"), not the names of its changes;
   // Scoring reads the show's points until something changes them.
-  const shortParts = (gm.check(game.spec, pg).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
+  const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
     if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
@@ -2039,7 +2041,7 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
 // ---------- ask the couch first ----------
 
 function AskBody({ gm, input, game, line }: { gm: GM; input: Input; game: Game; line: string }) {
-  const v = gm.check(game.spec, input.pg);
+  const v = gm.check(game.spec, { ...input.pg, bots: game.bots?.n ?? 0 });
   return (
     <div data-gallery-ask-post className="flex flex-col">
       <p className="text-[15px] leading-snug text-muted-foreground">Posted in the couch&rsquo;s chat. Everyone tries it and says if they&rsquo;re in; you start it when you&rsquo;re ready, and can still change the rules.</p>
@@ -2125,7 +2127,7 @@ function CommunityGame({ gm, input, c, saved, onChange, onTry }: { gm: GM; input
 // ---------- ready to start ----------
 
 function DoneBody({ gm, input, game, onWait, onAsk }: { gm: GM; input: Input; game: Game; onWait: () => void; onAsk: (() => void) | null }) {
-  const v = gm.check(game.spec, input.pg);
+  const v = gm.check(game.spec, { ...input.pg, bots: game.bots?.n ?? 0 });
   const lock0 = lockOf(game.spec, game.span, input, game.pace);
   const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
   return (

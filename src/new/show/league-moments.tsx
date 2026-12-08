@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, ArrowLeft, ArrowRight, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
+import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
+import { useGameSettingsPage } from "../backstage/game-settings";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
@@ -830,16 +831,25 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
  *  it (the draft room, as today); then the castaways, nothing to choose yet. */
 function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
   const href = `${paths.showPage(show.header?.seasonId ?? "", d.kind === "blind" ? "blind" : "draft")}?game=${d.leagueId}`;
+  // It can't start without a second player (draft-soon's needs): said where its button is, with the way in (round e2r, R5).
+  const settings = useGameSettingsPage();
+  const needsPlayer = d.runs && d.startNeeds === "players";
   return (
     <div data-draft-tab="waiting">
       <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-[14px] text-muted-foreground">{d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">{needsPlayer ? "It needs a second player: someone on the couch joins it, or add a computer player." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
           ))}
         </div>
+        {needsPlayer && (
+          <button type="button" data-draft-add-bot onClick={() => settings.showWith({ game: d.leagueId, from: "game" })} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-[10px] bg-chyron text-[16px] font-extrabold text-chyron-foreground">
+            <Bot className="size-5" aria-hidden />
+            Add a computer player
+          </button>
+        )}
         {d.runs && (
           <NavLink href={href} data-draft-start className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold ${d.startDue ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
             {d.startDue ? "Start the draft" : "Set up the draft"}

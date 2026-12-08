@@ -701,6 +701,21 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
   const me = useMe();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
+  // Before its squares are written (round e2r, R5: nothing blank): the card's shape, empty, and when its squares come.
+  if (b && b.status === "none" && need === "any")
+    return (
+      <div data-bingo-empty className="flex items-center gap-3 rounded-[10px] bg-secondary/60 p-2.5">
+        <span aria-hidden className="grid size-[54px] flex-none grid-cols-3 gap-[3px]">
+          {Array.from({ length: 9 }, (_, i) => (
+            <span key={i} className="rounded-[3px] outline-dashed outline-1 -outline-offset-1 outline-edge" />
+          ))}
+        </span>
+        <span className="min-w-0 text-[14px] leading-snug text-muted-foreground">
+          <b className="block text-[15px] text-foreground">Your card comes before {b.airAt ? dayOf(Date.parse(b.airAt), true) : `Episode ${b.episode}`}</b>
+          Its squares are written from what usually happens on the show.
+        </span>
+      </div>
+    );
   if (!b || b.status === "none" || (need === "mine" && !b.ticked.length)) return null;
   const t = b.airAt ? Date.parse(b.airAt) : null;
   let head = `Episode ${b.episode} bingo`;

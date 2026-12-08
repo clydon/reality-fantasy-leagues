@@ -345,7 +345,9 @@ export function kinOf(gm: GM, input: Input, bases: Base[], verdicts: Map<string,
 export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { state: string; why: string | null } | undefined, kin: Kin[], sport: SportView | null, setUp: { label: string; go: () => void } | null): HowItem {
   const state = v?.state ?? "coming";
   const plays = state === "plays";
-  const s = plays ? (spec ?? (sport ? (sport.specs.get(b.id) ?? null) : gm.baseSpec(b, { from: input.from, to: null }, input.pg))) : null;
+  // A kind the couch is too small for (round e2r) reads as the game it is; its button is the way in (setUp's, the caller's).
+  const small = state === "small";
+  const s = plays || small ? (spec ?? (sport ? (sport.specs.get(b.id) ?? null) : gm.baseSpec(b, { from: input.from, to: null }, input.pg))) : null;
   const verdict = s ? gm.check(s, input.pg) : null;
   const name = say(b.name, input.nouns, true);
   const like = verdict?.short ? Explain.likeOf({ id: b.id, name, state, short: verdict.short, spec: s }, kin) : null;
@@ -362,7 +364,7 @@ export function howOf(gm: GM, input: Input, b: Base, spec: Spec | null, v: { sta
     glance: verdict ? Explain.glanceOf(s, input.ep, { one }) : null,
     read: verdict ? Explain.readOf(verdict) : null,
     span: span ? stretchLine(span, input) : null,
-    setUp: plays ? setUp : null,
+    setUp: plays || small ? setUp : null,
   };
 }
 
@@ -611,13 +613,13 @@ export interface EveryProps {
   input: Input;
   sport: SportView | null;
   bases: Base[];
-  verdicts: Map<string, { state: string; why: string | null }>;
+  verdicts: Map<string, { state: string; why: string | null; need?: number; bots?: number }>;
   story: boolean;
   q: string;
   setQ: (q: string) => void;
   opened: string[];
   setOpened: (ids: string[]) => void;
-  onBase: (b: Base) => void;
+  onBase: (b: Base, o?: { bots?: number }) => void;
   onSay: (words: string) => void;
   onSurprise: () => void;
   /** B5b (decision 46, way E): a tile's tap explains its game; its Set it up is onBase. A dashed tile explains why, in place of a toast. */
@@ -643,7 +645,12 @@ export function EveryBody(p: EveryProps) {
   const howFor = (bs: Base[], b: Base, group: string) => {
     if (!p.onHow) return p.onBase(b);
     const kin = kinOf(gm, input, p.bases, p.verdicts, sport);
-    const items = bs.map((x) => howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, p.verdicts.get(x.id), kin, sport, { label: "Set it up", go: () => p.onBase(x) }));
+    const items = bs.map((x) => {
+      const v = p.verdicts.get(x.id);
+      // Too small a couch: computer players make up the count where they play it, else the setup isn't offered (its why says it).
+      const way = v?.state === "small" ? (v.bots ? { label: `Play it with ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}`, go: () => p.onBase(x, { bots: v.bots }) } : null) : { label: "Set it up", go: () => p.onBase(x) };
+      return howOf(gm, input, x, sport ? (sport.specs.get(x.id) ?? null) : null, v, kin, sport, way);
+    });
     p.onHow({ items, i: bs.indexOf(b), group, people });
   };
   return (
@@ -697,7 +704,7 @@ export function EveryBody(p: EveryProps) {
                     <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
                     <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say(b.name, input.nouns, true)}</b>
                     {twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>}
-                    {dashed && <span className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : "Needs setting up"}</span>}
+                    {dashed && <span data-tile-why className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : st === "small" ? `Needs ${p.verdicts.get(b.id)?.need ?? 2} of you` : "Needs setting up"}</span>}
                   </button>
                 );
               })}

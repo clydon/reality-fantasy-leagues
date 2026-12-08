@@ -2619,3 +2619,15 @@
   data; a followed team's win–loss record is already on Standings.
 - Rejected: the followed teams' own records (said once already, on Standings).
 - Rests on: docs/design-round/sports-results-spec.md, Open questions.
+
+## 2026-12-08 · Round e2r: a game before its first result shows its rule as pictures, who's in, and never a place
+- Decided by: the main session (the user's "fixes and then the 5 which need designs"), pending the user's review of the story
+- Why: E2's review found 26 of 43 kinds leading with "1st of 1" before anything happened and the rule as capitals (docs/design-round/e2r-spec.md, e2r-first-view.md R1 to R5)
+- Rejected: keeping the chips beside the pictures (two statements of one rule); a place of one when solo (no comparison exists)
+- Rests on: .ui-atlas/review/e2e-create/review.md; docs/design-round/e2r-check.md
+
+## 2026-12-08 · A kind of game the couch is too small for shows, dashed with its need, and offers computer players where they play it
+- Decided by: the main session, pending the user's review
+- Why: 19 kinds vanished for one person with no word; R5 (every held state says its reason and its way in)
+- Rejected: keeping them hidden (they read as missing); offering them on the menu's squares (a square is a ready game)
+- Rests on: docs/design-round/e2r-spec.md, Page 2

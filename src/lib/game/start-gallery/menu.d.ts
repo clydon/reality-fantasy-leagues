@@ -1,6 +1,6 @@
 import type { Base, Cat } from "./index.js";
 
-export type GameState = "plays" | "needs" | "coming" | "off";
+export type GameState = "plays" | "small" | "needs" | "coming" | "off";
 export interface MenuOpts {
   bases: Base[];
   cats: Cat[];

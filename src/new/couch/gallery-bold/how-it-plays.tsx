@@ -89,7 +89,16 @@ export function HowItPlays({ items, index, onIndex, onClose, people, group }: { 
           <p className="mb-2 text-center text-[13px] font-semibold text-muted-foreground" data-how-pos>
             {items.length > 1 ? `${index + 1} of ${items.length} · ${group}` : group}
           </p>
-          {dashed || !item.setUp ? (
+          {item.state === "small" && item.setUp ? (
+            // Too small a couch, with computer players to make up the count (round e2r, R5): the need, then the way in.
+            <div data-how-way-in>
+              <p data-how-why className="mb-2 text-center text-[14.5px] leading-snug text-muted-foreground">{why?.line}</p>
+              <button type="button" data-how-setup onClick={item.setUp.go} className="nd-press type-caption flex h-[52px] w-full items-center justify-center gap-1 rounded-[12px] bg-chyron px-4 text-[20px] text-chyron-foreground hover:brightness-110">
+                <span className="truncate">{item.setUp.label}</span>
+                <ArrowRight className="size-5 flex-none" aria-hidden />
+              </button>
+            </div>
+          ) : dashed || !item.setUp ? (
             <p data-how-why className="flex min-h-[52px] flex-col items-center justify-center text-center text-[14.5px] leading-snug text-muted-foreground">
               <b className="text-[15.5px] text-foreground">{why?.head ?? "Not playable here"}</b>
               {why?.line}
