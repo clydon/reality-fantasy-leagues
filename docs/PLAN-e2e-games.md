@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0, E1 and E2 done and confirmed (results below); E3 next.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-08): E0, E1 and E2 done and confirmed; E3's first representative game (the Fantasy league) run, waiting on the user's review (results below).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -145,6 +145,35 @@ Tonight, the move sheet, the reveal, the standings, the champion). For the repre
 dial, about 25: a lineup, best ball, Outlast, a pool with lives, a sheet, an over/under, bingo, a bank, head to head with playoffs,
 knockouts, a race, co-op, Traitors, a stock market, stages...), at each pace, the playing seat's moves are made in the browser
 instead (the lineup, the pick, the answers, the draft, waivers), mis-taps and Back included (the walks' way).
+
+**E3, the first representative game (built and run 2026-12-08, waiting on the user's review).** `scripts/dev-test/e2e-play.js`
+(run, report, down): the Fantasy league (draft 5, start 3 each episode, waivers on) made by tapping Start a game on its own zt copy of
+Survivor 50 (13 episodes), with real art; own pace (At your own pace on the sheet) and strict (Together on the sheet, then Manage this
+game › How moves lock › Late moves: None, in the browser); the couch, solo and with a computer player: six seasons, each to the end.
+The seats are the archetypes: the Tinkerer watches live and makes every move in the browser at 390 (the blind draft with a mis-tap,
+Back half-way and picking for the Forgetter, who's away; each week's lineup from Tonight's strip or the game page, a mis-tap undone,
+Back out of a half-done sheet; waiver claims with a changed mind); the Fan watches two behind, the Drive-by binges at mid-season and
+the finale's eve, the Forgetter misses week 4; their moves go through the routes as each of them. Results from tape ("placed", as
+blind.js files them), the copy's clock set whole each week (12 hours before airing for the moves, an hour after for the late moves and
+results), the hourly waiver job run as it would (after results, before airing, at airtime). Four marks, each seat's game page,
+standings, Tonight and move sheet read against the engine (computeScores on viewFor at the seat's own mark) and shot at 390; the
+playing seat's reveal played in the browser. Results: .ui-atlas/e2e/play/results.md; the review: `ui-review.js pack --from=play`
+(groups by mark, plus the moves), five verdicts, .ui-atlas/review/e3/review.md; BACKLOG 448 (the objective bugs) and 449 (the
+design list).
+- **Works (objective):** every draft as picked (the Forgetter's made for them), 77 of 78 lineups saved in the browser as tapped (the 78th: a page load aborted), every pace
+  probe (own pace takes a move after airtime until you've watched, strict refuses a late change and says why: 76 of 76), the
+  standings' order and numbers at every seat's own mark, nothing ahead for a seat behind (no later boots, no champion until they've
+  watched the finale), who's out, and the end: "Final · You won", "Tinkerer won · you 2nd of 4", the computer player as a champion.
+  The first move 20/20 in every case; the end 29-30/30.
+- **Fails (objective, BACKLOG 448):** (1) autoFill never fills: in all 72 waiver weeks of the six seasons no replacement was filled
+  for a seat that didn't claim (Waivers promises "Forget, and whoever's free with the most points comes in"); by the finale every seat
+  owes 2 to 5 and teams wither to one castaway; (2) at own pace, an up-to-date seat's game page, lineup sheet and Save toast say the
+  move locks at airtime ("Locks Tue 2:27 PM", "Airtime does") while it stays open until they start watching; (3) at strict, a seat
+  behind sees "Ep 6 · your lineup · Locked" while its Ep 8 lineup is open before airtime and shown nowhere; (4) Back in the blind
+  draft drops the picks not yet locked in (3 of 5 picked, Back, back: 0).
+- **Not counted:** "Back out of the lineup sheet saved a change" in two strict runs: each time the saved lineup held Kyle Fraser
+  (evacuated in Ep 1) and the bench filled his spot between the reads; the guard can't tell that apart (the moves reviewer read it as
+  a bug: to confirm in E4 with a lineup that has nobody gone). One page load aborted on :3013 (couch own, Ep 8).
 
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It

@@ -435,7 +435,7 @@ async function copySeason(show, season, loadedId = null, { slug = SLUG(show) } =
   // A cast the recorder staged and nobody approved (a set-up show's new season: P1's Noticed) is approved on the copy, as
   // the classic admin's Approve would, so its games have someone to draft.
   const approved = !!real.cast_approved_at;
-  return { seasonId: ss.id, showId: sh.id, show, number: season, shiftDays, approved, episodes, tape, rulebook, merge: mergeOf(fulls), episodeCount: tape.season.episodeCount || episodes.length };
+  return { seasonId: ss.id, showId: sh.id, slug, show, number: season, shiftDays, approved, episodes, tape, rulebook, merge: mergeOf(fulls), episodeCount: tape.season.episodeCount || episodes.length };
 }
 
 /** The zt_pt_ account for a seat (made once): SessionUser's shape. */
@@ -1371,7 +1371,7 @@ async function fileResults(season, n, answer, mode = "autopilot", hooks = null) 
     let ctx = null;
     if ((kind === "full" && (stored || reshape || placed)) || (kind === "quick" && (placed || both)) || (hooks && hooks[kind])) {
       try {
-        ctx = await Research.resolveSeasonResearchContext(pool, SLUG(season.show), season.number, n);
+        ctx = await Research.resolveSeasonResearchContext(pool, season.slug || SLUG(season.show), season.number, n);
       } catch (e) {
         if (kind === "full") throw e;
         moved.error = e.message;
@@ -2931,7 +2931,7 @@ async function main() {
 
 // The harness itself, for blind.js (F4's blind replays): the season's copy, the players, a game's draft and weekly moves, and
 // the results through the bot's own run.
-const harness = { appCode, tsApp, down, copySeason, userFor, couchFor, join, seatIds, stateOf, memberOf, draft, moves, waivers, fileResults, answerJson, castName, pidOf, SLUG, PASSWORD, COUCH };
+const harness = { appCode, tsApp, down, copySeason, clockTo, clockBack, airAtOf, userFor, couchFor, join, seatIds, stateOf, memberOf, draft, moves, waivers, fileResults, answerJson, castName, pidOf, SLUG, PASSWORD, COUCH };
 
 module.exports = { harness, quickExits, reshapeLine, exitRank, rankInPlace, placeExits, placedLine, bothExits, bothLine, castMatcher, catchAll, resultsSteps, tapedFull, partialOf, crownedOf, atCrownOf, goingInOf, sameGoingIn, crownBySeason, stillIns, summaryLine, judgeOf, overAt, endOf, gameEnd, gameEpisodes, gameRecord, roughInItOf, stillInIt, defaultLineupOf, poolFallbackOf, stillInBreakOf, inItOf, asksOf, compareOf, compareByGame, ghostsOf, seasonExits, variantOf, changedBy, favourites, lineupTaps, claimTaps, reviewTaps, TAPS, upgradeStored, shiftAnswer, exitsOf, DIMENSIONS, NA, gamesOf, dimsFor, applies, allConfigs, pairsOf, pairwise, replayName, ROLES, seatsFor, hash01, movesThisWeek, prefer, mergeOf, spanOf, settledAt };
 

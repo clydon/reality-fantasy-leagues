@@ -710,7 +710,8 @@ async function main() {
   if (cmd === "report") return report();
   console.log("Usage: node scripts/dev-test/e2e-create.js up|run|report|down (see the header comment)");
 }
-module.exports = { parseMove, tapeFor, TAPES, SEATS, SOLO };
+// e2e-play.js (E3) makes its games on the same sheet with these.
+module.exports = { parseMove, tapeFor, TAPES, SEATS, SOLO, SEATS_OF, SOLO_OF, FIXTURE, COUCH, openSheet, openBase, openRow, toggle, toBase, tap, visible, sheetGame, shot, doMove };
 if (require.main === module)
   main()
     .then(async () => {

@@ -296,8 +296,12 @@ Newest first. The plan or archive section named holds the detail.
   first result, a game the couch is too small for; docs/design-round/e2r-*.md; story https://claude.ai/artifact/Hu6kgpGF6kx2SZyCE781YQ),
   with real art on test seasons (test-art.js). The user approved e2r; people by first name (display name, at most 15: 27cc4571, 4b718072;
   migration 0474 renames the couch's seats on the next deploy). **E2 confirmed:** couch 173, bots 173, solo 87 (+88 n/a) of 193, every
-  failure left the taped season's (PLAN-e2e-games.md). **Next: E3** (a representative game through a taped season, four marks, both paces,
-  the three cases), then E4 with the review stage (ui-review.js).
+  failure left the taped season's (PLAN-e2e-games.md). **E3's first game run, waiting on the user's review:** the Fantasy league through Survivor 50, six ways (the couch, solo, bots ×
+  own pace, strict), the playing seat's moves in the browser, four marks (`scripts/dev-test/e2e-play.js`; results
+  .ui-atlas/e2e/play/results.md; review .ui-atlas/review/e3/review.md; story https://claude.ai/artifact/RhPiFPa5ymZvKPDcU98A2V).
+  Works: drafts, 77/78 browser lineups, every pace probe, standings at every seat's mark, nothing ahead, the champion. Bugs: BACKLOG 448
+  (autoFill never fills: 0 in 72 waiver weeks; own pace's lock words say airtime; strict hides a behind seat's open move; Back drops
+  draft picks). Design list: BACKLOG 449. **Next, once reviewed:** fix 448, rerun the six, then the Survival pool with lives, then E4.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to

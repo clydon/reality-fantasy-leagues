@@ -7,6 +7,9 @@
 //                                             groups by the idea's base (its first tap), up to --per ideas a group (the most different
 //                                             paths first), every case's shots for each; writes .ui-atlas/review/<run>/<group>.manifest.json
 //                                             and index.json (the groups, largest first)
+//   node scripts/dev-test/ui-review.js pack   --from=play --run=e3 [--from-dir=.ui-atlas/e2e/play]
+//                                             E3's runs (e2e-play.js) by mark: mark-first, mark-mid, mark-eve, mark-end and moves, each
+//                                             run's seats with their shots and the mark's objective checks beside them
 //   node scripts/dev-test/ui-review.js report --run=<name>    merges .ui-atlas/review/<run>/verdicts/*.json into review.md: the
 //                                             verdicts per screen, then each asked-for change with how many groups ask it
 //
@@ -120,6 +123,64 @@ function report() {
   console.log(`${vs.length} verdicts merged: ${path.join(OUT, "review.md")}`);
 }
 
-if (cmd === "pack") pack();
+/**
+ * E3's runs (e2e-play.js: .ui-atlas/e2e/play/<run>/run.json), packed by mark: one group for each of the four marks (the first move,
+ * mid-season, the finale's eve, the end) and one for the playing seat's moves (the draft, the lineup sheet, waivers). Each group holds,
+ * for every run (a base, a case, a pace), the seats' shots at that mark with what each shot is, and the mark's objective checks beside
+ * them (pass/fail by script, from the run: never this stage's). Couch runs keep every seat (the archetypes); solo and bots their playing
+ * seat (and bots' standings show the computer player).
+ */
+const PLAY_SCREENS = { "1-game": "the game page (My team)", "2-standings": "the standings", "3-tonight": "Tonight", "4-move-sheet": "the move sheet from Tonight's strip" };
+const ARCH = { live: "the Tinkerer, watching live (the playing seat)", behind: "the Fan, a couple of episodes behind", binge: "the Drive-by, who binges", forgets: "the Forgetter, who forgets a week" };
+function packPlay() {
+  const root = path.resolve(opt("from-dir", ".ui-atlas/e2e/play"));
+  const runs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "run.json"))) : [];
+  const groups = { "mark-first": [], "mark-mid": [], "mark-eve": [], "mark-end": [], moves: [] };
+  for (const name of runs) {
+    const r = JSON.parse(fs.readFileSync(path.join(root, name, "run.json"), "utf8"));
+    const keep = (arch) => r.case === "couch" || arch === "live";
+    for (const mark of ["first", "mid", "eve", "end"]) {
+      const dir = path.join(root, name, `mark-${mark}`);
+      if (!fs.existsSync(dir)) continue;
+      const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jpg"));
+      const seats = [];
+      for (const seat of r.seats) {
+        if (!keep(seat.arch)) continue;
+        for (const tag of [seat.arch, `${seat.arch}-after`]) {
+          const shots = files
+            .filter((f) => f.startsWith(`${tag}-`) && (tag.endsWith("-after") || !f.startsWith(`${seat.arch}-after-`)))
+            .map((f) => {
+              const k = f.replace(`${tag}-`, "").replace(/\.jpg$/, "");
+              return { file: path.join(dir, f), screen: PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : k) };
+            });
+          if (!shots.length) continue;
+          const m = r.marks && r.marks[mark];
+          const look = m && m.seats && (m.seats[tag.endsWith("-after") ? `${seat.label} at the end` : seat.label]);
+          seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots });
+        }
+      }
+      if (seats.length) groups[`mark-${mark}`].push({ run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, seats });
+    }
+    // The moves sampled: the making and the draft whole; the weeks the walks differ (Episodes 1 to 3: the strip, the game page, Back, a
+    // mis-tap), the first waiver week and the finale's.
+    const firstWaiver = fs.existsSync(path.join(root, name, "moves")) ? fs.readdirSync(path.join(root, name, "moves")).map((f) => /^ep(\d+)-waivers/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)[0] : null;
+    const sampled = (d, f) => d !== "moves" || new RegExp(`^ep(1|2|3|${firstWaiver || 0}|${r.season ? r.season.episodeCount : 13})-`).test(f);
+    const mv = ["0-made", "0-draft", "moves"].flatMap((d) => (fs.existsSync(path.join(root, name, d)) ? fs.readdirSync(path.join(root, name, d)).filter((f) => f.endsWith(".jpg") && sampled(d, f)).map((f) => ({ file: path.join(root, name, d, f), screen: `${d.replace(/^0-/, "")}: ${f.replace(/\.jpg$/, "")}` })) : []));
+    if (mv.length) groups.moves.push({ run: name, case: r.case, pace: r.pace, base: r.base, guards: [...((r.draft && r.draft.guards) || []), ...(r.guards || [])], steps: r.steps, shots: mv });
+  }
+  fs.mkdirSync(path.join(OUT, "verdicts"), { recursive: true });
+  const index = [];
+  for (const [g, runsIn] of Object.entries(groups)) {
+    if (!runsIn.length) continue;
+    const m = { group: g, rubric: RUBRIC, runs: runsIn, verdict: path.join(OUT, "verdicts", `${g}.json`) };
+    fs.writeFileSync(path.join(OUT, `${g}.manifest.json`), JSON.stringify(m, null, 1));
+    index.push({ group: g, runs: runsIn.length, shots: runsIn.reduce((n, x) => n + (x.shots ? x.shots.length : x.seats.reduce((k, y) => k + y.shots.length, 0)), 0), manifest: path.join(OUT, `${g}.manifest.json`) });
+  }
+  fs.writeFileSync(path.join(OUT, "index.json"), JSON.stringify(index, null, 1));
+  console.log(`${index.length} groups from ${runs.length} runs into ${OUT}`);
+}
+
+if (cmd === "pack" && opt("from", null) === "play") packPlay();
+else if (cmd === "pack") pack();
 else if (cmd === "report") report();
 else console.log("Usage: node scripts/dev-test/ui-review.js pack|report --run=<name> (see the header comment)");

@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 447 (2026-12-08), its next 448.
+  main session numbers past the blocks meanwhile: 400 to 449 (2026-12-08), its next 450.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -926,6 +926,33 @@ listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the li
 into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
+
+**448. E3's objective bugs: the Fantasy league through a season (2026-12-08; PLAN-e2e-games.md E3).** Six seasons of Survivor 50
+(the couch, solo and with a computer player, at own pace and strict) played in the real app by `scripts/dev-test/e2e-play.js`; results in
+.ui-atlas/e2e/play/results.md. (1) **autoFill never fills** (the biggest): in all 72 waiver weeks no replacement was filled for a
+seat that didn't claim (each week runs `noClaim` and its `autoFills` stays empty), while Waivers and the push promise "Forget, and
+whoever's free with the most points comes in"; by the finale every seat owes 2 to 5 and teams wither to one castaway. A seat behind
+is also told "Reveal Ep 1 first to claim" and is never filled after it reveals. The playing seat's own claims land (got) or miss
+often (missed 4 to 11 a season): look at why while there. (2) **Own pace's lock words:** an up-to-date seat's game page ("Locks Tue
+2:27 PM"), lineup sheet ("Airtime does") and Save toast ("Change anything until …") say airtime, while the move stays open until they
+start watching (the route takes it an hour after airing, every week). (3) **Strict, behind:** a seat two behind sees "Ep 6 · your
+lineup · Locked" while its Ep 8 lineup is open before airtime and shown nowhere (game page or strip). (4) **The blind draft drops picks
+on Back** (3 of 5 picked, Back, return: 0); the Draft room address says "No draft room here" while a blind draft is open. One batch of
+fixes, then the confirming run (`e2e-play.js run` for the six cases). Size M.
+
+**449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** Five reviewers read the marks and the moves against
+docs/UI-REVIEW-RUBRIC.md; verdicts and the merged list in .ui-atlas/review/e3/review.md. What works: standings and the own-pace hold
+and reveal (every seat's totals and order at its own mark, "5 pts to catch Tinkerer"), a 6-tap blind draft, a 2-tap claim, the Final
+tab naming the champion, nothing ahead for seats behind. The changes asked, by screen: **Tonight's strip** says "Locked for Ep 7"
+(or "All set" over an empty, locked lineup) when the next lineup or a replacement is due, and one strict tap opens nothing; after the
+finale it still offers Watch along, a lock and a bingo card. **Before any result:** standings rank everyone "Tied 1st", rows read "0
+pts · 0 Ep 0", and nothing says only the 3 starters score. **Replacements:** the card names one of several owed, gives a clock time
+with no date, and keeps a promise already broken (448). **The end:** nothing says how the champion won; strict has no finished card or
+finale recap; the reveal crops the show's winner off the out slide; standings still say "0.5 pts to catch". **Solo:** "1st of 1" and a
+podium of one need a yardstick. **Words:** one lock time in one form everywhere (four names for one instant at the first move); "Weekly
+Lineup" names the game on the castaway sheet, the Waivers header and Tonight's row; your own initial is "Z" (the username) on the
+draft wall, Tonight's ruler and the standings grid; "Ada plays for the computer". **Finish:** grid names cut to "Drive-…", the watch
+button's label clipped, the strip's to-do list one tap more than the lineup, white plates on Waivers. Size L (a design round).
 
 **447. The design list from E2's UI review (2026-12-08; PLAN-e2e-games.md, the review stage).** Nine reviewers read 43 kinds of game as
 made (setup, Made, the game page, the Games tab row, solo and bots) against docs/UI-REVIEW-RUBRIC.md; verdicts in
