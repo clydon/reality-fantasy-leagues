@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import type { PoolClient } from "pg";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import type { GameUndo } from "./change-log";
@@ -25,7 +26,7 @@ import { notifyCouchDeleted } from "./push-events";
 // brings back the games it took (each one's delete line undone), with Undo (deleted again, nobody told twice); then it goes
 // for good on its own (end-game.ts purgeDeleted). A test couch (Settings › Test couch) isn't deleted from here.
 
-const nameOf = (user: SessionUser) => (user as { username?: string | null }).username || user.name;
+const nameOf = (user: SessionUser) => personName(user);
 const TEST_OFF = "A test couch goes from Settings › Test couch";
 
 // ---------- Find › Couches ----------
@@ -73,10 +74,10 @@ const FACTS = `CROSS JOIN LATERAL (SELECT
     CASE WHEN c.deleted_at IS NULL THEN (SELECT count(*)::int FROM leagues l WHERE ${LIVE_GAME})
          ELSE (SELECT count(*)::int FROM leagues l WHERE l.couch_id = c.id AND l.deleted_at = c.deleted_at) END AS games,
     CASE WHEN c.deleted_at IS NULL THEN (SELECT count(*)::int FROM leagues l WHERE ${LIVE_GAME} AND l.solo IS DISTINCT FROM 'public' AND ${STRANDED}) ELSE 0 END AS stranded) k`;
-const RUNNERS = `ARRAY(SELECT DISTINCT COALESCE(u.username, u.name) FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.role = 'commissioner'
+const RUNNERS = `ARRAY(SELECT DISTINCT COALESCE(NULLIF(trim(u.name), ''), u.username) FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.role = 'commissioner'
     JOIN "user" u ON u.id = m.user_id WHERE ${LIVE_GAME} ORDER BY 1) AS runners,
-  (SELECT COALESCE(u.username, u.name) FROM couch_members m JOIN "user" u ON u.id = m.user_id WHERE m.couch_id = c.id AND m.role = 'owner' LIMIT 1) AS owner`;
-const COLUMNS = `c.id, c.name, c.created_at, c.deleted_at, COALESCE(db.username, db.name) AS deleted_by, k.people, k.games, k.stranded, ${RUNNERS}`;
+  (SELECT COALESCE(NULLIF(trim(u.name), ''), u.username) FROM couch_members m JOIN "user" u ON u.id = m.user_id WHERE m.couch_id = c.id AND m.role = 'owner' LIMIT 1) AS owner`;
+const COLUMNS = `c.id, c.name, c.created_at, c.deleted_at, COALESCE(NULLIF(trim(db.name), ''), db.username) AS deleted_by, k.people, k.games, k.stranded, ${RUNNERS}`;
 const FROM = `couches c ${FACTS} LEFT JOIN "user" db ON db.id = c.deleted_by`;
 
 const WHERE_FILTER: Record<CouchFilter, string> = {
@@ -191,7 +192,7 @@ type Gone = { members?: Record<string, unknown>[]; games?: { id: string; batch: 
 export async function deskCouch(id: string): Promise<DeskCouch> {
   if (!isUuid(id)) throw new HttpError(404, "Couch not found");
   const { rows: c } = await pool.query(
-    `SELECT c.id, c.name, c.results_by_anyone, c.created_at, c.deleted_at, COALESCE(cb.username, cb.name) AS started_by, COALESCE(db.username, db.name) AS deleted_by,
+    `SELECT c.id, c.name, c.results_by_anyone, c.created_at, c.deleted_at, COALESCE(NULLIF(trim(cb.name), ''), cb.username) AS started_by, COALESCE(NULLIF(trim(db.name), ''), db.username) AS deleted_by,
             EXISTS (SELECT 1 FROM test_couches t WHERE t.couch_id = c.id) AS test, (${DELETE_LINE}) AS gone
        FROM couches c LEFT JOIN "user" cb ON cb.id = c.created_by LEFT JOIN "user" db ON db.id = c.deleted_by WHERE c.id = $1 AND ${ALIVE}`,
     [id]
@@ -202,12 +203,12 @@ export async function deskCouch(id: string): Promise<DeskCouch> {
   // A deleted couch's people are in its delete line (they came off it); its games are the ones it took with it.
   const { rows: members } = deleted
     ? await pool.query(
-        `SELECT r.user_id, COALESCE(u.username, u.name) AS name, r.role, st.colour FROM jsonb_populate_recordset(NULL::couch_members, $1::jsonb) r
+        `SELECT r.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, r.role, st.colour FROM jsonb_populate_recordset(NULL::couch_members, $1::jsonb) r
            JOIN "user" u ON u.id = r.user_id LEFT JOIN user_settings st ON st.user_id = r.user_id ORDER BY r.role DESC, u.username`,
         [JSON.stringify(gone?.members ?? [])]
       )
     : await pool.query(
-        `SELECT m.user_id, COALESCE(u.username, u.name) AS name, m.role, st.colour FROM couch_members m JOIN "user" u ON u.id = m.user_id
+        `SELECT m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, m.role, st.colour FROM couch_members m JOIN "user" u ON u.id = m.user_id
            LEFT JOIN user_settings st ON st.user_id = m.user_id WHERE m.couch_id = $1 ORDER BY m.role DESC, u.username`,
         [id]
       );
@@ -222,13 +223,13 @@ export async function deskCouch(id: string): Promise<DeskCouch> {
   // A deleted game's seats are in its delete line's undo (they went with it).
   const { rows: seats } = deleted
     ? await pool.query(
-        `SELECT DISTINCT ON (ch.league_id, r.user_id) ch.league_id, r.user_id, r.role, COALESCE(u.username, u.name) AS name, u.role = 'admin' AS site
+        `SELECT DISTINCT ON (ch.league_id, r.user_id) ch.league_id, r.user_id, r.role, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.role = 'admin' AS site
            FROM league_changes ch CROSS JOIN LATERAL jsonb_populate_recordset(NULL::league_memberships, ch.undo->'memberships') r JOIN "user" u ON u.id = r.user_id
           WHERE ch.league_id = ANY($1::uuid[]) AND ch.kind = 'game.delete' AND ch.undone_at IS NULL ORDER BY ch.league_id, r.user_id, ch.created_at DESC`,
         [ids]
       )
     : await pool.query(
-        `SELECT m.league_id, m.user_id, m.role, COALESCE(u.username, u.name) AS name, u.role = 'admin' AS site FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = ANY($1::uuid[])`,
+        `SELECT m.league_id, m.user_id, m.role, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.role = 'admin' AS site FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = ANY($1::uuid[])`,
         [ids]
       );
   const { rows: rulings } = await pool.query("SELECT count(DISTINCT decision_id)::int AS n FROM league_rulings WHERE league_id = ANY($1::uuid[])", [ids]);
@@ -245,7 +246,7 @@ export async function deskCouch(id: string): Promise<DeskCouch> {
     deleted,
   }));
   const { rows: lines } = await pool.query(
-    `SELECT ch.text, ch.created_at, COALESCE(u.username, u.name) AS who FROM league_changes ch LEFT JOIN "user" u ON u.id = ch.user_id
+    `SELECT ch.text, ch.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM league_changes ch LEFT JOIN "user" u ON u.id = ch.user_id
       WHERE ch.league_id = ANY($1::uuid[]) AND ch.kind IN ('role', 'settings.fill', 'member') ORDER BY ch.created_at DESC LIMIT 15`,
     [ids]
   );

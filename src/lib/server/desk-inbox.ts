@@ -215,7 +215,7 @@ async function theWeek(usual: BotScheduleRun[], now = new Date()): Promise<{ com
 async function waiting(): Promise<InboxItem[]> {
   const [{ rows }, mode] = await Promise.all([
     pool.query(
-      `SELECT u.id, COALESCE(u.username, u.name) AS name, st.colour, count(*) OVER ()::int AS total
+      `SELECT u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, st.colour, count(*) OVER ()::int AS total
          FROM "user" u LEFT JOIN user_settings st ON st.user_id = u.id WHERE ${WAITING} ORDER BY u."createdAt" DESC LIMIT 3`
     ),
     signupMode(),
@@ -294,7 +294,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
     items.push({ kind: "catchup", title: `${c.season}: the catch-up stopped`, line: `At ${c.step === "episodes" ? "its episodes" : c.step === "cast" ? "its cast" : "its rulebook"} · ${String(c.message ?? "it failed").slice(0, 100)}`, href: `/desk/season/${c.season_id}/setup` });
   for (const r of reports) items.push({ kind: "report", title: r.title, line: `From ${r.who.name} · ${r.about}`, href: `/desk/report/${r.id}`, at: r.at });
   const { rows: tips } = await pool.query(
-    `SELECT g.id, g.note, g.rulebook_id, ${seasonName} AS season, COALESCE(u.username, u.name) AS who
+    `SELECT g.id, g.note, g.rulebook_id, ${seasonName} AS season, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM rulebook_suggestions g JOIN show_seasons ss ON ss.id = g.season_id JOIN shows s ON s.id = ss.show_id LEFT JOIN "user" u ON u.id = g.user_id
       WHERE g.status = 'open' ORDER BY g.created_at LIMIT 20`
   );
@@ -304,7 +304,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
   // A rulebook someone made with Make it a game (step 10 part 2a) that nobody on another couch has checked: every couch plays
   // by it, so the desk looks it over (Take it over). Once another couch checks it, the couches have settled it.
   const { rows: made } = await pool.query(
-    `SELECT r.id, ${seasonName} AS season, r.provenance->>'via' AS via, COALESCE(u.username, u.name) AS who
+    `SELECT r.id, ${seasonName} AS season, r.provenance->>'via' AS via, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id LEFT JOIN "user" u ON u.id = r.created_by
       WHERE r.owner_kind = 'season' AND r.status <> 'archived' AND r.provenance->>'from' = 'made' AND r.review_status = 'unreviewed'
       ORDER BY r.created_at LIMIT 20`
@@ -316,7 +316,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
   // A show someone added by name (step 10 part 1): not in the TV listings, so nothing's known about it but its name, and it's
   // in everyone's search. The desk looks it over (Looks fine, or archive it). Once it's a game its rulebook is what waits.
   const { rows: named } = await pool.query(
-    `SELECT s.id, s.name, COALESCE(u.username, u.name) AS who,
+    `SELECT s.id, s.name, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who,
             (SELECT count(*)::int FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id WHERE ss.show_id = s.id AND f.following) AS following
        FROM shows s LEFT JOIN "user" u ON u.id = s.created_by
       WHERE s.created_by IS NOT NULL AND s.tvmaze_id IS NULL AND s.set_up_at IS NULL AND s.reviewed_at IS NULL AND s.archived = false

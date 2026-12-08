@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { marksAuthor } from "@/lib/game/chat-fold";
 import { ownPace } from "@/lib/game/streaming";
 import type { ChatMessage, ChatReaction } from "@/lib/game/types";
@@ -83,7 +84,7 @@ export function messageText(raw: unknown): string {
 
 /** The name a message is signed with: the username, else the account's name. */
 export function authorName(user: { name: string; username?: string | null }): string {
-  return user.username || user.name;
+  return personName(user);
 }
 
 // Port of SurvivorDraft's server/routes/chat.js withReactions -- batches one query for every

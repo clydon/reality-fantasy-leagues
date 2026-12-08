@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
@@ -56,7 +57,7 @@ export function wayInMe(user: SessionUser): WayInMe {
   const u = user as SessionUser & { username?: string | null };
   return {
     id: user.id,
-    name: u.username || user.name,
+    name: personName({ name: user.name, username: u.username }),
     username: u.username ?? null,
     email: realEmail(user.email),
     approved: isSuperAdminUser(user) || isApprovedUser(user),

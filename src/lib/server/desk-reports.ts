@@ -217,7 +217,7 @@ export async function deskReport(user: SessionUser, id: string): Promise<DeskRep
   const r = await reportRow(id);
   const [{ rows: sender }, { rows: game }, { rows: couch }, { rows: doneBy }] = await Promise.all([
     r.user_id
-      ? pool.query(`SELECT u.id, COALESCE(u.username, u.name) AS name, u.email, u.role = 'admin' AS admin, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, ${LAST_ACTIVE} AS active, st.colour
+      ? pool.query(`SELECT u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.email, u.role = 'admin' AS admin, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, ${LAST_ACTIVE} AS active, st.colour
                       FROM "user" u LEFT JOIN user_settings st ON st.user_id = u.id WHERE u.id = $1`, [r.user_id])
       : { rows: [] },
     r.league_id

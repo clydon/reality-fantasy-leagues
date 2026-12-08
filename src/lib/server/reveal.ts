@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import { catchUpBots } from "./bots";
 import type { LeagueState } from "@/lib/game/types";
@@ -80,7 +81,7 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
   }
 
   if (before !== null && n > before) {
-    const name = (user as { username?: string | null }).username || user.name;
+    const name = personName(user);
     const what = n - before === 1 ? `episode ${n}` : `episodes ${before + 1}–${n}`;
     await pool.query(
       `INSERT INTO chat_messages (league_id, user_id, author_name, type, text) SELECT $1::uuid, $2::text, $3::text, 'reveal', $4::text WHERE ${switchOn("where", "$2")}`,

@@ -81,14 +81,14 @@ async function waysScope(user: SessionUser, seasonId: string, couchId: string | 
 
 async function tapPlan(couchId: string, seasonId: string): Promise<Ways["tap"]> {
   const { rows } = await pool.query(
-    `SELECT p.unlocked_at, COALESCE(u.username, u.name) AS who FROM results_plans p LEFT JOIN "user" u ON u.id = p.unlocked_by
+    `SELECT p.unlocked_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM results_plans p LEFT JOIN "user" u ON u.id = p.unlocked_by
       WHERE p.couch_id = $1 AND p.season_id = $2 AND p.plan = 'tap'`,
     [couchId, seasonId]
   );
   return rows[0] ? { unlocked: true, by: rows[0].who ?? null, at: rows[0].unlocked_at.toISOString() } : { unlocked: false, by: null, at: null };
 }
 
-const RUN_COLUMNS = `r.id, r.episode_number, r.kind, r.started_at, r.finished_at, r.ok, r.message, r.result, r.seconds, r.couch_id, r.asked_by, COALESCE(u.username, u.name) AS who`;
+const RUN_COLUMNS = `r.id, r.episode_number, r.kind, r.started_at, r.finished_at, r.ok, r.message, r.result, r.seconds, r.couch_id, r.asked_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who`;
 
 interface RunRow {
   id: string;

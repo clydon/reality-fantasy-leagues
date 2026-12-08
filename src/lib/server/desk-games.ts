@@ -109,7 +109,7 @@ const ORDER: Record<GameSort, string> = {
 
 const COLUMNS = `l.id, l.name, l.join_code, l.solo, l.created_at, l.deleted_at, c.id AS couch_id, c.name AS couch, ${SEASON} AS season,
   l.state->'settings'->>'leagueTypeId' AS type, st.state, ${PLAYERS} AS players,
-  l.state->'settings'->>'archivedAt' AS archived_at, COALESCE(ab.username, ab.name) AS archived_by, COALESCE(db.username, db.name) AS deleted_by,
+  l.state->'settings'->>'archivedAt' AS archived_at, COALESCE(NULLIF(trim(ab.name), ''), ab.username) AS archived_by, COALESCE(NULLIF(trim(db.name), ''), db.username) AS deleted_by,
   CASE WHEN c.deleted_at IS NULL THEN NULL WHEN c.deleted_at = l.deleted_at THEN 'with' ELSE 'gone' END AS couch_gone`;
 const JOINS = `CROSS JOIN LATERAL (SELECT ${STATE} AS state) st
   LEFT JOIN "user" ab ON ab.id = l.state->'settings'->>'archivedBy' LEFT JOIN "user" db ON db.id = l.deleted_by`;
@@ -225,7 +225,7 @@ export interface DeskGame extends GameRow {
 export async function deskGame(id: string): Promise<DeskGame> {
   if (!isUuid(id)) throw new HttpError(404, "No game by that id");
   const { rows } = await pool.query(
-    `SELECT ${COLUMNS}, ss.id AS season_id, ${cardArtSql()} AS art, l.created_by, COALESCE(cb.username, cb.name) AS started_by,
+    `SELECT ${COLUMNS}, ss.id AS season_id, ${cardArtSql()} AS art, l.created_by, COALESCE(NULLIF(trim(cb.name), ''), cb.username) AS started_by,
             (SELECT r.id FROM rulebooks r WHERE r.owner_kind = 'league' AND r.league_id = l.id AND r.status <> 'archived' LIMIT 1) AS own_book,
             (SELECT r.id FROM rulebooks r WHERE r.owner_kind = 'season' AND r.season_id = ss.id AND r.status <> 'archived' LIMIT 1) AS season_book,
             (SELECT count(*)::int FROM leagues o WHERE o.couch_id = l.couch_id AND o.id <> l.id AND o.deleted_at IS NULL) AS others
@@ -237,7 +237,7 @@ export async function deskGame(id: string): Promise<DeskGame> {
   const [{ rows: runners }, { rows: del }, { rows: changes }, desk] = await Promise.all([
     pool.query(
       // A site admin in a seat runs it too (as Nobody runs it counts them: desk.ts STRANDED).
-      `SELECT COALESCE(u.username, u.name) || CASE WHEN m.role = 'commissioner' THEN '' ELSE ' (site admin)' END AS name
+      `SELECT COALESCE(NULLIF(trim(u.name), ''), u.username) || CASE WHEN m.role = 'commissioner' THEN '' ELSE ' (site admin)' END AS name
          FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND (m.role = 'commissioner' OR u.role = 'admin')
         ORDER BY m.role = 'commissioner' DESC, m.created_at`,
       [id]
@@ -248,7 +248,7 @@ export async function deskGame(id: string): Promise<DeskGame> {
       [id]
     ),
     pool.query(
-      `SELECT c.batch, c.kind, c.text, c.created_at, c.undone_at, COALESCE(u.username, u.name) AS who FROM league_changes c LEFT JOIN "user" u ON u.id = c.user_id
+      `SELECT c.batch, c.kind, c.text, c.created_at, c.undone_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM league_changes c LEFT JOIN "user" u ON u.id = c.user_id
         WHERE c.league_id = $1 ORDER BY c.created_at DESC LIMIT 40`,
       [id]
     ),

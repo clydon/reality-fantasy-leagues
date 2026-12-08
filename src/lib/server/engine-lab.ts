@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import type { SpecContext, SpecDescription, SpecProblem, SpecWait } from "@/lib/game/game-spec/index.js";
@@ -266,7 +267,7 @@ export async function labStart(user: SessionUser, body: { seasonId?: unknown; co
   });
   const verdict = verdictOf(season, ctx, spec);
   if (!verdict.startable || !verdict.playsAs) throw new HttpError(409, verdict.problems[0]?.problem ?? verdict.waits[0]?.problem ?? "No game plays this way yet");
-  const starter = (user as { username?: string | null }).username || user.name;
+  const starter = personName(user);
   const { rows: taken } = await pool.query("SELECT count(*)::int AS n FROM leagues WHERE couch_id = $1 AND name LIKE 'Lab · %' AND stage_of IS NULL", [couch.couchId]);
   const name = `Lab · ${verdict.describe?.name ?? (verdict.playsAs === "stages" ? "Stages" : "a game")}${taken[0].n ? ` ${taken[0].n + 1}` : ""}`;
   let seat = "";

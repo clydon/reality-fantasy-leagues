@@ -105,7 +105,7 @@ export interface GameSeats {
   noLink: string | null;
 }
 
-const PERSON = `u.id, COALESCE(u.username, u.name) AS name, u.role = 'admin' AS admin, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped,
+const PERSON = `u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.role = 'admin' AS admin, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped,
   ${LAST_ACTIVE} AS active, st.colour`;
 
 const personOf = (r: Record<string, unknown>, me: string): SeatPerson => ({
@@ -145,7 +145,7 @@ const memberUndo = (l: MemberLine): MemberUndo | null => (l.undo?.type === "memb
 /** The game's open member lines that say something about seats, newest first; `userId`: only the ones taking them out. */
 async function memberLines(db: Pick<PoolClient, "query">, leagueId: string, userId: string | null = null): Promise<MemberLine[]> {
   const { rows } = await db.query(
-    `SELECT c.id, c.batch, c.user_id, COALESCE(u.username, u.name) AS who, c.undo, c.detail, c.created_at, c.undone_at
+    `SELECT c.id, c.batch, c.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, c.undo, c.detail, c.created_at, c.undone_at
        FROM league_changes c LEFT JOIN "user" u ON u.id = c.user_id
       WHERE c.league_id = $1 AND c.kind = 'member' AND c.undone_at IS NULL
         AND (c.undo->>'type' = 'member' OR c.detail ?| array['emptied', 'removed', 'deleted'])
@@ -174,7 +174,7 @@ export async function gameSeats(user: SessionUser, leagueId: string): Promise<Ga
     ),
     memberLines(pool, leagueId),
     pool.query(
-      `SELECT i.player_id, i.created_at, COALESCE(u.username, u.name) AS by FROM league_invites i JOIN "user" u ON u.id = i.invited_by
+      `SELECT i.player_id, i.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS by FROM league_invites i JOIN "user" u ON u.id = i.invited_by
         WHERE i.league_id = $1 AND i.status = 'pending' AND i.player_id IS NOT NULL ORDER BY i.created_at DESC`,
       [leagueId]
     ),
@@ -355,7 +355,7 @@ async function gameOf(leagueId: string): Promise<Game> {
 const where = (g: Game) => (g.couch ? `${g.name} on ${g.couch.name}` : g.name);
 
 async function account(userId: string): Promise<{ id: string; name: string; waiting: boolean; stopped: boolean } | null> {
-  const { rows } = await pool.query(`SELECT u.id, COALESCE(u.username, u.name) AS name, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped FROM "user" u WHERE u.id = $1`, [userId]);
+  const { rows } = await pool.query(`SELECT u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, (${WAITING}) AS waiting, u.banned IS TRUE AS stopped FROM "user" u WHERE u.id = $1`, [userId]);
   return rows[0] ?? null;
 }
 

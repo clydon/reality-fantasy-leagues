@@ -225,7 +225,7 @@ export async function deskBingo(user: SessionUser, id: string, bankIn: unknown, 
 async function writtenBy(user: SessionUser, row: { run_id: string | null; pasted_by: string | null }): Promise<string> {
   const me = (uid: string | null, name: string | null) => (uid === user.id ? "you" : (name ?? "an admin"));
   if (row.run_id) {
-    const { rows } = await pool.query(`SELECT r.slot, r.asked_by, COALESCE(u.username, u.name) AS who FROM bot_research_runs r LEFT JOIN "user" u ON u.id = r.asked_by WHERE r.id = $1`, [row.run_id]);
+    const { rows } = await pool.query(`SELECT r.slot, r.asked_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM bot_research_runs r LEFT JOIN "user" u ON u.id = r.asked_by WHERE r.id = $1`, [row.run_id]);
     return rows[0]?.slot === "now" ? `Our bot, Run now by ${me(rows[0].asked_by, rows[0].who)}` : "Our bot, on its schedule";
   }
   if (!row.pasted_by) return "Pasted";
@@ -250,7 +250,7 @@ async function bankView(user: SessionUser, id: string, b: Bank, now: Date, tz: s
   const shown = [...new Set(rows.map((r) => r.shown_by).filter((x): x is string => !!x))];
   const [{ rows: flags }, { rows: cards }, by, { rows: names }] = await Promise.all([
     pool.query(
-      `SELECT f.square_id, f.user_id, f.flagged_at, COALESCE(u.username, u.name) AS name, u.role = 'admin' AS admin
+      `SELECT f.square_id, f.user_id, f.flagged_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, u.role = 'admin' AS admin
          FROM bingo_square_flags f JOIN "user" u ON u.id = f.user_id WHERE f.square_id = ANY($1::uuid[]) ORDER BY f.flagged_at`,
       [ids]
     ),
@@ -300,13 +300,13 @@ async function bankView(user: SessionUser, id: string, b: Bank, now: Date, tz: s
 async function bingoHistory(user: SessionUser, id: string): Promise<DeskLine[]> {
   const [{ rows: runs }, { rows: lines }, { rows: outs }] = await Promise.all([
     pool.query(
-      `SELECT r.episode_number, r.slot, r.result, r.finished_at, r.started_at, r.asked_by, COALESCE(u.username, u.name) AS who
+      `SELECT r.episode_number, r.slot, r.result, r.finished_at, r.started_at, r.asked_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
          FROM bot_research_runs r LEFT JOIN "user" u ON u.id = r.asked_by
         WHERE r.season_id = $1 AND r.kind = 'bingo' AND r.ok ORDER BY r.started_at DESC LIMIT 40`,
       [id]
     ),
     pool.query(
-      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(u.username, u.name) AS who
+      `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
          FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
         WHERE c.entity = 'season' AND c.entity_id = $1 AND c.action = 'bingo' ORDER BY c.created_at DESC LIMIT 40`,
       [id]

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import crypto from "crypto";
 import { pickedKindOf } from "@/lib/sports/fan-call";
 import type { PoolClient } from "pg";
@@ -90,7 +91,7 @@ async function codeFor(db: Queryable, couchId: string, userId: string): Promise<
   throw new HttpError(500, "Couldn't make a code. Try again.");
 }
 
-const nameOf = (user: SessionUser) => (user as { username?: string | null }).username || user.name;
+const nameOf = (user: SessionUser) => personName(user);
 
 // ---------- couches ----------
 
@@ -159,7 +160,7 @@ export async function handOnCouch(user: SessionUser, couchId: string, to: unknow
 async function couchOfCode(code: string): Promise<{ couchId: string; from: string | null } | null> {
   if (!code) return null;
   const { rows } = await pool.query(
-    `SELECT i.couch_id, COALESCE(u.username, u.name) AS from_name FROM couch_invites i JOIN couches c ON c.id = i.couch_id AND c.deleted_at IS NULL
+    `SELECT i.couch_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS from_name FROM couch_invites i JOIN couches c ON c.id = i.couch_id AND c.deleted_at IS NULL
        LEFT JOIN "user" u ON u.id = i.created_by
       WHERE i.code = $1 AND (i.expires_at IS NULL OR i.expires_at > now())`,
     [code]
@@ -355,7 +356,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
   const [states, { rows: memberRows }, { rows: asks }, schedules, { rows: sportRows }] = await Promise.all([
     leagueStates(ids),
     pool.query(
-      `SELECT m.league_id, m.role, m.user_id, COALESCE(u.username, u.name) AS name FROM league_memberships m JOIN "user" u ON u.id = m.user_id
+      `SELECT m.league_id, m.role, m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name FROM league_memberships m JOIN "user" u ON u.id = m.user_id
         WHERE m.league_id = ANY($1::uuid[]) ORDER BY m.created_at`,
       [ids]
     ),
@@ -827,7 +828,7 @@ export interface JoinRequest {
 export async function requestsFor(games: { leagueId: string; gameName: string }[]): Promise<JoinRequest[]> {
   if (!games.length) return [];
   const { rows } = await pool.query(
-    `SELECT r.id, r.league_id, r.user_id, r.created_at, COALESCE(u.username, u.name) AS name, l.couch_id,
+    `SELECT r.id, r.league_id, r.user_id, r.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, l.couch_id,
             (SELECT cm.joined_at FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = r.user_id) AS joined_at
        FROM game_join_requests r JOIN "user" u ON u.id = r.user_id JOIN leagues l ON l.id = r.league_id
       WHERE r.league_id = ANY($1::uuid[]) AND r.decided_at IS NULL ORDER BY r.created_at`,
@@ -850,7 +851,7 @@ export async function answerRequest(user: SessionUser, couchId: string, requestI
   await requireCouch(user, couchId);
   if (!isUuid(requestId)) throw new HttpError(404, "That request has been answered");
   const { rows } = await pool.query(
-    `SELECT r.id, r.league_id, r.user_id, COALESCE(u.username, u.name) AS name, l.couch_id, l.name AS league_name
+    `SELECT r.id, r.league_id, r.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, l.couch_id, l.name AS league_name
        FROM game_join_requests r JOIN "user" u ON u.id = r.user_id JOIN leagues l ON l.id = r.league_id
       WHERE r.id = $1 AND r.decided_at IS NULL`,
     [requestId]

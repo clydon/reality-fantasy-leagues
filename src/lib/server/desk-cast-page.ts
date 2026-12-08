@@ -117,7 +117,7 @@ interface AnswerRow {
 const latestAnswer = async (id: string): Promise<AnswerRow | null> =>
   (
     await pool.query<AnswerRow>(
-      `SELECT a.id, a.source, a.people, a.by_user, COALESCE(u.username, u.name) AS who, a.created_at, a.sent_at
+      `SELECT a.id, a.source, a.people, a.by_user, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, a.created_at, a.sent_at
          FROM season_cast_answers a LEFT JOIN "user" u ON u.id = a.by_user WHERE a.season_id = $1 ORDER BY a.created_at DESC LIMIT 1`,
       [id]
     )
@@ -316,7 +316,7 @@ async function groupNotes(id: string, changes: CastReviewChange[], terms: Terms)
 /** The page's History: the cast's desk lines (asks, answers, pastes, sends) and groups taken out. */
 async function castHistory(id: string): Promise<DeskLine[]> {
   const { rows } = await pool.query(
-    `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(u.username, u.name) AS who
+    `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
       WHERE c.entity = 'season' AND c.entity_id = $1 AND c.action IN ('cast', 'clearGroup') ORDER BY c.created_at DESC LIMIT 40`,
     [id]

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import crypto from "crypto";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -54,7 +55,7 @@ function gameIn(scope: BackstageScope, leagueId: unknown): Game {
   return g;
 }
 
-const nameOf = (user: SessionUser) => (user as { username?: string | null }).username || user.name;
+const nameOf = (user: SessionUser) => personName(user);
 
 /** Archive a game (tier 1): its table stands as it is and nothing scores it. -> the batch, for Undo. */
 export async function archiveGame(scope: BackstageScope, leagueId: unknown): Promise<{ batch: string }> {

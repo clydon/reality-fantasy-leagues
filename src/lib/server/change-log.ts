@@ -313,7 +313,7 @@ const ROLE_WORDS: Record<string, string> = { commissioner: "a Commissioner", adm
 export async function roleChange(client: PoolClient, leagueId: string, actorId: string, userId: string, before: string, after: string, batch?: string): Promise<void> {
   if (before === after) return;
   const { rows } = await client.query(
-    `SELECT COALESCE(u.username, u.name) AS name, (SELECT state->'episodes' FROM leagues WHERE id = $1) AS episodes FROM "user" u WHERE u.id = $2`,
+    `SELECT COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, (SELECT state->'episodes' FROM leagues WHERE id = $1) AS episodes FROM "user" u WHERE u.id = $2`,
     [leagueId, userId]
   );
   await recordChange(client, leagueId, { episodes: rows[0]?.episodes ?? [] }, {

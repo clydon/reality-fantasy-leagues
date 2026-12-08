@@ -1,3 +1,4 @@
+import { personName } from "@/lib/server/person-name";
 import { NextResponse } from "next/server";
 import StateLogic from "@/lib/game/state-logic.js";
 import { apiRoute } from "@/lib/server/api-route";
@@ -16,7 +17,7 @@ export const POST = apiRoute(async (req) => {
   const state = StateLogic.defaultState();
   // Born with episode 1 ready to bet on -- see EpisodeLogic.ensureNextEpisode.
   StateLogic.ensureNextEpisode(state);
-  const creator = StateLogic.addPlayer(state, (user as { username?: string | null }).username || user.name);
+  const creator = StateLogic.addPlayer(state, personName(user as { name?: string | null; username?: string | null }));
 
   let league: { id: string; name: string; join_code: string } | null = null;
   for (let attempt = 0; attempt < 5 && !league; attempt++) {

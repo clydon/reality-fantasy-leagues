@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import {
   isReactKind,
   LATE_MS,
@@ -314,7 +315,7 @@ const SAID_TOGETHER = (s: string) => `${s} IS NOT NULL AND r.created_at >= (SELE
 async function couchCount(seasonId: string, n: number, ctx: Context, me: string): Promise<{ count: number; people: WatchFace[] }> {
   if (!ctx.couch || !ctx.others) return { count: 0, people: [] };
   const { rows } = await pool.query(
-    `SELECT r.user_id, COALESCE(u.username, u.name) AS name, count(*)::int AS n
+    `SELECT r.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, count(*)::int AS n
        FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
       WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif') AND ${FROM_COUCH("$3", "$4")}
       GROUP BY r.user_id, u.username, u.name ORDER BY n DESC, name`,
@@ -411,7 +412,7 @@ export async function watchRead(
   const [{ rows }, pins, left, results] = await Promise.all([
     pool.query(
       `SELECT * FROM (
-         SELECT r.id, r.runtime_ms, r.user_id, COALESCE(u.username, u.name) AS name, r.kind, r.text, r.gif, r.created_at
+         SELECT r.id, r.runtime_ms, r.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, r.kind, r.text, r.gif, r.created_at
            FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
           WHERE ${scope}
           ORDER BY r.runtime_ms DESC, r.created_at DESC LIMIT ${READ_MAX}
@@ -501,7 +502,7 @@ export async function sayAt(
      RETURNING id, runtime_ms, user_id, kind, text, gif`,
     [seasonId, n, Math.min(at, aired), user.id, ctx.couch, kind, text, gif ? JSON.stringify(gif) : null]
   );
-  const name = (user as SessionUser & { username?: string | null }).username || user.name;
+  const name = personName(user as SessionUser & { username?: string | null });
   return asReaction({ ...(rows[0] as Row), name }, user.id);
 }
 

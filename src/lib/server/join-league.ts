@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
@@ -79,14 +80,14 @@ export async function joinLeague(
       await syncStages(league.id, state);
       await joinedLeague(league.id, user.id);
       await followLeagueProgress(user.id, league.id);
-      notifyMemberJoined(league.id, user.id, (user as { username?: string | null }).username || user.name, false);
+      notifyMemberJoined(league.id, user.id, personName(user), false);
       return { league: { id: league.id, name: league.name }, reclaimed: false, shared: true };
     }
     let playerId: string;
     if (seat) {
       // Taking over a seat (an invite that hands one over): they become that player, team, points and
       // history included, under their own name. A computer player stops playing it.
-      seat.name = (user as { username?: string | null }).username || user.name;
+      seat.name = personName(user);
       delete seat.automated;
       playerId = seat.id;
     } else if (disabledOwn) {
@@ -97,7 +98,7 @@ export async function joinLeague(
       // (its walk isn't in its state): the seat waits, inactive, as one joining after a finished draft does.
       // A game in stages has nobody out of it (its stages' knockouts are theirs): no walk to read.
       const someoneOut = StateLogic.StageLogic.on(state) ? false : StateLogic.GhostLogic.someoneOut((await asItStands(league.id, state)).state);
-      playerId = StateLogic.addPlayer(state, (user as { username?: string | null }).username || user.name, { someoneOut }).id;
+      playerId = StateLogic.addPlayer(state, personName(user), { someoneOut }).id;
     }
 
     await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), league.id]);
@@ -115,7 +116,7 @@ export async function joinLeague(
     await joinedLeague(league.id, user.id);
     await followLeagueProgress(user.id, league.id);
     // After the commit, per notifyAfter's rule. Named as the league shows them (their player).
-    const joinedAs = state.players.find((p) => p.id === playerId)?.name || (user as { username?: string | null }).username || user.name;
+    const joinedAs = state.players.find((p) => p.id === playerId)?.name || personName(user);
     // A late joiner (StateLogic.GhostLogic) is out of the league's sight: nobody hears they joined. Their
     // commissioners hear once they've chosen where to start (the late-join route).
     // A game of public picks (a rivalry's sides, a fan's call: docs/PLAN-sports-couch.md C1, C2) is joined by picking: each side or

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { after } from "next/server";
 import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -664,7 +665,7 @@ export async function startGame(
   const part = opts.part.singular.replace(/^./, (c) => c.toUpperCase());
   const label = to !== null && to === opts.from ? ((await sportsGameNames([seasonId])).get(seasonId)?.[opts.from]?.long ?? null) : null;
   const name = gameName(opts.again && opts.again.key === choice.key ? opts.again.name : choice.name, here, to !== null && to === opts.from ? { episode: opts.from, word: part, label } : null, false);
-  const starter = (user as { username?: string | null }).username || user.name;
+  const starter = personName(user);
   const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
   // The couch's own rules (Make it ours), when its games here play by them.

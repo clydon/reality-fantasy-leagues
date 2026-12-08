@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
 import { moveMoment, partBegunBy } from "./air-times";
@@ -204,7 +205,7 @@ export async function nudgeDraft(a: DraftActor, leagueId: string, n: unknown): P
     s.draftNudge = { n: clock.n, at: new Date().toISOString(), by: a.user.id };
   });
   const target = draftClock(state)?.playerId;
-  const by = (a.user as { username?: string | null }).username || a.user.name;
+  const by = personName(a.user);
   return { pushed: target ? await notifyDraftNudge(leagueId, target, by) : false };
 }
 

@@ -1,3 +1,4 @@
+import { personName } from "../person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { pickedKindOf, type CallGame } from "@/lib/sports/fan-call";
@@ -63,7 +64,7 @@ export async function couchPicked(couchId: string, league: string, event: string
   if (!games.size) return [];
   const list = [...games.values()];
   const { rows: answers } = await pool.query(
-    `SELECT a.league_id, a.answer, m.user_id, COALESCE(u.username, u.name) AS who
+    `SELECT a.league_id, a.answer, m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM game_answers a
        JOIN unnest($1::uuid[], $2::int[]) AS w(league_id, episode) ON a.league_id = w.league_id AND a.episode = w.episode
        JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id
@@ -155,7 +156,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
     if (!game && side === null) return null;
     if (!game) {
       if (!fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");
-      const name = anyone ? "Call it" : `${(user as { username?: string | null }).username || user.name}'s call`.slice(0, 60);
+      const name = anyone ? "Call it" : `${personName(user)}'s call`.slice(0, 60);
       const started = await startSport(user, couchId, { league, team, games: [event], game: "call", name, tell: false, only: true }, opts);
       const { rows } = await pool.query("SELECT episode, starts_at FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
       const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
@@ -177,7 +178,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
   // A take-back undoes the tap whole (docs/PLAN-sports-polish.md step 0, BACKLOG 279): you're out of the call's game, so it never
   // asks you to fill in its sheet, and a call's game nobody's calling any more is gone (restorable, as any deleted game is).
   if (side === null && after && !after.picks.some((p) => p.userId === user.id)) {
-    const who = (user as { username?: string | null }).username || user.name;
+    const who = personName(user);
     if (!after.picks.length) {
       await deleteLeague(user, { leagueId: game.leagueId, gameName: "the call", couchId, seasonId: game.seasonId, text: `${who} took back the only call, so the game went` });
       return null;
@@ -215,7 +216,7 @@ export async function deleteCall(user: SessionUser, couchId: string, leagueId: s
   if (!g || !line.length) throw new HttpError(404, "That call isn't here");
   if (g.created_by !== user.id) throw new HttpError(403, "Only whoever made a call can delete it");
   if (await partBegunBy(pool, g.state as LeagueState, now.getTime())) throw new HttpError(409, "It's under way: it plays out now");
-  const who = (user as { username?: string | null }).username || user.name;
+  const who = personName(user);
   await deleteLeague(user, { leagueId, gameName: g.name as string, couchId, seasonId: g.season_id as string, text: `${who} deleted their call` }, async (client) => {
     await client.query("DELETE FROM chat_messages WHERE sports_call = $1", [leagueId]);
   });

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import crypto from "crypto";
 import type { Pool, PoolClient } from "pg";
 import { NextResponse } from "next/server";
@@ -46,7 +47,7 @@ async function person(id: string): Promise<Person> {
   return rows[0];
 }
 
-const nameOf = (p: Person) => p.username || p.name;
+const nameOf = (p: Person) => personName(p);
 const isAdmin = (p: Person) => p.role === "admin";
 
 type Db = Pool | PoolClient;

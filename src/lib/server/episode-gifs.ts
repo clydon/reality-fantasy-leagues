@@ -87,7 +87,7 @@ export async function episodeGifs(user: SessionUser, seasonId: string, couchId: 
   const couch = await couchScope(user, couchId);
   const [{ rows }, { rows: of }] = await Promise.all([
     pool.query(
-      `SELECT g.user_id, COALESCE(u.username, u.name) AS name, g.gif FROM episode_gifs g JOIN "user" u ON u.id = g.user_id
+      `SELECT g.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, g.gif FROM episode_gifs g JOIN "user" u ON u.id = g.user_id
         WHERE g.season_id = $1 AND g.episode = $2
           AND (g.user_id = $3${couch ? ` OR (g.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $4) AND ${OPEN})` : ""})
         ORDER BY g.updated_at DESC`,

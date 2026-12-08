@@ -183,7 +183,7 @@ async function head(id: string, db: Pick<PoolClient, "query"> = pool, lock = fal
   if (!isUuid(id)) throw new HttpError(404, "Show not found");
   const { rows } = await db.query(
     `SELECT s.id, s.slug, s.name, s.format, s.kind, s.set_up_at, s.archived, s.created_at, s.created_by, s.tvmaze_id, s.reviewed_at, s.reviewed_by,
-            COALESCE(a.username, a.name) AS added_by, COALESCE(r.username, r.name) AS reviewed_name, s.castaway_term, s.castaway_plural,
+            COALESCE(NULLIF(trim(a.name), ''), a.username) AS added_by, COALESCE(NULLIF(trim(r.name), ''), r.username) AS reviewed_name, s.castaway_term, s.castaway_plural,
             s.tribe_term, s.tribe_plural, s.episode_term, s.research_domains, s.wiki_api_url, s.subreddit,
             (SELECT max(c.created_at) FROM admin_changes c WHERE c.entity = 'show' AND c.entity_id = s.id::text AND c.action = 'archive' AND c.undone_at IS NULL) AS archived_at
        FROM shows s LEFT JOIN "user" a ON a.id = s.created_by LEFT JOIN "user" r ON r.id = s.reviewed_by WHERE s.id = $1${lock ? " FOR UPDATE OF s" : ""}`,

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { GameView } from "@/lib/game/game-view";
 import type { BotLevel } from "@/lib/game/computer-players";
@@ -38,7 +39,7 @@ export const POOL_CAP = 100;
 
 export type { BotLevel };
 
-const nameOf = (user: SessionUser) => (user as { username?: string | null }).username || user.name;
+const nameOf = (user: SessionUser) => personName(user);
 
 interface SeasonRow {
   id: string;

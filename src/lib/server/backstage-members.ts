@@ -63,7 +63,7 @@ export async function membersFor(user: SessionUser, seasonId: string, couchId: s
   const ids = here.map((g) => g.leagueId);
   const [{ rows }, states] = await Promise.all([
     pool.query(
-      `SELECT m.league_id, m.user_id, m.player_id, m.role, COALESCE(u.username, u.name) AS name, min(m.created_at) OVER (PARTITION BY m.user_id) AS first
+      `SELECT m.league_id, m.user_id, m.player_id, m.role, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, min(m.created_at) OVER (PARTITION BY m.user_id) AS first
          FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = ANY($1::uuid[])`,
       [ids]
     ),

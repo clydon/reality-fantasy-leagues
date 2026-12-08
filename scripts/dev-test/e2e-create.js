@@ -30,6 +30,7 @@
 //                                              practice couch: Just me on a couch of four only says Start tells nobody); bots the couch of
 //                                              four with a computer player (Who's playing › Computer players), where bots play the game.
 //                                              Each case has its own results-<case>.json and shots under --out/<case>/ (couch: --out).
+//        [--seats=k]                             which set of people it plays as (its shard's by default; up --shards=n makes them)
 //        [--shard=k/n] [--base-url=...]          every n-th idea from the k-th, on its own dev server: shards run side by side
 //                                              (a second server: NEXT_DIST_DIR=.next-e2 ... npx next dev -p 3015; each needs
 //                                              about 1.5 GB). Shard k plays as its own people on its own couches (up --shards=n).
@@ -73,6 +74,10 @@ function allResults() {
  *  never start the same game on one couch ("on your couch already" opens the other's). `up --shards=n` makes them. */
 const SEATS_OF = (k) => (k <= 1 ? SEATS : SEATS.map((x) => ({ username: x.username.replace("zt_e2e_", `zt_e2e_s${k}_`), label: `${x.label} ${k}` })));
 const MAKER_SEAT = (k) => SEATS_OF(k)[0];
+// --seats=k: the set of people a run plays as (its shard's by default), so runs of different cases at once never share a maker: the
+// couch's halves as sets 1 and 2, the bots' as 3 and 4. Each set has its own solo player on a couch of one too.
+const SEAT_SET = Number(opt("seats", SHARD));
+const SOLO_OF = (k) => (k <= 1 ? { username: "zt_e2e_solo", label: "Solo" } : { username: `zt_e2e_s${k}_solo`, label: `Solo ${k}` });
 
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const C = require("../../src/lib/game/start-gallery/index.js");
@@ -95,7 +100,7 @@ const SEATS = [
   { username: "zt_e2e_three", label: "Drive-by" },
   { username: "zt_e2e_four", label: "Forgetter" },
 ];
-const SOLO = { username: "zt_e2e_solo", label: "Solo" };
+const SOLO = SOLO_OF(1);
 const COUCH = "ZT E2E";
 const SLUG = (show) => `zt-e2e-${show}`;
 
@@ -162,8 +167,21 @@ async function up() {
       }
       sh.couches[kind] = c.id;
     }
+    // Its own solo player on a couch of one, following every season.
+    const so = await H.userFor(SOLO_OF(k));
+    if (!sh.solo || !(await one("SELECT id FROM couches WHERE id = $1", [sh.solo.couchId]))) {
+      const c = await one("INSERT INTO couches (name, created_by) VALUES ($1, $2) RETURNING id", [`${COUCH} · s${k} · solo`, so.id]);
+      await pool().query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'owner') ON CONFLICT DO NOTHING", [c.id, so.id]);
+      sh.solo = { couchId: c.id };
+    }
+    for (const sea of Object.values(fx.seasons))
+      await pool().query(
+        `INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0) ON CONFLICT (user_id, season_id) DO UPDATE SET following = true, private = false`,
+        [so.id, sea.seasonId],
+      );
+    sh.solo.user = so.id;
     fx.shards[k] = sh;
-    console.log(`shard ${k}: ${seats.length} people, ${Object.keys(sh.couches).length} couches`);
+    console.log(`shard ${k}: ${seats.length} people, ${Object.keys(sh.couches).length} couches, a solo couch`);
   }
   // The solo case's couch of one, following every season copied.
   const solo = await H.userFor(SOLO);
@@ -503,7 +521,7 @@ async function makeOne(p, row, cr, fx) {
   // A clean couch: a game an earlier run left (--keep) would make Start say it's on the couch already.
   // (By maker, not couch: the maker sits on each show's couch and the sheet starts a game on the couch it's on. Only this case's
   // maker's: the solo case can run beside the couch's.)
-  const maker = CASE === "solo" ? fx.solo.user : SHARD > 1 ? fx.shards[SHARD].users[MAKER_SEAT(SHARD).username] : fx.users[MAKER_SEAT(SHARD).username];
+  const maker = CASE === "solo" ? (SEAT_SET > 1 ? fx.shards[SEAT_SET].solo.user : fx.solo.user) : SEAT_SET > 1 ? fx.shards[SEAT_SET].users[MAKER_SEAT(SEAT_SET).username] : fx.users[MAKER_SEAT(SEAT_SET).username];
   await pool().query("DELETE FROM leagues WHERE created_by = $1", [maker]);
   try {
     await openSheet(p, sea.seasonId);
@@ -644,7 +662,7 @@ async function run() {
   fs.mkdirSync(CASE_OUT, { recursive: true });
   const results = fs.existsSync(RESULTS) ? JSON.parse(fs.readFileSync(RESULTS, "utf8")) : {};
   const { open } = require("./browser");
-  const { page, close } = await open({ user: CASE === "solo" ? SOLO.username : MAKER_SEAT(SHARD).username, pass: harness().PASSWORD, width: W, height: H, motion: "off" });
+  const { page, close } = await open({ user: CASE === "solo" ? SOLO_OF(SEAT_SET).username : MAKER_SEAT(SEAT_SET).username, pass: harness().PASSWORD, width: W, height: H, motion: "off" });
   try {
     for (const cr of todo) {
       if ((results[cr.id] || done[cr.id]) && !has("again")) continue;

@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import type { BingoMove } from "@/lib/game/game-view";
@@ -105,7 +106,7 @@ interface PollRow {
 async function pollsOut(userId: string, rows: PollRow[], marks: Map<string, number>, headers: Map<string, SeasonHeader>, schedules: Map<string, SeasonSchedule>, now: Date): Promise<Poll[]> {
   if (!rows.length) return [];
   const { rows: votes } = await pool.query(
-    `SELECT v.poll_id, v.user_id, v.option, COALESCE(u.username, u.name) AS name FROM couch_poll_votes v JOIN "user" u ON u.id = v.user_id
+    `SELECT v.poll_id, v.user_id, v.option, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name FROM couch_poll_votes v JOIN "user" u ON u.id = v.user_id
       WHERE v.poll_id = ANY($1::uuid[]) ORDER BY v.voted_at`,
     [rows.map((r) => r.id)]
   );
@@ -141,7 +142,7 @@ async function pollsOut(userId: string, rows: PollRow[], marks: Map<string, numb
   });
 }
 
-const POLL_COLUMNS = `p.id, p.season_id, p.episode, p.question, p.cast_poll, p.options, p.created_by, COALESCE(u.username, u.name) AS by_name, p.closes_at`;
+const POLL_COLUMNS = `p.id, p.season_id, p.episode, p.question, p.cast_poll, p.options, p.created_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS by_name, p.closes_at`;
 
 /**
  * Which polls a viewer may see on a season: one for an episode no further than the one after their mark (open, or closed and
@@ -212,7 +213,7 @@ export async function startPoll(user: SessionUser, seasonId: string, couchIdIn: 
     `INSERT INTO couch_polls (couch_id, season_id, episode, question, cast_poll, options, created_by, closes_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
     [couchId, seasonId, open.number, question, body.cast === true, JSON.stringify(options), user.id, open.airAt]
   );
-  const by = (user as { username?: string | null }).username || user.name;
+  const by = personName(user);
   notifyPoll({ pollId: rows[0].id, couchId, seasonId, episode: open.number, question, byUserId: user.id, byName: by });
   return { id: rows[0].id as string, ...(await seasonPolls(user, seasonId, couchId, now)) };
 }

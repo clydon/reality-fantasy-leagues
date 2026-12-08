@@ -76,7 +76,7 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
   );
   const current = new Map(now.map((d) => [d.id, d]));
   const { rows: rulings } = await pool.query<{ league_id: string; decision_id: string; created_at: Date; who: string | null }>(
-    `SELECT r.league_id, r.decision_id, r.created_at, COALESCE(u.username, u.name) AS who FROM league_rulings r LEFT JOIN "user" u ON u.id = r.ruled_by
+    `SELECT r.league_id, r.decision_id, r.created_at, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who FROM league_rulings r LEFT JOIN "user" u ON u.id = r.ruled_by
       WHERE r.league_id = ANY($1::uuid[]) AND r.decision_id = ANY($2::uuid[])`,
     [leagueIds, ids]
   );
@@ -269,7 +269,7 @@ async function tellRuling(scope: BackstageScope, batch: string, episode: number,
 export async function rulingsFor(leagueIds: string[], episode: number): Promise<{ decisionId: string; leagueId: string; by: string | null; name: string; label: string; absent: boolean }[]> {
   if (!leagueIds.length) return [];
   const { rows } = await pool.query(
-    `SELECT r.decision_id, r.league_id, COALESCE(u.username, u.name) AS who, r.keeps
+    `SELECT r.decision_id, r.league_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, r.keeps
        FROM league_rulings r LEFT JOIN "user" u ON u.id = r.ruled_by
       WHERE r.league_id = ANY($1::uuid[]) AND (r.keeps->>'episode_number')::int = $2`,
     [leagueIds, episode]

@@ -54,7 +54,7 @@ export async function keepWait(input: { seasonId: string; episode: number; couch
 /** The newest answer waiting for an episode on this couch: the couch's own, else the bot's. */
 export async function openWait(seasonId: string, episode: number, couchId: string): Promise<QuickWait | null> {
   const { rows } = await pool.query(
-    `SELECT w.id, w.episode_number, w.couch_id, w.via, w.answer, w.doubt, w.created_at, w.sent_by, COALESCE(u.username, u.name) AS who
+    `SELECT w.id, w.episode_number, w.couch_id, w.via, w.answer, w.doubt, w.created_at, w.sent_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM quick_waits w LEFT JOIN "user" u ON u.id = w.sent_by
       WHERE w.season_id = $1 AND w.episode_number = $2 AND (w.couch_id = $3 OR w.couch_id IS NULL) AND w.closed_at IS NULL
       ORDER BY (w.couch_id IS NULL), w.created_at DESC LIMIT 1`,

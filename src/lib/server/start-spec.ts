@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { after } from "next/server";
 import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -281,7 +282,7 @@ export async function startFromSpec(
   // and number ("Pick'em · Game 13": the user, 2026-12-03).
   const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : null;
   const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim());
-  const starter = (user as { username?: string | null }).username || user.name;
+  const starter = personName(user);
   const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
   const copy = await copyOf(here.map((g) => g.leagueId));
   // A game in stages ends where its last stage does (span is its first stage's: where it starts). The branch review, 2026-11-19.
@@ -432,7 +433,7 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
   if (!r) throw new HttpError(404, "That game isn't yours to take back");
   if (now.getTime() - new Date(r.created_at).getTime() > UNDO_MS) throw new HttpError(409, "Too late to undo: delete it on Manage this game instead");
   if (r.others > 0) throw new HttpError(409, "Someone's joined it already: delete it on Manage this game instead");
-  const starter = (user as { username?: string | null }).username || user.name;
+  const starter = personName(user);
   await deleteLeague(user, { leagueId, gameName: r.name as string, couchId: (r.couch_id as string | null) ?? null, seasonId, text: `${starter} took back ${r.name} just after starting it` });
   return { undone: true };
 }

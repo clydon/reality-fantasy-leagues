@@ -26,7 +26,7 @@ export async function couchWatching(viewer: SessionUser, couchId: string, league
   // An I'm watching mark, or the live view open on the game (its place saved in the last 20 minutes): the same two the hub's Watching
   // now reads (watching-now.ts), so a league's page and the hub agree on who's watching (BACKLOG 424 j).
   const { rows } = await pool.query(
-    `SELECT DISTINCT ON (x.game_id, x.user_id) x.game_id, x.user_id, COALESCE(u.username, u.name) AS who, x.at
+    `SELECT DISTINCT ON (x.game_id, x.user_id) x.game_id, x.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, x.at
        FROM (
          SELECT w.game_id, w.user_id, w.created_at AS at FROM sports_watching w
           WHERE w.couch_id = $1 AND w.league = $2 AND w.created_at > now() - interval '1 day'

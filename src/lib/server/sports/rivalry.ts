@@ -1,3 +1,4 @@
+import { personName } from "../person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { MARGIN_MAX, MARGIN_MIN, isRivalrySpec, type RivalryPick } from "@/lib/sports/rivalry";
@@ -63,7 +64,7 @@ export async function couchRivalries(viewer: SessionUser, couchId: string, leagu
   if (!games.size) return [];
   const list = [...games.values()];
   const { rows: answers } = await pool.query(
-    `SELECT a.league_id, a.question, a.answer, m.user_id, COALESCE(u.username, u.name) AS who
+    `SELECT a.league_id, a.question, a.answer, m.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM game_answers a
        JOIN unnest($1::uuid[], $2::int[]) AS w(league_id, episode) ON a.league_id = w.league_id AND a.episode = w.episode
        JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id
@@ -137,7 +138,7 @@ export async function pickRivalry(user: SessionUser, couchId: string, body: Reco
     if (on.length) {
       notifyRivalryCall({
         to: rival,
-        from: (user as { username?: string | null }).username || user.name,
+        from: personName(user),
         matchup: (ev[0]?.name as string | undefined) ?? "your teams' game",
         href: `/league/${league}/schedule?call=${encodeURIComponent(event)}`,
         key: `rivalry:${game.leagueId}:${rival}`,

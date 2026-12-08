@@ -63,7 +63,7 @@ export interface DeskLine {
 /** The desk's own lines for an entity, newest first (each page adds what else its history holds). */
 export async function deskLines(entity: DeskEntity, entityId: string): Promise<DeskLine[]> {
   const { rows } = await pool.query(
-    `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(u.username, u.name) AS who
+    `SELECT c.id, c.text, c.created_at, c.undo IS NOT NULL AND c.undone_at IS NULL AS undoable, c.undone_at IS NOT NULL AS undone, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
        FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
       WHERE c.entity = $1 AND c.entity_id = $2 ORDER BY c.created_at DESC LIMIT 40`,
     [entity, entityId]

@@ -653,7 +653,7 @@ export async function fillState(seasonId: string, episodes: number[]): Promise<M
   const out = new Map<number, { by: string | null; byCouch: string | null; bot: boolean; sources: number }>();
   if (!episodes.length) return out;
   const { rows } = await pool.query<{ episode_number: number; key: string; who: string | null; couch_id: string | null; source: string; submitted_by: string | null }>(
-    `SELECT er.episode_number, COALESCE(er.submitted_by, 'bot:' || er.source) AS key, COALESCE(u.username, u.name) AS who, er.couch_id, er.source, er.submitted_by
+    `SELECT er.episode_number, COALESCE(er.submitted_by, 'bot:' || er.source) AS key, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, er.couch_id, er.source, er.submitted_by
        FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
        LEFT JOIN "user" u ON u.id = er.submitted_by
       WHERE ss.id = $1 AND er.episode_number = ANY($2::int[]) AND er.source <> 'combined' AND er.withdrawn_at IS NULL
@@ -749,7 +749,7 @@ export async function couchFlags(
   label: (f: { kind: string; method: string; eventType: string }) => string = (f) => (f.kind === "event" ? f.eventType : f.method || f.kind)
 ): Promise<{ id: string; episode: number; who: string; what: string | null; reason: string; status: string; at: string }[]> {
   const { rows } = await pool.query(
-    `SELECT x.id, x.episode_number, COALESCE(u.username, u.name) AS who, x.reason, x.status, x.created_at, d.castaway_name, d.kind, d.method, d.event_type
+    `SELECT x.id, x.episode_number, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, x.reason, x.status, x.created_at, d.castaway_name, d.kind, d.method, d.event_type
        FROM fact_disputes x LEFT JOIN "user" u ON u.id = x.user_id LEFT JOIN season_decisions d ON d.id = x.decision_id
       WHERE x.season_id = $1 AND x.couch_id = $2 AND x.episode_number <= $3
       ORDER BY x.created_at DESC LIMIT 20`,

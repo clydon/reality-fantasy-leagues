@@ -1,3 +1,4 @@
+import { personName } from "../person-name";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { CallGame } from "@/lib/sports/fan-call";
@@ -113,7 +114,7 @@ export async function ownCalls(user: SessionUser, league: string, teams: string[
   const byTeam = new Map(asked.map((t, i) => [t, seasons[i]] as const));
   const out: OwnRead = { calls: [], seasons: [], schedules: {} };
   for (const t of asked) out.schedules[t] = byTeam.get(t)?.season ?? [];
-  const name = (user as { username?: string | null }).username || user.name;
+  const name = personName(user);
   for (const g of games) {
     if (!g.team || !byTeam.has(g.team)) continue;
     const s = byTeam.get(g.team);

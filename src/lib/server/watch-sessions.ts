@@ -93,7 +93,7 @@ export async function watchersOn(viewerId: string, couchId: string, where: { sea
   if (where.seasonId) and.push(`s.season_id = $${params.push(where.seasonId)}`);
   if (where.episode) and.push(`s.episode = $${params.push(where.episode)}`);
   const { rows } = await pool.query(
-    `SELECT DISTINCT ON (p.user_id) p.user_id, COALESCE(u.username, u.name) AS name, s.season_id, s.episode, s.mode, s.ad,
+    `SELECT DISTINCT ON (p.user_id) p.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, s.season_id, s.episode, s.mode, s.ad,
             s.running_since IS NOT NULL AS running,
             LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
                   ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END) AS at
@@ -160,11 +160,11 @@ export interface TogetherRow {
 export async function togetherOf(by: { planId: string } | { id: string }): Promise<TogetherRow | null> {
   const { rows } = await pool.query(
     `SELECT s.id, s.plan_id, s.season_id, s.episode, s.couch_id, s.version, s.mode, s.ad, s.change, s.changed_by,
-            COALESCE(cu.username, cu.name) AS changed_name, s.changed_at, s.created_at,
+            COALESCE(NULLIF(trim(cu.name), ''), cu.username) AS changed_name, s.changed_at, s.created_at,
             s.running_since IS NOT NULL AS running,
             GREATEST(0, CEIL(EXTRACT(EPOCH FROM (COALESCE(s.running_since, now()) - now())) * 1000))::int AS starts_in,
             ${CLOCK_AT} AS at,
-            COALESCE((SELECT json_agg(json_build_object('userId', p.user_id, 'name', COALESCE(u.username, u.name), 'here', ${HERE("p")}) ORDER BY p.joined_at)
+            COALESCE((SELECT json_agg(json_build_object('userId', p.user_id, 'name', COALESCE(NULLIF(trim(u.name), ''), u.username), 'here', ${HERE("p")}) ORDER BY p.joined_at)
                         FROM watch_session_people p JOIN "user" u ON u.id = p.user_id WHERE p.session_id = s.id), '[]'::json) AS people,
             (SELECT count(*)::int FROM bingo_marks m JOIN bingo_cards c ON c.id = m.card_id
                JOIN watch_session_people p ON p.user_id = c.user_id AND p.session_id = s.id

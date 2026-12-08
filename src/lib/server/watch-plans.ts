@@ -1,3 +1,4 @@
+import { personName } from "./person-name";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { couchMembers, requireCouch, type CouchMember } from "./couches";
 import { pool, HttpError } from "./db";
@@ -102,7 +103,7 @@ const EPISODES_OFFERED = 6;
 
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 const labelOf = (h: SeasonHeader) => `${plain(h.show.name).replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
-const nameOf = (user: SessionUser) => (user as { username?: string | null }).username || user.name;
+const nameOf = (user: SessionUser) => personName(user);
 
 /** When a plan starts and ends: the live airing follows the episode's air time if the schedule moves; a shared start is its own. */
 export function planTimes(how: PlanHow, episode: number, startsAt: Date, schedule: SeasonSchedule | undefined): { at: number; endsAt: number } {
@@ -134,7 +135,7 @@ type PlanRow = {
 
 async function planRows(where: string, params: unknown[]): Promise<PlanRow[]> {
   const { rows } = await pool.query(
-    `SELECT p.id, p.couch_id, p.season_id, p.episode, p.how, p.starts_at, p.created_by, COALESCE(u.username, u.name) AS host_name, p.created_at, p.cancelled_at,
+    `SELECT p.id, p.couch_id, p.season_id, p.episode, p.how, p.starts_at, p.created_by, COALESCE(NULLIF(trim(u.name), ''), u.username) AS host_name, p.created_at, p.cancelled_at,
             COALESCE((SELECT json_agg(json_build_object('userId', pp.user_id, 'answer', pp.answer, 'invited', pp.invited))
                         FROM watch_plan_people pp WHERE pp.plan_id = p.id), '[]'::json) AS people
        FROM watch_plans p LEFT JOIN "user" u ON u.id = p.created_by

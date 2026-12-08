@@ -143,7 +143,7 @@ export async function couchFollows(userId: string, couchId: string): Promise<{ t
   if (!on.rowCount) throw new HttpError(404, "No such couch");
   const [{ rows: follows }, { rows: played }, { rows: leagueRows }] = await Promise.all([
     pool.query(
-      `SELECT f.*, COALESCE(u.username, u.name) AS who, f.user_id = $2 AS mine
+      `SELECT f.*, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who, f.user_id = $2 AS mine
          FROM team_follows f JOIN couch_members m ON m.user_id = f.user_id AND m.couch_id = $1 JOIN "user" u ON u.id = f.user_id
         ORDER BY f.created_at`,
       [couchId, userId]
@@ -156,7 +156,7 @@ export async function couchFollows(userId: string, couchId: string): Promise<{ t
       [couchId]
     ),
     pool.query(
-      `SELECT f.league, f.user_id, COALESCE(u.username, u.name) AS who
+      `SELECT f.league, f.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS who
          FROM league_follows f JOIN couch_members m ON m.user_id = f.user_id AND m.couch_id = $1 JOIN "user" u ON u.id = f.user_id
         ORDER BY f.created_at`,
       [couchId]

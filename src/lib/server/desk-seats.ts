@@ -44,7 +44,7 @@ interface Seat {
 async function seatOf(leagueId: string, userId: string): Promise<Seat> {
   if (!isUuid(leagueId)) throw new HttpError(404, "That game isn't here");
   const { rows } = await pool.query(
-    `SELECT m.player_id, m.role, m.results_seen_through, m.explainer_seen_at, l.name, c.name AS couch, COALESCE(u.username, u.name) AS person
+    `SELECT m.player_id, m.role, m.results_seen_through, m.explainer_seen_at, l.name, c.name AS couch, COALESCE(NULLIF(trim(u.name), ''), u.username) AS person
        FROM league_memberships m JOIN leagues l ON l.id = m.league_id LEFT JOIN couches c ON c.id = l.couch_id JOIN "user" u ON u.id = m.user_id
       WHERE m.league_id = $1 AND m.user_id = $2 AND l.deleted_at IS NULL`,
     [leagueId, userId]
@@ -163,7 +163,7 @@ export async function handOnFor(leagueIds: string[], from: string | null): Promi
       [ids]
     ),
     pool.query(
-      `SELECT u.id, COALESCE(u.username, u.name) AS name, st.colour, ${LAST_ACTIVE} AS active, array_agg(m.league_id::text) AS plays
+      `SELECT u.id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, st.colour, ${LAST_ACTIVE} AS active, array_agg(m.league_id::text) AS plays
          FROM league_memberships m JOIN "user" u ON u.id = m.user_id LEFT JOIN user_settings st ON st.user_id = u.id
         WHERE m.league_id = ANY($1::uuid[]) AND u.id <> $2 AND u.banned IS NOT TRUE
         GROUP BY u.id, st.colour ORDER BY active DESC NULLS LAST, name`,

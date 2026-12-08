@@ -251,7 +251,7 @@ async function roundFor(user: SessionUser, showId: string, couchId: string | nul
     pool.query(`SELECT t.score, t.questions, t.answers, ${THIS_ROUND} AS here FROM trivia_plays t WHERE t.user_id = $1 AND t.show_id = $2`, [user.id, showId, week, round]),
     couch
       ? pool.query(
-          `SELECT t.user_id, COALESCE(u.username, u.name) AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
+          `SELECT t.user_id, COALESCE(NULLIF(trim(u.name), ''), u.username) AS name, t.score, t.questions, t.answers FROM trivia_plays t JOIN "user" u ON u.id = t.user_id
             WHERE t.show_id = $1 AND ${THIS_ROUND} AND t.user_id <> $2 AND t.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $5)
             ORDER BY t.score DESC, t.played_at`,
           [showId, user.id, week, round, couch]
