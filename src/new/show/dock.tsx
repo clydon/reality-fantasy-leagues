@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Heart, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -116,7 +116,7 @@ function moveTitle(show: ShowData, g: GameView): string {
 function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
   const locks = g.lineup ? (g.lineup.locksAt ?? g.lineup.airsAt) : (g.pick?.airsAt ?? null);
   const shut = g.lineup ? g.lineup.locked : g.pick ? !g.pick.open : false;
-  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : locks ? `locks ${airTime(Date.parse(locks))}` : null;
+  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
   return [g.name, when].filter(Boolean).join(" · ");
 }
 
@@ -1040,7 +1040,7 @@ function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
       <IconBox icon={ArrowLeftRight} />
       <span className="min-w-0 flex-1">
         <b className="block text-[15px] font-semibold">{pickup.text}</b>
-        <small className="block text-[13px] text-muted-foreground">Waivers{pickup.deadline ? ` · due ${airTime(Date.parse(pickup.deadline))}` : ""}</small>
+        <small className="block text-[13px] text-muted-foreground">Waivers{pickup.deadline ? ` · due ${lockTime(Date.parse(pickup.deadline))}` : ""}</small>
       </span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </NavLink>

@@ -202,8 +202,10 @@ const PLAIN_LOCK: Record<"live" | "own", { title: string; line: (input: Input, o
   },
 };
 /** The Start bar's who: who Start tells, and the computer players beside you. */
-function tellsLine(input: Input, bots: Bots | null): string {
-  const who = input.tells ? `Tells ${input.tells} who watch it` : bots ? "You" : "Just you for now";
+function tellsLine(input: Input, bots: Bots | null, spec?: Spec | null): string {
+  // Just me (extras.join "locked"): the game is yours alone, whoever else is on the couch.
+  const mine = (spec as { extras?: { join?: string } } | null | undefined)?.extras?.join === "locked";
+  const who = mine ? "Just you: Start tells nobody" : input.tells ? `Tells ${input.tells} who watch it` : bots ? "You" : "Just you for now";
   return bots ? `${who} · ${botsWords(bots)}` : who;
 }
 /** Who Start tells, by name (the couch's others), or that it's just you. */
@@ -832,7 +834,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           }
           label="Start it"
           summary={summaryOf(game)}
-          tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null)}
+          tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec)}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
           disabled={blocked ?? (small ? null : cantStart(game.spec))}
           busy={busy}
@@ -1298,7 +1300,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         line={lockLineOf(input, dlock.value, game.spec, dfirst ? ` · first move by ${lockWords(dfirst.airAt)}` : "")}
         warn={null}
         label={`Start ${say(game.name, input.nouns, true)}`}
-        tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null)}
+        tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec)}
         asked={null}
         disabled={cantStart(game.spec)}
         busy={busy}

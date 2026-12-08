@@ -100,6 +100,13 @@ function check(spec, pg) {
   } catch (e) {
     problems = [String((e && e.message) || e)];
   }
+  // What this couch is too small for (E2's review, BACKLOG 447): a ready-made game carries changes (Secret Traitors, a rotating host,
+  // matching the majority) whose own check holds them off a small couch; the game gets the same answer, never a game for one
+  // person with two Traitors.
+  if (!problems.length) {
+    const small = couchProblem(spec, pg);
+    if (small) problems = [small];
+  }
   const waits = problems.length ? [] : S.specWaitsFor(spec).map((w) => w.problem || w.step || String(w));
   const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
   let words = null;
@@ -109,6 +116,41 @@ function check(spec, pg) {
     words = null;
   }
   return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null };
+}
+
+/**
+ * Why this couch is too small for a game, or null: each change the game has on whose own check says it needs more of you (CHANGES'
+ * needCouch, so the rule lives in one place), and a draft nobody shares (in turns, bids, or a hat dealt one each), which needs a second
+ * player to take turns with. Computer players count as players (pg.bots: the sheet's seats). Each stage's game is checked too.
+ */
+function couchProblem(spec, pg) {
+  // Just me plays alone whatever the couch's size.
+  const people = isObj(spec) && justMe(spec) ? 1 : couchOf(pg);
+  if (!people || !isObj(spec)) return null;
+  const seats = people + (isInt(pg.bots, 1) ? pg.bots : 0);
+  const games = Array.isArray(spec.stages) ? spec.stages.map((x) => x && x.game).filter(isObj) : [spec];
+  for (const g of games) {
+    const full = expand(g);
+    for (const c of CHANGES) {
+      if (!c.fits || !c.on || c.start) continue;
+      let on = false;
+      try {
+        on = !!c.on(full, pg);
+      } catch {
+        on = false;
+      }
+      if (!on) continue;
+      let why = null;
+      try {
+        why = c.fits(full, { ...pg, couch: seats });
+      } catch {
+        why = null;
+      }
+      if (why && /needs \d+ or more of you/.test(why)) return why;
+    }
+    if (seats < 2 && isDraft(full) && full.get.own === 'exclusive') return 'A draft nobody shares needs 2 or more of you, or a computer player';
+  }
+  return null;
 }
 
 // ---------- the gallery ----------
@@ -464,6 +506,10 @@ const lengthOf = (s, pg) => {
   return sp.to === null && pg && pg.left ? pg.left : null;
 };
 const couchOf = (pg) => (pg && isInt(pg.couch, 1) ? pg.couch : null);
+/** A game that's yours alone (Just me): nobody new joins. */
+const justMe = (s) => isObj(s) && isObj(s.extras) && s.extras.join === 'locked';
+/** Extras with Just me's "nobody new" taken off (back to the recommended way to join). */
+const openJoin = (e) => (isObj(e) && e.join === 'locked' ? { ...e, join: null } : e || {});
 const needCouch = (n, pg, what) => (couchOf(pg) && couchOf(pg) < n ? `${what} needs ${n} or more of you` : null);
 /** A roll twist's fits, as a why-not: null when it fits, else the words. */
 const fitsOr = (ok, why) => (ok ? null : why);
@@ -480,14 +526,14 @@ const CHANGES = [
   // ---- Who's playing ----
   {
     id: 'couch', row: 'who', name: 'The couch', line: 'Everyone for themselves', icon: 'couch',
-    on: (s) => !(isObj(s.rank) && s.rank.teams) && !(isObj(s.extras) && isObj(s.extras.seats)),
-    apply: (s) => ({ ...s, rank: dropRank(s.rank, 'teams'), extras: { ...(s.extras || {}), seats: null } }),
+    on: (s) => !(isObj(s.rank) && s.rank.teams) && !(isObj(s.extras) && isObj(s.extras.seats)) && !justMe(s),
+    apply: (s) => ({ ...s, rank: dropRank(s.rank, 'teams'), extras: openJoin({ ...(s.extras || {}), seats: null }) }),
   },
   {
     id: 'teams', row: 'who', name: 'In teams', line: 'The couch splits into teams that score together', icon: 'teams',
     fits: (s, pg) => needCouch(4, pg, 'Playing in teams') || fitsOr(T.teams.fits({ ...s, rank: dropRank(s.rank, 'teams') }, { ...pg, couch: null }), "Teams don't go with this game yet"),
     on: (s) => isObj(s.rank) && isObj(s.rank.teams),
-    apply: (s) => ({ ...s, rank: { ...dropRank(s.rank, 'playoffs'), teams: { of: 2 } } }),
+    apply: (s) => ({ ...s, rank: { ...dropRank(s.rank, 'playoffs'), teams: { of: 2 } }, extras: openJoin(s.extras) }),
     off: (s) => ({ ...s, rank: dropRank(s.rank, 'teams') }),
     controls: [
       stepper('of', 'How many teams', [2, S.MAX_PLAYER_TEAMS], 2, field('rank.teams.of', 2)),
@@ -501,12 +547,17 @@ const CHANGES = [
     id: 'share', row: 'who', name: 'Share a team', line: 'Two to four of you hold one team', icon: 'pair',
     fits: (s) => fitsOr(isDraft(s) || isQuestions(s) || isPick(s), 'A shared team needs something to share'),
     on: (s) => isObj(s.extras) && isObj(s.extras.seats),
-    apply: (s) => ({ ...s, extras: { ...(s.extras || {}), seats: { people: S.SEATS.people } } }),
+    apply: (s) => ({ ...s, extras: openJoin({ ...(s.extras || {}), seats: { people: S.SEATS.people } }) }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), seats: null } }),
     controls: [stepper('people', 'People on a team', [2, S.MAX_SEAT_PEOPLE], S.SEATS.people, field('extras.seats.people', S.SEATS.people))],
   },
   // Just me and Me and the bot are who the game is for, not the spec: Start tells nobody (Just me), or seats the bot (E1).
-  { id: 'solo', row: 'who', name: 'Just me', line: 'Only you; see how you do', icon: 'person', start: 'solo', on: () => false },
+  // Just me (E2's review, BACKLOG 446): the game is yours alone, nobody new joins and Start tells nobody (extras.join "locked", the
+  // engine's own "nobody new"); the couch, teams or a shared team open it again.
+  { id: 'solo', row: 'who', name: 'Just me', line: 'Only you; see how you do', icon: 'person',
+    on: (s) => justMe(s) && !(isObj(s.rank) && s.rank.teams) && !(isObj(s.extras) && isObj(s.extras.seats)),
+    apply: (s) => ({ ...s, rank: dropRank(s.rank, 'teams'), extras: { ...(s.extras || {}), seats: null, join: 'locked' } }),
+    off: (s) => ({ ...s, extras: openJoin(s.extras) }) },
   // E1a: computer players beside you (how many, how sharp: the sheet's own, outside the spec; Start sends them as `bots`, `level`).
   // B0: its controls are the start's, not the spec's (`on: 'start'`): read and written on what Start sends ({ bots: { n, level } }).
   { id: 'bot', row: 'who', name: 'Computer players', line: 'Seats our bot plays, beside you', icon: 'bot', start: 'bot', fits: (s) => botsFit(s), on: () => false,

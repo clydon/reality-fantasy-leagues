@@ -231,6 +231,7 @@ async function toBase(p) {
 /** A move label (creatable.js) parsed: { kind: on|off|ctl|q|ask|askoff, ... }. */
 function parseMove(label) {
   let m;
+  if ((m = /^len=(.+)$/.exec(label))) return { kind: "len", id: m[1] };
   if ((m = /^ask\+([a-z]+)(?:>([a-z]+)=(.+))?$/i.exec(label))) return { kind: "ask", qkind: m[1], ctl: m[2] || null, v: m[3] !== undefined ? JSON.parse(m[3]) : undefined };
   if ((m = /^ask-(.+)$/.exec(label))) return { kind: "askoff", id: m[1] };
   if ((m = /^q(\d+)\.([a-z]+)=(.+)$/i.exec(label))) return { kind: "q", i: Number(m[1]), ctl: m[2], v: JSON.parse(m[3]) };
@@ -404,6 +405,18 @@ async function doMove(p, label, pg) {
       await setSlot(p, m.i, m.ctl, m.v, pg);
       const v = qValue((await sheetGame(p)).spec.ask[m.i], m.ctl, pg);
       if (!same(v, m.v)) return { ok: false, why: `question ${m.i + 1}'s ${m.ctl} reads ${JSON.stringify(v)}, not ${JSON.stringify(m.v)}` };
+      return { ok: true };
+    }
+    if (m.kind === "len") {
+      // How long (bold-sheet's lengths): its row opens in place on the setup (or under More rules), each length a card.
+      await toBase(p);
+      if (!(await visible(p, '[data-setup-row="length"]')) && (await visible(p, '[data-setup-row="more"]'))) await tap(p, '[data-setup-row="more"]', "More rules");
+      if (!(await visible(p, `[data-gallery-option="length-${m.id}"]`))) await tap(p, '[data-setup-row="length"]', "How long");
+      await tap(p, `[data-gallery-option="length-${m.id}"]`, `How long: ${m.id}`);
+      const g = await sheetGame(p);
+      const want = m.id.replace(/^until:/, "till:");
+      const k = Creatable.spanKind(g.span);
+      if (!k || k.kind !== want) return { ok: false, why: `How long reads ${k ? k.kind : "nothing"}, not ${want}` };
       return { ok: true };
     }
     if (m.kind === "askoff") {

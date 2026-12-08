@@ -170,7 +170,6 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // The way into games for everyone on a set-up show with a couch: someone who only watches gets the same page without their own
   // games (docs/design-round/games-launcher-spec.md). Solo, or a show nobody's set up, keeps Play it.
   const launcher = playing || (!!show.couch && !show.solo && show.ready);
-  const twins = (g: GameView) => (show.play ?? []).filter((x) => x.gameType === g.gameType && !oneGame(x)).length > 1;
   // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
   const watchOn = show.header?.show.kind !== "sport" && !!show.couch && !show.solo && !show.readOnly;
   const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null);
@@ -185,7 +184,8 @@ function YourGamesHere({ show }: { show: ShowData }) {
             oneNight={<ThisWeek show={show} bare />}
             start={!show.solo && show.ready ? <StartRow show={show} /> : null}
             row={(g) => {
-              const name = g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twins(g) && g.name !== g.gameName) ? g.name : g.gameName;
+              // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
+              const name = g.solo === "public" ? "Everyone" : g.name?.trim() || g.gameName;
               // A game in stages drafts in its stages (the merge's draft): its row is the stage's draft while one's open.
               const draft = drafts.find((d) => (d.leagueId === g.leagueId || (show.play ?? []).some((x) => x.stageOf === g.leagueId && x.leagueId === d.leagueId)) && d.phase !== "done") ?? null;
               // A counting game is its card (board.tsx; game-glance.md); a draft, a game not started yet, an archived one and a public

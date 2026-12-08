@@ -834,7 +834,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
     <div data-draft-tab="waiting">
       <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-[14px] text-muted-foreground">{d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length} people, ${d.size} rounds, in turn.`)}</p>
+        <p className="mt-1 text-[14px] text-muted-foreground">{d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />

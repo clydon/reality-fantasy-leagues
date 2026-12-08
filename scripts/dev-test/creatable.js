@@ -86,6 +86,15 @@ function shape(spec) {
     full = spec;
   }
   walk(same(full), "");
+  // How long, as the sheet chooses it (E2's span gap): its kind, not its episode numbers (see spanKind).
+  const games = Array.isArray(full && full.stages) ? [] : [full];
+  for (const g of games) {
+    const k = spanKind(g && g.span);
+    if (k) {
+      add(`span=${k.kind}`);
+      if (k.at) nums.set("span.made", k.at);
+    }
+  }
   return { out, nums };
 }
 /** E1: what the engine reads the same, written the same before comparing (each with why):
@@ -107,6 +116,25 @@ function same(full) {
   if (Array.isArray(s.stages)) s.stages = s.stages.map((st) => (st && st.game ? { ...st, game: same(st.game) } : st));
   return s;
 }
+/**
+ * A span's kind as How long offers it (bold-sheet's lengthsOf), counted from the episode the game is made at: `next` (just that
+ * episode), `rest` (to the end), `till:<phase>`, `from:<phase>`, `just:<phase>`, or `run` (a run of numbered episodes the sheet doesn't
+ * offer). A numbered start past the first (`from: 9`) is the same kind made when that episode is next: its `at` is said as a number
+ * (E2 can't make it on a fresh season; E3's marks can).
+ */
+function spanKind(sp) {
+  if (!sp || typeof sp !== "object") return null;
+  const ph = (x) => (x && typeof x === "object" && x.phase ? x.phase : null);
+  const f = sp.from, t = sp.to;
+  if (ph(f) && ph(t)) return { kind: `just:${ph(f)}` };
+  if (ph(f)) return { kind: `from:${ph(f)}` };
+  if (ph(t)) return { kind: `till:${ph(t)}`, at: typeof f === "number" && f > 1 ? f : null };
+  if (typeof f !== "number") return null;
+  const at = f > 1 ? f : null;
+  if (t === null || t === undefined) return { kind: "rest", at };
+  if (t === f) return { kind: "next", at };
+  return { kind: `run`, at };
+}
 /** A moment's points (score.points.<moment>) are set in the Scoring part's editor: a number, not a shape the taps must reach. */
 const EDITOR = (f) => /^score\.points\.[A-Za-z0-9]+#$/.test(f);
 function diff(a, b) {
@@ -122,7 +150,13 @@ function diff(a, b) {
       if (EDITOR(f)) nums.push(`${f.slice(0, -1)}: off in Scoring`);
       else extra.push(f);
     }
-  for (const [p, v] of b.nums) if (a.nums.has(p) && a.nums.get(p) !== v) nums.push(`${p}: ${a.nums.get(p)} → ${v}`);
+  for (const [p, v] of b.nums) {
+    if (p === "span.made") {
+      if (a.nums.get(p) !== v) nums.push(`made when Episode ${v} is next (a later mark: E3)`);
+      continue;
+    }
+    if (a.nums.has(p) && a.nums.get(p) !== v) nums.push(`${p}: ${a.nums.get(p)} → ${v}`);
+  }
   return { miss, extra, nums, d: miss.length + extra.length + nums.length * 0.01 };
 }
 
@@ -202,6 +236,15 @@ function moves(spec, pg, target, wanted) {
         }
       }
     }
+  }
+  // How long (bold-sheet's lengthsOf): just the next episode, the rest of the season, till, from or just each stage to come.
+  if (!Array.isArray(spec.stages) && spec.span && typeof spec.span.from === "number") {
+    const from = spec.span.from;
+    const later = ((pg.ctx && pg.ctx.phases) || []).slice(1).map((x) => (x && typeof x === "object" ? x.id : x)).filter(Boolean);
+    const lens = [["next", { from, to: from }], ["rest", { from, to: null }]];
+    if (later.length) lens.push([`until:${later[0]}`, { from, to: { phase: later[0] } }]);
+    later.forEach((id, i) => lens.push(later[i + 1] ? [`just:${id}`, { from: { phase: id }, to: { phase: later[i + 1] } }] : [`from:${id}`, { from: { phase: id }, to: null }]));
+    for (const [id, span] of lens) if (JSON.stringify(span) !== JSON.stringify(spec.span)) tryMove(`len=${id}`, () => ({ ...spec, span }));
   }
   // A question's slots (B0: what's counted, about whom, when it's asked, the line...).
   (Array.isArray(spec.ask) ? spec.ask : []).forEach((q, i) => {
@@ -349,5 +392,5 @@ function check(out, rows) {
 }
 
 // A module too (e2e-create.js): a spec's shape and the difference between two, the search, and the rows that play.
-module.exports = { shape, diff, same, search, startsFor, screenControls, ON_SCREEN };
+module.exports = { shape, diff, same, search, startsFor, screenControls, ON_SCREEN, spanKind };
 if (require.main === module) main();

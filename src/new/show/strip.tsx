@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Hourglass, Lock, Plus } from "lucide-react";
-import { airTime } from "../clock";
+import { lockTime } from "../clock";
 import type { Move } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -87,17 +87,17 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
     if (due.length) {
       const late = due.filter((m) => m.late);
       // Only a move that isn't the episode's (a replacement owed): its own words and time, as the lead move always had.
-      if (!late.length) return { tone: "due", tag, title: join(words(due)), line: due[0].deadline ? `Due ${airTime(Date.parse(due[0].deadline))}` : null, night };
+      if (!late.length) return { tone: "due", tag, title: join(words(due)), line: due[0].deadline ? `Due ${lockTime(Date.parse(due[0].deadline))}` : null, night };
       // A live game's window closes when the next one airs: said once that's within a day (on the night it's a week off).
       const cap = late.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).find((d): d is number => d != null && d - Date.now() < 864e5);
       // The condition leads, the moves under it (the user, 2026-11-18: someone twenty minutes in reads that it isn't theirs). A
       // replacement keeps its own time: it isn't a before-you-watch move.
-      const rest = due.filter((m) => !m.late).map((m) => `${words([m])[0]}${m.deadline ? ` by\u00a0${airTime(Date.parse(m.deadline)).replace(/ /g, "\u00a0")}` : ""}`);
+      const rest = due.filter((m) => !m.late).map((m) => `${words([m])[0]}${m.deadline ? ` by\u00a0${lockTime(Date.parse(m.deadline)).replace(/ /g, "\u00a0")}` : ""}`);
       // The faces show the moves (the dashed places), so the line counts what the badge counts, one line (the check). The count is
       // every move, the replacement's included, as Tonight's Before you watch counts them (BACKLOG 290: "1 to set \u00b7 Replace Carter"
       // read as if the replacement were the one); the replacement then says its own time.
       const line = join([`${late.length + rest.length}\u00a0to\u00a0set`, ...rest]);
-      return { tone: "due", tag, title: `Before you start watching${cap ? ` · locks ${airTime(cap)}` : ""}`, line, open: opens, night };
+      return { tone: "due", tag, title: `Before you start watching${cap ? ` · locks ${lockTime(cap)}` : ""}`, line, open: opens, night };
     }
     // Two games at different paces: the open one is named, the locked one has its padlock.
     const openKinds = [...new Set(groups.filter((g) => !g.locked && g.kind !== "replace").map((g) => g.kind))];
@@ -171,7 +171,7 @@ export function stripState(show: ShowData): StripState | null {
     const lockWord = open.some((m) => m.kind === "pickup") ? "due" : open.length > 1 ? "first locks" : "locks";
     // A lock at airtime is said by the control's air time: the strip says when in words, not the time again (R1: each fact once).
     const atAir = first != null && up?.airAt != null && first === Date.parse(up.airAt) && lockWord !== "due";
-    const line = first == null ? null : atAir ? (open.length > 1 ? "Lock when it airs" : "Locks when it airs") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${airTime(first)}`;
+    const line = first == null ? null : atAir ? (open.length > 1 ? "Lock when it airs" : "Locks when it airs") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
     return { tone: "due", tag, title, line: turn ? "Your pick now" : line };
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you

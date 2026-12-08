@@ -42,6 +42,15 @@ function limitWords(k: Control, v: number, lo: number, hi: number): string | nul
   return null;
 }
 
+/** An Other stepper's step: its own, else tens on a long range. */
+const otherStep = (k: Control) => k.other?.step ?? ((k.other?.max ?? 0) > 100 ? 10 : 1);
+/** A step that lands on its multiples (E2's review, BACKLOG 446): from 45 by tens, up is 50 then 60 (never only 55, 65), down is 40. */
+function snapTo(n: number, was: number, step: number, min: number, max: number): number {
+  if (step <= 1 || !Number.isInteger(step)) return n;
+  const v = n > was ? Math.floor(n / step) * step : Math.ceil(n / step) * step;
+  return Math.max(min, Math.min(max, v === was ? n : v));
+}
+
 /** A catalog control in the setup's grammar (the mock's ctl), held to its limit. `label` overrides the catalog's words. */
 export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) => void; label?: string }) {
   const [other, setOther] = useState(false);
@@ -79,7 +88,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
             <span className="text-[13px] text-muted-foreground">
               {k.other.min} to {k.other.max >= 1000 ? k.other.max.toLocaleString("en-US") : k.other.max}
             </span>
-            <Stepper data={`${k.id}-other`} label={name} value={Number(value) || k.other.min} step={k.other.step ?? (k.other.max > 100 ? 10 : 1)} min={k.other.min} max={k.other.max} onSet={(n) => onSet(n)} />
+            <Stepper data={`${k.id}-other`} label={name} value={Number(value) || k.other.min} step={otherStep(k)} min={k.other.min} max={k.other.max} onSet={(n) => onSet(snapTo(n, Number(value) || k.other!.min, otherStep(k), k.other!.min, k.other!.max))} />
           </div>
         )}
       </div>

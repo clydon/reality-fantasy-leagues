@@ -295,10 +295,9 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   const longShown = allLong || longer.length <= 5 ? longer : longer.filter((g, i) => i < 4 || dueLong(g));
   const longFolded = longer.filter((g) => !longShown.includes(g));
   const joinShown = allJoin || longTo.length <= 5 ? longTo : longTo.slice(0, 4);
-  const nameOf = (g: GameView) => {
-    const twin = longer.filter((x) => x.gameType === g.gameType).length > 1;
-    return g.solo === "public" ? "Everyone" : g.page?.main === "stages" || (twin && g.name !== g.gameName) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName);
-  };
+  // A game by its own name (Start a game names it after what was made: "Secret Traitors", never its kind's "Outlast"; E2's review,
+  // BACKLOG 447), its kind's name only where it has none of its own.
+  const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
   // The couch's games you don't play, as their cards (show games slice 3; the mock's games-watch): who leads, the night's best, and
   // the way in where your move would be. Someone playing none sees them all as The couch's games; someone playing some, the ones
   // they could join (a game not counting yet keeps its row). A sport keeps today's rows.
@@ -314,7 +313,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
   };
   const couchCards = !playing && watchOn ? (others.data?.games ?? []).filter(carded) : [];
   const couchShown = allJoin || couchCards.length <= 5 ? couchCards : couchCards.slice(0, 4);
-  const joinName = (g: JoinGame) => (longTo.filter((x) => x.gameType === g.gameType).length > 1 || (show.play ?? []).some((x) => x.gameType === g.gameType && !oneGame(x)) ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName));
+  const joinName = (g: JoinGame) => g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName);
   const extrasFold = (
     <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
       <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-[14px] font-semibold text-muted-foreground">

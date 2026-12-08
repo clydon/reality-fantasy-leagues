@@ -929,7 +929,8 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 
 **447. The design list from E2's UI review (2026-12-08; PLAN-e2e-games.md, the review stage).** Nine reviewers read 43 kinds of game as
 made (setup, Made, the game page, the Games tab row, solo and bots) against docs/UI-REVIEW-RUBRIC.md; verdicts in
-.ui-atlas/review/e2e-create/ (review.md merges them); story https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **One bug (objective):** a
+.ui-atlas/review/e2e-create/ (review.md merges them); story https://claude.ai/artifact/J4gvZAqsBj4KuRrAMHVVcm. **Fixed (2026-12-08):** the bug (a ready-made square skipping the couch-size check its own change has: start-gallery check's couchProblem), the
+Games tab row's name (the game's own), "1 people", the draft's "Invite someone to the couch". **Was the one bug (objective):** a
 ready-made square skips the couch-size check its own change has: Secret Traitors for one person with two Traitors (and two players,
 two Traitors with a bot), Match the majority alone (every answer scores), and Out of a hat, auction and the host offered to one
 person then waiting forever. **The design list, by how many kinds ask:** the Games tab row names the base kind, not the game made
@@ -939,15 +940,6 @@ solo page); raw usernames ("zt_e2e_maker starts it", a "Z" tile: 21) and "1 peop
 no pot, cut, opponent, prices, bounty on the page); computer players unmarked (36); bingo's card with no squares and Trivia's blank
 page; a solo tile that vanishes with no reason (19); 12 episode chips against "13 episodes" (11). Made with Undo reads production-ready
 in 29 kinds. Size L (a design round).
-
-**446. What E2 found the screens getting wrong (2026-12-08; PLAN-e2e-games.md E2, objective).** (1) **Just me does nothing on a
-couch of more than one:** Who's playing › Just me only toasts "Start tells nobody, and the game is yours alone"; the game doesn't
-change (CHANGES solo is `on: () => false`, nothing sets extras.join "locked"), the row never shows chosen, and Start still says "Tells 3
-who watch it". Either it sets the game to nobody joining (and Start tells nobody) or it isn't offered. (2) **Two lock times for one
-sheet:** Seal your winner (open until the finale) is "Fill in your sheet · Locks Wed 7:00 PM" (Episode 1) on Tonight's strip and
-"locks Wed, Mar 10" (the finale, right) on the Games tab's Also row (show/strip.tsx vs show/whats-on.tsx QuickRow). (3) **A race's
-target can't land on a round number:** Race to a target starts at the season's length × 3.6 rounded to 5 (45 on a 13-episode season);
-its Other stepper steps by 10 up to 1,000, so 60 can't be set without a chip first. Size S.
 
 **445. Start a game: the ideas the sheet can't make, named by E1 (2026-12-08; PLAN-e2e-games.md E1).** `creatable.js` (a beam now, a
 question's kind with its slot as one move, only the controls the question screen draws) makes 190 of the engine's 241 playable ideas
@@ -2035,6 +2027,7 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- 446 done (2026-12-08): Just me is a way of playing (nobody new joins, Start tells nobody); a lock weeks away keeps its date on the strip and dock (lockTime); an Other stepper lands on its step's multiples (a race to 60).
 - **400** done (2026-12-05): ChatGPT walled off the bot's automated browser from 01:08 UTC; a session copied in from the PC didn't take, a
   sign-in by the user in a plain Chrome on the VM itself did (viewed over noVNC: llm-browser-api/deploy/remote-login.sh start | finish).
   Google's sign-in was taken back out of that profile (Chrome signed out, its cookies deleted). The fast fail stays. Speed: 403.

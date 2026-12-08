@@ -156,6 +156,7 @@
         },
         {
           "id": "when.span",
+          "tap": {"gap": "How long: a run of numbered episodes (Episodes 8 to 10); the sheet offers the next episode, the rest of the season and the stages"},
           "what": "For a stretch (just tonight, episodes 8 to 10)",
           "spec": {
             "preset": "survival-pool",
@@ -4967,7 +4968,6 @@
       },
       {
         "id": "w003",
-        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "example",
         "page": {
           "sport": "basketball",
@@ -6034,7 +6034,6 @@
       },
       {
         "id": "w031",
-        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "popular",
         "page": {
           "sport": "baseball",
@@ -6899,7 +6898,6 @@
       },
       {
         "id": "w051",
-        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "sports",
         "page": {
           "sport": "football",
@@ -7026,7 +7024,6 @@
       },
       {
         "id": "w053",
-        "tap": {"gap": "a question's setup, How many to name (pick) isn't on the screen"},
         "group": "sports",
         "page": {
           "sport": "racing",
@@ -7182,7 +7179,6 @@
       },
       {
         "id": "w057",
-        "tap": {"gap": "a sport's setup, its questions: who wins and the total or the margin, asked once beside a stat question"},
         "group": "sports",
         "page": {
           "sport": "basketball",
@@ -7630,6 +7626,7 @@
       },
       {
         "id": "w067",
+        "tap": {"gap": "How long: a run of numbered episodes (Episodes 8 to 10); the sheet offers the next episode, the rest of the season and the stages"},
         "group": "span",
         "page": {
           "show": "Survivor",
