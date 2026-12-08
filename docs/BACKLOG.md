@@ -928,7 +928,8 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
 **438. Start a game's pictures and limits: B3's two choices and what its last look left (2026-12-07).** Built in B3 (story
-https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Waiting on you:** (1) **limits by the episodes left:** with two episodes left
+https://claude.ai/artifact/DcdXGpG87Di2asHti17rBs; PLAN-create-a-game.md's B3 line). **Decided (1), to build:** the episodes left as a third limit (the user, 2026-12-07: "1A"; the plan's decision 34). **Waiting on
+you:** (2) below. (1) was: **limits by the episodes left:** with two episodes left
 you can set 5 lives, knockouts every 4 or a race to 100; decision 14 limits by the couch and the cast only. Recommended: add the
 episodes left as a third limit (Lives and Every how many stop there, "The most: 2 episodes left"); else keep decision 14 and let the
 picture and caption say it, as built. (2) **Ways to bet on a betting pool:** the mock drew A stake on each guess beside the bank; in the
