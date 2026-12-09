@@ -4,7 +4,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyn
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff, Hand, Lock, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
-import { airTime, calm, timeOf, ticks } from "../clock";
+import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
+import { epName } from "@/lib/game/show-words";
 import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
 import { gameColour } from "../games";
 import { POSITION_ORDER, slotWord } from "./game-week";
@@ -130,17 +131,18 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const leave = () => nav.back(paths.show(seasonId), isTabOf(seasonId));
   const sport = show.header?.show.kind === "sport";
   const names = useCastNames(seasonId, sport, game?.cast ?? NO_CAST);
-  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "snake" : "shared"].filter(Boolean).join(" · ") : "";
+  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "snake" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   return (
     <CastNames.Provider value={names}>
-    <div className="flex min-h-dvh flex-col pb-28" data-draft={kind}>
+    {/* Opaque (round e3r §7: it slid in see-through over the game page, two layers of words at once). */}
+    <div className="flex min-h-dvh flex-col bg-background pb-28" data-draft={kind}>
       <header className="sticky top-0 z-20 grid h-14 grid-cols-[44px_1fr_44px] items-center gap-1.5 border-b border-border bg-background/95 px-1.5 pt-[env(safe-area-inset-top,0px)] backdrop-blur-md">
         <button type="button" onClick={leave} aria-label="Leave the draft" className="grid size-11 place-items-center rounded-[3px]">
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 text-center leading-tight">
-          <b className="type-caption block truncate text-[19px]">{game ? `${kind === "blind" ? "Blind" : game.gameName} draft` : kind === "blind" ? "Blind draft" : "Draft room"}</b>
+          <b className="type-caption block truncate text-[19px]">{game ? `${kind === "blind" ? "Blind" : game.name} draft` : kind === "blind" ? "Blind draft" : "Draft room"}</b>
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
@@ -756,7 +758,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     type="button"
                     data-nudge
                     onClick={async () => {
-                      if (await write(game.leagueId, { action: "nudge", n: clock.n })) toast(`Nudged ${onClock}: "You're up in the ${game.gameName} draft"`);
+                      if (await write(game.leagueId, { action: "nudge", n: clock.n })) toast(`Nudged ${onClock}: "You're up in the ${game.name} draft"`);
                     }}
                     className="h-9 rounded-[3px] bg-card px-3 text-[13px] font-bold outline-1 -outline-offset-1 outline-input"
                   >
@@ -1155,7 +1157,8 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   async function lockIn() {
     if (!acting || team.length !== need || busy) return;
     setBusy(true);
-    const ok = await write(game.leagueId, { action: "lock", playerId: acting, castawayIds: team }, forName ? `Locked in for ${forName}` : "Locked in. You can change it until everyone is in.");
+    // Alone, locking in is the reveal: nothing waits on anyone (round e3r §7).
+    const ok = await write(game.leagueId, { action: "lock", playerId: acting, castawayIds: team }, forName ? `Locked in for ${forName}` : game.seats.length > 1 ? "Locked in. You can change it until everyone is in." : "Your team is set.");
     setBusy(false);
     if (ok) {
       // Back to your own picks after locking in for someone away; your own lock clears them.
@@ -1386,13 +1389,14 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
   const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
   const topFace = top && top[1] > 1 ? faces.get(top[0]) : null;
   const name = showName(show);
-  const cols = game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
+  // Your team alone fills the screen (round e3r check: five small faces over half a screen of black): three across, the faces large.
+  const cols = teams.length === 1 ? "grid-cols-3" : game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
   return (
     <div data-blind-reveal className={`dark -mb-28 flex-1 bg-[#0b0a10] px-4 pb-36 pt-6 text-foreground ${still ? "nd-still" : ""}`}>
       <span className="type-caption text-xs tracking-[0.06em] text-muted-foreground">
-        {game.gameName} · {name}
+        {game.name} · {name}
       </span>
-      <h1 className="type-caption mb-4 mt-1.5 text-[52px] leading-none">The teams</h1>
+      <h1 className="type-caption mb-4 mt-1.5 text-[52px] leading-none">{teams.length > 1 ? "The teams" : "Your team"}</h1>
       {teams.map((t, i) => {
         const s = seatOf(game, t.playerId);
         return (
@@ -1414,7 +1418,7 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
                       <div className="nd-flip-front flex items-end p-[5px] text-white">
                         <Face src={c?.photo ?? null} name={c?.name} out={c?.left} className="absolute inset-0 -z-10 size-full" />
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
-                        <b className="type-caption relative truncate text-[13px]">{first(c?.name ?? "")}</b>
+                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-[13px]"}`}>{first(c?.name ?? "")}</b>
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-[11px] font-extrabold text-chyron-foreground">×{n}</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
@@ -1432,9 +1436,22 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
             <b className="text-foreground">{first(topFace.name)}</b> is on {top![1]} teams. Shared ownership: everyone who has them scores with them.
           </p>
         )}
-        <BtnLink tone="ink" wide href={paths.show(seasonId)} replace>
-          Go to {name}
-        </BtnLink>
+        {/* The next step leads (round e3r §7: the reveal ended on a white "Go to the show" with nothing about what's next). */}
+        {show.upNext ? (
+          <>
+            <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
+              Set your {epName(show.words, show.upNext.number, "short")} lineup
+              {show.upNext.airAt && <small className="text-[13px] font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
+            </BtnLink>
+            <BtnLink wide href={paths.show(seasonId)} replace className="mt-2">
+              Go to {name}
+            </BtnLink>
+          </>
+        ) : (
+          <BtnLink tone="must" wide href={paths.show(seasonId)} replace>
+            Go to {name}
+          </BtnLink>
+        )}
       </div>
     </div>
   );

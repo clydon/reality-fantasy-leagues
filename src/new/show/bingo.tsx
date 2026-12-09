@@ -6,7 +6,7 @@ import { fullLines, lineState, LINES } from "@/lib/game/bingo";
 import { airTime, dayOf } from "../clock";
 import { bingoApi, postToCouch, useAfterBingo, useEpisodeBingo, useRefreshBingo, type EpisodeBingo, type Truth } from "../data";
 import { useMe } from "../session";
-import { Avatar } from "../ui/bars";
+import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -686,8 +686,9 @@ export function bingoEpisode(show: ShowData): number | null {
   const up = show.upNext;
   const playing = show.games.some((g) => g.yourRole);
   if (!show.header || !show.ready || (!show.following && !playing)) return null;
-  if (up?.live) return up.number;
   const seen = show.seenThrough ?? show.latestAired;
+  // On now, unless you've watched it already (E3: after the finale, "Your card comes before Tuesday" for an episode that aired).
+  if (up?.live) return show.seenThrough != null && show.seenThrough >= up.number ? null : up.number;
   if (show.latestAired > seen) return Math.min(seen + 1, show.latestAired);
   return up?.number ?? null;
 }
@@ -701,18 +702,18 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
   const me = useMe();
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
-  // Before its squares are written (round e2r, R5: nothing blank): the card's shape, empty, and when its squares come.
+  const now = useNow(false);
+  // Before its squares are written (round e3r §2: a dated line, no grid of empty dashed squares): which episode's card, and the day
+  // it comes by, with its date (E3: "before Tuesday" on a Tuesday read as today).
+  // Not once it's aired: a card that never came says nothing ("Comes before it airs" on an episode on now read as a promise broken).
+  if (b && b.status === "none" && need === "any" && b.airAt && Date.parse(b.airAt) <= now) return null;
   if (b && b.status === "none" && need === "any")
     return (
-      <div data-bingo-empty className="flex items-center gap-3 rounded-[10px] bg-secondary/60 p-2.5">
-        <span aria-hidden className="grid size-[54px] flex-none grid-cols-3 gap-[3px]">
-          {Array.from({ length: 9 }, (_, i) => (
-            <span key={i} className="rounded-[3px] outline-dashed outline-1 -outline-offset-1 outline-edge" />
-          ))}
-        </span>
+      <div data-bingo-empty className="flex items-center gap-3 py-1">
+        <IconBox icon={Grid3x3} />
         <span className="min-w-0 text-[14px] leading-snug text-muted-foreground">
-          <b className="block text-[15px] text-foreground">Your card comes before {b.airAt ? dayOf(Date.parse(b.airAt), true) : `Episode ${b.episode}`}</b>
-          Its squares are written from what usually happens on the show.
+          <b className="block text-[15px] text-foreground">Ep {b.episode} bingo card</b>
+          {b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
       </div>
     );

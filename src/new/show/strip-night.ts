@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { lockIn as locks, useAfterSave, type GameView } from "../data";
+import { lockIn as locks, useAfterSave } from "../data";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
@@ -105,10 +105,9 @@ export interface NightGroup {
  *  no move for that episode (an Outlast team) isn't drawn unless it owes you a replacement. */
 export function nightGroups(show: ShowData, n: number, due: Set<string>, replace: { leagueId: string; href: string }[] = []): NightGroup[] {
   const play = (show.play ?? []).filter((g) => !g.stageOf && !g.archived && !g.over);
-  const twin = (g: GameView) => play.filter((x) => x.gameType === g.gameType).length > 1;
   const out: NightGroup[] = [];
   for (const g of play) {
-    const name = twin(g) && g.name !== g.gameName ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName);
+    const name = g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
     const face = (id: string): NightFace => {
       const c = g.cast.find((x) => x.id === id);
       return { id, name: c?.name ?? "", photo: c?.photo ?? null };
@@ -131,7 +130,7 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
     // The castaway who left, from the move's own link (`?drop=<id>`), as the claim page reads it.
     const id = decodeURIComponent(/[?&]drop=([^&]+)/.exec(r.href)?.[1] ?? "");
     const c = g.cast.find((x) => x.id === id);
-    const name = twin(g) && g.name !== g.gameName ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName);
+    const name = g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
     out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameColour(g.gameName), tab: "outlast", kind: "replace", href: r.href, faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
   }
   return out;

@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 450 (2026-12-08), its next 451.
+  main session numbers past the blocks meanwhile: 400 to 451 (2026-12-08), its next 452.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -927,13 +927,24 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**451. What round e3r left (2026-12-08; docs/design-round/e3r-check.md, "Open").** Listed by its one check, not chased: Tonight's order
+(the strip under the ruler, above the episode card, as e3r-spec.md §1 has it; today the Start card sits between them before the first
+episode); the ruler's faces (four at one tick stack with a "+1", neighbours overlap at the end: progress.tsx Ruler); the selected pill
+tab as a white plate (app-wide: the grey lift, or pill tabs named an exception to the No White Blocks Rule: the user's call); the grid's
+PTS column of 0s before results; reveal.tsx's 94 font sizes off the type ramp and one overshoot easing (a type pass of the reveal); the
+waiver pick sheet's range slider (two candidates fit above Save); **strict's end-of-episode recap** (a new screen: when has a strict seat
+"watched"? the user's call, e3r-spec.md §6). Size M.
+
 **450. The spec round trip doesn't know four settings Start a game writes (noticed 2026-12-08, left alone).** tests/game-spec.test.js
 "every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their
 settings carry `about`, `aboutOf` (the game card's sentence), `benchFill` (Settings Round 3b) and `recommended` (the lineup sizes'
 recommendation), which game-spec/settings.js neither owns nor lists as OUTSIDE. Decide per field: a rule of the game (owned by the spec)
 or the page's own (OUTSIDE); then the test passes on a database with such games. Size S.
 
-**449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** Five reviewers read the marks and the moves against
+**449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** **Designed and built as round e3r (2026-12-08), waiting on
+the user's review:** docs/design-round/e3r-spec.md (Intent), e3r-first-view.md (PFD), e3r-shape.md (Impeccable), e3r-check.md (the
+check, the fixes, what's left: BACKLOG 451); story https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; all six seasons replayed, every mark
+passes. What was asked: Five reviewers read the marks and the moves against
 docs/UI-REVIEW-RUBRIC.md; verdicts and the merged list in .ui-atlas/review/e3/review.md. What works: standings and the own-pace hold
 and reveal (every seat's totals and order at its own mark, "5 pts to catch Tinkerer"), a 6-tap blind draft, a 2-tap claim, the Final
 tab naming the champion, nothing ahead for seats behind. The changes asked, by screen: **Tonight's strip** says "Locked for Ep 7"

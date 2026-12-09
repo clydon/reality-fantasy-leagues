@@ -204,7 +204,8 @@ export const GET = apiRoute(async (req) => {
   const res = NextResponse.json({
     user: {
       id: user.id,
-      name: (user as { username?: string | null }).username || user.name,
+      // By first name, as the couch sees you (round e3r §8), the username only where there's none.
+      name: user.name || (user as { username?: string | null }).username || "",
       colour: (face.rows[0]?.colour as string | null) ?? null,
       picture: face.rows[0]?.picture == null ? null : Number(face.rows[0].picture),
       theme,

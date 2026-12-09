@@ -433,7 +433,7 @@ function Beats({
           }
           if (!last) setK((x) => x + 1);
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" ? "justify-start pt-3" : "justify-center"}`}
       >
         {error ? (
           <p className="text-sm text-muted-foreground">{error}</p>
@@ -591,7 +591,8 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
     <div data-reveal-opener className="mt-auto pb-2 [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">
       {/* On the art: white, not the muted kicker (it fell under 4.5:1 on a bright poster). */}
       <span className="type-caption mb-3 block text-[15px] tracking-[0.06em] text-white/90">
-        {season ? `Season ${season} · ` : ""}Episode {r.episode}
+        {season ? `Season ${season} · ` : ""}
+        {r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`}
       </span>
       {r.again && r.stage === "final" && !replay ? (
         <h2 className="type-caption text-[56px] leading-[.92]">
@@ -611,7 +612,7 @@ function Opener({ r, name, season, replay }: { r: SeasonReveal; name: string; se
         </p>
       )}
       <p className="mt-2 text-[15px] text-white/80">
-        {r.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : "Weekly Lineup's full scores come later."} ` : ""}Tap anywhere to go on
+        {r.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`} ` : ""}Tap anywhere to go on
       </p>
     </div>
   );
@@ -808,6 +809,49 @@ function VoteCards({ r }: { r: SeasonReveal }) {
       </div>
     );
   }
+  // The finale (round e3r §6; E3: the show's winner was cropped off the slide): the winner first, as the hero card, everyone else
+  // under it in smaller cards, all of it inside the phone's screen.
+  const winner = r.out.length > 2 ? r.out.find((c) => c.place === 1) : undefined;
+  if (winner) {
+    const rest = r.out.filter((c) => c !== winner).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+    // "On your team" marks something only when some aren't (round e3r check: all five said it).
+    const mixed = r.out.some((c) => c.mine) && r.out.some((c) => !c.mine);
+    const cols = rest.length === 4 ? "grid-cols-2" : rest.length >= 3 ? "grid-cols-3" : "grid-cols-2";
+    return (
+      <div data-out-finale className="flex flex-col gap-2.5">
+        <div data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+          <div className="relative">
+            <Face src={winner.photo} name={winner.name} className="aspect-[16/10] max-h-[30dvh] w-full text-[64px]" />
+            <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-[15px] tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+              Won{winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
+            </span>
+          </div>
+          <div className="relative px-3 pb-3 pr-9 pt-2">
+            <b className="type-caption block text-[34px] leading-none">{winner.name}</b>
+            {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
+            <Wedge colour={winner.tribe?.colour} wide />
+          </div>
+        </div>
+        <div className={`grid gap-2 ${cols}`}>
+          {rest.map((c) => (
+            <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+              <div className="relative">
+                <Face src={c.photo} name={c.name} className={`w-full text-[32px] ${cols === "grid-cols-2" ? "aspect-[4/3]" : "aspect-square"}`} />
+                {/* Reaching the end isn't going home (finish.ts): a finalist's place on the quiet tag, red only for who was knocked out. */}
+                <span className={`type-caption absolute bottom-0 left-0 py-0.5 pl-2 pr-4 text-[11px] tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+                  {c.place ? ordinal(c.place) : "Out"}
+                </span>
+              </div>
+              <div className="px-2 pb-2 pt-1.5">
+                <b className="type-caption block truncate text-[16px] leading-none">{first(c.name)}</b>
+                <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{c.mine && mixed ? "On your team" : (c.method ?? "Out")}</small>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
   const two = r.out.length > 1;
   return (
     <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
@@ -822,6 +866,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
           <div className="relative px-3 pb-3 pr-9 pt-2">
             <b className={`type-caption block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
             {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
+            {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
             <Wedge colour={c.tribe?.colour} wide />
           </div>
         </div>
@@ -844,9 +889,14 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
   const hi = Math.max(0, ...pts);
   const span = Math.max(4, hi - lo);
   const zero = (-lo / span) * 100;
+  // The episode's total is the headline, at the top, the rows under it (round e3r §6; E3: the top 40% of the slide was empty black).
   return (
     <div data-reveal-lineup>
-      <Kicker>Your {l.gameName}</Kicker>
+      <Kicker>{l.gameName}</Kicker>
+      <div data-reveal-total className="mb-4 flex items-end gap-3">
+        <b className="type-num text-[96px] leading-[0.78]">{signed(l.total)}</b>
+        <small className="pb-1 text-[15px] leading-tight text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in Episode ${r.episode}`}</small>
+      </div>
       <div className="flex flex-col gap-2">
         {l.starters.map((s, i) => {
           const w = (Math.abs(s.points) / span) * 100;
@@ -866,21 +916,28 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
               </span>
               <span className="min-w-0">
                 <b className="block truncate text-[16px]">{first(s.name)}</b>
-                <small className="block truncate text-[13px] text-muted-foreground">
-                  {/* A backup who came in (E3): whom for, said first. */}
+                {/* The reason whole, on two lines; the biggest thing first (going home leads); a backup who came in says whom for. */}
+                <small className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">
                   {s.cameInFor ? `In for ${first(s.cameInFor.name)}${s.cameInFor.episode ? `, gone Ep ${s.cameInFor.episode}` : ""} · ` : ""}
-                  {s.why || "Nothing scored"}
+                  {(() => {
+                    const gone = r.out.find((o) => o.name === s.name);
+                    // Each reason once: a label another one already says more of goes ("Finalist" beside "Finalist with no jury votes").
+                    const parts = (s.why || "").split(" · ").filter(Boolean);
+                    const why = parts.filter((p, i) => !parts.some((q, j) => j !== i && q.length > p.length && q.startsWith(p))).join(" · ") || "Nothing scored";
+                    return gone && !/(voted out|went home|eliminated|evacuated|quit)/i.test(why) ? `${gone.method ?? "Went home"} · ${why}` : why;
+                  })()}
                 </small>
               </span>
               <span className="flex flex-col items-end gap-1">
-                <b className={`type-num text-[22px] leading-none ${s.points > 0 ? "text-good" : s.points < 0 ? "text-live" : "text-muted-foreground"}`}>{signed(s.points)}</b>
+                {/* Points lost are muted, never red: red is for leaving (round e3r check). */}
+                <b className={`type-num text-[22px] leading-none ${s.points > 0 ? "text-good" : "text-muted-foreground"}`}>{signed(s.points)}</b>
                 <span className="relative block h-2 w-full" aria-hidden data-bar={s.points}>
                   <i className="absolute inset-y-[-2px] w-px bg-foreground/35" style={{ left: `${zero}%` }} />
                   {s.points === 0 ? (
                     <i className="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground" style={{ left: `${zero}%` }} />
                   ) : (
                     <i
-                      className={`absolute inset-y-0 rounded-[1px] transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${s.points > 0 ? "bg-good" : "bg-live"}`}
+                      className={`absolute inset-y-0 rounded-[1px] transition-[width] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${s.points > 0 ? "bg-good" : "bg-muted-foreground"}`}
                       style={{ ...(s.points > 0 ? { left: `${zero}%` } : { right: `${100 - zero}%` }), width: drawn ? `${w}%` : "0%", transitionDelay: `${120 + i * 70}ms` }}
                     />
                   )}
@@ -896,10 +953,6 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
             {first(e.name)} went home{e.episode ? ` in Ep ${e.episode}` : ""}, and no backup was left: an empty spot.
           </p>
         ))}
-      </div>
-      <div className="mt-5 flex items-baseline gap-3">
-        <b className="type-num text-[64px] leading-none">{signed(l.total)}</b>
-        <small className="text-sm text-muted-foreground">{l.soFar ? "so far · full scores to come" : `in Episode ${r.episode}`}</small>
       </div>
     </div>
   );
@@ -952,7 +1005,7 @@ function GameBeat({ g }: { g: SeasonReveal["games"][number] }) {
   if (g.faces?.length) return <TeamBeat g={g} />;
   return (
     <div data-reveal-game={g.leagueId}>
-      <Kicker>Your {g.gameName}</Kicker>
+      <Kicker>{g.gameName}</Kicker>
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       {g.streak && g.streak.to > 0 ? (
         <span className="mt-3 flex items-baseline gap-2 text-[17px]">
@@ -980,7 +1033,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
   const n = ended ? s.from : s.to;
   return (
     <div data-reveal-game={g.leagueId} data-pool-pick={first(f.name)} data-fate={f.fate}>
-      <Kicker>Your {g.gameName}</Kicker>
+      <Kicker>{g.gameName}</Kicker>
       <h2 className="sr-only">{g.title}</h2>
       <div className="grid grid-cols-[minmax(0,172px)_1fr] items-end gap-4">
         <div className={`nd-plate ${ended ? "nd-fate-out" : ""}`} style={{ ["--fate" as string]: ended ? "900ms" : "560ms" }}>
@@ -1045,7 +1098,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
   const after = { ["--i" as string]: Math.min(shown.length, 6) };
   return (
     <div data-reveal-game={g.leagueId} data-team={faces.length}>
-      <Kicker>Your {g.gameName}</Kicker>
+      <Kicker>{g.gameName}</Kicker>
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       <div className={`mt-4 grid gap-2 ${faces.length > 8 ? "grid-cols-5" : "grid-cols-4"}`}>
         {shown.map((f, i) => (
@@ -1362,7 +1415,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
             ) : lineup ? (
               <div data-final-total={lineup.total} className="mt-1 flex items-baseline gap-3 rounded-[4px] bg-secondary px-3.5 py-3">
                 <b className="type-num text-[34px] leading-none">{signed(lineup.total)}</b>
-                <small className="text-sm text-muted-foreground">your {lineup.gameName}, final</small>
+                <small className="text-sm text-muted-foreground">{lineup.gameName}, final</small>
               </div>
             ) : (
               <p className="mt-1 text-[15px] text-muted-foreground">Every game is final for Episode {r.episode}.</p>

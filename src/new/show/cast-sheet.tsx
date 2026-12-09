@@ -35,7 +35,8 @@ type Words = ShowData["words"];
 type Go = { open: (d: Door) => void };
 
 /** A game's name as people read it: a sports game named by its type key reads by the type's name. */
-export const gameName = (g: GameView) => GAME_NAMES[g.gameName] ?? g.gameName;
+// A game by its own name (round e3r §8: "Weekly Lineup" was the base kind's), its kind's where it has none.
+export const gameName = (g: GameView) => g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

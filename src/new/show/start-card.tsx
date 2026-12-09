@@ -251,15 +251,9 @@ export function UpNextCard({ show }: { show: ShowData }) {
   const arriving = useArrival(show.header?.seasonId ?? null, !!card);
   if (!card) return null;
   const d = card.at != null ? dayDiff(card.at, now) : null;
-  const when =
-    card.at == null || d == null
-      ? null
-      : d === 0
-        ? hourOf(card.at)
-        : d === 1
-          ? `Tomorrow ${hourOf(card.at)}`
-          : `${dayOf(card.at)} ${hourOf(card.at)}${d > 1 ? ` · in ${d} days` : ""}`;
-  const short = card.at == null ? null : `${d === 0 ? "at" : d === 1 ? "tomorrow" : dayOf(card.at)} ${hourOf(card.at).replace(/\s?[AP]M$/, "")}`;
+  // One time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip, the sheet and the game page say it; E3 found
+  // "Tomorrow 2:50 AM" here beside "Wed 2:50 AM" under it). Today it's the time alone.
+  const when = card.at == null || d == null ? null : d === 0 ? hourOf(card.at) : `${lockTime(card.at, now)}${d > 1 && d < 7 ? ` · in ${d} days` : ""}`;
   return (
     <section data-up-next-card={card.n} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
       <div className="flex items-center gap-[13px]">
@@ -281,7 +275,8 @@ export function UpNextCard({ show }: { show: ShowData }) {
         <span className="grid size-[30px] flex-none place-items-center rounded-full bg-secondary">
           <Tv className="size-4" aria-hidden />
         </span>
-        <span className="type-caption whitespace-nowrap text-[24px]">Watch along{short ? ` ${short}` : ""}</span>
+        {/* The action alone (E3: its time ran past the edge at 390; the line above says when, once). */}
+        <span className="type-caption whitespace-nowrap text-[24px]">Watch along</span>
       </button>
     </section>
   );
@@ -317,7 +312,6 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
   const night = nightGroups(show, sit.n, due, replace);
   const bingo = bingoEpisode(show);
-  const twin = (g: GameView) => play.filter((x) => x.gameType === g.gameType).length > 1;
   const groups: NightGroup[] = [];
   for (const g of play) {
     const place = placeOf(g);
@@ -352,7 +346,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
     groups.push({
       key: `none-${g.leagueId}`,
       leagueId: g.leagueId,
-      name: twin(g) && g.name !== g.gameName ? g.name : (GAME_NAMES[g.gameName] ?? g.gameName),
+      name: g.name || (GAME_NAMES[g.gameName] ?? g.gameName),
       colour: gameColour(g.gameName),
       tab: "lineup",
       kind: "none",

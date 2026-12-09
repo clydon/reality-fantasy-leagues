@@ -21,6 +21,7 @@ import { upNextCardFor, type StartSit } from "./start-card";
 import { useArrival } from "./chapters";
 import { openMoves } from "./moves";
 import { useLockIn, windowEpisode } from "./strip-night";
+import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
@@ -47,21 +48,23 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   let mark: string | null = null;
   if (seen != null) {
     if (seen <= 0) mark = "Not started";
-    else if (show.ownPace && total > 0 && seen >= total) mark = "You finished it";
+    else if (total > 0 && seen >= total && (show.ownPace || seen >= aired)) mark = "You finished it";
     else if (seen < aired) mark = `Through ${epName(show.words, seen, "short")} · ${aired - seen} behind`;
     else mark = `Through ${epName(show.words, seen, "short")}`;
   }
   let next: string | null = null;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   if (show.dropAt != null && show.dropAt > now) next = `Drops ${airTime(show.dropAt)}`;
-  else if (up?.live) next = `${epName(show.words, up.number, "tag")} · on air now`;
+  else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · on air now`;
+  else if (total > 0 && seen != null && seen >= total && seen >= aired) next = "Season over";
   else if (show.plays && show.episodes?.reveal) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
   else if (show.plays && show.episodes?.waiting) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   else if (seen != null && seen < aired) next = aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
-  else if (up && t != null) next = `${epName(show.words, up.number, "tag")} · ${calmWhen(t, now)}`;
+  // (Watched while it's still on: nothing more to say about it.)
+  else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${calmWhen(t, now)}`;
   else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = `All ${total} are out`;
   else if (seasonOver(show)) next = "Season over";
-  return { mark, next, live: !!up?.live };
+  return { mark, next, live: !!up?.live && !(seen != null && seen >= up.number) };
 }
 
 /** The one watching action there is now, or null: the reveal on a show you play, I watched it on one you watch, the next
@@ -76,7 +79,9 @@ export function watchAction(show: ShowData): { kind: "reveal" | "watched" | "pac
   // At your own pace: yellow once your move for it is in, nothing else is due, and no waiver moment asks you to wait.
   const pace = paceReveal(show);
   if (pace) return { kind: "pace", n: pace.n, primary: pace.moved && !pace.waits && stripState(show)?.tone !== "due" };
-  if (show.upNext?.live && (show.following || show.plays)) return { kind: "live", n: show.upNext.number, primary: false };
+  // Watch along while it's on, unless you've watched it already (E3: after the finale it still offered Watch along).
+  const seen = knownMark(show);
+  if (show.upNext?.live && (show.following || show.plays) && !(seen != null && seen >= show.upNext.number)) return { kind: "live", n: show.upNext.number, primary: false };
   return null;
 }
 
@@ -88,6 +93,12 @@ const at = (seen: number, of: number) => (of <= 0 ? 0 : Math.min(1, Math.max(0, 
  *  question (Tonight asks it). It replaces the spoiler line ("Spoiler-safe · you're up to Ep 3 · Change") and the bar's chip. */
 export function ProgressControl({ show, compact, startCard = null, upCard = false }: { show: ShowData; compact?: boolean; startCard?: StartSit | null; upCard?: boolean }) {
   const me = useMe();
+  // Each face in the colour the games give that person (round e3r §2; E3: the ruler's Forgetter wore the Drive-by's orange): the
+  // same look the game page and Tonight's board draw, from everyone playing here.
+  const look = usePeopleLook((show.play ?? []).flatMap((g) => g.table.map((r) => r.userId ?? r.playerId)));
+  // A move due before you reveal (a seat behind, its lineup still to set): the strip's move comes first, so Reveal steps back from the
+  // white plate (round e3r check: Reveal above the move that revealing would lock).
+  const moveFirst = stripState(show)?.tone === "due";
   const up = show.upNext;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   const now = useNow((t != null && ticks(t)) || (show.dropAt != null && ticks(show.dropAt)));
@@ -250,17 +261,18 @@ export function ProgressControl({ show, compact, startCard = null, upCard = fals
           arriving={arriving}
           chapters={!compact}
           watching={watching}
+          colour={look.colour}
         />
       )}
       {action && !behind && (
         <div className="mt-3 flex gap-2">
           {action.kind === "reveal" ? (
-            <PlateButton primary={action.primary} fill data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
+            <PlateButton primary={action.primary} fill={!moveFirst} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
               Reveal {epName(show.words, action.n, "short")}
               <small className="font-semibold opacity-75">every game</small>
             </PlateButton>
           ) : action.kind === "pace" && pace ? (
-            <PlateButton primary={action.primary} fill data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start} className="h-auto min-h-12 py-1.5">
+            <PlateButton primary={action.primary} fill={!moveFirst} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start} className="h-auto min-h-12 py-1.5">
               <span className="flex flex-col items-center leading-tight">
                 <span className="whitespace-nowrap">{paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}</span>
                 {!paced.busy && (pace.ahead || pace.games.length > 1) && (
@@ -343,6 +355,7 @@ function Ruler({
   arriving = false,
   chapters = false,
   watching,
+  colour,
 }: {
   known: Where[];
   quietCount: number;
@@ -366,6 +379,8 @@ function Ruler({
   chapters?: boolean;
   /** Who's watching an episode along now (userId to episode): their face halfway into it, ringed live. */
   watching?: Map<string, number>;
+  /** Each person's colour, the games' (people-look.tsx usePeopleLook). */
+  colour?: (id: string) => string;
 }) {
   const [placed, setPlaced] = useState(false);
   useEffect(() => {
@@ -467,7 +482,7 @@ function Ruler({
                 className={`rounded-[4px] shadow-[0_2px_6px_rgba(0,0,0,.45)] ${w.you ? "outline-2 outline-offset-1 outline-white" : on(w) != null ? "outline-2 outline-offset-1 outline-live" : ""} ${i ? "-mb-1.5" : ""}`}
                 style={{ zIndex: 10 - i }}
               >
-                <Avatar id={w.userId} name={w.name} size={face} />
+                <Avatar id={w.userId} name={w.name} size={face} colour={colour?.(w.userId)} />
               </span>
             ))}
             {more > 0 && (

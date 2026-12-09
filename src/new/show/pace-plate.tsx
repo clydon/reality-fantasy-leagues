@@ -15,6 +15,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
 import { PaceRevealScreen } from "./reveal";
+import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { Face } from "./parts";
 
 // A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
@@ -44,6 +45,7 @@ export const catchingUpIn = (g: GameView) => !!(g.ownPace && g.pace && !g.pace.d
 /** Your move for that episode is in (a game with no weekly move has nothing to make). */
 export const movedIn = (g: GameView) => (g.pick ? !!g.pick.pick : g.lineup ? g.lineup.set : true);
 const lineupIn = (g: GameView | undefined) => !!g?.lineup && !g?.pick;
+const andList = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 export interface PaceReveal {
   /** The episode next: the earliest any of your own-pace games is on. */
@@ -102,7 +104,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const lineup = missing.length > 0 && missing.every(lineupIn);
   const node = (
     <>
-      <Sheet open={asking} onOpenChange={setAsking} title={`No ${lineup ? "lineup" : "pick"} for ${r ? epName(show.words, r.n, "short") : `${show.words.ep} `}`} subtitle={missing.map((g) => g.gameName).join(" · ")}>
+      <Sheet open={asking} onOpenChange={setAsking} title={`No ${lineup ? "lineup" : "pick"} for ${r ? epName(show.words, r.n, "short") : `${show.words.ep} `}`} subtitle={missing.map((g) => g.name).join(" · ")}>
         <div data-pace-ask className="flex flex-col gap-2">
           <p className="text-[15px] leading-normal text-muted-foreground">
             Without one, {r ? epName(show.words, r.n, "short") : show.words.ep} counts for nothing for you{missing.length > 1 ? " in those games" : ""}.
@@ -130,9 +132,12 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   return { start, busy, node };
 }
 
-/** Every own-pace game of yours here with a plate of its own (hasPacePlate), one plate each. */
+/** A game you've seen to its end, at any pace (round e3r §2: strict had no finished card at all). */
+export const finishedIn = (g: GameView) => g.over && !g.catchUp && !!g.yourRole && !!g.you && !g.archived;
+
+/** Every own-pace game of yours here with a plate of its own (hasPacePlate), one plate each; and every game you've seen end. */
 export function OwnPacePlates({ show }: { show: ShowData }) {
-  const games = (show.play ?? []).filter(hasPacePlate);
+  const games = (show.play ?? []).filter((g) => hasPacePlate(g) || finishedIn(g));
   if (!games.length) return null;
   return (
     <section className="mt-4 flex flex-col gap-3 px-4">
@@ -185,7 +190,7 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
   return (
     <div data-pace-draft-plate={g.leagueId} data-pace-draft={g.pace!.draft} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
       <span className={TAG}>
-        Before {epOf(names, week, "tag")} · {g.gameName}
+        Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">{live ? "The draft's on" : "Draft together"}</b>
       <p className="text-[14px] leading-snug text-plate-muted">
@@ -222,7 +227,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
     return (
       <div data-pace-waivers={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
         <span className={TAG}>
-          After {epOf(show.words.names, gather.episode, "tag")} · {g.gameName}
+          After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
         </span>
         <b className="type-caption text-[28px] leading-none">Everyone&rsquo;s here: waivers</b>
         <p className="text-[14px] leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
@@ -237,7 +242,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
   return (
     <div data-pace-gather={g.leagueId} data-pace-gather-episode={gather.episode} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
       <span className={TAG}>
-        After {epOf(show.words.names, gather.episode, "tag")} · {g.gameName}
+        After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Waivers after {epOf(show.words.names, gather.episode)}</b>
       <p className="text-[14px] leading-snug text-plate-muted">
@@ -266,7 +271,7 @@ function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel
   return (
     <div data-pace-team-plate={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
       <span className={TAG}>
-        Before {epOf(names, week, "tag")} · {g.gameName}
+        Before {epOf(names, week, "tag")} · {g.name}
       </span>
       <b className="type-caption text-[28px] leading-none">Pick your team</b>
       <p className="text-[14px] leading-snug text-plate-muted">
@@ -346,13 +351,37 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const g = games[k] ?? null;
   const next = done?.reveals[k]?.next ?? null;
   const lineup = !!g?.lineup && !g?.pick;
+  const nav = useNav();
+  // A replacement owed after this episode: offered beside the way on (round e3r §6: Done led nowhere while one was due).
+  const owed = show.moves.find((m) => m.kind === "pickup" && games.some((x) => x.leagueId === m.leagueId)) ?? null;
+  // Where it leaves you (round e3r §6): your place and how it moved, the gap, or at the end who won; alone, your best lineup.
+  const where = (x: GameView): string => {
+    const y = x.you!;
+    if (x.table.length === 1) {
+      const b = x.gameType === "active-roster" ? bestLineup(y, slotsOf(x)) : null;
+      return b ? `${b.pct}% of your best lineup so far.` : `${y.total} so far.`;
+    }
+    if (x.over) {
+      const champ = [...x.table].sort((a, b) => a.place - b.place)[0];
+      return champ?.you ? "You won." : `${champ ? `${champ.name.split(" ")[0]} won` : "It's over"} · ${finishLine(x.table, y).replace(/^Finished/, "you finished")}.`;
+    }
+    const was = x.was?.[y.playerId] ?? null;
+    const place = placeWords(y.rank);
+    const moved = was == null || was === y.place ? `Still ${place}` : was > y.place ? `Up to ${place}` : `Down to ${place}`;
+    const ahead = x.table.filter((t) => t.total > y.total).sort((a, b) => a.total - b.total)[0];
+    const behind = x.table.filter((t) => t.playerId !== y.playerId && t.total < y.total).sort((a, b) => b.total - a.total)[0];
+    const gap = ahead ? `${Math.round((ahead.total - y.total) * 10) / 10} behind ${ahead.name.split(" ")[0]}` : behind ? `${Math.round((y.total - behind.total) * 10) / 10} ahead of ${behind.name.split(" ")[0]}` : null;
+    return `${moved} of ${x.players}${gap ? ` · ${gap}` : ""}.`;
+  };
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
         {games.map((x, i) =>
           x.you ? (
-            <p key={x.leagueId} className="text-center text-[14px] text-muted-foreground">
-              {games.length > 1 ? `${x.gameName}: through` : "Through"} {epOf(show.words.names, done!.reveals[i]?.episode ?? r.episode)}, you&rsquo;re {placeWords(x.you.rank)} of {x.players}.
+            <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-[15px] font-semibold"}`}>
+              {games.length > 1 ? `${x.name} · ` : ""}
+              {where(x)}
+              <span className="sr-only"> Through {epOf(show.words.names, done!.reveals[i]?.episode ?? r.episode)}.</span>
             </p>
           ) : null
         )}
@@ -369,6 +398,18 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
             >
               {lineup ? "Set your lineup" : "Pick"} for {epOf(show.words.names, next)}
             </Btn>
+            {owed && (
+              <Btn
+                wide
+                data-pace-replace
+                onClick={() => {
+                  onClose();
+                  nav.push(`${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${owed.leagueId}`);
+                }}
+              >
+                {owed.text}
+              </Btn>
+            )}
             <button type="button" data-pace-later onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
               Done for now
             </button>
@@ -393,25 +434,43 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} end={end} onClose={onClose} />;
 }
 
-/** You've seen the last episode: how you finished, and that anyone behind still has it hidden. */
+/** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still
+ *  has it hidden; the game by its own name. At any pace. */
 function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
   const nav = useNav();
-  const behind = g.pace!.others.filter((o) => o.week !== null) as { name: string; week: number }[];
+  const others = g.pace?.others ?? [];
+  // Where someone is, as the ruler says it: through the last episode they've watched (E3: "Fan is on Episode 12" beside "through 11").
+  const behind = others.filter((o) => o.week !== null) as { name: string; week: number }[];
   const line = behind.length
-    ? `${behind.map((o) => `${o.name} is on ${epOf(show.words.names, o.week)}`).join(" · ")}: the final standings stay hidden from ${behind.length === 1 ? "them" : "them all"} until they get there.`
-    : g.pace!.others.length
-      ? "Everyone's finished it."
-      : null;
+    ? `Hidden from ${andList(behind.map((o) => o.name))} until they finish.`
+    : null;
+  const table = [...g.table].sort((a, b) => a.place - b.place);
+  const champ = table[0] ?? null;
+  const tie = !!champ && table.filter((r) => r.place === champ.place).length > 1;
+  const second = table.find((r) => r.playerId !== champ?.playerId) ?? null;
+  const solo = table.length === 1;
+  const youWon = !!champ?.you && !tie;
+  // Alone, the result is the number (round e3r check: "You finished it" repeated the ruler's line).
+  const head = solo && g.you ? `${Math.round(g.you.total * 10) / 10} pts` : youWon ? "You won" : champ ? `${champ.name.split(" ")[0]} won` : "Finished";
+  const how = champ && !solo ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/, "By").replace(/^[^·]*?tied for 1st/, "A tie") : null;
   return (
-    <div data-pace-finish={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
+    <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
       <span className="type-caption self-start bg-good py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
-        You finished it · {g.gameName}
+        Final · {g.name}
       </span>
-      <b className="type-caption text-[34px] leading-none">{g.you ? `${placeWords(g.you.rank)} of ${g.players}` : "Finished"}</b>
-      {line && <p className="text-[14px] leading-snug text-plate-muted">{line}</p>}
+      <b data-finish-head className="type-caption text-[34px] leading-none">{head}</b>
+      {how && <p data-finish-how className="text-[14.5px] font-semibold leading-snug">{how}</p>}
+      {g.you && !youWon && !solo && <p className="text-[14.5px] leading-snug">{finishLine(table, g.you)}</p>}
+      {/* Alone: the season's points against your best lineup (round e3r §5). */}
+      {solo && g.you && g.gameType === "active-roster" && (
+        <p data-finish-how className="text-[14.5px] font-semibold leading-snug">
+          {((y) => (y ? `${y.pct}% of your best lineup` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
+        </p>
+      )}
+      {line && <p className="text-[13.5px] leading-snug text-plate-muted">{line}</p>}
       {show.header && (
-        <Btn tone="ink" wide onClick={() => nav.push(paths.show(show.header!.seasonId, "games"))}>
-          See the standings
+        <Btn tone="ink" wide className="mt-1" onClick={() => nav.push(paths.gamePage(show.header!.seasonId, g.leagueId))}>
+          See the final
         </Btn>
       )}
     </div>

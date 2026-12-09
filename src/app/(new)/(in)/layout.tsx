@@ -33,7 +33,9 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   const viewingAs = user.role === "admin" ? await viewAsFor(user.id) : null;
   const me = {
     id: user.id,
-    name: user.username || user.name,
+    // By first name, as the couch sees you (27cc4571: people by display name); the username only where there's none (round e3r §8:
+    // your own tile read "Z", the username's initial, on the draft wall, Tonight's ruler and the standings grid).
+    name: user.name || user.username || "",
     isSuperAdmin: user.role === "admin" && !viewingAs,
     viewingAs,
     impersonating: !!(session.session as { impersonatedBy?: unknown }).impersonatedBy,

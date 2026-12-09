@@ -10,7 +10,9 @@ import { draftRoomPage, draftSoonWords, draftWhen } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { openCall } from "./calls";
-import { doneCards, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
+import { doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
+import { knownMark } from "../couch/where";
+import type { GameView } from "../data";
 import { Face } from "./parts";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -114,9 +116,40 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   return null;
 }
 
+/**
+ * A lineup game's next move, from this seat's own mark (round e3r, docs/design-round/e3r-spec.md §1; E3's review: "Locked for Ep 7"
+ * while Ep 8's lineup and owed replacements waited, "All set" over a lineup that can't score). The move is the lineup still open for
+ * this seat; the words follow from its state: short (someone on the bench could start), nobody left to start, replacements owed, or
+ * set, with the starters named so a glance confirms it. Null when this game has no open lineup.
+ */
+export function lineupStrip(show: ShowData, g: GameView): StripState | null {
+  const L = g.lineup;
+  if (!L || L.locked || !L.roster.length || g.revealFirst) return null;
+  const alive = L.roster.filter((id) => !faceIn(g, id)?.left);
+  const can = Math.min(L.slots, alive.length);
+  const owed = show.moves.filter((m) => m.kind === "pickup" && m.leagueId === g.leagueId);
+  // Every replacement owed, by name, as the item says them ("Replace Mike, Kamilla and Dee": action-items.js waiverItems).
+  const replace = owed[0]?.text ?? null;
+  // Waivers for this game (the move's own link is the classic page's).
+  const waivers = `${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${g.leagueId}`;
+  const tag = epName(show.words, L.episode, "tag");
+  const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
+  const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
+  const names = L.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+  if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? "Claim replacements in Waivers" : null, href: owed.length ? waivers : undefined };
+  if (L.starters.length < can) return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting${replace ? ` · ${replace}` : ""}`, line: until, ...(replace ? {} : { open: lineup }) };
+  if (replace) return { tone: "due", tag, title: replace, line: owed[0]?.deadline ? `Claims run ${lockTime(Date.parse(owed[0].deadline))}` : "Pick who comes in", href: owed.length ? waivers : undefined };
+  return { tone: "set", tag, title: names.length ? `${names.join(", ")} ${names.length === 1 ? "starts" : "start"}` : `All set for ${epName(show.words, L.episode, "short")}`, line: until, open: lineup };
+}
+
 /** What the strip says, or null for no strip. Pure: the show as Tonight reads it. */
 export function stripState(show: ShowData): StripState | null {
   if (show.readOnly || !show.games.some((g) => g.yourRole)) return null;
+  // The season's over for you in every game you play (you've watched its end): nothing is yours to set, so no strip (E3's review:
+  // after the finale it still offered "Locked for Ep 13").
+  const playing = (show.play ?? []).filter((g) => g.yourRole);
+  if (playing.length && playing.every((g) => g.over)) return null;
+  const mark = knownMark(show);
   const up = show.upNext;
   const ep = show.words.ep;
   const paced = new Set((show.play ?? []).filter(hasPacePlate).map((g) => g.leagueId));
@@ -138,15 +171,20 @@ export function stripState(show: ShowData): StripState | null {
   if (night && !(draftFirst && night.tone === "set")) return night;
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
   const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week);
-  if (mine.length && !up?.live) {
+  // A seat behind has its own week's move even while a later episode airs (E3: the Fan at Ep 5 read "Locked for Ep 7").
+  if (mine.length) {
     const g = mine[0];
+    // A lineup's own forms, as everyone's strip (round e3r check: "Set your lineup" read as not set whatever it was).
+    const own = g.lineup && !g.pick && mine.length === 1 && !open.length ? lineupStrip(show, g) : null;
+    if (own) return { ...own, line: own.line?.replace("Change it until you start watching", "Change it until you start watching it") ?? null };
     const lineup = !!g.lineup && !g.pick;
     const more = mine.length + open.length - 1;
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
       title: `${lineup ? "Set your lineup" : "Pick who survives"}${more > 0 ? ` · ${more} more` : ""}`,
-      line: "Before you reveal it",
+      // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
+      line: "Before you start watching it",
       open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId },
     };
   }
@@ -154,7 +192,19 @@ export function stripState(show: ShowData): StripState | null {
   const tag = n != null ? epName(show.words, n, "tag") : "Your move";
   // On air with nothing of yours drawn for it (no window, no lineup or pick). "Scores stay hidden until you reveal" left the strip
   // (decisions.md, 2026-11-18): no scores exist while it's on, and the progress control says what's waiting once they do.
-  if (up?.live) return { tone: "locked", tag: epName(show.words, up.number, "tag"), title: `Locked for ${epName(show.words, up.number, "short")}`, line: null };
+  // Mid-episode (it's on, and you haven't watched it): locked for it. Once you've watched it, your next move leads instead.
+  const watched = up?.live && mark != null && mark >= up.number;
+  // One lineup game and nothing else of yours due: its own next move, from your mark (lineupStrip).
+  const lineups = playing.filter((g) => !g.over && g.lineup && g.gameType === "active-roster");
+  const othersDue = open.filter((m) => !(m.kind === "lineup" || m.kind === "pickup") || !lineups.some((g) => g.leagueId === m.leagueId));
+  if (lineups.length === 1 && !othersDue.length && !draftFirst && (!up?.live || watched)) {
+    const s = lineupStrip(show, lineups[0]);
+    if (s) return s;
+  }
+  if (up?.live && !watched) {
+    const g = lineups.find((x) => x.lineup?.episode === up.number) ?? lineups[0];
+    return { tone: "locked", tag: epName(show.words, up.number, "tag"), title: `Locked for ${epName(show.words, up.number, "short")}`, line: null, ...(g ? { open: { tab: "lineup" as const, leagueId: g.leagueId } } : {}) };
+  }
   // A draft that waits for you to start it: nobody else can pick until you do, so it leads, whatever else is due (the draft spec).
   const start = open.find((m) => m.kind === "draftStart");
   if (start) {
@@ -247,7 +297,8 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
     // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
     // own episode's move), a draft and a page of its own keep their direct way in.
     if (show.header?.show.kind !== "sport" && !s.night && !s.open && !s.href && !s.paced && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
-    if (s.open) return openMoves(s.open.tab, s.open.leagueId);
+    // A lineup's own sheet, titled by it ("Your lineup for Ep 8"), when the strip names that one move.
+    if (s.open) return openMoves(s.open.tab, s.open.leagueId, s.open.tab === "lineup");
     if (s.href) return nav.push(s.href);
     if (s.tone === "due" && href) return nav.push(href);
     if (s.tone === "due" && lead?.kind === "calls" && show.header) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: lead.episode ?? show.upNext?.number ?? 1, label: showLabel(show), solo: show.solo });
@@ -457,7 +508,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
             <b className="type-caption text-[19px] leading-none tracking-[0.01em]">Before you watch</b>
-            <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : "All set"}</small>
+            <small className={`text-[13px] leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
           {/* Before airtime there's no window to lock yet (the server's lock needs the episode aired). */}

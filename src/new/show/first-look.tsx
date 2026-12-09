@@ -129,6 +129,8 @@ export function soloTarget(wg: GameView): string {
   if (f.bank) return `${f.bank} to start your bank`;
   const qs = wg.page.questions.length;
   if (wg.page.get === "none" && qs) return `${plural(qs, "question")} to get right`;
+  // A lineup (round e3r §3: "5 picks, and how far they go" was a survival game's words): how many start, and the season total.
+  if (wg.gameType === "active-roster" && wg.lineup) return `${wg.lineup.slots} of your ${wg.lineup.roster.length} start each episode`;
   if (f.each) return `${plural(f.each, "pick")}, and how far they go`;
   return "Your own score, all season";
 }
@@ -151,12 +153,16 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
     ? bots.length
       ? `You and ${plural(bots.length, "computer player")}`
       : "Just you"
-    : `${people.length} of ${people.length + notIn.length} in${bots.length ? ` · ${plural(bots.length, "computer player")}` : ""}`;
+    : bots.length
+      ? `${people.length + bots.length} playing`
+      : `${people.length} of ${people.length + notIn.length} in`;
   const rest = alone
     ? soloTarget(wg)
-    : notIn.length
+    : bots.length && !notIn.length
+      ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "computer player")}`
+      : notIn.length
       ? `${names(notIn.map((p) => first(p.name)).slice(0, 3))}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "hasn't" : "haven't"} joined`
-      : "Everyone's in";
+      : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
   return (
     <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       <span className="flex flex-none items-center">
@@ -181,7 +187,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
         {bots.length > 0 && (
           <span data-bot-names className="mt-0.5 flex items-center gap-1 text-[13px]">
             <Bot className="size-3.5 flex-none" aria-hidden />
-            {names(bots.map((b) => first(b.name)))} {bots.length === 1 ? "plays" : "play"} for the computer
+            {names(bots.map((b) => first(b.name)))} {bots.length === 1 ? "is a computer player" : "are computer players"}
           </span>
         )}
       </span>

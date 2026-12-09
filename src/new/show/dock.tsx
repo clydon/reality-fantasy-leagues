@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Heart, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { airTime, lockTime } from "../clock";
+import { lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -56,7 +56,10 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     openMoves(want as MovesTab, game);
   }, [show.play]);
   const up = show.upNext;
-  const until = up?.airAt ? airTime(Date.parse(up.airAt)) : null;
+  // One lock time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip and the game page say it).
+  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
+  // At your own pace a move waits until you start watching it, never airtime (E3, BACKLOG 448); behind, the same moment.
+  const ownAll = (show.play ?? []).some((g) => g.lineup || g.pick) && (show.play ?? []).filter((g) => g.lineup || g.pick).every((g) => g.ownPace);
   // Your episode, not the season's: someone catching up sets their own next episode's moves, open until they reveal it
   // (the game page's words). Games on different episodes are each named (the gameplay bench's behind-viewer case, 2026-11-12).
   const yours = [...new Set((show.play ?? []).flatMap((g) => [g.lineup?.episode, g.pick?.episode]).filter((n): n is number => Number.isInteger(n)))].sort((a, b) => a - b);
@@ -85,7 +88,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       : yours.length > 1
       ? `Episodes ${yours.join(" and ")}`
       : yours.length === 1
-        ? `Episode ${yours[0]}${byGame ? " · change anyone until their game starts" : behind ? " · change it until you reveal it" : until ? ` · change anything until ${until}` : ""}`
+        ? `Episode ${yours[0]}${byGame ? " · change anyone until their game starts" : behind || ownAll ? " · change it until you start watching" : until ? ` · change anything until ${until}` : ""}`
         : up
           ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
@@ -128,7 +131,7 @@ function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
  */
 export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const up = show.upNext;
-  const until = up?.airAt ? airTime(Date.parse(up.airAt)) : null;
+  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
   const night = windowEpisode(show);
   const ep = game.lineup?.episode ?? game.pick?.episode ?? null;
   const inWindow = night != null && ep === night;
@@ -499,10 +502,19 @@ function MovesBody({
       {/* The started gate up, the moves locked in, or nothing here that can change: no Save. */}
       {!(gated || lockedIn || !editable) && place === "page" && <PlaceSave play={play} picks={picks} seconds={seconds} saving={saving} onSave={save} />}
       {!(gated || lockedIn || !editable) && place === "sheet" && (
-      <div data-moves-save className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
+      <div data-moves-save data-toast-floor className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
       {tabs.some((t) => t.kind !== "outlast" || (t.leagueId && pickup(t.leagueId))) && (
         <Btn tone="must" wide disabled={saving} onClick={save}>
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Saving…" : (() => {
+            // A running count when a spot someone could fill is empty (E3: solo saved 2 of 3 with nothing saying a slot was empty).
+            const lg = play.filter((x) => x.lineup && !x.lineup.locked);
+            const g1 = lg.length === 1 ? lg[0] : null;
+            if (!g1) return "Save";
+            const l1 = g1.lineup!;
+            const n = (lineups[g1.leagueId] ?? []).length;
+            const can = Math.min(l1.slots, l1.roster.filter((id) => !faceIn(g1, id)?.left).length);
+            return n < can ? `Save · ${n} of ${l1.slots} starting` : "Save";
+          })()}
         </Btn>
       )}
       <p className="mt-2 text-center text-[13px] text-muted-foreground">
@@ -657,11 +669,10 @@ function LineupPanel({
   // The captain (score.captain): the twists' for this episode, one source.
   const cap = g.twists?.captain ?? null;
   if (l.locked) {
-    return (
-      <Note>
-        Locked for Episode {l.episode}: {l.starters.map((id) => first(faceIn(g, id)?.name ?? "")).join(", ") || "nobody started"}.
-      </Note>
-    );
+    // Who started as the episode scored them (a carried lineup or a backup in), else as chosen (E3: "nobody started" while two had).
+    const ran = g.you?.weeks.find((w) => w.episode === l.episode)?.started.map((x) => x.id) ?? l.starters;
+    const who = (ran.length ? ran : l.starters).map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+    return <Note>{who.length ? `Locked for Episode ${l.episode}: ${who.join(", ")} ${who.length === 1 ? "starts" : "start"}.` : `Locked for Episode ${l.episode}: your last lineup stands.`}</Note>;
   }
   const stillIn = roster.filter((c) => !c.left).length;
   // (Game by game: whoever's game has started stays where they are until the day's over; a tap says so rather than build a save
@@ -750,7 +761,7 @@ function LineupPanel({
     return (
       <>
         <LineupSwitch view={view} onView={setView} />
-        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} />
+        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} />
         {backups && onBackups && <BackupRows g={g} order={backups} onOrder={onBackups} />}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
@@ -903,7 +914,7 @@ function fillFor(g: GameView): string[] {
  * can start, or that a spot was filled for you); presets (Best lately, Same as the last episode, Clear); then your team, each with their
  * season, the last five episodes as a spark, and a tick that starts or benches them (a tap on the row). Who went home, last, dimmed.
  */
-function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null }) {
+function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string }) {
   const l = g.lineup!;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   const still = roster.filter((c) => !c.left);
@@ -913,8 +924,10 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
   const same = (lastWeek?.started ?? []).map((s) => s.id).filter((id) => still.some((c) => c.id === id)).slice(0, l.slots);
   const goneNames = gone.map((c) => first(c.name));
   const ep = l.episode;
+  // Nothing scored yet: no form to go on, so no Best lately and no "last 5" (round e3r check: "0 pts" five times under it).
+  const scored = g.through >= Math.max(1, g.from ?? 1);
   const presets: [string, string[] | null][] = [
-    ["Best lately", best],
+    ...(scored ? ([["Best lately", best]] as [string, string[] | null][]) : []),
     ...(lastWeek && same.length ? ([[`Same as Ep ${lastWeek.episode}`, same]] as [string, string[]][]) : []),
     ["Clear", null],
   ];
@@ -926,7 +939,10 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
         {still.length < l.slots ? (
           <>
             {goneNames.length > 0 && <b className="text-foreground">{goneNames.join(", ")}</b>}
-            {goneNames.length > 0 ? " went home, so only" : "Only"} {still.length} of your {roster.length} can start. Replace them in Waivers.
+            {goneNames.length > 0 ? " went home, so only" : "Only"} {still.length} of your {roster.length} can start.
+            <NavLink data-lineup-waivers href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} onClick={() => closeMoves()} className="nd-press mt-2 flex h-10 w-full items-center justify-center rounded-[6px] bg-secondary text-[14.5px] font-bold text-foreground">
+              Replace them in Waivers
+            </NavLink>
           </>
         ) : filled.length ? (
           <>
@@ -937,8 +953,10 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
         ) : null}
       </p>
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="group" aria-label="Quick lineups">
-        {presets.map(([w, ids]) => {
-          const on = ids ? ids.length > 0 && starters.length === ids.length && ids.every((id) => starters.includes(id)) : starters.length === 0;
+        {presets.map(([w, ids], i) => {
+          // One lit at a time: the first preset your lineup matches (E3: "Best lately" and "Same as Ep 7" both lit).
+          const matches = ([, xs]: [string, string[] | null]) => (xs ? xs.length > 0 && starters.length === xs.length && xs.every((id) => starters.includes(id)) : starters.length === 0);
+          const on = matches([w, ids]) && presets.findIndex(matches) === i;
           return (
             <button
               key={w}
@@ -946,15 +964,17 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
               data-lineup-preset={w}
               aria-pressed={on}
               onClick={() => onStarters(ids ? ids.filter((id) => !stuck.has(id)).concat(starters.filter((id) => stuck.has(id) && !ids.includes(id))).slice(0, l.slots) : starters.filter((id) => stuck.has(id)))}
-              className={`nd-press h-[34px] flex-none whitespace-nowrap rounded-full px-3 text-[13.5px] font-bold ${on ? "bg-foreground text-background" : "bg-secondary text-foreground"}`}
+              className={`nd-press inline-flex h-[34px] flex-none items-center gap-1 whitespace-nowrap rounded-full px-3 text-[13.5px] font-bold ${on ? "bg-foreground/12 text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}
             >
+              {on && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
               {w}
             </button>
           );
         })}
       </div>
       <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
-        Your {roster.length} · last 5 episodes
+        Your {roster.length}
+        {scored ? " · last 5 episodes" : ""}
       </p>
       {[...still, ...gone].map((c) => {
         const on = starters.includes(c.id);
@@ -966,21 +986,24 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf }: 
             aria-pressed={on}
             disabled={c.left}
             onClick={() => toggle(c.id)}
-            className={`nd-press grid w-full grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""}`}
+            className={`nd-press grid grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""} ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-foreground/[0.07] px-2" : "w-full"}`}
           >
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
             <span className="min-w-0">
               <b className="block truncate text-[15.5px]">{c.name}</b>
               <small className="text-[12.5px] text-muted-foreground">
-                {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : `${c.points ?? 0} ${c.points === 1 ? "pt" : "pts"} this season`}
+                {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "pt" : "pts"} this season`}
                 {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
                 {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
               </small>
             </span>
             {c.left ? <span /> : <Spark points={lastFive(g, c.id)} />}
-            <span aria-hidden className={`grid size-[26px] place-items-center rounded-full ${on ? "bg-chyron text-chyron-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
-              {on && <Check className="size-4" strokeWidth={3} />}
-            </span>
+            {c.left ? <span /> : (
+              // Chosen on the grey lift with a bone tick (round e3r check: three yellow ticks beside the yellow Save; Save is the one yellow).
+              <span aria-hidden className={`grid size-[26px] place-items-center rounded-full ${on ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
+                {on && <Check className="size-4" strokeWidth={3} />}
+              </span>
+            )}
           </button>
         );
       })}

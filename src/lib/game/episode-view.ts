@@ -41,6 +41,8 @@ export interface OutFace {
   place: number | null;
   /** Knocked out (not a finalist). */
   knocked: boolean;
+  /** On the viewer's team (round e3r §6: the out slide tags your own). */
+  mine?: boolean;
 }
 
 /** One game's line for an episode: "+6" and who scored it, "Survived", "All safe". */
@@ -346,7 +348,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const left = (ep as { lineupBackups?: Record<string, unknown> }).lineupBackups?.[me] ? chosen.filter((id) => !started.has(id)).map(goneOf) : [];
     const forOf = new Map(came.map((id, i) => [id, left[i] ?? null]));
     lineup = {
-      gameName: game.gameName,
+      gameName: game.name || game.gameName,
       starters: b.started.map((s) => ({ name: s.c.name, photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: s.items.filter((i) => !tells(s.c, i.type ?? "")).map((i) => i.label).join(" · "), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
@@ -355,7 +357,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   }
 
   let part: RevealGame | null = null;
-  const base = { leagueId: game.leagueId, gameName: game.gameName, gameType: game.gameType };
+  const base = { leagueId: game.leagueId, gameName: game.name || game.gameName, gameType: game.gameType };
   if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };
@@ -407,14 +409,16 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const table: RevealTable = {
     leagueId: game.leagueId,
     // A game in stages: the overall ("Overall standings", as its page says it), never its kind ("Stages").
-    gameName: StateLogic.StageLogic.on(full) ? "Overall" : game.gameName,
+    gameName: StateLogic.StageLogic.on(full) ? "Overall" : game.name || game.gameName,
     rows: now.map((r) => {
       const b = at(was, r.playerId) ?? r;
       return { playerId: r.playerId, userId: r.userId, name: r.name, you: r.you, before: { place: b.place, rank: b.rank, total: b.total }, after: { place: r.place, rank: r.rank, total: r.total } };
     }),
   };
 
-  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out: outsOf(after, ep), happened: happenedIn(after, ep), lineup, game: part, predictions, table };
+  const team = new Set(at(now, me)?.team ?? []);
+  const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
+  return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -433,7 +437,7 @@ export function revealAcross(parts: RevealPart[]) {
   const first = parts.find((p) => p.out.length || p.happened.length) ?? parts[0];
   return {
     stage: parts.some((p) => p.stage === "early") ? ("early" as const) : ("final" as const),
-    out: first.out,
+    out: first.out.map((o) => (parts.some((p) => p.out.some((x) => x.id === o.id && x.mine)) ? { ...o, mine: true } : o)),
     happened: first.happened,
     lineup: parts.find((p) => p.lineup)?.lineup ?? null,
     games: parts.map((p) => p.game).filter((g) => !!g),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
 import { useGameSettingsPage } from "../backstage/game-settings";
@@ -22,6 +22,7 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
+import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
 // The season's lifecycle on the league page (Lane B round 1, docs/design-round/game-page-lifecycle.md; show-games-build.md slice 4;
 // the mock's state-finale and state-over-* frames): the finale's picks leading My team while they're due, and Final, the first tab
@@ -168,9 +169,19 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
 }
 
 /** The header's line once it's over: the winner's tile, "Final · Sam won", and you (a one-episode game: which episode). */
-export function FinalLine({ gl, champs, oneEp = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null }) {
+export function FinalLine({ gl, champs, oneEp = null, solo = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null }) {
   const you = gl.you;
   const youWon = champs.list.some((p) => p.you);
+  // Alone (round e3r §5): your total against your best lineup, never "You won" against nobody.
+  if (solo && you)
+    return (
+      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+        <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
+        <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
+          <b className="text-[15.5px] text-foreground">Final · {num(you.value)} pts</b> · {solo}
+        </span>
+      </div>
+    );
   return (
     <div data-your-line data-final-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       {champs.list.slice(0, 2).map((p) => (
@@ -197,14 +208,116 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null }: { show: S
         <div className="mt-1">{again}</div>
       </div>
     );
+  // Alone (round e3r §5): no podium of one; the season against your best lineup.
+  if (gl.field.length === 1 && wg.gameType === "active-roster" && gl.you)
+    return (
+      <div data-final-tab="solo">
+        <SoloSeason show={show} wg={wg} />
+        <SeasonBest show={show} wg={wg} gl={gl} champ={champs.list[0] ?? null} />
+        <YourSeasonPicks show={show} wg={wg} />
+        <div className="mt-4">{again}</div>
+      </div>
+    );
   return (
     <div data-final-tab>
-      <Podium podium={champs.podium} onPerson={(id) => drill.open({ kind: "you-them", playerId: id })} />
+      <Champion wg={wg}>
+        <Podium podium={champs.podium} onPerson={(id) => drill.open({ kind: "you-them", playerId: id })} />
+      </Champion>
+      <HowTheyWon show={show} wg={wg} gl={gl} />
       {gl.you && <YourSeason show={show} wg={wg} gl={gl} />}
       <SeasonBest show={show} wg={wg} gl={gl} champ={champs.list[0] ?? null} />
       <YourSeasonPicks show={show} wg={wg} />
       <div className="mt-4">{again}</div>
     </div>
+  );
+}
+
+/** The champion's moment (round e3r §5): the first time you open Final after the finale, the plates rise and the steps fill, once. */
+function Champion({ wg, children }: { wg: GameView; children: ReactNode }) {
+  const k = `gys.champion.${wg.leagueId}`;
+  // Read once, on the phone (the page draws Final from its read, never on the server); marked seen after it's drawn.
+  const [on] = useState(() => {
+    try {
+      return typeof window !== "undefined" && !localStorage.getItem(k);
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(k, "1");
+    } catch {
+      /* private mode: it plays again next time */
+    }
+  }, [k]);
+  return (
+    <div data-champion-moment={on ? "on" : "seen"} className={on ? "nd-champ" : undefined}>
+      {children}
+    </div>
+  );
+}
+
+/** How the champion won, one line under the podium for every seat (round e3r §5; E3: "nothing says how the champion won"): the margin,
+ *  since when they led, their best night. A points game's; head to head's podium says its final already. */
+function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+  if (["streak", "record", "weeks", "lines"].includes(gl.design.value) || wg.matchups) return null;
+  const rows = [...wg.table].sort((a, b) => a.place - b.place);
+  const champ = rows[0];
+  if (!champ) return null;
+  const tie = rows.filter((r) => r.place === champ.place).length > 1;
+  const line = howTheyWon(wg, champ, rows[1] ?? null, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie });
+  return (
+    <p data-how-won className="mx-1 mt-2.5 text-[15px] font-semibold leading-snug">
+      {line}
+    </p>
+  );
+}
+
+/** Solo's Final (round e3r §5): the season total, how much of your best possible lineup you got, and each episode yours against it. */
+export function SoloSeason({ show, wg }: { show: ShowData; wg: GameView }) {
+  const you = wg.you!;
+  const y = bestLineup(you, slotsOf(wg));
+  const top = Math.max(1, ...(y?.weeks ?? []).map((w) => Math.max(w.best, w.got)));
+  return (
+    <section data-solo-season className="rounded-[14px] bg-card p-3.5">
+      <p className="type-caption text-[14px] tracking-[0.04em] text-muted-foreground">Your season · {wg.name}</p>
+      <div className="mt-3 flex items-end gap-3">
+        <b className="type-num text-[72px] leading-[0.9]">{num(you.total)}</b>
+        <span className="pb-1 text-[15px] leading-tight text-muted-foreground">
+          pts
+          {y && (
+            <>
+              <br />
+              <b className="text-foreground">{y.pct}% of your best lineup</b>
+            </>
+          )}
+        </span>
+      </div>
+      {y && (
+        <>
+          <div className="mt-4 flex items-end gap-[3px]" role="img" aria-label={`Each episode, your starters against your best possible lineup: ${y.weeks.map((w) => `${epName(show.words, w.episode, "short")} ${num(w.got)} of ${num(w.best)}`).join(", ")}`}>
+            {y.weeks.map((w) => (
+              <span key={w.episode} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span className="relative flex h-[72px] w-full max-w-[18px] items-end">
+                  <i className="absolute inset-x-0 bottom-0 rounded-t-[2px] shadow-[inset_0_0_0_1.5px_var(--edge)]" style={{ height: `${Math.round((w.best / top) * 70) + 2}px` }} />
+                  <i className={`relative block w-full rounded-t-[2px] ${w.got >= w.best ? "bg-good" : "bg-foreground"}`} style={{ height: `${Math.round((Math.max(0, w.got) / top) * 70) + 2}px` }} />
+                </span>
+                <small className="text-[10.5px] text-muted-foreground">{w.episode}</small>
+              </span>
+            ))}
+          </div>
+          {/* The key, a line a meaning (round e3r check: it broke mid-phrase); the best night is the season's best below, once. */}
+          <p className="mt-2 text-[13px] leading-snug text-muted-foreground">
+            <i className="mr-1 inline-block size-2.5 rounded-[2px] bg-foreground align-[-1px]" />
+            Your starters · <i className="mr-1 inline-block size-2.5 rounded-[2px] shadow-[inset_0_0_0_1.5px_var(--edge)] align-[-1px]" />
+            your best possible lineup
+            <br />
+            <i className="mr-1 inline-block size-2.5 rounded-[2px] bg-good align-[-1px]" />
+            You started your best that night
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -317,7 +430,18 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
   const line = (pi: number) => cum[pi].map((_, e) => `${x(e).toFixed(1)},${y(placeAt(pi, e)).toFixed(1)}`).join(" ");
   const before = T > 1 ? placeAt(yi, T - 2) : null;
   const end = placeAt(yi, T - 1);
-  const story = before !== null && before !== end ? `${ord(before)} going into the finale · ${end > before ? "it dropped you" : "it lifted you"} to ${ord(end)}` : "Your place after each episode";
+  // A line for every seat (round e3r §5): a winner who led said too, never only "Your place after each episode".
+  const since = end === 1 ? ledSince(wg, you.playerId) : null;
+  const story =
+    before !== null && before !== end
+      ? `${ord(before)} going into the finale · ${end > before ? "it dropped you" : "it lifted you"} to ${ord(end)}`
+      : since != null && since > 1
+        ? `Led from ${epName(show.words, since, "short")} to the end`
+        : since === 1
+          ? "Led from the first episode to the end"
+          : before !== null
+            ? `${ord(before)} going into the finale · still ${ord(end)} at the end`
+            : "Your place after each episode";
   const colour = look.colour(you.userId ?? you.playerId);
   return (
     <section data-your-season className="mt-3 rounded-[14px] bg-card p-3.5">
@@ -336,7 +460,7 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
         {gl.field.map((p, pi) => (pi === yi ? null : <polyline key={p.playerId} points={line(pi)} fill="none" stroke="var(--edge)" strokeWidth={1.2} strokeOpacity={0.45} />))}
         <polyline points={line(yi)} fill="none" stroke={colour} strokeWidth={3} strokeLinejoin="round" />
         {cum[yi].map((_, e) => (
-          <circle key={e} cx={x(e)} cy={y(placeAt(yi, e))} r={e === best || e === worst ? 5.5 : 3} fill={e === best ? "var(--good)" : e === worst ? "var(--live)" : colour} stroke="var(--card)" strokeWidth={e === best || e === worst ? 2 : 0} />
+          <circle key={e} cx={x(e)} cy={y(placeAt(yi, e))} r={e === best || e === worst ? 5.5 : 3} fill={e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={e === best || e === worst ? 2 : 0} />
         ))}
         <text x={x(T - 1) + 8} y={y(placeAt(yi, T - 1)) + 4} className="fill-foreground font-extrabold">
           {ord(end)}
@@ -344,7 +468,8 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
       </svg>
       <p className="mt-1 text-[13px] text-muted-foreground">
         <i className="mr-1 inline-block size-2.5 rounded-full bg-good align-[-1px]" />
-        Best night {epW(best)}, {signed(mine[best])} · <i className="mr-1 inline-block size-2.5 rounded-full bg-live align-[-1px]" />
+        Best night {epW(best)}, {signed(mine[best])} · {/* The worst night a hollow ring: a low score isn't going home (red is for leaving). */}
+        <i className="mr-1 inline-block size-2.5 rounded-full shadow-[inset_0_0_0_2px_var(--muted-foreground)] align-[-1px]" />
         worst {epW(worst)}, {signed(mine[worst])}
       </p>
     </section>
@@ -442,6 +567,24 @@ function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
 
 // ---------- a waiver window: the block on My team, the claim sheet, the run's sheet ----------
 
+/**
+ * When a claim plays, in episodes, the one sentence the game page and Waivers both say (round e3r check: Waivers said "in for Ep 12"
+ * for castaways who went home in Ep 12 while the game page said Ep 13). At your own pace: your next lineup, open until you start
+ * watching it. Together: the next to air if claims run before it, else the one after (missing the next). Past the finale, never.
+ */
+export function claimPlays(show: ShowData, leagueId: string, due: string | null | undefined): string | null {
+  const g = show.play?.find((x) => x.leagueId === leagueId);
+  const up = show.upNext;
+  const last = episodesOf(show);
+  const own = !!g?.ownPace;
+  const n = own && g?.lineup ? g.lineup.episode : up?.airAt && due ? (Date.parse(due) < Date.parse(up.airAt) ? up.number : up.number + 1) : null;
+  if (n == null) return null;
+  if (last > 0 && n > last) return "after the finale: no more episodes";
+  return !own && up && n > up.number ? `misses Ep ${up.number}, in for Ep ${n}` : `in for Ep ${n}`;
+}
+
+const andNames = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
 const ordW = (n: number) => ["1st", "2nd", "3rd"][n - 1] ?? `${n}th`;
 
 /** The waiver block (the lifecycle's section 1, "A waiver window"): above the lineup while a window is open, one of three states, one
@@ -453,7 +596,7 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
   const when = (iso: string | null | undefined) => (iso ? lockTime(Date.parse(iso)) : null);
   const faceOf = (id: string) => wk.team.find((f) => f.id === id) ?? wk.free.find((f) => f.id === id) ?? null;
   const box = (tone: "due" | "good" | "calm", kids: ReactNode, data: string) => (
-    <section data-waiver-block={data} className={`mb-3 rounded-[14px] bg-card p-3.5 ${tone === "due" ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : tone === "good" ? "shadow-[inset_0_0_0_2px_var(--good)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+    <section data-waiver-block={data} className={`mb-3 rounded-[14px] bg-card p-3.5 ${tone === "good" ? "shadow-[inset_0_0_0_2px_var(--good)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
       {kids}
     </section>
   );
@@ -499,7 +642,14 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
   if (wk.nobodyFree) return box("calm", head(out, `${firstName(out.name)} went home in ${ep(out.out ?? wg.through)}`, "Nobody's free to come in: everyone still in is on a team", true), "nobody");
   const claim = wk.spots.find((x) => x.dropId === dropId)?.addIds ?? [];
   const pos = wk.order.findIndex((o) => o.you) + 1;
-  const safety = [wk.period?.due ? `Claims run ${when(wk.period.due)}` : null, !wk.shared && pos > 0 ? `you claim ${ordW(pos)} of ${wk.order.length}` : null].filter(Boolean).join(" · ");
+  const plays = claimPlays(show, wg.leagueId, wk.period?.due);
+  const safety = [wk.period?.due ? `Claims run ${when(wk.period.due)}${plays ? ` · ${plays}` : ""}` : null, !wk.shared && pos > 0 ? `you claim ${ordW(pos)} of ${wk.order.length}` : null].filter(Boolean).join(" · ");
+  // Every replacement owed, by name (E3: the card named one of three while the sheet named all three).
+  const owed = wk.replace.map(faceOf).filter((f): f is NonNullable<typeof f> => !!f);
+  // One yellow a screen (round e3r check): a lineup with a spot the bench can fill now leads, so this button is the quiet one then.
+  const L = wg.lineup;
+  const fillNow = !!L && !L.locked && L.starters.length < Math.min(L.slots, L.roster.filter((id) => !wg.cast.find((c) => c.id === id)?.left).length);
+  const btn = fillNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground";
   if (claim.length) {
     const names = claim.map((id) => firstName(faceOf(id)?.name));
     return box(
@@ -527,10 +677,32 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
   return box(
     "due",
     <>
-      {head(out, `${firstName(out.name)} went home in ${ep(out.out ?? wg.through)}`, "You're owed a replacement", true)}
-      <button type="button" data-waiver-claim onClick={onClaim} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron text-[17px] font-extrabold text-chyron-foreground">
-        Replace {firstName(out.name)}
-      </button>
+      {owed.length > 1 ? (
+        <div className="flex items-center gap-2.5">
+          <span className="flex flex-none -space-x-2.5">
+            {owed.slice(0, 3).map((f) => (
+              <Face key={f.id} src={f.photo} name={f.name} out className="size-11 rounded-[8px] ring-2 ring-card grayscale" />
+            ))}
+          </span>
+          <span className="min-w-0">
+            <b data-waiver-owed={owed.length} className="block text-[17px] leading-tight">{owed.length} owed · {andNames(owed.map((f) => firstName(f.name)))}</b>
+            <small className="text-[13.5px] text-muted-foreground">
+              {new Set(owed.map((f) => f.out)).size === 1 ? `${owed.length === 2 ? "Both" : "All"} went home in ${ep(owed[0].out ?? wg.through)}` : owed.map((f) => `${firstName(f.name)} ${ep(f.out ?? wg.through)}`).join(" · ")}
+            </small>
+          </span>
+        </div>
+      ) : (
+        head(out, `${firstName(out.name)} went home in ${ep(out.out ?? wg.through)}`, "You're owed a replacement", true)
+      )}
+      {owed.length > 1 ? (
+        <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+          Replace all {owed.length}
+        </NavLink>
+      ) : (
+        <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+          Replace {firstName(out.name)}
+        </button>
+      )}
       <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
         {safety}
         {wk.fallback ? `${safety ? ". " : ""}No claim by then? You get the free castaway with the most points.` : ""}

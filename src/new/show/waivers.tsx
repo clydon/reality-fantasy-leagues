@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronRight, CircleHelp, Play, Plus, RefreshCw, Zap } from "lucide-react";
-import { airTime, calm, ticks } from "../clock";
+import { airTime, lockTime } from "../clock";
+import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
 import { gameColour, gameInk, ordinal } from "../games";
 import { NavLink, useNav } from "../nav";
@@ -142,7 +143,7 @@ export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; ru
 function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean }) {
   const nm = useContext(CastNames);
   const ran = usePushedPage("waivers-ran", ["wv", "run"]);
-  const label = many ? `${week.gameName} waivers` : "Waivers";
+  const label = many ? `${week.name} waivers` : "Waivers";
   if (run) {
     const { players } = byPlayer(run);
     const lead = players[0];
@@ -239,7 +240,7 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
         <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
           <span className="type-caption text-[19px]">Waivers ran</span>
           <span className="text-[13px] text-plate-muted">
-            {mine ? "See who you got" : "See who got who"} · {week.gameName} · after Episode {week.run.episode}
+            {mine ? "See who you got" : "See who got who"} · {week.name} · after Episode {week.run.episode}
           </span>
         </span>
         <span className="grid place-items-center px-3">
@@ -299,7 +300,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
           status={
             week && (data.data?.games.length ?? 0) < 2 ? (
               <>
-                {week.gameName}
+                {week.name}
               </>
             ) : null
           }
@@ -328,7 +329,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
                   className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === week.leagueId ? "bg-foreground text-background" : "bg-secondary"}`}
                 >
                   <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-                  {g.gameName}
+                  {g.name}
                 </button>
               ))}
             </div>
@@ -404,22 +405,12 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
         <Quiet week={week} show={show} />
       )}
       {!week.revealFirst && rows}
-      <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.gameName} />
+      <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.name} />
       <div className="h-28" />
     </>
   );
 }
 
-/** How far off a deadline is, said once and calmly (step 8: no countdown ticking seconds): "in 2 days", "tomorrow", "in 6 hours",
- *  "in 40 min", "now". */
-function stated(t: number, now: number): string {
-  if (!ticks(t, now)) return calm(t, now);
-  const m = Math.max(0, Math.round((t - now) / 60_000));
-  if (m < 1) return "now";
-  if (m < 60) return `in ${m} min`;
-  const h = Math.round(m / 60);
-  return h === 1 ? "in an hour" : `in ${h} hours`;
-}
 
 /** Each person's points by episode, the season's stats read (the picker's), and how far they count. */
 function useEpisodePoints(seasonId: string, couchId: string | null) {
@@ -553,14 +544,16 @@ function WaiverFaceSheet({ seasonId, show, face, onClose, foot }: { seasonId: st
  * isn't there... I'd rather the Swap button exist and it bring up Who comes in for Carter"): who's leaving, by face, the deadline
  * once, and Swap (the page's one yellow) opening the picker. Once claimed, the quiet panel: who's leaving, who comes in, Change.
  */
-function SpotPlate({ out, add, line, onSwap, onFace }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void }) {
+function SpotPlate({ out, add, line, onSwap, onFace, lead = true }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean }) {
   const nm = useContext(CastNames);
   const due = !add;
+  // The grey lift with the chyron's edge for a spot to fill, never a white plate (round e3r §7, the No White Blocks Rule); one yellow
+  // Swap on the screen, the first spot's (the One Chyron Rule), the rest the quiet button.
   return (
     <div
       data-wv-plate={due ? "due" : "set"}
       data-wv-spot={out.name}
-      className={`flex min-h-[76px] items-center gap-3 rounded-[3px] py-2.5 pl-2.5 pr-3 ${due ? "bg-plate text-plate-foreground shadow-plate" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}
+      className={`flex min-h-[76px] items-center gap-3 rounded-[3px] py-2.5 pl-2.5 pr-3 ${due ? "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--edge)]" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}
     >
       {add ? (
         // Claimed: who comes in, with who's leaving small and faded at its corner (room for the words beside them).
@@ -577,9 +570,9 @@ function SpotPlate({ out, add, line, onSwap, onFace }: { out: WaiverFace; add: W
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : `Replace ${nm(out.name)}`}
         </b>
-        <small className={`mt-0.5 block text-[13.5px] leading-snug ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
+        <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{line}</small>
       </span>
-      <Btn tone={due ? "must" : "optional"} data-swap={out.name} className="h-11 min-w-[84px] flex-none px-3.5" onClick={onSwap}>
+      <Btn tone={due && lead ? "must" : "optional"} data-swap={out.name} className="h-11 min-w-[84px] flex-none px-3.5" onClick={onSwap}>
         {due ? "Swap" : "Change"}
       </Btn>
     </div>
@@ -619,15 +612,18 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const total = week.spots.length;
   const nameOf = (id: string) => nm(byId.get(id)?.name ?? "someone");
   const due = week.period?.due ? Date.parse(week.period.due) : null;
-  const until = due != null ? airTime(due) : null;
+  const until = due != null ? lockTime(due, now) : null;
   const episode = week.period?.episode ?? null;
+  // When a claim plays, in episodes, as the game page says it (round e3r: league-moments.tsx claimPlays).
+  const plays = claimPlays(show, week.leagueId, week.period?.due);
   // Your team: whoever's on a plate above is a blank slot here, the team's shape kept (the user, 2026-11-16).
   const team = week.team;
   const max = Math.max(1, ...team.flatMap((f) => pts.weeks(f.name).map((v) => v ?? 0)));
   const anyPoints = team.some((f) => pts.weeks(f.name).some((v) => (v ?? 0) !== 0));
   const bars = (f: WaiverFace) => (anyPoints ? <WeekBars values={pts.weeks(f.name)} max={max} /> : null);
   const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} pts`].filter(Boolean).join(" · ");
-  const fallback = week.fallback ? "Forget, and whoever's free with the most points comes in." : "Forget, and the spot stays empty.";
+  // The game page's words (round e3r check: two phrasings of one promise).
+  const fallback = week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? The spot stays empty.`;
 
   return (
     <>
@@ -639,9 +635,10 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
             const adds = spots.get(id) ?? [];
             const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
             const line = add
-              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null].filter(Boolean).join(" · ")
-              : [week.needs, `Out · Ep ${out.out ?? episode}`, until ? `by ${until}` : null, due != null ? stated(due, now) : null].filter(Boolean).join(" · ");
-            return <SpotPlate key={id} out={out} add={add} line={line} onSwap={() => setPicking(id)} onFace={setLooking} />;
+              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
+              : [week.needs, `Out in Ep ${out.out ?? episode}`, until ? `Claim by ${until}` : null, plays].filter(Boolean).join(" · ");
+            const lead = week.replace.find((x) => !(spots.get(x) ?? []).length) === id;
+            return <SpotPlate key={id} out={out} add={add} line={line} lead={lead} onSwap={() => setPicking(id)} onFace={setLooking} />;
           })
         ) : total ? (
           <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} swap${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
@@ -1013,11 +1010,10 @@ function PickSheet({
                     </span>
                     <span className="size-11 flex-none" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <b className="flex items-center gap-1.5 text-[15px]">
-                        <span className="truncate">{f.name}</span>
-                        {k === 0 && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1 text-[11px] text-background">Your pick</span>}
-                        {k > 0 && <span className="type-caption flex-none rounded-[2px] px-1 text-[11px] outline-1 -outline-offset-1 outline-input">Backup</span>}
-                      </b>
+                      {/* The name whole; Your pick and Backup on the line under it (round e3r check: "Aubry B…"). */}
+                      <b className="block truncate text-[15px]">{f.name}</b>
+                      {k === 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] bg-secondary px-1 text-[11px] text-foreground">Your pick</span>}
+                      {k > 0 && <span className="type-caption mr-1.5 inline-block rounded-[2px] px-1 text-[11px] outline-1 -outline-offset-1 outline-input">Backup</span>}
                       {f.tag ? <small className="block truncate text-[12.5px] font-semibold text-good">{f.tag}</small> : <small className="block text-[12.5px] text-muted-foreground">{[role(f.name), f.group?.name].filter(Boolean).join(" · ")}</small>}
                       {stat !== "points" && (
                         <span className="mt-1 block h-1 rounded-[2px] bg-border">
@@ -1300,7 +1296,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
       node: (
         <div>
           <Kick>
-            {week.gameName} · after Episode {run.episode}
+            {week.name} · after Episode {run.episode}
           </Kick>
           <h2 className="type-caption text-[64px] leading-[.9]">
             Waivers
@@ -1469,7 +1465,7 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
       {week && run && (
         <div data-wv-run-page className="px-4 pb-12 pt-4">
           <p className="type-caption text-[14px] tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
-            {week.gameName}
+            {week.name}
           </p>
           <p className="mt-1 text-[14px] text-muted-foreground">
             Ran {airTime(Date.parse(run.at))} · {count} {count === 1 ? "move" : "moves"}

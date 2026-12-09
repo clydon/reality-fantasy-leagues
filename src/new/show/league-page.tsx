@@ -7,6 +7,7 @@ import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
+import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
 import { joinLine, JoinGameSheet } from "../couch/join-game";
 import { toast } from "../ui/toast";
@@ -29,7 +30,7 @@ import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
-import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2 } from "./league-moments";
+import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -229,7 +230,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -250,6 +251,17 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   if (gl.design.measure === "hearts" && wg.coop) {
     bold = `${plural(wg.coop.lives, "life", "lives")} left`;
     rest = `of ${wg.coop.of}, the couch together`;
+  } else if (you && wg.gameType === "active-roster" && !wg.over && wg.through < Math.max(1, wg.from ?? 1)) {
+    // Before anything has scored (round e3r §3): no place yet; when scoring starts, and who's playing.
+    const first = Math.max(1, wg.from ?? 1);
+    const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+    bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
+    rest = gl.field.length > 1 ? `${gl.field.length} playing` : "";
+  } else if (you && gl.field.length === 1 && wg.gameType === "active-roster") {
+    // Alone (round e3r §3): your points against your best possible lineup, never "1st of 1".
+    const y = bestLineup(wg.you!, slotsOf(wg));
+    bold = `${num(you.value)} ${Math.abs(you.value) === 1 ? "pt" : "pts"}`;
+    rest = y ? `${y.pct}% of your best lineup` : "";
   } else if (you) {
     const v = gl.design.value;
     bold =
@@ -263,7 +275,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   }
   // The state's line never repeats what the bold already says ("7–2–1 · 3rd · You missed the playoffs", not "· 3rd · 7–2–1" again).
   const said = new Set(String(bold ?? "").split(" · "));
-  const stateLine = state ? state.split(" · ").filter((x) => !said.has(x)).join(" · ") : state;
+  // A name is never broken at its hyphen ("Drive-" / "by": E3's bots run): a non-breaking hyphen.
+  rest = rest.replace(/-/g, "‑");
+  const stateLine = state ? state.split(" · ").filter((x) => !said.has(x)).join(" · ").replace(/-/g, "‑") : state;
   return (
     <div data-your-line className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       {you && gl.design.measure !== "hearts" && <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />}
@@ -300,7 +314,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
           {eps} {out > from ? "are" : "is"} out
         </b>
         <small className="text-[13px] text-muted-foreground">
-          This game holds at {epName(show.words, wg.through, "short")} until you&apos;ve watched · {reveal.note}
+          {wg.through > 0 ? <>This game holds at {epName(show.words, wg.through, "short")} until you&apos;ve watched</> : <>Watch it to see how your team did</>} · {reveal.note}
         </small>
       </span>
       <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-[15px] font-extrabold text-chyron-foreground disabled:opacity-60">
@@ -502,7 +516,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
 
 function Panel({ children, due = false, data }: { children: ReactNode; due?: boolean; data?: string }) {
   return (
-    <section data-mine-panel={data ?? ""} data-due={due ? "yes" : "no"} className={`rounded-[14px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+    // One yellow on the page (round e3r check: six at once when a move was due): the due card keeps the grey edge; its button holds the
+    // yellow.
+    <section data-mine-panel={data ?? ""} data-due={due ? "yes" : "no"} className="rounded-[14px] bg-card p-3.5 shadow-[inset_0_0_0_1.5px_var(--edge)]">
       {children}
     </section>
   );
@@ -515,7 +531,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1 }: { title: 
         {title}
         {(x2 || times > 1) && <X2 times={times > 1 ? times : 2} />}
       </b>
-      {lock && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-chyron-line" : "text-muted-foreground"}`}>{lock}</span>}
+      {lock && <span className={`flex-none whitespace-nowrap text-[13px] font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
   );
 }
@@ -554,6 +570,13 @@ function LineupEntry(p: LeagueProps) {
   const bench = roster.filter((c) => !L.starters.includes(c.id) && !c.left);
   const gone = roster.filter((c) => c.left);
   const open = Math.max(0, L.slots - starters.length);
+  // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
+  const fillable = Math.min(open, bench.length);
+  // Replacements owed while the lineup has nothing to fill: Waivers' button holds the yellow (one yellow a screen).
+  const owesNow = p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0;
+  const empty = open - fillable;
+  // Nothing has scored yet: no points line, and a line on what starting means (E3: "0 pts · 0 Ep 0", nothing said only starters score).
+  const scored = wg.through >= Math.max(1, wg.from ?? 1);
   const editable = !L.locked && !wg.revealFirst;
   const edit = () => openMove("lineup", wg.leagueId);
   // Waivers just ran: who came in for you is tagged New on the bench (slice 4).
@@ -573,7 +596,7 @@ function LineupEntry(p: LeagueProps) {
             {c.name}
             {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-[11px] font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
-          <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : `${plural(c.points ?? 0, "pt")} · ${last ? signed(last) : "0"} ${epName(show.words, wg.through, "short")}`}</small>
+          <small className="text-[12.5px] text-muted-foreground">{c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : `${plural(c.points ?? 0, "pt")} · ${last ? signed(last) : "0"} ${epName(show.words, wg.through, "short")}`}</small>
         </span>
         {c.left ? <span /> : <Spark points={series(c.id).slice(-5)} />}
         {btn && editable ? (
@@ -595,7 +618,7 @@ function LineupEntry(p: LeagueProps) {
   const twLater = !!tw && (tw.next!.youChoose ? !!tw.next!.choice : !!tw.next!.chosen);
   return (
     <Panel due={n.state === "due"} data="lineup">
-      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={lockWords(p)} due={n.state === "due"} times={times} />
+      <MineHead title={`${epName(show.words, L.episode, "short")} · your lineup${n.opponent ? ` · vs ${n.opponent}` : ""}`} lock={`${L.set && editable && n.state !== "due" && !empty ? "Set · " : ""}${lockWords(p)}`} due={n.state === "due"} times={times} />
       {/* Behind, in a game played together: the lineup still open ahead of this locked week (E3, BACKLOG 448). */}
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {/* A secret role (slice 6): one quiet line, for its holder and for everyone else (never who). */}
@@ -615,25 +638,42 @@ function LineupEntry(p: LeagueProps) {
         Starting · {starters.length} of {L.slots}
         {L.carried && editable ? " · your last lineup carries over" : ""}
       </p>
+      {!scored && (
+        <p data-lineup-rule className="mb-2 text-[13.5px] leading-snug text-muted-foreground">
+          Your {L.slots} starters score {epName(show.words, L.episode, "short")}. The bench scores nothing.
+        </p>
+      )}
       {starters.map((c) => row(c, bench.length ? "Swap" : null))}
-      {Array.from({ length: open }, (_, i) => (
+      {Array.from({ length: fillable }, (_, i) => (
         <div key={`open-${i}`} data-lineup-open className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2">
-          <span aria-hidden className={`grid size-11 place-items-center rounded-[8px] text-[24px] outline-2 -outline-offset-2 outline-dashed ${bench.length ? "text-chyron-line outline-chyron-line" : "text-muted-foreground outline-edge"}`}>
-            {bench.length ? "+" : "–"}
+          <span aria-hidden className="grid size-11 place-items-center rounded-[8px] bg-secondary text-[24px] text-muted-foreground">
+            +
           </span>
           <span className="min-w-0">
-            <b className={`block text-[15.5px] ${bench.length ? "" : "text-muted-foreground"}`}>{bench.length ? "Open spot" : "No one left to start"}</b>
-            <small className="text-[12.5px] text-muted-foreground">{bench.length ? "Start someone from your bench" : wg.page.places.includes("move:waivers") ? "Replace who went home in Waivers" : "Nobody's left on your team to start"}</small>
+            <b className="block text-[15.5px]">Open spot</b>
+            <small className="text-[12.5px] text-muted-foreground">{bench[i] ? "From your bench" : "Start someone from your bench"}</small>
           </span>
-          {bench.length && editable ? (
+          {editable ? (
             <button type="button" data-lineup-act="Start" onClick={edit} className="nd-press h-8 rounded-full bg-secondary px-3 text-[13px] font-extrabold">
-              Start
+              {bench[i] ? `Start ${firstName(bench[i].name)}` : "Start"}
             </button>
           ) : (
             <span />
           )}
         </div>
       ))}
+      {empty > 0 && (
+        <div data-lineup-empty={empty} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2">
+          <span aria-hidden className="grid size-11 place-items-center rounded-[8px] bg-secondary text-[15px] font-extrabold text-muted-foreground">
+            {empty}
+          </span>
+          <span className="min-w-0">
+            <b className="block text-[15.5px]">No one left to start {empty === 1 ? "a spot" : `${empty} spots`}</b>
+            <small className="text-[12.5px] text-muted-foreground">{wg.page.places.includes("move:waivers") ? "Replace who went home in Waivers" : "Nobody's left on your team to start"}</small>
+          </span>
+          <span />
+        </div>
+      )}
       {bench.length > 0 && (
         <>
           <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Bench</p>
@@ -659,8 +699,8 @@ function LineupEntry(p: LeagueProps) {
         </p>
       )}
       {editable && (
-        <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold ${n.state === "due" ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
-          Edit lineup
+        <button type="button" data-edit-lineup onClick={edit} className={`nd-press mt-3.5 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[16px] font-extrabold ${n.state === "due" && (fillable > 0 || !owesNow) ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
+          {n.state === "due" ? "Set your lineup" : cap ? "Edit lineup" : "Presets and stats"}
         </button>
       )}
     </Panel>
@@ -1316,6 +1356,9 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
   const cut = gl.lines.find((l) => l.kind === "cut");
   const stillIn = gl.byPlace.filter((x) => !x.out).length;
   const gridM: PageModel = { ...wm, couch: { ...wm.couch, podium: [], rows: all, cutAfter: cut?.going ? stillIn - cut.going.length : wm.couch.cutAfter } };
+  const lineupGame = wg.gameType === "active-roster";
+  const solo = gl.field.length === 1;
+  const scored = wg.through >= Math.max(1, wg.from ?? 1);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-standings>
       {/* A game in stages: the Overall line, above the ladder. */}
@@ -1345,18 +1388,33 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
       )}
       {/* An Outlast (docs/design-round/outlast-page.md): the race, everyone's castaways in or out, in place of the points ladder. */}
       {outlastOf(wg) && <OutlastStandings show={show} wg={wg} gl={gl} drill={drill} />}
-      {gl.design.measure !== "hearts" && !outlastOf(wg) && (
-        <p className="text-[15px]" data-standing-goal>
-          {gl.standing}
-          {gl.goal && (
-            <>
-              {" · "}
-              <b className="text-chyron-line">{gl.goal}</b>
-            </>
-          )}
+      {/* A lineup game (round e3r §4): before anything has scored no ranks (the grid's Set column is the one list); at the end where
+          you finished, not a chase; alone, your season against your best lineup instead of a ladder of one. */}
+      {lineupGame && solo ? (
+        wg.through >= Math.max(1, wg.from ?? 1) && <SoloSeason show={show} wg={wg} />
+      ) : lineupGame && !scored ? (
+        <p className="text-[15px]" data-standing-goal="before">
+          <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
         </p>
+      ) : lineupGame && wg.over && wg.you ? (
+        <p className="text-[15px]" data-standing-goal="final">
+          <b className="font-semibold">{finishLine(wg.table, wg.you)}</b>
+        </p>
+      ) : (
+        gl.design.measure !== "hearts" && !outlastOf(wg) && (
+          <p className="text-[15px]" data-standing-goal>
+            {gl.standing}
+            {gl.goal && (
+              <>
+                {" · "}
+                <b className="text-chyron-line">{gl.goal}</b>
+              </>
+            )}
+          </p>
+        )
       )}
-      {!outlastOf(wg) && <Ladder {...p} gl={gl} />}
+      {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && <Ladder {...p} gl={gl} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}

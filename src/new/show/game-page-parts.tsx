@@ -469,7 +469,9 @@ const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? Str
 
 /** What a square holds, in a line under the grid. */
 function keyLine(g: GameView, words: ShowData["words"]): string {
-  return keyWords(g).replaceAll("episode", words.episode.toLowerCase());
+  // Once it's over there are no next ones (E3: the finished grid still said they stay hidden).
+  const k = g.over ? keyWords(g).replace(/ The next ones stay hidden until (they lock|they're decided)\./, "") : keyWords(g);
+  return k.replaceAll("episode", words.episode.toLowerCase());
 }
 
 function keyWords(g: GameView): string {
@@ -482,7 +484,7 @@ function keyWords(g: GameView): string {
   if (p.kind === "won") return "Each square is that episode's points; a teal one won the week.";
   if (p.blocks.includes("boots")) return "Each square is how many of their team were still in after it; a red dot, one went home.";
   if (p.kind === "lives") return "Each square is that episode's points; the couch's lives run along the foot.";
-  return "Each square is that episode's points; the week's best is the bright one. The next ones stay hidden until they lock.";
+  return "Each square is that episode's points; the week's best is outlined. The next ones stay hidden until they lock.";
 }
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
@@ -545,7 +547,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
       {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
-        <div className={`${tiles ? "w-[80px]" : "w-[84px]"} flex-none`}>
+        {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
+        <div className="flex-none" style={{ width: Math.min(108, Math.max(tiles ? 80 : 84, 30 + 8.4 * Math.max(...rows.map((s) => (s.you ? 3 : s.name.split(" ")[0].length))))) }}>
           <div className="h-[26px]" />
           {rows.map((s, i) => (
             <div key={s.playerId}>
@@ -571,7 +574,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
             <div className="grid h-[26px]" style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
                 <button key={n} type="button" data-door-episode={n} aria-label={epName(words, n)} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid h-[26px] place-items-center rounded-t-[3px] text-[13px] ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
-                  {epName(words, n, tiles ? "short" : "col")}
+                  {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
+                  {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
                 </button>
               ))}
               {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-[11px] font-extrabold text-muted-foreground" : "type-caption grid h-[26px] place-items-center text-[13px] text-muted-foreground"}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
@@ -695,7 +699,8 @@ function Tile({ g, x }: { g: GameView; x: Square }) {
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
-  return <b className={`${base} ${x.won ? "bg-good text-good-foreground" : x.best ? "bg-foreground text-background" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
+  // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
+  return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
 
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
@@ -805,7 +810,8 @@ export function NextCell({ set, you, due }: { set: boolean | null | undefined; y
 }
 
 function NextTag({ due, children }: { due?: boolean; children: ReactNode }) {
-  return <i className={`type-caption grid size-[26px] place-items-center rounded-[2px] border-[1.5px] border-dashed text-[11px] not-italic tracking-[0.01em] ${due ? "border-foreground text-foreground" : "border-edge text-good"}`}>{children}</i>;
+  // A solid chip (round e3r §4: dashed boxes read as placeholders): Set on a quiet teal, Due outlined in the ink.
+  return <i className={`type-caption grid size-[26px] place-items-center rounded-[3px] text-[11px] not-italic tracking-[0.01em] ${due ? "text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}>{children}</i>;
 }
 
 // ---------- You ----------

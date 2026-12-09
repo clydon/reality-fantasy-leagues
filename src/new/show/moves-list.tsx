@@ -5,7 +5,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { glanceOf, type GlanceM } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { airTime } from "../clock";
+import { lockTime } from "../clock";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -79,7 +79,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: g.leagueId,
       title: gl.now.title,
-      sub: [g.name, gl.now.sub || (paced ? "Change it until you reveal it" : locks ? `Locks ${airTime(Date.parse(locks))}` : "")].filter(Boolean).join(" · "),
+      sub: [g.name, gl.now.sub || (paced ? "Change it until you reveal it" : locks ? `Locks ${lockTime(Date.parse(locks))}` : "")].filter(Boolean).join(" · "),
       due: gl.now.state === "due",
       at: locks ? Date.parse(locks) : null,
       ep: gl.now.ep,
@@ -93,10 +93,11 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
       title: c.title,
-      sub: [m.leagueName, m.deadline ? `Due ${airTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
+      sub: [m.leagueName, m.deadline ? `Due ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
       at: m.deadline ? Date.parse(m.deadline) : null,
-      ep: m.episode ?? null,
+      // A replacement's episode is the one that caused it, not the one the moves are for (round e3r: "Before Ep 12" over Ep 13's).
+      ep: m.kind === "pickup" ? null : (m.episode ?? null),
       go: () => {
         if (c.href) {
           closeMovesList();
@@ -111,7 +112,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   // Soonest first (a replacement owed tonight before the picks that lock at airtime); a tie keeps the games' order.
   const due = rows.filter((r) => r.due).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   const set = rows.filter((r) => !r.due);
-  const until = show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null;
+  const until = show.upNext?.airAt ? lockTime(Date.parse(show.upNext.airAt)) : null;
   // The episode the moves are for: the next one, or the one you're catching up on when every row is for it.
   const eps = new Set(rows.map((r) => r.ep).filter((e): e is number => e != null));
   const forEp = eps.size === 1 ? [...eps][0] : next;
@@ -119,7 +120,9 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   // When it locks: at airtime, said once; something due sooner (a replacement owed) says the first time instead.
   const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
   const soonest = due.map((r) => r.at ?? null).filter((t): t is number => t != null).sort((a, b) => a - b)[0] ?? null;
-  const lockWords = soonest != null && air != null && soonest < air ? `first due ${airTime(soonest)}` : until ? `everything locks ${until}` : null;
+  // At your own pace nothing locks at airtime: the lineup waits until you start watching (round e3r §8).
+  const own = games.length > 0 && games.every((g) => g.ownPace);
+  const lockWords = soonest != null && air != null && soonest < air ? `first due ${lockTime(soonest)}` : own ? "the lineup waits until you start watching" : until ? `everything locks ${until}` : null;
   const subtitle = due.length ? `${due.length} to do${lockWords ? ` · ${lockWords}` : ""}` : until ? `All set · change anything until ${until}` : "All set";
   const row = (r: Row) => (
     <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={r.go} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
@@ -128,7 +131,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
         <small className="text-[13px] text-muted-foreground">{r.sub}</small>
       </span>
       {r.due ? (
-        <span className="inline-flex h-9 items-center gap-1 rounded-full bg-chyron px-3.5 text-[14px] font-extrabold text-chyron-foreground">
+        // One yellow: the first thing to do; the rest the quiet pill (round e3r check).
+        <span className={`inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-[14px] font-extrabold ${r === due[0] ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"}`}>
           Do it
           <ChevronRight className="size-4" aria-hidden />
         </span>

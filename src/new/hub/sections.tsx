@@ -288,7 +288,9 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
     const w = draftSoonWords(soonGame.draftSoon, soonGame.yourRole === "commissioner", (iso) => draftWhen(iso, now), ep);
     plate = { tag: "Draft", tone: w.due ? "due" : "soon", title: w.title, line: soonGame.name, to: w.backstage ? paths.backstage(show.seasonId) : `${paths.showPage(show.seasonId, draftRoomPage(soonGame.draftSoon.kind))}?game=${soonGame.leagueId}` };
   } else if (kind === "set" && up) {
-    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: "Change anything until it airs", to: href };
+    // At your own pace a move waits until you start watching (round e3r §8; E3 fixed the show's screens, the hub said airtime still).
+    const own = show.games.length > 0 && show.games.every((g) => g.ownPace);
+    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: own ? "Change anything until you start watching" : "Change anything until it airs", to: href };
   }
   const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").

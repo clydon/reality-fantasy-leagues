@@ -17,6 +17,8 @@
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
+//   node scripts/dev-test/e2e-play.js overlaps --case=… --pace=…   words over words on each seat's game page and Tonight as the run
+//        left them (overlaps.js): <run>/overlaps.json, OVERLAP lines; --shoot also shoots them into <run>/final/
 //
 // The seats (a set of e2e-create.js's people: --seats=k, the run's own by default so runs side by side never share a maker):
 //   Tinkerer   the playing seat: watches live, every move in the browser (a mis-tap undone, Back out of a sheet half-done)
@@ -522,9 +524,15 @@ async function browserLineup(r, n, k, want) {
       await p.locator("[data-strip]").first().waitFor({ timeout: 60000 });
       await p.waitForTimeout(800);
       await p.locator("[data-strip]").first().click();
-      // The strip opens the episode's to-do list first (Before Ep N): its row for this game's move, Do it.
-      await p.locator("[data-moves-row], [data-starter]").first().waitFor({ timeout: 20000 });
-      if (!(await p.locator("[data-starter]").count())) {
+      // The strip opens the move it names (round e3r: the lineup straight away), or the to-do list when two are due (Before Ep N: its
+      // row for this game's move, Do it), or Waivers when a replacement is the move due (then the lineup from the game page).
+      await p.locator("[data-moves-row], [data-starter], [data-wv-week]").first().waitFor({ timeout: 20000 });
+      if (await p.locator("[data-wv-week]").count()) {
+        r.stripToWaivers = (r.stripToWaivers || 0) + 1;
+        await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+        await p.locator("[data-edit-lineup]").first().waitFor({ timeout: 60000 });
+        await p.locator("[data-edit-lineup]").first().click();
+      } else if (!(await p.locator("[data-starter]").count())) {
         r.tapsToMove = (r.tapsToMove || 0) + 1;
         const row = p.locator("[data-moves-row]", { hasText: /lineup/i });
         await ((await row.count()) ? row.first() : p.locator('[data-moves-row][data-due="yes"], [data-moves-row]').first()).click();
@@ -866,18 +874,26 @@ async function pageFor(p, r) {
 async function standingsOf(p) {
   const tab = p.locator("[data-league-tab-button='standings']").first();
   if (await tab.count()) await tab.click(), await p.waitForTimeout(1200);
-  return p.locator("[data-standings] [data-rung]").evaluateAll((els) =>
+  const rungs = await p.locator("[data-standings] [data-rung]").evaluateAll((els) =>
     els.map((e) => {
       const bs = [...e.querySelectorAll("b")].map((b) => b.textContent.trim());
       return { place: e.querySelector("span")?.textContent.trim() || "", name: bs[0] || "", total: Number((bs[bs.length - 1] || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")) };
     }),
   );
+  if (rungs.length) return rungs;
+  // No ladder (round e3r: before anything has scored, and alone, the season grid is the one list): its names and totals, in order.
+  return p.locator("[data-standings]").first().evaluate((root) => {
+    const names = [...root.querySelectorAll("button[data-restack][data-player]")];
+    const totals = new Map([...root.querySelectorAll("div[data-restack]")].map((d) => [d.getAttribute("data-restack"), d.querySelector("b.type-num")?.textContent.trim() || ""]));
+    // The name is the button's last span (the first is the face tile, its initial).
+    return names.map((b, i) => ({ place: String(i + 1), name: ([...b.querySelectorAll("span")].at(-1)?.textContent || b.textContent).trim(), total: Number((totals.get(b.getAttribute("data-restack")) || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")) }));
+  }).catch(() => []);
 }
 /** Checks read again with what a run learned after it was written: lock words by lockAgrees; a finished game (a champion check ran)
  *  shows its Final tab, not the team's rows, so who's out isn't read there; with no move left (Ep null), the week a seat is on, locked,
  *  is right. */
 function rejudge(checks) {
-  const over = checks.some((c) => c.what === "the champion is named");
+  const over = checks.some((c) => c.what === "the champion is named" || c.what.startsWith("the end is said"));
   const none = checks.some((c) => c.what === "the move due: which episode" && /Ep null/.test(c.want));
   for (const c of checks) {
     if (c.what === "the move due: when it locks") c.ok = none ? /Locked/.test(c.saw || "") || c.ok : lockAgrees(c.want, c.saw);
@@ -977,8 +993,10 @@ async function atMark(r, mark, n) {
       if (eng.ahead.length) add("nothing ahead: their castaways gone after their mark aren't shown gone", !eng.ahead.some((x) => pg.goneRows.includes(x)), pg.goneRows.join(", ") || "nobody shown gone", `still in for them: ${eng.ahead.join(", ")}`);
       if (eng.over) {
         const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
-        const says = /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
-        add("the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
+        // Alone there's nobody to beat (round e3r §5): the final line gives the season's points against your best lineup instead.
+        const alone = CASE === "solo";
+        const says = alone ? /Final · [\d.]+ pts/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
+        add(alone ? "the end is said (alone: the season's points, no podium of one)" : "the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
       } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
       return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };
     });
@@ -1109,7 +1127,40 @@ async function down() {
   console.log(`removed ${n} game(s), ${shows.length} season cop${shows.length === 1 ? "y" : "ies"}`);
 }
 
+/** Words over words (docs/DESIGN-PROCESS.md, the screenshot story): each seat's game page (every tab) and Tonight as the run left
+ *  them, at 390, through overlaps.js; writes <run>/overlaps.json and prints OVERLAP lines. Reports; fails nothing. */
+async function overlaps() {
+  const r = load() ?? JSON.parse(fs.readFileSync(CHECKPOINT, "utf8"));
+  const { overlapsDown } = require("./overlaps");
+  const found = [];
+  // --shoot: the same pages shot at 390 into <run>/final/ (a story's frames re-taken after a last fix).
+  const shoot = has("shoot") ? path.join(OUT, "final") : null;
+  if (shoot) fs.mkdirSync(shoot, { recursive: true });
+  for (const seat of r.seats) {
+    await asSeat(seat, r.couchId, async (p) => {
+      await pageFor(p, r);
+      const tabs = await p.locator("[data-league-tab-button]").evaluateAll((els) => els.map((e) => e.getAttribute("data-league-tab-button")));
+      for (const t of tabs) {
+        await p.locator(`[data-league-tab-button='${t}']`).first().click().catch(() => {});
+        await p.waitForTimeout(900);
+        if (shoot) await E2E.shot(p, path.join(shoot, `${seat.arch}-game-${t}.jpg`));
+        for (const pair of await overlapsDown(p, H)) found.push({ seat: seat.label, page: `game · ${t}`, pair });
+      }
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-strip], [data-next-episode], [data-progress]").first().waitFor({ timeout: 60000 }).catch(() => {});
+      await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+      await p.waitForTimeout(2000);
+      if (shoot) await E2E.shot(p, path.join(shoot, `${seat.arch}-tonight.jpg`));
+      for (const pair of await overlapsDown(p, H)) found.push({ seat: seat.label, page: "tonight", pair });
+    });
+  }
+  fs.writeFileSync(path.join(OUT, "overlaps.json"), JSON.stringify(found, null, 1));
+  for (const f of found) console.log(`OVERLAP ${RUN} ${f.seat} ${f.page}: ${JSON.stringify(f.pair)}`);
+  log(`${found.length} overlap(s)`);
+}
+
 async function main() {
+  if (cmd === "overlaps") return overlaps();
   if (cmd === "run") return run();
   if (cmd === "down") return down();
   if (cmd === "report") return report();
