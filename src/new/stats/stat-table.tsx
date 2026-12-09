@@ -316,8 +316,10 @@ export function StatTable({
   const fitC = Math.max(1, Math.min(cols2.length, Math.floor((W - nameW - endW) / 66)));
   const scrollsC = cols2.length > fitC;
   const colW = Math.floor((W - nameW - (scrollsC && !ring ? 0 : endW)) / fitC);
-  const grid = `${nameW}px repeat(${cols2.length}, ${colW}px) ${endW}px`;
-  const plateRoom = nameW - pad - 38 - 6;
+  // The names borrow the first column's empty left (its numbers and head sit right, so they never move): up to 40px, leaving it 58.
+  const lend = Math.max(0, Math.min(40, colW - 58));
+  const grid = `${nameW + lend}px ${colW - lend}px${cols2.length > 1 ? ` repeat(${cols2.length - 1}, ${colW}px)` : ""} ${endW}px`;
+  const plateRoom = nameW + lend - pad - 38 - 6;
   const sortBy = (c: Col) => setSort(c.id === col.id ? { col: c.id, flip: !flip } : { col: c.id, flip: !pick && c.better === "lower" && !c.per });
   const calmRow = (x: Row) => {
     const can = canPick(x);
