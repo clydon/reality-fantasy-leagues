@@ -11,12 +11,20 @@
 //   shots       the game page, Tonight, the move sheet, the reveal, the standings, at 390, as that seat (for ui-review.js pack: the
 //               subjective verdict is the review stage's, never this script's).
 //
-//   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy] [--seats=k]
+// The game's weekly move is read from the game as made (kindOf): a lineup (the Fantasy league: --base=fantasy, a blind draft first)
+// or a pool's pick (Last one standing: --base=lives, no draft; pick who stays, 2 lives, a buyback). A pool's pick is made in the
+// browser from Tonight's strip or the game page (six faces there, the rest through Stats), its faces read against
+// PickEmLogic.eligibility; the marks read lives, who's out, best streaks and the last-one-standing order against the engine. Playing
+// together, the playing seat's reveal is "Seen it?" on Tonight (BACKLOG 451), asked once the episode has ended and its results are in.
+//
+//   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
 //        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
+//   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
+//        (no moves, no reveals): <run>/mark-look/, NOT lines for what fails (checks written after a run, or a fix landed since)
 //   node scripts/dev-test/e2e-play.js overlaps --case=… --pace=…   words over words on each seat's game page and Tonight as the run
 //        left them (overlaps.js): <run>/overlaps.json, OVERLAP lines; --shoot also shoots them into <run>/final/
 //
@@ -214,6 +222,8 @@ async function makeGame(r) {
   if (PACE === "strict") await strictInBackstage(r, p, dir);
   const st = await stateOf(r.leagueId);
   r.made = { pace: paceOf(st), type: st.settings.leagueTypeId, players: st.players.map((x) => ({ id: x.id, name: x.name, bot: !!x.automated })) };
+  // The game's weekly move, as the engine reads it: a pool's pick (score.by 'survive'), else a lineup (the Fantasy league's).
+  r.kind = kindOf(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
 }
 /** Backstage › Game settings › How moves lock › Late moves: None (everything locks when it airs). */
@@ -233,6 +243,9 @@ async function strictInBackstage(r, p, dir) {
 }
 
 const stateOf = async (id) => (await one("SELECT state FROM leagues WHERE id = $1", [id])).state;
+/** The game's weekly move: "pool" (a pick who stays, score.by 'survive') or "lineup". */
+const kindOf = (st) => (S().gameOf(st).score.by === "survive" ? "pool" : "lineup");
+const kind = (r) => r.kind || "lineup";
 /** The game's pace as the engine reads it (GhostLogic.pace). */
 function paceOf(st) {
   const G = S().GhostLogic;
@@ -437,6 +450,7 @@ function lineupFor(st, seat, pid, k) {
 
 /** Episode n's moves for the seats that make theirs before it airs (the Fan, behind, after it airs: lateMoves). */
 async function movesBefore(r, n) {
+  if (kind(r) === "pool") return poolMovesBefore(r, n);
   const did = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] }).moves;
   for (const seat of r.seats) {
     if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
@@ -620,9 +634,316 @@ async function browserLineup(r, n, k, want) {
   return `Ep ${k}: set ${want.map((id) => castName(st, id).split(" ")[0]).join(", ")} in the browser (${via === "tonight" ? "Tonight's strip" : "the game page"})${ok ? "" : " — NOT as tapped"}${toast ? `; said "${toast}"` : ""}`;
 }
 
+// ---------- a pool's weekly pick (the Survival pool with lives; any game whose move is a pick who stays) ----------
+
+/** What the engine lets a seat pick for episode k, as it has watched to `mark` (PickEmLogic.eligibility on its view: someone gone
+ *  after its mark is still in for it): { available, blocked, out, ended, view }. */
+function poolChoices(st, pid, k, mark) {
+  const view = S().GhostLogic.viewFor(st, pid, mark);
+  const ep = epRow(view, k);
+  if (!ep) return { available: [], blocked: {}, out: null, ended: null, view };
+  return { out: null, ended: null, ...S().PickEmLogic.eligibility(view, ep.id, pid), view };
+}
+/** A seat's pick for episode k as the engine holds it (its castaway id), or null. */
+function pickOf(st, k, pid) {
+  const ep = epRow(st, k);
+  const pk = ep ? S().PickEmLogic.pickFor(st, ep.id, pid) : null;
+  return pk ? pk.castawayId : null;
+}
+/** A seat's pick by its habit: the Tinkerer the likeliest to stay (the sharpest read), the Fan its own taste, the others the first
+ *  they see. */
+const pickBy = (seat, view, available) => preferOf(seat, view, available)[0] || null;
+const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
+/** Episode n's picks for the seats that make theirs before it airs (the Fan at own pace, after it airs: lateMoves). A seat out of the
+ *  pool has nothing to pick; behind in a game played together a seat picks from who it has seen. */
+async function poolMovesBefore(r, n) {
+  const e = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] });
+  for (const seat of r.seats) {
+    if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
+    if (opt("hands-off") === seat.arch) {
+      e.moves[seat.label] = "left to the browser (--hands-off)";
+      continue;
+    }
+    if (seat.arch === "forgets" && n === FORGET) {
+      e.moves[seat.label] = "forgot (no pick this week)";
+      continue;
+    }
+    const st = await stateOf(r.leagueId);
+    const pid = r.pids[seat.username];
+    const k = await moveEpisode(r, seat, n);
+    const seenTo = Math.min(await markOf(r, seat), k - 1);
+    const ch = poolChoices(st, pid, k, seenTo);
+    if (ch.out != null || ch.ended != null) {
+      e.moves[seat.label] = ch.out != null ? `out of the pool since Ep ${ch.out}` : `the pool ended at Ep ${ch.ended}`;
+      continue;
+    }
+    const want = pickBy(seat, ch.view, ch.available);
+    if (!want) {
+      e.moves[seat.label] = `nobody to pick for Ep ${k}`;
+      continue;
+    }
+    if (seat.arch === "live") {
+      if (n === 3 || n === 6) await poolRuleProbes(r, seat, n, k, ch);
+      e.moves[seat.label] = await browserPick(r, n, k, want, ch);
+    } else e.moves[seat.label] = await apiPick(r, seat, k, want, { behind: seenTo < k - 1 });
+  }
+}
+
+/** A pick through the pick route, as the seat. Returns what happened, in words. */
+async function apiPick(r, seat, k, want, { behind = false } = {}) {
+  const st = await stateOf(r.leagueId);
+  const ep = epRow(st, k);
+  if (!ep) return `no Ep ${k} to pick for`;
+  const pid = r.pids[seat.username];
+  const res = await (await apiOf(seat)).call("PUT", `/api/leagues/${r.leagueId}/episodes/${ep.id}/picks`, { playerId: pid, castawayId: want });
+  const name = castName(st, want).split(" ")[0];
+  if (res.status !== 200) return `Ep ${k}: refused ${res.status} "${(res.body && (res.body.error || res.body.message)) || JSON.stringify(res.body).slice(0, 120)}"`;
+  const got = pickOf(await stateOf(r.leagueId), k, pid);
+  if (got !== want) {
+    // Behind in a game played together it picks from who it has seen: someone gone since isn't taken, and the route says nothing.
+    if (behind && st.castaways.find((c) => c.id === want)?.status !== "active") {
+      (r.behindPicks ||= []).push({ seat: seat.label, episode: k, picked: castName(st, want), held: got ? castName(st, got) : null });
+      return `Ep ${k}: picked ${name}, gone since they last watched: not taken (answered 200, said nothing); holds ${got ? castName(st, got).split(" ")[0] : "no pick"}`;
+    }
+    r.problems.push(`Ep ${k}: ${seat.label}'s pick of ${castName(st, want)} was answered 200 but the engine holds ${got ? castName(st, got) : "nothing"}`);
+  }
+  return `Ep ${k}: picked ${name}`;
+}
+
+/** The rules through the route (weeks 3 and 6, as the playing seat, before its pick): a castaway gone, and last week's pick again (the
+ *  base forbids back to back): neither taken, each said. Its own pick in the browser follows and replaces whatever stood. */
+async function poolRuleProbes(r, seat, n, k, ch) {
+  const st = await stateOf(r.leagueId);
+  const ep = epRow(st, k);
+  const pid = r.pids[seat.username];
+  const a = await apiOf(seat);
+  const tries = [];
+  const gone = st.castaways.find((c) => c.status !== "active");
+  if (gone) tries.push({ id: gone.id, what: `${castName(st, gone.id)}, gone` });
+  const last = Object.entries(ch.blocked || {}).find(([, b]) => b.reason === "backToBack");
+  if (last) tries.push({ id: last[0], what: `${castName(st, last[0])}, last week's pick again` });
+  const used = Object.entries(ch.blocked || {}).find(([, b]) => b.reason === "cycle");
+  if (used) tries.push({ id: used[0], what: `${castName(st, used[0])}, used Ep ${used[1].episode} (not until everyone's been picked)` });
+  for (const t of tries) {
+    const before = pickOf(await stateOf(r.leagueId), k, pid);
+    const res = await a.call("PUT", `/api/leagues/${r.leagueId}/episodes/${ep.id}/picks`, { playerId: pid, castawayId: t.id });
+    const after = pickOf(await stateOf(r.leagueId), k, pid);
+    const msg = (res.body && (res.body.error || res.body.message)) || "";
+    // Not taken is the rule (the route's documented way: a pick the rules forbid is never offered, and the route lets it pass
+    // silently); whether it says so is noted.
+    r.episodes[n].probes.push({ what: `${seat.label} picks ${t.what}, for Ep ${k} through the route`, expect: "not taken", ok: after === before, taken: after !== before, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; pick ${after === before ? "unchanged" : "CHANGED"}`, rule: true });
+  }
+}
+
+/** The playing seat's pick in the browser: Tonight's strip (odd weeks) or the game page's pick in place (even weeks). Each time the
+ *  faces offered are read against the engine (who it may pick; nobody gone, nobody used); week 2 a face tapped and Back without
+ *  saving; odd weeks from 3 a mis-tap, then the face meant; week 4 a changed mind (saved, then another saved). Checked against the
+ *  engine. */
+async function browserPick(r, n, k, want, ch) {
+  const { page: p } = await browser(r);
+  const dir = path.join(OUT, "moves");
+  fs.mkdirSync(dir, { recursive: true });
+  const via = n % 2 ? "tonight" : "game";
+  const guards = (r.guards ||= []);
+  const pid = r.pids[r.seats[0].username];
+  const open = async () => {
+    if (via === "tonight") {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-strip]").first().waitFor({ timeout: 60000 });
+      await p.waitForTimeout(800);
+      (r.stripSaid ||= []).push({ at: n, said: (await p.locator("[data-strip]").first().innerText()).replace(/\s+/g, " ") });
+      await p.locator("[data-strip]").first().click();
+      // The strip opens the move it names (its pick), or the to-do list when two are due (its row for this game, Do it).
+      await p.locator("[data-moves-row], [data-pick], [data-wv-week]").first().waitFor({ timeout: 20000 });
+      if (!(await p.locator("[data-pick]").count()) && (await p.locator("[data-moves-row]").count())) {
+        r.tapsToMove = (r.tapsToMove || 0) + 1;
+        const row = p.locator("[data-moves-row]", { hasText: /pick|stays|pool/i });
+        await ((await row.count()) ? row.first() : p.locator("[data-moves-row]").first()).click();
+      }
+    } else {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-mine-panel='pick'] [data-pick]").first().waitFor({ timeout: 60000 });
+    }
+    await p.locator("[data-pick]").first().waitFor({ timeout: 20000 });
+    await p.waitForTimeout(700);
+  };
+  try {
+    await open();
+  } catch (e) {
+    await E2E.shot(p, path.join(dir, `ep${n}-${via}-stopped.jpg`)).catch(() => {});
+    r.problems.push(`Ep ${n}: the playing seat's pick didn't open from ${via === "tonight" ? "Tonight's strip" : "the game page"}: ${String(e.message).split("\n")[0]}`);
+    return `Ep ${k}: couldn't open the pick (${via})`;
+  }
+  const scope = async () => ((await p.locator("[role=dialog] [data-pick]").count()) ? "[role=dialog]" : "[data-mine-panel='pick']");
+  const faces = async () => {
+    const sc = await scope();
+    const all = await p.locator(`${sc} [data-pick]`).evaluateAll((els) => els.map((e) => ({ id: e.getAttribute("data-pick"), off: e.disabled || e.getAttribute("aria-disabled") === "true", on: e.getAttribute("aria-pressed") === "true" })));
+    const by = new Map();
+    for (const f of all) by.set(f.id, { ...(by.get(f.id) || {}), ...f, on: f.on || !!by.get(f.id)?.on });
+    return [...by.values()];
+  };
+  // A face shown is tapped; on the game page only six show ("15 more · Stats has everyone"): Stats, then the person's ring.
+  const tap = async (id) => {
+    const sc = await scope();
+    const el = p.locator(`${sc} [data-pick="${id}"]`).first();
+    if (!(await el.count())) {
+      const st0 = await stateOf(r.leagueId);
+      await p.locator(sc).getByRole("button", { name: /^stats( has everyone)?$/i }).first().click();
+      const ring = p.locator(`${sc} [data-table-person="${castName(st0, id)}"] [data-ring]`).first();
+      await ring.waitFor({ timeout: 15000 });
+      await ring.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+      await ring.click();
+      await p.waitForTimeout(300);
+      (r.viaStats ||= []).push(`Ep ${n}: ${castName(st0, id)} from Stats`);
+      // Back to the faces (Pick), where the choice shows as yours.
+      await p.locator(sc).getByRole("button", { name: /^pick$/i }).first().click().catch(() => {});
+      await p.waitForTimeout(300);
+      return;
+    }
+    await el.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+    await el.click();
+    await p.waitForTimeout(300);
+  };
+  // Who's chosen: the faces'; past the six (chosen in Stats), the page's save button names them ("Pick Linnea").
+  const chosen = async () => {
+    const on = (await faces()).filter((f) => f.on).map((f) => f.id);
+    if (on.length) return on;
+    const said = (await p.locator("[data-pick-save]").first().innerText().catch(() => "")).trim();
+    const m = /^Pick (.+)$/.exec(said);
+    if (!m) return [];
+    const st0 = await stateOf(r.leagueId);
+    return st0.castaways.filter((c) => c.status === "active" && c.name.split(" ")[0] === m[1]).map((c) => c.id).slice(0, 1);
+  };
+  const save = async () => {
+    const b = p.locator("[data-pick-save], [data-moves-save] button").first();
+    if (!(await b.count()) || (await b.isDisabled().catch(() => false))) return false;
+    await b.click();
+    for (let i = 0; i < 60; i++) {
+      await p.waitForTimeout(500);
+      const busy = await p.locator("[data-pick-save], [data-moves-save] button").first().innerText().catch(() => "");
+      if (!/Saving/i.test(busy)) break;
+    }
+    await p.waitForTimeout(700);
+    return true;
+  };
+  const st = await stateOf(r.leagueId);
+  // The faces offered against the engine: everyone it may pick, and nobody it may not (gone, used, last week's) tappable.
+  const f0 = await faces();
+  const tappable = f0.filter((f) => !f.off).map((f) => f.id);
+  // The game page shows six and says how many more ("15 more · Stats has everyone"); the sheet shows everyone, the used greyed.
+  const more = Number((/(\d+) more/.exec(await p.locator(await scope()).first().innerText().catch(() => "")) || [0, 0])[1]);
+  const offeredAll = more ? tappable.every((id) => ch.available.includes(id)) && tappable.length + more === ch.available.length : sameSet(tappable, ch.available);
+  const goneTappable = tappable.filter((id) => st.castaways.find((c) => c.id === id)?.status !== "active");
+  const blockedTappable = tappable.filter((id) => ch.blocked && ch.blocked[id]);
+  (r.offers ||= []).push({
+    at: `Ep ${n}`,
+    via,
+    ok: offeredAll && !goneTappable.length && !blockedTappable.length,
+    saw: `${tappable.length} tappable${more ? ` and ${more} more in Stats` : ""}${f0.length > tappable.length ? `, ${f0.length - tappable.length} shown used` : ""}${goneTappable.length ? `; gone and tappable: ${goneTappable.map((id) => castName(st, id)).join(", ")}` : ""}${blockedTappable.length ? `; ruled out and tappable: ${blockedTappable.map((id) => castName(st, id)).join(", ")}` : ""}${offeredAll ? "" : `; the engine allows ${ch.available.length}: missing ${ch.available.filter((id) => !tappable.includes(id)).map((id) => castName(st, id)).join(", ") || "none"}, extra ${tappable.filter((id) => !ch.available.includes(id)).map((id) => castName(st, id)).join(", ") || "none"}`}`,
+  });
+  await E2E.shot(p, path.join(dir, `ep${n}-${via}-open.jpg`));
+  // The wrong one for the guards: a face shown, never the one meant nor the one saved.
+  const other = [...tappable, ...ch.available].find((id) => ch.available.includes(id) && id !== want && id !== pickOf(st, k, pid)) || null;
+  // Week 2 (the game page): a face tapped, then the phone's Back without saving: the saved pick is what it was.
+  if (n === 2 && other) {
+    const saved = pickOf(st, k, pid);
+    await tap(other);
+    await E2E.shot(p, path.join(dir, `ep${n}-half-done.jpg`));
+    await p.goBack({ waitUntil: "domcontentloaded" }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const after = pickOf(await stateOf(r.leagueId), k, pid);
+    guards.push({ at: `Ep ${n}`, what: `${castName(st, other)} tapped on the pick, then the phone's Back without saving`, expect: "the saved pick unchanged", ok: after === saved, saw: `went to ${p.url().replace(BASE, "")}; saved pick ${after === saved ? `unchanged (${saved ? castName(st, saved) : "none"})` : `CHANGED to ${after ? castName(st, after) : "none"}`}` });
+    await E2E.shot(p, path.join(dir, `ep${n}-after-back.jpg`));
+    await open();
+  }
+  // Week 4 (the game page): a changed mind, saved, then the one meant, saved.
+  if (n === 4 && other) {
+    await tap(other);
+    await save();
+    const first = pickOf(await stateOf(r.leagueId), k, pid);
+    await tap(want);
+    await save();
+    const then = pickOf(await stateOf(r.leagueId), k, pid);
+    guards.push({ at: `Ep ${n}`, what: `${castName(st, other)} picked and saved, then ${castName(st, want)} picked and saved (a changed mind)`, expect: `${castName(st, want)} held`, ok: first === other && then === want, saw: `held ${first ? castName(st, first) : "none"}, then ${then ? castName(st, then) : "none"}` });
+  }
+  // Odd weeks from 3: a mis-tap, then the face meant (one pick: the second tap replaces the first).
+  if (n >= 3 && n % 2 && other) {
+    await tap(other);
+    const mid = await chosen();
+    await tap(want);
+    const now = await chosen();
+    guards.push({ at: `Ep ${n}`, what: `${castName(st, other)} tapped by mistake, then ${castName(st, want)}`, expect: `${castName(st, want)} alone chosen`, ok: now.length === 1 && now[0] === want, saw: `${mid.map((id) => castName(st, id).split(" ")[0]).join(", ") || "nothing"} chosen, then ${now.map((id) => castName(st, id).split(" ")[0]).join(", ") || "nothing"}` });
+  }
+  if (!(await chosen()).includes(want)) await tap(want);
+  await E2E.shot(p, path.join(dir, `ep${n}-${via}-sheet.jpg`));
+  await save();
+  await E2E.shot(p, path.join(dir, `ep${n}-${via}-saved.jpg`));
+  const toast = (await p.locator("[data-sonner-toast], [data-toast], [role=status]").allInnerTexts().catch(() => [])).join(" | ").replace(/\s+/g, " ").slice(0, 160);
+  const savedLine = (await p.locator("[data-pick-saved]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  const got = pickOf(await stateOf(r.leagueId), k, pid);
+  const ok = got === want;
+  if (!ok) r.problems.push(`Ep ${k}: the playing seat tapped ${castName(st, want)} and saved; the engine holds ${got ? castName(st, got) : "nothing"}`);
+  return `Ep ${k}: picked ${castName(st, want).split(" ")[0]} in the browser (${via === "tonight" ? "Tonight's strip" : "the game page"})${ok ? "" : " — NOT as tapped"}${toast ? `; said "${toast}"` : savedLine ? `; said "${savedLine}"` : ""}`;
+}
+
+/** Before a seat reveals episode k at its own pace: its pick for it, by habit, if it has none (own pace: pick, watch, reveal). */
+async function pickBeforeReveal(r, seat, k) {
+  const st = await stateOf(r.leagueId);
+  const pid = r.pids[seat.username];
+  if (pickOf(st, k, pid)) return;
+  const ch = poolChoices(st, pid, k, k - 1);
+  if (ch.out != null || ch.ended != null) return;
+  const want = pickBy(seat, ch.view, ch.available);
+  if (want) (r.episodes[k].moves ||= {})[`${seat.label} (before revealing)`] = await apiPick(r, seat, k, want);
+}
+
+/** After episode n airs, a pool: at own pace the playing seat, up to date and not yet watching, picks again (taken: open until you
+ *  start watching) and the Fan picks for the episode after its mark (aired: open); at strict the Fan changes Episode n's pick after
+ *  airtime: refused, and said. */
+async function poolLateMoves(r, n) {
+  const e = r.episodes[n];
+  const st = await stateOf(r.leagueId);
+  const me = r.seats[0];
+  const fan = r.seats.find((x) => x.arch === "behind");
+  if (PACE === "own") {
+    const mine = pickOf(st, n, r.pids[me.username]);
+    if (mine && (await markOf(r, me)) === n - 1) {
+      const res = await (await apiOf(me)).call("PUT", `/api/leagues/${r.leagueId}/episodes/${epRow(st, n).id}/picks`, { playerId: r.pids[me.username], castawayId: mine });
+      const msg = (res.body && (res.body.error || res.body.message)) || "";
+      e.probes.push({ what: `${me.label}, up to date, saves Ep ${n}'s pick again an hour after it aired, before starting to watch`, expect: "taken (own pace: open until you start watching)", ok: res.status === 200 && pickOf(await stateOf(r.leagueId), n, r.pids[me.username]) === mine, saw: `${res.status}${msg ? ` "${msg}"` : ""}` });
+    }
+    if (!fan || n === 1) return;
+    const pid = r.pids[fan.username];
+    const k = await moveEpisode(r, fan, n);
+    const ch = poolChoices(st, pid, k, k - 1);
+    if (ch.out != null || ch.ended != null) {
+      e.moves[fan.label] = ch.out != null ? `out of the pool since Ep ${ch.out}` : `the pool ended at Ep ${ch.ended}`;
+      return;
+    }
+    const want = pickBy(fan, ch.view, ch.available);
+    if (!want) return;
+    const said = await apiPick(r, fan, k, want);
+    e.moves[fan.label] = `${said} (after Ep ${n} aired; watched through ${await markOf(r, fan)})`;
+    e.probes.push({ what: `${fan.label}, watched through ${await markOf(r, fan)}, picks for Ep ${k} after Ep ${n} aired`, expect: "taken (own pace: open until they watch it)", ok: /: picked /.test(said) && !/not taken/.test(said), saw: said });
+    return;
+  }
+  if (!fan) return;
+  const pid = r.pids[fan.username];
+  const cur = pickOf(st, n, pid);
+  const ch = poolChoices(st, pid, n, n - 1);
+  const other = (ch.available || []).find((id) => id !== cur);
+  if (!other || ch.out != null) return;
+  const res = await (await apiOf(fan)).call("PUT", `/api/leagues/${r.leagueId}/episodes/${epRow(st, n).id}/picks`, { playerId: pid, castawayId: other });
+  const after = pickOf(await stateOf(r.leagueId), n, pid);
+  const msg = (res.body && (res.body.error || res.body.message)) || "";
+  e.probes.push({ what: `${fan.label} changes Ep ${n}'s pick an hour after it aired`, expect: "refused, and said (strict: everything locks when it airs)", ok: res.status >= 400 && after === cur && !!msg, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; pick ${after === cur ? "unchanged" : "CHANGED"}` });
+}
+
 /** After episode n airs: the Fan's move. At own pace it's for the episode after their mark (aired): open. At strict it's a change to
  *  Episode n after airtime: refused, and said. */
 async function lateMoves(r, n) {
+  if (kind(r) === "pool") return poolLateMoves(r, n);
   const fan = r.seats.find((x) => x.arch === "behind");
   if (!fan) return;
   const e = r.episodes[n];
@@ -675,6 +996,8 @@ async function watchTo(r, seat, to) {
   const a = await apiOf(seat);
   const done = [];
   for (let k = from + 1; k <= to; k++) {
+    // A pool at its own pace: pick, watch, reveal (a seat that catches up picks each one first).
+    if (kind(r) === "pool" && PACE === "own") await pickBeforeReveal(r, seat, k);
     const res = await a.call("POST", `/api/seasons/${r.season.seasonId}/reveal`, { episode: k, couch: r.couchId });
     // The reveal says what the backups did (E3): "In for Jenna, gone Ep 1", or the spot left empty.
     const said = JSON.stringify(res.body || {});
@@ -730,9 +1053,10 @@ async function season(r) {
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: (l) => (r.episodes[n].job ||= []).push(l) });
     await lateMoves(r, n);
     await results(r, n);
-    // The results restamp the next episode's date from their research: the clock again, as it stands (n aired an hour ago). Then the
-    // hourly job, as it would run within the hour: it opens the week's waivers (claims go in from here).
-    await setClock(r, n, -3600 * 1000);
+    // The results restamp the next episode's date from their research: the clock again, now with the episode over (three hours since
+    // it aired: results land after it ends, and playing together "Seen it?" asks only then). Then the hourly job, as it would run
+    // within the hour: it opens the week's waivers (claims go in from here).
+    await setClock(r, n, -3 * 3600 * 1000);
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: () => {} });
     const atMarkEp = [M.mid, M.eve, M.end].includes(n);
     for (const seat of r.seats) {
@@ -849,6 +1173,28 @@ async function engineFor(r, seat, st) {
   // Gone by the full game but not as far as this seat has watched: shown as gone, that's a spoiler.
   const ahead = st.castaways.filter((c) => (c.ownerIds || []).includes(pid) && c.status !== "active" && !gone.includes(c.name)).map((c) => c.name);
   const over = S().gameOver(view);
+  if (kind(r) === "pool") {
+    // A pool's table in the engine's own order (rankKey: last one standing, ties kept), each seat's lives, streak and when it went out.
+    const key = (x) => JSON.stringify(S().rankKey(view, x));
+    // Its number on the standings is each seat's best streak (game-view.ts tableOf: a pool ranked by standing or streak shows it).
+    const pool = scores.map((x) => ({ name: names[x.playerId] || x.name, total: x.longestStreak || 0, points: Math.round(x.total * 10) / 10, lives: x.lives ?? null, out: x.out ?? null, streak: x.currentStreak || 0, longest: x.longestStreak || 0, key: key(x), you: x.playerId === pid }));
+    const mine = pool.find((x) => x.you) || null;
+    const parts = S().PickEmLogic.parts(view);
+    return {
+      seen,
+      table: pool,
+      next: mine && mine.out != null ? null : next,
+      lock: mine && mine.out != null ? null : lock,
+      air,
+      mine,
+      buyback: !!(parts && parts.buyback),
+      gone: [],
+      ahead: [],
+      over,
+      champion: over && pool.length ? pool.filter((x) => x.key === pool[0].key).map((x) => x.name) : null,
+      latest,
+    };
+  }
   const champion = over && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
   return { seen, table, next, lock, air, gone, ahead, over, champion, latest };
 }
@@ -862,7 +1208,9 @@ async function pageFor(p, r) {
   const out = { text: (await p.locator("body").innerText()).replace(/\s+/g, " ") };
   const panel = p.locator("[data-mine-panel]").first();
   out.panel = (await panel.count()) ? (await panel.innerText()).split("\n").slice(0, 3).join(" · ") : null;
-  const m = out.panel && /Ep (\d+) · your lineup/.exec(out.panel);
+  const m = out.panel && /Ep (\d+) · your (lineup|pick)/.exec(out.panel);
+  // A pool's line on its pick: "2 lives left · Buy back once for 1".
+  out.poolParts = (await p.locator("[data-mine-panel='pick'] [data-pool-parts]").first().innerText().catch(() => "")).replace(/\s+/g, " ") || null;
   out.next = m ? Number(m[1]) : null;
   out.lockWords = out.panel ? (/(Locks[^·]*|until you start watching|when you start watching|Locked[^·]*)/i.exec(out.panel) || [null])[0] : null;
   // The lineup open ahead of a locked week (behind, in a game played together): its episode and its words.
@@ -877,7 +1225,10 @@ async function standingsOf(p) {
   const rungs = await p.locator("[data-standings] [data-rung]").evaluateAll((els) =>
     els.map((e) => {
       const bs = [...e.querySelectorAll("b")].map((b) => b.textContent.trim());
-      return { place: e.querySelector("span")?.textContent.trim() || "", name: bs[0] || "", total: Number((bs[bs.length - 1] || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")) };
+      // A pool's hearts ("1 of 2 lives left"); a seat out shows "–" for its place.
+      const hearts = /(\d+) of (\d+) lives? left/.exec(e.querySelector("[data-hearts]")?.getAttribute("aria-label") || "");
+      const place = e.querySelector("span")?.textContent.trim() || "";
+      return { place, name: bs[0] || "", total: Number((bs[bs.length - 1] || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")), lives: hearts ? Number(hearts[1]) : null, out: place === "–" };
     }),
   );
   if (rungs.length) return rungs;
@@ -899,6 +1250,8 @@ function rejudge(checks) {
     if (c.what === "the move due: when it locks") c.ok = none ? /Locked/.test(c.saw || "") || c.ok : lockAgrees(c.want, c.saw);
     if (c.what === "the move due: which episode" && none) c.ok = /Locked/.test(c.saw || "") || !/your lineup/.test(c.saw || "");
     if (over && /^who's out/.test(c.what)) (c.ok = true), (c.note = "a finished game shows its Final tab: no team rows to read");
+    // Runs from before "1 life left" was read (the check's pattern took only "lives").
+    if (c.what === "your lives left, on your pick") c.ok = livesIn(c.saw) === livesIn(`${c.want.replace(" left", "")} lives left`);
   }
   return checks;
 }
@@ -914,14 +1267,21 @@ const clockOf = (d) => (d ? new Date(d).toLocaleTimeString("en-US", { hour: "num
 async function revealIn(p, r, k, dir, tag) {
   await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
   await p.waitForTimeout(2500);
-  // Tonight's reveal: "Reveal Ep 7", or at own pace "I've watched Ep 7 · Reveal".
+  // Tonight's reveal: "Reveal Ep 7", or at own pace "I've watched Ep 7 · Reveal"; playing together, "Seen it?" once the episode has
+  // ended and its results are in (BACKLOG 451: the seat answers Seen it, show me).
   const go = p.getByRole("button", { name: new RegExp(`(^Reveal (Episode|Ep) ${k}\\b|watched (Episode|Ep) ${k} · Reveal)`) }).first();
-  await go.waitFor({ timeout: 15000 }).catch(() => {});
-  if (!(await go.count())) {
+  const seenIt = p.locator(`[data-seen-it="${k}"] [data-seen-it-yes]`).first();
+  await Promise.race([go.waitFor({ timeout: 15000 }), seenIt.waitFor({ timeout: 15000 })]).catch(() => {});
+  let via = "reveal";
+  if (await seenIt.count()) {
+    via = "seen it";
+    await E2E.shot(p, path.join(dir, `${tag}-reveal-0-seen-it.jpg`));
+    await seenIt.click();
+  } else if (await go.count()) await go.click();
+  else {
     await E2E.shot(p, path.join(dir, `${tag}-reveal-none.jpg`));
-    return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"` };
+    return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
   }
-  await go.click();
   let prev = null;
   const beats = [];
   for (let i = 0; i < 10; i++) {
@@ -939,12 +1299,63 @@ async function revealIn(p, r, k, dir, tag) {
     prev = beat;
     await stage.click().catch(() => {});
   }
-  return { ok: true, beats };
+  // Nothing played: what the tap opened instead (an ask, a sheet), shot.
+  if (!beats.length) await E2E.shot(p, path.join(dir, `${tag}-reveal-nothing.jpg`));
+  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200) || null }) };
+}
+
+/** A pool's checks at a mark for one seat, the screens against the engine at the seat's own mark: the standings (everyone, the
+ *  engine's points, its last-one-standing order, ties either way), each seat's lives and who's out, the seat's own lives on its pick,
+ *  the rule's words (a buyback is a way back in), the pick due and its lock, the strip's lock words at own pace, the end. */
+/** Lives left as a line says them ("1 life left", "2 lives left", "No lives left"), or null. */
+function livesIn(text) {
+  const m = /(\d+) (?:life|lives) left|No lives left/i.exec(text || "");
+  return m ? (m[1] ? Number(m[1]) : 0) : null;
+}
+function poolChecks(r, add, eng, pg, rows, strip, seat) {
+  const T = eng.table;
+  const byName = new Map(T.map((x) => [x.name, x]));
+  const sameNames = rows.length === T.length && rows.every((x) => byName.has(x.name));
+  add("the standings: everyone, the engine's best streak at this seat's mark", sameNames && rows.every((x) => byName.get(x.name).total === x.total), rows.map((x) => `${x.name} ${x.total}`).join(" · "), T.map((x) => `${x.name} ${x.total}`).join(" · "));
+  add("the standings: in the engine's order (last one standing)", sameNames && rows.every((x, i) => byName.get(x.name).key === T[i].key), rows.map((x) => `${x.place}. ${x.name}`).join(" "), T.map((x) => x.name).join(", "));
+  add(
+    "lives left, each seat (and who's out)",
+    sameNames && rows.every((x) => {
+      const e = byName.get(x.name);
+      return e.out != null ? x.out : !x.out && (e.lives == null || x.lives === e.lives);
+    }),
+    rows.map((x) => `${x.name} ${x.out ? "out" : (x.lives ?? "?")}`).join(" · "),
+    T.map((x) => `${x.name} ${x.out != null ? `out (Ep ${x.out})` : x.lives}`).join(" · "),
+  );
+  if (eng.mine && eng.mine.out == null && eng.mine.lives != null && pg.poolParts) {
+    const m = livesIn(pg.poolParts);
+    add("your lives left, on your pick", m === eng.mine.lives, pg.poolParts, `${eng.mine.lives} left`);
+  }
+  const noWay = /no way back in/i.test(pg.text);
+  add("the rule in words: a way back in (the buyback)", eng.buyback ? !noWay : true, noWay ? 'says "no way back in"' : "no line says there's no way back", eng.buyback ? "a buyback, once before the merge" : "no buyback");
+  if (!eng.over) {
+    if (eng.next == null) {
+      add("out of the pool: no pick asked (the game page)", !pg.next, pg.panel || "(no pick panel)", "no pick due");
+      add("out of the pool: no pick asked (Tonight's strip)", !/pick who|to set|your pick/i.test(strip || ""), strip || "(no strip)", "no pick due");
+    }
+    else {
+      add("the move due: which episode", pg.next === eng.next, pg.panel || "(no move panel)", `Ep ${eng.next} · your pick`);
+      const lockWant = eng.lock === "at airtime" ? `at airtime (${clockOf(eng.air)})` : "when you start watching (own pace)";
+      add("the move due: when it locks", lockAgrees(lockWant, pg.lockWords), pg.lockWords || "(none said)", lockWant);
+    }
+  }
+  if (PACE === "own" && strip && /when it airs|airtime/i.test(strip)) add("the strip's lock words (own pace)", false, strip, "until you start watching");
+  if (eng.over) {
+    const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
+    const alone = CASE === "solo";
+    const says = alone ? /Final/.test(pg.text) : /\b(won|champion|wins)\b/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x));
+    add(alone ? "the end is said (alone)" : "the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
+  } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
 }
 
 /** A mark: for each seat, the objective checks (the page against the engine) and the shots at 390. At the end, the behind seat is
  *  looked at before it catches up (nothing ahead, no champion yet), then everyone watches to the end and looks again. */
-async function atMark(r, mark, n) {
+async function atMark(r, mark, n, { looksOnly = false } = {}) {
   const M = (r.marks[mark] = { at: n, when: new Date().toISOString(), seats: {} });
   log(`mark ${mark} at Ep ${n}`);
   const dir = path.join(OUT, `mark-${mark}`);
@@ -971,6 +1382,10 @@ async function atMark(r, mark, n) {
       }
       const checks = [];
       const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
+      if (kind(r) === "pool") {
+        poolChecks(r, add, eng, pg, rows, strip, seat);
+        return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };
+      }
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
@@ -1006,7 +1421,7 @@ async function atMark(r, mark, n) {
     // The playing seat watches tonight's episode in the browser at a mark (the reveal's beats shot); its API reveal already ran, so
     // at the marks the loop leaves it one short (see season()).
     const tag = `${seat.arch}`;
-    if (seat.arch === "live" && mark !== "first") {
+    if (seat.arch === "live" && mark !== "first" && !looksOnly) {
       const k = n;
       const done = await markOf(r, seat);
       if (done < k)
@@ -1015,7 +1430,7 @@ async function atMark(r, mark, n) {
     }
     M.seats[seat.label] = await lookAt(seat, tag).catch((e) => ({ error: String(e.message).split("\n")[0] }));
   }
-  if (mark === "end") {
+  if (mark === "end" && !looksOnly) {
     // Everyone watches to the end, then the last look.
     for (const seat of r.seats) if ((await markOf(r, seat)) < E) {
       M.seats[`${seat.label} catches up`] = (await watchTo(r, seat, E)).join(", ");
@@ -1047,7 +1462,9 @@ async function run() {
   }
   if (opt("stop") === "made") return;
   if (r.stage === "made") {
-    await draftStage(r);
+    // A pool has no draft: its first move is Ep 1's pick.
+    if (kind(r) === "pool") r.draft = null;
+    else await draftStage(r);
     r.stage = "drafted";
     save(r);
   }
@@ -1063,7 +1480,7 @@ async function run() {
 function report() {
   const runs = fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, "run.json"))) : [];
   const L = [`# E3: a representative game through a taped season (${new Date().toISOString().slice(0, 10)})`, "", "Objective only (pass/fail by script): the screens read against the engine at each mark, the moves' guards, the pace probes. The subjective verdicts are the review stage's (ui-review.js pack --from=play).", ""];
-  L.push("| Run | Made | Draft | Moves | Guards | Pace probes | First move | Mid-season | Finale's eve | The end | Problems |", "|---|---|---|---|---|---|---|---|---|---|---|");
+  L.push("| Run | Made | Draft | Moves | Offered | Guards | Pace probes | Rules | Reveals | First move | Mid-season | Finale's eve | The end | Problems |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   const fails = [];
   for (const name of runs.sort()) {
     const r = JSON.parse(fs.readFileSync(path.join(ROOT, name, "run.json"), "utf8"));
@@ -1084,8 +1501,14 @@ function report() {
       return frac(cs);
     };
     const moves = Object.values(r.episodes || {}).flatMap((e) => Object.values(e.moves || {}));
+    // The playing seat's reveal at each mark, played in the browser (beats shot; together, through "Seen it?").
+    const reveals = Object.entries(r.marks || {}).flatMap(([k, m]) => Object.entries(m.seats || {}).filter(([who]) => / reveal$/.test(who)).map(([who, x]) => ({ ok: !!(x && x.ok), mark: k, who, x })));
+    for (const v of reveals.filter((x) => !x.ok)) fails.push(`- **${name}** reveal at ${v.mark}, ${v.who.replace(/ reveal$/, "")}: ${v.x.why || `nothing played${v.x.opened ? `; it opened "${v.x.opened}"` : ""}`} (via ${v.x.via || "Reveal"}).`);
     const browserMoves = moves.filter((x) => /in the browser|couldn't open/.test(String(x)));
-    L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(guards)} | ${frac(probes)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${(r.problems || []).length} |`);
+    L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${(r.problems || []).length} |`);
+    // A pool: the faces its pick offered against who the rules allow; a seat behind (together) whose pick named someone gone since.
+    for (const o of (r.offers || []).filter((x) => !x.ok)) fails.push(`- **${name}** offered (${o.at}, ${o.via}): ${o.saw}.`);
+    for (const b of r.behindPicks || []) fails.push(`- **${name}** behind (noted, not counted): ${b.seat} picked ${b.picked} for Ep ${b.episode}, gone since they last watched; not taken, said nothing; holds ${b.held || "no pick"}.`);
     for (const g of guards.filter((x) => !x.ok)) fails.push(`- **${name}** guard${g.at ? ` (${g.at})` : ""}: ${g.what}. Expected ${g.expect}; saw ${g.saw}.`);
     for (const pr of probes.filter((x) => !x.ok)) fails.push(`- **${name}** pace: ${pr.what}. Expected ${pr.expect}; saw ${pr.saw}.`);
     for (const [k, m] of Object.entries(r.marks || {}))
@@ -1114,6 +1537,18 @@ function report() {
   fs.writeFileSync(path.join(ROOT, "results.md"), L.join("\n") + "\n");
   console.log(L.slice(4, 4 + runs.length + 2).join("\n"));
   console.log(`${fails.length} failure line(s): ${path.join(ROOT, "results.md")}`);
+}
+
+/** The run's checks read again on the state it's in now, each seat at 390 into <run>/mark-look/ (no moves, no reveals): for checks
+ *  written after a run, or a fix landed since. */
+async function look() {
+  const r = load();
+  if (!r) throw new Error(`no run ${RUN} to look at`);
+  await atMark(r, "look", Math.max(0, (r.next || 1) - 1), { looksOnly: true });
+  save(r);
+  const all = Object.values(r.marks.look.seats).flatMap((x) => (x && x.checks) || []);
+  for (const [who, x] of Object.entries(r.marks.look.seats)) for (const c of (x && x.checks) || []) if (!c.ok) console.log(`NOT ${who}: ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
+  log(`look: ${all.filter((c) => c.ok).length}/${all.length} checks pass`);
 }
 
 async function down() {
@@ -1161,6 +1596,7 @@ async function overlaps() {
 
 async function main() {
   if (cmd === "overlaps") return overlaps();
+  if (cmd === "look") return look();
   if (cmd === "run") return run();
   if (cmd === "down") return down();
   if (cmd === "report") return report();

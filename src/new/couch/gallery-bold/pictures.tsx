@@ -151,7 +151,7 @@ export function PicLives({ lives, mulligans = 0, buyback = 0, cost = 0 }: { live
   const ph = useFresh(lives);
   const ps = useFresh(mulligans);
   const pb = useFresh(buyback);
-  const cap = `${plural(lives, "life", "lives")} each${mulligans ? `, ${plural(mulligans, "wrong pick")} forgiven` : ""}${buyback ? `, buy back in ${buyback === 1 ? "once" : `${buyback} times`}${cost ? ` for ${cost} points` : " free"}` : ", no way back in"}`;
+  const cap = `${plural(lives, "life", "lives")} each${mulligans ? `, ${plural(mulligans, "wrong pick")} forgiven` : ""}${buyback ? `, buy back in ${buyback === 1 ? "once" : `${buyback} times`}${cost ? ` for ${plural(cost, "point")}` : " free"}` : ", no way back in"}`;
   return (
     <Pic h={48} cap={cap} data="lives">
       <div className="flex items-center gap-1">
@@ -168,7 +168,7 @@ export function PicLives({ lives, mulligans = 0, buyback = 0, cost = 0 }: { live
             <RotateCcw className="size-4" strokeWidth={2.2} />
           </span>
         ))}
-        {buyback > 0 && <b className="type-caption ml-1 text-[17px] text-muted-foreground">{cost ? `${cost} pts` : "free"}</b>}
+        {buyback > 0 && <b className="type-caption ml-1 text-[17px] text-muted-foreground">{cost ? `${cost} ${cost === 1 ? "pt" : "pts"}` : "free"}</b>}
       </div>
     </Pic>
   );

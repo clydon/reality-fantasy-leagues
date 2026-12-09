@@ -54,7 +54,11 @@ export function rulePicsOf(wg: GameView, roles: { name: string; count: number } 
   const out: { key: string; node: ReactNode }[] = [];
   if (rank === "race" || f.raceTo) out.push({ key: "race", node: <PicRace to={f.raceTo ?? 50} counted={0} /> });
   if (rank === "coop") out.push({ key: "coop", node: <PicCoop lives={f.lives ?? 3} saves="one" /> });
-  else if (f.lives) out.push({ key: "lives", node: <PicLives lives={f.lives} mulligans={f.mulligans ?? 0} /> });
+  // The buyback with it, as the rule has it (E3: "no way back in" on a game that buys back once before the merge).
+  else if (f.lives) {
+    const bb = wg.twists?.pool?.buybacks ?? null;
+    out.push({ key: "lives", node: <PicLives lives={f.lives} mulligans={f.mulligans ?? 0} buyback={bb?.of ?? (has(wg.page, "move", "buyback") ? 1 : 0)} cost={bb?.cost ?? 0} /> });
+  }
   if (f.cut) out.push({ key: "cut", node: <PicKnock at={f.cut.phase ? "phase" : f.cut.episode ? "episode" : "every"} every={f.cut.every ?? 1} out={f.cut.out ?? 1} oneLeft="ends" /> });
   if (f.playoffs) out.push({ key: "playoffs", node: <PicBracket playoffs={f.playoffs} /> });
   if (f.teams) out.push({ key: "teams", node: <PicTeams of={f.teams} made="draw" score="mean" /> });

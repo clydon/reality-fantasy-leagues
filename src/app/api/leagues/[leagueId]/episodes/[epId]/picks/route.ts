@@ -38,7 +38,13 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     // Someone playing at their own pace (docs/PLAN-own-pace-games.md): the aired episode, until they've watched it.
     const late = caught === null ? await lateMark(leagueId, s, playerId, epId) : null;
     const mark = caught ?? late;
-    if (mark === null) return StateLogic.setPickEmPick(s, epId, playerId, castawayId, opts);
+    if (mark === null) {
+      // Played together, a pick locks when its episode starts: refused, and said (E3: a pick an hour after airtime was answered 200
+      // and quietly dropped). Only the lock is said: a rule the page never offers (someone gone, a repeat, out of the pool) stays
+      // the engine's silent no-op, since saying "you're out" to a seat behind would spoil it.
+      if (StateLogic.ActiveRosterLogic.isLineupLocked(s, epId)) throw new HttpError(400, "This episode has started -- picks are locked");
+      return StateLogic.setPickEmPick(s, epId, playerId, castawayId, opts);
+    }
     const problem = StateLogic.GhostLogic.applyAs(s, playerId, mark, epId, (v) => StateLogic.setPickEmPick(v, epId, playerId, castawayId, opts), { late: late !== null });
     if (problem) throw new HttpError(400, problem);
   }, forPlayerChange(user.id, membership.playerId, playerId ?? "", "pick", (name) => (second === true ? `Made ${name}'s second pick` : `Made ${name}'s pick`), { kind: "pick", episodeId: epId }));

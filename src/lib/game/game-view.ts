@@ -64,6 +64,11 @@ export interface TableRow {
   /** Survival Pool: picks oldest first. Only decided ones, except your own. Round 5: each with its night beyond right or wrong (a
    *  second pick, forgiven, bought back, skipped: game-plays.ts PickNight). */
   picks: RowPick[];
+  /** A pool with lives (E3's Survival pool, 2026-12-08): lives left and the episode they went out in for good, as the engine's walk has
+   *  them (a buyback brings someone back with a life after their lives ran out: never worked out from the picks alone); undefined in
+   *  a game without lives. */
+  lives?: number | null;
+  outAt?: number | null;
   /** A computer player (bot-logic.js): a practice couch's. */
   bot: boolean;
   /** Calls that were right (Call it, step 12 part 2): a public pool's Who goes home? (settings.calls) or Weekly Calls'; else 0. */
@@ -690,6 +695,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
             .rows.filter((p) => you || p.correct !== null || p.skipped)
             .map(rowPick)
         : [],
+      ...(pool && r.lives !== undefined ? { lives: r.lives ?? null, outAt: r.out ?? null } : {}),
       bot: bots.has(r.playerId),
       calls: calls ? right(r.playerId) : 0,
       record: r.matchups ? { wins: r.matchups.wins, losses: r.matchups.losses, ties: r.matchups.ties, for: r.matchups.for, against: r.matchups.against, seed: r.matchups.seed, alive: r.matchups.alive, champion: r.matchups.champion } : null,
@@ -931,7 +937,11 @@ function pickOf(view: LeagueState, me: string, now?: number): PickMove | null {
   if (!ep) return null;
   // BACKLOG 47 (Round 5, B2): nor a pick once you're out of a game that knocks people out.
   if (StateLogic.KnockoutLogic.moveProblem(view, me, ep.number)) return null;
-  const { available, blocked } = StateLogic.pickEmEligibility(view, ep.id, me);
+  const el = StateLogic.pickEmEligibility(view, ep.id, me);
+  // Nor once you're out of a pool with lives, or the pool has ended (E3: "No pick yet · Pick" for someone who can pick nobody, and
+  // the own-pace Reveal asked for that pick before it would play).
+  if (el.out != null || el.ended != null) return null;
+  const { available, blocked } = el;
   const mine = StateLogic.pickEmPickFor(view, ep.id, me);
   const parts = StateLogic.PickEmLogic.parts(view);
   return {

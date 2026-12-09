@@ -8,6 +8,7 @@
 //                                             paths first), every case's shots for each; writes .ui-atlas/review/<run>/<group>.manifest.json
 //                                             and index.json (the groups, largest first)
 //   node scripts/dev-test/ui-review.js pack   --from=play --run=e3 [--from-dir=.ui-atlas/e2e/play]
+//                                             [--only=<run prefix>, e.g. lives-: one base's runs]
 //                                             E3's runs (e2e-play.js) by mark: mark-first, mark-mid, mark-eve, mark-end and moves, each
 //                                             run's seats with their shots and the mark's objective checks beside them
 //   node scripts/dev-test/ui-review.js report --run=<name>    merges .ui-atlas/review/<run>/verdicts/*.json into review.md: the
@@ -130,11 +131,13 @@ function report() {
  * them (pass/fail by script, from the run: never this stage's). Couch runs keep every seat (the archetypes); solo and bots their playing
  * seat (and bots' standings show the computer player).
  */
-const PLAY_SCREENS = { "1-game": "the game page (My team)", "2-standings": "the standings", "3-tonight": "Tonight", "4-move-sheet": "the move sheet from Tonight's strip" };
+const PLAY_SCREENS = { "1-game": "the game page (its first tab: My team, My pick)", "2-standings": "the standings", "3-tonight": "Tonight", "4-move-sheet": "the move sheet from Tonight's strip" };
 const ARCH = { live: "the Tinkerer, watching live (the playing seat)", behind: "the Fan, a couple of episodes behind", binge: "the Drive-by, who binges", forgets: "the Forgetter, who forgets a week" };
 function packPlay() {
   const root = path.resolve(opt("from-dir", ".ui-atlas/e2e/play"));
-  const runs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "run.json"))) : [];
+  // --only=<prefix>: one base's runs (lives-, fantasy-), when the folder holds several.
+  const only = opt("only", null);
+  const runs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "run.json")) && (!only || d.startsWith(only))) : [];
   const groups = { "mark-first": [], "mark-mid": [], "mark-eve": [], "mark-end": [], moves: [] };
   for (const name of runs) {
     const r = JSON.parse(fs.readFileSync(path.join(root, name, "run.json"), "utf8"));

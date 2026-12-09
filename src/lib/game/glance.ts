@@ -241,7 +241,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
 
   const field: GPerson[] = g.table.map((r) => {
     const lost = r.picks.filter((p) => p.lifeLost).length;
-    const left = lives ? Math.max(0, lives - lost) : null;
+    // The engine's lives where the row carries them (a buyback brings someone back with one: E3, the Survival pool), else worked out.
+    const left = lives ? (r.lives !== undefined ? (r.lives ?? 0) : Math.max(0, lives - lost)) : null;
+    const gone = r.outAt !== undefined ? r.outAt != null : left === 0;
     const value = design.value === "weeks" ? (g.weeksWon?.[r.playerId] ?? 0) : design.value === "record" ? (r.record ? r.record.wins + r.record.ties / 2 : 0) : r.total;
     return {
       playerId: r.playerId,
@@ -256,7 +258,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       total: r.total,
       week: r.week,
       record: r.record,
-      out: outIds.has(r.playerId) || left === 0,
+      out: outIds.has(r.playerId) || gone,
       lives: left,
       was: g.was?.[r.playerId] ?? null,
       picks: r.picks,

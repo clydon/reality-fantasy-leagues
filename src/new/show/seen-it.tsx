@@ -3,42 +3,78 @@
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import { useAfterWatching, useAiredEpisodes, watching } from "../data";
+import { knownMark } from "../couch/where";
 import { type ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
+import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { airedOn, StepGuard } from "./step-through";
+import { stripState } from "./strip";
 
 // Live's question on Tonight (keep-up.ts, db/migrations/0141): on a show you keep up with live, when a new episode has ended past
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
 // it hidden and doesn't ask again until a newer one ends. Nothing moves until you say, so watching one late spoils nothing.
 // Behind by more than one: "Episodes 3 and 4 have aired", answered one episode at a time (step-through.tsx, 2026-11-17): Seen Ep 3
 // opens the guard (Yes, Ep 3, or Up to… for the rest, each with its air date), so "just 3" is never a lie.
+//
+// The same question for a seat in a game played together (the user, 2026-12-08, BACKLOG 451: strict gets a weekly recap behind
+// "Seen it?"): once an episode has ended and its results are in past where you are, "Ep 7's results are in. Seen it?", above the
+// Start card (show-space.tsx). Seen it, show me plays the full-screen reveal own pace gets (it moves where you are); Not yet keeps
+// it from asking again until a newer episode's results are in. Never shown unasked: playing together means moves lock at airtime,
+// not that everyone watched live. At your own pace the progress control's Reveal is the way (pace-plate.tsx), so it never asks there.
 
-export function SeenItCard({ show }: { show: ShowData }) {
-  const n = show.seenIt;
+/** A seat in a game played together: the episodes whose results it can reveal now ({ from } to { n }), or null. Only once each has
+ *  ended (asked during the airing, Not yet would hide it for good) and while Not yet hasn't put the latest off. */
+export function resultsAsk(show: ShowData): { from: number; n: number } | null {
+  if (!show.plays || show.readOnly || !show.header || show.header.show.kind === "sport") return null;
+  if (show.ownPace || show.dropAt != null || paceReveal(show)) return null;
+  const games = (show.play ?? []).filter((g) => !g.archived);
+  if (!games.length || games.every((g) => g.ownPace)) return null;
+  const r = show.episodes?.reveal;
+  if (!r || games.some((g) => g.catchUp?.week === r.episode)) return null;
+  const seen = knownMark(show);
+  if (seen == null || r.episode <= seen) return null;
+  // Ended: before the one on now, if one is.
+  const on = show.upNext?.live ? show.upNext.number : Infinity;
+  const ready = (show.episodes?.episodes ?? []).filter((e) => e.status === "hidden" && e.number > seen && e.number < on).map((e) => e.number);
+  if (r.episode >= on) return null;
+  const n = Math.max(r.episode, ...ready);
+  if (show.notYet != null && show.notYet >= n) return null;
+  return { from: seen + 1, n };
+}
+
+export function SeenItCard({ show, play = false }: { show: ShowData; play?: boolean }) {
+  const ask = play ? resultsAsk(show) : null;
+  const n = play ? (ask?.n ?? null) : show.seenIt;
   const seasonId = show.header?.seasonId ?? null;
   const after = useAfterWatching();
   const [busy, setBusy] = useState(false);
   const [guard, setGuard] = useState(false);
   const openReveal = useOpenReveal();
   // A sport's titles are the matchups ("Game 4: Brewers at Rays"); anything else's stays hidden until it's seen.
-  const aired = useAiredEpisodes(n != null && show.following ? seasonId : null);
-  if (n == null || !seasonId || !show.following || show.plays) return null;
-  const from = (show.seenThrough ?? 0) + 1;
+  const aired = useAiredEpisodes(n != null && (show.following || play) ? seasonId : null);
+  if (n == null || !seasonId) return null;
+  if (!play && (!show.following || show.plays)) return null;
+  const from = play ? ask!.from : (show.seenThrough ?? 0) + 1;
   const title = aired.data?.episodes.find((e) => e.number === n)?.title ?? null;
   // When the first one out aired, to know it by (the user: a watcher doesn't always count episodes).
   const firstAired = airedOn(aired.data?.episodes.find((e) => e.number === from)?.airAt);
   const many = n > from;
   const w = show.words;
+  // One yellow a screen: a move due holds it (the strip); revealing locks nothing when you play together, so the ask waits beside it.
+  const yellow = !play || stripState(show)?.tone !== "due";
   const answer = async (seen: boolean) => {
     if (busy) return;
+    // Playing: Seen it plays the reveal, which moves where you are itself.
+    if (seen && play) return openReveal(n);
     setBusy(true);
     try {
       await watching.follow(seasonId, seen ? { seenThrough: n } : { notYet: n });
       await after();
       if (seen) toast(`Caught up through ${epName(w, n, "long")}`);
+      else if (play) toast(`${epName(w, from, "short")}'s results stay hidden until you say`);
       else toast("It stays hidden until you say you've seen it");
     } catch (e) {
       toast.quiet((e as Error).message);
@@ -46,21 +82,32 @@ export function SeenItCard({ show }: { show: ShowData }) {
       setBusy(false);
     }
   };
+  const several = w.names ? `${epName(w, from, "short")}${n - from > 1 ? " to " : " and "}${epName(w, n, "short")}` : `${w.episodes} ${from}${n - from > 1 ? `–${n}` : ` and ${n}`}`;
+  const heading = play
+    ? many
+      ? `Results are in for ${several}`
+      : `${epName(w, n, "short")}'s results are in`
+    : many
+      ? `${several} have aired`
+      : `${epName(w, n, "long")} just aired`;
   return (
-    <section className="mt-[18px] px-4" data-seen-it={n}>
+    <section className="mt-[18px] px-4" data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
       <div className="flex flex-col gap-2 rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-border">
-        <span className="type-caption flex items-center gap-1.5 text-[12px] tracking-[0.05em] text-muted-foreground">
-          <Radio className="size-4" aria-hidden />
-          Live
-        </span>
-        <b className="text-[17px] leading-tight">{many ? `${w.names ? `${epName(w, from, "short")}${n - from > 1 ? " to " : " and "}${epName(w, n, "short")}` : `${w.episodes} ${from}${n - from > 1 ? `–${n}` : ` and ${n}`}`} have aired` : `${epName(w, n, "long")} just aired`}</b>
-        {title && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
+        {!play && (
+          <span className="type-caption flex items-center gap-1.5 text-[12px] tracking-[0.05em] text-muted-foreground">
+            <Radio className="size-4" aria-hidden />
+            Live
+          </span>
+        )}
+        <b className="text-[17px] leading-tight">{heading}</b>
+        {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
         {many && firstAired && <small className="text-[13.5px] font-semibold leading-snug">{epName(w, from, "short")} aired {firstAired}</small>}
         <small className="text-[13.5px] leading-snug text-muted-foreground">
-          {many ? `Seen ${epName(w, from, "short")}?` : "Seen it?"} Its results, stats and the couch&rsquo;s chat open when you say, not before.
+          {many ? `Seen ${epName(w, from, "short")}?` : "Seen it?"}{" "}
+          {play ? "They play when you say, not before." : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
         <div className="mt-1 flex gap-2">
-          <Btn tone="must" className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
+          <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
             {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}
           </Btn>
           <Btn className="flex-1" data-seen-it-not-yet disabled={busy} onClick={() => answer(false)}>
@@ -68,7 +115,7 @@ export function SeenItCard({ show }: { show: ShowData }) {
           </Btn>
         </div>
       </div>
-      {many && <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={from - 1} latest={n} play={false} onReveal={openReveal} />}
+      {many && <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={from - 1} latest={n} play={play} onReveal={openReveal} />}
     </section>
   );
 }

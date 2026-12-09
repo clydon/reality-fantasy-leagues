@@ -273,6 +273,32 @@ test("a buyback: back in from the next episode with one life, its cost off the t
   assert.deepEqual([h.out, h.buybacks, h.total], [4, 1, 3], "out in 4, not before it: no buyback, though he had one");
 });
 
+test("the screens read a buyback as the engine does: back in with one life, not out; once out for good, no pick (E3's Survival pool)", () => {
+  const { tableOf, gameView } = jiti("../src/lib/game/game-view.ts");
+  const { glanceOf } = jiti("../src/lib/game/glance.ts");
+  const s = league(pool({ lives: 1, buyback: { before: { episode: 4 }, cost: 2 } }, null, STANDING));
+  picks(s, 1, { ann: [1], bo: [1] });
+  gone(s, 1, 0);
+  picks(s, 2, { ann: [1], bo: [2] });
+  gone(s, 2, 1);
+  // ann's one life went in 2 and she bought back: the table and the glance say one life, still in (they had counted lives lost).
+  const row = tableOf(s, "ann", (p) => `user-${p}`).find((r) => r.playerId === "ann");
+  assert.deepEqual([row.lives, row.outAt], [1, null]);
+  const ref = { leagueId: "l", name: "Pool", gameType: "pickem", gameName: "Pool", yourRole: "member" };
+  const g = gameView(ref, s, "ann", null, (p) => `user-${p}`);
+  const you = glanceOf(g, { next: 3 }).field.find((x) => x.playerId === "ann");
+  assert.deepEqual([you.lives, you.out], [1, false], "bought back: one life, in");
+  assert.ok(g.pick && g.pick.available.length > 0, "and her pick for Ep 3 is open");
+  // Out for good in 4 (her buyback spent): no pick, so nothing asks her for one.
+  picks(s, 3, { ann: [3], bo: [3] });
+  gone(s, 3, 2);
+  picks(s, 4, { ann: [4], bo: [4] });
+  gone(s, 4, 4);
+  const after = gameView(ref, s, "ann", null, (p) => `user-${p}`);
+  assert.equal(after.pick, null, "out of the pool: no pick move");
+  assert.equal(glanceOf(after, { next: 5 }).field.find((x) => x.playerId === "ann").out, true);
+});
+
 test("a night that empties someone's lives buys back once, however many of its picks were wrong; the cost's default is capped", () => {
   // One life, one buyback: both picks wrong on a double night. Back in from the next episode with one life, the cost paid once.
   const s = league(pool({ lives: 1, buyback: { times: 2, cost: 1 } }, { second: {} }));

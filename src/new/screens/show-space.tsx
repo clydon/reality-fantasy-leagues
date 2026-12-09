@@ -19,6 +19,7 @@ import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
 import { MovesStrip } from "../show/strip";
 import { StartCard, UpNextCard, useStartSituation } from "../show/start-card";
+import { SeenItCard } from "../show/seen-it";
 import { RemindSheet } from "../show/remind";
 import { useMe } from "../session";
 import { Episodes } from "../show/episodes";
@@ -316,6 +317,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
         {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
         {tab === "tonight" && !ro && <LeftRevealRow show={show} />}
+        {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}
+        {tab === "tonight" && !ro && <SeenItCard show={show} play />}
         {sit && <StartCard show={show} sit={sit} />}
         {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
         {!sit && tab === "tonight" && !ro && !fillOn && <UpNextCard show={show} />}

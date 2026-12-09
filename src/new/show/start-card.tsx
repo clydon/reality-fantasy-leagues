@@ -20,6 +20,7 @@ import { StepGuard } from "./step-through";
 import { NightPlate, type StripState } from "./strip";
 import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
+import { resultsAsk } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
 import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
@@ -128,9 +129,12 @@ export function StartCard({ show, sit }: { show: ShowData; sit: StartSit }) {
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });
   // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
-  const yellow = plate?.tone !== "due";
+  // Playing together with results in, "Seen it?" asks above (seen-it.tsx): it holds the yellow and the question, so the card's button
+  // is white and its "Already watched it?" steps aside until Not yet.
+  const asked = resultsAsk(show) != null;
+  const yellow = plate?.tone !== "due" && !asked;
   // A show you only watch has recaps, not results: the question alone.
-  const alt = !action || !behind ? null : sit.kind === "several" ? `Watched some already?${action.play ? " Show results" : ""}` : sit.kind === "one" ? `Already watched it?${action.play ? " Show the results" : ""}` : null;
+  const alt = !action || !behind || asked ? null : sit.kind === "several" ? `Watched some already?${action.play ? " Show results" : ""}` : sit.kind === "one" ? `Already watched it?${action.play ? " Show the results" : ""}` : null;
   return (
     <>
       <section data-start-card={sit.kind} className="mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5">
