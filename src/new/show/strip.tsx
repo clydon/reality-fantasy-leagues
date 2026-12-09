@@ -235,7 +235,9 @@ export function stripState(show: ShowData): StripState | null {
     // At your own pace a move waits until you start watching, never airtime (E3's Survival pool: "Pick who survives · Locks when it
     // airs" beside a sheet saying "until you start watching").
     const own = lockWord !== "due" && open.every((m) => show.play?.find((g) => g.leagueId === m.leagueId)?.ownPace);
-    const line = first == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : atAir ? (open.length > 1 ? "Lock when it airs" : "Locks when it airs") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
+    // Not until the games have loaded: before that a game's pace isn't known (E3: own pace's strip said "Locks when it airs" on its
+    // first paint).
+    const line = first == null || show.play == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : atAir ? (open.length > 1 ? "Lock when it airs" : "Locks when it airs") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
     return { tone: "due", tag, title, line: turn ? "Your pick now" : line };
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you

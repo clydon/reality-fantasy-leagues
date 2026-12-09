@@ -359,8 +359,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       last.unit = "";
     }
     if (design.last === "night") {
-      const p = [...you.picks].reverse().find((x) => x.correct !== null && x.episode <= ep);
-      last.words = p ? (p.correct ? "Stayed" : "Went home") : "No pick";
+      // That episode's own pick: a night with none (missed, or out of the pool by then) isn't "your pick went home" (E3).
+      const p = you.picks.find((x) => x.correct !== null && x.episode === ep && !!x.castawayId);
+      last.words = p ? (p.correct ? "Stayed" : "Went home") : you.out ? "Out" : "No pick";
       last.tone = p?.correct ? "up" : "down";
       last.pick = p?.castawayId ?? null;
     }

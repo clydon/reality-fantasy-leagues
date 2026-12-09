@@ -122,8 +122,9 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   const soonest = due.map((r) => r.at ?? null).filter((t): t is number => t != null).sort((a, b) => a - b)[0] ?? null;
   // At your own pace nothing locks at airtime: the lineup waits until you start watching (round e3r §8).
   const own = games.length > 0 && games.every((g) => g.ownPace);
-  const lockWords = soonest != null && air != null && soonest < air ? `first due ${lockTime(soonest)}` : own ? "the lineup waits until you start watching" : until ? `everything locks ${until}` : null;
-  const subtitle = due.length ? `${due.length} to do${lockWords ? ` · ${lockWords}` : ""}` : until ? `All set · change anything until ${until}` : "All set";
+  // Any game's move, not only a lineup (E3's Survival pool: "All set · change anything until Wed 10:32 AM" at its own pace).
+  const lockWords = soonest != null && air != null && soonest < air ? `first due ${lockTime(soonest)}` : own ? "nothing locks until you start watching" : until ? `everything locks ${until}` : null;
+  const subtitle = due.length ? `${due.length} to do${lockWords ? ` · ${lockWords}` : ""}` : own ? "All set · change anything until you start watching" : until ? `All set · change anything until ${until}` : "All set";
   const row = (r: Row) => (
     <button key={r.key} type="button" data-moves-row={r.key} data-due={r.due ? "yes" : "no"} onClick={r.go} className="nd-press grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border py-3 text-left first:border-t-0">
       <span className="min-w-0">

@@ -1180,8 +1180,13 @@ async function engineFor(r, seat, st) {
     const pool = scores.map((x) => ({ name: names[x.playerId] || x.name, total: x.longestStreak || 0, points: Math.round(x.total * 10) / 10, lives: x.lives ?? null, out: x.out ?? null, streak: x.currentStreak || 0, longest: x.longestStreak || 0, key: key(x), you: x.playerId === pid }));
     const mine = pool.find((x) => x.you) || null;
     const parts = S().PickEmLogic.parts(view);
+    // The seat's own nights (its picks, as far as it has watched) and whether a buyback is still open for the next one.
+    const nights = Object.fromEntries((S().PickEmLogic.history(view, pid).rows || []).map((x) => [x.episode, { castawayId: x.castawayId, correct: x.correct }]));
+    const buybackOpen = !!(parts && parts.buyback) && S().PickEmLogic.canBuyBack(view, parts.buyback, next ?? latest + 1);
     return {
       seen,
+      nights,
+      buybackOpen,
       table: pool,
       next: mine && mine.out != null ? null : next,
       lock: mine && mine.out != null ? null : lock,
@@ -1331,6 +1336,13 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
     const m = livesIn(pg.poolParts);
     add("your lives left, on your pick", m === eng.mine.lives, pg.poolParts, `${eng.mine.lives} left`);
   }
+  // A night with no pick of the seat's (missed, or out by then) is never "your pick went home".
+  for (const m of pg.text.matchAll(/Ep (\d+): your pick went home/g)) {
+    const night = eng.nights[Number(m[1])];
+    add(`"your pick went home" (Ep ${m[1]}) only for a pick that did`, !!night && !!night.castawayId && night.correct === false, m[0], night ? (night.castawayId ? (night.correct ? "it stayed" : "it went home") : "no pick that night") : "no pick that night");
+  }
+  // The buyback offered only while it's open (before the merge, here).
+  if (pg.poolParts && /buy back/i.test(pg.poolParts)) add("the buyback offered only while it's open", eng.buybackOpen, pg.poolParts, eng.buybackOpen ? "open" : "closed (past its window)");
   const noWay = /no way back in/i.test(pg.text);
   add("the rule in words: a way back in (the buyback)", eng.buyback ? !noWay : true, noWay ? 'says "no way back in"' : "no line says there's no way back", eng.buyback ? "a buyback, once before the merge" : "no buyback");
   if (!eng.over) {
@@ -1375,13 +1387,21 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
       await p.waitForTimeout(2500);
       await E2E.shot(p, path.join(dir, `${tag}-3-tonight.jpg`));
       const strip = (await p.locator("[data-strip]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+      let sheet = "";
       if (strip) {
         await p.locator("[data-strip]").first().click().catch(() => {});
         await p.waitForTimeout(1500);
         await E2E.shot(p, path.join(dir, `${tag}-4-move-sheet.jpg`));
+        sheet = (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
       }
       const checks = [];
       const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
+      // At your own pace nothing locks at a clock time: the move sheet the strip opens says so (E3's pool review: "All set · change
+      // anything until Wed 10:32 AM").
+      if (PACE === "own" && sheet && !eng.over) add("the move sheet's lock words (own pace)", !/until (Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)|locks? (at|when it) air/i.test(sheet), sheet.slice(0, 120), "until you start watching");
+      // "Scoring starts with Ep N" only before Ep N's results (as far as this seat has watched).
+      const starts = /scoring starts with Ep (\d+)/i.exec(pg.text);
+      if (starts) add("\"scoring starts\" only before it has", eng.seen < Number(starts[1]), starts[0], `watched through Ep ${eng.seen}`);
       if (kind(r) === "pool") {
         poolChecks(r, add, eng, pg, rows, strip, seat);
         return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };

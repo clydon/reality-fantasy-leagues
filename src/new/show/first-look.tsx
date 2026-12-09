@@ -166,7 +166,9 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
       ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "computer player")}`
       : notIn.length
       ? `${names(notIn.map((p) => first(p.name)).slice(0, 3))}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "hasn't" : "haven't"} joined`
-      : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
+      : wg.through >= Math.max(1, wg.from ?? 1)
+        ? "Everyone's in"
+        : `Everyone's in · scoring starts with Ep ${Math.max(1, wg.from ?? 1)}`;
   return (
     <div data-your-line data-who-is-in={alone ? "alone" : "couch"} className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       <span className="flex flex-none items-center">

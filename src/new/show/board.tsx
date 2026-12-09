@@ -280,7 +280,8 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
       </>
     ) : gl.design.last === "night" ? (
       <>
-        {ep(L.ep)}: your pick <b className="text-foreground">{L.words.toLowerCase()}</b>
+        {/* A night with no pick of yours (missed, or out by then) says so, never "your pick went home" (E3). */}
+        {ep(L.ep)}: {L.words === "No pick" || L.words === "Out" ? <b className="text-foreground">{L.words === "Out" ? (gl.design.goal === "alive" ? "out of lives" : "out") : "no pick"}</b> : <>your pick <b className="text-foreground">{L.words.toLowerCase()}</b></>}
       </>
     ) : gl.design.last === "lives" ? (
       <>

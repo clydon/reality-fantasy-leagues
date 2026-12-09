@@ -14,7 +14,7 @@ export interface GameTwists {
   captain: { episode: number; castawayId: string | null; times: number } | null;
   /** A Survival Pool's lives or mulligans (score.lives, score.mulligans, score.buyback): what's left, out since when, and whether
    *  buying back in is open to you now. */
-  pool: { lives: number | null; livesOf: number | null; mulligans: number | null; mulligansOf: number; out: number | null; buyBack: boolean; buybacks?: { left: number; of: number; cost: number } | null } | null;
+  pool: { lives: number | null; livesOf: number | null; mulligans: number | null; mulligansOf: number; out: number | null; buyBack: boolean; buybacks?: { left: number; of: number; cost: number; open?: boolean } | null } | null;
   /** Your group slots going into the next episode (get.groups): each slot's standing and its group's name. */
   slots: { slot: number; status: "held" | "void" | "dropped" | "waiting" | "empty"; group: string | null; groupId: string | null; members: string[]; endedAt?: number | null; why?: string[] }[] | null;
   /** The groups a slot can pick going into the next episode, and that episode's id (the group-slots route's). Round 5 (B2): each
@@ -64,7 +64,9 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
       // that night, so this holds only should a buyback still be left and in time for the night they went out.
       buyBack: !!parts.buyback && out !== null && (h.buybacks ?? 0) > 0 && S.PickEmLogic.canBuyBack(view, parts.buyback, out),
       // Round 5 (B2): the buy-backs left, of how many, and what one costs, for the pick sheet's line.
-      buybacks: parts.buyback ? { left: Math.max(0, h.buybacks ?? parts.buyback.times), of: parts.buyback.times, cost: parts.buyback.cost } : null,
+      // `open`: whether a night that empties your lives in the next episode would still buy back (E3: "Buy back once" offered at Ep 12
+      // and 13, long after the merge closed it).
+      buybacks: parts.buyback ? { left: Math.max(0, h.buybacks ?? parts.buyback.times), of: parts.buyback.times, cost: parts.buyback.cost, open: S.PickEmLogic.canBuyBack(view, parts.buyback, next) } : null,
     };
   }
 

@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 451 (2026-12-08), its next 452.
+  main session numbers past the blocks meanwhile: 400 to 453 (2026-12-08), its next 454.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -927,6 +927,43 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**453. Two calls the Survival pool raised (2026-12-08; PLAN-e2e-games.md E3, "The Survival pool"). Waiting on you.**
+(1) **A seat behind in a pool played together** (strict) is never told its next pick is open and locks at airtime (the game page says
+"Reveal Episode 6 first: who went home decides who you can pick"), and can't pick without spoilers: a pick from who it has seen that
+names someone gone since is dropped without a word (the driver's "behind" notes: 6 to 8 a season), and a seat already out for real but
+not as far as it has watched is dropped the same way. The lineup's answer was yours (2026-12-08: set without spoilers, with backups).
+**Recommended: the same for a pick: "Pick Ep 8 without spoilers"** from who you've seen, with backups in your order (if your pick went
+home since, the next still in stands; nobody's left, no pick); the reveal says what stood. Engine (PickEmLogic, like
+ActiveRosterLogic.withBackups) and the game page's ahead row; size M. (2) **At your own pace, the end comes before everyone's played
+it:** a seat still standing but behind (the Fan, watched through Ep 11, 1 life) is crowned on the others' Final and finished card, then
+the champion changes when it catches up and goes out at Ep 12. **Recommended: say it's provisional** ("Fan leads · still to play Ep 12
+and 13"), the champion only once every seat still standing has played its last pick; the others' screens otherwise wait on someone who
+may never watch. Size S once decided (season-story.ts, the Final tab, the finished card).
+
+**452. The Survival pool's design list (2026-12-08; .ui-atlas/review/e3-lives/review.md, five reviewers on the confirmed runs;
+PLAN-e2e-games.md E3).** The pool works (every objective check passes: below) but reads as the lineup's game. For its design round,
+through the three skills, in this order:
+1. **The end in the pool's terms (broken today):** Final, Tonight's finished card, the reveal's end line and the standings at the end
+   say it in best-streak "pts" ("By -1 pt", "Tied for 1st" beside the header's "tied 2nd", "led all season", the champion "10 in a row"
+   above two "11"s); every rank is "–" once everyone's out. Say who lasted, when each went out, lives left, the tie rule (last to go,
+   then best streak): season-story.ts howTheyWon/finishLine for a pool.
+2. **Being out:** a strict seat out gets "All set · streak 0" and a strip whose tap does nothing; nothing says when you went out or that
+   the buyback was spent; three different ranks on the header, the standings and the reveal.
+3. **Lives as lives:** the reveal's pool slide never shows a life lost ("6 STREAK OVER" when the real news is 1 life left, still in);
+   hearts and the streak as figures on the pick, not words in a sentence; the standings' big number is the best streak while the order
+   is survival (reads as a wrong sort): show what the order is by.
+4. **The pick:** the game page's six faces may not hold your saved pick; "never" under every face as the guide stat before results;
+   the sheet's Save lit before a face is chosen (the page's names it: "Pick Angelina"); the strip opens a one-item list ("1 to do · Do
+   it") instead of the pick; the sheet titled "Your moves", "Not someone you've used" beside the page's cycle rule.
+5. **One lock form:** strict's strip "until it airs" beside "Locks Wed 10:33 AM"; a seat behind at own pace reads four phrasings.
+6. **Before results:** the standings rank an unscored tie "1" with a big "0" each (the lineup's e3r answer: no places until scoring).
+7. **Solo (decided, BACKLOG 451):** "Final · You won", a podium of one, "4 PTS": say "lasted 9 of 13 · 7 of 9 picks stayed".
+8. **The computer player:** "Final · Ada won" with nothing saying Ada is a computer player (e3r §8's form).
+9. **Start a game:** the setup never shows the lives or the buyback; strict's Start lands on the Games tab, own pace's on the game page;
+   "Survival Pool" (the base's kind) in a strict toast.
+10. **Own pace's reminders** offer airtime ("Ep 2 airs in about 2 hours · Make your pick") for a pick that waits until you watch.
+Size L (a round).
+
 **451. What round e3r left (2026-12-08; docs/design-round/e3r-check.md, "Open").** Listed by its one check, not chased: Tonight's order
 (the strip under the ruler, above the episode card, as e3r-spec.md §1 has it; today the Start card sits between them before the first
 episode); the ruler's faces (four at one tick stack with a "+1", neighbours overlap at the end: progress.tsx Ruler); the grid's PTS column
@@ -936,7 +973,10 @@ sheet's range slider (two candidates fit above Save). **The user's three calls, 
 answering opens the same full-screen reveal own pace gets (never shown unasked: strict means moves lock at airtime, not that everyone
 watched live): to build, its own step, the pool's reveal included; (2) **pill tabs are an exception to the No White Blocks Rule**: the
 selected tab stays the white pill (DESIGN.md, the rule's text); (3) **solo's yardstick reads "N% of your best lineup"** as built, and other
-games say theirs in their own units the same way ("right on 9 of 13 picks", "lasted 9 of 13"). Size M (the recap).
+games say theirs in their own units the same way ("right on 9 of 13 picks", "lasted 9 of 13"). Size M (the recap). **(1) built
+2026-12-08 (9aac8c14):** seen-it.tsx resultsAsk, above the Start card, once the episode has ended; the E3 driver answers it at strict
+and shoots the reveal (both strict pool seasons: 3 of 3 reveals through "Seen it?"). Watchers' own "Seen it?" still sits under the
+Start card (Tonight's order, above).
 
 **450. The spec round trip doesn't know four settings Start a game writes (noticed 2026-12-08, left alone).** tests/game-spec.test.js
 "every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their

@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0, E1 and E2 done and confirmed; E3's first representative game (the Fantasy league) run, its bugs fixed and confirmed; next the design round (BACKLOG 449), then the Survival pool with lives.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-08): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, its design list and two calls with the user (BACKLOG 452, 453).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -199,6 +199,37 @@ passes (the first move 20/20, mid-season 20/20 (21/21 bots strict), the eve 21/2
 any seat's game page or Tonight (`e2e-play.js overlaps`). The core: every surface reads the seat's own next move (strip.tsx
 lineupStrip); the season's end in numbers said one way (season-story.ts: how they won, the finish line, solo's best-lineup yardstick).
 Story: https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr. Left: BACKLOG 451 (three of it the user's calls, still open). Next: the Survival pool with lives.
+
+**Strict's recap (BACKLOG 451's first call, built 2026-12-08).** Once an episode has ended and its results are in, a seat in a game played
+together is asked the show's "Seen it?" above Tonight's Start card (seen-it.tsx resultsAsk: never during the airing, never unasked; Not
+yet puts it off until a newer episode's results); Seen it, show me plays the full-screen reveal own pace gets. While it asks, the Start
+card's button is white and its "Already watched it?" steps aside. The driver answers it at strict (revealIn) and shoots the reveal; the
+clock puts each episode three hours behind once its results are in (results land after an episode ends).
+
+**E3's second game: the Survival pool with lives (run 2026-12-08).** Start a game's "Last one standing" (base `lives`: pick who stays, 2
+lives, a buyback once before the merge, ranked last one standing) through e2e-play.js `--base=lives`, six ways. The driver reads the game's
+move from the game as made (kindOf): a pool has no draft; the Tinkerer picks in the browser (odd weeks Tonight's strip and its sheet, even
+weeks the game page, past its six faces through Stats), the faces read against PickEmLogic.eligibility each time; week 2 a face and Back
+without saving, odd weeks a mis-tap, week 4 a changed mind; the others pick by habit through the route (the Fan behind, the Drive-by
+binging, the Forgetter missing week 4; at own pace each picks before revealing); weeks 3 and 6 the rules through the route (someone gone,
+last week's pick, a repeat: never taken); the pace probes (own pace takes a pick an hour after airing, strict refuses one and says why);
+at each mark the standings in last-one-standing order with each seat's best streak, lives (hearts) and who's out, the seat's own lives on
+its pick, the rule's words, the pick due and its lock, the end; `look` re-reads a run's state without playing it. Results:
+.ui-atlas/e2e/play/results.md (lives-*); the first pass in .ui-atlas/e2e/play-before/, the first confirming pass in play-r1/.
+- **Fixed (objective), two batches:** the screens counted lives as lives lost, so a bought-back seat read out with no pick (the table now
+  carries the engine's lives and when each went out: tests/pool-parts.test.js); the rule picture said "no way back in" on a game with a
+  buyback; own pace's strip said "Locks when it airs"; a seat out of the pool was still offered a pick and own pace's Reveal asked for it
+  before it would play; a strict pick after airtime was answered 200 and dropped (now refused, the lineup's words). The review then found
+  five false promises the checks hadn't read, now fixed and checked too: own pace's sheet said "until Wed 10:32 AM"; "your pick went home"
+  for a night with no pick; the buyback offered after the merge closed it; "scoring starts with Ep 1" after results; the strip's first
+  paint said airtime before the games had loaded.
+- **Confirmed (the second replay):** every browser pick as tapped, every sheet's faces the rules' (none gone, none ruled out), every guard,
+  every pace and rules probe, every reveal (strict through "Seen it?"), all four marks in all six seasons, but one case: **a seat behind in
+  a strict pool** isn't shown its open pick (it's shown "Reveal Episode 6 first"), and a pick from who it has seen that names someone gone
+  since is dropped without a word (BACKLOG 453, with the own-pace end's provisional champion).
+- **The review** (five reviewers on the first confirming pass, .ui-atlas/review/e3-lives/review.md): the pick works and the guards hold,
+  but the pool reads as the lineup's game, most of all at the end (said in best-streak "pts", "A tie · led all season"). The design list is
+  BACKLOG 452. Story: https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7.
 
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It

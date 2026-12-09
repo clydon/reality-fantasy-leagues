@@ -813,7 +813,7 @@ function RecapLine({ show, gl, news, second, onTab }: LeagueProps & { gl: Glance
     gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
-        ? `your pick ${L.words.toLowerCase()}`
+        ? L.words === "No pick" ? "no pick" : L.words === "Out" ? (gl.design.goal === "alive" ? "out of lives" : "out") : `your pick ${L.words.toLowerCase()}`
         : gl.design.last === "lives"
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" && /^[+−-]?1$/.test(L.words) ? "pt" : L.unit}` : ""}`;

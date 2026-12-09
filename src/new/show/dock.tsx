@@ -1308,7 +1308,8 @@ function poolParts(g: GameView): ReactNode {
   const bits: ReactNode[] = [];
   if (t.livesOf) bits.push(<span key="l" className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden />{t.lives === 1 ? "1 life left" : t.lives ? `${t.lives} lives left` : "No lives left"}</span>);
   if (t.mulligansOf) bits.push(<span key="m" className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" aria-hidden />{t.mulligans === 1 ? "1 mulligan left" : t.mulligans ? `${t.mulligans} mulligans left` : "No mulligans left"}</span>);
-  if (t.buybacks) bits.push(<span key="b" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />{t.buybacks.left ? `Buy back ${t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`} for ${t.buybacks.cost}` : "No buy-backs left"}</span>);
+  // A buyback past its window isn't offered (the merge closed it); its cost in points.
+  if (t.buybacks && t.buybacks.open !== false) bits.push(<span key="b" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />{t.buybacks.left ? `Buy back ${t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`} for ${t.buybacks.cost} ${t.buybacks.cost === 1 ? "point" : "points"}` : "No buy-backs left"}</span>);
   return bits.length ? bits : null;
 }
 

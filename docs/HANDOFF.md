@@ -305,8 +305,12 @@ Newest first. The plan or archive section named holds the detail.
   confirmed in both strict seasons (PLAN-e2e-games.md E3). **BACKLOG 449's design round (e3r) built and approved ("Looks good"):**
   every surface reads the seat's own next move; the end said in numbers (how they won; solo's best-lineup yardstick); one yellow a
   screen; all six seasons replayed, every mark passes (docs/design-round/e3r-check.md; story
-  https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; left: BACKLOG 451). **Next:** the Survival pool with lives through
-  e2e-play.js (its pick move, lives and streak checks, its reveal), then E4. Not pushed.
+  https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; left: BACKLOG 451). **Strict's recap built** (451's first call: "Seen it?" above
+  Tonight's Start card once results are in, the same reveal; 9aac8c14). **The Survival pool with lives run six ways** (e2e-play.js
+  `--base=lives`: the pick in the browser, lives, who's out, last-one-standing order, the reveal), ten objective bugs fixed in two batches
+  (a buyback read as out; airtime words at own pace; an out seat offered a pick; a strict late pick dropped silently; ...) and every check
+  confirmed but a seat behind in a strict pool. **Waiting on the user:** the story https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7 and BACKLOG 453's two calls (a behind seat's pick
+  without spoilers; own pace's provisional champion); then the pool's design round (BACKLOG 452), then E4. Not pushed.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
