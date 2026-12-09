@@ -302,10 +302,10 @@ Newest first. The plan or archive section named holds the detail.
   BACKLOG 448 fixed (own pace's lock words; the open move ahead for a seat behind, with a door: the user's pick; the draft's Back; the
   Draft room's address) and every check passes in all six seasons replayed. Then, the user's idea: a seat behind sets the open lineup **without
   spoilers, with backups** (its team as seen; the bench as backups in draft order; the reveal says who came in): built, unit-tested and
-  confirmed in both strict seasons (PLAN-e2e-games.md E3). **BACKLOG 449's design round (e3r) built, waiting on the user's review:**
+  confirmed in both strict seasons (PLAN-e2e-games.md E3). **BACKLOG 449's design round (e3r) built and approved ("Looks good"):**
   every surface reads the seat's own next move; the end said in numbers (how they won; solo's best-lineup yardstick); one yellow a
   screen; all six seasons replayed, every mark passes (docs/design-round/e3r-check.md; story
-  https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; left: BACKLOG 451). **Next, after the review:** the Survival pool with lives through
+  https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; left: BACKLOG 451). **Next:** the Survival pool with lives through
   e2e-play.js (its pick move, lives and streak checks, its reveal), then E4. Not pushed.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's

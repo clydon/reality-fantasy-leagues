@@ -941,8 +941,8 @@ settings carry `about`, `aboutOf` (the game card's sentence), `benchFill` (Setti
 recommendation), which game-spec/settings.js neither owns nor lists as OUTSIDE. Decide per field: a rule of the game (owned by the spec)
 or the page's own (OUTSIDE); then the test passes on a database with such games. Size S.
 
-**449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** **Designed and built as round e3r (2026-12-08), waiting on
-the user's review:** docs/design-round/e3r-spec.md (Intent), e3r-first-view.md (PFD), e3r-shape.md (Impeccable), e3r-check.md (the
+**449. The design list from E3's review (2026-12-08; PLAN-e2e-games.md E3).** **Designed and built as round e3r (2026-12-08), approved by
+the user ("Looks good", 2026-12-08):** docs/design-round/e3r-spec.md (Intent), e3r-first-view.md (PFD), e3r-shape.md (Impeccable), e3r-check.md (the
 check, the fixes, what's left: BACKLOG 451); story https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr; all six seasons replayed, every mark
 passes. What was asked: Five reviewers read the marks and the moves against
 docs/UI-REVIEW-RUBRIC.md; verdicts and the merged list in .ui-atlas/review/e3/review.md. What works: standings and the own-pace hold

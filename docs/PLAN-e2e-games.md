@@ -193,12 +193,12 @@ design list).
   (evacuated in Ep 1) and the bench filled his spot between the reads; the guard can't tell that apart (the moves reviewer read it as
   a bug: to confirm in E4 with a lineup that has nobody gone). One page load aborted on :3013 (couch own, Ep 8).
 
-**E3's design round, e3r (BACKLOG 449; built 2026-12-08, waiting on the user's review).** The design list through Intent, PFD and
+**E3's design round, e3r (BACKLOG 449; built 2026-12-08, approved by the user the same day).** The design list through Intent, PFD and
 Impeccable (docs/design-round/e3r-*.md), one check, one batch of fixes, then all six seasons replayed as the confirming look: every mark
 passes (the first move 20/20, mid-season 20/20 (21/21 bots strict), the eve 21/21, the end 30/30; solo 5/5/5/4), no words over words on
 any seat's game page or Tonight (`e2e-play.js overlaps`). The core: every surface reads the seat's own next move (strip.tsx
 lineupStrip); the season's end in numbers said one way (season-story.ts: how they won, the finish line, solo's best-lineup yardstick).
-Story: https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr. Left: BACKLOG 451. Next, after the user's review: the Survival pool with lives.
+Story: https://claude.ai/artifact/SnKgAiKdhmnRKMeddNNgRr. Left: BACKLOG 451 (three of it the user's calls, still open). Next: the Survival pool with lives.
 
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It
