@@ -5482,6 +5482,35 @@ class PickEmLogic {
     const ep = PickEmLogic.findEpisode(state, epId);
     return ep ? (ep.picks||[]).find(pk=>pk.playerId===playerId) || null : null;
   }
+  // A pick made ahead without spoilers (E3's Survival pool, the user 2026-12-09) names backups in order: the pick that stands for its
+  // episode is the first of them still in at that episode's start (whoever went home in an earlier episode is passed over), with
+  // `cameInFor` the one chosen; nobody still in, no pick at all (a miss, as the rules count one). A read rule, as a lineup's backups
+  // are (ActiveRosterLogic.withBackups): nothing is written at the lock, and a viewer at an earlier mark (GhostLogic.viewFor, where
+  // nobody has gone home since) sees the pick as chosen. A pick without backups stands as it is.
+  static standing(state, ep, pick){
+    if(!pick || !ep || !Array.isArray(pick.backups) || !pick.backups.length) return pick;
+    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
+    const goneBefore = (id) => {
+      const c = (state.castaways || []).find(x => x.id === id);
+      if(!c) return true;
+      if(c.status !== 'eliminated') return false;
+      const n = numberOf.get(c.exitEpisodeId);
+      return n === undefined || n < ep.number;
+    };
+    const id = [pick.castawayId, ...pick.backups].find(x => x && !goneBefore(x)) || null;
+    if(id === pick.castawayId) return pick;
+    return { ...pick, castawayId: id, cameInFor: pick.castawayId };
+  }
+  // The pick made ahead without spoilers, as chosen (the route checks it against the seat's own view: who it has seen still in and
+  // what the rules allow there), and its backups in order; replaces the seat's pick for the episode. A pick made any other way
+  // drops them (setPick).
+  static setBlind(state, epId, playerId, castawayId, backups){
+    const ep = PickEmLogic.findEpisode(state, epId);
+    if(!ep || !castawayId) return;
+    const order = (Array.isArray(backups) ? backups : []).filter((id, i, a) => typeof id === 'string' && id !== castawayId && a.indexOf(id) === i);
+    ep.picks = (ep.picks || []).filter(pk => pk.playerId !== playerId);
+    ep.picks.push(order.length ? { playerId, castawayId, backups: order } : { playerId, castawayId });
+  }
   // C5: everyone a pick names, in order: its first (castawayId) and, in a game picking several each episode, the rest (`more`).
   static picked(pick){ return pick ? [pick.castawayId, ...(Array.isArray(pick.more) ? pick.more : [])].filter(Boolean) : []; }
   // C5: a pick scored by what they do in the episode (score.by 'moments'), one person or several, rather than whether they stay in.
@@ -5547,8 +5576,9 @@ class PickEmLogic {
       .filter(e => e.number < ep.number)
       .sort((a,b) => a.number - b.number)
       .flatMap(e => {
-        const pick = (e.picks||[]).find(pk => pk.playerId === playerId);
-        if(!pick) return [];
+        // The pick that stood (made ahead with backups, the first of them still in).
+        const pick = PickEmLogic.standing(state, e, (e.picks||[]).find(pk => pk.playerId === playerId));
+        if(!pick || !pick.castawayId) return [];
         // C5: each of several picks an episode, in order.
         const made = PickEmLogic.picked(pick).map(id => ({ number: e.number, castawayId: id }));
         if(pick.second && PickEmLogic.secondCounted(state, e, parts)) made.push({ number: e.number, castawayId: pick.second });
@@ -5696,7 +5726,9 @@ class PickEmLogic {
     const step = (ep) => {
       if(t.out !== null || from === null || ep.number < from || !inPlay(state, ep.number) || (Number.isInteger(to) && ep.number > to)) return null;
       if(reach !== null && ep.number > reach) return null;
-      const pick = (ep.picks||[]).find(pk => pk.playerId === playerId) || null;
+      // The pick that stands (made ahead with backups: the first still in at the episode's start), else nobody: a miss.
+      const stood = PickEmLogic.standing(state, ep, (ep.picks||[]).find(pk => pk.playerId === playerId) || null);
+      const pick = stood && stood.castawayId ? stood : null;
       if(reach !== null && ep.number === reach && !pick) return null;
       const second = parts && parts.second && pick && pick.second ? pick.second : null;
       if(!PickEmLogic.decided(ep, state)){
@@ -5721,6 +5753,8 @@ class PickEmLogic {
       const night = byScore ? null : nightOf(state, ep);
       const survived = (id) => !!id && (byScore ? PickEmLogic.scored(state, ep, id) : !wentHome(night, id));
       const row = { episode: ep.number, postMerge: !!ep.postMerge, castawayId: pick ? pick.castawayId : null, correct: false, points: 0, streak: 0 };
+      // Who a backup stood in for (the reveal's "In for Charlie, gone Ep 5"), or the pick that had gone with nobody left to stand.
+      if(stood && stood.cameInFor) row.cameInFor = stood.cameInFor;
       const counts = !!second && PickEmLogic.secondCounted(state, ep, parts);
       if(pick) used.add(pick.castawayId);
       if(counts) used.add(second);
@@ -5892,6 +5926,8 @@ class PickEmLogic {
     if(existing){
       existing.castawayId = castawayId;
       if(existing.second === castawayId) delete existing.second;
+      // A pick made the usual way, by someone who can see who's in, needs no backups (setBlind's).
+      delete existing.backups;
     }
     else ep.picks.push({playerId, castawayId});
   }

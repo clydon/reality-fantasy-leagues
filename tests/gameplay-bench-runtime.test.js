@@ -962,7 +962,7 @@ test("a survival pool's mulligans and buyback: the first wrong pick forgiven, th
   const a = R.open(def(true)), b = R.open(def(false));
   try {
     assert.deepEqual(a.export().preparation.notes || [], [], 'buyback and mulligans are connected: no note');
-    assert.deepEqual(a.project('g', 'p1').game.twists.pool, { lives: 1, livesOf: 1, mulligans: 1, mulligansOf: 1, out: null, buyBack: false, buybacks: { left: 1, of: 1, cost: 3 } }, 'one mulligan left before any is used, and the buy-back (Round 5: its line on the pick sheet)');
+    assert.deepEqual(a.project('g', 'p1').game.twists.pool, { lives: 1, livesOf: 1, mulligans: 1, mulligansOf: 1, out: null, buyBack: false, buybacks: { left: 1, of: 1, cost: 3, open: true } }, 'one mulligan left before any is used, and the buy-back (Round 5: its line on the pick sheet; open: still in its window, E3)');
     let v = night(a, 1);
     assert.deepEqual([v.twists.pool.lives, v.twists.pool.mulligans, v.twists.pool.out], [1, 0, null], 'night 1: forgiven, no life lost, none left');
     v = night(a, 2);

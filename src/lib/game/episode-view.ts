@@ -368,10 +368,15 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const before = rows.filter((r) => r.episode < n && r.correct !== null).slice(-1)[0]?.streak ?? 0;
     const c = row?.castawayId ? StateLogic.getCastaway(after, row.castawayId) : null;
     if (row && row.correct !== null) {
+      // Picked without spoilers with backups (E3's pool, the user 2026-12-09): who stood in, and for whom ("In for Charlie, gone Ep 5"),
+      // or the pick and its backups all gone before the episode (no pick stood: a miss).
+      const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
+      const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
+      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : "Your streak starts again";
       part = {
         ...base,
-        title: !c ? "No pick" : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,
-        line: row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : "Your streak starts again",
+        title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,
+        line: stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : streakLine,
         streak: { from: before, to: row.streak },
         ...(c ? { faces: [{ ...faceIn(after, c, n), fate: row.correct ? ("in" as const) : ("out" as const) }] } : {}),
       };

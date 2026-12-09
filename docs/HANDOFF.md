@@ -309,8 +309,10 @@ Newest first. The plan or archive section named holds the detail.
   Tonight's Start card once results are in, the same reveal; 9aac8c14). **The Survival pool with lives run six ways** (e2e-play.js
   `--base=lives`: the pick in the browser, lives, who's out, last-one-standing order, the reveal), ten objective bugs fixed in two batches
   (a buyback read as out; airtime words at own pace; an out seat offered a pick; a strict late pick dropped silently; ...) and every check
-  confirmed but a seat behind in a strict pool. **Waiting on the user:** the story https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7 and BACKLOG 453's two calls (a behind seat's pick
-  without spoilers; own pace's provisional champion); then the pool's design round (BACKLOG 452), then E4. Not pushed.
+  confirmed but a seat behind in a strict pool. The user took both of BACKLOG 453's calls and they're built and confirmed six ways (a behind seat
+  picks without spoilers, with backups; own pace says "Fan leads · still to play" until everyone standing has played); story
+  https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7. **Next:** the pool's design round (BACKLOG 452, the end in the pool's own terms
+  first), then E4. Not pushed.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to

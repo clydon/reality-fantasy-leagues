@@ -686,8 +686,36 @@ async function poolMovesBefore(r, n) {
     if (seat.arch === "live") {
       if (n === 3 || n === 6) await poolRuleProbes(r, seat, n, k, ch);
       e.moves[seat.label] = await browserPick(r, n, k, want, ch);
-    } else e.moves[seat.label] = await apiPick(r, seat, k, want, { behind: seenTo < k - 1 });
+    } else if (PACE === "strict" && seenTo < k - 1) e.moves[seat.label] = await blindPick(r, seat, n, k, want, ch);
+    else e.moves[seat.label] = await apiPick(r, seat, k, want, { behind: seenTo < k - 1 });
   }
+}
+
+/** A pick made without spoilers through the pick route (blind), as a seat behind in a game played together (the user, 2026-12-09):
+ *  from who it has seen still in, its backups the rest in its own order. The route must answer nothing but ok, and the pick that stands
+ *  is the first of them still in at the episode's start (PickEmLogic.standing). */
+async function blindPick(r, seat, n, k, want, ch) {
+  const st = await stateOf(r.leagueId);
+  const ep = epRow(st, k);
+  if (!ep) return `no Ep ${k} to pick for`;
+  const pid = r.pids[seat.username];
+  const backups = preferOf(seat, ch.view, ch.available.filter((id) => id !== want));
+  const res = await (await apiOf(seat)).call("PUT", `/api/leagues/${r.leagueId}/episodes/${ep.id}/picks`, { playerId: pid, castawayId: want, blind: true, backups });
+  const after = await stateOf(r.leagueId);
+  const raw = (epRow(after, k).picks || []).find((x) => x.playerId === pid) || null;
+  const stands = S().PickEmLogic.standing(after, epRow(after, k), raw);
+  // Who should stand: the first of the pick and its backups not gone home before Ep k.
+  const goneBefore = (id) => {
+    const c = after.castaways.find((x) => x.id === id);
+    const at = c && c.status === "eliminated" ? (after.episodes.find((e) => e.id === c.exitEpisodeId) || {}).number : null;
+    return !c || (at != null && at < k);
+  };
+  const expected = [want, ...backups].find((id) => !goneBefore(id)) || null;
+  const silent = res.status === 200 && JSON.stringify(res.body) === JSON.stringify({ ok: true });
+  const right = !!raw && raw.castawayId === want && (stands ? stands.castawayId : null) === expected;
+  r.episodes[n].probes.push({ what: `${seat.label}, watched through ${await markOf(r, seat)}, picks Ep ${k} without spoilers: ${castName(st, want)}${goneBefore(want) ? " (gone since)" : ""}, backups ${backups.slice(0, 2).map((id) => castName(st, id).split(" ")[0]).join(", ")}…`, expect: `answered with nothing but ok; ${expected ? castName(after, expected).split(" ")[0] : "nobody"} stands`, ok: silent && right, saw: `${res.status} ${JSON.stringify(res.body).slice(0, 40)}; stands ${stands && stands.castawayId ? castName(after, stands.castawayId).split(" ")[0] : "nobody"}` });
+  if (expected !== want) (r.backupsUsed ||= []).push({ seat: seat.label, episode: k, picked: castName(after, want), stood: expected ? castName(after, expected) : null });
+  return `Ep ${k}: picked ${castName(st, want).split(" ")[0]} without spoilers${expected !== want ? ` (gone since: ${expected ? castName(after, expected).split(" ")[0] : "nobody"} stands)` : ""}`;
 }
 
 /** A pick through the pick route, as the seat. Returns what happened, in words. */
@@ -1183,7 +1211,19 @@ async function engineFor(r, seat, st) {
     // The seat's own nights (its picks, as far as it has watched) and whether a buyback is still open for the next one.
     const nights = Object.fromEntries((S().PickEmLogic.history(view, pid).rows || []).map((x) => [x.episode, { castawayId: x.castawayId, correct: x.correct }]));
     const buybackOpen = !!(parts && parts.buyback) && S().PickEmLogic.canBuyBack(view, parts.buyback, next ?? latest + 1);
+    // Seats still standing that haven't played to the latest decided episode as this seat has it (their own pace): no champion yet
+    // (the user, 2026-12-09), the page says who leads and who's still to play.
+    const throughView = S().SpoilerLogic.latestWithResults(view);
+    const hs = S().PickEmLogic.histories(view);
+    const waiting = over && parts && parts.lives
+      ? st.players.filter((p) => !p.ghost && p.active !== false).filter((p) => {
+          const h = hs.get(p.id);
+          const played = Math.max(0, ...((h && h.rows) || []).filter((x) => x.correct !== null || x.skipped).map((x) => x.episode));
+          return h && h.out == null && played < throughView;
+        }).map((p) => names[p.id] || p.name)
+      : [];
     return {
+      waiting,
       seen,
       nights,
       buybackOpen,
@@ -1195,8 +1235,8 @@ async function engineFor(r, seat, st) {
       buyback: !!(parts && parts.buyback),
       gone: [],
       ahead: [],
-      over,
-      champion: over && pool.length ? pool.filter((x) => x.key === pool[0].key).map((x) => x.name) : null,
+      over: over && !waiting.length,
+      champion: over && !waiting.length && pool.length ? pool.filter((x) => x.key === pool[0].key).map((x) => x.name) : null,
       latest,
     };
   }
@@ -1257,6 +1297,11 @@ function rejudge(checks) {
     if (over && /^who's out/.test(c.what)) (c.ok = true), (c.note = "a finished game shows its Final tab: no team rows to read");
     // Runs from before "1 life left" was read (the check's pattern took only "lives").
     if (c.what === "your lives left, on your pick") c.ok = livesIn(c.saw) === livesIn(`${c.want.replace(" left", "")} lives left`);
+    // Runs from before "no pick left" was told apart from "out": a seat still in (its own lives check says so) whose locked week shows.
+    if (c.what === "out of the pool: no pick asked (the game page)" && !c.ok && /Locked/.test(c.saw || "")) {
+      const lives = checks.find((x) => /^lives left, each seat/.test(x.what));
+      if (lives && !/\bYou out\b/.test(lives.want)) Object.assign(c, { ok: true, note: "still in: the season's last pick had locked (the check read no next pick as out)" });
+    }
   }
   return checks;
 }
@@ -1346,17 +1391,28 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
   const noWay = /no way back in/i.test(pg.text);
   add("the rule in words: a way back in (the buyback)", eng.buyback ? !noWay : true, noWay ? 'says "no way back in"' : "no line says there's no way back", eng.buyback ? "a buyback, once before the merge" : "no buyback");
   if (!eng.over) {
-    if (eng.next == null) {
+    // No pick left: out of the pool (as far as this seat has watched), or the season's last pick already locked (playing together:
+    // its locked week still shows, behind).
+    if (eng.next == null && !(eng.mine && eng.mine.out != null)) add("no pick left: none asked", !pg.next || /Locked/.test(pg.panel || ""), pg.panel || "(no pick panel)", "no pick due (the season's last has locked)");
+    else if (eng.next == null) {
       add("out of the pool: no pick asked (the game page)", !pg.next, pg.panel || "(no pick panel)", "no pick due");
       add("out of the pool: no pick asked (Tonight's strip)", !/pick who|to set|your pick/i.test(strip || ""), strip || "(no strip)", "no pick due");
     }
     else {
-      add("the move due: which episode", pg.next === eng.next, pg.panel || "(no move panel)", `Ep ${eng.next} · your pick`);
+      // Behind, playing together: the pick open ahead of the locked week, on its own row (picked without spoilers).
+      const viaAhead = !!pg.ahead && pg.ahead.episode === eng.next;
+      add("the move due: which episode", pg.next === eng.next || viaAhead, viaAhead ? `${pg.panel} | ahead: ${pg.ahead.text}` : pg.panel || "(no move panel)", `Ep ${eng.next} · your pick`);
       const lockWant = eng.lock === "at airtime" ? `at airtime (${clockOf(eng.air)})` : "when you start watching (own pace)";
-      add("the move due: when it locks", lockAgrees(lockWant, pg.lockWords), pg.lockWords || "(none said)", lockWant);
+      const lockSaw = viaAhead ? pg.ahead.text : pg.lockWords;
+      add("the move due: when it locks", lockAgrees(lockWant, lockSaw), lockSaw || "(none said)", lockWant);
     }
   }
   if (PACE === "own" && strip && /when it airs|airtime/i.test(strip)) add("the strip's lock words (own pace)", false, strip, "until you start watching");
+  if (eng.waiting && eng.waiting.length) {
+    // Decided as far as this seat has watched, but someone still standing hasn't played to here: who leads, no champion.
+    const line = (/[^·]*\blead[s]?\b[^.]*still to play[^.]*/i.exec(pg.text) || [""])[0].slice(0, 160);
+    add("no champion while someone still standing is still to play", !!line && !/\b(won|champion)\b/i.test(pg.text.replace(line, "")), line || "(no line says who leads)", `${eng.waiting.join(", ")} still to play`);
+  }
   if (eng.over) {
     const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
     const alone = CASE === "solo";
@@ -1394,6 +1450,39 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
         await E2E.shot(p, path.join(dir, `${tag}-4-move-sheet.jpg`));
         sheet = (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
       }
+      // A pick open ahead of a locked week (behind, together): "Pick Ep 8" opens it without spoilers, from who this seat has seen.
+      let aheadFaces = null;
+      let aheadPicked = null;
+      if (kind(r) === "pool" && pg.ahead) {
+        await pageFor(p, r);
+        const set = p.locator("[data-ahead-set]").first();
+        if (await set.count()) {
+          await set.click();
+          await p.locator("[role=dialog] [data-pick]").first().waitFor({ timeout: 20000 }).catch(() => {});
+          await p.waitForTimeout(800);
+          await E2E.shot(p, path.join(dir, `${tag}-5-ahead-sheet.jpg`));
+          aheadFaces = await p.locator("[role=dialog] [data-pick]").evaluateAll((els) => [...new Set(els.filter((e) => !e.disabled).map((e) => e.getAttribute("data-pick")))]);
+          // Mid-season, once: the pick made in the browser, a face gone since if one shows (nothing says so), its backups as preset,
+          // Save. The engine must hold it as tapped, with backups, and stand the first still in.
+          if (mark === "mid" && aheadFaces.length) {
+            const stNow = await stateOf(r.leagueId);
+            const tapId = aheadFaces.find((id) => stNow.castaways.find((c) => c.id === id)?.status !== "active") || aheadFaces[0];
+            await p.locator(`[role=dialog] [data-pick="${tapId}"]`).first().click();
+            await p.locator("[role=dialog] [data-pick-backups]").first().waitFor({ timeout: 8000 }).catch(() => {});
+            await p.waitForTimeout(400);
+            await E2E.shot(p, path.join(dir, `${tag}-6-ahead-picked.jpg`), { whole: true });
+            const shownBackups = await p.locator("[role=dialog] [data-pick-backup]").count();
+            await p.locator("[role=dialog] [data-moves-save] button, [role=dialog] [data-pick-save]").first().click().catch(() => {});
+            await p.waitForTimeout(2500);
+            const after = await stateOf(r.leagueId);
+            const epA = epRow(after, pg.ahead.episode);
+            const raw = ((epA && epA.picks) || []).find((x) => x.playerId === r.pids[seat.username]) || null;
+            const stands = raw ? S().PickEmLogic.standing(after, epA, raw) : null;
+            (r.aheadBrowser ||= []).push({ seat: seat.label, episode: pg.ahead.episode, tapped: castName(stNow, tapId), goneSince: stNow.castaways.find((c) => c.id === tapId)?.status !== "active", backupsShown: shownBackups, held: raw ? castName(after, raw.castawayId) : null, backups: raw && raw.backups ? raw.backups.length : 0, stands: stands && stands.castawayId ? castName(after, stands.castawayId) : null });
+            aheadPicked = { ok: !!raw && raw.castawayId === tapId && (raw.backups || []).length > 0 && shownBackups > 0 && !!stands && !!stands.castawayId, saw: `held ${raw ? castName(after, raw.castawayId) : "nothing"} with ${raw && raw.backups ? raw.backups.length : 0} backups (${shownBackups} shown); stands ${stands && stands.castawayId ? castName(after, stands.castawayId) : "nobody"}`, want: `${castName(stNow, tapId)} as tapped, backups, one still in standing` };
+          }
+        }
+      }
       const checks = [];
       const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
       // At your own pace nothing locks at a clock time: the move sheet the strip opens says so (E3's pool review: "All set · change
@@ -1403,6 +1492,14 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
       const starts = /scoring starts with Ep (\d+)/i.exec(pg.text);
       if (starts) add("\"scoring starts\" only before it has", eng.seen < Number(starts[1]), starts[0], `watched through Ep ${eng.seen}`);
       if (kind(r) === "pool") {
+        if (aheadFaces) {
+          // Offered from the seat's own view: everyone it may pick as far as it has watched, someone gone since included.
+          const stNow = await stateOf(r.leagueId);
+          const ch = poolChoices(stNow, r.pids[seat.username], pg.ahead.episode, eng.seen);
+          const goneSince = aheadFaces.filter((id) => stNow.castaways.find((c) => c.id === id)?.status !== "active");
+          add("the pick ahead, offered without spoilers (who this seat has seen)", sameSet(aheadFaces, ch.available), `${aheadFaces.length} offered${goneSince.length ? `, ${goneSince.length} gone since among them` : ""}`, `${ch.available.length} as seen`);
+          if (aheadPicked) add("the pick ahead, made in the browser: held as tapped, with backups", aheadPicked.ok, aheadPicked.saw, aheadPicked.want);
+        }
         poolChecks(r, add, eng, pg, rows, strip, seat);
         return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };
       }

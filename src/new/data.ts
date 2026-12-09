@@ -790,6 +790,9 @@ export const moves = {
   // Several at once (a game picking get.each per episode) go as castawayIds, the whole pick in order.
   pick: (leagueId: string, epId: string, playerId: string, castawayId: string | string[]) =>
     send(`${episode(leagueId, epId)}/picks`, "PUT", Array.isArray(castawayId) ? { playerId, castawayIds: castawayId } : { playerId, castawayId }),
+  // Picked without spoilers (E3's pool, the user 2026-12-09): from who you've seen, with backups in order; the route answers only ok.
+  pickBlind: (leagueId: string, epId: string, playerId: string, castawayId: string, backups: string[]) =>
+    send(`${episode(leagueId, epId)}/picks`, "PUT", { playerId, castawayId, blind: true, backups }),
   guess: (leagueId: string, epId: string, betId: string, playerId: string, guess: string) =>
     send(`${episode(leagueId, epId)}/bets/${encodeURIComponent(betId)}/predictions`, "POST", { playerId, guess }),
   unguess: (leagueId: string, epId: string, betId: string, predId: string) =>

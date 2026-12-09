@@ -159,6 +159,8 @@ export interface PickEmPick {
   second?: string;
   /** C5: a game picking several each episode (get.each), the rest after the first, in order. */
   more?: string[];
+  /** A pick made ahead without spoilers (E3's pool, 2026-12-09): who stands in, in order, if the pick went home before the episode. */
+  backups?: string[];
 }
 
 export interface Episode {

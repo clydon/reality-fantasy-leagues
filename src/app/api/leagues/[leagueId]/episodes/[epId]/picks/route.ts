@@ -5,6 +5,9 @@ import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { catchingUpMark } from "@/lib/server/late-join";
 import { lateMark } from "@/lib/server/own-pace-seats";
 import { forPlayerChange } from "@/lib/server/change-log";
+import { seenThrough } from "@/lib/server/guard";
+import { leagueSeason } from "@/lib/server/push-events";
+import { NextResponse } from "next/server";
 
 // Pick'em only: sets (or replaces) the caller's own weekly pick for this episode. Same
 // self-or-commissioner permission shape as the classic-draft bet-prediction routes this is
@@ -21,7 +24,7 @@ import { forPlayerChange } from "@/lib/server/change-log";
 export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string; epId: string }> }) => {
   const { leagueId, epId } = await params;
   const { user, membership } = await requireLeagueRole(req, leagueId, "member");
-  const body = (await req.json().catch(() => ({}))) as { playerId?: string; castawayId?: string; castawayIds?: unknown; second?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { playerId?: string; castawayId?: string; castawayIds?: unknown; second?: boolean; blind?: boolean; backups?: unknown };
   const { playerId, second } = body;
   const ids = Array.isArray(body.castawayIds) && body.castawayIds.length && body.castawayIds.every((x) => typeof x === "string") ? (body.castawayIds as string[]) : null;
   const castawayId = ids ? ids[0] : body.castawayId;
@@ -31,6 +34,26 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     throw new HttpError(403, "You can only set your own pick");
   }
   if (!playerId || !castawayId) throw new HttpError(400, "playerId and castawayId (or castawayIds) required");
+
+  // Picked without spoilers (E3's Survival pool, the user 2026-12-09): a seat behind in a game played together picks the episode open
+  // ahead of the week it's on, from who it has seen still in, with backups in order (the first still in at the episode's start
+  // stands: PickEmLogic.standing). Checked against the seat's own view, never the game as it stands (refusing someone who has gone
+  // home since would give it away), and it answers nothing but ok. Only your own pick; only before the episode locks.
+  if (body.blind === true) {
+    if (playerId !== membership.playerId) throw new HttpError(403, "You can only pick your own without spoilers");
+    const backups = Array.isArray(body.backups) ? body.backups.filter((id): id is string => typeof id === "string") : [];
+    const { seasonId } = await leagueSeason(leagueId);
+    const seen = seasonId ? await seenThrough(user.id, seasonId) : 0;
+    await withLeagueLock(leagueId, async (s) => {
+      if (StateLogic.ActiveRosterLogic.isLineupLocked(s, epId)) throw new HttpError(400, "This episode has started -- picks are locked");
+      const view = StateLogic.GhostLogic.viewFor(s, playerId, Number.isFinite(seen) ? seen : null);
+      const el = StateLogic.pickEmEligibility(view, epId, playerId);
+      if (el.out != null) throw new HttpError(400, "You're out of this game");
+      if (!el.available.includes(castawayId)) throw new HttpError(400, "Pick someone still in as far as you've watched");
+      StateLogic.PickEmLogic.setBlind(s, epId, playerId, castawayId, backups.filter((id) => el.available.includes(id)));
+    }, forPlayerChange(user.id, membership.playerId, playerId, "pick", (name) => `Made ${name}'s pick`, { kind: "pick", episodeId: epId }));
+    return NextResponse.json({ ok: true });
+  }
 
   const state = await withLeagueLock(leagueId, async (s) => {
     // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.

@@ -167,6 +167,10 @@ export interface PickMove {
    * yet), and whether it counts every night (`always`) or only on a night two or more go home. Null without one.
    */
   second: { id: string | null; always: boolean } | null;
+  /** Picked without spoilers (E3's pool, the user 2026-12-09): the pick open ahead of a seat's locked week, offered from who the seat
+   *  has seen still in, and its backups in order (who stands if the pick went home before the episode). */
+  blind?: boolean;
+  backups?: string[];
 }
 
 /**
@@ -327,6 +331,9 @@ export interface GameView extends GameRefIn {
   draftSoon: DraftSoon | null;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
+  /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
+   *  the user 2026-12-09): not over yet (no champion), who leads, and who still has which episodes to play. Null otherwise. */
+  waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
   table: TableRow[];
   you: TableRow | null;
   /** Everyone on the table, when `table` is a public pool's top and you (else table.length). */
@@ -482,15 +489,27 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const table = isPublic ? poolTop(everyone) : everyone;
   const catchUp = catchingUp ? { week: (seen as number) + 1, latest: StateLogic.SpoilerLogic.latestWithResults(full) } : null;
   const lineup = seat && pieces.hasActiveRoster ? lineupOf(view, me, now) : null;
-  const ahead0 = lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full) ? aheadOf(full, me, lineup.episode, now) : null;
+  const pick0 = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
+  // A pool's pick open ahead of the week the seat is on, the same way (E3's pool, the user 2026-12-09).
+  const ahead0 =
+    lineup && lineup.locked && !StateLogic.GhostLogic.ownPace(full)
+      ? aheadOf(full, me, lineup.episode, now)
+      : !lineup && pick0 && !pick0.open && !StateLogic.GhostLogic.ownPace(full)
+        ? aheadPickOf(full, me, pick0.episode, now)
+        : null;
   // Set without spoilers: that lineup, on the team as this seat has seen it, in place of the locked week's (asked for by the seat).
-  const blind = ahead0 && own?.aheadBlind ? blindLineupOf(view, full, me, now) : null;
+  const blind = ahead0 && own?.aheadBlind && lineup ? blindLineupOf(view, full, me, now) : null;
   const ahead = ahead0;
-  const pick = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
+  // Or that pick, from who the seat has seen still in.
+  const pick = ahead0 && own?.aheadBlind && !lineup ? (blindPickOf(view, full, me, now) ?? pick0) : pick0;
   const next = lineup?.episode ?? pick?.episode ?? StateLogic.SpoilerLogic.latestWithResults(view) + 1;
   const through = pieces.hasCalls || pieces.hasBingo ? (calls?.through ?? 0) : StateLogic.SpoilerLogic.latestWithResults(view);
   const progress = catchingUp ? null : weekProgress(full, playerId, userOf, { counts: isPublic });
-  const over = pieces.hasCalls || pieces.hasBingo ? !!calls?.ended : StateLogic.gameOver(view);
+  const over0 = pieces.hasCalls || pieces.hasBingo ? !!calls?.ended : StateLogic.gameOver(view);
+  // A pool whose seats still standing haven't all played to here (behind, at their own pace) isn't decided yet: no champion until
+  // they have (E3's pool: the Fan crowned on everyone else's screens, then out when they caught up).
+  const waitingOn = over0 && pieces.hasWeeklyPicks && StateLogic.PickEmLogic.parts(view)?.lives ? stillToPlay(view) : null;
+  const over = over0 && !waitingOn;
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
   // "Set" for a seat with nobody to start (round 5 of the game preview: the stage a game in stages leads with before its draft).
@@ -527,6 +546,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     phase: null,
     to: end,
     over,
+    waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),
     table,
@@ -551,7 +571,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     progress,
     // Playing at your own pace with the aired episode still open to you: its results don't stand in the way of its own move.
     // Set without spoilers: the seat chose to set it without revealing, so no "Reveal Ep N first" stands in its way.
-    revealFirst: hidden.length && !catchingUp && seat && !late && !blind ? hidden[0].number : null,
+    revealFirst: hidden.length && !catchingUp && seat && !late && !blind && !pick?.blind ? hidden[0].number : null,
     blocked: seat ? (() => { const ep = StateLogic.currentEpisode(view); return ep ? StateLogic.KnockoutLogic.moveProblem(view, me, ep.number) : null; })() : null,
     catchingUp,
     catchUp,
@@ -879,6 +899,65 @@ function blindLineupOf(view: LeagueState, full: LeagueState, me: string, now: nu
   const backups = [...stored, ...bench.filter((id) => !stored.includes(id))];
   const need = Math.min(l.slots, known.size);
   return { ...l, blind: true, backups, need, starters, roster: teamOrder(mine).map((c) => c.id), set: starters.length >= need, carried: false, lineupSlots: slotsOf(view, mine.map((c) => c.id)) };
+}
+
+/** Seats still standing in a pool that haven't played to the latest decided episode (their own pace), and who leads: null when
+ *  everyone still standing has. */
+function stillToPlay(view: LeagueState): GameView["waitingOn"] {
+  const through = StateLogic.SpoilerLogic.latestWithResults(view);
+  const all = StateLogic.PickEmLogic.histories(view);
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "";
+  const seats = view.players
+    .filter((p) => !p.ghost && p.active !== false)
+    .map((p) => {
+      const h = all.get(p.id);
+      const played = Math.max(0, ...((h?.rows ?? []).filter((r) => r.correct !== null || r.skipped).map((r) => r.episode)));
+      return { id: p.id, out: h?.out ?? null, played };
+    })
+    .filter((x) => x.out == null && x.played < through);
+  if (!seats.length) return null;
+  const rows = StateLogic.computeScores(view);
+  const top = rows.length ? JSON.stringify(StateLogic.rankKey(view, rows[0])) : null;
+  const leaders = rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => name(r.playerId));
+  return { leaders, seats: seats.map((x) => ({ name: name(x.id), from: x.played + 1, to: through })) };
+}
+
+/** A pool's pick open ahead of a seat's locked week (its view's pick episode `own`), as aheadOf says a lineup's. */
+function aheadPickOf(full: LeagueState, me: string, own: number, now: number): GameView["ahead"] {
+  const { ep, open } = pickWindow(full, now);
+  if (!ep || !open || ep.number <= own) return null;
+  if (StateLogic.KnockoutLogic.moveProblem(full, me, ep.number)) return null;
+  return { episode: ep.number, locksAt: ep.airsAt ?? null, has: !!StateLogic.pickEmPickFor(full, ep.id, me) };
+}
+
+/** That pick as the seat can make it without spoilers: the episode and its lock from the game as it stands, who it may pick from its
+ *  own view (someone who went home since is still offered: nothing here may give it away), its pick and backups as chosen. */
+function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: number): PickMove | null {
+  const { ep, open } = pickWindow(full, now);
+  if (!ep || !open) return null;
+  const seen = (view.episodes ?? []).find((e) => e.id === ep.id);
+  if (!seen) return null;
+  const el = StateLogic.pickEmEligibility(view, ep.id, me);
+  if (el.out != null) return null;
+  // As chosen (never the pick that would stand: that tells who's gone).
+  const mine = (ep.picks ?? []).find((pk) => pk.playerId === me) ?? null;
+  const base = pickOf(view, me, now);
+  return {
+    epId: ep.id,
+    episode: ep.number,
+    airsAt: ep.airsAt ?? null,
+    open: true,
+    pick: mine?.castawayId ?? null,
+    each: 1,
+    picks: mine ? [mine.castawayId] : [],
+    available: el.available,
+    blocked: Object.entries(el.blocked).map(([id, b]) => ({ id, ...b })),
+    streak: base?.streak ?? 0,
+    finale: StateLogic.PickEmLogic.finaleEpisode(full) === ep.number,
+    second: null,
+    blind: true,
+    backups: (mine?.backups ?? []).filter((id) => el.available.includes(id)),
+  };
 }
 
 function lineupOf(view: LeagueState, me: string, now?: number): LineupMove | null {

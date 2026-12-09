@@ -230,7 +230,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -285,6 +285,27 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{bold}</b>
         {stateLine ? <span data-your-line-state> · {stateLine}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
+      </span>
+    </div>
+  );
+}
+
+/** A pool decided as far as you've watched, but someone still standing hasn't played to here at their own pace (E3's pool, the user
+ *  2026-12-09): who leads, and who still has which episodes to play; the champion waits for them. */
+function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
+  const w = wg.waitingOn!;
+  const youName = wg.you?.name ?? null;
+  const who = (n: string) => (n === youName ? "You" : n.split(/\s+/)[0]);
+  const leaders = w.leaders.map(who);
+  const lead = `${leaders.length > 2 ? `${leaders.slice(0, -1).join(", ")} and ${leaders.at(-1)}` : leaders.join(" and ")} ${leaders.length === 1 && leaders[0] !== "You" ? "leads" : "lead"}`;
+  const eps = (s: { from: number; to: number }) => (s.from === s.to ? epName(show.words, s.from, "short") : s.to === s.from + 1 ? `${epName(show.words, s.from, "short")} and ${s.to}` : `${epName(show.words, s.from, "short")} to ${s.to}`);
+  const rest = w.seats
+    .map((s) => (w.seats.length === 1 && leaders.length === 1 && who(s.name) === leaders[0] ? `still to play ${eps(s)}` : `${who(s.name)} still to play ${eps(s)}`))
+    .join(" · ");
+  return (
+    <div data-your-line data-waiting-on className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+      <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
+        <b className="text-[15.5px] text-foreground">{lead}</b> · {rest}
       </span>
     </div>
   );
@@ -781,6 +802,8 @@ function PickEntry(p: LeagueProps) {
   return (
     <Panel due={n.state === "due"} data="pick">
       <MineHead title={`${epName(show.words, P.episode, "short")} · your pick${P.each > 1 ? "s" : ""}`} lock={lockWords(p)} due={n.state === "due"} />
+      {/* A seat behind, playing together: the pick open ahead of its locked week, picked without spoilers (E3's pool, 2026-12-09). */}
+      {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && <p className="mt-1 text-[13.5px] text-muted-foreground">{rule}</p>}
       {card && <CardStrip show={show} wg={wg} day={card} />}
       <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />

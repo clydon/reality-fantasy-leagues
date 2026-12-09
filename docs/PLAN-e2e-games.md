@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-08): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, its design list and two calls with the user (BACKLOG 452, 453).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453); next its design round (BACKLOG 452).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -227,6 +227,12 @@ its pick, the rule's words, the pick due and its lock, the end; `look` re-reads 
   every pace and rules probe, every reveal (strict through "Seen it?"), all four marks in all six seasons, but one case: **a seat behind in
   a strict pool** isn't shown its open pick (it's shown "Reveal Episode 6 first"), and a pick from who it has seen that names someone gone
   since is dropped without a word (BACKLOG 453, with the own-pace end's provisional champion).
+- **The user's two calls (2026-12-09, "yes ill take your recs"), built the same day:** a seat behind in a pool played together picks
+  the episode open ahead without spoilers, with backups (PickEmLogic.standing/setBlind; the pick route's `blind`; the ahead row "Ep 8
+  locks Tue 9:50 PM · no pick yet: a miss costs a life · Pick Ep 8" and its sheet, "If Colby's gone" with three backups; the strip; the
+  reveal's "In for …"); at own pace a pool isn't over while a seat still standing hasn't played to there (GameView.waitingOn: "Fan
+  leads · still to play Ep 12 and 13"). All six seasons replayed after: every check passes, 46 of 46 picks without spoilers stood as
+  the rules say (11 by a backup), one made in the browser in each strict season (a face gone since, unmarked; Christian stood).
 - **The review** (five reviewers on the first confirming pass, .ui-atlas/review/e3-lives/review.md): the pick works and the guards hold,
   but the pool reads as the lineup's game, most of all at the end (said in best-streak "pts", "A tie · led all season"). The design list is
   BACKLOG 452. Story: https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7.

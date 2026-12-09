@@ -166,7 +166,10 @@ export function stripState(show: ShowData): StripState | null {
   // Before the episode night's strip when that only says your own (locked) week is all set or locked: the open deadline is the news.
   if (ahead?.ahead && (!night || night.tone !== "due")) {
     const a = ahead.ahead;
-    return { tone: "soon", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} lineup · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
+    // A pool's pick the same way (E3's pool, the user 2026-12-09): nothing set is a miss, so it's due.
+    const isPick = !ahead.lineup && !!ahead.pick;
+    const what = isPick ? "pick" : "lineup";
+    return { tone: isPick && !a.has ? "due" : "soon", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} ${what} · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: isPick ? (a.has ? "Your pick is in" : "No pick yet") : a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
   }
   if (night && !(draftFirst && night.tone === "set")) return night;
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.

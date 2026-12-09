@@ -299,6 +299,34 @@ test("the screens read a buyback as the engine does: back in with one life, not 
   assert.equal(glanceOf(after, { next: 5 }).field.find((x) => x.playerId === "ann").out, true);
 });
 
+test("a pick made ahead without spoilers, with backups: the first still in at the episode's start stands; seen at an earlier mark, as chosen (E3, the user 2026-12-09)", () => {
+  const s = league(pool({ lives: 2 }, null, STANDING));
+  picks(s, 1, { ann: [1], bo: [1] });
+  gone(s, 1, 0);
+  // ann, behind, picks Ep 3 from who she's seen (C2, gone in Ep 2 as it turns out), backups C3 then C4.
+  S.PickEmLogic.setBlind(s, ep(s, 3).id, "ann", cid(s, 2), [cid(s, 3), cid(s, 4)]);
+  picks(s, 2, { ann: [5], bo: [5] });
+  gone(s, 2, 2);
+  picks(s, 3, { bo: [6] });
+  gone(s, 3, 7);
+  const row = H(s, "ann").rows.find((r) => r.episode === 3);
+  assert.deepEqual([row.castawayId, row.cameInFor, row.correct], [cid(s, 3), cid(s, 2), true], "C3 stood in for C2 and stayed");
+  // A viewer who has watched only Ep 1 (nobody gone since) sees the pick as chosen.
+  const view = S.GhostLogic.viewFor(s, "ann", 1);
+  assert.equal(S.PickEmLogic.standing(view, ep(view, 3), ep(view, 3).picks.find((p) => p.playerId === "ann")).castawayId, cid(s, 2));
+  // A pick made the usual way drops the backups.
+  S.PickEmLogic.setBlind(s, ep(s, 4).id, "ann", cid(s, 6), [cid(s, 8)]);
+  S.setPickEmPick(s, ep(s, 4).id, "ann", cid(s, 8));
+  assert.equal(ep(s, 4).picks.find((p) => p.playerId === "ann").backups, undefined);
+  // The pick and every backup gone before the episode: no pick stood, a miss (a life).
+  S.PickEmLogic.setBlind(s, ep(s, 5).id, "bo", cid(s, 2), [cid(s, 7)]);
+  picks(s, 4, { ann: [8], bo: [8] });
+  gone(s, 4, 4);
+  gone(s, 5, 5);
+  const miss = H(s, "bo").rows.find((r) => r.episode === 5);
+  assert.deepEqual([miss.castawayId, miss.cameInFor, miss.correct, miss.lifeLost], [null, cid(s, 2), false, true]);
+});
+
 test("a night that empties someone's lives buys back once, however many of its picks were wrong; the cost's default is capped", () => {
   // One life, one buyback: both picks wrong on a double night. Back in from the next episode with one life, the cost paid once.
   const s = league(pool({ lives: 1, buyback: { times: 2, cost: 1 } }, { second: {} }));

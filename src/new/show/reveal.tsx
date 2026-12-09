@@ -1086,6 +1086,12 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
           ))}
         </div>
       )}
+      {/* A backup stood in for the pick made without spoilers (E3's pool): said, whole. */}
+      {/^In for /.test(g.line ?? "") && (
+        <p data-pool-stood className="mt-4 text-[17px] leading-snug text-muted-foreground">
+          {(g.line ?? "").split(" · ")[0]}
+        </p>
+      )}
     </div>
   );
 }

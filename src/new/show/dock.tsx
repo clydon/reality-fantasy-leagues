@@ -154,6 +154,13 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
   const g = data.data?.games[0] ?? null;
   const ep = epName(show.words, a.episode, "short");
   const when = a.locksAt ? lockTime(Date.parse(a.locksAt)) : null;
+  // A pool's pick the same way (E3's pool, the user 2026-12-09): no pick is a miss, which costs a life where there are lives.
+  const isPick = !game.lineup && !!game.pick;
+  const lives = !!game.twists?.pool?.livesOf;
+  const state = isPick ? (a.has ? "your pick is in" : lives ? "no pick yet: a miss costs a life" : "no pick yet: it counts as a miss") : a.has ? "your lineup carries over" : "nothing set: it scores nothing";
+  const note = isPick
+    ? <>Who&rsquo;s still in as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If your pick has gone home since, your first backup still in stands instead.</>
+    : <>Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.</>;
   return (
     <>
       <div data-ahead={a.episode} className="mt-2.5 flex items-center gap-3 rounded-[10px] bg-secondary px-3 py-2.5">
@@ -161,18 +168,18 @@ export function AheadRow({ show, seasonId, game }: { show: ShowData; seasonId: s
           <b className="text-foreground">
             {ep} locks{when ? ` ${when}` : " when it airs"}
           </b>
-          <span className="text-muted-foreground"> · {a.has ? "your lineup carries over" : "nothing set: it scores nothing"}</span>
+          <span className="text-muted-foreground"> · {state}</span>
         </p>
         <button type="button" data-ahead-set onClick={() => setOpen(true)} className="nd-press h-9 flex-none rounded-full bg-card px-3.5 text-[13.5px] font-extrabold">
-          Set {ep}
+          {isPick ? "Pick" : "Set"} {ep}
         </button>
       </div>
-      <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your lineup for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
+      <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : setOpen(false))} title={g ? moveTitle(show, g) : `Your ${isPick ? "pick" : "lineup"} for ${ep}`} subtitle={g ? moveLine(g, false, false) : undefined}>
         <p data-ahead-blind-note className="mt-1 text-[13.5px] leading-snug text-muted-foreground">
-          Your team as you&rsquo;ve seen it, so nothing&rsquo;s spoiled. If someone you start has gone home since, your first backup still in plays instead.
+          {note}
         </p>
-        {g && g.lineup ? (
-          <MovesBody key={`ahead-${g.leagueId}-${g.lineup.episode}`} show={show} play={[g]} only initial="lineup" initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
+        {g && (g.lineup || g.pick?.blind) ? (
+          <MovesBody key={`ahead-${g.leagueId}-${g.lineup?.episode ?? g.pick?.episode}`} show={show} play={[g]} only initial={g.lineup ? "lineup" : "pool"} initialLeague={g.leagueId} seasonId={seasonId} until={when} inWindow={false} closeRef={closeRef} onDone={() => setOpen(false)} />
         ) : (
           <div aria-busy className="mt-3 h-72 animate-pulse rounded-[4px] bg-background" />
         )}
@@ -229,6 +236,8 @@ function MovesBody({
   // Backups for a lineup set without spoilers (the user, 2026-12-08): the bench in the order they'd come in, preset to the whole bench in
   // draft order (the view's default), changed by tapping.
   const [backups, setBackups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup?.blind).map((g) => [g.leagueId, g.lineup!.backups ?? []])));
+  // A pick made without spoilers (E3's pool, the user 2026-12-09): its backups in order, as chosen before, changed by tapping.
+  const [pickBackups, setPickBackups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.pick?.blind).map((g) => [g.leagueId, g.pick!.backups ?? []])));
   const [lineups, setLineups] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.lineup).map((g) => [g.leagueId, [...g.lineup!.starters.filter((id) => !(fills[g.leagueId] ?? []).length || !faceIn(g, id)?.left), ...(fills[g.leagueId] ?? [])]])));
   // Each game's whole pick, in order: one for a pool, up to `each` for a game that picks several.
   const [picks, setPicks] = useState<Record<string, string[]>>(() => Object.fromEntries(play.filter((g) => g.pick).map((g) => [g.leagueId, g.pick!.picks.length ? g.pick!.picks : g.pick!.pick ? [g.pick!.pick] : []])));
@@ -283,9 +292,11 @@ function MovesBody({
       }
       const p = g.pick;
       const chosen = picks[g.leagueId];
-      if (p && pickOpen(g) && chosen?.length && !sameSet(chosen, p.picks.length ? p.picks : p.pick ? [p.pick] : [])) {
+      const pickOrder = p?.blind && chosen?.length ? pickBackupOrder(g, chosen[0], pickBackups[g.leagueId] ?? []) : null;
+      const pickBackupsChanged = !!pickOrder && pickOrder.join() !== pickBackupOrder(g, p!.pick ?? "", p!.backups ?? []).join();
+      if (p && pickOpen(g) && chosen?.length && (!sameSet(chosen, p.picks.length ? p.picks : p.pick ? [p.pick] : []) || pickBackupsChanged)) {
         kinds.add("pick");
-        jobs.push(() => write.pick(g.leagueId, p.epId, g.playerId, p.each > 1 ? chosen : chosen[0]));
+        jobs.push(() => (p.blind ? write.pickBlind(g.leagueId, p.epId, g.playerId, chosen[0], pickOrder ?? []) : write.pick(g.leagueId, p.epId, g.playerId, p.each > 1 ? chosen : chosen[0])));
       }
       // The second pick after the first (it stands beside one); changing the first to the second's person drops it server-side.
       const second = p?.second ? (seconds[g.leagueId] ?? null) : undefined;
@@ -366,6 +377,7 @@ function MovesBody({
       );
     if (t.kind === "pool" && g)
       return (
+        <>
         <PoolPanel
           g={g}
           where={place}
@@ -387,6 +399,10 @@ function MovesBody({
             })
           }
         />
+        {g.pick?.blind && (picks[g.leagueId] ?? [])[0] && (
+          <PickBackupRows g={g} pick={(picks[g.leagueId] ?? [])[0]} order={pickBackupOrder(g, (picks[g.leagueId] ?? [])[0], pickBackups[g.leagueId] ?? [])} onOrder={(b) => setPickBackups((x) => ({ ...x, [g.leagueId]: b }))} />
+        )}
+        </>
       );
     if (t.kind === "predict") return <PredictPanel play={play} guesses={guesses} onGuess={(k, v) => setGuesses((x) => ({ ...x, [k]: v }))} />;
     if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} seasonId={seasonId} />;
@@ -868,6 +884,49 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** A pick's backups in order (picked without spoilers): those chosen before, then everyone else it may pick, in the sheet's order;
+ *  never the pick itself. The whole order is saved; the first three are shown. */
+function pickBackupOrder(g: GameView, pick: string, chosen: string[]): string[] {
+  const can = (g.pick?.available ?? []).filter((id) => id !== pick);
+  return [...chosen.filter((id) => can.includes(id)), ...can.filter((id) => !chosen.includes(id))];
+}
+
+/**
+ * If they've gone (a pick made without spoilers; E3's pool, the user 2026-12-09): who stands, in order, if the pick went home before
+ * the episode. Preset, so there's nothing to do; a tap makes someone first. Who's still in as the seat has seen it: nobody here is
+ * marked gone.
+ */
+function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string; order: string[]; onOrder: (b: string[]) => void }) {
+  if (!order.length) return null;
+  const shown = order.slice(0, 3);
+  const ord = ["1st", "2nd", "3rd"];
+  return (
+    <div data-pick-backups className="mt-4">
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If {first(faceIn(g, pick)?.name ?? "they")}&rsquo;s gone</p>
+      <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in stands instead. Tap to make someone first.</p>
+      {shown.map((id, i) => {
+        const c = faceIn(g, id);
+        if (!c) return null;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-pick-backup={id}
+            data-backup-place={i + 1}
+            onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
+            className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
+          >
+            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-[15px]" />
+            <b className="block truncate text-[15px]">{c.name}</b>
+            <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i]} backup</span>
+          </button>
+        );
+      })}
+      {order.length > 3 && <p className="mt-1.5 text-[13px] text-muted-foreground">Then the other {order.length - 3}, in this order.</p>}
     </div>
   );
 }

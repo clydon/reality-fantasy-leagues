@@ -927,7 +927,7 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
-**453. Two calls the Survival pool raised (2026-12-08; PLAN-e2e-games.md E3, "The Survival pool"). Waiting on you.**
+**453. Two calls the Survival pool raised (2026-12-08; PLAN-e2e-games.md E3, "The Survival pool"). Decided 2026-12-09: the user took both recommendations ("yes ill take your recs"); building.**
 (1) **A seat behind in a pool played together** (strict) is never told its next pick is open and locks at airtime (the game page says
 "Reveal Episode 6 first: who went home decides who you can pick"), and can't pick without spoilers: a pick from who it has seen that
 names someone gone since is dropped without a word (the driver's "behind" notes: 6 to 8 a season), and a seat already out for real but
@@ -938,7 +938,13 @@ ActiveRosterLogic.withBackups) and the game page's ahead row; size M. (2) **At y
 it:** a seat still standing but behind (the Fan, watched through Ep 11, 1 life) is crowned on the others' Final and finished card, then
 the champion changes when it catches up and goes out at Ep 12. **Recommended: say it's provisional** ("Fan leads · still to play Ep 12
 and 13"), the champion only once every seat still standing has played its last pick; the others' screens otherwise wait on someone who
-may never watch. Size S once decided (season-story.ts, the Final tab, the finished card).
+may never watch. Size S once decided (season-story.ts, the Final tab, the finished card). **Both built 2026-12-09:** (1) a pick's
+backups (PickEmLogic.standing/setBlind: the first still in at the episode's start stands, `cameInFor` on the row; a viewer at an earlier
+mark sees the pick as chosen), the pick route's `blind` (checked against the seat's own view, answers only ok), the game view's `ahead`
+for a pool and its blind pick, the ahead row and sheet ("Pick Ep 8", "If Charlie's gone": the first three backups), the strip
+("Ep 8 pick · locks …"), the reveal ("In for Charlie, gone Ep 5"); tests/pool-parts.test.js. (2) GameView.waitingOn: a pool decided as
+far as you've watched isn't over while a seat still standing hasn't played to there ("Fan leads · still to play Ep 12 and 13", no
+champion, no Final, no finished card). Both driven in e2e-play.js's six seasons.
 
 **452. The Survival pool's design list (2026-12-08; .ui-atlas/review/e3-lives/review.md, five reviewers on the confirmed runs;
 PLAN-e2e-games.md E3).** The pool works (every objective check passes: below) but reads as the lineup's game. For its design round,

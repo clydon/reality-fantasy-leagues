@@ -88,6 +88,8 @@ export interface PickEmHistoryRow extends PickEmOutcome {
   episode: number;
   postMerge: boolean;
   castawayId: string | null;
+  /** A pick made ahead with backups (E3's pool): the one chosen, when a backup stood in for it (or nobody did: castawayId null). */
+  cameInFor?: string;
   streak: number;
   second?: PickEmOutcome & { castawayId: string; void?: boolean };
   lives?: number;
@@ -227,6 +229,11 @@ declare const StateLogic: {
    *  and the episode it ended at). */
   PickEmLogic: {
     parts(state: LeagueState): PoolParts | null;
+    /** The pick that stands for an episode: a pick made ahead with backups, the first of them still in at its start (`cameInFor` the
+     *  one chosen; castawayId null when nobody is), else the pick as it is. */
+    standing(state: LeagueState, ep: Episode, pick: PickEmPick | null): (Omit<PickEmPick, "castawayId"> & { castawayId: string | null; cameInFor?: string }) | null;
+    /** A pick made ahead without spoilers, and its backups in order (the route checks both against the seat's own view). */
+    setBlind(state: LeagueState, epId: string, playerId: string, castawayId: string, backups: string[]): void;
     together(parts: PoolParts | null): boolean;
     walk(state: LeagueState, parts: PoolParts): { of: Map<string, PickEmHistory>; ends: number | null };
     /** Every player's history at once, one walk where the pool walks everyone together (the table's). */
