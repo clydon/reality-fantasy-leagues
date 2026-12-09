@@ -929,11 +929,14 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 
 **451. What round e3r left (2026-12-08; docs/design-round/e3r-check.md, "Open").** Listed by its one check, not chased: Tonight's order
 (the strip under the ruler, above the episode card, as e3r-spec.md §1 has it; today the Start card sits between them before the first
-episode); the ruler's faces (four at one tick stack with a "+1", neighbours overlap at the end: progress.tsx Ruler); the selected pill
-tab as a white plate (app-wide: the grey lift, or pill tabs named an exception to the No White Blocks Rule: the user's call); the grid's
-PTS column of 0s before results; reveal.tsx's 94 font sizes off the type ramp and one overshoot easing (a type pass of the reveal); the
-waiver pick sheet's range slider (two candidates fit above Save); **strict's end-of-episode recap** (a new screen: when has a strict seat
-"watched"? the user's call, e3r-spec.md §6). Size M.
+episode); the ruler's faces (four at one tick stack with a "+1", neighbours overlap at the end: progress.tsx Ruler); the grid's PTS column
+of 0s before results; reveal.tsx's 94 font sizes off the type ramp and one overshoot easing (a type pass of the reveal); the waiver pick
+sheet's range slider (two candidates fit above Save). **The user's three calls, decided 2026-12-08 ("I agree with all three"):**
+(1) **strict gets a weekly recap behind "I watched it"**: a strict seat is asked the show's existing "Seen it?" once results are in, and
+answering opens the same full-screen reveal own pace gets (never shown unasked: strict means moves lock at airtime, not that everyone
+watched live): to build, its own step, the pool's reveal included; (2) **pill tabs are an exception to the No White Blocks Rule**: the
+selected tab stays the white pill (DESIGN.md, the rule's text); (3) **solo's yardstick reads "N% of your best lineup"** as built, and other
+games say theirs in their own units the same way ("right on 9 of 13 picks", "lasted 9 of 13"). Size M (the recap).
 
 **450. The spec round trip doesn't know four settings Start a game writes (noticed 2026-12-08, left alone).** tests/game-spec.test.js
 "every league in the local database round-trips through its spec" fails on games made by tapping Start a game (6 local zt leagues): their
