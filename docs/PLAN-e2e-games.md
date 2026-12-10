@@ -1,6 +1,6 @@
 # Plan: every game idea, end to end in the UI
 
-> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453); next its design round (BACKLOG 452).** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; next: midseason moves you can't miss, then the pool's design round.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -254,6 +254,84 @@ replays and five reviewers cost more than they found:
 4. **A new base gets a short dry run first:** `--through=3` and `look`, its checks read by eye, before the six ways (the pool's first
    pass had three of the driver's own expectations wrong: points for best streak, "lives" for "life", no next pick for out).
 5. **Quiet while it runs:** one notice when a run finishes or crashes, not one a mark.
+
+## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
+capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,
+and solo, and bots")
+
+E3 covers every base in two tiers: **played in the browser and reviewed** (the representative games below: the moves made at 390,
+the four marks, the review's two verdicts), and **played to the end by writes** (every other idea E2 made in the UI: the objective
+checks only). Each representative game runs the lean way (above) and is judged on the threads at the end of this map.
+
+**Every playthrough's matrix (fixed).**
+- **Pace, own pace first.** Own pace is the casual and most important way to play (PRODUCT.md principle 11; the user, 2026-12-10):
+  every game runs it, its dry run and first look are at own pace, and its review leads with it. Strict (everything locks at airtime)
+  runs every game too. Live (open after airing until you watch or the next airs) once per family whose rule differs from both.
+- **Who's playing:** the couch, solo (a couch of one) and with a computer player (where bots play the game; n/a with the engine's
+  reason where they don't).
+- **The couch's seats (the archetypes, memory friend-group-archetypes):** the Tinkerer (live, every move in the browser), the Fan
+  (two behind), the Drive-by (binges), the Forgetter (misses a week: Joanna). **To add:** a late joiner (joins mid-season and catches
+  up: GhostLogic's late joiners) and a watcher on the couch (follows the show, doesn't play: watchers-and-players), each once per
+  family.
+
+**The representative games (one per family and key dial; status as of 2026-12-10).** Base ids from Start a game's gallery
+(start-gallery/bases.json); the show is the tape its rules need.
+
+| # | Family | Game (base) | What it proves | Show | Status |
+|---|---|---|---|---|---|
+| 1 | fantasy | Fantasy league (`fantasy`: draft, lineup, waivers) | a lineup, a blind draft, replacements, waivers | Survivor 50 | run, fixed, designed (e3r), approved; midseason moves next |
+| 2 | pools | Last one standing (`lives`) | a pick, lives, a buyback, last one standing, picks without spoilers | Survivor 50 | run, fixed, the user's calls built; design round (452, 455) |
+| 3 | fantasy | Best ball (`bestball`) | no lineup to set: the best count | Survivor | to run |
+| 4 | fantasy | Outlast (`outlast`) | a team that only loses people; the finale call | Survivor | to run |
+| 5 | fantasy | Head to head with playoffs (`h2h`) | this week's opponent, a record, a bracket | Challenge 41 | to run |
+| 6 | fantasy | Salary cap / auction (`cap`, `auction`) | a budget (a currency: 455) | Survivor | to run |
+| 7 | fantasy | Stock market (`market`) | cash and worth (455), buying and selling | Survivor | to run |
+| 8 | fantasy | Guillotine (`guillotine`) | knockouts: who's out and when | Challenge 41 | to run |
+| 9 | pools | Confidence picks (`confidence`) | ranked picks a week | Survivor | to run |
+| 10 | predict | The sheet (`sheet`) | questions each episode, settled by research | Traitors 4 | to run |
+| 11 | predict | Over/under (`overunder`) | a number's line | Dancing with the Stars 34 | to run |
+| 12 | predict | Season predictions (`seasonpred`) | calls made once, settled at the end | Survivor | to run |
+| 13 | predict | Live calls (`livecalls`) | calls mid-episode in the watch along | Survivor | to run |
+| 14 | bets | Betting pool (`bank`) | a bank's balance (455), stakes | Survivor | to run next after the pool's round |
+| 15 | versus | A race (`race`) | distance to the line | Dancing with the Stars 34 | to run |
+| 16 | versus | Co-op (`coop`) | the couch's lives together | Traitors 4 | to run |
+| 17 | versus | Teams (`teams`) | teams of players, a team's total | Challenge 41 | to run |
+| 18 | quiz | Bingo (`bingo`) | a card ticked while watching, lines | Survivor | to run |
+| 19 | quiz | Trivia (`trivia`) | answers with a right one | Survivor | to run |
+| 20 | party | Traitors (`traitors`) | secret roles, never told who | Traitors 4 | to run |
+| 21 | party | Bounty / twist (`bounty`, `twist`) | points that move between seats; a chooser's twist | Survivor | to run |
+| 22 | solo | Beat the bot (`beatbot`) | alone against a computer player | Survivor | to run |
+| 23 | season | Stages (`minis`, `halves`, `redraft`) | a season in parts, where you are in it | Challenge 41 | to run |
+| 24 | season | Two shows (`twoshows`) | one game across two shows | Survivor + Traitors | to run |
+| 25 | sports | NFL lineup (a sport's fantasy) | a sport's week, its stats, players by team | a recorded NFL season | needs a sports tape |
+| 26 | sports | NFL pick'em (one sheet a week) | a week of games as one move | a recorded NFL season | needs a sports tape |
+| 27 | sports | A daily game (MLB or NBA) | a day's lock, a sport that plays daily | a recorded MLB/NBA stretch | needs a sports tape |
+
+**Shows.** Every taped show plays at least one representative game: Survivor 48 to 50, The Traitors 2 to 4, The Challenge 39 to 41,
+Dancing with the Stars 32 to 34 (tapes.js status). **Below Deck 10 to 12** don't load ("Who's in it is still missing"): fix the
+tape, then one game on it (a non-competition show: memory non-competition-shows-direction). Talk and scripted shows wait for their
+kinds (PLANS.md).
+
+**Sports.** Sports are designed as sports apps, never as a show's twin (memory sports-not-shows-to-users), and run on the same
+engine. **Prerequisite: a sports tape** (a recorded stretch of real games and stats from the APIs, replayable like a show's: the
+explorer's sports worlds are generated, not recorded), then games 25 to 27 through the same driver with the spoiler shield and own
+pace for sports (BACKLOG 218: the user's call). The other sport families' defaults by writes.
+
+**Every other idea, by writes.** The ~190 ideas E2 made by taps (and the 51 with a noted UI gap, once tappable) played to the end on
+their taped seasons by blind.js's loop, objective end checks only (the game ends, every score a finite number, nothing scored on a
+void pick, no offered answer refused), at own pace and strict, couch/solo/bots. Status: not started for E2's made games.
+
+**Threads every representative game is judged on** (besides the rubric):
+- **Midseason moves you can't miss** (the user, 2026-12-10, from real play: Joanna's nearly empty roster): every open or owed move
+  reaches a seat that doesn't know it exists, before its window closes; a missed one says what happened. Next step: the Fantasy
+  league with auto-fill off and a seat that never claims.
+- **A game's own currency as a visual** (BACKLOG 455): lives, buybacks, a bank, cash and worth, a budget, a streak, a distance.
+- **The words agree** (BACKLOG 456): every lock and every claim about the seat's own night against the engine, by script.
+- **Nothing early** for a seat behind; **the end in the game's own terms** (who won and how, solo's yardstick in its own units).
+
+**Order** (each a session or two, a story and a pause for the user's review): (1) midseason moves you can't miss (game 1); (2) the
+pool's design round with the currency visual (game 2; 452, 455); (3) the betting pool (14); (4) a sports tape, then the NFL lineup
+(25); (5) the rest of the table, own pace first, grouped by show so a tape loads once; (6) every other idea by writes; (7) E4.
 
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It
