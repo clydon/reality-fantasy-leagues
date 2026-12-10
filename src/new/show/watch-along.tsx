@@ -36,6 +36,7 @@ import {
 import { airTime } from "../clock";
 import {
   togetherApi,
+  useAfterSave,
   useAfterWatching,
   redditWindow,
   useRedditEpisode,
@@ -760,15 +761,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     setMode(m);
     setAd(adOn);
     const t = Date.now();
-    // Starting is watching (Round 2k's start sheet: "These lock when you start"): your moves for it close in every game, on the
-    // server's lock, with the toast's Undo for a mis-tap. Before airtime there's no window yet to close.
-    // Then the card reads again: a game you're catching up in has its computer players' lineups from the lock (lock-in/route.ts).
-    if (!(since && since > t) && (windowEpisode(show) === n || catchingUpOn(show, n)))
-      void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`).then(async (ok) => {
-        if (!ok) return;
-        rvRef.current = "";
-        await load(clockAt(clockRef.current, wallClock()), false);
-      });
+    // Starting is watching: your moves lock as the episode runs (the lock's effect below).
     // Before it airs (Round 2k): the clock waits at 0 and starts itself at airtime.
     const c = since && since > t ? { at, since } : adOn ? { at, since: null } : runClock({ at, since: null }, t);
     setNow(t);
@@ -777,8 +770,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     void load(at, true);
   };
 
-  /** Carry on (the Start's first choice, back in one you'd started): its clock as if it never stopped. Started already, so
-   *  nothing locks again. */
+  /** Carry on (the Start's first choice, back in one you'd started): its clock as if it never stopped. */
   const carryOn = (c: Clock, m: Mode) => {
     const t = Date.now();
     setMode(m);
@@ -788,6 +780,33 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     setPhase("on");
     void load(clockAt(c, t), true);
   };
+
+  // Watching is starting (Round 2k's start sheet: "These lock when you start"): once the episode runs here, your moves for it close
+  // in every game, on the server's lock, with the toast's Undo for a mis-tap. Whenever it runs: a Start before airtime (its clock
+  // starts itself at airtime), Carry on, back in from the return bar, a night watched together (the user, 2026-12-09: "I was
+  // watching episode 12 via watch along. Why aren't my picks locked at this point"; a Start before airtime and a Carry on locked
+  // nothing). Only while a game's window is still open on it (the strip's Lock in may have closed it), and tried once an episode.
+  // Then the card reads again: a game you're catching up in has its computer players' lineups from the lock (lock-in/route.ts).
+  const lockTried = useRef<number | null>(null);
+  const watchingNow = phase === "on" && !(clock.since != null && clock.since > now) && (clock.since != null || clock.at > 0 || ad);
+  const lockDue = watchingNow && (windowEpisode(show) === n || catchingUpOn(show, n));
+  useEffect(() => {
+    if (!lockDue || lockTried.current === n) return;
+    lockTried.current = n;
+    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`).then(async (ok) => {
+      if (!ok) return;
+      rvRef.current = "";
+      await loadRef.current(clockAt(clockRef.current, wallClock()), false);
+    });
+  }, [lockDue, n, lockIn, show.words]);
+  // Your games as read before airtime have no window open yet: once it runs, they're read again (once), so the lock sees it.
+  const reread = useAfterSave();
+  const rereadFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!watchingNow || lockDue || rereadFor.current === n) return;
+    rereadFor.current = n;
+    void reread();
+  }, [watchingNow, lockDue, n, reread]);
 
   const jump = (to: { byMs: number } | { toMs: number }) => {
     const t = Date.now();
