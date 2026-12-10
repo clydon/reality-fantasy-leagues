@@ -5,9 +5,10 @@
 // --ep on air (--ago minutes in), as alex at --width, with a stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the
 // real one):
 //   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
-//   chat      Join the live airing: the chat brings comments from the episode's thread, from at most where alex is (15 s for votes),
-//             each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing masked;
-//             the seam's chip names r/zt_survivor, and the filter's Reddit switch takes them out (the couch's stay)
+//   chat      Join the live airing: the chat brings comments from the episode's thread, a minute behind where alex is (the votes
+//             in), each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing
+//             masked; the seam's chip names r/zt_survivor, and the filter's Reddit switch takes them out (the couch's stay)
+//   pace      the default, Top 5: only a minute's five most upvoted; All (the panel's pace row): every comment, still a minute behind
 // Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.
 //
 //   node scripts/dev-test/check-show-reddit.js [--ep=6] [--ago=30] [--width=390] [--out=<dir>]
@@ -70,7 +71,8 @@ const check = (ok, what, detail = "") => {
     const { rows: at } = await pool.query("SELECT date_trunc('minute', now() - make_interval(mins => $1)) AS t", [AGO]);
     const airAt = new Date(at[0].t).getTime();
     const comments = [];
-    for (let t = airAt, k = 0; t < Date.now(); t += 45_000, k++) comments.push({ id: `zte${k}`, at: t, score: (k % 6) + 1, body: `ZT ep line ${k}` });
+    // A busy thread: a line every 5 s (12 a minute), its votes from 1 to 12 in a shuffled order.
+    for (let t = airAt, k = 0; t < Date.now() + 10 * 60_000; t += 5_000, k++) comments.push({ id: `zte${k}`, at: t, score: ((k * 7) % 12) + 1, body: `ZT ep line ${k}` });
     comments.push({ id: "ztebad", at: Date.now() - 4 * 60_000, score: -6, body: "ZT buried ep line" });
     comments.push({ id: "zteswear", at: Date.now() - 3 * 60_000, score: 90, body: "ZT what the shit was that vote" });
     reddit = await fakeReddit.start({ threads: [{ sub: "zt_survivor", id: "ztep", title: `ZT Survivor 51 | E${EP} | Eastern Time Discussion`, created: airAt - 15 * 60_000 }], comments: { ztep: comments }, upTo: () => Date.now() });
@@ -86,7 +88,12 @@ const check = (ok, what, detail = "") => {
     const n = await lines.count();
     check(n >= 2, `chat: more come as the minutes pass (${n})`);
     const ats = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Date.now() - t);
-    check(ats.every((ago) => ago >= 14_000 && ago <= 4 * 60_000), `chat: from the minutes up to where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    check(ats.every((ago) => ago >= 59_000 && ago <= 150_000), `chat: a minute behind where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    // Top 5 (the default): one about every 12 s, each among the most upvoted of the minute before it came (the top third of 12).
+    const byId = new Map(comments.map((c) => [c.id, c]));
+    const saidIds = await lines.evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-id")));
+    const low = saidIds.filter((id) => (byId.get(id)?.score ?? 99) < 8);
+    check(saidIds.length > 0 && low.length === 0, `pace: Top 5, only the most upvoted (${saidIds.map((id) => byId.get(id)?.score).join(", ")})`);
     // Live, a comment carries alex's episode clock when it reached him: never ahead of his clock.
     const clock = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
     const stamps = await lines.locator("[data-reddit-stamp]").allTextContents();
@@ -104,6 +111,16 @@ const check = (ok, what, detail = "") => {
     check((await lines.count()) === 0, "filter: Reddit off, and its lines leave the chat");
     await p.screenshot({ path: path.join(OUT, "show-chat-filter.png") });
     await p.locator('[data-chat-switch="reddit"]').click();
+    // All: every comment comes, still a minute behind.
+    await p.locator('[data-reddit-pace-option="all"]').click();
+    check((await p.locator('[data-reddit-pace-option="all"]').getAttribute("aria-checked")) === "true", "pace: All chosen in the panel");
+    await p.screenshot({ path: path.join(OUT, "show-pace.png") });
+    await p.mouse.click(W / 2, 60);
+    const before = await lines.count();
+    await p.waitForTimeout(20000);
+    const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).slice(before).map((t) => Date.now() - t);
+    check(allAts.length >= 3 && allAts.every((ago) => ago >= 59_000), `pace: All, every comment as it comes due, a minute behind (${allAts.length} in 20 s: ${allAts.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    await p.evaluate(() => localStorage.removeItem("gys-reddit-pace"));
     // The watch along's Score it read answers 409 for this fixture's episode (community scoring's, not Reddit's: PLAN-live-view.md's
     // Noticed list), so it's left out here.
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

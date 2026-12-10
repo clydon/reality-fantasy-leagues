@@ -256,7 +256,7 @@ function Votes({ score }: { score: number }) {
 /** Reddit's: its badge (a link to the comment), its words and its upvotes. */
 export function RedditChatLine({ c, when, text, fresh }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean }) {
   return (
-    <li data-chat-reddit={c.sub} data-reddit-at={c.at} className={`${GRID} ${rise(fresh)}`}>
+    <li data-chat-reddit={c.sub} data-reddit-id={c.id} data-reddit-at={c.at} className={`${GRID} ${rise(fresh)}`}>
       <span data-reddit-stamp className="contents">
         <Stamp when={when} />
       </span>
@@ -376,6 +376,71 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
         <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
       </span>
     </button>
+  );
+}
+
+// ---- Reddit's pace ----
+
+/** How many of Reddit's comments come (the user, 2026-12-09: "Like live, or X per minute only getting top"): every one, or the top N
+ *  of each minute. Kept on this phone for every show and game. */
+export type RedditPaceValue = "all" | 2 | 5 | 10;
+const PACE_KEY = "gys-reddit-pace";
+const PACES: RedditPaceValue[] = ["all", 10, 5, 2];
+const PACE_DEFAULT: RedditPaceValue = 5;
+const paceListeners = new Set<() => void>();
+
+function readPace(): RedditPaceValue {
+  try {
+    const v = localStorage.getItem(PACE_KEY);
+    return PACES.find((x) => String(x) === v) ?? PACE_DEFAULT;
+  } catch {
+    return PACE_DEFAULT;
+  }
+}
+
+export function useRedditPace(): [RedditPaceValue, (v: RedditPaceValue) => void] {
+  const pace = useSyncExternalStore(
+    (l) => {
+      paceListeners.add(l);
+      return () => paceListeners.delete(l);
+    },
+    readPace,
+    () => PACE_DEFAULT
+  );
+  const set = (v: RedditPaceValue) => {
+    try {
+      localStorage.setItem(PACE_KEY, String(v));
+    } catch {
+      /* private mode: this visit only */
+    }
+    paceListeners.forEach((l) => l());
+  };
+  return [pace, set];
+}
+
+/** The panel's pace row: every comment, or the top of each minute; a comment always a minute behind (useRedditPacer). */
+export function RedditPaceRow() {
+  const [pace, setPace] = useRedditPace();
+  return (
+    <div data-reddit-pace className="border-b border-border py-2.5 last:border-b-0">
+      <b className="block text-[15px] font-semibold">Reddit&apos;s pace</b>
+      <small className="block text-[12.5px] text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · a minute behind, once the votes are in</small>
+      <div role="radiogroup" aria-label="Reddit's pace" className="mt-2 grid grid-cols-4 gap-1 rounded-full bg-background p-1">
+        {PACES.map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={pace === v}
+            data-reddit-pace-option={v}
+            onClick={() => setPace(v)}
+            className={`nd-press h-9 rounded-full text-[13px] font-bold transition-colors ${pace === v ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
+          >
+            {v === "all" ? "All" : `Top ${v}`}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

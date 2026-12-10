@@ -17,7 +17,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
+import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useRedditPace, type RedditPaceValue, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
 import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -1068,10 +1068,11 @@ export function SwearSwitch() {
   );
 }
 
-/** What paces Reddit's comments in: the pool, your moment, what's been said. */
+/** What paces Reddit's comments in: the pool, your moment, what's been said. How many come is the phone's Reddit pace
+ *  (useRedditPace: every comment, or the top few of each minute). */
 type RedditPace = {
   pool: RedditComment[];
-  /** Live (a comment waits 15 s for its votes; the no-thread link shows), or your own clock. */
+  /** Live (the no-thread link shows), or your own clock. */
   live: boolean;
   /** Your moment in the thread's time (ms) at the wall time `now`, given what's been read: a game's clock, or an episode's airtime
    *  plus where you are in it. Read in the pacer's own timer, never while drawing. */
@@ -1079,59 +1080,84 @@ type RedditPace = {
   scored: number;
   said: RedditComment[];
   onSay: (c: RedditComment) => void;
-  /** Live, how long a comment waits for its votes (15 s, a show's; a game's 0: SPORT_REDDIT). */
-  hold?: number;
-  /** How far back from your moment a comment can still be picked (three minutes, a show's). */
-  lookBack?: number;
-  /** How much newer counts against votes: a comment this many ms older needs one more vote to be picked (30 s, a show's). */
-  newer?: number;
 };
 
-/** A game's Reddit (the user, 2026-12-06: "for sports we don't need an additional delay for reddit. The time we set on the game is
- *  what it is"): no wait for votes, only what's been said in the last minute up to your moment, the newest preferred. */
-export const SPORT_REDDIT = { hold: 0, lookBack: 60_000, newer: 10_000 } as const;
+/** Every comment waits this long past its moment, live or behind, shows and games alike (the user, 2026-12-09: "Minute delay
+ *  always"): its votes are in by then, so the top of a minute is the top. */
+export const REDDIT_DELAY = 60_000;
+/** How far back past the delay a comment can still come (a slow poll, a thread read late); older ones are skipped. */
+const LOOK_BACK = 3 * 60_000;
+const MINUTE = 60_000;
 
 /**
- * Reddit's game thread a comment at a time (Round 2n; BACKLOG 277, the user's spec): every 6 to 10 s (a burst of up to three after a
- * score), chosen from those posted in the `lookBack` up to your moment: -3 and below dropped, upvoted preferred with a lean to
- * the newest. Live, a comment waits `hold` for its votes; behind, it arrives on its moment. Nothing past your moment ever comes.
- * A show's: 15 s, three minutes; a game's: SPORT_REDDIT.
+ * Reddit's thread into the chat (BACKLOG 277; pace: the user, 2026-12-09: "Add some reddit comment pacing control. Like live, or X
+ * per minute only getting top. Minute delay always"). A comment comes REDDIT_DELAY after its moment, never sooner, and nothing past
+ * your moment ever comes (live, your moment is now: a comment's time is the airing's). Every comment (pace "all"): each in its order
+ * as it comes due. The top N a minute: every 60/N s, the most upvoted of the minute just due (-3 and below never); a score reached
+ * brings the next at once. The pool is gathered across reads (a read is the newest 100), its votes updated each read. Opening, a new
+ * pace or a jump in your moment starts from there (no backlog in a rush).
  */
 export function useRedditPacer(p: RedditPace) {
-  const ref = useRef(p);
+  const [pace] = useRedditPace();
+  const ref = useRef({ ...p, pace });
   useEffect(() => {
-    ref.current = p;
+    ref.current = { ...p, pace };
   });
-  const burst = useRef(0);
   const kick = useRef<() => void>(() => {});
   useEffect(() => {
     let t = 0;
-    const tick = () => {
-      const { pool, live, moment, said, onSay, hold = 15_000, lookBack = 180_000, newer = 30_000 } = ref.current;
-      const now = Date.now();
-      const m = moment(pool, now);
-      const cut = live ? m - hold : m;
-      const seen = new Set(said.map((c) => c.id));
-      const lean = (c: RedditComment) => c.score + (c.at - m) / newer;
-      const pick = pool.filter((c) => c.at <= cut && c.at >= m - lookBack && c.score > -3 && !seen.has(c.id)).sort((a, b) => lean(b) - lean(a))[0];
-      if (pick) onSay(pick);
-      const wait = burst.current > 0 ? (burst.current--, 2500) : 6000 + Math.random() * 4000;
-      t = window.setTimeout(tick, wait);
+    const kept = new Map<string, RedditComment>();
+    const sent = new Set<string>();
+    let from: number | null = null;
+    let cutWas = 0;
+    let nextAt = 0;
+    let paceWas: RedditPaceValue | null = null;
+    const tick = (now = Date.now(), force = false) => {
+      const { pool, live, moment, said, onSay, pace } = ref.current;
+      if (!pool.length) {
+        // Reddit off, paused or nothing read: nothing comes, and what was gathered goes.
+        kept.clear();
+        from = null;
+        return;
+      }
+      for (const c of pool) kept.set(c.id, c);
+      const subs = new Set(pool.map((c) => c.sub));
+      const cut = (live ? now : moment(pool, now)) - REDDIT_DELAY;
+      for (const [id, c] of kept) if (c.at < cut - LOOK_BACK || c.at > cut + 10 * MINUTE) kept.delete(id);
+      for (const c of said) sent.add(c.id);
+      // Opened, a new pace, or your moment jumped (a seek, a pause): from the last few seconds (every comment) or the last minute.
+      if (from == null || paceWas !== pace || cut < cutWas - 5_000 || cut > cutWas + 30_000) {
+        from = cut - (pace === "all" ? 8_000 : MINUTE);
+        paceWas = pace;
+        nextAt = 0;
+      }
+      cutWas = cut;
+      const due = [...kept.values()].filter((c) => c.at > from! && c.at <= cut && !sent.has(c.id) && subs.has(c.sub) && c.score > -3);
+      const say = (c: RedditComment) => {
+        sent.add(c.id);
+        onSay(c);
+      };
+      if (pace === "all") due.sort((a, b) => a.at - b.at).forEach(say);
+      else if (force || now >= nextAt) {
+        const best = due.filter((c) => c.at > cut - MINUTE).sort((a, b) => b.score - a.score || b.at - a.at)[0];
+        if (best) {
+          say(best);
+          nextAt = now + MINUTE / pace;
+        }
+      }
     };
-    kick.current = () => {
-      window.clearTimeout(t);
+    const loop = () => {
       tick();
+      t = window.setTimeout(loop, 1000);
     };
-    t = window.setTimeout(tick, 1200);
+    kick.current = () => tick(Date.now(), true);
+    t = window.setTimeout(loop, 1200);
     return () => window.clearTimeout(t);
   }, []);
-  // A score reached: up to three comments, quicker.
+  // A score reached: the next of the top comes at once.
   const scoredWas = useRef(p.scored);
   useEffect(() => {
-    if (p.scored > scoredWas.current) {
-      burst.current = 3;
-      kick.current();
-    }
+    if (p.scored > scoredWas.current) kick.current();
     scoredWas.current = p.scored;
   }, [p.scored]);
 }
@@ -1401,7 +1427,7 @@ function LiveChat(p: {
   const [panel, setPanel] = useState<"filter" | null>(null);
   const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
-  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)), ...SPORT_REDDIT });
+  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
 
   // What's arrived since the chat opened rises in; what was there when it opened doesn't.
   const [openedAt] = useState(() => Date.now());
@@ -1508,6 +1534,7 @@ function LiveChat(p: {
             />
           )}
           <FilterSwitch data="reddit" label="Reddit's game threads" line={subs.length ? "The couch's messages always show" : "None found yet · paste a link below"} on={!off} onToggle={toggleOff} />
+          {!off && <RedditPaceRow />}
           {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}
           {!off && subs.length > 1 && (
             <div className="flex min-h-[52px] items-center justify-between gap-3">

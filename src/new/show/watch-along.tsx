@@ -69,7 +69,7 @@ import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, useRedditPacer, useRedditText } from "../sports/live-view";
-import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
+import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditPaceRow, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
@@ -1249,6 +1249,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     <ChatFilterPanel place={sc ? "seam" : "bar"} onClose={() => setFilterOpen(false)}>
       <SwearFilter />
       <FilterSwitch data="reddit" label="Reddit's episode thread" line={subs.length ? "The couch's messages always show" : "None found yet · paste its link below"} on={!redditOff} onToggle={toggleRedditOff} />
+      {!redditOff && <RedditPaceRow />}
       {!redditOff && seasonId && <RedditThreads threads={reddit?.threads ?? []} pick={redditPick} />}
     </ChatFilterPanel>
   );
