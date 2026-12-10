@@ -39,6 +39,7 @@ import {
   useAfterWatching,
   redditWindow,
   useRedditEpisode,
+  useRedditPick,
   useRefreshBingo,
   useWatchCard,
   watchApi,
@@ -68,7 +69,7 @@ import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, useRedditPacer, useRedditText } from "../sports/live-view";
-import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
+import { ChatCallLine, ChatDivider, ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit, type CallLineStatus } from "../ui/live-chat";
 import type { RedditComment } from "@/lib/server/reddit";
 import { Btn } from "../ui/parts";
 import { GifSheet } from "../ui/gif-sheet";
@@ -360,6 +361,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [redditAir, setRedditAir] = useState<number | null>(null);
   const redditWin = redditAir != null && mode !== "live" ? redditWindow(redditAir + pos) : null;
   const reddit = useRedditEpisode(seasonId, n, phase === "on", redditWin).data;
+  const redditPick = useRedditPick({ season: seasonId ?? "", n });
   if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
   // Each with the episode's time it's stamped at: live, your clock when it reached you (a comment's own time is the airing's, ads
   // and all, so it would read ahead of you); watched later, its place in the episode.
@@ -1246,7 +1248,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const filterPanel = filterOpen && (
     <ChatFilterPanel place={sc ? "seam" : "bar"} onClose={() => setFilterOpen(false)}>
       <SwearFilter />
-      <FilterSwitch data="reddit" label="Reddit's episode thread" line={subs.length ? `r/${subs[0]} · the couch's messages always show` : "None for this episode yet · the couch's always show"} on={!redditOff} onToggle={toggleRedditOff} />
+      <FilterSwitch data="reddit" label="Reddit's episode thread" line={subs.length ? "The couch's messages always show" : "None found yet · paste its link below"} on={!redditOff} onToggle={toggleRedditOff} />
+      {!redditOff && seasonId && <RedditThreads threads={reddit?.threads ?? []} pick={redditPick} />}
     </ChatFilterPanel>
   );
 

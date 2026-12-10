@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { HttpError } from "@/lib/server/http-error";
-import { bestComments, findThread, newestComments, redditFor, redditOn, windowComments, type RedditComment, type RedditThread } from "@/lib/server/reddit";
+import { bestComments, findThread, gameKey, newestComments, picksFor, redditFor, redditOn, windowComments, withPicks, type RedditComment, type RedditThread } from "@/lib/server/reddit";
 import { subredditOf } from "@/lib/sports/subreddits";
 
 // A game's Reddit threads and their newest comments, for the live view's line and room (docs/PLAN-live-view.md slices 3-4; the
@@ -11,6 +11,8 @@ import { subredditOf } from "@/lib/sports/subreddits";
 // `&from=&to=` (ms): someone behind live, the kept copy around their moment instead of the newest.
 // `&best=<from>-<to>,...` (ms, whole minutes; at most 24 parts): the recap (BACKLOG 306), each thread's most voted comment in each
 // part of the game (`best`, each with its part's index), the user's rule: one from each team's subreddit a part.
+// A thread someone pasted (/api/reddit/pick, two at most) stands for its subreddit; each pasted one is marked `pasted`. `&v=` (a
+// paste's time) is only a fresh key at the edge for whoever just pasted.
 /** Someone behind live asks for the comments around their moment: `from` and `to` (ms, whole minutes, so viewers near one moment
  *  share an answer at the edge). Null for live (the newest). */
 function windowOf(q: URLSearchParams): { from: number; to: number } | null {
@@ -44,8 +46,10 @@ export const GET = apiRoute(async (req) => {
   const base = redditFor(req);
   const empty = { threads: [] as RedditThread[], comments: [] as RedditComment[], subs: [] as string[] };
   const subs = [...new Set(teams.map((t) => subredditOf(league, t)).filter((s): s is string => !!s))];
-  if (!redditOn(base) || !subs.length) return NextResponse.json({ ...empty, subs }, { headers: { "Cache-Control": "public, s-maxage=600" } });
-  const threads = (await Promise.all(subs.map((s) => findThread(s, at, names, base).catch(() => null)))).filter((t): t is RedditThread => !!t);
+  if (!redditOn(base)) return NextResponse.json({ ...empty, subs }, { headers: { "Cache-Control": "public, s-maxage=600" } });
+  const picked = await picksFor(gameKey(league, teams, at));
+  const has = new Set(picked.map((p) => p.sub.toLowerCase()));
+  const threads = withPicks(picked, await Promise.all(subs.filter((s) => !has.has(s.toLowerCase())).map((s) => findThread(s, at, names, base).catch(() => null))));
   const parts = partsOf(q);
   if (parts) {
     const best = (await Promise.all(threads.map((t) => bestComments(t, parts, base).catch(() => [])))).flat().sort((a, b) => a.at - b.at);

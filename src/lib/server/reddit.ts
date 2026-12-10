@@ -15,8 +15,11 @@ const WWW = "https://www.reddit.com";
 const OAUTH = "https://oauth.reddit.com";
 /** The least time between two of this instance's asks for one thread's comments. */
 export const FLOOR_MS = 20_000;
-/** How long a found thread (or none) is kept before it's looked for again. */
+/** How long a found thread is kept before it's looked for again. */
 const THREAD_MS = 10 * 60_000;
+/** How long "none found" is kept: Reddit's search lags a new post by minutes, so a thread posted at airtime is looked for again soon
+ *  (the user, 2026-12-09: Survivor's E12 thread, up at 7:45, still "None for this episode yet" at 8:17). */
+const NONE_MS = 2 * 60_000;
 const TIMEOUT_MS = 10_000;
 
 export interface RedditThread {
@@ -95,22 +98,37 @@ export const isGameThread = (title: string, names: string[] = []) =>
 
 const threads = new Map<string, { thread: RedditThread | null; until: number }>();
 
+/** A subreddit's front page (hot, its pinned posts first): a live or game thread is pinned while it runs, and the front page has it the
+ *  moment it's posted, where search can lag it by minutes. Read alongside the search. */
+const frontPage = (sub: string, base?: string) =>
+  ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/hot?${new URLSearchParams({ limit: "25", raw_json: "1" })}`, base).catch(() => null);
+
+const asThread = (p: Post, sub: string): RedditThread => ({
+  sub: p.subreddit || sub,
+  id: p.id!,
+  title: p.title!,
+  url: `https://www.reddit.com${p.permalink ?? `/r/${p.subreddit || sub}/comments/${p.id}`}`,
+});
+
 /**
  * The game's thread in a subreddit: a game thread posted from six hours before the start to two after, the nearest to the start.
- * Kept THREAD_MS (none found too: a thread posted later is found on the next look).
+ * Looked for in its search and on its front page (frontPage). Kept THREAD_MS (none found NONE_MS: a thread posted later is found on a
+ * later look).
  */
 export async function findThread(sub: string, startsAt: number, names: string[], base?: string): Promise<RedditThread | null> {
   const key = `${base ?? ""}${sub}:${Math.round(startsAt / 60_000)}:${names.join("|")}`;
   const had = threads.get(key);
   if (had && had.until > Date.now()) return had.thread;
   const q = new URLSearchParams({ q: 'title:"game thread"', restrict_sr: "1", sort: "new", t: "week", limit: "15", raw_json: "1" });
-  const got = await ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${q}`, base).catch(() => null);
-  const posts = (got?.data?.children ?? []).map((c) => c.data).filter((p): p is Post => !!p?.id && !!p.title && isGameThread(p.title, names));
+  const got = await Promise.all([ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${q}`, base).catch(() => null), frontPage(sub, base)]);
+  const posts = got
+    .flatMap((g) => g?.data?.children ?? [])
+    .map((c) => c.data).filter((p): p is Post => !!p?.id && !!p.title && isGameThread(p.title, names));
   const near = posts
     .filter((p) => p.created_utc != null && p.created_utc * 1000 >= startsAt - 6 * 3_600_000 && p.created_utc * 1000 <= startsAt + 2 * 3_600_000)
     .sort((a, b) => Math.abs(a.created_utc! * 1000 - startsAt) - Math.abs(b.created_utc! * 1000 - startsAt))[0];
-  const thread = near ? { sub: near.subreddit || sub, id: near.id!, title: near.title!, url: `https://www.reddit.com${near.permalink ?? `/r/${sub}/comments/${near.id}`}` } : null;
-  threads.set(key, { thread, until: Date.now() + THREAD_MS });
+  const thread = near ? asThread(near, sub) : null;
+  threads.set(key, { thread, until: Date.now() + (thread ? THREAD_MS : NONE_MS) });
   return thread;
 }
 
@@ -263,7 +281,8 @@ export async function bestComments(t: RedditThread, windows: { from: number; to:
 /**
  * A show's episode thread (Reddit for shows): a discussion or live thread naming episode `n` ("Survivor 51 | E10 | Eastern Time
  * Discussion", "The Traitors (USA) Episode 11 ... Discussion Thread", "S04E10"), not a post-episode, day-after, survey or megathread
- * one, posted from three hours before airtime to one after; the nearest to airtime. Kept THREAD_MS like a game's.
+ * one, posted from three hours before airtime to one after; the nearest to airtime. Searched for and looked for on the front page, and
+ * kept, like a game's.
  */
 export const isEpisodeThread = (title: string, n: number) =>
   new RegExp(`(\\b(E|Ep\\.?|Episode)\\s*0?${n}\\b|S\\d+E0?${n}\\b|Episodes? ${n}\\b)`, "i").test(title) &&
@@ -277,14 +296,93 @@ export async function findEpisodeThread(sub: string, airAt: number, n: number, b
   // Two title searches, merged ("E10" and "Episode 10"): one query OR-ing them gets buried under every post that mentions the episode.
   const search = (query: string) =>
     ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: query, restrict_sr: "1", sort: "new", t: "month", limit: "25", raw_json: "1" })}`, base).catch(() => null);
-  const got = await Promise.all([search(`title:E${n}`), search(`title:"Episode ${n}"`)]);
+  const got = await Promise.all([search(`title:E${n}`), search(`title:"Episode ${n}"`), frontPage(sub, base)]);
   const near = got
     .flatMap((g) => g?.data?.children ?? [])
     .map((c) => c.data)
     .filter((p): p is Post => !!p?.id && !!p.title && isEpisodeThread(p.title, n) && p.created_utc != null)
     .filter((p) => p.created_utc! * 1000 >= airAt - 3 * 3_600_000 && p.created_utc! * 1000 <= airAt + 3_600_000)
     .sort((a, b) => Math.abs(a.created_utc! * 1000 - airAt) - Math.abs(b.created_utc! * 1000 - airAt))[0];
-  const thread = near ? { sub: near.subreddit || sub, id: near.id!, title: near.title!, url: `https://www.reddit.com${near.permalink ?? `/r/${sub}/comments/${near.id}`}` } : null;
-  threads.set(key, { thread, until: Date.now() + THREAD_MS });
+  const thread = near ? asThread(near, sub) : null;
+  threads.set(key, { thread, until: Date.now() + (thread ? THREAD_MS : NONE_MS) });
   return thread;
+}
+
+/**
+ * Threads someone pasted (migration 0475; the user, 2026-12-09: "We should have a way to manually enter in one. Or two if opposing
+ * teams for sports"). An episode's or a game's `key` (episodeKey, gameKey) holds at most PICKS_MOST threads, one a subreddit: a
+ * pasted thread stands for its subreddit, for everyone watching, and the finder fills the rest. Kept 30 days.
+ */
+export const PICKS_MOST = 2;
+export const episodeKey = (season: string, n: number) => `ep:${season}:${n}`;
+export const gameKey = (league: string, teams: string[], at: number) => `game:${league}:${[...teams].map((t) => t.toUpperCase()).sort().join(",")}:${Math.round(at / 60_000)}`;
+
+export async function picksFor(key: string): Promise<RedditThread[]> {
+  const { rows } = await pool.query("SELECT sub, thread_id, title, url FROM reddit_picks WHERE key = $1 ORDER BY set_at", [key]);
+  return rows.map((r) => ({ sub: r.sub as string, id: r.thread_id as string, title: r.title as string, url: r.url as string }));
+}
+
+/** A pasted link's thread id: a thread's link (reddit.com/r/x/comments/ID/..., old. and new. too), its short one (redd.it/ID), or the
+ *  app's share link (reddit.com/r/x/s/CODE, which Reddit redirects to the thread's). Null when it isn't one. */
+export async function threadIdOf(link: string, base?: string): Promise<string | null> {
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(link.trim()) ? link.trim() : `https://${link.trim()}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase();
+  if (host === "redd.it") return /^\/([a-z0-9]{4,12})\/?$/i.exec(u.pathname)?.[1]?.toLowerCase() ?? null;
+  if (!/(^|\.)reddit\.com$/.test(host) && !base) return null;
+  const id = /\/comments\/([a-z0-9]{4,12})(\/|$)/i.exec(u.pathname)?.[1];
+  if (id) return id.toLowerCase();
+  if (/^\/r\/[\w]{2,24}\/s\/[\w]{4,20}\/?$/.test(u.pathname)) {
+    const r = await fetch(`${base ?? WWW}${u.pathname}`, { redirect: "manual", headers: { "User-Agent": agent() }, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
+    const to = r?.headers.get("location");
+    return to ? (/\/comments\/([a-z0-9]{4,12})(\/|$)/i.exec(to)?.[1]?.toLowerCase() ?? null) : null;
+  }
+  return null;
+}
+
+/** A thread by its id, with when it was posted (ms); null when Reddit has none (or it was taken down). */
+export async function threadById(id: string, base?: string): Promise<(RedditThread & { at: number }) | null> {
+  const got = await ask<Listing<Post & { removed_by_category?: string | null }>>(`/api/info?${new URLSearchParams({ id: `t3_${id}`, raw_json: "1" })}`, base).catch(() => null);
+  const p = got?.data?.children?.find((c) => c.kind === "t3")?.data;
+  if (!p?.id || !p.title || !p.subreddit || p.created_utc == null || p.removed_by_category) return null;
+  return { ...asThread(p, p.subreddit), at: p.created_utc * 1000 };
+}
+
+/** Keep a pasted thread for `key`: it takes its subreddit's place; a third subreddit takes the oldest pasted one's. */
+export async function setPick(key: string, t: RedditThread, by: string): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`reddit-pick:${key}`]);
+    await client.query(
+      `INSERT INTO reddit_picks (key, sub, thread_id, title, url, set_by) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (key, sub) DO UPDATE SET thread_id = EXCLUDED.thread_id, title = EXCLUDED.title, url = EXCLUDED.url, set_by = EXCLUDED.set_by, set_at = now()`,
+      [key, t.sub.slice(0, 24), t.id, t.title.slice(0, 320), t.url.slice(0, 300), by]
+    );
+    await client.query(
+      `DELETE FROM reddit_picks WHERE key = $1 AND sub NOT IN (SELECT sub FROM reddit_picks WHERE key = $1 ORDER BY set_at DESC LIMIT $2)`,
+      [key, PICKS_MOST]
+    );
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    client.release();
+  }
+  if (Math.random() < 0.05) await pool.query("DELETE FROM reddit_picks WHERE set_at < now() - interval '30 days'").catch(() => undefined);
+}
+
+/** Put a pasted thread back (the finder's own takes its subreddit again). */
+export const clearPick = (key: string, sub: string) => pool.query("DELETE FROM reddit_picks WHERE key = $1 AND lower(sub) = lower($2)", [key, sub]);
+
+/** The threads an episode or a game reads: the pasted ones, then the finder's in each subreddit nothing was pasted for. Each pasted one
+ *  is marked (its Put back). */
+export function withPicks(picked: RedditThread[], found: (RedditThread | null)[]): (RedditThread & { pasted?: true })[] {
+  const has = new Set(picked.map((p) => p.sub.toLowerCase()));
+  return [...picked.map((p) => ({ ...p, pasted: true as const })), ...found.filter((t): t is RedditThread => !!t && !has.has(t.sub.toLowerCase()))];
 }

@@ -946,6 +946,18 @@ for a pool and its blind pick, the ahead row and sheet ("Pick Ep 8", "If Charlie
 far as you've watched isn't over while a seat still standing hasn't played to there ("Fan leads · still to play Ep 12 and 13", no
 champion, no Final, no finished card). Both driven in e2e-play.js's six seasons.
 
+**454. A pasted Reddit thread (2026-12-09; the user: "Says there isn't a reddit thread. Definitely is. We should have a way to
+manually enter in one. (Or two if opposing teams for sports)").** Why it missed: production's Survivor show has no subreddit (the
+desk's About the show › Reddit is empty), so /api/reddit/episode answered `subs: []` and never looked; set it to `survivor` on the desk.
+**Built, not pushed (Wednesday):** the chat's filter panel lists the threads in use under the Reddit switch, with a field to paste one
+(pasting a link checks it at once; reddit.com, old., redd.it and the app's share links); a pasted thread stands for its subreddit for
+everyone watching, Put back (with Undo) hands it to the finder again; two at most a game (`reddit_picks`, migration 0475;
+/api/reddit/pick, signed in; checked with Reddit: a real thread posted from a day before airtime or start to 12 hours after). The
+finder also reads a subreddit's front page (a live thread is pinned there the moment it's up; search lags it), and "none found" is
+kept 2 minutes, not 10. Checked: tsc, eslint, scripts/dev-test/reddit-pick-check.ts against the real Reddit (link forms, lookup, the
+finder finding E12). **Not yet checked (Docker's engine was hung):** the migration, the pick route and the GET routes with a pasted
+thread on the dev DB, and the panel rendered at 390 (show and sport). Then push (not on a Wednesday). Size S.
+
 **452. The Survival pool's design list (2026-12-08; .ui-atlas/review/e3-lives/review.md, five reviewers on the confirmed runs;
 PLAN-e2e-games.md E3).** The pool works (every objective check passes: below) but reads as the lineup's game. For its design round,
 through the three skills, in this order:

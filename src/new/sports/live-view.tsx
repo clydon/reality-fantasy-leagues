@@ -10,13 +10,14 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useCouchGames, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
+import type { ThreadInUse } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, Seam, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
+import { ChatFilterPanel, ChatPane, CouchPlate, FilterSwitch, MyBubble, RedditChatLine, RedditThreads, Seam, useChatScroll, useRedditOff, useSplit } from "../ui/live-chat";
 import { FoldButton, FoldCard, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -1349,7 +1350,7 @@ function LiveChat(p: {
   eventAt: string | null;
   name: string;
   couchId: string | null;
-  reddit: { threads: { sub: string }[]; subs: string[]; comments: RedditComment[] } | undefined;
+  reddit: { threads: ThreadInUse[]; subs: string[]; comments: RedditComment[] } | undefined;
   live: boolean;
   /** Your moment now (Infinity live). */
   moment: number;
@@ -1368,6 +1369,8 @@ function LiveChat(p: {
   onSplit: (v: number) => void;
 }) {
   const room = useLeagueRoom(p.league, p.couchId).data;
+  // A thread pasted for the game (/api/reddit/pick): the same teams and start the threads are read by.
+  const redditPick = useRedditPick({ league: p.league, teams: p.sides.map((x) => x.abbr ?? "").filter(Boolean), at: p.eventAt ?? "" });
   // The calls on this game (step 5): each a card in the line; the night's tally from the ones you're in, once any has settled.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
   const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
@@ -1504,7 +1507,8 @@ function LiveChat(p: {
               }}
             />
           )}
-          <FilterSwitch data="reddit" label="Reddit's game threads" line="The couch's messages always show" on={!off} onToggle={toggleOff} />
+          <FilterSwitch data="reddit" label="Reddit's game threads" line={subs.length ? "The couch's messages always show" : "None found yet · paste a link below"} on={!off} onToggle={toggleOff} />
+          {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}
           {!off && subs.length > 1 && (
             <div className="flex min-h-[52px] items-center justify-between gap-3">
               <b className="text-[15px] font-semibold">Whose threads</b>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
+import type { ThreadInUse, useRedditPick } from "../data";
 import { Avatar } from "./bars";
 import { useSheetHistory } from "./sheet-history";
 
@@ -375,6 +376,119 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
         <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
       </span>
     </button>
+  );
+}
+
+/**
+ * The Reddit threads in use, under the panel's Reddit switch, and a field to paste one the finder missed (the user, 2026-12-09:
+ * "Says there isn't a reddit thread. Definitely is. We should have a way to manually enter in one. Or two if opposing teams for
+ * sports"). A pasted thread stands for its subreddit, for everyone watching; Put back hands that subreddit to the finder again, with
+ * Undo for a mis-tap. Pasting a link checks it at once (no Add to find); Add is there for a typed one.
+ */
+export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[]; pick: ReturnType<typeof useRedditPick>; game?: boolean }) {
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<ThreadInUse | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  const add = async (raw: string) => {
+    const l = raw.trim();
+    if (!l || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await pick.paste(l);
+      setLink("");
+      setUndo(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const putBack = async (t: ThreadInUse) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await pick.putBack(t.sub);
+      setUndo(t);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div data-reddit-threads className="border-b border-border pb-3 last:border-b-0">
+      {threads.map((t) => (
+        <div key={t.id} data-reddit-thread={t.sub} className="flex min-h-[52px] items-center justify-between gap-3">
+          <span className="min-w-0">
+            <b className="block text-[14px] font-semibold">
+              r/{t.sub}
+              {t.pasted && <span className="font-normal text-muted-foreground"> · pasted</span>}
+            </b>
+            <small className="block truncate text-[12.5px] text-muted-foreground" title={t.title}>
+              {t.title}
+            </small>
+          </span>
+          {t.pasted && (
+            <button type="button" data-reddit-put-back disabled={busy} onClick={() => putBack(t)} className="nd-press relative h-8 flex-none rounded-full bg-secondary px-3 text-[12.5px] font-bold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-50">
+              Put back
+            </button>
+          )}
+        </div>
+      ))}
+      {undo && (
+        <div role="status" className="flex min-h-11 items-center justify-between gap-3 text-[13px] text-muted-foreground">
+          <span className="min-w-0 truncate">r/{undo.sub}&apos;s pasted thread put back</span>
+          <button type="button" data-reddit-undo disabled={busy} onClick={() => add(undo.url)} className="nd-press relative h-8 flex-none rounded-full px-2 text-[13px] font-bold text-foreground before:absolute before:-inset-1.5 before:content-['']">
+            Undo
+          </button>
+        </div>
+      )}
+      <form
+        className="mt-1 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add(link);
+        }}
+      >
+        <input
+          data-reddit-link
+          type="url"
+          inputMode="url"
+          value={link}
+          disabled={busy}
+          onChange={(e) => setLink(e.target.value)}
+          onPaste={(e) => {
+            const got = e.clipboardData.getData("text");
+            if (/reddit\.com|redd\.it/i.test(got)) {
+              e.preventDefault();
+              setLink(got.trim());
+              void add(got);
+            }
+          }}
+          placeholder={game ? "Paste a team's game thread link" : threads.length ? "Paste a different thread's link" : "Paste the episode thread's link"}
+          aria-label={game ? "A team's Reddit game thread link" : "The episode's Reddit thread link"}
+          autoComplete="off"
+          enterKeyHint="go"
+          className="h-11 min-w-0 flex-1 rounded-[10px] border border-input bg-background px-3 text-[16px] outline-none placeholder:text-muted-foreground focus:border-foreground disabled:opacity-60"
+        />
+        <button type="submit" disabled={busy || !link.trim()} className="nd-press h-11 flex-none rounded-[10px] bg-secondary px-4 text-[14px] font-bold disabled:opacity-50">
+          {busy ? "Checking…" : "Add"}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" data-reddit-error className="pt-2 text-[12.5px] text-live">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

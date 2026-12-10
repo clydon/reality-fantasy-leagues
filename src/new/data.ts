@@ -2839,13 +2839,50 @@ export function useCallPick(couchId: string | null, league: string) {
 export type RedditWindow = { from: number; to: number };
 export const redditWindow = (moment: number): RedditWindow => ({ from: Math.floor((moment - 5 * 60_000) / 60_000) * 60_000, to: Math.ceil((moment + 60_000) / 60_000) * 60_000 });
 
+/** Where a Reddit thread is pasted for (/api/reddit/pick): an episode, or a game (its teams' abbreviations and its start, ISO). */
+export type RedditPlace = { season: string; n: number } | { league: string; teams: string[]; at: string };
+export type ThreadInUse = import("@/lib/server/reddit").RedditThread & { pasted?: true };
+const placeKey = (p: RedditPlace) => ("season" in p ? `ep:${p.season}:${p.n}` : `game:${p.league}:${[...p.teams].sort().join(",")}:${p.at}`);
+/** When you last pasted or put back a thread here: sent as `v`, a fresh key at the edge, so your own change shows at once (everyone
+ *  else's within the edge's minute). */
+const pickedAt = new Map<string, number>();
+const pickedV = (p: RedditPlace) => (pickedAt.has(placeKey(p)) ? `&v=${pickedAt.get(placeKey(p))}` : "");
+
+async function pickSend<T>(method: "POST" | "DELETE", place: RedditPlace, extra: Record<string, string>): Promise<T> {
+  const res = await fetch("/api/reddit/pick", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...place, ...extra }) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || "Reddit didn't answer. Try again.");
+  pickedAt.set(placeKey(place), Date.now());
+  return body as T;
+}
+
+/** Paste a Reddit thread's link for an episode or a game; it stands for its subreddit there, for everyone watching. */
+export function useRedditPick(place: RedditPlace) {
+  const client = useQueryClient();
+  const again = () => client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+  return {
+    paste: async (link: string) => {
+      const r = await pickSend<{ thread: ThreadInUse }>("POST", place, { link });
+      await again();
+      return r.thread;
+    },
+    putBack: async (sub: string) => {
+      await pickSend("DELETE", place, { sub });
+      await again();
+    },
+  };
+}
+
 /** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 20 s while
  *  the live view's open (shared at the edge: one read a game, whoever's watching). */
 export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
   const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
     queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null],
-    queryFn: () => get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(`/api/reddit/game?${q}`),
+    queryFn: () =>
+      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(
+        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" })}`
+      ),
     enabled: on && !!startsAt && teams.length > 0,
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
@@ -2876,8 +2913,8 @@ export function useRedditEpisode(seasonId: string | null, n: number, on: boolean
   return useQuery({
     queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
     queryFn: () =>
-      get<{ threads: import("@/lib/server/reddit").RedditThread[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}`
+      get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null }>(
+        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId,
