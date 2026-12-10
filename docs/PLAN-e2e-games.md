@@ -1,5 +1,9 @@
 # Plan: every game idea, end to end in the UI
 
+> **The plan's purpose (the user, 2026-12-10):** every game is playable, works, and is *designed* visually as a complete product: a
+> solid baseline of something working. Later passes will be small visual adjustments, maybe visual overhauls, on top of it; this
+> plan is what they start from, so no game leaves it unplayable, broken or undesigned.
+
 > **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; next: midseason moves you can't miss, then the pool's design round.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
