@@ -337,6 +337,13 @@ void pick, no offered answer refused), at own pace and strict, couch/solo/bots. 
 pool's design round with the currency visual (game 2; 452, 455); (3) the betting pool (14); (4) a sports tape, then the NFL lineup
 (25); (5) the rest of the table, own pace first, grouped by show so a tape loads once; (6) every other idea by writes; (7) E4.
 
+**Model and effort, named in every step's seeding prompt** (the user, 2026-12-10): Opus 5.5 at **high** by default (the design
+rounds, the driver's runs, the reviews: each is caught by its own checks); **extra high** for a step that changes an engine rule
+every game reads (scoring, a read rule like the pool's backups, the sports tape's data feeding scoring, the fixes from every other
+idea by writes); not ultracode (its fan-out is the overdoing the lean rules cut), not Fable (no evidence here it does this better).
+Steps (1) to (3) and (5): high; (4) the sports tape: extra high for the tape and its scoring path, then high for the NFL lineup's
+playthrough; (6): extra high while fixes land in shared rules; (7) E4: high.
+
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It
 drives the objective checks (a script reads the page against it) and frames the subjective review (a Claude reviewer reads the
