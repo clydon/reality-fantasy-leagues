@@ -21,6 +21,8 @@ async function main() {
     `old.reddit.com/r/${sub}/comments/${id}`,
     `https://redd.it/${id}`,
     `https://www.reddit.com/comments/${id}`,
+    // An app share link (the one pasted 2026-12-09, E12's thread): resolved through the API host.
+    "https://www.reddit.com/r/survivor/s/Kz5ty2yLDS",
     "https://example.com/r/x/comments/abc123",
     "not a link",
   ].filter(Boolean);

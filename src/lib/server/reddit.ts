@@ -337,9 +337,15 @@ export async function threadIdOf(link: string, base?: string): Promise<string | 
   const id = /\/comments\/([a-z0-9]{4,12})(\/|$)/i.exec(u.pathname)?.[1];
   if (id) return id.toLowerCase();
   if (/^\/r\/[\w]{2,24}\/s\/[\w]{4,20}\/?$/.test(u.pathname)) {
-    const r = await fetch(`${base ?? WWW}${u.pathname}`, { redirect: "manual", headers: { "User-Agent": agent() }, signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
-    const to = r?.headers.get("location");
-    return to ? (/\/comments\/([a-z0-9]{4,12})(\/|$)/i.exec(to)?.[1]?.toLowerCase() ?? null) : null;
+    // Asked through the app's API host with its token first: Reddit's public site turns a server's anonymous ask away (a share link
+    // pasted on 2026-12-09 failed in production; the same ask from a home connection redirected), the API host redirects it too.
+    const hop = async (host: string, auth: boolean) => {
+      const headers: Record<string, string> = { "User-Agent": agent() };
+      if (auth) headers.Authorization = `Bearer ${await tokenFor(base)}`;
+      const r = await fetch(`${host}${u.pathname}`, { redirect: "manual", headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return /\/comments\/([a-z0-9]{4,12})(\/|$)/i.exec(r.headers.get("location") ?? "")?.[1]?.toLowerCase() ?? null;
+    };
+    return (await hop(base ?? OAUTH, true).catch(() => null)) ?? (await hop(base ?? WWW, false).catch(() => null));
   }
   return null;
 }
