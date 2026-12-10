@@ -311,9 +311,10 @@ Newest first. The plan or archive section named holds the detail.
   (a buyback read as out; airtime words at own pace; an out seat offered a pick; a strict late pick dropped silently; ...) and every check
   confirmed but a seat behind in a strict pool. The user took both of BACKLOG 453's calls and they're built and confirmed six ways (a behind seat
   picks without spoilers, with backups; own pace says "Fan leads · still to play" until everyone standing has played); story
-  https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7. **Next:** the pool's design round (BACKLOG 452, the end in the pool's own terms
-  first), with a game's own currency as one visual for every game (BACKLOG 455, the user's ask); then the rest of E3's
-  representative games (a bank next: it carries a balance), then E4. Not pushed.
+  https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7. **Next** (PLAN-e2e-games.md, "E3's coverage map": 27 representative games, shows, sports, archetypes, own pace
+  first): midseason moves you can't miss (the user's real-play find: Joanna's nearly empty roster; read-only production allowed
+  for her league's waiver settings), then the pool's design round (BACKLOG 452 with 455), the betting pool, a sports tape and the
+  NFL lineup, the rest, every other idea by writes, E4.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
