@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 453 (2026-12-08), its next 454.
+  main session numbers past the blocks meanwhile: 400 to 454 (2026-12-10), its next 455.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -926,6 +926,19 @@ listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the li
 into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
+
+**454. A game's own currency as a visual, one control for every game (the user, 2026-12-10: "games with balances and other game
+specific data that needs a visual i dont think we have that yet (buy back a life, your points balance, etc)").** Once a game is running,
+what it counts in besides points is said in words inside a sentence: "12 left in your bank" (league-page.tsx YourLine), "2 lives left ·
+Buy back once for 1 point" (dock.tsx poolParts), "best streak 3", a market's "worth"; the only pictures of them (pictures.tsx BankHero,
+PicLives' hearts and buyback tokens) are the rule's, shown before the first results (first-look.tsx), and the standings' small hearts.
+Wanted: one general control (memory: general controls, not one-offs) that shows a seat's own resources as data wherever its state is
+shown (the game page's header line, the pick and lineup sheets, the standings rows, the reveal when one changes, Tonight's row):
+lives and buybacks (left, spent, when the window closes), mulligans, a betting bank's balance (and what's staked), a market's cash
+and worth, a budget, a streak, a race's distance to the line; what changed this episode animated in the reveal. Designed first in the
+pool's round (BACKLOG 452, items 2 and 3: lives, the buyback, the streak), as the general piece; then each E3 game that carries one
+(the bank, the stock market, a budget draft, a race) reuses and extends it, judged by the rubric's "a bank as a balance". Size M
+(the control) + S per game.
 
 **453. Two calls the Survival pool raised (2026-12-08; PLAN-e2e-games.md E3, "The Survival pool"). Decided 2026-12-09: the user took both recommendations ("yes ill take your recs"); building.**
 (1) **A seat behind in a pool played together** (strict) is never told its next pick is open and locks at airtime (the game page says
