@@ -237,6 +237,24 @@ its pick, the rule's words, the pick due and its lock, the end; `look` re-reads 
   but the pool reads as the lineup's game, most of all at the end (said in best-streak "pts", "A tie · led all season"). The design list is
   BACKLOG 452. Story: https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7.
 
+**How each representative game runs from here (the user, 2026-12-10, after the pool: "playthroughs are valuable to definitely
+know if a game is playable and have AI's judgement on the process walking thru it, but i dont want to overdo it in all cases").**
+The playthrough and the review stay for every game; what's cut is repeating them. Learned from the pool, where three six-season
+replays and five reviewers cost more than they found:
+1. **One full pass, one full confirmation.** Each game's first pass runs all six ways (the couch, solo, bots × own pace, strict). A
+   batch of fixes is confirmed with `look` on the runs' end states and a `--through=N` couch run at both paces reaching the screens
+   the fixes touched; the six-way replay runs once, as the step's final confirmation (before its story). Solo and bots are part of
+   the first pass and the final one; between them only when a fix touches them.
+2. **Three reviewers, not five.** The review packs into three groups (the first move with mid-season, the eve with the end, the
+   moves), each read once against the rubric; the brief names what's already known so it isn't raised again. Five per-mark groups
+   overlapped (the same lock words in three, solo's "1st of 1" in all five).
+3. **Promises checked by script before a person reads them.** The driver's "the words agree" check reads every surface's lock words
+   and every claim about the seat's own night against the engine, for every game, so the first pass catches what the pool's review
+   caught after it (BACKLOG 455).
+4. **A new base gets a short dry run first:** `--through=3` and `look`, its checks read by eye, before the six ways (the pool's first
+   pass had three of the driver's own expectations wrong: points for best streak, "lives" for "life", no next pick for out).
+5. **Quiet while it runs:** one notice when a run finishes or crashes, not one a mark.
+
 **E4, the manifest and the review.** For each game, seat and mark, what the screen should show, worked out from its spec and the
 engine's view (whose move is due and its lock, who leads and by how much, lives left, who's out, the champion): never typed. It
 drives the objective checks (a script reads the page against it) and frames the subjective review (a Claude reviewer reads the

@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 454 (2026-12-10), its next 455.
+  main session numbers past the blocks meanwhile: 400 to 455 (2026-12-10), its next 456.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -926,6 +926,17 @@ listed, not chased (DESIGN-PROCESS.md's one confirming look): after Back, the li
 into view on open); a long moment label makes a clumsy say-it example (Below Deck 13: Over/under on "was named in a guest complaint"
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
+
+**455. E3's driver and story tools, from the pool's lessons (2026-12-10; PLAN-e2e-games.md, "How each representative game runs from
+here").** Small tools so each game's runs cost less: (1) **"the words agree" check** in e2e-play.js for every game: each surface's lock
+words (the strip, the move sheet's header and footer, the game page, the ahead row, the reveal's due move) and every claim about the
+seat's own night ("your pick went home", "scoring starts", a buyback offered) read against the engine, so a first pass catches what the
+pool's review caught after it; (2) **`e2e-play.js keep --as=<name>`**: archive a pass's run folders (play-before, play-r1 were copied by
+hand) and **`ui-review.js pack --from-dir`** pointed at an archived pass, its manifests' paths right without rewriting; (3) **three
+review groups** in `ui-review.js pack --from=play` (the first move with mid-season, the eve with the end, the moves) in place of five;
+(4) **story-page.js** writes the publish list itself (absolute paths, ready for the Artifact publish) and short image names (today's come
+out doubled: `story-lives__r2__.ui-atlas__e2e__play__…`); (5) **a run-level notice**: a one-line wait script that reports when each run
+ends or crashes (scripts/dev-test/, for Monitor), not every mark. Size S each.
 
 **454. A game's own currency as a visual, one control for every game (the user, 2026-12-10: "games with balances and other game
 specific data that needs a visual i dont think we have that yet (buy back a life, your points balance, etc)").** Once a game is running,
