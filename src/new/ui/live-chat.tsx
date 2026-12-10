@@ -453,6 +453,7 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
       )}
       <form
         className="mt-1 flex gap-2"
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           void add(link);
@@ -503,7 +504,7 @@ export function ChatFilterPanel({ place, onClose, children }: { place: "bar" | "
         data-chat-filter-panel
         role="dialog"
         aria-label="What shows in the chat"
-        className={`absolute inset-x-3 z-20 rounded-[12px] bg-card px-3 pb-1 pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both] ${place === "bar" ? "bottom-[calc(env(safe-area-inset-bottom,0px)+72px)]" : "top-4"}`}
+        className={`absolute inset-x-3 z-20 max-h-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-[12px] bg-card px-3 pb-1 pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both] ${place === "bar" ? "bottom-[calc(env(safe-area-inset-bottom,0px)+72px)]" : "top-4"}`}
       >
         {children}
       </div>

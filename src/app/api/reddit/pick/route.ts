@@ -40,11 +40,11 @@ export const POST = apiRoute(async (req) => {
   if (!redditOn(base)) throw new HttpError(503, "Reddit isn't set up here.");
   const link = typeof b.link === "string" ? b.link.slice(0, 500) : "";
   const id = await threadIdOf(link, base);
-  if (!id) throw new HttpError(400, "That isn't a Reddit thread's link. Open the thread and copy its link.");
+  if (!id) throw new HttpError(400, "That isn't a link to a Reddit thread.");
   const thread = await threadById(id, base);
-  if (!thread) throw new HttpError(404, "Reddit has no thread at that link (it may have been taken down).");
+  if (!thread) throw new HttpError(404, "Reddit has no thread at that link.");
   if (thread.at < at - 24 * 3_600_000 || thread.at > at + 12 * 3_600_000)
-    throw new HttpError(409, `That thread wasn't posted around ${typeof b.season === "string" ? "this episode's airtime" : "this game's start"}. Is it the right one?`);
+    throw new HttpError(409, `That thread wasn't posted near ${typeof b.season === "string" ? "this episode's airtime" : "this game's start"}.`);
   const kept = { sub: thread.sub, id: thread.id, title: thread.title, url: thread.url };
   await setPick(key, kept, user.id);
   return NextResponse.json({ thread: { ...kept, pasted: true } });

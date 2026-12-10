@@ -1,7 +1,10 @@
 // Dev-only: a stand-in for Reddit (src/lib/server/reddit.ts), so a check can run the live view's Reddit line and room (docs/PLAN-live-
 // view.md slices 3-4) without the real one. One origin answers both of Reddit's hosts, as reddit.ts asks them with a base:
 //   POST /api/v1/access_token          { access_token, expires_in }, whatever's sent
-//   GET  /r/:sub/search                that subreddit's threads, newest first, as Reddit's search lists them
+//   GET  /r/:sub/search                that subreddit's threads, newest first, as Reddit's search lists them (not a thread with
+//                                      `unsearched: true`: Reddit's search lags a new post)
+//   GET  /r/:sub/hot                   that subreddit's front page: its `pinned` threads first, then the rest, newest first
+//   GET  /api/info?id=t3_ID            a thread by its id (a pasted link's), or an empty listing
 //   GET  /comments/:id                 [the thread, its comments newest first, or oldest with sort=old (up to `limit`, at most
 //                                      `maxLimit`; the rest in a "more" stub)], each with created_utc, score, body,
 //                                      permalink; only those posted by `upTo()` (a replay's moment: a comment isn't there before it's
@@ -27,11 +30,19 @@ async function start(opts = {}) {
     const u = new URL(req.url, "http://x");
     r.asked.push(u.pathname);
     if (req.method === "POST" && u.pathname === "/api/v1/access_token") return json(res, 200, { access_token: "zt-token", token_type: "bearer", expires_in: 86400, scope: "*" });
-    let m = /^\/r\/([^/]+)\/search$/.exec(u.pathname);
+    const post = (t) => ({ kind: "t3", data: { id: t.id, title: t.title, created_utc: t.created / 1000, permalink: `/r/${t.sub}/comments/${t.id}/zt/`, subreddit: t.sub, stickied: !!t.pinned } });
+    let m = /^\/r\/([^/]+)\/(search|hot)$/.exec(u.pathname);
     if (m) {
       const sub = decodeURIComponent(m[1]).toLowerCase();
-      const list = r.threads.filter((t) => t.sub.toLowerCase() === sub).sort((a, b) => b.created - a.created);
-      return json(res, 200, { kind: "Listing", data: { children: list.map((t) => ({ kind: "t3", data: { id: t.id, title: t.title, created_utc: t.created / 1000, permalink: `/r/${t.sub}/comments/${t.id}/zt/`, subreddit: t.sub } })) } });
+      const list = r.threads
+        .filter((t) => t.sub.toLowerCase() === sub && (m[2] === "hot" || !t.unsearched))
+        .sort((a, b) => (m[2] === "hot" ? Number(!!b.pinned) - Number(!!a.pinned) : 0) || b.created - a.created);
+      return json(res, 200, { kind: "Listing", data: { children: list.map(post) } });
+    }
+    if (u.pathname === "/api/info") {
+      const id = (u.searchParams.get("id") || "").replace(/^t3_/, "");
+      const t = r.threads.find((x) => x.id === id);
+      return json(res, 200, { kind: "Listing", data: { children: t ? [post(t)] : [] } });
     }
     m = /^\/comments\/([^/]+)$/.exec(u.pathname);
     if (m) {
