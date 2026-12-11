@@ -243,6 +243,18 @@ export interface GameQuestions {
   names: Record<number, GameLabel> | null;
   /** The season's word for an episode ("Episode", "Game"; a slate's "Week": BACKLOG 382), for a name `names` doesn't give. */
   word: string;
+  /** Step C6, a bank (score.bank), as you've seen it (round e3b: one set of numbers every surface reads): what everyone started with,
+   *  your balance, what's on the line (your stakes still to settle for you), what's left to stake, and each episode you've seen settle
+   *  from the first: what you staked, what the bank did (`net`) and where it stood after. Null for a game without a bank. */
+  bank: BankView | null;
+}
+
+export interface BankView {
+  start: number;
+  balance: number;
+  onLine: number;
+  left: number;
+  nights: { episode: number; staked: number; net: number; after: number }[];
 }
 
 
@@ -826,6 +838,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     episode,
     questions: out,
     points,
+    bank: bank ? bankView(bank.start, points, held, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view)) : null,
     cast,
     groups,
     mark: h.mark,
@@ -837,6 +850,32 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     names: (await sportsGameNames([r.seasonId])).get(r.seasonId) ?? null,
     word: await episodeWord(r.seasonId),
   };
+}
+
+/** A bank as you've seen it (round e3b): your balance (your points: the start, each settled stake won or lost), what's on the line (each
+ *  stake still to settle for you: heldStakes), what's left to stake, and each episode through the last you've seen settle, its stakes
+ *  and what they did (the graded windows' lines: a stake's win or loss, a ticket's), the bank after it. Pure. */
+export function bankView(start: number, balance: number, held: Map<string, number>, rows: AnswerRow[], earned: Map<string, Map<string, number>>, me: string, through: number): BankView {
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const onLine = [...held.values()].reduce((t, x) => t + x, 0);
+  const staked = new Map<number, number>();
+  for (const a of rows) {
+    const stake = a.answer && typeof a.answer === "object" ? (a.answer as { stake?: unknown }).stake : undefined;
+    if (a.playerId === me && Number.isInteger(stake) && (stake as number) > 0) staked.set(a.episode, (staked.get(a.episode) ?? 0) + (stake as number));
+  }
+  const net = new Map<number, number>();
+  for (const [key, by] of earned) {
+    const ep = Number(key.split("|")[1]);
+    const n = by.get(me);
+    if (Number.isInteger(ep) && typeof n === "number") net.set(ep, (net.get(ep) ?? 0) + n);
+  }
+  const nights: BankView["nights"] = [];
+  let after = start;
+  for (let ep = 1; ep <= through; ep++) {
+    after += net.get(ep) ?? 0;
+    nights.push({ episode: ep, staked: staked.get(ep) ?? 0, net: r1(net.get(ep) ?? 0), after: r1(after) });
+  }
+  return { start, balance: r1(balance), onLine: r1(onLine), left: Math.max(0, r1(balance - onLine)), nights };
 }
 
 /** The season's word for an episode: a slate's its cadence's ("Week"), else its show's ("Episode", "Game"; show-space.ts the same). */
@@ -1097,6 +1136,18 @@ const finaleIds = (state: LeagueState): Set<string> => new Set(StateLogic.finale
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
   if (g.out !== null) return null;
+  // Round e3b: a bank's bets are one move, every bet optional (the ticket a way to bet, never owed): due until a stake is placed, set
+  // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked.
+  if (g.bank) {
+    if (g.bank.balance <= 0 && g.bank.onLine <= 0) return null;
+    const bets = g.questions.filter((q) => q.status === "open" && q.stakeRoom != null);
+    const behindB = g.questions.find((q) => q.status === "behind")?.catchUp ?? null;
+    if (!bets.length && behindB === null) return null;
+    const staked = bets.reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
+    const locks = bets.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
+    const first = Math.min(...locks, Infinity);
+    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked } };
+  }
   const questions = g.questions.filter((q) => !skip.has(q.id));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
   // A14 part 6: nor do the lines of a card you chose and sit out.
@@ -1151,6 +1202,7 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
 /** A sheet's move in words: a week's picks by its games ("Make your picks (7 games)", "Finish your picks (4 to go)": one move for the
  *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip). */
 export function sheetMoveText(m: SheetMove): string {
+  if (m.bank) return m.answered ? `Bets placed · ${m.bank.staked} on ${m.episode ? `Ep ${m.episode}` : "these"}` : `Place your bets · Bank ${m.bank.balance}`;
   if (m.picks && m.of === 1) {
     const left = m.picks.of - m.picks.picked;
     return m.picks.picked ? `Finish your picks (${left} to go)` : `Make your picks (${m.picks.of} ${m.picks.of === 1 ? "game" : "games"})`;

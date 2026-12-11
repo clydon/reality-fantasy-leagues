@@ -199,7 +199,7 @@ export function useStripGo(strip: StripM, g: GameView, show: ShowData) {
     if ("href" in to) return nav.push(to.href);
     if ("sheet" in to) {
       if (strip.inPlace) return document.getElementById("gp-move")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-      return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName, finale: g.sheet?.finale });
+      return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.name || g.gameName, finale: g.sheet?.finale });
     }
     if ("bingo" in to) return openBingo({ seasonId, couchId: show.couch?.id ?? null, episode: to.bingo, label: show.header?.show.name ?? "", solo: show.solo });
     if ("twist" in to || "slots" in to) return document.getElementById("gp-move")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });

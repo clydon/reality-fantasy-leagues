@@ -927,6 +927,23 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast; not pushed;
+waiting on the user's review: story https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5).** E3's coverage map row 14: `e2e-play.js --base=bank`
+(the Tinkerer's stakes in the browser at 390, a mis-tap, Back and a changed mind; the Fan all in from Ep 5, the bank that runs out; the
+Drive-by never bets; the Forgetter forgets Ep 4; the banks graded by the engine, AnswerLogic.grade). Six ways, every week's moves in the
+browser, every guard held. Three reviewers on the looks (.ui-atlas/review/e3b/review.md); papers docs/design-round/e3b-spec.md,
+-first-view, -shape, -check. Built: one bank (answers.ts BankView: balance, on the line, left, nights), the line `Bank N · left · on Ep N`,
+the sheet's bank bar and `Stake · up to N`, the ticket optional, the bets one move (`Place your bets · Bank N`, `Bets placed`), a bank at
+zero and "your season's done" cards, nights and the reveal in the bank's terms, the false ▲/▼ (placesFromPlays), the watch along's
+rows graded (live-games.ts), the waiting leaders by the game's table, a first visit read from results seen, Final with the bank (alone,
+`30 of your 500`), and **the season graph in points wherever points decide (the user, 2026-12-11)**. Confirmed by looks: first 35/35, mid
+33/33, eve 32/32, end 28/29 (couch); solo, bots and strict alike. **The user's calls (the spec):** (1) the economy (even money on a 1-in-14
+guess: never betting wins; rec. pool odds); (2) at zero (rec. "You're out" by default); (3) a seat behind playing together can't bet at
+all (rec. yes/no bets open, then backups). **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
+chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
+(after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database
+(BACKLOG 465's note). Size: built; the calls S to M each.
+
 **465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
 2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design approved by the user 2026-12-11: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
 (a snake draft, a team that only loses people, the couch's "Who wins?" opening once you've seen the episode before the finale) and

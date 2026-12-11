@@ -176,6 +176,12 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   if (!leagues.length) return { games: [], yours: {} };
   const states = await statesOf(leagues.map((l) => l.id));
   const counted = countable(seen);
+  // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
+  const { rows: answerRows } = await pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
+    "SELECT league_id, player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = ANY($1::uuid[])",
+    [leagues.map((l) => l.id)]
+  );
+  const answersOf = (id: string) => answerRows.filter((a) => a.league_id === id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
   const postMerge = !!merged[0]?.post_merge;
   const yours: Record<string, number> = {};
   const games = leagues.map((l, i): LiveGame => {
@@ -185,7 +191,8 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     // A lineup is the night's (Round 2i's card): its table ranks tonight's lineups; the rest rank the season. The same for the
     // draft without a result, so what a result is worth to you compares like with like (it compared tonight with the season: -88).
     const ranked = (draft: LeagueState): { rows: TableRow[]; picture: LiveGamePicture | null } => {
-      const t = tableOf(draft, l.player_id, () => null);
+      const graded = StateLogic.piecesOf(draft).hasQuestions ? StateLogic.AnswerLogic.grade(draft, answersOf(l.id), StateLogic.AnswerLogic.facts(draft)).points : null;
+      const t = tableOf(draft, l.player_id, () => null, graded ? (pid: string) => graded.get(pid) ?? 0 : undefined);
       const picture = pictureOf(draft, n, t);
       return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, picture };
     };

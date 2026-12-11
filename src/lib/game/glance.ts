@@ -488,6 +488,14 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     const ask = S ? (S.ask ?? null) : asks!.length === 1 ? asks![0].ask : null;
     now.locks = S?.closesAt ?? null;
     now.short = of - answered > 1 ? `${of - answered} answers` : "answer";
+    if (S?.bank) {
+      // Round e3b: a bank's bets, one move: place them (the bank beside it), then placed (what's on them).
+      now.short = "bets";
+      now.state = answered ? "set" : "due";
+      now.title = answered ? "Bets placed" : "Place your bets";
+      now.sub = answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
+      return now;
+    }
     if (answered < of) {
       now.state = "due";
       now.title = of === 1 && ask ? ask : `${of - answered} questions`;
@@ -525,14 +533,16 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 /** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
 const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
-export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup">): TabM[] {
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> }): TabM[] {
   const k = gl.design.compare;
-  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? "My answers" : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
+  // Round e3b: a bank's answers are bets.
+  const bank = !!g.page?.facts.bank;
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? (bank ? "My bets" : "My answers") : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
   if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });
   else if (k === "pair") tabs.push({ key: "matchup", label: "Matchup" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   else if (k === "picked") tabs.push({ key: "picks", label: "Picks" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
-  else if (k === "said") tabs.push({ key: "answers", label: "Answers" }, { key: "standings", label: "Standings" });
+  else if (k === "said") tabs.push({ key: "answers", label: bank ? "Bets" : "Answers" }, { key: "standings", label: "Standings" });
   else if (k === "called") tabs.push({ key: "couch", label: "The couch" });
   else tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" }, { key: "castaways", label: "Castaways" });
   return tabs;

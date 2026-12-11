@@ -638,6 +638,8 @@ const kindOf = (st) => {
   const g = S().gameOf(st);
   if (g.score.by === "survive") return "pool";
   if (g.score.by === "place") return "team";
+  // A betting pool (--base=bank): a game of questions with a bank, every stake drawn from it.
+  if (g.score.by === "answers" && g.score.bank) return "bets";
   return "lineup";
 };
 const kind = (r) => r.kind || "lineup";
@@ -1031,6 +1033,7 @@ function lineupFor(st, seat, pid, k) {
 async function movesBefore(r, n) {
   if (kind(r) === "pool") return poolMovesBefore(r, n);
   if (kind(r) === "team") return teamMovesBefore(r, n);
+  if (kind(r) === "bets") return betMovesBefore(r, n);
   const did = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] }).moves;
   for (const seat of r.seats) {
     if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
@@ -1548,6 +1551,247 @@ async function poolLateMoves(r, n) {
   e.probes.push({ what: `${fan.label} changes Ep ${n}'s pick an hour after it aired`, expect: "refused, and said (strict: everything locks when it airs)", ok: res.status >= 400 && after === cur && !!msg, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; pick ${after === cur ? "unchanged" : "CHANGED"}` });
 }
 
+// ---------- a betting pool: a bank, stakes each episode (--base=bank: the coverage map's row 14) ----------
+
+/** The betting pool's questions with a stake (the boot, immunity, an idol, a ticket of them), as the game has them. */
+const betQs = (st) => (S().gameOf(st).ask || []).filter((q) => q.wager !== undefined);
+/** A seat's sheet for episode k as the answers route gives it (its own view: faces as far as it has watched, each stake's most). */
+async function sheetOf(r, seat, k) {
+  const res = await (await apiOf(seat)).call("GET", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}${k ? `&episode=${k}` : ""}`);
+  return res.status === 200 ? res.body : null;
+}
+/** A seat's stakes as the engine holds them: { [episode]: { [question]: { answer, stake } | { legs, stake } } }. */
+async function stakesOf(r, pid) {
+  const rows = (await pool().query("SELECT question, episode, answer FROM game_answers WHERE league_id = $1 AND player_id = $2", [r.leagueId, pid])).rows;
+  const out = {};
+  for (const x of rows) (out[x.episode] ||= {})[x.question] = x.answer;
+  return out;
+}
+const stakeSum = (eps) => Object.values(eps || {}).reduce((t, a) => t + (a && Number.isInteger(a.stake) ? a.stake : 0), 0);
+/**
+ * A seat's stakes for episode k by its habit, from its sheet (who it may name as far as it has watched, each stake's most):
+ *   the Tinkerer   a read on every question: the boot (the likeliest to go, by the ratings), immunity (the likeliest to stay), an
+ *                  idol found (yes), and every third week a ticket of the boot and the idol; 60 / 40 / 20 / 20 of its bank
+ *   the Fan        the boot only, by its own taste: 100 a week to Ep 4, then everything it has (the bank that runs out); behind in a
+ *                  game played together it can't name anyone it hasn't seen go in, so the idol instead
+ *   the Drive-by   never stakes (the seat that never stakes: its bank sits at the start)
+ *   the Forgetter  50 on the boot and 50 on no idol, every week but the one it forgets
+ * Each stake held to its sheet's room (the bank less what's on the line), in this order. {} when there's nothing to stake.
+ */
+function stakesBy(seat, sheet, st, k) {
+  if (!sheet || seat.arch === "binge") return {};
+  const qs = Object.fromEntries((sheet.questions || []).filter((q) => q.status === "open").map((q) => [q.id, q]));
+  let room = Math.min(...Object.values(qs).filter((q) => q.stakeRoom != null).map((q) => Number(q.stakeRoom)), Infinity);
+  if (!Number.isFinite(room)) room = 0;
+  const body = {};
+  const put = (id, answer, want) => {
+    const q = qs[id];
+    if (!q || answer == null) return;
+    const stake = Math.max(0, Math.min(want, room, q.stakeMost ?? room));
+    if (stake <= 0) return;
+    body[id] = id === "ticket" ? { legs: answer, stake } : { answer, stake };
+    room -= stake;
+  };
+  const faces = (id) => ((qs[id] && qs[id].faces) || []).map((f) => f.id);
+  const view = S().GhostLogic.viewFor(st, null, k - 1);
+  if (seat.arch === "live") {
+    const boot = faces("boot");
+    put("boot", preferOf(seat, view, boot).slice(-1)[0], 60);
+    put("imm", preferOf(seat, view, faces("imm"))[0], 40);
+    put("idol", "yes", 20);
+    if (k % 3 === 0 && body.boot && body.idol) put("ticket", ["boot", "idol"], 20);
+  } else if (seat.arch === "behind") {
+    const want = k < 5 ? 100 : room;
+    if (qs.boot) put("boot", preferOf(seat, view, faces("boot"))[0], want);
+    else put("idol", "yes", want);
+  } else if (seat.arch === "forgets") {
+    put("boot", faces("boot")[0], 50);
+    put("idol", "no", 50);
+  }
+  return body;
+}
+/** A seat's stakes for episode k through the answers route, by its habit. Returns what happened, in words. */
+async function apiStakes(r, seat, k, { note = "" } = {}) {
+  const st = await stateOf(r.leagueId);
+  const sheet = await sheetOf(r, seat, k);
+  if (!sheet) return `Ep ${k}: no sheet`;
+  if (sheet.episode !== k) return `Ep ${k}: the sheet is for ${sheet.episode == null ? "nothing" : `Ep ${sheet.episode}`}`;
+  const body = stakesBy(seat, sheet, st, k);
+  if (!Object.keys(body).length) {
+    const why = seat.arch === "binge" ? "never stakes" : (sheet.questions || []).some((q) => q.status === "behind") ? "nothing it may stake on yet (behind)" : "nothing left to stake";
+    return `Ep ${k}: no stakes (${why}; bank room ${Math.min(...(sheet.questions || []).map((q) => q.stakeRoom ?? Infinity))})`;
+  }
+  const res = await (await apiOf(seat)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: k, answers: body });
+  const said = Object.entries(body).map(([id, v]) => `${v.stake} on ${id}${v.answer ? ` (${typeof v.answer === "string" && v.answer.length > 6 ? castName(st, v.answer).split(" ")[0] : v.answer})` : ""}`).join(", ");
+  if (res.status !== 200) return `Ep ${k}: refused ${res.status} "${(res.body && (res.body.error || res.body.message)) || JSON.stringify(res.body).slice(0, 100)}" (${said})`;
+  const held = (await stakesOf(r, r.pids[seat.username]))[k] || {};
+  const missing = Object.keys(body).filter((id) => !held[id] || held[id].stake !== body[id].stake);
+  if (missing.length) r.problems.push(`Ep ${k}: ${seat.label}'s stakes on ${missing.join(", ")} were answered 200 but the game doesn't hold them`);
+  (r.stakes ||= {})[seat.label] = { ...(r.stakes[seat.label] || {}), [k]: body };
+  return `Ep ${k}: staked ${said}${note}`;
+}
+/**
+ * The playing seat's stakes in the browser (as the Tinkerer bets: stakesBy's answers, each stake a tap on its quarter preset): Tonight's
+ * strip (odd weeks) or the game page's sheet (even weeks). Week 2 a face tapped and Back without saving (nothing held); odd weeks from 3 a
+ * mis-tap (another face first, then the one meant); week 4 a changed mind (saved, then the boot's stake raised to half and saved again).
+ * Then a stake taken and the bank after it: the engine holds what the sheet showed, and the line says the bank less what's on the line.
+ */
+async function browserStakes(r, n, k) {
+  const { page: p } = await browser(r);
+  const dir = path.join(OUT, "moves");
+  fs.mkdirSync(dir, { recursive: true });
+  const me = r.seats[0];
+  const pid = r.pids[me.username];
+  const guards = (r.guards ||= []);
+  const st = await stateOf(r.leagueId);
+  const plan = stakesBy(me, await sheetOf(r, me, k), st, k);
+  if (!Object.keys(plan).length) return `Ep ${k}: nothing to stake (browser)`;
+  const via = n % 2 ? "tonight" : "game";
+  const open = async () => {
+    if (via === "tonight") {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+      await settle(p, "[data-strip]", { timeout: 20000 });
+      await p.locator("[data-strip]").first().click().catch(() => {});
+      // The strip opens the to-do list (its row for this game, Do it) or the sheet itself.
+      await p.locator("[data-moves-row], [data-sheet]").first().waitFor({ timeout: 20000 }).catch(() => {});
+      const row = p.locator("[data-moves-row]", { hasText: /betting pool/i });
+      if (!(await p.locator("[data-sheet]").count()) && (await row.count())) await row.first().click();
+      await p.locator("[data-sheet]").first().waitFor({ timeout: 15000 }).catch(() => {});
+    } else {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      await settle(p, "[data-sheet]", { timeout: 20000 });
+    }
+    // The sheet in a dialog, else on the page.
+    return (await p.locator("[role=dialog]:visible [data-sheet]").count()) ? p.locator("[role=dialog]:visible [data-sheet]").first() : p.locator("[data-sheet]").first();
+  };
+  const held = async () => ((await stakesOf(r, pid))[k] || {});
+  let root = await open();
+  await E2E.shot(p, path.join(dir, `ep${n}-0-sheet.jpg`));
+  if (n === 2 && plan.boot) {
+    // Back without saving: a face tapped, then Back; nothing held.
+    const before = JSON.stringify(await held());
+    await root.locator(`[data-question="boot"] [data-answer-face="${plan.boot.answer}"]`).first().click().catch(() => {});
+    await p.goBack().catch(() => {});
+    await p.waitForTimeout(800);
+    guards.push({ episode: k, what: "a face tapped, then Back without saving", ok: JSON.stringify(await held()) === before, saw: JSON.stringify(await held()) === before ? "nothing changed" : "CHANGED" });
+    root = await open();
+  }
+  const shown = {};
+  for (const [id, v] of Object.entries(plan)) {
+    const q = root.locator(`[data-question="${id}"]`).first();
+    if (id === "ticket") {
+      for (const leg of v.legs) await q.locator(`[data-answer-leg="${leg}"]`).first().click().catch(() => {});
+    } else if (id === "idol") await q.locator(`[data-answer-option="${v.answer}"]`).first().click().catch(() => {});
+    else {
+      if (n >= 3 && n % 2 && id === "boot") {
+        // A mis-tap: another face first.
+        const other = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
+        if (other) await q.locator(`[data-answer-face="${other}"]`).first().click().catch(() => {});
+        guards.push({ episode: k, what: "a mis-tap on who goes home, then the face meant", ok: true, saw: "tapped another face first" });
+      }
+      await q.locator(`[data-answer-face="${v.answer}"]`).first().click().catch(() => {});
+    }
+    const presets = q.locator("[data-stake-preset]");
+    if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
+    shown[id] = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
+  }
+  await E2E.shot(p, path.join(dir, `ep${n}-1-staked.jpg`), { whole: true });
+  await root.locator("[data-sheet-save]").first().click().catch(() => {});
+  await p.waitForTimeout(1500);
+  if (n === 4 && plan.boot) {
+    // A changed mind: the boot's stake to half, saved again.
+    const q = root.locator('[data-question="boot"]').first();
+    const presets = q.locator("[data-stake-preset]");
+    if ((await presets.count()) > 2) await presets.nth(2).click().catch(() => {});
+    shown.boot = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
+    await root.locator("[data-sheet-save]").first().click().catch(() => {});
+    await p.waitForTimeout(1500);
+    guards.push({ episode: k, what: "a changed mind: the boot's stake raised after saving, saved again", ok: ((await held()).boot || {}).stake === shown.boot, saw: `held ${((await held()).boot || {}).stake}, shown ${shown.boot}` });
+  }
+  await E2E.shot(p, path.join(dir, `ep${n}-2-saved.jpg`));
+  const h = await held();
+  const same = Object.keys(shown).every((id) => (h[id] || {}).stake === shown[id]);
+  // A stake taken and the bank after it: the line on the game page, read fresh.
+  await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+  await settle(p, "[data-your-line]", { timeout: 20000 });
+  const line = (await textOf(p, "[data-your-line]")) || "";
+  const st2 = await stateOf(r.leagueId);
+  const seenMe = await seenOf(r, me, st2);
+  const bal = (await banksAt(r, st2, pid, seenMe)).points.get(pid) ?? 0;
+  const settledTo = Math.min(seenMe, S().SpoilerLogic.latestWithResults(st2));
+  const onLine = Object.entries(await stakesOf(r, pid)).filter(([kk]) => Number(kk) > settledTo).reduce((t, [, e]) => t + stakeSum(e), 0);
+  const left = /([\d,]+) left\b/.exec(line);
+  r.episodes[n].probes.push({ what: `${me.label} stakes Ep ${k} in the browser (${via}): the game holds what the sheet showed`, expect: Object.entries(shown).map(([id, s]) => `${s} on ${id}`).join(", "), ok: same, saw: Object.entries(h).map(([id, a]) => `${a.stake} on ${id}`).join(", ") || "nothing held" });
+  r.episodes[n].probes.push({ what: `the bank after ${me.label}'s stakes: the line says what's left`, expect: `${Math.round((bal - onLine) * 10) / 10} left (${bal} less ${onLine} on the line)`, ok: !!left && num(left[1]) === Math.round((bal - onLine) * 10) / 10, saw: line });
+  await E2E.shot(p, path.join(dir, `ep${n}-3-line.jpg`));
+  (r.stakes ||= {})[me.label] = { ...(r.stakes[me.label] || {}), [k]: h };
+  return `Ep ${k}: staked in the browser (${via}) ${Object.entries(h).map(([id, a]) => `${a.stake} on ${id}`).join(", ")}${same ? "" : " (NOT as shown)"}`;
+}
+
+/** Episode n's stakes for the seats that make theirs before it airs (the Fan at own pace, after it airs: lateMoves). */
+async function betMovesBefore(r, n) {
+  const e = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] });
+  for (const seat of r.seats) {
+    if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
+    if (opt("hands-off") === seat.arch) {
+      e.moves[seat.label] = "left to the browser (--hands-off)";
+      continue;
+    }
+    if (seat.arch === "forgets" && n === FORGET) {
+      e.moves[seat.label] = "forgot (no stakes this week)";
+      continue;
+    }
+    const k = await moveEpisode(r, seat, n);
+    // At its own pace the forgotten week's sheet is still open a week on: the Forgetter forgot it, and watches on (it's missed).
+    if (seat.arch === "forgets" && k === FORGET) {
+      e.moves[seat.label] = `forgot Ep ${k}'s sheet (watches it without a bet)`;
+      continue;
+    }
+    if (seat.arch === "live" && !has("api-stakes")) e.moves[seat.label] = await browserStakes(r, n, k);
+    else e.moves[seat.label] = await apiStakes(r, seat, k);
+  }
+}
+/** Before revealing episode k at its own pace, a seat that catches up stakes on it first (its habit), unless it forgot that week. */
+async function stakeBeforeReveal(r, seat, k) {
+  if (seat.arch === "binge" || (seat.arch === "forgets" && k === FORGET)) return;
+  const held = (await stakesOf(r, r.pids[seat.username]))[k];
+  if (held && Object.keys(held).length) return;
+  (r.episodes[k].moves ||= {})[`${seat.label} (before revealing)`] = await apiStakes(r, seat, k);
+}
+/** After episode n airs: at own pace the playing seat, up to date and not yet watching, changes a stake (taken: open until you start
+ *  watching) and the Fan stakes on the episode after its mark; together the Fan's stake on Episode n after airtime is refused, and said. */
+async function betLateMoves(r, n) {
+  const e = r.episodes[n];
+  const me = r.seats[0];
+  const fan = r.seats.find((x) => x.arch === "behind");
+  const st = await stateOf(r.leagueId);
+  if (PACE === "own") {
+    const mine = ((await stakesOf(r, r.pids[me.username]))[n] || {});
+    const id = Object.keys(mine).find((x) => x !== "ticket");
+    if (id && (await markOf(r, me)) === n - 1) {
+      const again = { [id]: { ...mine[id], stake: Math.max(1, mine[id].stake - 5) } };
+      const res = await (await apiOf(me)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: n, answers: again });
+      const msg = (res.body && (res.body.error || res.body.message)) || "";
+      const held = ((await stakesOf(r, r.pids[me.username]))[n] || {})[id];
+      e.probes.push({ what: `${me.label}, up to date, lowers Ep ${n}'s stake on ${id} an hour after it aired, before starting to watch`, expect: "taken (own pace: open until you start watching)", ok: res.status === 200 && !!held && held.stake === again[id].stake, saw: `${res.status}${msg ? ` "${msg}"` : ""}` });
+    }
+    if (!fan || n === 1) return;
+    const k = await moveEpisode(r, fan, n);
+    const said = await apiStakes(r, fan, k);
+    e.moves[fan.label] = `${said} (after Ep ${n} aired; watched through ${await markOf(r, fan)})`;
+    e.probes.push({ what: `${fan.label}, watched through ${await markOf(r, fan)}, stakes on Ep ${k} after Ep ${n} aired`, expect: "taken (own pace: open until they watch it), or nothing left to stake", ok: /: staked |nothing left to stake/.test(said), saw: said });
+    return;
+  }
+  if (!fan) return;
+  const pid = r.pids[fan.username];
+  const before = ((await stakesOf(r, pid))[n] || {});
+  const res = await (await apiOf(fan)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: n, answers: { idol: { answer: "yes", stake: 1 } } });
+  const after = ((await stakesOf(r, pid))[n] || {});
+  const msg = (res.body && (res.body.error || res.body.message)) || "";
+  e.probes.push({ what: `${fan.label} stakes on Ep ${n} an hour after it aired`, expect: "refused, and said (strict: everything locks when it airs)", ok: res.status >= 400 && JSON.stringify(after) === JSON.stringify(before) && !!msg, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; stakes ${JSON.stringify(after) === JSON.stringify(before) ? "unchanged" : "CHANGED"}` });
+  void st;
+}
+
 // ---------- Outlast's one move: the finale call ----------
 
 /** Outlast's finale call (the couch's game, 2026-12-02): "Who wins?", asked once, open for the season's last episode (once you've seen
@@ -1725,6 +1969,7 @@ async function teamLateMoves(r, n) {
 async function lateMoves(r, n) {
   if (kind(r) === "pool") return poolLateMoves(r, n);
   if (kind(r) === "team") return teamLateMoves(r, n);
+  if (kind(r) === "bets") return betLateMoves(r, n);
   const fan = r.seats.find((x) => x.arch === "behind");
   if (!fan) return;
   const e = r.episodes[n];
@@ -1781,6 +2026,8 @@ async function watchTo(r, seat, to) {
     if (kind(r) === "pool" && PACE === "own") await pickBeforeReveal(r, seat, k);
     // Outlast at its own pace: the finale call, made before starting the finale.
     if (kind(r) === "team" && PACE === "own") await callBeforeReveal(r, seat, k);
+    // A betting pool at its own pace: a seat that catches up stakes on each episode before revealing it (as its habit has it).
+    if (kind(r) === "bets" && PACE === "own") await stakeBeforeReveal(r, seat, k);
     const res = await a.call("POST", `/api/seasons/${r.season.seasonId}/reveal`, { episode: k, couch: r.couchId });
     // The reveal says what the backups did (E3): "In for Jenna, gone Ep 1", or the spot left empty.
     const said = JSON.stringify(res.body || {});
@@ -2206,6 +2453,7 @@ async function engineFor(r, seat, st) {
     };
   }
   if (kind(r) === "team") return teamEngine(r, seat, st, { pid, seen, view, table, names, E, latest, over });
+  if (kind(r) === "bets") return betEngine(r, seat, st, { pid, seen, view, table, names, E, latest, over, next, lock, air });
   // At its own pace a season is decided only once every seat has played the last episode as this seat has it (round e3f, restated
   // from the rule, not the app's code): until then no champion; the page says who leads and who's still to play.
   const throughView = S().SpoilerLogic.latestWithResults(view);
@@ -2221,6 +2469,49 @@ async function engineFor(r, seat, st) {
  *  made, missed, and once it has seen the finale, right or wrong); the champion once everyone has played the finale (own pace). */
 /** A table's order (higher first): points, then an Outlast's best castaway's finish; 0 where they're level on both (a shared place). */
 const byRank = (a, b) => b.total - a.total || (b.best || 0) - (a.best || 0);
+/** A betting pool as a seat should see it (restated from the rules, not the app's code): every bank at its mark (the start, plus what
+ *  each settled stake won, less what each lost: computeScores at its view); its own bank, what's on the line (stakes on episodes it
+ *  hasn't seen settle), what's left to bet; the night it last watched (its stakes, the bank before and after); the weeks it never
+ *  staked; whether it's broke (nothing left and nothing on the line); the champion once everyone has played the finale (own pace). */
+/** Every bank as the engine grades the game's answers at one seat's view (AnswerLogic.grade over game_answers: the start, each settled
+ *  stake won or lost), as the server's table reads it (answer-points.ts pointsOf): { v: the view, points: Map(playerId → bank) }. */
+async function banksAt(r, st, pid, mark) {
+  const rows = (await pool().query("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [r.leagueId])).rows.map((x) => ({ playerId: x.player_id, question: x.question, episode: x.episode, answer: x.answer, late: x.late, changes: x.changes }));
+  const v = S().GhostLogic.viewFor(st, pid, mark);
+  return { v, points: S().AnswerLogic.grade(v, rows, S().AnswerLogic.facts(v)).points };
+}
+async function betEngine(r, seat, st, { pid, seen, view, E, latest, over, next, lock, air }) {
+  const S0 = S();
+  const start = (S0.gameOf(st).score.bank || {}).start || 0;
+  const round1 = (x) => Math.round(x * 10) / 10;
+  // Every bank as the engine grades the game's answers at this seat's view (AnswerLogic.grade: the start, each settled stake won or
+  // lost), as the server's table reads it (answer-points.ts pointsOf), never the app's screens.
+  const now = await banksAt(r, st, pid, seen);
+  const nameOf = Object.fromEntries(st.players.map((x) => [x.id, x.id === pid ? "You" : x.name]));
+  const table = (now.v.players || []).filter((x) => x.active !== false).map((x) => ({ name: nameOf[x.id] || x.name, total: round1(now.points.get(x.id) ?? start), best: 0 })).sort(byRank);
+  const mine = table.find((x) => x.name === "You") || null;
+  const settledTo = Math.min(seen, latest);
+  const stakes = await stakesOf(r, pid);
+  const onLine = Object.entries(stakes).filter(([k]) => Number(k) > settledTo).reduce((t, [, eps]) => t + stakeSum(eps), 0);
+  const balance = mine ? mine.total : start;
+  let night = null;
+  if (seen >= 1 && seen <= latest) {
+    const b = (await banksAt(r, st, pid, seen - 1)).points.get(pid) ?? start;
+    night = { episode: seen, staked: stakeSum(stakes[seen]), on: Object.keys(stakes[seen] || {}), before: round1(b), after: balance, net: round1(balance - b) };
+  }
+  const missed = [];
+  for (let k = 1; k <= settledTo; k++) if (!stakeSum(stakes[k])) missed.push(k);
+  const broke = balance <= 0 && onLine === 0;
+  const throughView = S0.SpoilerLogic.latestWithResults(view);
+  const waiting = [];
+  if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
+  const decided = over && !waiting.length;
+  const champion = decided && table.length ? table.filter((x) => !byRank(x, table[0])).map((x) => x.name) : null;
+  return {
+    seen, table, next, lock, air, gone: [], ahead: [], over: decided, champion, latest, waiting,
+    bank: { start, balance, onLine, left: Math.max(0, round1(balance - onLine)), night, everStaked: Object.values(stakes).some((e) => stakeSum(e) > 0), missed, broke, next: next ? stakes[next] || null : null },
+  };
+}
 async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, E, latest, over }) {
   const S0 = S();
   // The table with each seat's finale call (game_answers, graded once the finale's winner is in, as far as this seat has watched): a
@@ -2293,6 +2584,15 @@ async function pageFor(p, r) {
   // The lineup open ahead of a locked week (behind, in a game played together): its episode and its words.
   const ahead = p.locator("[data-ahead]").first();
   out.ahead = (await ahead.count()) ? { episode: Number(await ahead.getAttribute("data-ahead")), text: (await ahead.innerText()).replace(/\s+/g, " ") } : null;
+  // A betting pool (--base=bank): your line, the sheet's episode, every stake control's "bank N".
+  if (kind(r) === "bets") {
+    out.yourLine = (await textOf(p, "[data-your-line]")) || null;
+    const se = await attrOf(p, "[data-sheet-episode]", "data-sheet-episode");
+    out.sheetEp = se ? Number(se) : null;
+    // The sheet's bank bar (round e3b): its three figures, Bank, On these, Left.
+    out.bankBar = await p.locator("[data-bank-bar]").first().evaluate((e) => [...e.querySelectorAll("b")].map((b) => Number((b.textContent || "").replace(/[^0-9.\-]/g, "")))).catch(() => null);
+    out.stakeBanks = await p.locator("[data-answer-stake]").evaluateAll((els) => els.map((e) => (/bank\s+([\d,]+)/i.exec((e.querySelector("p") || e).textContent || "") || [])[1]).filter(Boolean).map((x) => Number(x.replace(/,/g, ""))));
+  }
   out.goneRows = await p.locator("[data-lineup-row]").evaluateAll((els) => els.filter((e) => /opacity-45/.test(e.className)).map((e) => e.querySelector("[data-cast-name]")?.textContent?.trim() || ""));
   return out;
 }
@@ -2542,6 +2842,66 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
 /** Outlast's checks at a mark for one seat, the screens against the engine at the seat's own mark: the race (everyone, the engine's
  *  totals, in order), every team's people gone home as far as it has watched and nothing past it, the show's winner never shown gone,
  *  the finale call (asked where it's due and not before it opens, its lock in the words, its outcome once seen), the end. */
+/** A betting pool's checks at a mark for one seat, the screens against the engine at the seat's own mark (restated from the rules):
+ *  every bank on the standings; the seat's own bank and what's left to bet on its line (the ledger: the balance where the decision
+ *  is made); the sheet's stake controls saying one bank; the bet due and its episode; a week it never bet on said once it has seen
+ *  it (moves you can't miss); its last night's stakes settled in the reveal; a bank at zero said, and never asked to fill a sheet it
+ *  can't stake on; the end in the bank's own terms. */
+const num = (t) => Number(String(t).replace(/[,\s]/g, "").replace("−", "-"));
+function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
+  const B = eng.bank;
+  const T = eng.table;
+  const want = T.map((x) => `${x.name} ${x.total}`);
+  const saw = rows.map((x) => `${x.name} ${x.total}`);
+  add("the standings: every bank at this seat's mark", want.length === saw.length && want.every((w) => saw.includes(w)), saw.join(" · "), want.join(" · "));
+  const line = pg.yourLine || "";
+  if (eng.waiting && eng.waiting.length) {
+    // At its own pace the end waits on seats still to play: the line names who leads by the bank, as far as this seat has watched.
+    const top = T.filter((x) => !byRank(x, T[0])).map((x) => x.name);
+    const m = /^(.*?) leads? · /.exec(line.replace(/^([A-Z] )+/, ""));
+    const named = m ? m[1].split(/, | and /).map((x) => x.trim()) : [];
+    add("who leads while others still play (by the bank)", named.length === top.length && top.every((x) => named.includes(x)), line || "(no line)", `${top.join(" and ")} lead${top.length > 1 ? "" : "s"} on ${T[0] ? T[0].total : "?"}`);
+  } else if (!eng.over) {
+    const pts = /Bank ([\d,.−-]+)/.exec(line);
+    add("your bank on your line", !!pts && num(pts[1]) === B.balance, line || "(no line)", `Bank ${B.balance}`);
+    const left = /([\d,.]+) left\b/.exec(line);
+    if (B.onLine > 0 || left) add("what's left to bet (your bank less what's on the line)", !!left && num(left[1]) === B.left, line || "(no line)", `${B.left} left (${B.balance} less ${B.onLine} on the line)`);
+  }
+  // R2: "bank" names one number on the sheet: its bank bar (Bank, On these, Left) against the engine; no stake control calls itself a bank.
+  if (pg.bankBar) add("the sheet's bank bar: your bank and what's left", pg.bankBar[0] === B.balance && pg.bankBar[2] === B.left, `Bank ${pg.bankBar[0]} · on these ${pg.bankBar[1]} · left ${pg.bankBar[2]}`, `Bank ${B.balance} · left ${B.left}`);
+  if (pg.stakeBanks && pg.stakeBanks.length) add("no stake control says \"bank\"", false, pg.stakeBanks.map((n) => `bank ${n}`).join(", "), "Stake · up to N");
+  if (!eng.over && !B.broke && eng.next != null) add("the bets due: which episode", pg.sheetEp === eng.next, pg.sheetEp != null ? `the sheet is for Ep ${pg.sheetEp}` : "(no sheet on the page)", `Ep ${eng.next}`);
+  // Moves you can't miss: a week the seat never bet on, once it has seen it, is said (the Drive-by never bets; the Forgetter forgot Ep 4).
+  const lastMissed = B.missed.length ? B.missed[B.missed.length - 1] : null;
+  // Said where the seat looks: never bet at all on its line; the latest night it skipped on that night's row (and its reveal).
+  if (lastMissed != null && !B.broke && (!B.everStaked || lastMissed === eng.seen)) {
+    const all = `${pg.text} ${strip || ""}`;
+    const says = /(didn't|did not|never) (bet|stake)|no (bets|stakes)|nothing (bet|staked|on it)|sat out|you skipped/i.test(all);
+    add(`a week you never bet on is said (${B.everStaked ? `Ep ${lastMissed}` : "you've never bet"})`, says, (/[^.·]*(didn't|never|no bets|no stakes|nothing (bet|staked)|sat out|skipped)[^.·]*/i.exec(all) || ["nothing says so"])[0].slice(0, 140), B.everStaked ? `no bets on Ep ${lastMissed}` : `never bet: bank still ${B.start}`);
+  }
+  // The night results settle a stake: the seat's last night (its stakes, what they did) in its reveal, its bank after.
+  if (B.night && B.night.staked > 0 && rv && rv.words) {
+    const words = Object.values(rv.words).join(" ");
+    const net = B.night.net;
+    const sign = net > 0 ? `\\+\\s?${Math.abs(net)}` : net < 0 ? `[−-]\\s?${Math.abs(net)}` : "\\b0\\b|even|back";
+    const after = String(B.night.after);
+    const bankSaid = new RegExp(`bank\\D{0,16}\\b${after}\\b|\\b${after}\\b\\D{0,16}(in|left in) (the|your) bank`, "i").test(words);
+    const says = new RegExp(sign, "i").test(words) && bankSaid;
+    add(`Ep ${B.night.episode}'s stakes settled in its reveal (${net >= 0 ? "+" : "−"}${Math.abs(net)}, bank ${B.night.after})`, says, (words.match(/[^.]*\b(bank|stake|bet|won|lost)\b[^.]*/i) || ["nothing about the bets"])[0].slice(0, 160), `${net >= 0 ? "+" : "−"}${Math.abs(net)} on ${B.night.staked} staked; bank ${B.night.before} → ${B.night.after}`);
+  }
+  if (B.broke && !eng.over) {
+    const all = `${line} ${pg.text}`;
+    add("a bank at zero is said", /bank is empty|nothing left (to bet|in your bank)|\b0 left\b|no points left|out of points|you're out|broke/i.test(all), (/[^.·]*(empty|nothing left|0 left|no points left|out of points|you're out|broke)[^.·]*/i.exec(all) || [line || "nothing says so"])[0].slice(0, 140), "your bank is empty");
+    add("a bank at zero isn't asked to fill a sheet it can't stake on", !/fill in|finish your sheet/i.test(strip || ""), strip || "(no strip)", "no sheet to fill");
+  }
+  if (eng.over) {
+    const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
+    const top = T[0] ? T[0].total : null;
+    // Alone there's nobody to beat (round e3r §5, e3p): the end says what you did with your bank against its start, never "You won".
+    if (CASE === "solo") add("the end in the bank's terms (alone: what you finished with, against the start)", top != null && new RegExp(`\\b${top}\\b[^.·]{0,30}\\b${B.start}\\b|\\b${B.start}\\b[^.·]{0,30}\\b${top}\\b`).test(pg.text) && !/\byou won\b/i.test(pg.text), (/[^.]*\b(final|finished|won)\b[^.]*/i.exec(pg.text) || ["(no final line)"])[0].slice(0, 160), `finished with ${top} of your ${B.start}, no "You won" alone`);
+    else add("the end in the bank's terms: the champion and their bank", /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x)) && top != null && pg.text.includes(String(top)), (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), `${won.join(" and ")} with ${top}`);
+  } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
+}
 function teamChecks(r, add, eng, pg, rows, strip, sheet, seat) {
   const first = (x) => String(x || "").split(" ")[0];
   const want = eng.table.map((x) => `${first(x.name)} ${x.total}`);
@@ -2755,6 +3115,11 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
         lap("strip and checks");
         return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks), took };
       }
+      if (kind(r) === "bets") {
+        betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv);
+        lap("strip and checks");
+        return { seen: eng.seen, strip: strip || null, panel: pg.panel, bank: eng.bank, checks: rejudge(checks), took };
+      }
       if (kind(r) === "team") {
         teamChecks(r, add, eng, pg, rows, strip, sheet, seat);
         finaleChecks(r, add, eng, rv);
@@ -2896,8 +3261,8 @@ async function play(r) {
   }
   if (opt("stop") === "made") return;
   if (r.stage === "made") {
-    // A pool has no draft: its first move is Ep 1's pick.
-    if (kind(r) === "pool") r.draft = null;
+    // A pool has no draft: its first move is Ep 1's pick (a betting pool's, Ep 1's stakes).
+    if (kind(r) === "pool" || kind(r) === "bets") r.draft = null;
     else if (S().gameOf(await stateOf(r.leagueId)).get.order === "snake") await snakeDraft(r);
     else await draftStage(r);
     r.stage = "drafted";

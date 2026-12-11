@@ -86,6 +86,8 @@ const when = (iso: string) => lockTime(Date.parse(iso));
 function firstOf(wg: GameView, show: ShowData): { title: string; line: string } {
   const from = typeof wg.from === "number" ? wg.from : (show.upNext?.number ?? 1);
   const ep = (n: number) => epName(show.words, n, "short");
+  // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
+  if (wg.through >= 1) return { title: "Nothing open right now", line: "Every move so far has locked · your reveals show how it went" };
   const trivia = wg.page.questions.some((q) => q.control === "trivia");
   if (trivia) return { title: `First round: questions about ${ep(from)}`, line: `They open once you've watched it, the same for everyone` };
   return { title: `Nothing to set yet`, line: `Your first move opens before ${ep(from)}` };
@@ -234,7 +236,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} of your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && !wg.page.facts.bank ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -245,9 +247,10 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
  *  next; co-op the couch's lives. Once the game's over (or you're out, or the lineups have locked), the state's own line. */
 function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const you = gl.you;
-  // A bank with stakes (slice 5): what's left of yours to stake, from the answers read (its open question's most).
+  // A bank with stakes (round e3b): the answers read's one set of numbers (answers.ts BankView), so the line, the sheet's bank bar and
+  // its stake controls can't disagree.
   const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!wg.page.facts.bank && !!you);
-  const bankLeft = bankQ.data?.questions.find((q) => q.stakeMost != null)?.stakeMost ?? null;
+  const bankV = bankQ.data?.bank ?? null;
   const state = wg.over ? finalLine(wg) : week && ["out", "locked", "waiting"].includes(week.tone) ? week.state : null;
   const place = (x: GPerson) => (x.tied ? `T${x.place}` : ord(x.place));
   let bold: ReactNode = null;
@@ -288,13 +291,29 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const y = bestLineup(wg.you!, slotsOf(wg));
     bold = `${num(you.value)} ${Math.abs(you.value) === 1 ? "pt" : "pts"}`;
     rest = y ? `${y.pct}% of your best lineup` : "";
+  } else if (you && bankV && !wg.over) {
+    // Round e3b: "bank" names one number (R2): the bank in the bold, then the state (bets to place, placed, none yet, empty).
+    const d = bankQ.data!;
+    const staked = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null).reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
+    const ep = d.episode ? epName(show.words, d.episode, "short") : null;
+    bold = gl.field.length > 1 ? `${place(you)} of ${gl.field.length} · Bank ${num(bankV.balance)}` : `Bank ${num(bankV.balance)}`;
+    rest =
+      bankV.balance <= 0 && bankV.onLine <= 0
+        ? "Bank empty"
+        : bankV.onLine > 0
+          ? `${num(bankV.left)} left · ${num(bankV.onLine)} on ${staked === bankV.onLine && ep ? ep : "the line"}`
+          : bankV.nights.length && !bankV.nights.some((n) => n.staked > 0)
+            ? "No bets yet"
+            : ep
+              ? `Place your bets for ${ep}`
+              : "";
   } else if (you) {
     const v = gl.design.value;
     bold =
       v === "record"
         ? `${rec(you.record)} · ${place(you)}`
         : `${place(you)} of ${gl.field.length} · ${v === "streak" ? `best streak ${num(you.value)}` : v === "weeks" ? plural(you.value, "episode won", "episodes won") : v === "lines" ? plural(you.value, "line") : v === "worth" ? `${num(you.value)} worth` : `${num(you.value)} ${Math.abs(you.value) === 1 ? "pt" : "pts"}`}`;
-    rest = wg.bot ? (botTally(wg) ?? gl.goal) : bankLeft != null ? `${bankLeft} left in your bank` : gl.goal;
+    rest = wg.bot ? (botTally(wg) ?? gl.goal) : gl.goal;
   } else {
     bold = gl.standing;
     rest = gl.goal;
@@ -464,8 +483,17 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
+  // A bank (round e3b): the answers read's numbers, for an empty bank's card.
+  const bankQ = useGameQuestions(seasonId, wg.leagueId, null, !!wg.page.facts.bank && !!wg.you && !wg.over);
+  const bankV = bankQ.data?.bank ?? null;
   const entry =
-    n.state === "out" && poolOf(wg, show) ? (
+    bankV && bankV.balance <= 0 && bankV.onLine <= 0 && !wg.over && n.state !== "out" ? (
+      // R4: an empty bank said with what it means, and nothing asked of it (the game's rule: at zero it plays on, with nothing to stake).
+      <Panel data="bank-empty">
+        <b className="block text-[17px]">Your bank is empty</b>
+        <small className="text-[13.5px] text-muted-foreground">With nothing to stake you sit out the rest of the season on 0.</small>
+      </Panel>
+    ) : n.state === "out" && poolOf(wg, show) ? (
       <PoolOutCard {...p} gl={gl} />
     ) : n.state === "out" ? (
       <Panel>
@@ -478,7 +506,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <PickEntry {...p} />
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
-        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
+        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
         {/* A parlay (slice 6): what being right on all of it does, then its questions inside one bracket. */}
         {parlay && (
           <p data-parlay className="mt-2.5 flex items-center gap-2.5">
@@ -508,6 +536,12 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel>
         <b className="block text-[17px]">{n.title}</b>
         {n.sub && <small className="text-[13.5px] text-muted-foreground">{n.sub}</small>}
+      </Panel>
+    ) : !wg.over && wg.waitingOn ? (
+      // Round e3b: your last episode played, the end waiting on others at their own pace: never "your first move opens".
+      <Panel data="season-done">
+        <b className="block text-[17px]">Your season&apos;s done</b>
+        <small className="text-[13.5px] text-muted-foreground">{[bankV ? `Bank ${num(bankV.balance)}` : null, waitingWords(show.words, wg)?.rest ?? null].filter(Boolean).join(" · ")}</small>
       </Panel>
     ) : !wg.over ? (
       // Nothing to set yet (round e2r: never a blank tab): what comes first, and when.
@@ -937,12 +971,16 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
 
 function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
   const L = gl.last;
+  // A bank (round e3b, R4): the night in the bank's terms, what the bets did and the bank after, or that there were none.
+  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!wg.page.facts.bank && !!gl.you);
+  const night = bankQ.data?.bank?.nights.find((x) => x.episode === L.ep) ?? null;
   if (L.ep < 1 || (!gl.you && gl.design.measure !== "hearts")) return null;
   // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
   const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
-  const what =
-    gl.design.last === "result"
+  const what = night
+    ? `${night.staked ? signed(night.net) : "no bets"} · bank ${num(night.after)}`
+    : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
         ? L.words === "No pick" ? "no pick" : L.words === "Out" ? (gl.design.goal === "alive" ? "out of lives" : "out") : `your pick ${L.words.toLowerCase()}`
@@ -950,7 +988,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" && /^[+−-]?1$/.test(L.words) ? "pt" : L.unit}` : ""}`;
   const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
-  const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? "answers" : second === "matchup" ? "matchups" : "scores";
+  const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? (wg.page.facts.bank ? "bets" : "answers") : second === "matchup" ? "matchups" : "scores";
   return (
     <button type="button" data-recap onClick={() => onTab(second)} className="nd-press mt-3 flex w-full items-center justify-between gap-2.5 rounded-[12px] bg-card px-3.5 py-3 text-left">
       <span className="min-w-0">

@@ -178,7 +178,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
 }
 
 /** The header's line once it's over: the winner's tile, "Final · Sam won", and you (a one-episode game: which episode). */
-export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null; soloLine?: string | null }) {
+export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = null, bank = false }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null; soloLine?: string | null; bank?: boolean }) {
   const you = gl.you;
   const youWon = champs.list.some((p) => p.you);
   // Alone in a pool (round e3p; BACKLOG 451): the pool's yardstick whole, "Final · Lasted 9 of 13 · right on 7 of 9 picks".
@@ -207,8 +207,10 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
         <PersonTile key={p.playerId} id={p.userId ?? p.playerId} name={p.name} size={30} you={p.you} bot={p.bot} />
       ))}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-        <b className="text-[15.5px] text-foreground">Final · {wonBy(champs.list)} won</b>
-        {youWon ? (champs.list.length > 1 ? " · a tie" : "") : you ? ` · you ${placeWords(you)} of ${gl.field.length}` : ""}
+        <b className="text-[15.5px] text-foreground">
+          Final · {wonBy(champs.list)} won{bank && champs.list[0] ? ` with ${num(champs.list[0].value)}` : ""}
+        </b>
+        {youWon ? (champs.list.length > 1 ? " · a tie" : "") : you ? ` · you ${placeWords(you)} of ${gl.field.length}${bank ? ` on ${num(you.value)}` : ""}` : ""}
         {oneEp ? ` · one episode, ${oneEp}` : ""}
       </span>
     </div>
@@ -235,6 +237,23 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null }: { show: S
         <section data-solo-season className="rounded-[14px] bg-card p-3.5">
           <b className="block text-[22px] leading-tight">{lastedWords(me, episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase())}</b>
           <p className="mt-1 text-[13.5px] text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · ")}</p>
+        </section>
+        <YourSeason show={show} wg={wg} gl={gl} />
+        <div className="mt-4">{again}</div>
+      </div>
+    );
+  }
+  // Alone with a bank (round e3b, R5): no podium of one; what you did with your bank against its start, then the season in points.
+  const bankStart = typeof wg.page.facts.bank === "number" ? wg.page.facts.bank : null;
+  if (gl.field.length === 1 && gl.you && bankStart != null) {
+    const v = gl.you.value;
+    return (
+      <div data-final-tab="solo">
+        <section data-solo-season className="rounded-[14px] bg-card p-3.5">
+          <b className="block text-[22px] leading-tight">
+            {num(v)} of your {num(bankStart)}
+          </b>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">{v === bankStart ? "Even on the season" : `${v > bankStart ? "Up" : "Down"} ${num(Math.abs(v - bankStart))} on the season`}</p>
         </section>
         <YourSeason show={show} wg={wg} gl={gl} />
         <div className="mt-4">{again}</div>
@@ -406,7 +425,7 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
   );
 }
 
-/** Your season as a picture: a points game's place after each episode (everyone's faint, yours in your colour, the best and worst
+/** Your season as a picture: a points game's running total after each episode (everyone's faint, yours in your colour, the best and worst
  *  nights marked); head to head's points each episode and where your playoff ended; a pool's picks as faces. */
 function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
   const look = useLook();
@@ -475,50 +494,63 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
       </section>
     );
   }
-  // A points game: everyone's place after each episode (the ladder as it stood), yours drawn over theirs.
-  const cum = gl.field.map((p) => Array.from({ length: T }, (_, i) => rows[p.playerId]?.find((s) => s.episode === i + 1)?.total ?? 0));
-  const placeAt = (pi: number, e: number) => 1 + cum.filter((c, qi) => qi !== pi && c[e] > cum[pi][e]).length;
-  const W = 326, H = 128, L = 30, R = 34, Tp = 10, B = 22;
-  const x = (e: number) => L + (e * (W - L - R)) / Math.max(1, T - 1);
-  const y = (pl: number) => Tp + ((pl - 1) * (H - Tp - B)) / Math.max(1, N - 1);
+  // A points game (the user, 2026-12-11: "When points decide a winner the graph should show points"): everyone's running total after
+  // each episode on a points axis, yours drawn over theirs, the best and worst nights marked. A bank's lines start at its start (the
+  // table's total less the episodes' running total: 500 for a bank, 0 for a game that starts from nothing), drawn as a dashed line.
+  const run = gl.field.map((p) => Array.from({ length: T }, (_, i) => rows[p.playerId]?.find((s) => s.episode === i + 1)?.total ?? 0));
+  const startOf = gl.field.map((p, pi) => (wg.table.find((r) => r.playerId === p.playerId)?.total ?? run[pi][T - 1] ?? 0) - (run[pi][T - 1] ?? 0));
+  const cum = run.map((c, pi) => [startOf[pi], ...c.map((v) => v + startOf[pi])]);
+  const placeAt = (pi: number, e: number) => 1 + cum.filter((c, qi) => qi !== pi && c[e + 1] > cum[pi][e + 1]).length;
+  const all = cum.flat();
+  const hi = Math.max(...all), lo = Math.min(0, ...all);
+  const W = 326, H = 136, L = 40, R = 40, Tp = 10, B = 22;
+  const x = (e: number) => L + (e * (W - L - R)) / Math.max(1, T);
+  const y = (v: number) => Tp + ((hi - v) * (H - Tp - B)) / Math.max(1, hi - lo);
   const yi = gl.field.indexOf(you);
-  const line = (pi: number) => cum[pi].map((_, e) => `${x(e).toFixed(1)},${y(placeAt(pi, e)).toFixed(1)}`).join(" ");
-  const before = T > 1 ? placeAt(yi, T - 2) : null;
+  const line = (pi: number) => cum[pi].map((v, e) => `${x(e).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const start = startOf[yi];
+  const endV = cum[yi][T];
+  const before = T > 1 && N > 1 ? placeAt(yi, T - 2) : null;
   const end = placeAt(yi, T - 1);
-  // A line for every seat (round e3r §5): a winner who led said too, never only "Your place after each episode".
-  const since = end === 1 ? ledSince(wg, you.playerId) : null;
+  // A line for every seat (round e3r §5): a winner who led said too; alone, the season against where it started.
+  const since = N > 1 && end === 1 ? ledSince(wg, you.playerId) : null;
   const story =
-    before !== null && before !== end
-      ? `${ord(before)} going into the finale · ${end > before ? "it dropped you" : "it lifted you"} to ${ord(end)}`
-      : since != null && since > 1
-        ? `Led from ${epName(show.words, since, "short")} to the end`
-        : since === 1
-          ? "Led from the first episode to the end"
-          : before !== null
-            ? `${ord(before)} going into the finale · still ${ord(end)} at the end`
-            : "Your place after each episode";
+    N === 1
+      ? start
+        ? `${num(start)} to start · ${num(endV)} at the end`
+        : "Your points after each episode"
+      : before !== null && before !== end
+        ? `${ord(before)} going into the finale · ${end > before ? "it dropped you" : "it lifted you"} to ${ord(end)}`
+        : since != null && since > 1
+          ? `Led from ${epName(show.words, since, "short")} to the end`
+          : since === 1
+            ? "Led from the first episode to the end"
+            : before !== null
+              ? `${ord(before)} going into the finale · still ${ord(end)} at the end`
+              : "Your points after each episode";
   const colour = look.colour(you.userId ?? you.playerId);
   return (
     <section data-your-season className="mt-3 rounded-[14px] bg-card p-3.5">
-      {head(`Your season · ${placeWords(you)} of ${N} · ${plural(you.value, "pt")}`, story)}
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Your place after each episode: ${cum[yi].map((_, e) => ord(placeAt(yi, e))).join(", ")}`} className="mt-2 text-[11px]">
-        {[1, N].map((pl) => (
-          <text key={pl} x={L - 8} y={y(pl) + 4} textAnchor="end" className="fill-muted-foreground">
-            {ord(pl)}
+      {head(N === 1 ? `Your season · ${plural(you.value, "pt")}` : `Your season · ${placeWords(you)} of ${N} · ${plural(you.value, "pt")}`, story)}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Your points after each episode: ${cum[yi].slice(1).map((v) => num(v)).join(", ")}`} className="mt-2 text-[11px]" data-season-graph="points">
+        {[...new Set([hi, lo])].map((v) => (
+          <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-muted-foreground">
+            {num(v)}
           </text>
         ))}
+        {start ? <line x1={x(0)} x2={x(T)} y1={y(start)} y2={y(start)} stroke="var(--muted-foreground)" strokeOpacity={0.5} strokeDasharray="3 4" /> : null}
         {Array.from({ length: T }, (_, e) => (
-          <text key={e} x={x(e)} y={H - 4} textAnchor="middle" className="fill-muted-foreground">
+          <text key={e} x={x(e + 1)} y={H - 4} textAnchor="middle" className="fill-muted-foreground">
             {e + 1}
           </text>
         ))}
         {gl.field.map((p, pi) => (pi === yi ? null : <polyline key={p.playerId} points={line(pi)} fill="none" stroke="var(--edge)" strokeWidth={1.2} strokeOpacity={0.45} />))}
         <polyline points={line(yi)} fill="none" stroke={colour} strokeWidth={3} strokeLinejoin="round" />
-        {cum[yi].map((_, e) => (
-          <circle key={e} cx={x(e)} cy={y(placeAt(yi, e))} r={e === best || e === worst ? 5.5 : 3} fill={e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={e === best || e === worst ? 2 : 0} />
+        {cum[yi].slice(1).map((v, e) => (
+          <circle key={e} cx={x(e + 1)} cy={y(v)} r={e === best || e === worst ? 5.5 : 3} fill={e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={e === best || e === worst ? 2 : 0} />
         ))}
-        <text x={x(T - 1) + 8} y={y(placeAt(yi, T - 1)) + 4} className="fill-foreground font-extrabold">
-          {ord(end)}
+        <text x={x(T) + 8} y={y(endV) + 4} className="fill-foreground font-extrabold">
+          {num(endV)}
         </text>
       </svg>
       <p className="mt-1 text-[13px] text-muted-foreground">

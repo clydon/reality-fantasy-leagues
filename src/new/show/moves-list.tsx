@@ -53,7 +53,7 @@ export function openEditor(show: ShowData, g: GameView, gl: GlanceM, push: (href
   const e = gl.now.editor;
   if (e === "lineup") return openMove("lineup", g.leagueId);
   if (e === "pick") return openMove(g.gameType === "pickem" ? "pool" : "lineup", g.leagueId);
-  if (e === "answers") return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName, finale: g.sheet?.finale });
+  if (e === "answers") return openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.name || g.gameName, finale: g.sheet?.finale });
   if (e === "tick" && g.bingo) return openBingo({ seasonId, couchId: show.couch?.id ?? null, episode: g.bingo.episode, label: show.header?.show.name ?? "", solo: show.solo });
   push(paths.gamePage(seasonId, g.leagueId));
 }

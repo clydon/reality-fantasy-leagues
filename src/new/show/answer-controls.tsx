@@ -1002,7 +1002,7 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
     <div className={`mt-3 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
-          Stake · bank {most}
+          Stake · up to {most}
           {pays != null ? ` · pays ×${pays}` : ""}
         </p>
         <b className="type-num text-[28px] leading-none" aria-hidden data-stake-shown>

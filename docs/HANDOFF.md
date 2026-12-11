@@ -339,6 +339,7 @@ Newest first. The plan or archive section named holds the detail.
   end and the merge's refill designed and built; the user's three calls built on their recs (BACKLOG 465). Next: the
   betting pool (14), as a playthrough design round. **Confirm with a look from a checkpoint, never a replay** (the guide's first section; the driver refuses a
   needless `run --again`).
+  **The betting pool's playthrough design round (round e3b, 2026-12-11, lane `rfl-bank` on port 3120 / e2e-serve 3121, branch `e3-bank` off e3-outlast; not pushed; waiting on the user's review and three calls: story https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5; BACKLOG 466):** `e2e-play.js --base=bank` six ways; one bank everywhere, the empty bank and never-bet said, nights and the end in the bank's terms, the false place arrows fixed for every game of questions, and the season graph in points wherever points decide (the user, 2026-12-11). Next after the review: the user's calls (the economy, at zero, a seat behind playing together), then the sports tape and the NFL lineup.
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 

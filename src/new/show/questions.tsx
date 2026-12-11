@@ -90,6 +90,29 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
   const more = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open").reduce((n, o) => n + stakeIn(picked[o.id]) - stakeIn(o.mine), 0);
   return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, typeof q.wager === "number" ? q.wager : Infinity)) };
 }
+/** Round e3b: a bank's three figures at the head of its bets (R2, R3: "bank" names one number; what's on these bets and what's left are
+ *  their own), `left` moving as a stake is typed: the bank less what's on the line, less what's typed here and not saved yet. */
+function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unknown> }) {
+  const b = d.bank;
+  if (!b) return null;
+  const open = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null);
+  const typed = open.reduce((n, q) => n + stakeIn(picked[q.id]), 0);
+  const saved = open.reduce((n, q) => n + stakeIn(q.mine), 0);
+  const left = Math.max(0, Math.round((b.left - typed + saved) * 10) / 10);
+  const cell = (label: string, v: number, strong = false) => (
+    <span className="min-w-0 flex-1 px-3 py-2">
+      <small className="type-caption block text-[11.5px] tracking-[0.06em] text-muted-foreground">{label}</small>
+      <b className={`type-num block text-[24px] leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
+    </span>
+  );
+  return (
+    <div data-bank-bar data-bank-left={left} className="mb-1 mt-1 flex divide-x divide-border rounded-[10px] bg-secondary">
+      {cell("Bank", b.balance)}
+      {cell("On these", Math.round((typed + (b.onLine - saved)) * 10) / 10)}
+      {cell("Left", left, true)}
+    </div>
+  );
+}
 const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === "string" && v ? [v] : []);
 
 
@@ -342,6 +365,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
 
   return (
     <div data-sheet={target.leagueId} data-sheet-episode={d.episode ?? ""} data-sheet-status={open.length ? "open" : "closed"}>
+      {d.bank && open.some((q) => q.stakeRoom != null) && <BankBar d={d} picked={picked} />}
       {settled.length > 0 && place === "sheet" && (
         <div data-sheet-score className="nd-beat mt-1 rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
           <span className="type-caption inline-block bg-chyron py-1 pl-2 pr-4 text-xs tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -388,12 +412,12 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
                 onClick={save}
                 className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
               >
-                {saving ? "Saving…" : changed.length ? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
+                {saving ? "Saving…" : d.bank ? (changed.length ? "Place my bets" : open.some((q) => isIn(q.mine)) ? "Bets placed" : "Pick a bet to place it") : changed.length ? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
               </button>
             )
           ) : (
             <Btn tone={changed.length ? "must" : "optional"} wide className="mt-3" disabled={saving} onClick={save} data-sheet-save>
-              {saving ? "Saving…" : changed.length ? (callName ? `Call ${first(callName)}` : "Save my answers") : "Done"}
+              {saving ? "Saving…" : changed.length ? (callName ? `Call ${first(callName)}` : d.bank ? "Place my bets" : "Save my answers") : "Done"}
             </Btn>
           )}
         </>
@@ -410,6 +434,8 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
     <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : "py-3.5"}`}>
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
+        {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
+        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional</span>}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}
       </div>
       <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-[13px]"}`}>

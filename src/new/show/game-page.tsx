@@ -207,7 +207,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const ended = week?.tone === "out" || week?.tone === "over";
   // The card's sentence, while the game hasn't scored anything for you yet (the spec's "until your first move", as near as the view
   // can tell for every kind of game: a first result follows a first move). For the couch's others it's the game's introduction.
-  const firstVisit = !ended && !week?.last && !(g.you?.total);
+  // Round e3b: no results seen yet, not a total of 0 (a bank at 0, or a team that scored nothing, has been playing all along).
+  const firstVisit = !ended && !week?.last && g.through < 1;
   // A sport's game (decisions.md 2026-11-30): kicked by what it's about ("Cardinals at 49ers · NFL Week 12"), never the team season it's
   // filed under; titled by a name someone gave it, else its one question ("Who wins?") with its kind under it.
   const sportLeague = show.header?.sportsLeague ?? null;

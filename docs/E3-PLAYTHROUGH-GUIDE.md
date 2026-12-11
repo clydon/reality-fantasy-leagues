@@ -62,7 +62,7 @@ A run is one game played one way. Its name is `<base>-<case>-<pace>` (`fantasy-c
 
 | Choice | Values |
 |---|---|
-| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) |
+| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) or `bank` (a betting pool: a bank of 500, three even-money bets a week and an optional ticket; the Tinkerer stakes in the browser, the Fan goes all in from Ep 5, the Drive-by never bets; every bank graded by the engine: BACKLOG 466) |
 | `--case` | `couch` (the four friends), `solo` (a couch of one), `bots` (the four and a computer player) |
 | `--pace` | `own` (each plays an episode when they watch it) or `strict` (everything locks at airtime) |
 | `--waivers=noclaim` | the couch's real Weekly Start/Bench set by hand, and the friends who never claim read each week (run name ends `-noclaim`) |
@@ -194,3 +194,7 @@ play`, `won`) changes with the words.
   taskkill it. CRLF files: edit with a tool that keeps line endings.
 - `--seats` people sit on every show's couch: set `gys.couch` before the first page, or Tonight shows another couch.
 - A strict game's friend behind and an own-pace game's are different screens: run both paces before calling a screen done.
+- `next start` serves only the public files there when it started: a run's first copy writes its cast photos to `public/test-art/` after
+  that, so they 404 until `e2e-serve.js stop` then `start --no-build` (round e3b).
+- Two looks on one run at once restore over each other (round e3b lost a watch along look that way): a run's looks go in turn; looks on
+  different runs can go side by side.

@@ -382,7 +382,15 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
 
   let part: RevealGame | null = null;
   const base = { leagueId: game.leagueId, gameName: game.name || game.gameName, gameType: game.gameType };
-  if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
+  // Round e3b: a bank's night in the bank's terms (R4): what the bets did, the bank after, and said when it's empty.
+  const bankStart = (StateLogic.gameOf(after) as { score?: { by?: string; bank?: { start?: number } } }).score?.bank?.start ?? null;
+  if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n) && typeof bankStart === "number") {
+    const nights = sheet.nights;
+    const mine = nights.get(n);
+    const bank = Math.round((bankStart + [...nights].filter(([e]) => e <= n).reduce((t, [, x]) => t + x.earned, 0)) * 10) / 10;
+    const title = !mine ? "No bets this time" : mine.settled < mine.answered ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : "Your bets broke even";
+    part = { ...base, title, line: bank <= 0 ? "Bank 0 · your bank is empty" : `Bank ${bank}` };
+  } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };
   }

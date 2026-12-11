@@ -233,6 +233,9 @@ export interface SheetMove {
   /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
    *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
   picks?: { of: number; picked: number } | null;
+  /** Round e3b, a bank's bets: one move, done once any stake is placed (every bet, the ticket too, is optional): your bank and what
+   *  you've staked on these. Absent for a game without a bank. */
+  bank?: { balance: number; staked: number } | null;
 }
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines
@@ -525,7 +528,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // dashed): no to-play episodes, so no dashed key under its grid and no "to play" beside its reveal's table (the e3-fast merge's check).
   const livesPool = pieces.hasWeeklyPicks && !!StateLogic.PickEmLogic.parts(view)?.lives;
   const toPlay = own && !catchingUp && !livesPool ? toPlayOf(full, view, own.marks, through) : new Map<string, number[]>();
-  const waitingOn = over0 && livesPool ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay) : null;
+  const waitingOn = over0 && livesPool ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay, everyone) : null;
   const over = over0 && !waitingOn;
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
@@ -622,12 +625,19 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     castWeeks: reads ? castWeeks(view) : null,
     card: cardDays(view, pick?.episode ?? null),
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
-    was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? placesBefore(full, me, through, userOf) : null,
+    was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? (pieces.hasQuestions ? placesFromPlays(plays, through) : placesBefore(full, me, through, userOf)) : null,
   };
 }
 
 /** Each seat's place at the mark before episode `n` (the reveal's "before", revealIn): the engine's table on that copy. Null when
  *  nothing had counted before it. */
+/** Round e3b: a game of questions' places before episode n, from each seat's running total there (its graded answers: `tableOf` on the
+ *  view before has none, so every seat read level and every arrow pointed down). A bank's start is everyone's, so the order holds. */
+function placesFromPlays(plays: GamePlays, n: number): Record<string, number> | null {
+  if (n < 2) return null;
+  const totals = Object.entries(plays.rows).map(([pid, sq]) => [pid, sq.find((s) => s.episode === n - 1)?.total ?? 0] as const);
+  return Object.fromEntries(totals.map(([pid, t]) => [pid, 1 + totals.filter(([, u]) => u > t).length]));
+}
 function placesBefore(full: LeagueState, me: string, n: number, userOf: UserOf): Record<string, number> | null {
   if (n < 2) return null;
   const before = StateLogic.spanView(StateLogic.GhostLogic.viewFor(full, me, n - 1));
@@ -990,8 +1000,14 @@ function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, numbe
 }
 
 /** Round e3f: the season as far as everyone else has played, waiting on those still to play (the pool's waiting line for every game). */
-function waitingOf(view: LeagueState, toPlay: Map<string, number[]>): GameView["waitingOn"] {
+function waitingOf(view: LeagueState, toPlay: Map<string, number[]>, table?: GameView["table"]): GameView["waitingOn"] {
   const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "";
+  // Round e3b: the game's own table where it has one (a game of questions' points are its graded answers, which computeScores doesn't
+  // carry: a bank's leaders all read as level on 0); the engine's rank otherwise.
+  if (table && table.length) {
+    const firstPlace = Math.min(...table.map((r) => r.place));
+    return { leaders: table.filter((r) => r.place === firstPlace).map((r) => r.name), seats: [...toPlay].map(([id, eps]) => ({ name: name(id), from: eps[0], to: eps[eps.length - 1] })) };
+  }
   const rows = StateLogic.computeScores(view);
   const top = rows.length ? JSON.stringify(StateLogic.rankKey(view, rows[0])) : null;
   const leaders = rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => name(r.playerId));
