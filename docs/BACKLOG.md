@@ -934,7 +934,7 @@ Outlast game's reveal beat counts every finale exit as a loss, the Sole Survivor
 the show's winner tagged OUT, while another seat's beat says `Nobody else lost anyone`; (2) the reveal's table beat is one game's
 (the streak pool's), so a seat that won the Outlast game ends finale night on `Conor won · you finished 3rd` and is never told it
 won (its game page's Final says it); (3) the streak pool's finale beat says `Your streak starts again` after the last episode;
-(4) the finale call's sheet is titled with the base's name (OUTLAST), not the game's. Before Wednesday: fix (1) and (2) on a branch off master with the user's OK to push by Tuesday (no merges on episode nights). Size M.
+(4) the finale call's sheet is titled with the base's name (OUTLAST), not the game's. **(1), (2) and (3) fixed and pushed to production 2026-12-11** (`finale-fixes` off master, 0223994d, the user's OK; story https://claude.ai/artifact/3Jdb1od1bHaH2dAKtCek12): Outlast's finale beat (Won and places, "Jelly won it all"), the finale's last beat says how every game that ended tonight ended for you, the streak's last line. Left: (4), and the e3 branch takes the fix in its next merge. Size S.
 
 **463. Concluding a season at its own pace when someone never finishes (the user, 2026-12-11, on round e3f: "there could be an
 edgecase where some users abandon the app. we need to figure out a graceful way to conclude the game").** Round e3f holds the champion,

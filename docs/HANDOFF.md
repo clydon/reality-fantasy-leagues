@@ -328,6 +328,11 @@ Newest first. The plan or archive section named holds the detail.
   https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. Left: BACKLOG 458. BACKLOG 459 (faster runs) merged in from
   `e3-fast` (2026-12-11). **Next:** the betting pool (14), a sports tape and the NFL lineup, the
   rest, every other idea by writes, E4.
+  **Survivor 51's finale eve (2026-12-11):** a fresh production backup (`backups/prod-2026-12-11-finale`) restored as
+  `restore_finale` with the couch's games as a shadow couch; every finishing order run (`scripts/dev-test/finale-scenarios.js`) and
+  each seat's eve and finale night shot (`finale-looks.js`). BACKLOG 464's finale reveal fixes pushed to production (0223994d, off
+  master); the e3 branch takes them in its next merge. Next game: **Outlast** (the user moved it ahead of the betting pool), as a
+  **playthrough design round** (the process's name, E3-PLAYTHROUGH-GUIDE.md).
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 
