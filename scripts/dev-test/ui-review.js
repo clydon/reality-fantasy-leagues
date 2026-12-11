@@ -161,7 +161,10 @@ function packPlay() {
           if (!shots.length) continue;
           const m = r.marks && r.marks[mark];
           const look = m && m.seats && (m.seats[tag.endsWith("-after") ? `${seat.label} at the end` : seat.label]);
-          seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots });
+          // What this seat was told up to this mark (the bell's rows, what each push said): the reviewers judge the words too.
+          const prev = { first: 0, mid: r.marks?.first?.at ?? 0, eve: r.marks?.mid?.at ?? 0, end: r.marks?.eve?.at ?? 0 }[mark] ?? 0;
+          const told = (r.pushes || []).filter((x) => x.seat === seat.label && x.episode > prev && x.episode <= ((r.marks && r.marks[mark] && r.marks[mark].at) ?? 99)).map((x) => `Ep ${x.episode} · ${x.type}: ${x.title} · ${x.body}`);
+          seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots, pushes: told });
         }
       }
       if (seats.length) groups[`mark-${mark}`].push({ run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, seats });

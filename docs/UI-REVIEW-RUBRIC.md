@@ -17,6 +17,9 @@ parts kept apart, so a screen that works but looks unfinished, or looks finished
 - **Every surface a game touches, not only its page** (the user, 2026-12-10): Tonight (its strip, its rows, the Seen-it ask), the
   quick actions (Your moves, the move sheet the strip opens), the reveal and its recap screens, the Games tab, the game page and its
   sheets, and notifications (docs/UI-REVIEW-MAP.md's list). Each gets its verdicts and may get its redesign.
+- **Notifications and pushes as words** (the user, 2026-12-10): each seat's notifications between marks are in the pack (`pushes`).
+  Judge them like a screen: does each reach the archetype who needs it, before the deadline, in the app's words (the same lock, the
+  same move), never giving away an episode the person hasn't seen, never noise (too many, or for nothing to do)?
 - **Expansive redesigns are welcome.** A verdict may propose new sections, new screens or new ways to show the data (a structural
   change, not only a repaint: docs/DESIGN-PROCESS.md's structural lens), whenever that's what makes the page intuitive and beautiful,
   never tacky or gimmicky.

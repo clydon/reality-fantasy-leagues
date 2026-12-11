@@ -86,7 +86,9 @@ async function runReminders(pool, opts = {}) {
   if (!airing.size && !(await pool.query("SELECT 1 FROM show_seasons WHERE status = 'completed' AND finale_date >= current_date - 3 LIMIT 1")).rows.length) return { sent: 0 };
 
   // A deleted or archived game (step 10 part 2b) hears nothing.
-  const { rows: leagues } = await pool.query("SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = ''");
+  // `leagueIds` (a test's own games only: E3's driver, scripts/dev-test/e2e-play.js) keeps the job off every other league.
+  const only = Array.isArray(opts.leagueIds) && opts.leagueIds.length ? opts.leagueIds : null;
+  const { rows: leagues } = await pool.query(`SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = ''${only ? " AND id = ANY($1::uuid[])" : ""}`, only ? [only] : []);
   let sent = 0;
   // The players' reminders are gathered across leagues first, then sent one per person, show and episode (the design round's
   // step 8: three linked games are one push, not three), worded by remind-moves.js like a commissioner's own.

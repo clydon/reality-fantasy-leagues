@@ -28,6 +28,10 @@
 //        open move named (from their own mark), a swap window named even with a full team, its close time said, and a week or a
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
 //        <run>/midseason/.
+//        Notifications and pushes (the user, 2026-12-10): the hourly reminder job runs on the run's own game at the reminder times (a
+//        day and two hours before airtime, after it at own pace), and after each episode every seat's notifications (the bell's rows,
+//        what a push says) are kept in run.json `pushes` for the reviewers, with a check that none gives away an episode the seat
+//        hasn't seen.
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
 //   node scripts/dev-test/e2e-play.js keep --as=<name> [--base=…] [--run=<run>]   a pass's run folders kept before a replay
 //        overwrites play/ (BACKLOG 456): .ui-atlas/e2e/play-<name>/<run>/, every run of the base (or the one named); a review's
@@ -1114,6 +1118,8 @@ async function season(r) {
     // before episode n airs (past the claims' processing, a day before), the hourly job runs them, and the lineups are set.
     if (n > 1) await claims(r, n);
     await setClock(r, n, 12 * 3600 * 1000);
+    // The day-before reminder (the hourly job, on this game only).
+    await remindJob(r);
     // A day passes: the week's claim run is a day after it opened (WaiverLogic: waiverProcessHours after opening, when it has no air
     // time to go by), and a run takes a minute of real time per episode. Moving the schedule can't move a time the week stored, so the
     // open week is aged by its hours (as setClock moves the schedule), then the hourly job runs its claims. Without this the next
@@ -1124,6 +1130,9 @@ async function season(r) {
     await movesBefore(r, n);
     if (n === 1 && !r.marks.first) await atMark(r, "first", n);
     // Episode n airs (an hour ago by the copy's clock), the late moves, then its results.
+    // Two hours before it airs: the job's second reminder.
+    await setClock(r, n, 90 * 60 * 1000);
+    await remindJob(r);
     if (!(await setClock(r, n, -3600 * 1000))) r.problems.push(`Ep ${n}: the schedule has no time for it, so its airing can't be put behind now`);
     // The hourly job at airtime, as it runs before any results come in: a week closes there (autoFill: replacements still owed are
     // filled), a claim due runs.
@@ -1141,6 +1150,9 @@ async function season(r) {
       const did = await watchTo(r, seat, to);
       if (did.length) r.episodes[n].reveals[seat.label] = did;
     }
+    // After it aired, at own pace: the late reminder; then what every seat was told this week.
+    await remindJob(r);
+    await pushesFor(r, n);
     log(`Ep ${n}: ${Object.entries(r.episodes[n].moves).map(([k, v]) => `${k} ${v}`).join("; ")}`);
     if (NOCLAIM) await midseasonLook(r, n);
     r.next = n + 1;
@@ -1222,6 +1234,34 @@ async function claimed(r, n) {
   if (e.waivers.claim) (r.claims ||= []).push({ at: n, who: e.waivers.claim.who, cameIn: null });
   const mine = e.waivers.teams[r.seats[0].label] || [];
   for (const c of r.claims || []) if (c.cameIn === null && mine.includes(c.who)) c.cameIn = n;
+}
+
+// ---------- Notifications and pushes (the user, 2026-12-10: reviewed like the screens) ----------
+
+/** The hourly reminder job (db/reminders.js) on this run's game only, at the copy's clock now. */
+async function remindJob(r) {
+  try {
+    await require("../../db/reminders.js").runReminders(pool(), { leagueIds: [r.leagueId] });
+  } catch (e) {
+    r.problems.push(`the reminder job failed: ${String(e.message).split("\n")[0]}`);
+  }
+}
+/** Every seat's notifications since the last read (the bell's rows: what each push said), kept in run.json for the reviewers, with
+ *  a check that none gives away an episode past the seat's mark without its safe words. */
+async function pushesFor(r, n) {
+  const st = await stateOf(r.leagueId);
+  for (const seat of r.seats) {
+    if (!seat.userId) continue;
+    const since = (r.pushedAt ||= {})[seat.label] || r.started;
+    const { rows } = await pool().query("SELECT type, title, body, spoils, safe, created_at FROM notifications WHERE user_id = $1 AND created_at > $2 ORDER BY created_at", [seat.userId, since]);
+    r.pushedAt[seat.label] = new Date().toISOString();
+    if (!rows.length) continue;
+    const mark = await seenOf(r, seat, st);
+    for (const x of rows) {
+      const leak = Number.isInteger(x.spoils) && x.spoils > mark && !x.safe;
+      (r.pushes ||= []).push({ episode: n, seat: seat.label, arch: seat.arch, seen: mark, type: x.type, title: x.title, body: x.body, spoils: x.spoils ?? null, leak });
+    }
+  }
 }
 
 // ---------- Midseason moves you can't miss (round e3m, --waivers=noclaim) ----------
@@ -1860,6 +1900,7 @@ function report() {
     const midErr = Object.entries(r.midseason || {}).flatMap(([t, w]) => Object.entries(w.seats || {}).filter(([, x]) => x && x.error).map(([who, x]) => `${t}, ${who}: ${x.error}`));
     for (const c of mid.filter((x) => !x.ok)) fails.push(`- **${name}** midseason ${c.t}, ${c.who} (watched through ${c.seen}): ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
     for (const e of midErr) fails.push(`- **${name}** midseason look stopped: ${e}`);
+    for (const x of (r.pushes || []).filter((y) => y.leak)) fails.push(`- **${name}** a notification gives away Ep ${x.spoils} to ${x.seat} (watched through ${x.seen}): "${x.title} · ${x.body}"`);
     L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${r.midseason ? frac(mid) : "–"} | ${(r.problems || []).length} |`);
     // A pool: the faces its pick offered against who the rules allow; a seat behind (together) whose pick named someone gone since.
     for (const o of (r.offers || []).filter((x) => !x.ok)) fails.push(`- **${name}** offered (${o.at}, ${o.via}): ${o.saw}.`);
