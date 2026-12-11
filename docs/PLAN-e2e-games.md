@@ -326,6 +326,13 @@ moment it touches, not by replaying seasons:
   results push; a waiver guard claimed a changed mind with one castaway left; a one-seat look replaced the checkpoint's look of every
   seat (it adds to it now); the planner said "every mark" for a component the map doesn't name and never shot the watch along for one
   (it follows the file's importers to their screens now: `screensThrough`), and didn't say why it skipped the noclaim run.
+- **Built to survive a redesign (2026-12-11).** The drivers find screens by `data-*` markers (106 today); `tests/e2e-markers.test.js`
+  fails the build when the app stops setting one, naming the marker and the driver line that reads it (`node scripts/dev-test/e2e-markers.js
+  [--missing]` lists them), so a redesign says up front which reads it breaks instead of a check quietly reading nothing. The screens a
+  mark doesn't open are one table (e2e-play.js EXTRAS, `look --open`): a redesign changes a row. BACKLOG 462's gaps closed the same way
+  (the opens, the finale's watch along, the draft's frames, each frame's clock, the archetypes' own moments `--mark=forgot` and
+  `--mark=binging`); left: four flows a look would have to play (BACKLOG 462). The production build's fingerprint is now the files on
+  disk, not git's index, so a commit no longer makes a fresh build read as stale.
 
 ## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
 capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,

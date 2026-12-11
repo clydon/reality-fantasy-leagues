@@ -38,12 +38,13 @@ const readJson = (f) => {
 function codeHash() {
   const paths = ["src", "db", "next.config.ts", "package.json", "package-lock.json", "postcss.config.mjs"];
   const h = crypto.createHash("sha1");
-  // The files' contents, not the commit: committing changes nothing a build serves (the index's blobs, then what isn't staged).
-  h.update(git(["ls-files", "-s", "--", ...paths]));
-  h.update(git(["diff", "--binary", "--", ...paths]));
-  for (const f of git(["ls-files", "--others", "--exclude-standard", "--", "src", "db"]).split(/\r?\n/).filter(Boolean).sort()) {
+  // The files as they are on disk, tracked or new, never git's index: committing the same content changes nothing a build serves (the
+  // index's blobs plus the unstaged diff did: a commit made a fresh build read as stale, 2026-12-11).
+  for (const f of git(["ls-files", "--cached", "--others", "--exclude-standard", "--", ...paths]).split(/\r?\n/).filter(Boolean).sort()) {
+    const file = path.join(ROOT, f);
+    if (!fs.existsSync(file)) continue;
     h.update(f);
-    h.update(fs.readFileSync(path.join(ROOT, f)));
+    h.update(fs.readFileSync(file));
   }
   return h.digest("hex").slice(0, 16);
 }

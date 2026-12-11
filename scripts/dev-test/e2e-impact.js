@@ -115,7 +115,7 @@ const READS = [
   { match: /^How it plays/, how: "marks", frames: "only where the game page says it (its whole-page frame)" },
   { match: /^Join and catch up/, how: "marks", frames: "the pace plate on Tonight and the game page for the seats behind (joining itself goes through the route)" },
   { match: /^Notifications/, how: "pushes", why: "pushes are written while the season plays: a replay reads every seat's" },
-  { match: /^Watch along/, how: "watch", frames: "the watch along on air at Ep 1, mid-season and the finale's eve" },
+  { match: /^Watch along/, how: "watch", frames: "the watch along on air at Ep 1, mid-season, the finale's eve and the finale" },
   { match: /^Waivers/, how: "waivers", frames: "the never-claiming seats' weekly look (noclaim runs) and the game page's waiver card at the marks" },
   { match: /^Tonight's Seen it/, how: "reveal", frames: "strict's Seen it? before the playing seat's reveal" },
 ];

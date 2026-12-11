@@ -6,7 +6,8 @@
 //   node scripts/dev-test/e2e-markers.js            every marker: which driver lines read it, which app files set it
 //   node scripts/dev-test/e2e-markers.js --missing  only those the app no longer sets (what a redesign broke)
 //
-// A marker set by a library rather than the app goes in LIBRARY with why. Needs nothing running.
+// A marker set by a library rather than the app goes in LIBRARY with why. A marker the app builds from a variable (TwoWay's
+// `data-${data}`) isn't found as written: the drivers read a literal one beside it (data-two-way). Needs nothing running.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
