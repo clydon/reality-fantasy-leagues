@@ -946,7 +946,7 @@ redesign** (the marks and seats the diff's screens appear at, both views, the to
 mark and seat from checkpoints, both views, packed for the three reviewers); an **engine change** (the planner's full replays of
 the bases the rule touches, then the six-way gate); and a **new game or base** (the dry run, the first six-way pass). Every mode reaches every surface a game touches, both views, for the reviewers
 to judge and redesign (the user, 2026-12-10): Tonight, Your moves and the move sheet, the reveal and its recap screens, the Games tab,
-the game page and its sheets, notifications and pushes, and Start a game as a flow. Each says
+the game page and its sheets, notifications and pushes, Start a game as a flow, and the watch along while an episode airs. Each says
 what it ran and why, and what it didn't run and why, so a result's coverage is never assumed; usable by the design rounds, the
 bench and the explorer alike (no second harness). **What doesn't change (the user, 2026-12-10: "will this plan still have the ai
 subjectively view the pages ..."):** every game still gets its three reviewers reading every seat's real frames at every mark against

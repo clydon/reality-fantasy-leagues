@@ -173,7 +173,8 @@ function packPlay() {
     // mis-tap), the first waiver week and the finale's.
     const firstWaiver = fs.existsSync(path.join(root, name, "moves")) ? fs.readdirSync(path.join(root, name, "moves")).map((f) => /^ep(\d+)-waivers/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)[0] : null;
     const sampled = (d, f) => d !== "moves" || new RegExp(`^ep(1|2|3|${firstWaiver || 0}|${r.season ? r.season.episodeCount : 13})-`).test(f);
-    const mv = ["0-made", "0-draft", "moves"].flatMap((d) => (fs.existsSync(path.join(root, name, d)) ? fs.readdirSync(path.join(root, name, d)).filter((f) => f.endsWith(".jpg") && sampled(d, f)).map((f) => ({ file: path.join(root, name, d, f), screen: `${d.replace(/^0-/, "")}: ${f.replace(/\.jpg$/, "")}` })) : []));
+    // The watch along while an episode airs (e2e-play.js watch/: the first episode, mid-season, the finale's eve).
+    const mv = ["0-made", "0-draft", "moves", "watch"].flatMap((d) => (fs.existsSync(path.join(root, name, d)) ? fs.readdirSync(path.join(root, name, d)).filter((f) => f.endsWith(".jpg") && sampled(d, f)).map((f) => ({ file: path.join(root, name, d, f), screen: `${d.replace(/^0-/, "")}: ${f.replace(/\.jpg$/, "")}` })) : []));
     if (mv.length) groups.moves.push({ run: name, case: r.case, pace: r.pace, base: r.base, guards: [...((r.draft && r.draft.guards) || []), ...(r.guards || [])], steps: r.steps, shots: mv });
   }
   fs.mkdirSync(path.join(OUT, "verdicts"), { recursive: true });

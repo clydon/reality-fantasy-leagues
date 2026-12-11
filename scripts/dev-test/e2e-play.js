@@ -1140,6 +1140,8 @@ async function season(r) {
     await setClock(r, n, 90 * 60 * 1000);
     await remindJob(r);
     if (!(await setClock(r, n, -3600 * 1000))) r.problems.push(`Ep ${n}: the schedule has no time for it, so its airing can't be put behind now`);
+    // On air: the watch along as the playing seat sees it (the user, 2026-12-10), on the first episode, mid-season and the finale's eve.
+    if (n === 1 || n === M.mid || n === M.eve) await watchAlongShots(r, n);
     // The hourly job at airtime, as it runs before any results come in: a week closes there (autoFill: replacements still owed are
     // filled), a claim due runs.
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: (l) => (r.episodes[n].job ||= []).push(l) });
@@ -1240,6 +1242,24 @@ async function claimed(r, n) {
   if (e.waivers.claim) (r.claims ||= []).push({ at: n, who: e.waivers.claim.who, cameIn: null });
   const mine = e.waivers.teams[r.seats[0].label] || [];
   for (const c of r.claims || []) if (c.cameIn === null && mine.includes(c.who)) c.cameIn = n;
+}
+
+// ---------- The watch along (the user, 2026-12-10: how a game appears in it is reviewed too) ----------
+
+/** The watch along while episode n airs, as the playing seat sees it: first view and whole, into <run>/watch/. */
+async function watchAlongShots(r, n) {
+  const dir = path.join(OUT, "watch");
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    const { page: p } = await browser(r);
+    await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=watch&ep=${n}`, { waitUntil: "domcontentloaded" });
+    await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+    await p.waitForTimeout(2500);
+    await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
+    await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
+  } catch (e) {
+    r.problems.push(`Ep ${n}: the watch along didn't open for its shots: ${String(e.message).split("\n")[0]}`);
+  }
 }
 
 // ---------- Notifications and pushes (the user, 2026-12-10: reviewed like the screens) ----------

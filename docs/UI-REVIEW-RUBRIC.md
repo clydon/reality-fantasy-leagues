@@ -17,6 +17,9 @@ parts kept apart, so a screen that works but looks unfinished, or looks finished
 - **Every surface a game touches, not only its page** (the user, 2026-12-10): Tonight (its strip, its rows, the Seen-it ask), the
   quick actions (Your moves, the move sheet the strip opens), the reveal and its recap screens, the Games tab, the game page and its
   sheets, and notifications (docs/UI-REVIEW-MAP.md's list). Each gets its verdicts and may get its redesign.
+- **The watch along** (the user, 2026-12-10): how the game appears while the episode airs (the pack's `watch` frames): is the
+  seat's move, its stake (lives, a bank) and what tonight decides there without leaving the show, and does it stay out of the way of
+  watching?
 - **Start a game as a flow** (the user, 2026-12-10): the sheet as it opens, the game chosen, each row opened, the setup whole and
   where Start lands (the pack's `made` frames): can someone make this game without knowing its rules first, does the setup say the
   game's rules and its ledger (lives, a buyback, a bank) before it starts, and does it land where the game begins?
