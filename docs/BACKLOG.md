@@ -939,7 +939,10 @@ NEXT_DIST_DIR and port, never beside the user's dev server: memory dev-server-ru
 (`gameplay-bench.js execute`) and put on the real routes as zt rows; browser moves and guards at couch own and strict, solo and bots
 by writes plus looks at the marks; (5) **waits and extras**: wait on the page's own markers, not fixed sleeps; motion off for shots;
 no research embedding in test seasons; weekly full-page shots only on a failing check. The six-way replay stays the step's final gate
-(or an unattended campaign: Chunk 4A's runner). Size: (1) M, (2) S-M, (3) S, (4) M, (5) S.
+(or an unattended campaign: Chunk 4A's runner). **What doesn't change (the user, 2026-12-10: "will this plan still have the ai
+subjectively view the pages ..."):** every game still gets its three reviewers reading every seat's real frames at every mark against
+docs/UI-REVIEW-RUBRIC.md through the archetypes (the economy ledger included), and its findings still go through a design round
+(Intent → PFD → Impeccable) and a story for the user; checkpoints let those reviews read fresh frames after each fix. Size: (1) M, (2) S-M, (3) S, (4) M, (5) S.
 
 **458. What round e3p left (the Survival pool's design round, 2026-12-10; docs/design-round/e3p-check.md).** Built: BACKLOG 452's items
 1 to 3, 5 to 8 and 10, and item 4 in part, with BACKLOG 455's tally as the general control. Left: (1) the pick sheet: Save disabled
