@@ -121,6 +121,10 @@ function chunksFromResearch(payload, format) {
  * (show, season, episode, chunk_type, castaway) rather than accumulating -- a re-research (--force)
  * re-embeds cleanly rather than leaving stale chunks behind to compete in search. */
 async function storeChunksForEpisode(pool, { showId, season, episodeNumber, format }, payload) {
+  // A test season's results (the E3 driver sets EMBED_RESEARCH=off in its own process, BACKLOG 459 (5)) aren't embedded: semantic
+  // search backs only the desk's side-bet suggestions, which no run reads, and the model costs each episode time and each
+  // checkpoint most of its size. Never set where research is real.
+  if (process.env.EMBED_RESEARCH === "off") return { stored: 0, skipped: true };
   const chunks = chunksFromResearch(payload, format);
   if (!chunks.length) return { stored: 0 };
 

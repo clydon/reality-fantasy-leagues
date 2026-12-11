@@ -287,6 +287,26 @@ moment it touches, not by replaying seasons:
   runs' mid-season looks side by side in 4 min 42 s, 29/29 each and nothing changed (strict's reveal through "Seen it?"). A look
   costs what the mark costs (about 70 s a seat: a browser each, signing in, fixed waits), so BACKLOG 459 (5)'s waits are the next
   speed-up for looks.
+- **Then (3) and (5), the same day.** A seat's look was 72 s, measured step by step: 30 s of it was the driver reading the pool's
+  line on a lineup game's page (a Playwright read of an element that isn't there waits its default 30 s before the `.catch`), the
+  same trap after every saved lineup (the "still saving?" read once the sheet had closed) and on the standings before results, then
+  `networkidle` and fixed sleeps. Now a page is read once it has settled (`settle()`: its own marker, `[data-loaded] [data-tab]` on a
+  show's tabs (ui/loaded.tsx), no skeleton, a quiet DOM), a missing element reads as "" at once (`textOf()`), seats keep their
+  sessions (browser.js `keep`: a production server limits sign-ins), results filed by the driver skip the research embedding
+  (`EMBED_RESEARCH=off`, only the desk's side-bet suggestions read it), a week's midseason frames are shot only when a check fails, and
+  `scripts/dev-test/e2e-serve.js start` builds this checkout for production when the code has changed (24 to 70 s) and serves it
+  (`--base-url=http://localhost:3103`); the driver refuses a build older than the code, and the planner rebuilds it first.
+  **Measured:** a seat's look 72 s to 20 s (29 s on the dev server); `look --mark=first` 325 s to 45 s, `mid` 275 s to 72 s; both
+  runs' first and mid looks with `--jobs=2`: 10 min to 1 min 58 s; a replay from `drafted` through Ep 7 (every lineup in the browser,
+  both marks) about 15 min to 159 s, every check passing. **A whole 13-episode run** (made in Start a game, the draft, every lineup
+  in the browser, all four marks): about an hour to about 6 min (couch, own or strict, two at once on the production server); solo
+  3 min; the noclaim case 11 min. **The six-way replay and the noclaim case, three at a time on :3103:** every draft, every move in
+  the browser, every guard, pace probe, reveal and mark passes, but BACKLOG 460 (the strict games' seat behind, at mid and the eve).
+  A `settle()` marker that never comes is logged ("never appeared"): the first pass found Waivers and the watch along waiting 60 s
+  a time on a `main` they don't have.
+- **Found by it:** the driver read the move sheet from the first `[role=dialog]`, and Tonight keeps the reveal's dialog mounted,
+  hidden, ahead of the sheet, so in every run so far the sheet's words read as "" and its checks never ran (now
+  `[role=dialog]:visible`). Read at last, the strict game's sheet for a seat behind breaks a promise: BACKLOG 460.
 - **What doesn't change:** the three reviewers on every seat's real frames at every mark against the rubric, the design rounds,
   and the six-way replay as each step's final gate.
 - **Safety:** a run holds `running.json` and a look waits for it (a look restores the rows under a run); the driver, e2e-create.js

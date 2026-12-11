@@ -491,9 +491,10 @@ async function openBase(p, label) {
   await wait(p, 400);
   if (moment) await tap(p, `[data-gallery-moment-pick="${moment}"]`, `Which moment: ${moment}`);
 }
-async function shot(p, file, { whole = false } = {}) {
+// `pause`: the wait before the shot (a caller that has already waited for the page to settle passes 0: e2e-play.js's settle).
+async function shot(p, file, { whole = false, pause = 300 } = {}) {
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await wait(p, 300);
+  if (pause) await wait(p, pause);
   if (!whole) return p.screenshot({ path: file, type: "jpeg", quality: 80 });
   const tall = await p.evaluate(() => {
     const d = [...document.querySelectorAll('[role="dialog"]')].filter((e) => e.getBoundingClientRect().height > 0).at(-1);

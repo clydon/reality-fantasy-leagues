@@ -927,9 +927,21 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**460. The move sheet for a seat behind in a game played together (found 2026-12-10 by E3's move-sheet check, left alone for the
+next E3 fix batch).** The Fantasy league at strict, the Fan watched through Ep 5 at mid-season: Tonight's strip says "Ep 8 lineup ·
+Locks Thu 9:03 PM · your lineup carries over", but the sheet it opens says "Your moves · Episode 6 · change it until you start watching"
+(own pace's words, for an episode that aired and is locked for everyone) and offers only "Reveal Episode 6 first", never the Ep 8
+lineup without spoilers that the game page's row ahead opens (`look --mark=mid` on fantasy-couch-strict, behind-4-move-sheet.jpg; the
+six-way replay the same night: the Fan at mid and at the eve in both strict games, couch and bots, the only checks that failed). Why
+it wasn't caught before: the driver read the first `[role=dialog]`, and Tonight keeps the reveal's dialog mounted, hidden, ahead of the
+sheet, so every run's move-sheet words read as "" and its checks never ran (fixed on branch e3-fast: `[role=dialog]:visible`). The
+lives-* runs' move sheets were never checked either: worth one `look` per mark there before their story's claims rest on it. Size S.
+
 **459. Faster E3 runs at the same confidence (the user, 2026-12-10: "there must be some way to speed up the replays while keeping high
 confidence in coverage ... at this rate we'd get a game or two done a day").** **(1) and (2) built 2026-12-10 on branch `e3-fast`
-(not merged; PLAN-e2e-games.md, "Faster runs at the same confidence"): `look --mark`, `run --from`, `plan [--go]`. Left: (3), (4), (5).**
+(not merged; PLAN-e2e-games.md, "Faster runs at the same confidence"): `look --mark`, `run --from`, `plan [--go]`. (3) and (5) built
+the same day: `e2e-serve.js`, waits on the page's own markers, sessions kept, no embedding in test seasons; a seat's look 72 s to 20 s,
+a replay to Ep 7 about 15 min to under 3. Left: (4), the season by writes (now the smallest gain: an episode plays in about 15 s).**
 A 13-episode run takes about an hour (three at once on
 one dev server), and every fix replayed whole seasons. In order: (1) **checkpoints at the marks**: each run saves its zt rows (the
 league, the season copy, memberships, marks, results) at each mark; `look --mark=<mark>` restores one and re-reads it, so a

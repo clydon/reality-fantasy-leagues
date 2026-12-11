@@ -55,7 +55,8 @@ function findChrome() {
 // (check-new-tour.js).
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null } = {}) {
+// `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -69,7 +70,10 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   await motionTools.install(context, { mode: motion, watch });
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
-  if (user) {
+  if (user && keep) {
+    const cookie = await sessionOf(user, pass);
+    await context.addCookies(cookie.split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: BASE })));
+  } else if (user) {
     const r = await context.request.post(BASE + "/api/auth/sign-in/username", { data: { username: user, password: pass }, headers: { origin: BASE } });
     if (!r.ok()) throw new Error("sign-in failed: " + r.status() + " " + (await r.text()));
   }
@@ -95,14 +99,8 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
 //   const sam = await api({ user: "zt_wplayer", pass: "zt-pass-12345" });
 //   const { status, body } = await sam.call("PUT", `/api/leagues/${id}/waivers/claims`, { pickupIds: [] });
 // `headers` go with every call (a check's stand-in bot: { "x-gys-bot": bot.url }, fake-bot.js).
-async function api({ user, pass, headers = {} }) {
-  const r = await fetch(BASE + "/api/auth/sign-in/username", {
-    method: "POST",
-    headers: { "content-type": "application/json", origin: BASE },
-    body: JSON.stringify({ username: user, password: pass }),
-  });
-  if (!r.ok) throw new Error(`sign-in as ${user} failed: ${r.status} ${await r.text()}`);
-  const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+async function api({ user, pass, headers = {}, keep = false }) {
+  const cookie = keep ? await sessionOf(user, pass) : await signIn(user, pass, { retry: false });
   async function call(method, url, body) {
     const res = await fetch(BASE + url, {
       method,
@@ -119,6 +117,47 @@ async function api({ user, pass, headers = {} }) {
     return fetch(BASE + url, { method, headers: { cookie, origin: BASE, ...headers, ...(type ? { "content-type": type } : {}) }, body });
   }
   return { user, call, raw };
+}
+
+/** Signs in: the session's cookies as one Cookie header. `retry`: a 429 (Better Auth's sign-in limit) waits and tries again. */
+async function signIn(user, pass, { retry = true } = {}) {
+  for (let i = 0; ; i++) {
+    const r = await fetch(BASE + "/api/auth/sign-in/username", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE },
+      body: JSON.stringify({ username: user, password: pass }),
+    });
+    if (r.status === 429 && retry && i < 8) {
+      await new Promise((ok) => setTimeout(ok, 2500 * (i + 1)));
+      continue;
+    }
+    if (!r.ok) throw new Error(`sign-in as ${user} failed: ${r.status} ${await r.text()}`);
+    return r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+  }
+}
+// A user's session kept (keep: true): signing in again for every page a check opens runs into Better Auth's sign-in limit on a
+// production server (a few in 10 s; a dev server has none) and costs each open a round trip. Per server and user, in memory and in
+// .ui-atlas/sessions/ (gitignored: local test accounts only), checked with /api/me before it's used, signed in again when it's gone.
+const SESSIONS = new Map();
+const sessionFile = (user) => path.resolve(".ui-atlas", "sessions", `${new URL(BASE).host.replace(/[^\w.-]/g, "_")}-${user}.json`);
+async function sessionOf(user, pass) {
+  const key = `${BASE}|${user}`;
+  let cookie = SESSIONS.get(key);
+  if (!cookie) {
+    try {
+      cookie = JSON.parse(fs.readFileSync(sessionFile(user), "utf8")).cookie;
+    } catch {
+      cookie = null;
+    }
+  }
+  const live = cookie && (await fetch(BASE + "/api/me", { headers: { cookie } }).then((r) => r.status === 200).catch(() => false));
+  if (!live) {
+    cookie = await signIn(user, pass);
+    fs.mkdirSync(path.dirname(sessionFile(user)), { recursive: true });
+    fs.writeFileSync(sessionFile(user), JSON.stringify({ user, base: BASE, at: new Date().toISOString(), cookie }));
+  }
+  SESSIONS.set(key, cookie);
+  return cookie;
 }
 
 // The headless Chromium alone, for a check with no app server (check-espn-browser.js: a page on its own origin asking ESPN).

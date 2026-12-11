@@ -68,6 +68,10 @@ test("jobs, waivers and the driver", () => {
   assert.equal(one(d, [lineIn(d, "async function engineFor")]).kind, "driver-read");
   assert.equal(one(d, [lineIn(d, "async function movesBefore")]).kind, "driver-play");
   assert.equal(one("some/new/place.txt").kind, "other");
+  // A job or research that writes as the season plays replays; the serving tool and the packer change nothing in a run.
+  assert.equal(one("db/embeddings.js").kind, "results");
+  assert.equal(one("scripts/dev-test/e2e-serve.js").kind, "tooling");
+  assert.equal(one("scripts/dev-test/ui-review.js").kind, "review");
 });
 
 test("a checkpoint's times move to now: ISO times and dates, never a sentinel or words", () => {
