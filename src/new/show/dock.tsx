@@ -79,6 +79,11 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const lockedIn = !inWindow && watching != null && yours.includes(watching);
   // On air with nothing open (a game At airtime, or locked by hand): never a time already past (the check).
   const lockedNow = !inWindow && !lockedIn && !!up?.live && yours.includes(up.number);
+  // Behind in a game played together, your own week locked at airtime and a later one open (BACKLOG 460: the sheet said "Episode 6 ·
+  // change it until you start watching" for a locked week): the sheet leads with the open one, as the strip does.
+  const moving = (show.play ?? []).filter((g) => g.lineup || g.pick);
+  const shut = (g: GameView) => (g.lineup ? g.lineup.locked : !g.pick?.open);
+  const ahead = moving.length > 0 && moving.every(shut) ? (moving.find((g) => g.ahead && !g.over)?.ahead ?? null) : null;
   const subtitle = !settable
     ? undefined
     : inWindow
@@ -87,6 +92,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       ? `Episode ${watching} · locked in`
     : lockedNow
       ? `Episode ${up!.number} · locked at airtime`
+    : ahead
+      ? `Episode ${ahead.episode}` // (when it locks is the row's: said once, e3f's check)
       : yours.length > 1
       ? `Episodes ${yours.join(" and ")}`
       : yours.length === 1
@@ -356,8 +363,11 @@ function MovesBody({
   const index = Math.max(0, tabs.findIndex((t) => t.key === seg));
   const panel = (t: SheetTab) => {
     const g = game(t.leagueId);
+    // Behind in a game played together, your week locked and a later one open (BACKLOG 460): that one's row under it, as on the game page.
+    const aheadRow = g?.ahead && !g.over && place === "sheet" ? <AheadRow show={show} seasonId={seasonId} game={g} /> : null;
     if (t.kind === "lineup" && g)
       return (
+        <>
         <LineupPanel
           g={g}
           starters={lineups[g.leagueId] ?? []}
@@ -376,6 +386,8 @@ function MovesBody({
           couchId={show.couch?.id ?? null}
           pieces={{ captain: captains[g.leagueId] ?? null, onCaptain: (id) => setCaptains((x) => ({ ...x, [g.leagueId]: id })), slots: slotPicks[g.leagueId] ?? {}, onSlot: (slot, id) => setSlotPicks((x) => ({ ...x, [g.leagueId]: { ...(x[g.leagueId] ?? {}), [slot]: id } })) }}
         />
+        {aheadRow}
+        </>
       );
     if (t.kind === "pool" && g)
       return (
@@ -404,6 +416,7 @@ function MovesBody({
         {g.pick?.blind && (picks[g.leagueId] ?? [])[0] && (
           <PickBackupRows g={g} pick={(picks[g.leagueId] ?? [])[0]} order={pickBackupOrder(g, (picks[g.leagueId] ?? [])[0], pickBackups[g.leagueId] ?? [])} onOrder={(b) => setPickBackups((x) => ({ ...x, [g.leagueId]: b }))} />
         )}
+        {aheadRow}
         </>
       );
     if (t.kind === "predict") return <PredictPanel play={play} guesses={guesses} onGuess={(k, v) => setGuesses((x) => ({ ...x, [k]: v }))} />;
@@ -681,7 +694,9 @@ function LineupPanel({
   // A name on the Stats side opens the person (their episodes, their number), Start or Bench at the foot; Back returns here.
   const [openedName, setOpenedName] = useState<string | null>(null);
   const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
-  if (g.revealFirst) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can start" />;
+  // Revealing decides who you can start: only while the lineup can still change (a strict seat behind: its week locked at airtime,
+  // nothing waits on the reveal; BACKLOG 460).
+  if (g.revealFirst && !l?.locked) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can start" />;
   if (!l) return <Note>{g.blocked ? `${g.blocked}: nothing to set.` : "No episode to set a lineup for yet."}</Note>;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   // The captain (score.captain): the twists' for this episode, one source.
@@ -1238,7 +1253,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
   const p = g.pick;
   // Round 5 (B2): which of the two places a face tap fills (a pool with a second pick).
   const [place, setPlace] = useState<"first" | "second">("first");
-  if (g.revealFirst) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can pick" />;
+  if (g.revealFirst && p?.open !== false) return <RevealFirst seasonId={seasonId} episode={g.revealFirst} what="who you can pick" />;
   if (!p) return <Note>{g.blocked ? `${g.blocked}: nothing to pick.` : "No episode to pick for yet."}</Note>;
   if (!p.open) {
     const names = (p.picks.length ? p.picks : p.pick ? [p.pick] : []).map((id) => faceIn(g, id)?.name).filter((n): n is string => !!n).map(first);

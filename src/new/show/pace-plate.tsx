@@ -14,6 +14,8 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
+import { stripState, useStripGo } from "./strip";
+import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { Face } from "./parts";
@@ -353,6 +355,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const next = done?.reveals[k]?.next ?? null;
   const lineup = !!g?.lineup && !g?.pick;
   const nav = useNav();
+  const stripGo = useStripGo(show);
+  const due0 = stripState(show);
+  const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
   // A replacement owed after this episode: offered beside the way on (round e3r §6: Done led nowhere while one was due).
   const owed = show.moves.find((m) => m.kind === "pickup" && games.some((x) => x.leagueId === m.leagueId)) ?? null;
   // Where it leaves you (round e3r §6): your place and how it moved, the gap, or at the end who won; alone, your best lineup.
@@ -371,9 +376,16 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
     }
     if (x.table.length === 1) {
       const b = x.gameType === "active-roster" ? bestLineup(y, slotsOf(x)) : null;
-      return b ? `${b.pct}% of your best lineup so far.` : `${y.total} so far.`;
+      // (At the end the yardstick is the season's: no "so far", round e3f.)
+      const sofar = x.over ? "" : " so far";
+      return b ? `${b.pct}% of your best lineup${sofar}.` : `${y.total}${sofar}.`;
     }
+    // Round e3f: decided as far as everyone else has played, waiting on whoever is still to play (one source with the game page).
+    const waits = waitingWords(show.words, x);
+    if (waits) return `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.`;
     if (x.over) {
+      const e = endingWords(x);
+      if (e) return `${e}.`;
       const champ = [...x.table].sort((a, b) => a.place - b.place)[0];
       return champ?.you ? "You won." : `${champ ? `${champ.name.split(" ")[0]} won` : "It's over"} · ${finishLine(x.table, y).replace(/^Finished/, "you finished")}.`;
     }
@@ -431,14 +443,34 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
             See how you finished
           </Btn>
         ) : (
-          // Caught up on a season still airing: you play the next one as it airs, like everyone there.
+          // Caught up on a season still airing: you play the next one as it airs, like everyone there. A move due for it first
+          // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
           <>
             <p data-pace-caught-up className="text-center text-[14px] text-muted-foreground">
               You&rsquo;re caught up: {epName(show.words, r.episode + 1, "short")} is next, as it airs.
             </p>
-            <Btn tone="ink" wide data-pace-done onClick={onClose}>
-              Done
-            </Btn>
+            {dueMove && (
+              <Btn
+                tone="ink"
+                wide
+                data-reveal-move={dueMove.tag}
+                onClick={() => {
+                  onClose();
+                  stripGo(dueMove);
+                }}
+              >
+                {dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`}
+              </Btn>
+            )}
+            {dueMove ? (
+              <button type="button" data-pace-done onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+                Done for now
+              </button>
+            ) : (
+              <Btn tone="ink" wide data-pace-done onClick={onClose}>
+                Done
+              </Btn>
+            )}
           </>
         )}
       </div>

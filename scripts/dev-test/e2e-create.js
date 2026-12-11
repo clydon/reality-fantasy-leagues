@@ -48,7 +48,8 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const has = (k) => args.includes(`--${k}`);
-const DBNAME = opt("db", "reality_fantasy_leagues");
+// The database .env.local names (the main folder's reality_fantasy_leagues; a lane's own copy, which its dev server reads), unless --db.
+const DBNAME = opt("db", /\/([^/?]+)(\?.*)?$/.exec(process.env.AUTH_DATABASE_URL || "")?.[1] || "reality_fantasy_leagues");
 process.env.AUTH_DATABASE_URL = (process.env.AUTH_DATABASE_URL || "").replace(/\/([^/?]+)(\?.*)?$/, (m, d, q) => `/${DBNAME}${q ?? ""}`);
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL)) throw new Error("e2e-create runs against a local database only");
 process.env.BASE = opt("base-url", process.env.BASE || "http://localhost:3013");
@@ -490,9 +491,10 @@ async function openBase(p, label) {
   await wait(p, 400);
   if (moment) await tap(p, `[data-gallery-moment-pick="${moment}"]`, `Which moment: ${moment}`);
 }
-async function shot(p, file, { whole = false } = {}) {
+// `pause`: the wait before the shot (a caller that has already waited for the page to settle passes 0: e2e-play.js's settle).
+async function shot(p, file, { whole = false, pause = 300 } = {}) {
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await wait(p, 300);
+  if (pause) await wait(p, pause);
   if (!whole) return p.screenshot({ path: file, type: "jpeg", quality: 80 });
   const tall = await p.evaluate(() => {
     const d = [...document.querySelectorAll('[role="dialog"]')].filter((e) => e.getBoundingClientRect().height > 0).at(-1);

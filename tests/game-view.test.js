@@ -150,3 +150,35 @@ test("a watcher (on the couch, no seat) reads what players read about the game, 
   assert.equal(behind.through, 3);
   assert.ok(behind.castWeeks.episodes.every((n) => n <= 3), `weeks past the mark: ${behind.castWeeks.episodes}`);
 });
+
+test("at its own pace a season waits for whoever is still to play, their weeks provisional (round e3f)", () => {
+  const ended = () => {
+    const st = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "active-roster", EPISODES))));
+    st.settings = { ...(st.settings ?? {}), ownPace: true };
+    // (The demo locks each played episode by hand: Backstage's lock ends the wait for everyone, so a pace season has none.)
+    for (const e of st.episodes) delete e.lineupsLocked;
+    return st;
+  };
+  const state = ended();
+  const me = ann(state);
+  const bo = state.players.find((p) => p.name === "bo").id;
+  const cy = state.players.find((p) => p.name === "cy").id;
+  const marks = new Map([[me, EPISODES], [bo, EPISODES - 2], [cy, EPISODES]]);
+  const g = gameView(ref("active-roster"), state, me, EPISODES, userOf, undefined, { marks });
+  assert.equal(g.over, false, "not over while bo still has two episodes to play");
+  assert.deepEqual(g.waitingOn.seats, [{ name: "bo", from: EPISODES - 1, to: EPISODES }]);
+  assert.ok(g.waitingOn.leaders.length >= 1);
+  assert.deepEqual(g.table.find((r) => r.playerId === bo).toPlay, [EPISODES - 1, EPISODES]);
+  const squares = g.plays.rows[bo];
+  assert.ok(squares.filter((x) => x.episode >= EPISODES - 1).every((x) => x.provisional), "bo's last two squares provisional");
+  assert.ok(squares.filter((x) => x.episode < EPISODES - 1).every((x) => !x.provisional));
+  assert.ok(g.plays.rows[cy].every((x) => !x.provisional));
+  // Everyone has played: decided.
+  const all = gameView(ref("active-roster"), ended(), me, EPISODES, userOf, undefined, { marks: new Map([[me, EPISODES], [bo, EPISODES], [cy, EPISODES]]) });
+  assert.equal(all.over, true);
+  assert.equal(all.waitingOn, null);
+  // Played together (no own pace): decided at once, whatever anyone's mark.
+  const together = league("active-roster");
+  const t = gameView(ref("active-roster"), S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "active-roster", EPISODES)))), ann(together), EPISODES, userOf, undefined, { marks });
+  assert.ok(!t.waitingOn);
+});

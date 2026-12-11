@@ -8,10 +8,12 @@
 //                                             paths first), every case's shots for each; writes .ui-atlas/review/<run>/<group>.manifest.json
 //                                             and index.json (the groups, largest first)
 //   node scripts/dev-test/ui-review.js pack   --from=play --run=e3 [--from-dir=.ui-atlas/e2e/play]
-//                                             [--only=<run prefix>, e.g. lives-: one base's runs]
-//                                             E3's runs (e2e-play.js) by mark: mark-first, mark-mid, mark-eve, mark-end and moves, each
+//                                             [--only=<run prefix>, e.g. lives-: one base's runs] [--looks]
+//                                             --looks: a mark's latest look from a checkpoint (e2e-play.js look --mark: its
+//                                             look-<checkpoint>/ frames and checks, its watch along too) in place of the run's own pass, where there is one
+//                                             E3's runs (e2e-play.js) in three groups: marks-first-mid, marks-eve-end and moves, each
 //                                             run's seats with their shots and the mark's objective checks beside them
-//   node scripts/dev-test/ui-review.js report --run=<name>    merges .ui-atlas/review/<run>/verdicts/*.json into review.md: the
+//   node scripts/dev-test/ui-review.js report --run=<name>    merges .ui-atlas/review/<run>/verdicts/*.json into review.md (and each verdict's `missing`): the
 //                                             verdicts per screen, then each asked-for change with how many groups ask it
 //
 // A manifest: { group, base, rubric, ideas: [{ id, what, words, tape, cases: { couch|solo|bots: { objective, shots: [{ file, screen }] } } }] }.
@@ -120,13 +122,20 @@ function report() {
   for (const c of [...changes.values()].sort((a, b) => b.groups.size - a.groups.size)) lines.push(`- **${c.screen}** (${c.kind}, ${c.groups.size} group${c.groups.size === 1 ? "" : "s"}: ${[...c.groups].join(", ")}): ${c.change}. *Seen:* ${c.what}`);
   lines.push("", "## Each group", "");
   for (const v of vs) lines.push(`- **${v.group}:** ${v.summary || ""}`);
+  // What each reviewer needed and the pack didn't carry (a verdict's `missing`): the packs' and the driver's gaps, not the game's.
+  const gaps = vs.filter((v) => Array.isArray(v.missing) && v.missing.length);
+  if (gaps.length) {
+    lines.push("", "## What the packs didn't carry", "");
+    for (const v of gaps) for (const x of v.missing) lines.push(`- **${v.group}:** ${x}`);
+  }
   fs.writeFileSync(path.join(OUT, "review.md"), lines.join("\n") + "\n");
   console.log(`${vs.length} verdicts merged: ${path.join(OUT, "review.md")}`);
 }
 
 /**
- * E3's runs (e2e-play.js: .ui-atlas/e2e/play/<run>/run.json), packed by mark: one group for each of the four marks (the first move,
- * mid-season, the finale's eve, the end) and one for the playing seat's moves (the draft, the lineup sheet, waivers). Each group holds,
+ * E3's runs (e2e-play.js: .ui-atlas/e2e/play/<run>/run.json), packed for the three reviewers (PLAN-e2e-games.md, "Three reviewers,
+ * not five"): the first move with mid-season (marks-first-mid), the finale's eve with the end (marks-eve-end), and the playing seat's
+ * moves (the draft, the lineup sheet, waivers, the watch along). Each marks group holds, by mark,
  * for every run (a base, a case, a pace), the seats' shots at that mark with what each shot is, and the mark's objective checks beside
  * them (pass/fail by script, from the run: never this stage's). Couch runs keep every seat (the archetypes); solo and bots their playing
  * seat (and bots' standings show the computer player).
@@ -140,14 +149,26 @@ function packPlay() {
   // --only=<prefix>: one base's runs (lives-, fantasy-), when the folder holds several.
   const only = opt("only", null);
   const runs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "run.json")) && (!only || d.startsWith(only))) : [];
-  const groups = { "mark-first": [], "mark-mid": [], "mark-eve": [], "mark-end": [], moves: [] };
+  const groups = { "marks-first-mid": [], "marks-eve-end": [], moves: [] };
+  const groupOf = { first: "marks-first-mid", forgot: "marks-first-mid", binging: "marks-first-mid", mid: "marks-first-mid", eve: "marks-eve-end", end: "marks-eve-end" };
   for (const name of runs) {
     const r = JSON.parse(fs.readFileSync(path.join(root, name, "run.json"), "utf8"));
     const keep = (arch) => r.case === "couch" || arch === "live";
-    for (const mark of ["first", "mid", "eve", "end"]) {
-      const dir = path.join(root, name, `mark-${mark}`);
+    // forgot and binging: the archetypes' own moments (e2e-play.js cpName), from looks only (a pass has no folder for them).
+    for (const mark of ["first", "forgot", "binging", "mid", "eve", "end"]) {
+      // --looks: the mark's latest look (fresh frames after a fix), else the pass.
+      const lk = args.includes("--looks") ? Object.values(r.looks || {}).filter((x) => x.label === mark && fs.existsSync(path.join(root, name, `look-${x.checkpoint}`))).sort((a, b) => Date.parse(b.when) - Date.parse(a.when))[0] : null;
+      const dir = path.join(root, name, lk ? `look-${lk.checkpoint}` : `mark-${mark}`);
       if (!fs.existsSync(dir)) continue;
       const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jpg"));
+      // look --open's screens (e2e-play.js EXTRAS): what each frame is, and which rows didn't open and why (BACKLOG 462).
+      const extras = fs.existsSync(path.join(dir, "extras.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "extras.json"), "utf8")) : [];
+      const extraWhat = Object.fromEntries(extras.filter((x) => x.file).flatMap((x) => [[path.basename(x.file), x.what + (x.warned === false ? " (nothing on screen warned of the empty spot)" : "")], [path.basename(x.file).replace(/\.jpg$/, "-full.jpg"), `${x.what}, its whole length`], ...(x.before ? [[path.basename(x.before), `${x.what}: before the change`]] : [])]));
+      // The flows' steps between (e2e-play.js FLOWS).
+      for (const f of files) {
+        const step = /-f-fa-1-list\.jpg$/.test(f) ? "a free-agent pickup: who's free" : /-f-fa-2-drop\.jpg$/.test(f) ? "a free-agent pickup: who goes for them" : null;
+        if (step && !extraWhat[f]) extraWhat[f] = step;
+      }
       const seats = [];
       for (const seat of r.seats) {
         if (!keep(seat.arch)) continue;
@@ -156,18 +177,23 @@ function packPlay() {
             .filter((f) => f.startsWith(`${tag}-`) && (tag.endsWith("-after") || !f.startsWith(`${seat.arch}-after-`)))
             .map((f) => {
               const k = f.replace(`${tag}-`, "").replace(/\.jpg$/, "");
-              return { file: path.join(dir, f), screen: PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : /^replay-/.test(k) ? `the reveal of their latest episode, replayed (${k.replace(/^replay-\d+-/, "")})` : k) };
+              return { file: path.join(dir, f), screen: extraWhat[f] || PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : /^replay-/.test(k) ? `the reveal of their latest episode, replayed (${k.replace(/^replay-\d+-/, "")})` : k) };
             });
           if (!shots.length) continue;
-          const m = r.marks && r.marks[mark];
+          const m = lk || (r.marks && r.marks[mark]);
           const look = m && m.seats && (m.seats[tag.endsWith("-after") ? `${seat.label} at the end` : seat.label]);
           // What this seat was told up to this mark (the bell's rows, what each push said): the reviewers judge the words too.
           const prev = { first: 0, mid: r.marks?.first?.at ?? 0, eve: r.marks?.mid?.at ?? 0, end: r.marks?.eve?.at ?? 0 }[mark] ?? 0;
-          const told = (r.pushes || []).filter((x) => x.seat === seat.label && x.episode > prev && x.episode <= ((r.marks && r.marks[mark] && r.marks[mark].at) ?? 99)).map((x) => `Ep ${x.episode} · ${x.type}: ${x.title} · ${x.body}`);
-          seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots, pushes: told });
+          // The first mark is the moves before Ep 1 airs: that episode's results and claims come after it.
+          const at = (r.marks && r.marks[mark] && r.marks[mark].at) ?? 99;
+          const told = (r.pushes || []).filter((x) => x.seat === seat.label && x.episode > prev && x.episode <= at && !(mark === "first" && x.episode === at && /^(episodeResults|waivers)$/.test(x.type))).map((x) => `Ep ${x.episode} · ${x.type}: ${x.title} · ${x.body}`);
+          const notOpened = extras.filter((x) => x.seat === seat.label && !x.file && !tag.endsWith("-after")).map((x) => `${x.what}: ${x.why}`);
+          seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots, pushes: told, ...(notOpened.length ? { notOpened } : {}) });
         }
       }
-      if (seats.length) groups[`mark-${mark}`].push({ run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, seats });
+      // The app's clock when the frames were taken (a look's restore moves every time to then): the lock times on screen are read against it.
+      const clock = lk ? lk.when : (r.marks && r.marks[mark] && r.marks[mark].when) || null;
+      if (seats.length) groups[groupOf[mark]].push({ mark, clock, run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, ...(lk ? { look: { checkpoint: lk.checkpoint, when: lk.when } } : {}), seats });
     }
     // The moves sampled: the making and the draft whole; the weeks the walks differ (Episodes 1 to 3: the strip, the game page, Back, a
     // mis-tap), the first waiver week and the finale's.
@@ -175,13 +201,29 @@ function packPlay() {
     const sampled = (d, f) => d !== "moves" || new RegExp(`^ep(1|2|3|${firstWaiver || 0}|${r.season ? r.season.episodeCount : 13})-`).test(f);
     // The watch along while an episode airs (e2e-play.js watch/: the first episode, mid-season, the finale's eve).
     const mv = ["0-made", "0-draft", "moves", "watch"].flatMap((d) => (fs.existsSync(path.join(root, name, d)) ? fs.readdirSync(path.join(root, name, d)).filter((f) => f.endsWith(".jpg") && sampled(d, f)).map((f) => ({ file: path.join(root, name, d, f), screen: `${d.replace(/^0-/, "")}: ${f.replace(/\.jpg$/, "")}` })) : []));
+    // --looks: a look's watch along (look --watch: look-<checkpoint>/watch/) in place of the pass's, the newest of each episode's frame.
+    if (args.includes("--looks")) {
+      const newer = fs.readdirSync(path.join(root, name)).filter((d) => d.startsWith("look-") && fs.existsSync(path.join(root, name, d, "watch"))).flatMap((d) => fs.readdirSync(path.join(root, name, d, "watch")).filter((f) => f.endsWith(".jpg")).map((f) => ({ f, file: path.join(root, name, d, "watch", f) })));
+      for (const x of newer) {
+        const at = mv.findIndex((m) => m.screen === `watch: ${x.f.replace(/\.jpg$/, "")}`);
+        const shot = { file: x.file, screen: `watch: ${x.f.replace(/\.jpg$/, "")}` };
+        if (at < 0) mv.push(shot);
+        else if (fs.statSync(x.file).mtimeMs > fs.statSync(mv[at].file).mtimeMs) mv[at] = shot;
+      }
+    }
     if (mv.length) groups.moves.push({ run: name, case: r.case, pace: r.pace, base: r.base, guards: [...((r.draft && r.draft.guards) || []), ...(r.guards || [])], steps: r.steps, shots: mv });
   }
   fs.mkdirSync(path.join(OUT, "verdicts"), { recursive: true });
   const index = [];
   for (const [g, runsIn] of Object.entries(groups)) {
     if (!runsIn.length) continue;
-    const m = { group: g, rubric: RUBRIC, runs: runsIn, verdict: path.join(OUT, "verdicts", `${g}.json`) };
+    // What the frames can't show, said once so a reviewer doesn't hunt for it (the e3-fast review's `missing` lists, 2026-12-11).
+    const notes = [
+      "pushes are the words each seat was sent between marks in the run's own season (their send time isn't kept); the bell's inbox as the seat reads it is a frame where the look opened it (look --open: 'the bell's inbox')",
+      "each run entry's clock is the app's time when its frames were taken: read a frame's lock times and 'in N hours' against it",
+      "a seat's notOpened lists the screens look --open tried and couldn't open at that moment, and why (not on the seat's screen then)",
+    ];
+    const m = { group: g, rubric: RUBRIC, notes, runs: runsIn, verdict: path.join(OUT, "verdicts", `${g}.json`) };
     fs.writeFileSync(path.join(OUT, `${g}.manifest.json`), JSON.stringify(m, null, 1));
     index.push({ group: g, runs: runsIn.length, shots: runsIn.reduce((n, x) => n + (x.shots ? x.shots.length : x.seats.reduce((k, y) => k + y.shots.length, 0)), 0), manifest: path.join(OUT, `${g}.manifest.json`) });
   }

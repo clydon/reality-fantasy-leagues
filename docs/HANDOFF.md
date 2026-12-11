@@ -325,9 +325,11 @@ Newest first. The plan or archive section named holds the detail.
   one tally control (BACKLOG 455) with the ledger rule, one lock form, solo's yardstick, the computer player, own-pace reminders. The
   driver now shoots every surface a game touches (Games tab, every seat's reveal, the watch along, Start a game, pushes as words).
   Own-pace couch replay: 40/36/35/38 at the marks, 20/20 at the end, 0 overlaps, 0 leaking pushes; story
-  https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. Left: BACKLOG 458. BACKLOG 459 (faster runs) runs in its own session and worktree,
-  on a branch off e3-midseason (merged back after the review). **Next:** the betting pool (14), a sports tape and the NFL lineup, the
+  https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. Left: BACKLOG 458. BACKLOG 459 (faster runs) merged in from
+  `e3-fast` (2026-12-11). **Next:** the betting pool (14), a sports tape and the NFL lineup, the
   rest, every other idea by writes, E4.
+  **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
+  https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to

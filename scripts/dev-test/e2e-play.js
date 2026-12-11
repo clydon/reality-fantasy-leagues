@@ -19,7 +19,7 @@
 //
 //   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
-//        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
+//        a run is <base>-<case>-<pace> (or --name=<run>, with --seats=k so its people play no other run); it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //        --waivers=noclaim: midseason moves you can't miss (PLAN-e2e-games.md, E3's coverage map; round e3m): the game's waivers
 //        set as the couch's real Weekly Start/Bench (Backstage, as a commissioner would: swap windows every 3 episodes with 2
@@ -27,7 +27,10 @@
 //        Forgetter, Joanna's archetype, and the Fan, behind) read on Tonight, the game page and Waivers against the engine: the
 //        open move named (from their own mark), a swap window named even with a full team, its close time said, and a week or a
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
-//        <run>/midseason/.
+//        <run>/midseason/, a week's only when one of its checks fails (--shots=all: every week's).
+//        Speed (BACKLOG 459 (3), (5)): a page is read once it has settled (its own marker, no skeleton, a quiet DOM: settle()), never
+//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep); results
+//        filed here aren't embedded (EMBED_RESEARCH=off); e2e-serve.js serves a production build for a long pass.
 //        Notifications and pushes (the user, 2026-12-10): the hourly reminder job runs on the run's own game at the reminder times (a
 //        day and two hours before airtime, after it at own pace), and after each episode every seat's notifications (the bell's rows,
 //        what a push says) are kept in run.json `pushes` for the reviewers, with a check that none gives away an episode the seat
@@ -39,6 +42,34 @@
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
 //   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
 //        (no moves, no reveals): <run>/mark-look/, NOT lines for what fails (checks written after a run, or a fix landed since)
+//   node scripts/dev-test/e2e-play.js look   --mark=<checkpoint> [--seat=<arch|label>] [--watch] [--stay] [--max-min=10]   (BACKLOG 459 (1))
+//   node scripts/dev-test/e2e-play.js explore --mark=<checkpoint> | --done    load a moment and leave it for a person or Claude to walk
+//        through (prints each seat's sign-in, the couch and the pages); --done puts the run back; run and look refuse meanwhile
+//        --mark=forgot (the Forgetter inside the week it forgot) and --mark=binging (the Drive-by before its binge) besides the marks;
+//        [--open[=all|live,behind]]: also open the screens a mark doesn't (EXTRAS: Scores, Rules, the claim sheet, a computer
+//        player's sheet, the move sheet's Stats, Waivers whole and its sheets, the hub and the bell's inbox) for those seats (BACKLOG 462)
+//        the run's rows restored to a checkpoint (run-checkpoint.js: every row of its season copy and its game, times moved to now)
+//        and that moment read again as the run read it: at a mark (first, mid, eve, end) the whole mark (each seat's pages at 390, both
+//        views, the playing seat's reveal in the browser, the others' replays, at the end the catch-ups); at any other checkpoint each
+//        seat's pages. --watch (an ep<n>-moves checkpoint, or first) also puts that episode on air and shoots the watch along. Frames
+//        in <run>/look-<checkpoint>/, the checks in run.json `looks`, each check that changed against the run's own mark printed.
+//        Then the run's latest checkpoint is put back (--stay leaves the copy at the one looked at). A screen-only fix, confirmed in
+//        minutes. Checkpoints: made, drafted, ep<n>-moves (the moves made, before it airs; first is ep1-moves), ep<n> (its results
+//        in, everyone watched as their habit; mid, eve and end are these), played (the end mark done, everyone caught up).
+//   node scripts/dev-test/e2e-play.js run    … --from=<checkpoint>   the run's rows and run.json restored to a checkpoint, then played
+//        on from there (an engine fix that changes the season from mid-season on, without the making and the draft again)
+//   node scripts/dev-test/e2e-play.js checkpoints --case=… --pace=…   a run's checkpoints (name, episode, when, size)
+//   node scripts/dev-test/e2e-play.js plan [--since=<ref>] [--files=a,b] [--base=<base>] [--all-cases] [--gate] [--go [--jobs=N]]
+//        (BACKLOG 459 (2); --jobs: N runs' steps side by side, each run's own in turn)
+//        what a change reaches (e2e-impact.js: each changed file's class, from git's diff since the code the runs' checkpoints were
+//        taken on, else what isn't committed), as steps on the runs that exist: a screen or a read, looks from checkpoints at the marks
+//        it shows at (watch along: --watch at Ep 1, mid, eve; waivers: the noclaim weeks); a write, a job or the driver's playing, a
+//        dry run from drafted --through=3; the engine, a replay of the bases its blocks play (from made when the draft's touched);
+//        and what it didn't run, with why (a screen no look opens, a base with no run, solo and bots unless the diff names them or
+//        --all-cases, the six-way gate unless --gate). Its mode: small or big redesign, engine change, driver change, new game or
+//        base (--base with no run: the dry run first). Writes play/plan.md and plan.json; --go runs the steps, then `report`.
+//   node scripts/dev-test/e2e-play.js checkpoint  --case=… --pace=… [--name=now]   the run's rows as they stand now, kept (a run
+//        from before checkpoints, or a moment set up by hand)
 //   node scripts/dev-test/e2e-play.js overlaps --case=… --pace=…   words over words on each seat's game page and Tonight as the run
 //        left them (overlaps.js): <run>/overlaps.json, OVERLAP lines; --shoot also shoots them into <run>/final/
 //
@@ -62,11 +93,14 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const has = (k) => args.includes(`--${k}`);
-const DBNAME = opt("db", "reality_fantasy_leagues");
+// The database .env.local names (the main folder's reality_fantasy_leagues; a lane's own copy, which its dev server reads), unless --db.
+const DBNAME = opt("db", /\/([^/?]+)(\?.*)?$/.exec(process.env.AUTH_DATABASE_URL || "")?.[1] || "reality_fantasy_leagues");
 process.env.AUTH_DATABASE_URL = (process.env.AUTH_DATABASE_URL || "").replace(/\/([^/?]+)(\?.*)?$/, (m, d, q) => `/${DBNAME}${q ?? ""}`);
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL)) throw new Error("e2e-play runs against a local database only");
 process.env.BASE = opt("base-url", process.env.BASE || "http://localhost:3013");
 const BASE = process.env.BASE;
+// Results filed here (playtest.js fileResults, in this process) skip research's embedding: no screen a run reads uses it (db/embeddings.js).
+process.env.EMBED_RESEARCH ||= "off";
 const W = 390, H = 844;
 const CASE = opt("case", "couch");
 if (!["couch", "solo", "bots"].includes(CASE)) throw new Error("--case is couch, solo or bots");
@@ -75,7 +109,11 @@ if (!["own", "strict"].includes(PACE)) throw new Error("--pace is own or strict"
 const BASE_ID = opt("base", "fantasy");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
 const NOCLAIM = opt("waivers") === "noclaim";
-const RUN = `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
+// --name=<run>: a run's own name in place of <base>-<case>-<pace>, so a second run of one base (or another session's) never shares
+// a folder or zt rows; pair it with --seats=k (e2e-create.js up --shards=k) so its people aren't in another run's games.
+const NAMED = opt("name", null);
+if (NAMED && !/^[a-z0-9][a-z0-9-]*$/.test(NAMED)) throw new Error("--name is lowercase letters, digits and -");
+const RUN = NAMED || `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
 const ROOT = path.resolve(".ui-atlas/e2e/play");
 const OUT = path.join(ROOT, RUN);
 const CHECKPOINT = path.join(OUT, "run.json");
@@ -105,6 +143,112 @@ function save(r) {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(CHECKPOINT, JSON.stringify(r, null, 1));
 }
+
+// ---------- checkpoints of the run's rows (BACKLOG 459 (1): run-checkpoint.js) ----------
+
+const CP = require("./run-checkpoint");
+const CP_DIR = path.join(OUT, "checkpoints");
+const cpFile = (name) => path.join(CP_DIR, `${name}.json.gz`);
+const cpRoots = () => CP.rootsOf({ showSlug: SLUG });
+/** The run's rows as they stand, with run.json as it stands, kept as <run>/checkpoints/<name>.json.gz; listed in r.checkpoints. */
+async function checkpoint(r, name, n) {
+  const snap = await CP.capture(pool(), cpRoots());
+  Object.assign(snap, { name, episode: n, commit: headOf(), run: JSON.parse(JSON.stringify(r)) });
+  CP.write(cpFile(name), snap);
+  (r.checkpoints ||= {})[name] = { episode: n, at: snap.takenAt, commit: snap.commit };
+  save(r);
+}
+/** The code a checkpoint was taken on: HEAD's commit, "+" when src/ or db/ had changes not committed (the planner diffs from it). */
+function headOf() {
+  try {
+    const git = (a) => spawnSync("git", a, { encoding: "utf8" }).stdout.trim();
+    return git(["rev-parse", "--short", "HEAD"]) + (git(["status", "--porcelain", "--", "src", "db"]) ? "+" : "");
+  } catch {
+    return null;
+  }
+}
+/** A mark's name (first, mid, eve, end) as the checkpoint it reads, else the name itself. */
+function cpName(r, name) {
+  const M = marksOf(r.season.episodeCount);
+  // Besides the four marks, two archetypes' own moments (BACKLOG 462): the Forgetter inside the week it forgot, and the Drive-by
+  // with every episode before mid-season unrevealed (the binge to come).
+  const alias = { first: "ep1-moves", mid: `ep${M.mid}`, eve: `ep${M.eve}`, end: `ep${M.end}`, forgot: `ep${FORGET}`, binging: `ep${M.mid - 1}` };
+  return (r.checkpoints || {})[name] ? name : alias[name] || name;
+}
+/** The checkpoint restored: the rows put back (times moved to now), and the run as it stood then (its pushes' clock moved too, so
+ *  the bell's rows aren't read twice). */
+async function restoreTo(r, name) {
+  const real = cpName(r, name);
+  // A checkpoint from before a replay from an earlier one (stale: the old code's rows) still restores: the rows are only data.
+  if ((r.checkpoints || {})[real] && r.checkpoints[real].stale) log(`${real} is from before the replay from ${r.checkpoints[real].stale}: the rows the old code left`);
+  if (!(r.checkpoints || {})[real] || !fs.existsSync(cpFile(real)))
+    throw new Error(`${RUN} has no checkpoint "${name}"${real !== name ? ` (${real})` : ""}: it has ${Object.keys(r.checkpoints || {}).join(", ") || "none (a run from before checkpoints: play it again, or keep its state now with `checkpoint`)"}`);
+  const snap = CP.read(cpFile(real));
+  const done = await CP.restore(pool(), snap, { roots: cpRoots() });
+  const r0 = snap.run;
+  r0.pushedAt = Object.fromEntries(r0.seats.map((s) => [s.label, CP.shiftTime((r0.pushedAt || {})[s.label] || r0.started, done.shiftedMs)]));
+  log(`restored ${real} (${done.rows} rows in ${done.tables} tables, times +${Math.round(done.shiftedMs / 60000)} min)`);
+  return { r0, snap, real, done };
+}
+/** A run playing holds <run>/running.json (its pid): a look or a checkpoint restores and reads the same rows, so it waits. */
+const LOCK = path.join(OUT, "running.json");
+function playing() {
+  if (!fs.existsSync(LOCK)) return null;
+  const l = JSON.parse(fs.readFileSync(LOCK, "utf8"));
+  try {
+    process.kill(l.pid, 0);
+    return l;
+  } catch {
+    return null;
+  }
+}
+function refuseWhilePlaying() {
+  const l = playing();
+  if (l && l.pid !== process.pid) throw new Error(`${RUN} is playing (pid ${l.pid} since ${l.at}): a look would restore its rows under it. Wait for it, or stop it first.`);
+  const x = exploring();
+  if (x && cmd !== "explore") throw new Error(`${RUN} is loaded at ${x.checkpoint} for exploring (since ${x.at}): \`explore --done\` puts its rows back first`);
+}
+/** explore's note that the run's rows sit at a checkpoint for a person or Claude to walk through (<run>/exploring.json), or null. */
+const EXPLORING = () => path.join(OUT, "exploring.json");
+const exploring = () => (fs.existsSync(EXPLORING()) ? JSON.parse(fs.readFileSync(EXPLORING(), "utf8")) : null);
+
+/** explore --mark=<checkpoint>: the run's rows loaded at that moment and left there, and how to walk it as each seat (who they are, the
+ *  sign-in, the pages); `explore --done` puts the run back where it was. Nothing else plays this run meanwhile (refuseWhilePlaying). */
+async function explore() {
+  const r = load();
+  if (!r) throw new Error(`no run ${RUN} to explore`);
+  if (has("done")) {
+    const x = exploring();
+    const latest = latestOf(r);
+    if (latest) await restoreTo(r, latest);
+    if (fs.existsSync(EXPLORING())) fs.unlinkSync(EXPLORING());
+    return log(x ? `done exploring ${x.checkpoint}: the run's rows are back at ${latest}` : `nothing was loaded; the run's rows are at ${latest}`);
+  }
+  if (!opt("mark", null)) throw new Error("explore needs --mark=<checkpoint> (first, mid, eve, end, forgot, binging, ep<n>, ep<n>-moves, made, drafted, last: `checkpoints` lists them), or --done");
+  refuseWhilePlaying();
+  const { real, snap } = await restoreTo(r, opt("mark"));
+  fs.writeFileSync(EXPLORING(), JSON.stringify({ checkpoint: real, episode: snap.episode, at: new Date().toISOString(), pid: process.pid }, null, 1));
+  const st = await stateOf(r.leagueId);
+  const pass = harness().PASSWORD;
+  const lines = [
+    `${RUN} loaded at ${real} (Ep ${snap.episode}); the app at ${BASE}, its clock now (times moved by the restore).`,
+    `Sign in at ${BASE}/signin as one of these (test accounts on this machine's database only), then pick the couch if asked:`,
+  ];
+  for (const seat of r.seats.filter((x) => x.username)) lines.push(`  ${seat.label.padEnd(14)} ${seat.username.padEnd(26)} ${pass}   watched through Ep ${await seenOf(r, seat, st)} · ${seat.arch}`);
+  lines.push(
+    `The couch: localStorage gys.couch = ${r.couchId} (the seats sit on every show's couch: set it before the first page, as the driver does)`,
+    `Pages: ${BASE}/home · ${BASE}/show/${r.season.seasonId}/tonight · ${BASE}/show/${r.season.seasonId}/game/${r.leagueId} · ${BASE}/show/${r.season.seasonId}/waivers`,
+    `Moves are real writes on this copy: explore again from the same checkpoint to start over; \`explore --done\` when finished (run and look refuse until then).`
+  );
+  console.log(lines.join("\n"));
+}
+/** The run's latest checkpoint (where the run left its rows). */
+const latestOf = (r) => Object.entries(r.checkpoints || {}).filter(([, c]) => !c.stale).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at))[0]?.[0] || null;
+/** --seat=<arch, label or username>: only that seat's looks. */
+const seatsOn = (r) => {
+  const want = opt("seat", null);
+  return want ? r.seats.filter((s) => [s.arch, s.label, s.username].map((x) => String(x).toLowerCase()).includes(want.toLowerCase())) : r.seats;
+};
 
 // ---------- the season and the seats ----------
 
@@ -157,7 +301,7 @@ let B = null;
 async function browser(r) {
   if (B) return B;
   const { open } = require("./browser");
-  B = await open({ user: r.seats[0].username, pass: harness().PASSWORD, width: W, height: H, motion: "off" });
+  B = await open({ user: r.seats[0].username, pass: harness().PASSWORD, width: W, height: H, motion: "off", keep: true });
   await pickCouch(B.page, r.couchId);
   return B;
 }
@@ -170,7 +314,7 @@ async function pickCouch(p, couchId) {
 /** Another seat's browser, for its shots (opened and closed around them). */
 async function asSeat(seat, couchId, fn) {
   const { open } = require("./browser");
-  const b = await open({ user: seat.username, pass: harness().PASSWORD, width: W, height: H, motion: "off" });
+  const b = await open({ user: seat.username, pass: harness().PASSWORD, width: W, height: H, motion: "off", keep: true });
   await pickCouch(b.page, couchId);
   try {
     return await fn(b.page);
@@ -182,7 +326,58 @@ const apis = {};
 async function apiOf(seat) {
   if (apis[seat.username]) return apis[seat.username];
   const { api } = require("./browser");
-  return (apis[seat.username] = await api({ user: seat.username, pass: harness().PASSWORD }));
+  return (apis[seat.username] = await api({ user: seat.username, pass: harness().PASSWORD, keep: true }));
+}
+
+// ---------- reading a page without waiting on what isn't there (BACKLOG 459 (5)) ----------
+
+/** An element's text, spaces folded; "" at once when the page has none. A locator's innerText otherwise waits its 30 s for an element
+ *  that never comes (a lineup game's page has no pool line, a closed sheet no Save button): that wait was half of every look and
+ *  most of every episode. `ms`: wait that long for it first. */
+async function textOf(p, sel, ms = 0) {
+  const l = p.locator(sel).first();
+  if (ms) await l.waitFor({ state: "attached", timeout: ms }).catch(() => {});
+  return (await l.count()) ? (await l.innerText({ timeout: 5000 }).catch(() => "")).replace(/\s+/g, " ") : "";
+}
+/** An element's attribute, or null at once when the page has none. */
+async function attrOf(p, sel, name) {
+  const l = p.locator(sel).first();
+  return (await l.count()) ? l.getAttribute(name, { timeout: 5000 }).catch(() => null) : null;
+}
+/** The page settled, in place of a fixed sleep or networkidle (a page that polls never goes idle): `sel` there (the page's own
+ *  marker: a show tab's is `[data-loaded] [data-tab]`, ui/loaded.tsx's mark that its reads are in), nothing still a skeleton
+ *  ([aria-busy]), nothing changing for `quiet` ms (at most `max`), its fonts in. */
+async function settle(p, sel, { timeout = 60000, quiet = 300, max = 6000 } = {}) {
+  // A marker that never comes costs its whole timeout: said in the run's log, so a wrong marker is seen, not paid every week.
+  // `sel`: a selector, or a locator (a page whose states share no marker: `a.or(b)`).
+  if (sel) await (typeof sel === "string" ? p.locator(sel) : sel).first().waitFor({ timeout }).catch(() => log(`settle: ${sel} never appeared on ${p.url().replace(BASE, "")} (waited ${Math.round(timeout / 1000)} s)`));
+  await p
+    .evaluate(
+      ({ quiet, max }) =>
+        new Promise((done) => {
+          const start = performance.now();
+          let last = start;
+          const mo = new MutationObserver(() => (last = performance.now()));
+          mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+          const tick = () => {
+            const now = performance.now();
+            const busy = document.querySelector("[aria-busy]:not([aria-busy=false])");
+            if ((!busy && now - last >= quiet) || now - start >= max) {
+              mo.disconnect();
+              document.fonts.ready.then(() => done());
+            } else setTimeout(tick, 50);
+          };
+          setTimeout(tick, 50);
+        }),
+      { quiet, max },
+    )
+    .catch(() => {});
+}
+/** A show's tab, opened and settled. */
+async function tabOf(p, r, tab, query = "") {
+  await p.goto(`${BASE}/show/${r.season.seasonId}/${tab}${query}`, { waitUntil: "domcontentloaded" });
+  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+  await settle(p, "[data-loaded] [data-tab]");
 }
 
 // ---------- making the game ----------
@@ -362,6 +557,8 @@ async function draftStage(r) {
   await E2E.shot(p, path.join(dir, "1-game-before.jpg"));
   await p.locator("[data-draft-start]").first().click();
   await p.locator("button[data-draft-start]").first().waitFor({ timeout: 30000 });
+  // (Settled first: the reviewers couldn't read a frame caught mid-transition, BACKLOG 462.)
+  await settle(p, null, { quiet: 400, max: 3000 });
   await E2E.shot(p, path.join(dir, "2-draft-waiting.jpg"));
   await p.locator("button[data-draft-start]").first().click();
   await p.locator("[data-draft-wall] [data-tile]").first().waitFor({ timeout: 30000 });
@@ -428,6 +625,7 @@ async function draftStage(r) {
   D.guards.push({ what: "Back with 3 of 5 picked, then forward to the draft", expect: "the 3 still picked (nothing locked yet)", ok: mine.slice(0, 3).every((x) => kept.includes(x)), saw: `Back went to ${wentTo}; ${kept.length} still picked on return` });
   for (const id of mine) if (!(await chosen()).includes(id)) await tapTile(id);
   await E2E.shot(p, path.join(dir, "5-ready.jpg"));
+  await fullShot(p, path.join(dir, "5-ready-full.jpg"));
   await p.locator("[data-lock]").first().click();
   await p.waitForTimeout(1500);
   await E2E.shot(p, path.join(dir, "6-locked.jpg"));
@@ -455,8 +653,11 @@ async function draftStage(r) {
     if (res.status !== 200) r.problems.push(`${seat.label}'s draft lock: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
     D.picks[seat.username] = theirs;
   }
-  await p.waitForTimeout(2500);
+  // The others locked by the API, not this page: read again, so the reveal is the page's own and not "Waiting for 2 more" (BACKLOG 462).
+  await p.reload({ waitUntil: "domcontentloaded" });
+  await settle(p, "[data-blind-reveal], [data-league-tab-button], [data-draft-wall]", { timeout: 20000 });
   await E2E.shot(p, path.join(dir, "8-reveal.jpg"));
+  await fullShot(p, path.join(dir, "8-reveal-full.jpg"));
   st = await stateOf(r.leagueId);
   // Objective: each seat's team is what it picked.
   D.checks = r.seats.map((seat) => {
@@ -680,7 +881,7 @@ async function browserLineup(r, n, k, want) {
     // Until the save answers: the button stops saying Saving (or the sheet goes), up to half a minute on a cold route.
     for (let i = 0; i < 60; i++) {
       await p.waitForTimeout(500);
-      const busy = await p.locator("[data-moves-save] button, [data-pick-save]").first().innerText().catch(() => "");
+      const busy = await textOf(p, "[data-moves-save] button, [data-pick-save]");
       if (!/Saving/i.test(busy)) break;
     }
     await p.waitForTimeout(700);
@@ -896,7 +1097,7 @@ async function browserPick(r, n, k, want, ch) {
   const chosen = async () => {
     const on = (await faces()).filter((f) => f.on).map((f) => f.id);
     if (on.length) return on;
-    const said = (await p.locator("[data-pick-save]").first().innerText().catch(() => "")).trim();
+    const said = (await textOf(p, "[data-pick-save]")).trim();
     const m = /^Pick (.+)$/.exec(said);
     if (!m) return [];
     const st0 = await stateOf(r.leagueId);
@@ -908,7 +1109,7 @@ async function browserPick(r, n, k, want, ch) {
     await b.click();
     for (let i = 0; i < 60; i++) {
       await p.waitForTimeout(500);
-      const busy = await p.locator("[data-pick-save], [data-moves-save] button").first().innerText().catch(() => "");
+      const busy = await textOf(p, "[data-pick-save], [data-moves-save] button");
       if (!/Saving/i.test(busy)) break;
     }
     await p.waitForTimeout(700);
@@ -919,7 +1120,7 @@ async function browserPick(r, n, k, want, ch) {
   const f0 = await faces();
   const tappable = f0.filter((f) => !f.off).map((f) => f.id);
   // The game page shows six and says how many more ("15 more · Stats has everyone"); the sheet shows everyone, the used greyed.
-  const more = Number((/(\d+) more/.exec(await p.locator(await scope()).first().innerText().catch(() => "")) || [0, 0])[1]);
+  const more = Number((/(\d+) more/.exec(await textOf(p, await scope())) || [0, 0])[1]);
   const offeredAll = more ? tappable.every((id) => ch.available.includes(id)) && tappable.length + more === ch.available.length : sameSet(tappable, ch.available);
   const goneTappable = tappable.filter((id) => st.castaways.find((c) => c.id === id)?.status !== "active");
   const blockedTappable = tappable.filter((id) => ch.blocked && ch.blocked[id]);
@@ -967,7 +1168,7 @@ async function browserPick(r, n, k, want, ch) {
   await save();
   await E2E.shot(p, path.join(dir, `ep${n}-${via}-saved.jpg`));
   const toast = (await p.locator("[data-sonner-toast], [data-toast], [role=status]").allInnerTexts().catch(() => [])).join(" | ").replace(/\s+/g, " ").slice(0, 160);
-  const savedLine = (await p.locator("[data-pick-saved]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  const savedLine = await textOf(p, "[data-pick-saved]", 3000);
   const got = pickOf(await stateOf(r.leagueId), k, pid);
   const ok = got === want;
   if (!ok) r.problems.push(`Ep ${k}: the playing seat tapped ${castName(st, want)} and saved; the engine holds ${got ? castName(st, got) : "nothing"}`);
@@ -1117,35 +1318,50 @@ async function season(r) {
   const E = r.season.episodeCount;
   const M = marksOf(E);
   const through = Math.min(E, Number(opt("through", E)));
+  // A run resumed from an episode's checkpoint (--from=ep7, or a crash between its save and its mark): the mark it stopped before.
+  const last = (r.next || 1) - 1;
+  for (const k of ["mid", "eve", "end"])
+    if (last >= 1 && M[k] === last && !r.marks[k]) {
+      await atMark(r, k, last);
+      save(r);
+    }
   for (let n = r.next || 1; n <= through; n++) {
     r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] };
-    log(`Ep ${n}: moves`);
-    // The week after the last results: replacements owed are claimed (the playing seat in the browser), then the clock to 12 hours
-    // before episode n airs (past the claims' processing, a day before), the hourly job runs them, and the lineups are set.
-    if (n > 1) await claims(r, n);
-    await setClock(r, n, 12 * 3600 * 1000);
-    // The day-before reminder (the hourly job, on this game only).
-    await remindJob(r);
-    // A day passes: the week's claim run is a day after it opened (WaiverLogic: waiverProcessHours after opening, when it has no air
-    // time to go by), and a run takes a minute of real time per episode. Moving the schedule can't move a time the week stored, so the
-    // open week is aged by its hours (as setClock moves the schedule), then the hourly job runs its claims. Without this the next
-    // results process and close the week at one moment, which the engine rightly fills nothing for.
-    await ageWeek(r);
-    await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: () => {} });
-    if (n > 1) await claimed(r, n);
-    await movesBefore(r, n);
+    // The moves once (a run resumed from ep<n>-moves has made them: --from=first).
+    if (!r.episodes[n].moved) {
+      log(`Ep ${n}: moves`);
+      // The week after the last results: replacements owed are claimed (the playing seat in the browser), then the clock to 12 hours
+      // before episode n airs (past the claims' processing, a day before), the hourly job runs them, and the lineups are set.
+      if (n > 1) await claims(r, n);
+      await setClock(r, n, 12 * 3600 * 1000);
+      // The day-before reminder (the hourly job, on this game only).
+      await remindJob(r);
+      // A day passes: the week's claim run is a day after it opened (WaiverLogic: waiverProcessHours after opening, when it has no air
+      // time to go by), and a run takes a minute of real time per episode. Moving the schedule can't move a time the week stored, so the
+      // open week is aged by its hours (as setClock moves the schedule), then the hourly job runs its claims. Without this the next
+      // results process and close the week at one moment, which the engine rightly fills nothing for.
+      await ageWeek(r);
+      await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: () => {} });
+      if (n > 1) await claimed(r, n);
+      await movesBefore(r, n);
+      r.episodes[n].moved = true;
+      // The moves made, before it airs (the first mark's moment at Ep 1): every move sheet and lock a look reads.
+      await checkpoint(r, `ep${n}-moves`, n);
+    }
     if (n === 1 && !r.marks.first) await atMark(r, "first", n);
     // Episode n airs (an hour ago by the copy's clock), the late moves, then its results.
     // Two hours before it airs: the job's second reminder.
     await setClock(r, n, 90 * 60 * 1000);
     await remindJob(r);
     if (!(await setClock(r, n, -3600 * 1000))) r.problems.push(`Ep ${n}: the schedule has no time for it, so its airing can't be put behind now`);
-    // On air: the watch along as the playing seat sees it (the user, 2026-12-10), on the first episode, mid-season and the finale's eve.
-    if (n === 1 || n === M.mid || n === M.eve) await watchAlongShots(r, n);
     // The hourly job at airtime, as it runs before any results come in: a week closes there (autoFill: replacements still owed are
     // filled), a claim due runs.
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: (l) => (r.episodes[n].job ||= []).push(l) });
     await lateMoves(r, n);
+    // On air: the watch along as the playing seat sees it (the user, 2026-12-10), on the first episode, mid-season, the finale's eve and
+    // the finale (BACKLOG 462):
+    // after the late moves, since its Start begins the seat's watching (own pace's probe saves once more before that).
+    if (n === 1 || n === M.mid || n === M.eve || n === E) await watchAlongShots(r, n);
     await results(r, n);
     // The results restamp the next episode's date from their research: the clock again, now with the episode over (three hours since
     // it aired: results land after it ends, and playing together "Seen it?" asks only then). Then the hourly job, as it would run
@@ -1165,6 +1381,8 @@ async function season(r) {
     if (NOCLAIM) await midseasonLook(r, n);
     r.next = n + 1;
     save(r);
+    // Its results in, everyone watched as their habit (at a mark, the playing seat one short: the mark plays its reveal).
+    await checkpoint(r, `ep${n}`, n);
     if (n === M.mid && !r.marks.mid) await atMark(r, "mid", n);
     if (n === M.eve && !r.marks.eve) await atMark(r, "eve", n);
     if (n === M.end && !r.marks.end) await atMark(r, "end", n);
@@ -1213,8 +1431,9 @@ async function claims(r, n) {
     await p.waitForTimeout(1500);
     await E2E.shot(p, path.join(dir, `ep${n}-waivers-saved.jpg`));
     e.waivers.claim = { who: names[0], button: label, guard: label.includes(names[0].split(" ")[0]) ? "the changed mind took the last tapped" : `the button says "${label}" after tapping ${names[0]} last` };
-    if (!label.includes(names[0].split(" ")[0])) (r.guards ||= []).push({ at: `Ep ${n}`, what: `Waivers: ${names[1]} tapped, then ${names[0]}`, expect: `${names[0]} comes in`, ok: false, saw: label });
-    else (r.guards ||= []).push({ at: `Ep ${n}`, what: `Waivers: ${names[1]} tapped, then ${names[0]} (a changed mind)`, expect: `${names[0]} comes in`, ok: true, saw: label });
+    // One free castaway left (the finale's week): no changed mind to test, only the one tap.
+    const what = names[1] ? `Waivers: ${names[1]} tapped, then ${names[0]} (a changed mind)` : `Waivers: ${names[0]}, the one free castaway, tapped`;
+    (r.guards ||= []).push({ at: `Ep ${n}`, what, expect: `${names[0]} comes in`, ok: label.includes(names[0].split(" ")[0]), saw: label });
   } catch (err) {
     await E2E.shot(p, path.join(dir, `ep${n}-waivers-stopped.jpg`)).catch(() => {});
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
@@ -1247,14 +1466,24 @@ async function claimed(r, n) {
 // ---------- The watch along (the user, 2026-12-10: how a game appears in it is reviewed too) ----------
 
 /** The watch along while episode n airs, as the playing seat sees it: first view and whole, into <run>/watch/. */
-async function watchAlongShots(r, n) {
-  const dir = path.join(OUT, "watch");
+async function watchAlongShots(r, n, dirName = "watch") {
+  const dir = path.join(OUT, dirName);
   fs.mkdirSync(dir, { recursive: true });
   try {
     const { page: p } = await browser(r);
     await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=watch&ep=${n}`, { waitUntil: "domcontentloaded" });
-    await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-    await p.waitForTimeout(2500);
+    // The Start sheet first (what locks when you start), then Start: the watch along itself. Before 2026-12-11 every watch frame was
+    // this sheet, never the live view behind it.
+    const start = p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ });
+    await start.first().waitFor({ timeout: 8000 }).catch(() => {});
+    if (await start.count()) {
+      await settle(p, null, { max: 2000 });
+      await E2E.shot(p, path.join(dir, `ep${n}-watch-start.jpg`));
+      await start.first().click();
+      await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
+    }
+    // The live view's top line (its clock ticks each second, so it settles at its cap).
+    await settle(p, "[data-watch-top], [data-watch-card]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
     await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
   } catch (e) {
@@ -1332,26 +1561,25 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
       continue;
     }
     const saw = {};
+    // The week's three pages read; shot only when a check fails (or --shots=all): the review packs read the marks' frames, not
+    // these (BACKLOG 459 (5)), and nothing is written between the read and the shots.
+    const visit = async (p, shots) => {
+      await tabOf(p, r, "tonight");
+      saw.tonight = await text(p);
+      if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-1-tonight.jpg`), { pause: 0 });
+      await pageFor(p, r);
+      saw.game = await text(p);
+      saw.card = await textOf(p, "[data-waiver-block]");
+      if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-2-game.jpg`), { pause: 0 });
+      await p.goto(`${BASE}/show/${r.season.seasonId}/waivers?game=${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      // Waivers' own rows (its How waivers work row, a week's row, the plate), or a seat behind's wall ("Reveal Episode 6 first").
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+      saw.waivers = await text(p);
+      if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-3-waivers.jpg`), { pause: 0 });
+    };
+    const allShots = opt("shots") === "all";
     try {
-      await asSeat(seat, r.couchId, async (p) => {
-        await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-        await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-        await p.waitForTimeout(2000);
-        saw.tonight = await text(p);
-        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-1-tonight.jpg`));
-        await pageFor(p, r);
-        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-        await p.waitForTimeout(1500);
-        saw.game = await text(p);
-        saw.card = (await p.locator("[data-waiver-block]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
-        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-2-game.jpg`));
-        await p.goto(`${BASE}/show/${r.season.seasonId}/waivers?game=${r.leagueId}`, { waitUntil: "domcontentloaded" });
-        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-        await p.waitForTimeout(2000);
-        saw.waivers = await text(p);
-        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-3-waivers.jpg`));
-      });
+      await asSeat(seat, r.couchId, (p) => visit(p, allShots));
     } catch (e) {
       out.seats[seat.label] = { seen: mark, want, error: String(e.message).split("\n")[0] };
       continue;
@@ -1396,6 +1624,7 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
       if (want.soFar) add("the game page: the missed week said", line, saw.card, saw.card.includes(line));
       add("Waivers: the missed week said", line, saw.waivers, saw.waivers.includes(line) || saw.waivers.includes(`After Episode ${want.missed} · no claim from you`));
     }
+    if (!allShots && checks.some((c) => !c.ok)) await asSeat(seat, r.couchId, (p) => visit(p, true)).catch(() => {});
     out.seats[seat.label] = { seen: mark, want, checks };
   }
 }
@@ -1467,22 +1696,27 @@ async function engineFor(r, seat, st) {
       latest,
     };
   }
-  const champion = over && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
-  return { seen, table, next, lock, air, gone, ahead, over, champion, latest };
+  // At its own pace a season is decided only once every seat has played the last episode as this seat has it (round e3f, restated
+  // from the rule, not the app's code): until then no champion; the page says who leads and who's still to play.
+  const throughView = S().SpoilerLogic.latestWithResults(view);
+  const waiting = [];
+  if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
+  const decided = over && !waiting.length;
+  const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
+  return { seen, table, next, lock, air, gone, ahead, over: decided, champion, latest, waiting };
 }
 /** What the game page shows a seat (as read from it): the table's rows, the due panel's episode and lock words, who on its team reads
  *  as gone, the page's words (for the spoiler and champion checks). */
 async function pageFor(p, r) {
   await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
-  await p.locator("[data-league-tab-button]").first().waitFor({ timeout: 60000 }).catch(() => {});
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.waitForTimeout(1200);
+  await settle(p, "[data-league-tab-button]");
   const out = { text: (await p.locator("body").innerText()).replace(/\s+/g, " ") };
   const panel = p.locator("[data-mine-panel]").first();
   out.panel = (await panel.count()) ? (await panel.innerText()).split("\n").slice(0, 3).join(" · ") : null;
   const m = out.panel && /Ep (\d+) · your (lineup|pick)/.exec(out.panel);
   // A pool's line on its pick: "2 lives left · Buy back once for 1".
-  out.poolParts = (await p.locator("[data-mine-panel='pick'] [data-pool-parts]").first().innerText().catch(() => "")).replace(/\s+/g, " ") || null;
+  out.poolParts = (await textOf(p, "[data-mine-panel='pick'] [data-pool-parts]")) || null;
   out.next = m ? Number(m[1]) : null;
   out.lockWords = out.panel ? (/(Locks[^·]*|until you start watching|when you start watching|Locked[^·]*)/i.exec(out.panel) || [null])[0] : null;
   // The lineup open ahead of a locked week (behind, in a game played together): its episode and its words.
@@ -1493,7 +1727,10 @@ async function pageFor(p, r) {
 }
 async function standingsOf(p) {
   const tab = p.locator("[data-league-tab-button='standings']").first();
-  if (await tab.count()) await tab.click(), await p.waitForTimeout(1200);
+  if (await tab.count()) {
+    await tab.click();
+    await settle(p, null);
+  }
   const rungs = await p.locator("[data-standings] [data-rung]").evaluateAll((els) =>
     els.map((e) => {
       const bs = [...e.querySelectorAll("b")].map((b) => b.textContent.trim());
@@ -1513,7 +1750,9 @@ async function standingsOf(p) {
   );
   if (rungs.length) return rungs;
   // Alone in a pool (round e3p): the yardstick card, its hearts and whether you're out, in place of a ladder of one.
-  const solo = await p.locator("[data-standing-goal='solo']").first().evaluate((e) => {
+  // Each read only where the page has it (a locator's evaluate waits its 30 s for one it hasn't: BACKLOG 459 (5)).
+  const soloCard = p.locator("[data-standing-goal='solo']").first();
+  const solo = !(await soloCard.count()) ? null : await soloCard.evaluate((e) => {
     const tally = e.querySelector("[data-tally-lives]")?.getAttribute("data-tally-lives");
     const out = /Out Ep (\d+)/.exec(e.textContent || "");
     const best = /best streak (\d+)/.exec(e.textContent || "");
@@ -1521,7 +1760,9 @@ async function standingsOf(p) {
   }).catch(() => null);
   if (solo) return [solo];
   // No ladder (round e3r: before anything has scored, and alone, the season grid is the one list): its names and totals, in order.
-  return p.locator("[data-standings]").first().evaluate((root) => {
+  const grid = p.locator("[data-standings]").first();
+  if (!(await grid.count())) return [];
+  return grid.evaluate((root) => {
     const names = [...root.querySelectorAll("button[data-restack][data-player]")];
     const totals = new Map([...root.querySelectorAll("div[data-restack]")].map((d) => [d.getAttribute("data-restack"), d.querySelector("b.type-num")?.textContent.trim() || ""]));
     // The name is the button's last span (the first is the face tile, its initial).
@@ -1581,8 +1822,7 @@ const clockOf = (d) => (d ? new Date(d).toLocaleTimeString("en-US", { hour: "num
 
 /** Plays an episode's reveal on Tonight as the seat (each beat shot), as playtest-looks.js does. */
 async function revealIn(p, r, k, dir, tag) {
-  await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-  await p.waitForTimeout(2500);
+  await tabOf(p, r, "tonight");
   // Tonight's reveal: "Reveal Ep 7", or at own pace "I've watched Ep 7 · Reveal"; playing together, "Seen it?" once the episode has
   // ended and its results are in (BACKLOG 451: the seat answers Seen it, show me).
   const go = p.getByRole("button", { name: new RegExp(`(^Reveal (Episode|Ep) ${k}\\b|watched (Episode|Ep) ${k} · Reveal)`) }).first();
@@ -1601,7 +1841,7 @@ async function revealIn(p, r, k, dir, tag) {
   const beats = await stepBeats(p, dir, `${tag}-reveal`);
   // Nothing played: what the tap opened instead (an ask, a sheet), shot.
   if (!beats.length) await E2E.shot(p, path.join(dir, `${tag}-reveal-nothing.jpg`));
-  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200) || null }) };
+  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await textOf(p, "[role=dialog]:visible")).slice(0, 200) || null }) };
 }
 
 /** The reveal's beats as they play, each shot (`<prefix>-<i>-<beat>.jpg`), tapping on to the last: the beats' names, in order. */
@@ -1613,13 +1853,13 @@ async function stepBeats(p, dir, prefix) {
       const b = document.querySelector("[data-beat]");
       return !!b && b.getAttribute("data-beat") !== pv;
     }, prev, { timeout: 15000 }).catch(() => {});
-    await p.waitForTimeout(1500);
-    const beat = await p.getAttribute("[data-beat]", "data-beat").catch(() => null);
+    await settle(p, null, { quiet: 400, max: 3000 });
+    const beat = await attrOf(p, "[data-beat]", "data-beat");
     if (!beat || beat === prev) break;
     beats.push(beat);
     await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
     const stage = p.locator('[aria-label="The reveal"] [data-stage]');
-    if ((await stage.getAttribute("aria-label").catch(() => null)) === "The last beat") break;
+    if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
     prev = beat;
     await stage.click().catch(() => {});
   }
@@ -1630,7 +1870,7 @@ async function stepBeats(p, dir, prefix) {
  *  seen plays again as it is now and writes nothing, so a seat's mark never moves), its beats shot as `<tag>-replay-…`. */
 async function replayIn(p, r, k, dir, tag) {
   await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
-  await p.waitForTimeout(2500);
+  await settle(p, "[data-beat]", { timeout: 15000 });
   const beats = await stepBeats(p, dir, `${tag}-replay`);
   return { ok: beats.length > 0, beats, episode: k };
 }
@@ -1710,63 +1950,76 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
  *  the page's height, then put back (Playwright's fullPage smears the fixed tab bar and closed sheets into the middle). */
 async function fullShot(p, file) {
   const h = await p.evaluate(() => Math.max(document.scrollingElement?.scrollHeight || 0, document.body.scrollHeight)).catch(() => 0);
-  if (!h || h <= H + 8) return E2E.shot(p, file);
+  if (!h || h <= H + 8) return E2E.shot(p, file, { pause: 0 });
   await p.setViewportSize({ width: W, height: Math.min(6000, Math.ceil(h)) });
-  await p.waitForTimeout(400);
-  await E2E.shot(p, file);
+  // The page laid out again at its full height (a picture further down loads now): settled, not a fixed wait.
+  await settle(p, null, { quiet: 150, max: 1500 });
+  await E2E.shot(p, file, { pause: 0 });
   await p.setViewportSize({ width: W, height: H });
   await p.waitForTimeout(200);
 }
 
 /** A mark: for each seat, the objective checks (the page against the engine) and the shots at 390. At the end, the behind seat is
  *  looked at before it catches up (nothing ahead, no champion yet), then everyone watches to the end and looks again. */
-async function atMark(r, mark, n, { looksOnly = false } = {}) {
-  const M = (r.marks[mark] = { at: n, when: new Date().toISOString(), seats: {} });
+async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`, into = r.marks } = {}) {
+  // A look from a checkpoint keeps its own folder and record (dirName, into): the run's pass stays as it was.
+  const M = (into[mark] = { at: n, when: new Date().toISOString(), seats: {} });
   log(`mark ${mark} at Ep ${n}`);
-  const dir = path.join(OUT, `mark-${mark}`);
+  const dir = path.join(OUT, dirName);
   fs.mkdirSync(dir, { recursive: true });
   const lookAt = async (seat, tag) => {
+    // Where a seat's look spends its time (BACKLOG 459 (5)): each step's milliseconds, kept with its checks.
+    const took = {};
+    let t0 = Date.now();
+    const lap = (k) => {
+      const now = Date.now();
+      took[k] = (took[k] || 0) + (now - t0);
+      t0 = now;
+    };
     const st = await stateOf(r.leagueId);
     const eng = await engineFor(r, seat, st);
+    lap("engine");
     return asSeat(seat, r.couchId, async (p) => {
+      lap("browser");
       const pg = await pageFor(p, r);
-      await E2E.shot(p, path.join(dir, `${tag}-1-game.jpg`));
+      lap("game page");
+      await E2E.shot(p, path.join(dir, `${tag}-1-game.jpg`), { pause: 0 });
       await fullShot(p, path.join(dir, `${tag}-1-game-full.jpg`));
+      lap("shots");
       const rows = await standingsOf(p);
-      await E2E.shot(p, path.join(dir, `${tag}-2-standings.jpg`), { whole: false });
+      lap("standings");
+      await E2E.shot(p, path.join(dir, `${tag}-2-standings.jpg`), { pause: 0 });
       await fullShot(p, path.join(dir, `${tag}-2-standings-full.jpg`));
-      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-      await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
-      await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-      await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-      await p.waitForTimeout(2500);
-      await E2E.shot(p, path.join(dir, `${tag}-3-tonight.jpg`));
+      lap("shots");
+      await tabOf(p, r, "tonight");
+      lap("tonight");
+      await E2E.shot(p, path.join(dir, `${tag}-3-tonight.jpg`), { pause: 0 });
       await fullShot(p, path.join(dir, `${tag}-3-tonight-full.jpg`));
+      lap("shots");
       // The Games tab, as this seat sees it (the user, 2026-12-10: every surface a game touches is reviewed, both views), then back to
       // Tonight for the strip and its sheet.
-      await p.goto(`${BASE}/show/${r.season.seasonId}/games`, { waitUntil: "domcontentloaded" });
-      await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-      await p.waitForTimeout(1500);
-      await E2E.shot(p, path.join(dir, `${tag}-6-games.jpg`));
+      await tabOf(p, r, "games");
+      lap("games tab");
+      await E2E.shot(p, path.join(dir, `${tag}-6-games.jpg`), { pause: 0 });
       await fullShot(p, path.join(dir, `${tag}-6-games-full.jpg`));
-      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-      await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
-      await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-      await p.waitForTimeout(1500);
+      lap("shots");
+      await tabOf(p, r, "tonight");
+      lap("tonight again");
       // Every seat's reveal (the user, 2026-12-10), not only the playing seat's: its latest watched episode replayed, nothing written.
       if (seat.arch !== "live" && eng.seen >= 1) (r.replays ||= []).push({ mark, seat: seat.label, ...(await replayIn(p, r, eng.seen, dir, tag)) });
-      if (seat.arch !== "live" && eng.seen >= 1) {
-        await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
-        await p.waitForTimeout(1500);
-      }
-      const strip = (await p.locator("[data-strip]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+      if (seat.arch !== "live" && eng.seen >= 1) await tabOf(p, r, "tonight");
+      lap("replay");
+      const strip = await textOf(p, "[data-strip]");
       let sheet = "";
       if (strip) {
+        const from = p.url();
         await p.locator("[data-strip]").first().click().catch(() => {});
-        await p.waitForTimeout(1500);
-        await E2E.shot(p, path.join(dir, `${tag}-4-move-sheet.jpg`));
-        sheet = (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+        // The sheet the strip opened: the visible dialog (Tonight keeps the reveal's and others mounted, hidden, ahead of it); or a page
+        // it went to instead (a replacement owed opens Waivers).
+        await Promise.race([p.locator("[role=dialog]:visible").first().waitFor({ timeout: 8000 }), p.waitForURL((u) => u.href !== from, { timeout: 8000 })]).catch(() => {});
+        await settle(p, null);
+        await E2E.shot(p, path.join(dir, `${tag}-4-move-sheet.jpg`), { pause: 0 });
+        sheet = await textOf(p, "[role=dialog]:visible");
       }
       // A pick open ahead of a locked week (behind, together): "Pick Ep 8" opens it without spoilers, from who this seat has seen.
       let aheadFaces = null;
@@ -1821,7 +2074,8 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
           if (aheadPicked) add("the pick ahead, made in the browser: held as tapped, with backups", aheadPicked.ok, aheadPicked.saw, aheadPicked.want);
         }
         poolChecks(r, add, eng, pg, rows, strip, seat);
-        return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };
+        lap("strip and checks");
+        return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks), took };
       }
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
@@ -1850,11 +2104,12 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
         const says = alone ? /Final · [\d.]+ pts/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
         add(alone ? "the end is said (alone: the season's points, no podium of one)" : "the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
       } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
-      return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks) };
+      lap("strip and checks");
+      return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks), took };
     });
   };
   const E = r.season.episodeCount;
-  for (const seat of r.seats) {
+  for (const seat of seatsOn(r)) {
     // The playing seat watches tonight's episode in the browser at a mark (the reveal's beats shot); its API reveal already ran, so
     // at the marks the loop leaves it one short (see season()).
     const tag = `${seat.arch}`;
@@ -1869,7 +2124,7 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
   }
   if (mark === "end" && !looksOnly) {
     // Everyone watches to the end, then the last look.
-    for (const seat of r.seats) if ((await markOf(r, seat)) < E) {
+    for (const seat of seatsOn(r)) if ((await markOf(r, seat)) < E) {
       M.seats[`${seat.label} catches up`] = (await watchTo(r, seat, E)).join(", ");
       M.seats[`${seat.label} at the end`] = await lookAt(seat, `${seat.arch}-after`).catch((e) => ({ error: String(e.message).split("\n")[0] }));
     }
@@ -1882,20 +2137,55 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
 
 async function run() {
   const fx = JSON.parse(fs.readFileSync(E2E.FIXTURE, "utf8"));
+  refuseWhilePlaying();
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+  try {
+    await runHeld(fx);
+  } finally {
+    if (fs.existsSync(LOCK) && JSON.parse(fs.readFileSync(LOCK, "utf8")).pid === process.pid) fs.rmSync(LOCK);
+  }
+}
+async function runHeld(fx) {
   let r = load();
+  // --from=<checkpoint>: the run's rows and run.json as they stood there, then on from there (later marks played again).
+  const from = opt("from", null);
+  if (from) {
+    if (!r) throw new Error(`no run ${RUN} to play on from ${from}`);
+    const { r0, real } = await restoreTo(r, from);
+    // The record it replaces kept beside it; the checkpoints after this one stay listed as stale (looks still read them) until the
+    // replay takes them again.
+    fs.copyFileSync(CHECKPOINT, path.join(OUT, `run-before-${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
+    for (const [k, c] of Object.entries(r.checkpoints || {})) if (!(r0.checkpoints || {})[k] && k !== real && k !== "last") (r0.checkpoints ||= {})[k] = { ...c, stale: c.stale || real };
+    (r0.checkpoints ||= {})[real] = { ...r.checkpoints[real], stale: undefined };
+    r = r0;
+    (r.resumedFrom ||= []).push({ checkpoint: real, at: new Date().toISOString() });
+    save(r);
+  }
   if (!r) {
     if (fs.existsSync(OUT)) fs.rmSync(OUT, { recursive: true, force: true });
-    r = { run: RUN, started: new Date().toISOString(), case: CASE, pace: PACE, base: BASE_ID, seats: seatsOf(fx), couchId: couchOf(fx), steps: [], problems: [], marks: {}, episodes: {}, stage: "new" };
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
+    r = { run: RUN, started: new Date().toISOString(), case: CASE, pace: PACE, base: BASE_ID, seatSet: SEAT_SET, seats: seatsOf(fx), couchId: couchOf(fx), steps: [], problems: [], marks: {}, episodes: {}, stage: "new" };
     r.season = await seasonFor(r);
     r.stage = "season";
     save(r);
     log(`season copy ${r.season.seasonId} (${r.season.episodeCount} episodes)`);
   }
+  try {
+    await play(r);
+  } finally {
+    // Where this run left its rows (a look puts them back here); a crash leaves the latest checkpoint before it.
+    if (r.leagueId) await checkpoint(r, "last", Math.max(0, (r.next || 1) - 1)).catch((e) => log(`no last checkpoint: ${String(e.message).split("\n")[0]}`));
+  }
+}
+async function play(r) {
   if (r.stage === "season") {
     await makeGame(r);
     await joinOthers(r);
     r.stage = "made";
     save(r);
+    await checkpoint(r, "made", 0);
   }
   if (opt("stop") === "made") return;
   if (r.stage === "made") {
@@ -1904,6 +2194,7 @@ async function run() {
     else await draftStage(r);
     r.stage = "drafted";
     save(r);
+    await checkpoint(r, "drafted", 0);
   }
   if (opt("stop") === "drafted") return;
   if (r.stage === "drafted") {
@@ -1978,6 +2269,18 @@ function report() {
     for (const c of r.claims || []) if (c.cameIn === null && goneBefore(c)) c.goneFirst = true;
     for (const c of r.claims || []) if (c.cameIn === null && !c.goneFirst) fails.push(`- **${name}** waivers: the playing seat's claim for ${c.who} (after Ep ${c.at - 1}) never came in.`);
   }
+  // Looks from checkpoints (look --mark): each against the run's own mark, so a fix's confirmation reads beside the pass it re-read.
+  const looks = runs.sort().flatMap((name) => {
+    const r = JSON.parse(fs.readFileSync(path.join(ROOT, name, "run.json"), "utf8"));
+    return Object.values(r.looks || {}).map((lk) => {
+      const now = [...checkMap(lk).values()];
+      const was = checkMap(r.marks && r.marks[lk.label]);
+      const changed = [...checkMap(lk)].filter(([k, v]) => was.has(k) && was.get(k).ok !== v.ok).length;
+      for (const [k, v] of checkMap(lk)) if (!v.ok) fails.push(`- **${name}** look ${lk.checkpoint} (${lk.when}): ${k}. Engine: ${v.want}. Screen: ${String(v.saw).slice(0, 200)}.`);
+      return `| ${name} | ${lk.checkpoint}${lk.label !== lk.checkpoint ? ` (${lk.label})` : ""} | ${lk.seat || "every seat"} | ${String(lk.when).slice(0, 16).replace("T", " ")} | ${now.filter((c) => c.ok).length}/${now.length} | ${was.size ? changed : "–"} | ${lk.seconds ?? "–"} s |`;
+    });
+  });
+  if (looks.length) L.push("", "## Looks from checkpoints (look --mark)", "", "| Run | Checkpoint | Seats | When | Checks | Changed against the run's mark | Took |", "|---|---|---|---|---|---|---|", ...looks);
   L.push("", "## What failed", "", ...(fails.length ? fails : ["Nothing."]));
   fs.writeFileSync(path.join(ROOT, "results.md"), L.join("\n") + "\n");
   console.log(L.slice(4, 4 + runs.length + 2).join("\n"));
@@ -2004,12 +2307,525 @@ function keep() {
 async function look() {
   const r = load();
   if (!r) throw new Error(`no run ${RUN} to look at`);
+  if (opt("mark", null)) return lookFrom(r, opt("mark"));
   await atMark(r, "look", Math.max(0, (r.next || 1) - 1), { looksOnly: true });
   if (NOCLAIM) await midseasonLook(r, Math.max(0, (r.next || 1) - 1), { tag: "look" });
   save(r);
   const all = Object.values(r.marks.look.seats).flatMap((x) => (x && x.checks) || []);
   for (const [who, x] of Object.entries(r.marks.look.seats)) for (const c of (x && x.checks) || []) if (!c.ok) console.log(`NOT ${who}: ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
   log(`look: ${all.filter((c) => c.ok).length}/${all.length} checks pass`);
+}
+
+/** Each check as "seat · what" -> ok (a reveal's own row too), for comparing a look with the pass it re-reads. */
+function checkMap(m) {
+  const out = new Map();
+  for (const [who, x] of Object.entries((m && m.seats) || {})) {
+    if (x && typeof x.ok === "boolean" && !x.checks) out.set(`${who}`, { ok: x.ok, saw: x.why || x.opened || "" });
+    for (const c of (x && x.checks) || []) out.set(`${who} · ${c.what}`, { ok: c.ok, saw: c.saw, want: c.want });
+  }
+  return out;
+}
+// ---------- The screens a mark doesn't open (BACKLOG 462: what the reviewers asked to see) ----------
+
+/** What a look opens past the mark's own reads, one row a screen: where it starts, how it's opened (a tab, a button by its name, a
+ *  marker), and what the frame is for the reviewers. A redesign changes a row here, not the code. A row that can't open says why and
+ *  shoots nothing: never a crash, never a frame of the wrong screen. */
+const EXTRAS = [
+  { key: "scores", at: "game", what: "the game page's Scores tab", full: true, open: (p) => tapSel(p, "[data-league-tab-button='scores']") },
+  { key: "grid-start", at: "game", what: "the standings grid scrolled to its first episodes", open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && gridToStart(p) },
+  { key: "rules", at: "game", what: "Rules: how the game scores, waivers, how it ends", sheet: true, open: (p) => tapName(p, /^Rules$/) },
+  { key: "claim", at: "game", what: "the claim sheet from the game page (Replace all)", sheet: true, open: (p) => tapName(p, /^Replace all/) },
+  { key: "bot", at: "game", what: "a computer player's own sheet (its team, its weeks)", sheet: true, open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && tapSel(p, "button:has([data-face='bot']), button:has([data-bot-face])") },
+  { key: "moves-stats", at: "tonight", what: "the lineup sheet's Stats side", sheet: true, open: async (p) => (await tapSel(p, "[data-strip] button")) && ((await tapSel(p, "[role=dialog] [data-moves-row]")) || true) && tapSel(p, "[role=dialog] [data-two-way='stats']") },
+  { key: "waivers", at: "waivers", what: "Waivers, its whole length (Everyone's moves, Past waivers)", full: true, open: async () => true },
+  { key: "waivers-how", at: "waivers", what: "How waivers work here", sheet: true, open: (p) => tapName(p, /How waivers work here/) },
+  { key: "waivers-past", at: "waivers", what: "Past waivers", sheet: true, open: (p) => tapName(p, /^Past waivers/) },
+  { key: "waivers-replay", at: "waivers", what: "Watch the run again (the waiver run replayed)", sheet: true, open: (p) => tapName(p, /^Watch the run again/) },
+  { key: "recap", at: "game", what: "the Final tab's recap link, opened (where the season's last episode is told)", open: (p) => tapSel(p, "[data-recap]") },
+  { key: "see-final", at: "tonight", what: "Tonight's finished card: See the final, opened", full: true, open: (p) => tapName(p, /^See the final$/) },
+  { key: "share", at: "reveal", what: "Share your night, from the last beat of the seat's latest reveal", sheet: true, open: (p) => tapName(p, /Share your night/) },
+  { key: "hub", at: "home", what: "the hub (home): this couch's shows and games", full: true, open: async () => true },
+  { key: "inbox", at: "home", what: "the bell's inbox: the notifications as the seat reads them", sheet: true, open: (p) => tapSel(p, "[data-bell]") },
+];
+/** A tap on the first visible match; false (with nothing tapped) when there's none. */
+async function tapSel(p, sel) {
+  const l = p.locator(sel).locator("visible=true").first();
+  if (!(await l.count())) return false;
+  await l.click({ timeout: 5000 }).catch(() => null);
+  await settle(p, null, { quiet: 300, max: 2500 });
+  return true;
+}
+/** A tap on the button or link with this name (in `within`, the page by default); false when there's none. */
+async function tapName(p, name, within = "body") {
+  const l = p.locator(within).first().getByRole("button", { name }).or(p.locator(within).first().getByRole("link", { name })).locator("visible=true").first();
+  if (!(await l.count())) return false;
+  await l.click({ timeout: 5000 }).catch(() => null);
+  await settle(p, null, { quiet: 300, max: 2500 });
+  return true;
+}
+/** The standings grid scrolled back to its first column (it opens at the latest episodes). */
+async function gridToStart(p) {
+  return p.evaluate(() => {
+    let moved = false;
+    for (const el of document.querySelectorAll("[data-standings] *")) {
+      if (el.scrollWidth > el.clientWidth + 4 && el.scrollLeft > 0) {
+        el.scrollLeft = 0;
+        moved = true;
+      }
+    }
+    return moved;
+  });
+}
+/** look --open[=all|<arch,arch>]: each EXTRAS row for each seat named (the playing seat by default), into <look>/ as
+ *  <seat>-x-<key>.jpg, with extras.json saying what each frame is and which rows didn't open and why (ui-review.js packs it). */
+async function openExtras(r, dir) {
+  const want = String(opt("open", "") || "live");
+  const seats = r.seats.filter((x) => x.username && (want === "all" || want.split(",").includes(x.arch)));
+  const out = fs.existsSync(path.join(dir, "extras.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "extras.json"), "utf8")) : [];
+  const start = {
+    // The seat's latest watched episode replayed to its last beat (as replayIn: nothing written, its mark never moves).
+    reveal: async (p, seat) => {
+      const k = await markOf(r, seat);
+      if (k < 1) return;
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
+      await settle(p, "[data-beat]", { timeout: 15000 });
+      for (let i = 0; i < 12; i++) {
+        if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
+        await p.locator('[aria-label="The reveal"] [data-stage]').click().catch(() => {});
+        await settle(p, null, { quiet: 300, max: 2000 });
+      }
+    },
+    game: (p) => pageFor(p, r),
+    tonight: (p) => tabOf(p, r, "tonight"),
+    waivers: async (p) => {
+      // (Waivers has no show tab marker: tabOf would wait its 60 s for one. Its own markers, or the reveal-first wall.)
+      await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+    },
+    home: async (p) => {
+      await p.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
+      await settle(p, "[data-bell]", { timeout: 20000 });
+    },
+  };
+  for (const seat of seats) {
+    await asSeat(seat, r.couchId, async (p) => {
+      for (const x of EXTRAS) {
+        const file = path.join(dir, `${seat.arch}-x-${x.key}.jpg`);
+        const row = { seat: seat.label, arch: seat.arch, key: x.key, what: x.what, file: null, why: null };
+        try {
+          await start[x.at](p, seat);
+          const opened = await x.open(p);
+          if (!opened) row.why = "not on this seat's screen at this moment";
+          else {
+            if (x.sheet) await p.locator("[role=dialog]:visible").first().waitFor({ timeout: 6000 }).catch(() => null);
+            await E2E.shot(p, file, { pause: 0 });
+            if (x.full) await fullShot(p, file.replace(/\.jpg$/, "-full.jpg"));
+            row.file = file;
+          }
+        } catch (e) {
+          row.why = `didn't open: ${String(e.message).split("\n")[0].slice(0, 120)}`;
+        }
+        await p.keyboard.press("Escape").catch(() => null);
+        const was = out.findIndex((y) => y.seat === row.seat && y.key === row.key);
+        if (was >= 0) out[was] = row;
+        else out.push(row);
+      }
+    });
+    log(`opened for ${seat.label}: ${out.filter((y) => y.seat === seat.label && y.file).map((y) => y.key).join(", ") || "nothing"}; not: ${out.filter((y) => y.seat === seat.label && !y.file).map((y) => `${y.key} (${y.why})`).join(", ") || "none"}`);
+  }
+  // The flows (FLOWS: they write), once every seat's screens are read, so a write never changes another row's frame. The look puts
+  // the run's rows back after, as ever.
+  for (const f of FLOWS) {
+    const rows = await f.play(r, dir, seats).catch((e) => [{ seat: "-", arch: "-", key: f.key, what: f.what, file: null, why: `didn't play: ${String(e.message).split("\n")[0].slice(0, 120)}` }]);
+    for (const row of rows) {
+      const was = out.findIndex((y) => y.seat === row.seat && y.key === row.key);
+      if (was >= 0) out[was] = row;
+      else out.push(row);
+    }
+    log(`flow ${f.key}: ${rows.map((x) => (x.file ? `${x.seat} shot` : `${x.seat}: ${x.why}`)).join("; ")}`);
+  }
+  fs.writeFileSync(path.join(dir, "extras.json"), JSON.stringify(out, null, 1));
+}
+
+/** The flows a look plays (BACKLOG 462's last four): each finds the seats it applies to at this moment, plays the move as a person
+ *  would (the lineup's change by the route a Save calls, the rest in the browser), and shoots what follows; a seat it doesn't apply
+ *  to says why. Rows like EXTRAS's, so ui-review.js packs them the same way. */
+const FLOWS = [
+  {
+    key: "reveal-short",
+    what: "a seat behind starting its next reveal with a lineup spot empty: what it's told before revealing locks the lineup",
+    play: async (r, dir, seats) => {
+      const rows = [];
+      for (const seat of seats) {
+        const row = { seat: seat.label, arch: seat.arch, key: "reveal-short", what: FLOWS[0].what, file: null, why: null };
+        await asSeat(seat, r.couchId, async (p) => {
+          await tabOf(p, r, "tonight");
+          const strip = await textOf(p, "[data-strip]");
+          const short = /(\d+) of (\d+) starting/.exec(strip || "");
+          if (!short || Number(short[1]) >= Number(short[2])) return void (row.why = "no lineup spot empty for its next episode at this moment");
+          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|Catch up|Seen Ep \d+)/i }).locator("visible=true").first();
+          if (!(await go.count())) return void (row.why = "no reveal to start on Tonight at this moment");
+          await go.click({ timeout: 5000 }).catch(() => null);
+          await settle(p, null, { quiet: 400, max: 3000 });
+          row.file = path.join(dir, `${seat.arch}-f-reveal-short.jpg`);
+          await E2E.shot(p, row.file, { pause: 0 });
+          const said = (await textOf(p, "[role=dialog]:visible")) || (await textOf(p, "main"));
+          row.warned = /empty|short|of \d+ starting|fill|no lineup|set your lineup|counts for nothing/i.test(said);
+          row.saw = said.slice(0, 200);
+        });
+        rows.push(row);
+      }
+      return rows;
+    },
+  },
+  {
+    key: "lineup-change",
+    what: "a seat still to play changes an open lineup: the playing seat's standings before and after",
+    play: async (r, dir, seats) => {
+      const st = await stateOf(r.leagueId);
+      const latest = S().SpoilerLogic.latestWithResults(st);
+      const live = r.seats.find((x) => x.arch === "live");
+      const rows = [];
+      for (const seat of seats.filter((x) => x.arch !== "live")) {
+        const row = { seat: seat.label, arch: seat.arch, key: "lineup-change", what: FLOWS[1].what, file: null, why: null };
+        rows.push(row);
+        const mark = await seenOf(r, seat, st);
+        const k = mark + 1;
+        if (PACE !== "own" || k > latest) {
+          row.why = PACE !== "own" ? "played together: an aired episode's lineup is locked for everyone" : "nothing aired that it still has to play";
+          continue;
+        }
+        const pid = r.pids[seat.username];
+        const ep = epRow(st, k);
+        // The team as this seat has seen it (its own copy at its mark): who it can start without having watched (the route says the
+        // same: "isn't on your roster" for one the full season has moved on).
+        const view = S().GhostLogic.viewFor(st, pid, mark);
+        const team = view.castaways.filter((c) => (c.ownerIds || []).includes(pid) && c.status === "active").map((c) => c.id);
+        const cur = ((ep && S().ActiveRosterLogic.lineupFor(view, ep.id, pid)) || []).filter((id) => team.includes(id));
+        const bench = team.filter((id) => !cur.includes(id));
+        if (!team.length || !bench.length) {
+          row.why = "no lineup and bench to swap between";
+          continue;
+        }
+        const shoot = (tag) => asSeat(live, r.couchId, async (p) => {
+          await pageFor(p, r);
+          await standingsOf(p);
+          await fullShot(p, path.join(dir, `${seat.arch}-f-lineup-change-${tag}.jpg`));
+        });
+        await shoot("before");
+        row.said = await apiLineup(r, seat, k, cur.length ? [...cur.slice(0, -1), bench[0]] : team.slice(0, 1));
+        await shoot("after");
+        row.file = path.join(dir, `${seat.arch}-f-lineup-change-after.jpg`);
+        row.before = path.join(dir, `${seat.arch}-f-lineup-change-before.jpg`);
+      }
+      return rows;
+    },
+  },
+  {
+    key: "fa-pickup",
+    what: "a free-agent pickup: Pick someone up, who comes in, who goes, and Waivers after",
+    play: async (r, dir, seats) => {
+      const rows = [];
+      for (const seat of seats) {
+        const row = { seat: seat.label, arch: seat.arch, key: "fa-pickup", what: FLOWS[2].what, file: null, why: null };
+        rows.push(row);
+        await asSeat(seat, r.couchId, async (p) => {
+          await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
+          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+          if (!(await tapSel(p, "[data-wv-fa]"))) return void (row.why = "free agency isn't open at this moment (after a week's claims run, until airtime)");
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-1-list.jpg`), { pause: 0 });
+          if (!(await tapSel(p, "[role=dialog] [data-fa-add]"))) return void (row.why = "nobody free to pick up, or nothing left to move this week");
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-2-drop.jpg`), { pause: 0 });
+          if (!(await tapSel(p, "[role=dialog] [data-fa-drop]"))) return void (row.why = "no one of theirs to let go for them");
+          await settle(p, null, { quiet: 500, max: 4000 });
+          row.file = path.join(dir, `${seat.arch}-f-fa-3-after.jpg`);
+          await E2E.shot(p, row.file, { pause: 0 });
+        });
+      }
+      return rows;
+    },
+  },
+];
+
+/** look --mark=<checkpoint>: the run's rows restored there and the moment read again (BACKLOG 459 (1); the header). */
+async function lookFrom(r, name) {
+  refuseWhilePlaying();
+  const t0 = Date.now();
+  const { r0, real, snap } = await restoreTo(r, name);
+  const n = snap.episode;
+  // The mark this checkpoint is (mid is ep7 in a 13-episode season), so the look reads it as the mark did: the playing seat's reveal
+  // in the browser, at the end the catch-ups.
+  const label = ["first", "mid", "eve", "end", "forgot", "binging"].find((k) => cpName(r, k) === real) || real;
+  const before = /-moves$|^made$|^drafted$/.test(real);
+  const dirName = `look-${real}`;
+  const into = {};
+  // A look that never ends (2026-12-11: one sat 10 minutes without a frame, then passed in 57 s run again) stops at --max-min (10 by
+  // default) with the run's rows put back, so an unattended plan moves on instead of waiting on it or leaving the rows at the checkpoint.
+  // (--open adds a dozen screens a seat: a longer limit.)
+  const maxMin = Number(opt("max-min", has("open") || opt("open", null) ? 25 : 10)) || 10;
+  let dog = null;
+  try {
+    const body = (async () => {
+      await atMark(r0, label, n, { looksOnly: before || real === "last", dirName, into });
+      if (NOCLAIM && !before) await midseasonLook(r0, n, { tag: dirName });
+      if (has("open") || opt("open", null)) await openExtras(r0, path.join(OUT, dirName));
+      if (has("watch")) {
+        if (!/-moves$/.test(real)) log(`--watch needs an ep<n>-moves checkpoint (the moves made, before it airs): ${real} isn't one`);
+        else {
+          await setClock(r0, n, -3600 * 1000);
+          await watchAlongShots(r0, n, path.join(dirName, "watch"));
+        }
+      }
+    })();
+    await Promise.race([body, new Promise((_, no) => (dog = setTimeout(() => no(new Error(`look ${real}: no end after ${maxMin} min, stopped (the run's rows put back)`)), maxMin * 60_000)))]);
+  } catch (e) {
+    // Whatever still hangs mustn't keep the process up once the rows are back.
+    if (/no end after/.test(String(e.message))) setTimeout(() => process.exit(2), 60_000).unref();
+    throw e;
+  } finally {
+    clearTimeout(dog);
+    if (B) {
+      // (A hung browser's close can hang too: 15 s at most.)
+      await Promise.race([B.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 15_000))]);
+      B = null;
+    }
+    // The run's rows back where the run left them (--stay: where this look left them).
+    const latest = latestOf(r);
+    if (!has("stay") && latest && latest !== real) await restoreTo(r, latest);
+  }
+  const L = into[label];
+  r.looks ||= {};
+  // A look of one seat (--seat) adds to the checkpoint's last look of every seat, never drops the others' checks.
+  const kept = r.looks[real] && opt("seat", null) ? r.looks[real] : null;
+  r.looks[real] = { label, checkpoint: real, episode: n, taken: snap.takenAt, when: L.when, seconds: Math.round((Date.now() - t0) / 1000), seat: kept && !kept.seat ? null : opt("seat", null), seats: { ...(kept ? kept.seats : {}), ...L.seats }, ...(NOCLAIM && r0.midseason && r0.midseason[dirName] ? { midseason: r0.midseason[dirName] } : {}) };
+  save(r);
+  // Against the run's own pass at this mark: what changed.
+  const was = checkMap(r.marks && r.marks[label]);
+  const now = checkMap(L);
+  let changed = 0;
+  for (const [k, v] of now) {
+    const w = was.get(k);
+    if (w && w.ok !== v.ok) {
+      changed++;
+      console.log(`${v.ok ? "NOW PASSES" : "NOW FAILS "} ${k}. Screen: ${String(v.saw).slice(0, 160)}${v.want ? `. Engine: ${v.want}` : ""}`);
+    }
+    else if (!v.ok) console.log(`NOT ${k}. Engine: ${v.want}. Screen: ${String(v.saw).slice(0, 160)}.`);
+  }
+  const gone = [...was.keys()].filter((k) => !now.has(k) && (!opt("seat", null) || k.toLowerCase().includes(opt("seat").toLowerCase())));
+  const all = [...now.values()];
+  log(`look ${real}${label !== real ? ` (${label})` : ""}: ${all.filter((c) => c.ok).length}/${all.length} pass${was.size ? `; ${changed} changed against the run's ${label}${gone.length ? `, ${gone.length} not read this time` : ""}` : ""}; ${Math.round((Date.now() - t0) / 1000)} s; frames in ${path.join(OUT, dirName)}`);
+}
+
+/** A run's checkpoints, oldest first. */
+function checkpointsList() {
+  const r = load();
+  if (!r) throw new Error(`no run ${RUN}`);
+  const rows = Object.entries(r.checkpoints || {}).sort((a, b) => Date.parse(a[1].at) - Date.parse(b[1].at));
+  if (!rows.length) return console.log(`${RUN}: no checkpoints (a run from before them: play it again, or \`checkpoint\` keeps its state now)`);
+  const M = marksOf(r.season.episodeCount);
+  const markOfCp = Object.fromEntries(["first", "mid", "eve", "end"].map((k) => [cpName(r, k), k]));
+  for (const [name, c] of rows) {
+    const f = cpFile(name);
+    const kb = fs.existsSync(f) ? Math.round(fs.statSync(f).size / 1024) : null;
+    console.log(`${name.padEnd(12)} Ep ${String(c.episode).padStart(2)}  ${c.at}  ${kb === null ? "(file missing)" : `${kb} KB`}${markOfCp[name] ? `  = ${markOfCp[name]}` : ""}${name === latestOf(r) ? "  (latest)" : ""}`);
+  }
+  console.log(`marks: first Ep 1 (before it airs), mid Ep ${M.mid}, eve Ep ${M.eve}, end Ep ${M.end}`);
+}
+/** The run's rows as they stand now, kept as a checkpoint (--name, default now). */
+async function checkpointNow() {
+  const r = load();
+  if (!r) throw new Error(`no run ${RUN}`);
+  const name = opt("name", "now");
+  if (!/^[\w.-]+$/.test(name)) throw new Error("--name: letters, digits, . _ -");
+  refuseWhilePlaying();
+  await checkpoint(r, name, Math.max(0, (r.next || 1) - 1));
+  log(`checkpoint ${name}: ${Math.round(fs.statSync(cpFile(name)).size / 1024)} KB`);
+}
+
+// ---------- the change-impact planner (BACKLOG 459 (2): e2e-impact.js) ----------
+
+/** The runs in play/ with their records. */
+const runsHere = () => (fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, "run.json"))).map((d) => ({ name: d, r: JSON.parse(fs.readFileSync(path.join(ROOT, d, "run.json"), "utf8")) })) : []);
+/** The arguments that name a run. */
+const runArgs = (r) => {
+  const named = r.run !== `${r.base}-${r.case}-${r.pace}` && r.run !== `${r.base}-${r.case}-${r.pace}-noclaim`;
+  return [`--base=${r.base}`, `--case=${r.case}`, `--pace=${r.pace}`, ...(/-noclaim$/.test(r.run) ? ["--waivers=noclaim"] : []), ...(named ? [`--name=${r.run}`] : []), ...(named && r.seatSet ? [`--seats=${r.seatSet}`] : [])];
+};
+const MARKS = ["first", "mid", "eve", "end"];
+/** What a diff reaches, as steps on the runs that exist: looks from checkpoints for screens and reads, replays from a checkpoint for
+ *  writes, jobs and the engine; and what it doesn't run, with why. --go runs the steps. The header has the flags. */
+async function plan() {
+  const I = require("./e2e-impact");
+  const all = runsHere();
+  const onlyBase = opt("base", null) && args.some((a) => a.startsWith("--base=")) ? opt("base") : null;
+  const runs = all.filter((x) => !onlyBase || x.r.base === onlyBase);
+  // Since the code the runs' latest checkpoints were taken on (the oldest of them), else what isn't committed.
+  const commits = runs.map((x) => Object.values(x.r.checkpoints || {}).filter((c) => !c.stale && c.commit).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]?.commit).filter(Boolean);
+  const since = opt("since", null) || (commits.length ? commits.map((c) => c.replace(/\+$/, "")).sort((a, b) => (a === b ? 0 : spawnSync("git", ["merge-base", "--is-ancestor", a, b]).status === 0 ? -1 : 1))[0] : "HEAD");
+  const files = opt("files", null);
+  const rows = I.analyze(I.changed({ since, files: files ? files.split(",") : null }));
+  const text = rows.map((x) => x.text).join("\n");
+  const allCases = has("all-cases");
+  const solo = allCases || /\bsolo\b|\balone\b|couch of one/i.test(text);
+  const bots = allCases || /\bbots?\b|automated|computer player/i.test(text);
+  const casesWhy = `couch runs${solo ? ", solo" : ""}${bots ? ", bots" : ""}${allCases ? " (--all-cases)" : solo || bots ? " (the diff names them)" : ""}`;
+  const byCase = (x) => x.r.case === "couch" || (x.r.case === "solo" && solo) || (x.r.case === "bots" && bots);
+  const bases = [...new Set(runs.map((x) => x.r.base))];
+  const runsOf = (base, { noclaim = false } = {}) => runs.filter((x) => x.r.base === base && byCase(x) && (noclaim || !/-noclaim$/.test(x.name)));
+  const looks = new Map();
+  const replays = new Map();
+  const steps = [];
+  const notRun = [];
+  const not = (what, why) => notRun.some((x) => x.what === what && x.why === why) || notRun.push({ what, why });
+  const look = (x, cp, why, { watch = false } = {}) => {
+    if (!x.r.checkpoints || !Object.keys(x.r.checkpoints).length) return not(`${x.name}`, "a run from before checkpoints: no look can restore it (play it again, or `checkpoint` keeps its state now)");
+    const real = cpName(x.r, cp);
+    if (!x.r.checkpoints[real]) return not(`${x.name} at ${cp}`, `the run hasn't reached ${real}`);
+    const k = `${x.name}|${real}|${watch}`;
+    const e = looks.get(k) || { run: x, cp: real, label: cp, watch, why: new Set() };
+    e.why.add(why);
+    looks.set(k, e);
+  };
+  const replay = (x, from, why, { through = null } = {}) => {
+    const e = replays.get(x.name) || { run: x, from, through, why: new Set() };
+    const order = ["made", "drafted"];
+    if (order.indexOf(from) !== -1 && (order.indexOf(e.from) === -1 || order.indexOf(from) < order.indexOf(e.from))) e.from = from;
+    e.through = e.through === null || through === null ? null : Math.max(e.through, through);
+    e.why.add(why);
+    replays.set(x.name, e);
+  };
+  const lookScreen = (screen, why) => {
+    const rd = I.readsOf(screen);
+    for (const base of bases) {
+      if (rd.how === "marks") for (const x of runsOf(base)) for (const m of MARKS) look(x, m, `${screen}: ${why}`);
+      else if (rd.how === "reveal") for (const x of runsOf(base)) for (const m of ["mid", "eve", "end"]) look(x, m, `${screen}: ${why}`);
+      else if (rd.how === "watch")
+        for (const x of runsOf(base)) {
+          const M = marksOf(x.r.season.episodeCount);
+          for (const ep of [1, M.mid, M.eve, x.r.season.episodeCount]) look(x, `ep${ep}-moves`, `${screen}: ${why}`, { watch: true });
+        }
+      else if (rd.how === "waivers")
+        for (const x of runsOf(base, { noclaim: true })) {
+          if (/-noclaim$/.test(x.name)) for (const [tag, w] of Object.entries(x.r.midseason || {})) if (/^ep\d+$/.test(tag) && Object.values(w.seats || {}).some((y) => (y.checks || []).length)) look(x, tag, `${screen}: ${why} (a week the never-claiming seats were owed or had a window)`);
+          if (!/-noclaim$/.test(x.name)) for (const m of MARKS) look(x, m, `${screen}: ${why} (the game page's waiver card)`);
+        }
+      else if (rd.how === "pushes") for (const x of runsOf(base)) replay(x, "drafted", `${screen}: ${why}`, { through: 3 });
+    }
+    if (rd.how === "none" || rd.how === "made") not(screen, rd.why);
+  };
+  for (const row of rows) {
+    const why = `${row.file} (${row.why})`;
+    if (row.kind === "docs") not(row.file, "words only");
+    else if (row.kind === "tests") steps.push({ cmd: ["node", "--test", row.file], why: [`${row.file}: the unit test itself`] });
+    else if (row.kind === "other") not(row.file, row.why);
+    else if (row.kind === "tooling") not(row.file, row.why);
+    else if (row.kind === "review") steps.push({ cmd: ["node", "scripts/dev-test/ui-review.js", "pack", "--from=play", "--run=<round>"], why: [`${row.file}: the packs made again (no run plays through it)`], manual: true });
+    else if (row.kind === "making") not(row.file, `${row.why}: a game is made once a run, so a checkpoint can't make it again; E2's driver makes it by taps (e2e-create.js run --only=<ideas>), or a new run after \`keep\``);
+    else if (row.kind === "screen" || row.kind === "read" || row.kind === "route-read") {
+      if (row.screens.length) for (const sc of row.screens) lookScreen(sc, why);
+      else for (const base of bases) for (const x of runsOf(base)) for (const m of MARKS) look(x, m, `${why}: no screen named, so every mark`);
+    } else if (row.kind === "route-write" || row.kind === "driver-play" || row.kind === "harness" || row.kind === "results") {
+      for (const base of bases) for (const x of runsOf(base)) {
+        for (const m of MARKS) look(x, m, `${why}: the screens it answers`);
+        replay(x, "drafted", `${why}: the moves through the browser and the routes (a dry run)`, { through: 3 });
+      }
+    } else if (row.kind === "driver-read") {
+      for (const base of bases) for (const x of runsOf(base, { noclaim: true })) for (const m of MARKS) look(x, m, `${why}: the checks read again`);
+    } else if (row.kind === "pushes") lookScreen("Notifications", why);
+    else if (row.kind === "config") {
+      steps.push({ cmd: ["(restart the dev server: a config change)"], why: [why], manual: true });
+      for (const base of bases) for (const x of runsOf(base)) for (const m of MARKS) look(x, m, why);
+    } else if (row.kind === "waivers") {
+      for (const base of bases.filter((b) => row.bases.includes(b))) for (const x of runsOf(base, { noclaim: true })) replay(x, "drafted", `${why}: waivers run every week`);
+      for (const b of row.bases.filter((b) => !bases.includes(b))) not(`${b} (waivers)`, `no E3 run of ${b} yet`);
+    } else if (row.kind === "engine" || row.kind === "migration") {
+      const touched = row.kind === "migration" || row.bases === "every" ? bases : bases.filter((b) => row.bases.includes(b));
+      const draft = row.decls.some((d) => /Draft/.test(d));
+      for (const base of touched) for (const x of runsOf(base)) replay(x, draft ? "made" : "drafted", `${why}${draft ? ": the draft too" : ""}`);
+      if (Array.isArray(row.bases)) for (const b of row.bases.filter((b) => !bases.includes(b))) not(`${b} (${row.file})`, `no E3 run of ${b} yet: the engine change reaches it unplayed (its first pass will)`);
+      if (row.kind === "migration") steps.unshift({ cmd: ["npm", "run", "migrate"], why: [`${row.file}: the run database first`] });
+    }
+  }
+  // A full replay of a run re-shoots every mark after where it starts: its looks are covered.
+  for (const [k, e] of looks) {
+    const rp = replays.get(e.run.name);
+    if (rp && rp.through === null) looks.delete(k);
+  }
+  const base = [`--base-url=${BASE}`, `--db=${DBNAME}`];
+  // The server the steps read: a production build e2e-serve.js started (rebuilt first when the code moved on), else a dev server.
+  const servePort = Number(new URL(BASE).port);
+  const serve = servePort ? require("./e2e-serve").staleness(servePort) : null;
+  const server = serve && serve.serving ? `a production build (e2e-serve.js, ${serve.stale ? "older than the code: rebuilt first" : "the code as it is"})` : "a dev server";
+  if (serve && serve.serving && serve.stale && (looks.size || replays.size)) steps.unshift({ cmd: ["node", "scripts/dev-test/e2e-serve.js", "start", `--port=${servePort}`], why: ["the production build is older than the code: rebuilt (about 70 s) before anything reads it"] });
+  if (onlyBase && !all.some((x) => x.r.base === onlyBase)) steps.push({ cmd: ["run", `--base=${onlyBase}`, "--case=couch", "--pace=own", "--through=3", ...base], why: [`a new base: its dry run first (PLAN-e2e-games.md, the lean rules 4), then \`look\`, then the six ways`], kind: "replay", through: 3 });
+  if (!runs.length) not("every look and replay", `no E3 run${onlyBase ? ` of ${onlyBase}` : ""} in ${ROOT}: nothing to restore`);
+  for (const e of looks.values()) steps.push({ cmd: ["look", ...runArgs(e.run.r), `--mark=${e.cp}`, ...(e.watch ? ["--watch"] : []), ...base], why: [...e.why], kind: "look", run: e.run.name });
+  for (const e of replays.values()) steps.push({ cmd: ["run", ...runArgs(e.run.r), `--from=${e.from}`, ...(e.through ? [`--through=${e.through}`] : []), ...base], why: [...e.why], kind: "replay", run: e.run.name, through: e.through });
+  // A run nothing reached says so: a noclaim run is its couch run's game but for waiver claims, read only when a change reaches them.
+  for (const x of runs) if (!steps.some((st) => st.run === x.name) && byCase(x)) not(x.name, /-noclaim$/.test(x.name) ? "its couch run's game with nobody claiming waivers: read when a change reaches Waivers, its claims or their pushes" : "nothing in the diff reaches it");
+  if (has("gate")) for (const b of [...new Set([...replays.values(), ...looks.values()].map((e) => e.run.r.base))]) for (const c of ["couch", "solo", "bots"]) for (const p of ["own", "strict"]) steps.push({ cmd: ["run", `--base=${b}`, `--case=${c}`, `--pace=${p}`, "--again", ...base], why: ["the six-way replay: the step's final gate (keep the pass first: `keep --as=<name>`)"], kind: "gate", run: `${b}-${c}-${p}` });
+  else if (replays.size || looks.size) not("the six-way replay", "the step's final gate, once before its story (plan --gate)");
+  if (!solo && !bots && (looks.size || replays.size)) not("solo and bots runs", "between passes only when a fix touches them (the lean rules 1); the diff doesn't name them (--all-cases)");
+  for (const base of bases) for (const x of all.filter((y) => y.r.base === base && !byCase(y))) not(x.name, `${x.r.case}: not named by the diff`);
+  // Time, from the looks and episodes these runs have taken.
+  const lookSecs = all.flatMap((x) => Object.values(x.r.looks || {}).map((lk) => lk.seconds)).filter(Number.isFinite);
+  const perLook = lookSecs.length ? lookSecs.reduce((a, b) => a + b, 0) / lookSecs.length : 150;
+  // An episode's time from the runs' own checkpoints (ep<n> to ep<n+1>, marks included), the median; 60 s before any run has some.
+  const gaps = all.flatMap((x) => {
+    const at = Object.entries(x.r.checkpoints || {}).filter(([k, c]) => /^ep\d+$/.test(k) && !c.stale).map(([k, c]) => [Number(k.slice(2)), Date.parse(c.at)]).sort((a, b) => a[0] - b[0]);
+    return at.slice(1).map(([k, t], i) => (k === at[i][0] + 1 ? (t - at[i][1]) / 1000 : null)).filter((g) => g && g > 0 && g < 1800);
+  }).sort((a, b) => a - b);
+  const perEp = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 60;
+  const secs = steps.reduce((t, s) => t + (s.kind === "look" ? perLook : s.kind === "replay" || s.kind === "gate" ? perEp * (s.through || 13) : 20), 0);
+  const kinds = new Set(rows.map((x) => x.kind));
+  const screensTouched = new Set(rows.flatMap((x) => x.screens));
+  const mode = onlyBase && !all.some((x) => x.r.base === onlyBase) ? "new game or base" : ["engine", "migration", "waivers"].some((k) => kinds.has(k)) ? "engine change" : [...kinds].every((k) => ["docs", "tests", "other"].includes(k)) ? "nothing to play" : [...kinds].every((k) => k.startsWith("driver")) ? "driver change" : screensTouched.size > 2 || kinds.has("config") ? "big redesign" : "small redesign";
+  // The screens a mark doesn't open (look --open, EXTRAS: BACKLOG 462): every seat's on a big redesign; the playing seat's on a small one
+  // whose screens are among them (Rules, Waivers and its sheets, the hub and the bell, Scores, a computer player's sheet).
+  const opens = mode === "big redesign" ? "--open=all" : [...screensTouched].some((x) => /rules|waivers|hub|home|notification|bell|scores|drill/i.test(x)) ? "--open" : null;
+  // A big redesign also looks at the archetypes' own moments (cpName's forgot and binging) on each couch run that plays them.
+  if (mode === "big redesign")
+    for (const x of runs.filter((y) => y.r.case === "couch" && !/-noclaim$/.test(y.name) && byCase(y)))
+      for (const m of ["forgot", "binging"]) steps.push({ cmd: ["look", ...runArgs(x.r), `--mark=${m}`, ...base], why: [`the ${m === "forgot" ? "Forgetter inside the week it forgot" : "Drive-by with every episode before mid-season still to watch"}`], kind: "look", run: x.name });
+  for (const st of steps) {
+    if (!opens || st.kind !== "look" || st.cmd.includes("--watch")) continue;
+    st.cmd.splice(st.cmd.findIndex((c) => c.startsWith("--mark=")) + 1, 0, opens);
+    st.why.push(`the screens a mark doesn't open (${opens}: EXTRAS in e2e-play.js)`);
+  }
+  if (mode === "big redesign") steps.push({ cmd: ["node", "scripts/dev-test/ui-review.js", "pack", "--from=play", "--looks", "--run=<round>"], why: ["the looks packed for the three reviewers (first with mid, eve with the end, the moves)"], manual: true });
+  const jobsN = Math.max(1, Number(opt("jobs", 1)) || 1);
+  const runsTouched = new Set(steps.filter((x) => x.run).map((x) => x.run)).size || 1;
+  const L = [`# E3 plan (${new Date().toISOString().slice(0, 16).replace("T", " ")}): ${mode}`, "", `${rows.length} changed file${rows.length === 1 ? "" : "s"} ${files ? "(named by --files)" : `since ${since}`}; runs: ${runs.map((x) => x.name).join(", ") || "none"}; ${casesWhy}; on ${BASE}, ${server}. About ${Math.round(secs / 60 / Math.min(jobsN, runsTouched))} min${jobsN > 1 ? ` with --jobs=${jobsN} (each run's own steps in turn)` : ""}.`, "", "## What changed", "", ...rows.map((x) => `- \`${x.file}\`: ${x.kind}, ${x.why}`), "", "## Run", ""];
+  steps.forEach((s, i) => L.push(`${i + 1}. \`${s.manual ? s.cmd.join(" ") : s.cmd[0] === "node" || s.cmd[0] === "npm" ? s.cmd.join(" ") : `node scripts/dev-test/e2e-play.js ${s.cmd.join(" ")}`}\``, ...s.why.slice(0, 4).map((w) => `   - ${w}`), ...(s.why.length > 4 ? [`   - and ${s.why.length - 4} more`] : [])));
+  if (!steps.length) L.push("Nothing.");
+  L.push("", "## Not run", "", ...(notRun.length ? notRun.map((x) => `- **${x.what}**: ${x.why}`) : ["Nothing left out."]));
+  fs.mkdirSync(ROOT, { recursive: true });
+  fs.writeFileSync(path.join(ROOT, "plan.md"), L.join("\n") + "\n");
+  fs.writeFileSync(path.join(ROOT, "plan.json"), JSON.stringify({ at: new Date().toISOString(), mode, since, rows: rows.map((x) => ({ ...x, text: undefined })), steps, notRun }, null, 1));
+  console.log(L.join("\n"));
+  if (!has("go")) return console.log(`\n(${path.join(ROOT, "plan.md")}; --go runs it)`);
+  // --go: the steps that aren't a run's first (tests, a migration) in turn, then each run's looks and replays in order, --jobs=N runs
+  // side by side (their rows are their own; one run's steps share its rows, so they never overlap). The manual ones are left to a person.
+  const ran = [];
+  const env = { ...process.env, ANTHROPIC_API_KEY: "", LLM_BROWSER_API_URL: "", LLM_BROWSER_API_KEY: "" };
+  const step = (s) =>
+    new Promise((done) => {
+      if (s.manual) return done(ran.push({ step: s.cmd.join(" "), status: "left to a person" }));
+      const t0 = Date.now();
+      const argv = s.cmd[0] === "node" || s.cmd[0] === "npm" ? s.cmd : [process.execPath, __filename, ...s.cmd];
+      console.log(`\n> ${argv.slice(argv[0] === process.execPath ? 1 : 0).join(" ")}`);
+      const child = require("child_process").spawn(argv[0], argv.slice(1), { stdio: "inherit", shell: argv[0] === "npm", env });
+      child.on("close", (code) => done(ran.push({ step: s.cmd.join(" "), status: code === 0 ? "done" : `exit ${code}`, seconds: Math.round((Date.now() - t0) / 1000) })));
+    });
+  for (const s of steps.filter((x) => !x.run)) await step(s);
+  const groups = [...new Set(steps.filter((x) => x.run).map((x) => x.run))].map((run) => steps.filter((x) => x.run === run));
+  const jobs = Math.max(1, Number(opt("jobs", 1)) || 1);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs, groups.length) }, async () => {
+    while (next < groups.length) for (const s of groups[next++]) await step(s);
+  }));
+  fs.appendFileSync(path.join(ROOT, "plan.md"), ["", "## Ran", "", ...ran.map((x) => `- \`${x.step}\`: ${x.status}${x.seconds !== undefined ? ` (${x.seconds} s)` : ""}`)].join("\n") + "\n");
+  report();
 }
 
 async function down() {
@@ -2055,13 +2871,27 @@ async function overlaps() {
   log(`${found.length} overlap(s)`);
 }
 
+/** A production build e2e-serve.js started on BASE's port that's older than the code: refused, so a look never confirms a fix on
+ *  the old code (BACKLOG 459 (3)). A dev server, or a server the tool didn't start, passes. */
+function refuseStaleBuild() {
+  const port = Number(new URL(BASE).port);
+  const st = port ? require("./e2e-serve").staleness(port) : null;
+  if (st && st.serving && st.stale) throw new Error(`${BASE} serves a production build older than the code (${st.builtFrom}; the code is ${st.now}): node scripts/dev-test/e2e-serve.js start --port=${port} rebuilds it`);
+}
+
 async function main() {
+  if (["run", "look", "overlaps"].includes(cmd)) refuseStaleBuild();
+  if (["run", "look"].includes(cmd) && exploring()) throw new Error(`${RUN} is loaded at ${exploring().checkpoint} for exploring: \`explore --done\` first`);
   if (cmd === "overlaps") return overlaps();
   if (cmd === "look") return look();
   if (cmd === "run") return run();
   if (cmd === "down") return down();
   if (cmd === "report") return report();
   if (cmd === "keep") return keep();
+  if (cmd === "checkpoints") return checkpointsList();
+  if (cmd === "checkpoint") return checkpointNow();
+  if (cmd === "plan") return plan();
+  if (cmd === "explore") return explore();
   console.log("Usage: node scripts/dev-test/e2e-play.js run|report|down|look|overlaps|keep (see the header comment)");
 }
 module.exports = {};

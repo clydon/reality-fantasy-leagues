@@ -5,6 +5,7 @@ import { Bot, ChevronDown, ChevronLeft, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { usePerson } from "../data";
+import { useLookOrNull } from "../show/people-look";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 
@@ -18,6 +19,9 @@ import { paths } from "../routes";
  */
 export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name: string; size?: number; colour?: string; bot?: boolean }) {
   const face = usePerson(id);
+  // Inside a page that gives each seat its colour (LookProvider: two whose ids land on one colour get two), that colour: a face
+  // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
+  const look = useLookOrNull();
   const [broken, setBroken] = useState<number | null>(null);
   // A computer player (E1): a robot on a quiet tile, never an initial that reads as a person's (ui/bot-seats.ts).
   if (bot || isBotSeat(id))
@@ -30,7 +34,7 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   return (
     <span
       className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: colour ?? colourOf(id, face?.colour) }}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.46), background: colour ?? look?.colour(id) ?? colourOf(id, face?.colour) }}
       data-face={picture != null ? "picture" : "initial"}
       aria-hidden
     >

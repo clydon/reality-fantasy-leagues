@@ -927,8 +927,87 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**463. Concluding a season at its own pace when someone never finishes (the user, 2026-12-11, on round e3f: "there could be an
+edgecase where some users abandon the app. we need to figure out a graceful way to conclude the game").** Round e3f holds the champion,
+the podium and Final until every seat still playing has watched the last episode (game-view.ts toPlayOf, waitingOn); a seat that
+abandons the app holds it for everyone forever (only the commissioner's lock of an episode ends the wait today). Two parts, the second
+needing the first:
+(1) **Clinched places.** The episodes a seat still has to play have aired and have results, so the engine can bound what each seat
+can still finish with: the most it could score (the best lineup from its own team in each episode it still plays, its open waiver
+claims at their best) and the least (its lineup as it stands, or nothing where a spot is empty). A place no seat still to play can take,
+even with perfect moves, is decided: the provisional standings say so ("Drive-by has won: nobody still to play can pass 82", "2nd is
+Fan's or Forgetter's"), and a seat whose place is settled is told it, with its podium, without waiting. The words, the reveal and
+Tonight's card read it from the same source as waitingOn. Only seats that have watched the finale are told; a seat still to play is
+never shown a clinch that spoils its episodes. (2) **DNF.** A way to end the season for the seats still to play: they finish DNF (did
+not finish), their remaining weeks as they stand (the decision: their carried lineups' points, or none), and the season is Final for
+everyone. Who and when to decide: the commissioner's "End the season" (Backstage, with who's still to play and what each could still
+reach from (1)), and/or by itself after a time with no activity (how long after the finale aired, whether the seat is warned first,
+and a push that says it). A seat that comes back after a DNF: watches on, its results kept as they stood (or its DNF lifted while
+nobody's place would change). Decisions for the user before it's built: what a DNF seat's remaining weeks count for; the automatic
+deadline and its warning; whether a DNF seat keeps its place on the podium or drops below everyone who finished. Reaches every screen
+round e3f touched (the game page's line and Final tab, the standings and grid, the reveal's table, Tonight's card, the Games row) plus
+Backstage and the push list: docs/UI-REVIEW-MAP.md's review. Size M.
+
+**462. What the E3 packs don't carry (the three reviewers' `missing` lists, 2026-12-11; .ui-atlas/review/e3-fast-looks/review.md,
+"What the packs didn't carry").** **Closed 2026-12-11 (branch e3-fast), the four flows too:** `look --open[=all|<archs>]` opens
+the screens a mark doesn't, one row a screen in e2e-play.js's EXTRAS table (a redesign changes a row, not code; a row that can't open
+at that moment says why and shoots nothing): the Scores tab, the standings grid scrolled to its first episodes, Rules, the claim sheet
+(Replace all), a computer player's own sheet, the lineup sheet's Stats side, Waivers whole with How waivers work here, Past waivers and
+Watch the run again, the hub and the bell's inbox; each row proven on a run (the claim on the noclaim Forgetter, the bot's on the bots
+run). The planner adds `--open=all` to a big redesign's looks (`--open` to a small one that reaches those screens) and two archetype
+moments to its couch runs: `--mark=forgot` (the Forgetter inside the week it forgot, Ep 4) and `--mark=binging` (the Drive-by with every
+episode before mid-season still to watch), packed with the first and mid-season group. The pass shoots the finale's watch along too,
+settles the draft's waiting frame, reads the draft reveal again before shooting it (it said "Waiting for 2 more": the others lock by the
+API) and shoots the draft wall and reveal whole; each packed run carries its clock (the app's time when its frames were taken) and which
+opens didn't happen and why. **The four flows** (e2e-play.js FLOWS, played by `look --open` after every screen is read; each finds
+the seats it applies to at that moment or says why): a seat behind starting its reveal with a lineup spot empty (it is warned: "No lineup
+for Ep 11 · Set your lineup first · Reveal anyway"), a seat still to play changing an open lineup with the playing seat's standings before
+and after (the dashed square and the total move), and a free-agent pickup (Pick someone up, who goes, Waivers after); the recap link,
+See the final and Share your night are rows of EXTRAS. Left as a note: a sheet's own scroll past its first view (a lineup sheet). Fixed on branch e3-fast the same day: the watch along was never shot (every watch frame since round
+e3 was its Start sheet: lives-* too); a waiver guard claimed a changed mind with one castaway left ("undefined tapped"); the first
+mark was packed with Ep 1's results push. Left, in two kinds. **Sheets a look could open** (reads: cheap, a `look --open` pass): the
+lineup sheet's Stats tab and presets, How it plays and the rules, "How waivers work here", Past waivers, Everyone's moves, Watch the run
+again, the Scores tab, what See the final / Ep 13 recap / Share your night open, the claim sheet from the game page, the bell's inbox
+rendered, the hub; `-full` frames for the draft, the lineup sheets and Waivers; the standings grid scrolled to its first episodes.
+**States the season never plays** (a run's own choices): the Forgetter at a mark inside its forgotten week, the Drive-by mid-binge, a
+seat behind revealing with a short lineup (is it warned?), a seat changing an open lineup and the others' standings after it, a
+free-agent pickup, the bots' own moves, the finale's watch along, the watch along with something scored, the couch talking, the game row opened, or for a seat behind or at its own pace from the start (every frame is 42:00 into a live airing), each frame's clock beside it (strict's Manage page says Ep 1 is open
+"until Wed 8:00 PM" while its sheet says "locks Fri 1:14 PM": unexplained, not yet a finding). Size S (the opens), M (the states).
+
+**461. The design list from the Fantasy league's review on look frames (2026-12-11; .ui-atlas/review/e3-fast-looks/review.md, three
+reviewers on 84 screens: 9 broken, 40 needs a change, 35 as intended).** The first review read off checkpoints (BACKLOG 459), after
+rounds e3r and e3m. **Broken:** (1) own pace calls the season "Final · Drive-by won" while the Fan, behind, still has Ep 12 open, and
+an own-pace seat's unwatched, unlocked weeks read as settled in everyone's standings grid (their scores move between marks: the Fan's
+Ep 11 is -1 at the eve, +2 at the end); (2) the reveal's standings table colours seats by initial (Fan and Forgetter both orange,
+everywhere else apart); (3) reveals don't end on the next move: the Fan's ends on "Reveal Episode 11" with that lineup short (revealing
+locks it, unwarned; the Fan lost by 8.5 with two empty spots), the Tinkerer's eve on "Done" with two replacements owed, the finale's
+never says who won ("You're 1st, 8.5 ahead"), solo's says "73% … so far". **Needs a change, the most-asked:** a waiver pickup lands
+silently on the bench while it outscores the starters; the finale is never named on its eve or in the reveal button, with no stakes
+line; a short lineup saves on the same yellow "Save" as a full one and the Fan got no reminder of empty spots from Ep 8; the Games tab's
+chip says "Lineup set" with replacements owed and folds a finished game to "No firsts yet"; the draft card says "0 of 5" after Back
+while the draft holds 3; the "Bench someone first" toast covers the row and stays after Save; the nudge preview names episode 2 after
+Ep 1's save; solo still says "1st", "everyone" and "first come, first served"; "Weekly Lineup" for the game's name, "1 pts", tribe
+**Broken items built as round e3f (2026-12-11, branch e3-fast; docs/design-round/e3f-spec.md, e3f-first-view.md, e3f-check.md; story https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR, waiting on the user):** at its own pace a season waits for whoever is still to play (no champion, the waiting line, dashed provisional squares, "2 to play"), the reveal's tables keep each seat's colour, and each reveal ends on the move due; every look passes (own pace, strict, solo, bots). **The user's call, 2026-12-11:** your own row in a standings table stays the white plate, an exception to the No White Blocks Rule (DESIGN.md). **Open from the round:** the reveal's ending line in the caption face (capitals, wraps); the Games tab's row has no waiting line and calls a provisional week "best"; Nudge for one seat still to play and not another; a move skipped at the reveal's end not yet shown still on the strip; "took 1st in the finale" and the best night said twice; the blind draft's reveal (The teams) gives the Drive-by and the
+Forgetter one orange, as the reveal's table did (the draft page sets no LookProvider: usePeopleLook there, as round e3f did the reveal);
+starting a reveal with a lineup spot empty warns "No lineup for Ep 11 · Without one, Ep 11 counts for nothing" while the strip above it
+says "2 of 3 starting" (look --open's reveal-short flow, the Fan at the eve): the warning's words for a short lineup, not a missing one. names like placeholders. **The watch along (its first review: it was never shot before):** its face strip is the cast, not your starters (yours are a collapsed "Your 3 starters · Ep 7" with no faces); "1st · 0.0" in every run reads as the season's place (bots' seat was 5th); nothing says where tonight's points come from or what each starter can still earn; solo at own pace still says "the couch" with a Couch filter; the computer player is nowhere; strict's Start sheet shows no game line ("locked at airtime: A, B, C"). The rest by screen in review.md. For the next E3 fix batch with BACKLOG 460, through a design round. Size M.
+
+**460. The move sheet for a seat behind in a game played together (found 2026-12-10 by E3's move-sheet check, left alone for the
+next E3 fix batch).** **Fixed 2026-12-11 on branch e3-fast (dock.tsx):** with your week locked, the sheet leads with the open one ("Episode 8 · change it until …"), says the locked week's lineup, and under it the game page's row ahead ("Set Ep 8", without spoilers, its sheet over this one; Escape back); "Reveal Episode N first" only stands before a move still open. Every strict look passes (couch and bots, mid, eve, the moves nights; the Drive-by too). Left for the design round: the lock time said twice (the subtitle and the row). The Fantasy league at strict, the Fan watched through Ep 5 at mid-season: Tonight's strip says "Ep 8 lineup ·
+Locks Thu 9:03 PM · your lineup carries over", but the sheet it opens says "Your moves · Episode 6 · change it until you start watching"
+(own pace's words, for an episode that aired and is locked for everyone) and offers only "Reveal Episode 6 first", never the Ep 8
+lineup without spoilers that the game page's row ahead opens (`look --mark=mid` on fantasy-couch-strict, behind-4-move-sheet.jpg; the
+six-way replay the same night: the Fan at mid and at the eve in both strict games, couch and bots, the only checks that failed). **The Drive-by too (2026-12-11, the moves-night looks: `look --mark=ep7-moves` and `ep12-moves` at strict, couch and bots):** on the night of a move, whoever is behind gets it, not only the Fan: the Drive-by (watched through Ep 0 at Ep 7, through 7 at Ep 12) is offered "Reveal Episode 1 first" and "Reveal Episode 8 first", so the binge archetype can't set a lineup without the reveal either. Why
+it wasn't caught before: the driver read the first `[role=dialog]`, and Tonight keeps the reveal's dialog mounted, hidden, ahead of the
+sheet, so every run's move-sheet words read as "" and its checks never ran (fixed on branch e3-fast: `[role=dialog]:visible`). The
+lives-* runs' move sheets were never checked either: worth one `look` per mark there before their story's claims rest on it. Size S.
+
 **459. Faster E3 runs at the same confidence (the user, 2026-12-10: "there must be some way to speed up the replays while keeping high
-confidence in coverage ... at this rate we'd get a game or two done a day").** A 13-episode run takes about an hour (three at once on
+confidence in coverage ... at this rate we'd get a game or two done a day").** **(1) and (2) built 2026-12-10 on branch `e3-fast`
+(not merged; PLAN-e2e-games.md, "Faster runs at the same confidence"): `look --mark`, `run --from`, `plan [--go]`. (3) and (5) built
+the same day: `e2e-serve.js`, waits on the page's own markers, sessions kept, no embedding in test seasons; a seat's look 72 s to 20 s,
+a replay to Ep 7 about 15 min to under 3. Left: (4), the season by writes (now the smallest gain: an episode plays in about 15 s). Proven 2026-12-11 on a second base (the Survival pool, `--name`) and by a three-reviewer round on look frames from the planner's own big-redesign plan (PLAN-e2e-games.md, "The gap closed"; its findings BACKLOG 461, its gaps 462).**
+A 13-episode run takes about an hour (three at once on
 one dev server), and every fix replayed whole seasons. In order: (1) **checkpoints at the marks**: each run saves its zt rows (the
 league, the season copy, memberships, marks, results) at each mark; `look --mark=<mark>` restores one and re-reads it, so a
 screen-only fix is confirmed in minutes, not a replay; (2) **a change-impact planner** (`e2e-play.js plan`): `git diff --name-only`

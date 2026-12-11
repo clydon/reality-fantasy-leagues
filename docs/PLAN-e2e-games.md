@@ -259,6 +259,84 @@ replays and five reviewers cost more than they found:
    pass had three of the driver's own expectations wrong: points for best streak, "lives" for "life", no next pick for out).
 5. **Quiet while it runs:** one notice when a run finishes or crashes, not one a mark.
 
+**Faster runs at the same confidence (BACKLOG 459 (1) and (2), built 2026-12-10 on branch `e3-fast`).** How to use all of it: [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md). A fix is confirmed from the
+moment it touches, not by replaying seasons:
+- **Checkpoints** (`scripts/dev-test/run-checkpoint.js`): every run keeps its rows (the season copy and the game, every row their
+  foreign keys reach, found from the schema, never listed) at `made`, `drafted`, `ep<n>-moves` (the moves made, before it airs; the
+  first mark is `ep1-moves`), `ep<n>` (its results in, each seat watched as its habit; mid, eve and end are these) and `last`, with
+  run.json as it stood and the commit. `e2e-play.js look --mark=<mark or checkpoint> [--seat=] [--watch]` restores one, every time
+  moved to now so the moment reads as it did ("locks in 12 hours" still does), and reads it again exactly as the run did: a mark
+  whole (both views of every page, the playing seat's reveal in the browser, every other seat's replay, the catch-ups at the end),
+  into `look-<checkpoint>/` and run.json `looks`, printing each check that changed against the run's own mark; then it puts the
+  run's rows back. `run --from=<checkpoint>` plays on from one (an engine fix that changes the season from mid-season on).
+  `checkpoints` lists them; `run-checkpoint.js capture|restore --slug=<zt-…>` does the same for any zt world (a bench case, a story).
+- **The change-impact planner** (`e2e-play.js plan`, `scripts/dev-test/e2e-impact.js`): git's diff since the commit the runs'
+  checkpoints were taken on, each changed line's file and top-level declaration classed (a screen or a read: looks at the marks it
+  shows at, from docs/UI-REVIEW-MAP.md's table; a route's write, a job, the driver's playing: a dry run from `drafted --through=3`;
+  the engine: a replay of the bases its blocks play, from `made` when the draft's touched; the driver's checks: looks again), as
+  steps on the runs that exist, with **what it didn't run and why** (a screen no look opens, a base with no run, solo and bots
+  unless the diff names them, the six-way gate unless `--gate`). Its modes are BACKLOG 459's: a quick test is one `look --mark
+  --seat`; a small or big redesign looks (a big one packs them for the three reviewers: `ui-review.js pack --from=play --looks`);
+  an engine change replays; a new base gets its dry run. `--go` runs the steps and `report` lists each look beside the pass it re-read.
+- **Measured (2026-12-10, the Fantasy league, couch, own pace, Survivor 50 through Ep 7, alone on one dev server):** a checkpoint
+  takes 0.3 s and restores in 0.7 s, 15 KB to 365 KB gzipped (about 50 KB an episode). The run took 17 min (35 to 45 s an episode,
+  4.5 to 5.5 min a mark). `look --mark=first`: 32/32 in 5.5 min, `look --mark=mid`: 28/28 and the reveal in 4.5 min, **nothing
+  changed against the run's own marks**, the frames the same but for the clock (an air time 11 minutes later, as moved), and the rows
+  back at `last` after each. `run --from=ep6 --through=7`: Ep 7 and the mid mark again in 5.4 min, 28/28. `plan --files=strip.tsx
+  --go`: its two looks in 10 min. Strict the same way (32/32, 28/28 in 17 min); `plan --files=reveal.tsx --go --jobs=2`: both
+  runs' mid-season looks side by side in 4 min 42 s, 29/29 each and nothing changed (strict's reveal through "Seen it?"). A look
+  costs what the mark costs (about 70 s a seat: a browser each, signing in, fixed waits), so BACKLOG 459 (5)'s waits are the next
+  speed-up for looks.
+- **Then (3) and (5), the same day.** A seat's look was 72 s, measured step by step: 30 s of it was the driver reading the pool's
+  line on a lineup game's page (a Playwright read of an element that isn't there waits its default 30 s before the `.catch`), the
+  same trap after every saved lineup (the "still saving?" read once the sheet had closed) and on the standings before results, then
+  `networkidle` and fixed sleeps. Now a page is read once it has settled (`settle()`: its own marker, `[data-loaded] [data-tab]` on a
+  show's tabs (ui/loaded.tsx), no skeleton, a quiet DOM), a missing element reads as "" at once (`textOf()`), seats keep their
+  sessions (browser.js `keep`: a production server limits sign-ins), results filed by the driver skip the research embedding
+  (`EMBED_RESEARCH=off`, only the desk's side-bet suggestions read it), a week's midseason frames are shot only when a check fails, and
+  `scripts/dev-test/e2e-serve.js start` builds this checkout for production when the code has changed (24 to 70 s) and serves it
+  (`--base-url=http://localhost:3103`); the driver refuses a build older than the code, and the planner rebuilds it first.
+  **Measured:** a seat's look 72 s to 20 s (29 s on the dev server); `look --mark=first` 325 s to 45 s, `mid` 275 s to 72 s; both
+  runs' first and mid looks with `--jobs=2`: 10 min to 1 min 58 s; a replay from `drafted` through Ep 7 (every lineup in the browser,
+  both marks) about 15 min to 159 s, every check passing. **A whole 13-episode run** (made in Start a game, the draft, every lineup
+  in the browser, all four marks): about an hour to about 6 min (couch, own or strict, two at once on the production server); solo
+  3 min; the noclaim case 11 min. **The six-way replay and the noclaim case, three at a time on :3103:** every draft, every move in
+  the browser, every guard, pace probe, reveal and mark passes, but BACKLOG 460 (the strict games' seat behind, at mid and the eve).
+  A `settle()` marker that never comes is logged ("never appeared"): the first pass found Waivers and the watch along waiting 60 s
+  a time on a `main` they don't have.
+- **Found by it:** the driver read the move sheet from the first `[role=dialog]`, and Tonight keeps the reveal's dialog mounted,
+  hidden, ahead of the sheet, so in every run so far the sheet's words read as "" and its checks never ran (now
+  `[role=dialog]:visible`). Read at last, the strict game's sheet for a seat behind breaks a promise: BACKLOG 460.
+- **What doesn't change:** the three reviewers on every seat's real frames at every mark against the rubric, the design rounds,
+  and the six-way replay as each step's final gate.
+- **Safety:** a run holds `running.json` and a look waits for it (a look restores the rows under a run); the driver, e2e-create.js
+  and test-art.js now use the database `.env.local` names (they defaulted to the main folder's, even in a lane).
+- **The gap closed (2026-12-11): a second base, and a review on look frames.** *A second base:* the Survival pool played whole
+  under its own name (`run --base=lives --name=pool-couch-own --seats=5`: a run's own name and its own people, so it never shares a
+  folder, rows or a Tonight with another run; `e2e-create.js up --shards=5` makes the fifth set) in about 7 minutes, every mark passing
+  (48, 44, 46, 52); `look --mark=mid` on it restored and re-read in 65 s, 0 changed against its mid. *A big redesign end to end:* the
+  planner given the game page, Tonight, the Games tab, the lineup sheet and the watch along's live view picked the mode "big redesign"
+  and 45 looks on the seven fantasy runs (every mark and seat, the watch along at Ep 1, mid, eve), ran them with `--go --jobs=2` in about
+  13 minutes (0 changed against every mark; the only failures BACKLOG 460, now with the Drive-by too), and `ui-review.js pack --looks`
+  made the three groups (first with mid, eve with the end, the moves: the packer still made five until now). *The three reviewers*
+  read them against the rubric: 84 screens, 9 broken, 40 needing a change, the design list BACKLOG 461; each listed what the pack didn't
+  carry (`missing`, merged into review.md): BACKLOG 462. *What the review found in the tools, fixed the same day:* the watch along had
+  never been shot (every watch frame since round e3, the lives-* runs' too, was its Start sheet: the driver now shoots the sheet, taps
+  Start and shoots the live view, after the late moves so own pace's probe still saves first); the first mark was packed with Ep 1's
+  results push; a waiver guard claimed a changed mind with one castaway left; a one-seat look replaced the checkpoint's look of every
+  seat (it adds to it now); the planner said "every mark" for a component the map doesn't name and never shot the watch along for one
+  (it follows the file's importers to their screens now: `screensThrough`), and didn't say why it skipped the noclaim run.
+- **Built to survive a redesign (2026-12-11).** The drivers find screens by `data-*` markers (106 today); `tests/e2e-markers.test.js`
+  fails the build when the app stops setting one, naming the marker and the driver line that reads it (`node scripts/dev-test/e2e-markers.js
+  [--missing]` lists them), so a redesign says up front which reads it breaks instead of a check quietly reading nothing. The screens a
+  mark doesn't open are one table (e2e-play.js EXTRAS, `look --open`): a redesign changes a row. BACKLOG 462's gaps closed the same way
+  (the opens, the finale's watch along, the draft's frames, each frame's clock, the archetypes' own moments `--mark=forgot` and
+  `--mark=binging`); left: four flows a look would have to play (BACKLOG 462). The production build's fingerprint is now the files on
+  disk, not git's index, so a commit no longer makes a fresh build read as stale. The four flows were closed the same day (look
+  --open's FLOWS). **Exploring a moment:** `e2e-play.js explore --mark=<checkpoint>` loads it and leaves it, printing each seat's
+  sign-in, the couch and the pages, so a person or Claude (the Playwright browser, or a script with browser.js) can walk any screen as
+  any seat; moves there are real writes on the copy; `explore --done` puts the run back, and run and look refuse until then.
+
 ## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
 capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,
 and solo, and bots")
