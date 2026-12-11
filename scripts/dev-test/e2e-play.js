@@ -1504,8 +1504,9 @@ async function standingsOf(p) {
       const tally = e.querySelector("[data-tally-lives]")?.getAttribute("data-tally-lives");
       const outAt = e.querySelector("[data-out-at]")?.getAttribute("data-out-at");
       if (tally != null || outAt != null) {
-        const best = /best streak (\d+)/.exec(e.textContent || "");
-        return { place, name: bs[0] || "", total: best ? Number(best[1]) : 0, lives: tally != null ? Number(tally) : 0, out: outAt != null };
+        // The row says a best run once ("7 in a row"), so its number rides on data-best.
+        const best = [null, e.querySelector("[data-best]")?.getAttribute("data-best") ?? (/best streak (\d+)/.exec(e.textContent || "") || [])[1]];
+        return { place, name: bs[0] || "", total: best[1] != null ? Number(best[1]) : 0, lives: tally != null ? Number(tally) : 0, out: outAt != null };
       }
       return { place, name: bs[0] || "", total: Number((bs[bs.length - 1] || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")), lives: hearts ? Number(hearts[1]) : null, out: place === "–" };
     }),

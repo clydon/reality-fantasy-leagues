@@ -477,6 +477,7 @@ function keyLine(g: GameView, words: ShowData["words"]): string {
 function keyWords(g: GameView): string {
   const p = g.plays;
   if (p.kind === "staged") return "Each stage keeps its own season on its own page. This is the overall, by points.";
+  if (g.players <= 1 && p.kind === "pick") return "Each square is that episode's pick.";
   if (g.players <= 1 && p.kind !== "result") return "Each square is that episode's points. The next ones stay hidden until they lock.";
   if (p.kind === "pick") return "Each square is that episode's pick. The next ones stay hidden until they're decided.";
   if (p.kind === "result") return "Won or lost each week, against who the schedule set. A square opens that matchup.";

@@ -1624,7 +1624,11 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   };
   const sub = (x: GPerson): ReactNode => {
     const ps = pool?.by.get(x.playerId);
-    if (ps) return [`${ps.points} ${ps.points === 1 ? "pt" : "pts"}`, ps.best ? `best streak ${ps.best}` : "no streak yet", ps.out == null && ps.streak ? `${ps.streak} in a row` : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
+    // A run that is the best says it once ("7 in a row", not "best streak 7 · 7 in a row").
+    if (ps) {
+      const run = ps.out == null && ps.streak ? ps.streak : 0;
+      return [`${ps.points} ${ps.points === 1 ? "pt" : "pts"}`, run ? `${run} in a row` : null, ps.best && ps.best !== run ? `best streak ${ps.best}` : !ps.best ? "no streak yet" : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
+    }
     if (v === "streak" || gl.design.goal === "alive") {
       return (
         <span className="mt-1 inline-flex items-center gap-[3px]">
@@ -1676,11 +1680,11 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     const inner = (
       <>
         <span className={`type-num text-center text-[22px] ${x.you ? "text-chyron-line" : "text-muted-foreground"}`}>{x.out && !pool ? "–" : x.place}</span>
-        <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out} bot={x.bot} />
+        <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out && !(allOut && x.place === 1)} bot={x.bot} />
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0">
             <b className="block truncate text-[16px]">{x.you ? "You" : x.first}</b>
-            <small className="block whitespace-nowrap text-[12.5px] text-muted-foreground">{sub(x)}</small>
+            <small data-best={pool?.by.get(x.playerId)?.best} className="block truncate text-[12.5px] text-muted-foreground">{sub(x)}</small>
           </span>
           {chip}
         </span>

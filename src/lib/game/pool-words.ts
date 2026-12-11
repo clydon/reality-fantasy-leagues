@@ -97,11 +97,13 @@ export function howWonWords(seats: PoolSeat[], over: boolean): { winners: PoolSe
   return { winners, line: `${join(winners.map(whoWords))} went out last, in Ep ${last}${winners.length > 1 ? " · tied" : ""}` };
 }
 
-/** A seat's own end line: "You won · last one standing" / "Out Ep 6 · Fan lasted to Ep 7" / "Out Ep 6 · Fan still in". */
+/** A seat's own end line: "You won · last one standing" / "You went out in Ep 6 · Fan lasted to Ep 7" / "… · Fan still in" (whose exit it is, said:
+ *  a bare "Out Ep 6" beside the winners' names read as theirs). */
 export function finishWords(me: PoolSeat, seats: PoolSeat[], winners: PoolSeat[]): string {
   if (winners.some((w) => w.playerId === me.playerId)) return winners.length > 1 ? "You won · a tie" : "You won · last one standing";
   const i = seats.findIndex((s) => s.playerId === me.playerId);
   const above = i > 0 ? seats[i - 1] : null;
-  if (!above) return standingWords(me);
-  return `${standingWords(me)} · ${above.you ? "you" : above.name} ${above.out == null ? "still in" : `lasted to Ep ${above.out}`}`;
+  const mine = me.out != null ? `You went out in Ep ${me.out}` : standingWords(me);
+  if (!above) return mine;
+  return `${mine} · ${above.you ? "you" : above.name} ${above.out == null ? "still in" : `lasted to Ep ${above.out}`}`;
 }

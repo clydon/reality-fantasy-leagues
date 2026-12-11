@@ -26,6 +26,17 @@ words against the engine). **Impeccable critique:** the old pick chip's outline 
 styles) fixed with the tally; kept: three seats tied on two lives show `1` each in the rank column (the order is real only below
 them), with `Tied 1st` in words where a place is said.
 
+## The look at the season's end (both couch runs, then the fixes)
+
+Reading every seat's end frames after the replays found five things, fixed in one batch: the podium step for a tie read `T1` (now
+`1st`, the plate says `Tied 1st`); a winner's reveal, when everyone was out, said `Out of lives` twice and `0 still standing` (now
+`Tied for the win` or `You won`, the card's line `Your last life`, the news `Everyone's out · you and Drive-by went out last`); a solo
+pool going out would have been told it won (the rule needs someone to outlast); when everyone's out the winners sat dimmed under the
+Out line with the losers (now above it, undimmed, their tiles in colour, under `Went out last · won`); the end line `Out Ep 12 · Forgetter lasted to Ep 13`
+beside the winners' names read as theirs (now `You went out in Ep 12 · …`). Mid-season, the pool's row line ran under the Nudge chip and
+said a run twice (`best streak 7 · 7 in a row`, now `7 pts · 7 in a row`, its best on `data-best` for the driver); the solo grid's key
+said `points` for picks.
+
 ## Open (BACKLOG 458)
 
 The pick sheet's Save disabled until a face is chosen and then named (`Pick Kyle`), the sheet titled with the game, one move opening

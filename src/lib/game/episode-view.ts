@@ -386,8 +386,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const field = lives ? after.players.filter((p) => !p.ghost && p.active !== false).map((p) => ({ p, h: StateLogic.pickEmHistory(after, p.id) })) : [];
       const standing = lives ? field.filter((x) => x.h.out == null).length : 0;
       // Everyone out, and this seat among the last to go (it went out tonight, nobody later): it won, tied or alone (last one standing's
-      // rule: the last out wins). The reveal said "Out of lives · 0 still standing" to a winner.
-      const lastOut = !!lives && !!row.out && standing === 0 && field.every((x) => x.h.out == null || x.h.out <= n);
+      // rule: the last out wins); alone, there's no one to outlast. The reveal said "Out of lives · 0 still standing" to a winner.
+      const lastOut = !!lives && !!row.out && field.length > 1 && standing === 0 && field.every((x) => x.h.out == null || x.h.out <= n);
       const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing, won: lastOut } : undefined;
       part = {
         ...base,

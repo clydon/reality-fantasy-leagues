@@ -46,7 +46,7 @@ test("how it was won: one left, several lasting the season, everyone out (the la
 test("your own finish: won, a tie, or out with whoever lasted just longer", () => {
   const ss = [row("Drive", { outAt: 13, lives: 0 }), row("Fan", { outAt: 9, lives: 0 }), row("Me", { you: true, outAt: 6, lives: 0 })].map((r) => W.poolSeat(r, 1, 13));
   const won = W.howWonWords(ss, true);
-  assert.equal(W.finishWords(ss[2], ss, won.winners), "Out Ep 6 · Fan lasted to Ep 9");
+  assert.equal(W.finishWords(ss[2], ss, won.winners), "You went out in Ep 6 · Fan lasted to Ep 9");
   assert.equal(W.finishWords(ss[0], ss, won.winners), "You won · last one standing");
   assert.equal(W.headerWords(ss[2], 13, null, false), "Out Ep 6");
   assert.equal(W.headerWords(ss[2], 13, null, true), "Lasted 5 of 13");
