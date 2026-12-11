@@ -927,6 +927,16 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**464. Survivor 51's finale, played on a restored copy (2026-12-11, the finale eve; restore_finale, the couch's games as a shadow couch,
+`scripts/dev-test/finale-scenarios.js` and `finale-looks.js`, on e3-midseason's code, not yet checked on master's).** Every finishing
+order of the five left ran through the app's own results path, and each seat's eve and finale night were shot at 390. Found: (1) the
+Outlast game's reveal beat counts every finale exit as a loss, the Sole Survivor too: the game's winner reads `0 of 3 still in` with
+the show's winner tagged OUT, while another seat's beat says `Nobody else lost anyone`; (2) the reveal's table beat is one game's
+(the streak pool's), so a seat that won the Outlast game ends finale night on `Conor won · you finished 3rd` and is never told it
+won (its game page's Final says it); (3) the streak pool's finale beat says `Your streak starts again` after the last episode;
+(4) the finale call's sheet is titled with the base's name (OUTLAST), not the game's. Before Wednesday: confirm on master's build
+which of these production shows, and fix (1) and (2) with the user's OK to push by Tuesday (no merges on episode nights). Size M.
+
 **463. Concluding a season at its own pace when someone never finishes (the user, 2026-12-11, on round e3f: "there could be an
 edgecase where some users abandon the app. we need to figure out a graceful way to conclude the game").** Round e3f holds the champion,
 the podium and Final until every seat still playing has watched the last episode (game-view.ts toPlayOf, waitingOn); a seat that
