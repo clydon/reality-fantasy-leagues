@@ -5,6 +5,22 @@ without replaying, open any moment for a person or Claude to walk, and hand the 
 scripts; their header comments carry the same flags in more detail. The why and the history are in
 [PLAN-e2e-games.md](PLAN-e2e-games.md) (E3, "Faster runs at the same confidence"); what's open is BACKLOG 459 to 463.
 
+## A playthrough design round
+
+The whole process for one game has a name (the user, 2026-12-11): a **playthrough design round**. In order:
+
+1. **The playthrough**: the game played through a taped season by the driver (below), six ways (own pace and strict; the couch, solo,
+   with a computer player), until every check passes or what fails is a listed finding. Working comes first.
+2. **The review**: the three AI reviewers on the look frames ("The review round" below), the first view and the whole page of every
+   surface the game touches, the ledger for its currency.
+3. **The design round**: Intent, then Perception-First Design, then Impeccable, one check and one batch of fixes
+   ([DESIGN-PROCESS.md](DESIGN-PROCESS.md)), built and confirmed by looks.
+4. **The story** at 390, before and after from real renders, published as an Artifact; then a pause for the user's review.
+
+It is not the **Human walkthrough design session** ([HUMAN-WALKTHROUGH-DESIGN.md](HUMAN-WALKTHROUGH-DESIGN.md): one flow walked as a person,
+mis-taps and Back included). When the user asks for a "design session", a "walkthrough" or a "design round" without naming which, ask
+whether a playthrough design round is what they mean, or something else, before starting.
+
 ## The idea
 
 Four test friends play one game through a real recorded season (Survivor 50's tape), each with their own habit: the **Tinkerer**
