@@ -927,8 +927,8 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
-**465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; not pushed;
-waiting on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
+**465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
+2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design waits on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
 (a snake draft, a team that only loses people, the couch's "Who wins?" opening once you've seen the episode before the finale) and
 `--waivers=merge` (the couch's Survivor 51 setup: a refill at the merge, one optional swap). Every seat's finale reveal and Final is a
 driver check (BACKLOG 464). Six ways plus the merge at both paces, every mark passing on the final build; solo with a computer player
