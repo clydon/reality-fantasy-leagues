@@ -1623,6 +1623,15 @@ async function browserCall(r, n, want) {
       await pageFor(p, r);
       await open("body").waitFor({ timeout: 8000 }).catch(() => {});
       if (await open("body").count()) (q = open("body")), (via = "the game page");
+      else {
+        // The game page's "Your call" card opens the call's sheet (round e3o): tap it (a strip a reveal gate hides, Tonight's).
+        const card = p.getByRole("link", { name: /who wins/i }).or(p.getByRole("button", { name: /who wins/i })).first();
+        if (await card.count()) {
+          await card.click();
+          await open("[role=dialog]:visible").waitFor({ timeout: 8000 }).catch(() => {});
+          if (await open("[role=dialog]:visible").count()) (q = open("[role=dialog]:visible")), (via = "the game page's call card");
+        }
+      }
     }
     if (!q) {
       await E2E.shot(p, path.join(dir, `ep${n}-call-none.jpg`));

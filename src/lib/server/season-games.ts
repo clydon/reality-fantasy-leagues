@@ -72,6 +72,9 @@ function gatherOf(state: LeagueState, mark: number | null, me: string): NonNulla
   for (let n = start; n <= mark; n++) {
     const ep = state.episodes.find((e) => e.number === n);
     if (!ep) continue;
+    // Waivers that start with a later stage (Outlast's refill at the merge): a loss before it waits for that window, never for the
+    // others to gather (round e3o: "Waivers after Episode 2 · Wait for everyone else · Waiting on ." stood until the finale's eve).
+    if (W.waiting(state, n)) continue;
     const week = periods.find((p) => p.episode === n);
     if (week && week.phase !== "open") continue;
     const lost = state.castaways.filter((c) => c.exitEpisodeId === ep.id && W.lossOpen(state, c));
