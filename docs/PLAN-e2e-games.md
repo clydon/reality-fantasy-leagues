@@ -332,7 +332,10 @@ moment it touches, not by replaying seasons:
   mark doesn't open are one table (e2e-play.js EXTRAS, `look --open`): a redesign changes a row. BACKLOG 462's gaps closed the same way
   (the opens, the finale's watch along, the draft's frames, each frame's clock, the archetypes' own moments `--mark=forgot` and
   `--mark=binging`); left: four flows a look would have to play (BACKLOG 462). The production build's fingerprint is now the files on
-  disk, not git's index, so a commit no longer makes a fresh build read as stale.
+  disk, not git's index, so a commit no longer makes a fresh build read as stale. The four flows were closed the same day (look
+  --open's FLOWS). **Exploring a moment:** `e2e-play.js explore --mark=<checkpoint>` loads it and leaves it, printing each seat's
+  sign-in, the couch and the pages, so a person or Claude (the Playwright browser, or a script with browser.js) can walk any screen as
+  any seat; moves there are real writes on the copy; `explore --done` puts the run back, and run and look refuse until then.
 
 ## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
 capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,

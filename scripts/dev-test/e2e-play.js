@@ -43,6 +43,8 @@
 //   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
 //        (no moves, no reveals): <run>/mark-look/, NOT lines for what fails (checks written after a run, or a fix landed since)
 //   node scripts/dev-test/e2e-play.js look   --mark=<checkpoint> [--seat=<arch|label>] [--watch] [--stay] [--max-min=10]   (BACKLOG 459 (1))
+//   node scripts/dev-test/e2e-play.js explore --mark=<checkpoint> | --done    load a moment and leave it for a person or Claude to walk
+//        through (prints each seat's sign-in, the couch and the pages); --done puts the run back; run and look refuse meanwhile
 //        --mark=forgot (the Forgetter inside the week it forgot) and --mark=binging (the Drive-by before its binge) besides the marks;
 //        [--open[=all|live,behind]]: also open the screens a mark doesn't (EXTRAS: Scores, Rules, the claim sheet, a computer
 //        player's sheet, the move sheet's Stats, Waivers whole and its sheets, the hub and the bell's inbox) for those seats (BACKLOG 462)
@@ -203,6 +205,42 @@ function playing() {
 function refuseWhilePlaying() {
   const l = playing();
   if (l && l.pid !== process.pid) throw new Error(`${RUN} is playing (pid ${l.pid} since ${l.at}): a look would restore its rows under it. Wait for it, or stop it first.`);
+  const x = exploring();
+  if (x && cmd !== "explore") throw new Error(`${RUN} is loaded at ${x.checkpoint} for exploring (since ${x.at}): \`explore --done\` puts its rows back first`);
+}
+/** explore's note that the run's rows sit at a checkpoint for a person or Claude to walk through (<run>/exploring.json), or null. */
+const EXPLORING = () => path.join(OUT, "exploring.json");
+const exploring = () => (fs.existsSync(EXPLORING()) ? JSON.parse(fs.readFileSync(EXPLORING(), "utf8")) : null);
+
+/** explore --mark=<checkpoint>: the run's rows loaded at that moment and left there, and how to walk it as each seat (who they are, the
+ *  sign-in, the pages); `explore --done` puts the run back where it was. Nothing else plays this run meanwhile (refuseWhilePlaying). */
+async function explore() {
+  const r = load();
+  if (!r) throw new Error(`no run ${RUN} to explore`);
+  if (has("done")) {
+    const x = exploring();
+    const latest = latestOf(r);
+    if (latest) await restoreTo(r, latest);
+    if (fs.existsSync(EXPLORING())) fs.unlinkSync(EXPLORING());
+    return log(x ? `done exploring ${x.checkpoint}: the run's rows are back at ${latest}` : `nothing was loaded; the run's rows are at ${latest}`);
+  }
+  if (!opt("mark", null)) throw new Error("explore needs --mark=<checkpoint> (first, mid, eve, end, forgot, binging, ep<n>, ep<n>-moves, made, drafted, last: `checkpoints` lists them), or --done");
+  refuseWhilePlaying();
+  const { real, snap } = await restoreTo(r, opt("mark"));
+  fs.writeFileSync(EXPLORING(), JSON.stringify({ checkpoint: real, episode: snap.episode, at: new Date().toISOString(), pid: process.pid }, null, 1));
+  const st = await stateOf(r.leagueId);
+  const pass = harness().PASSWORD;
+  const lines = [
+    `${RUN} loaded at ${real} (Ep ${snap.episode}); the app at ${BASE}, its clock now (times moved by the restore).`,
+    `Sign in at ${BASE}/signin as one of these (test accounts on this machine's database only), then pick the couch if asked:`,
+  ];
+  for (const seat of r.seats.filter((x) => x.username)) lines.push(`  ${seat.label.padEnd(14)} ${seat.username.padEnd(26)} ${pass}   watched through Ep ${await seenOf(r, seat, st)} · ${seat.arch}`);
+  lines.push(
+    `The couch: localStorage gys.couch = ${r.couchId} (the seats sit on every show's couch: set it before the first page, as the driver does)`,
+    `Pages: ${BASE}/home · ${BASE}/show/${r.season.seasonId}/tonight · ${BASE}/show/${r.season.seasonId}/game/${r.leagueId} · ${BASE}/show/${r.season.seasonId}/waivers`,
+    `Moves are real writes on this copy: explore again from the same checkpoint to start over; \`explore --done\` when finished (run and look refuse until then).`
+  );
+  console.log(lines.join("\n"));
 }
 /** The run's latest checkpoint (where the run left its rows). */
 const latestOf = (r) => Object.entries(r.checkpoints || {}).filter(([, c]) => !c.stale).sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at))[0]?.[0] || null;
@@ -2303,6 +2341,9 @@ const EXTRAS = [
   { key: "waivers-how", at: "waivers", what: "How waivers work here", sheet: true, open: (p) => tapName(p, /How waivers work here/) },
   { key: "waivers-past", at: "waivers", what: "Past waivers", sheet: true, open: (p) => tapName(p, /^Past waivers/) },
   { key: "waivers-replay", at: "waivers", what: "Watch the run again (the waiver run replayed)", sheet: true, open: (p) => tapName(p, /^Watch the run again/) },
+  { key: "recap", at: "game", what: "the Final tab's recap link, opened (where the season's last episode is told)", open: (p) => tapSel(p, "[data-recap]") },
+  { key: "see-final", at: "tonight", what: "Tonight's finished card: See the final, opened", full: true, open: (p) => tapName(p, /^See the final$/) },
+  { key: "share", at: "reveal", what: "Share your night, from the last beat of the seat's latest reveal", sheet: true, open: (p) => tapName(p, /Share your night/) },
   { key: "hub", at: "home", what: "the hub (home): this couch's shows and games", full: true, open: async () => true },
   { key: "inbox", at: "home", what: "the bell's inbox: the notifications as the seat reads them", sheet: true, open: (p) => tapSel(p, "[data-bell]") },
 ];
@@ -2342,6 +2383,18 @@ async function openExtras(r, dir) {
   const seats = r.seats.filter((x) => x.username && (want === "all" || want.split(",").includes(x.arch)));
   const out = fs.existsSync(path.join(dir, "extras.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "extras.json"), "utf8")) : [];
   const start = {
+    // The seat's latest watched episode replayed to its last beat (as replayIn: nothing written, its mark never moves).
+    reveal: async (p, seat) => {
+      const k = await markOf(r, seat);
+      if (k < 1) return;
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
+      await settle(p, "[data-beat]", { timeout: 15000 });
+      for (let i = 0; i < 12; i++) {
+        if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
+        await p.locator('[aria-label="The reveal"] [data-stage]').click().catch(() => {});
+        await settle(p, null, { quiet: 300, max: 2000 });
+      }
+    },
     game: (p) => pageFor(p, r),
     tonight: (p) => tabOf(p, r, "tonight"),
     waivers: async (p) => {
@@ -2360,7 +2413,7 @@ async function openExtras(r, dir) {
         const file = path.join(dir, `${seat.arch}-x-${x.key}.jpg`);
         const row = { seat: seat.label, arch: seat.arch, key: x.key, what: x.what, file: null, why: null };
         try {
-          await start[x.at](p);
+          await start[x.at](p, seat);
           const opened = await x.open(p);
           if (!opened) row.why = "not on this seat's screen at this moment";
           else {
@@ -2380,8 +2433,119 @@ async function openExtras(r, dir) {
     });
     log(`opened for ${seat.label}: ${out.filter((y) => y.seat === seat.label && y.file).map((y) => y.key).join(", ") || "nothing"}; not: ${out.filter((y) => y.seat === seat.label && !y.file).map((y) => `${y.key} (${y.why})`).join(", ") || "none"}`);
   }
+  // The flows (FLOWS: they write), once every seat's screens are read, so a write never changes another row's frame. The look puts
+  // the run's rows back after, as ever.
+  for (const f of FLOWS) {
+    const rows = await f.play(r, dir, seats).catch((e) => [{ seat: "-", arch: "-", key: f.key, what: f.what, file: null, why: `didn't play: ${String(e.message).split("\n")[0].slice(0, 120)}` }]);
+    for (const row of rows) {
+      const was = out.findIndex((y) => y.seat === row.seat && y.key === row.key);
+      if (was >= 0) out[was] = row;
+      else out.push(row);
+    }
+    log(`flow ${f.key}: ${rows.map((x) => (x.file ? `${x.seat} shot` : `${x.seat}: ${x.why}`)).join("; ")}`);
+  }
   fs.writeFileSync(path.join(dir, "extras.json"), JSON.stringify(out, null, 1));
 }
+
+/** The flows a look plays (BACKLOG 462's last four): each finds the seats it applies to at this moment, plays the move as a person
+ *  would (the lineup's change by the route a Save calls, the rest in the browser), and shoots what follows; a seat it doesn't apply
+ *  to says why. Rows like EXTRAS's, so ui-review.js packs them the same way. */
+const FLOWS = [
+  {
+    key: "reveal-short",
+    what: "a seat behind starting its next reveal with a lineup spot empty: what it's told before revealing locks the lineup",
+    play: async (r, dir, seats) => {
+      const rows = [];
+      for (const seat of seats) {
+        const row = { seat: seat.label, arch: seat.arch, key: "reveal-short", what: FLOWS[0].what, file: null, why: null };
+        await asSeat(seat, r.couchId, async (p) => {
+          await tabOf(p, r, "tonight");
+          const strip = await textOf(p, "[data-strip]");
+          const short = /(\d+) of (\d+) starting/.exec(strip || "");
+          if (!short || Number(short[1]) >= Number(short[2])) return void (row.why = "no lineup spot empty for its next episode at this moment");
+          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|Catch up|Seen Ep \d+)/i }).locator("visible=true").first();
+          if (!(await go.count())) return void (row.why = "no reveal to start on Tonight at this moment");
+          await go.click({ timeout: 5000 }).catch(() => null);
+          await settle(p, null, { quiet: 400, max: 3000 });
+          row.file = path.join(dir, `${seat.arch}-f-reveal-short.jpg`);
+          await E2E.shot(p, row.file, { pause: 0 });
+          const said = (await textOf(p, "[role=dialog]:visible")) || (await textOf(p, "main"));
+          row.warned = /empty|short|of \d+ starting|fill|no lineup|set your lineup|counts for nothing/i.test(said);
+          row.saw = said.slice(0, 200);
+        });
+        rows.push(row);
+      }
+      return rows;
+    },
+  },
+  {
+    key: "lineup-change",
+    what: "a seat still to play changes an open lineup: the playing seat's standings before and after",
+    play: async (r, dir, seats) => {
+      const st = await stateOf(r.leagueId);
+      const latest = S().SpoilerLogic.latestWithResults(st);
+      const live = r.seats.find((x) => x.arch === "live");
+      const rows = [];
+      for (const seat of seats.filter((x) => x.arch !== "live")) {
+        const row = { seat: seat.label, arch: seat.arch, key: "lineup-change", what: FLOWS[1].what, file: null, why: null };
+        rows.push(row);
+        const mark = await seenOf(r, seat, st);
+        const k = mark + 1;
+        if (PACE !== "own" || k > latest) {
+          row.why = PACE !== "own" ? "played together: an aired episode's lineup is locked for everyone" : "nothing aired that it still has to play";
+          continue;
+        }
+        const pid = r.pids[seat.username];
+        const ep = epRow(st, k);
+        // The team as this seat has seen it (its own copy at its mark): who it can start without having watched (the route says the
+        // same: "isn't on your roster" for one the full season has moved on).
+        const view = S().GhostLogic.viewFor(st, pid, mark);
+        const team = view.castaways.filter((c) => (c.ownerIds || []).includes(pid) && c.status === "active").map((c) => c.id);
+        const cur = ((ep && S().ActiveRosterLogic.lineupFor(view, ep.id, pid)) || []).filter((id) => team.includes(id));
+        const bench = team.filter((id) => !cur.includes(id));
+        if (!team.length || !bench.length) {
+          row.why = "no lineup and bench to swap between";
+          continue;
+        }
+        const shoot = (tag) => asSeat(live, r.couchId, async (p) => {
+          await pageFor(p, r);
+          await standingsOf(p);
+          await fullShot(p, path.join(dir, `${seat.arch}-f-lineup-change-${tag}.jpg`));
+        });
+        await shoot("before");
+        row.said = await apiLineup(r, seat, k, cur.length ? [...cur.slice(0, -1), bench[0]] : team.slice(0, 1));
+        await shoot("after");
+        row.file = path.join(dir, `${seat.arch}-f-lineup-change-after.jpg`);
+        row.before = path.join(dir, `${seat.arch}-f-lineup-change-before.jpg`);
+      }
+      return rows;
+    },
+  },
+  {
+    key: "fa-pickup",
+    what: "a free-agent pickup: Pick someone up, who comes in, who goes, and Waivers after",
+    play: async (r, dir, seats) => {
+      const rows = [];
+      for (const seat of seats) {
+        const row = { seat: seat.label, arch: seat.arch, key: "fa-pickup", what: FLOWS[2].what, file: null, why: null };
+        rows.push(row);
+        await asSeat(seat, r.couchId, async (p) => {
+          await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
+          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+          if (!(await tapSel(p, "[data-wv-fa]"))) return void (row.why = "free agency isn't open at this moment (after a week's claims run, until airtime)");
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-1-list.jpg`), { pause: 0 });
+          if (!(await tapSel(p, "[role=dialog] [data-fa-add]"))) return void (row.why = "nobody free to pick up, or nothing left to move this week");
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-2-drop.jpg`), { pause: 0 });
+          if (!(await tapSel(p, "[role=dialog] [data-fa-drop]"))) return void (row.why = "no one of theirs to let go for them");
+          await settle(p, null, { quiet: 500, max: 4000 });
+          row.file = path.join(dir, `${seat.arch}-f-fa-3-after.jpg`);
+          await E2E.shot(p, row.file, { pause: 0 });
+        });
+      }
+      return rows;
+    },
+  },
+];
 
 /** look --mark=<checkpoint>: the run's rows restored there and the moment read again (BACKLOG 459 (1); the header). */
 async function lookFrom(r, name) {
@@ -2717,6 +2881,7 @@ function refuseStaleBuild() {
 
 async function main() {
   if (["run", "look", "overlaps"].includes(cmd)) refuseStaleBuild();
+  if (["run", "look"].includes(cmd) && exploring()) throw new Error(`${RUN} is loaded at ${exploring().checkpoint} for exploring: \`explore --done\` first`);
   if (cmd === "overlaps") return overlaps();
   if (cmd === "look") return look();
   if (cmd === "run") return run();
@@ -2726,6 +2891,7 @@ async function main() {
   if (cmd === "checkpoints") return checkpointsList();
   if (cmd === "checkpoint") return checkpointNow();
   if (cmd === "plan") return plan();
+  if (cmd === "explore") return explore();
   console.log("Usage: node scripts/dev-test/e2e-play.js run|report|down|look|overlaps|keep (see the header comment)");
 }
 module.exports = {};

@@ -163,7 +163,12 @@ function packPlay() {
       const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jpg"));
       // look --open's screens (e2e-play.js EXTRAS): what each frame is, and which rows didn't open and why (BACKLOG 462).
       const extras = fs.existsSync(path.join(dir, "extras.json")) ? JSON.parse(fs.readFileSync(path.join(dir, "extras.json"), "utf8")) : [];
-      const extraWhat = Object.fromEntries(extras.filter((x) => x.file).flatMap((x) => [[path.basename(x.file), x.what], [path.basename(x.file).replace(/\.jpg$/, "-full.jpg"), `${x.what}, its whole length`]]));
+      const extraWhat = Object.fromEntries(extras.filter((x) => x.file).flatMap((x) => [[path.basename(x.file), x.what + (x.warned === false ? " (nothing on screen warned of the empty spot)" : "")], [path.basename(x.file).replace(/\.jpg$/, "-full.jpg"), `${x.what}, its whole length`], ...(x.before ? [[path.basename(x.before), `${x.what}: before the change`]] : [])]));
+      // The flows' steps between (e2e-play.js FLOWS).
+      for (const f of files) {
+        const step = /-f-fa-1-list\.jpg$/.test(f) ? "a free-agent pickup: who's free" : /-f-fa-2-drop\.jpg$/.test(f) ? "a free-agent pickup: who goes for them" : null;
+        if (step && !extraWhat[f]) extraWhat[f] = step;
+      }
       const seats = [];
       for (const seat of r.seats) {
         if (!keep(seat.arch)) continue;
