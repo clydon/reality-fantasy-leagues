@@ -22,6 +22,9 @@ import { FateTag, Wedge } from "../ui/plate-parts";
 import { useStepEnd, useWatcherNext } from "./step-through";
 import { resultWords, WinnerFaces } from "./whats-on";
 import { Tally } from "../ui/tally";
+import { usePeopleLook } from "./people-look";
+import { stripState, useStripGo } from "./strip";
+import { endingWords, waitingWords } from "./waiting-words";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -174,6 +177,15 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // else asked.
   const watcherNext = useWatcherNext(show, n);
   const stepEnd = useStepEnd(seasonId);
+  // The move due next, as Tonight's strip has it (round e3f: the reveal ended on "Reveal Episode 11" with that lineup short, and
+  // revealing it locks it): the end's primary, before anything that would lock it. Never in a replay (nothing's new there).
+  const stripGo = useStripGo(show);
+  const due0 = !replay ? stripState(show) : null;
+  const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
+  // The table's game at its end: who's still to play, or how it ended for you (never "You're 1st" after the last episode).
+  const tableGame = r?.table ? ((show.play ?? []).find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
+  const waits = tableGame ? waitingWords(show.words, tableGame) : null;
+  const ending = waits ? `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.` : tableGame ? ((e) => (e ? `${e}.` : null))(endingWords(tableGame)) : null;
   const [seeing, setSeeing] = useState(false);
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
   const backPassing = () => {
@@ -209,6 +221,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         replay={replay}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
+        ending={ending}
         onClose={onClose}
         onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
@@ -224,11 +237,24 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   Share your night
                 </Btn>
               )}
+              {dueMove && (
+                <Btn
+                  tone="ink"
+                  wide
+                  data-reveal-move={dueMove.tag}
+                  onClick={() => {
+                    onClose();
+                    stripGo(dueMove);
+                  }}
+                >
+                  {dueMove.tag} · {dueMove.title}
+                </Btn>
+              )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
               {r.next && !replay ? (
                 <>
                   {/* The next one in the same place: back still closes the reveal. */}
-                  <Btn tone="ink" wide onClick={() => ask(r.next!)}>
+                  <Btn tone={dueMove ? undefined : "ink"} wide onClick={() => ask(r.next!)}>
                     Reveal Episode {r.next}
                   </Btn>
                   <button type="button" onClick={backPassing} className="h-11 text-[15px] font-semibold text-muted-foreground">
@@ -271,6 +297,10 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     </Btn>
                   </>
                 )
+              ) : dueMove ? (
+                <button type="button" onClick={onClose} className="h-11 text-[15px] font-semibold text-muted-foreground">
+                  Back to {name}
+                </button>
               ) : (
                 <Btn tone="ink" wide onClick={onClose}>
                   Back to {name}
@@ -299,6 +329,7 @@ function Beats({
   replay,
   gifs,
   art,
+  ending = null,
   end,
   onClose,
   onLeftEarly,
@@ -313,6 +344,8 @@ function Beats({
   gifs?: { node: ReactNode; action: ReactNode };
   /** The show's art, under the first beat (step 4: "Last time on" opens on the show, not on black). */
   art?: { seasonId: string; artUrl: string | null } | null;
+  /** The table beat's line at the game's end (round e3f: waitingWords, endingWords), in place of "You're 1st, …". */
+  ending?: string | null;
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -342,7 +375,7 @@ function Beats({
         ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
         // Each other game a beat of its own, in its own measure (never one list of everything else).
         ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
-        ...(r.table ? [{ key: "table", node: <TableBeat r={r} /> }] : []),
+        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} /> }] : []),
       ]
     : [];
   const last = beats.length > 0 && k >= beats.length - 1;
@@ -1167,7 +1200,7 @@ function standingNote(r: SeasonReveal): string | null {
   return `You're ${ordinal(me.after.place)}, ${gap(rows[i - 1].after.total, me.after.total)} behind ${rows[i - 1].name}.`;
 }
 
-function TableBeat({ r }: { r: SeasonReveal }) {
+function TableBeat({ r, ending = null }: { r: SeasonReveal; ending?: string | null }) {
   const t = r.table!;
   const [moved, setMoved] = useState(false);
   useEffect(() => {
@@ -1176,6 +1209,9 @@ function TableBeat({ r }: { r: SeasonReveal }) {
   }, []);
   const by = (key: "before" | "after") => [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.playerId);
   const order = by(moved ? "after" : "before");
+  // Each seat in the colour it has on every page (usePeopleLook: two whose ids land on one colour get two; the e3-fast review found
+  // the Fan and the Forgetter both orange here and apart everywhere else).
+  const look = usePeopleLook(t.rows.map((x) => x.userId ?? x.playerId));
   const ROW = 54;
   const shown = t.rows.slice(0, 6);
   return (
@@ -1195,14 +1231,14 @@ function TableBeat({ r }: { r: SeasonReveal }) {
               style={{ transform: `translateY(${idx * ROW}px)` }}
             >
               <span className="type-num w-8 text-[22px]">{s.rank}</span>
-              <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} />
+              <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} colour={look.colour(x.userId ?? x.playerId)} />
               <b className="min-w-0 flex-1 truncate text-[16px]">{x.name}</b>
               <span className="type-num text-[24px]">{s.total}</span>
             </div>
           );
         })}
       </div>
-      <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{standingNote(r)}</p>
+      <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ?? standingNote(r)}</p>
     </div>
   );
 }
@@ -1409,6 +1445,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
   const before = new Map((soFar?.starters ?? []).map((s) => [s.name, s.points]));
   const added = lineup ? lineup.starters.filter((s) => s.points !== (before.get(s.name) ?? s.points)) : [];
   const rows = [...(r?.table?.rows ?? [])].sort((a, b) => a.after.place - b.after.place || a.name.localeCompare(b.name));
+  const look = usePeopleLook(rows.map((x) => x.userId ?? x.playerId));
   return (
     <Sheet
       open={n != null}
@@ -1476,7 +1513,7 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
                       className={`nd-press flex h-12 w-full items-center gap-3 rounded-[3px] px-2 text-left ${x.you ? "bg-plate text-plate-foreground" : ""}`}
                     >
                       <span className="type-num w-8 text-[20px]">{x.after.rank}</span>
-                      <Avatar id={x.userId ?? x.playerId} name={x.name} size={26} />
+                      <Avatar id={x.userId ?? x.playerId} name={x.name} size={26} colour={look.colour(x.userId ?? x.playerId)} />
                       <b className="min-w-0 flex-1 truncate text-[15px]">{x.name}</b>
                       {moved && (
                         <span

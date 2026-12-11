@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { waitingWords } from "./waiting-words";
 import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, Heart, MoreHorizontal, Settings } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import type { PageModel, StripM } from "@/lib/game/game-page/model";
@@ -319,19 +320,12 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
 /** A pool decided as far as you've watched, but someone still standing hasn't played to here at their own pace (E3's pool, the user
  *  2026-12-09): who leads, and who still has which episodes to play; the champion waits for them. */
 function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
-  const w = wg.waitingOn!;
-  const youName = wg.you?.name ?? null;
-  const who = (n: string) => (n === youName ? "You" : n.split(/\s+/)[0]);
-  const leaders = w.leaders.map(who);
-  const lead = `${leaders.length > 2 ? `${leaders.slice(0, -1).join(", ")} and ${leaders.at(-1)}` : leaders.join(" and ")} ${leaders.length === 1 && leaders[0] !== "You" ? "leads" : "lead"}`;
-  const eps = (s: { from: number; to: number }) => (s.from === s.to ? epName(show.words, s.from, "short") : s.to === s.from + 1 ? `${epName(show.words, s.from, "short")} and ${s.to}` : `${epName(show.words, s.from, "short")} to ${s.to}`);
-  const rest = w.seats
-    .map((s) => (w.seats.length === 1 && leaders.length === 1 && who(s.name) === leaders[0] ? `still to play ${eps(s)}` : `${who(s.name)} still to play ${eps(s)}`))
-    .join(" · ");
+  const { lead, rest } = waitingWords(show.words, wg)!;
   return (
     <div data-your-line data-waiting-on className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
-        <b className="text-[15.5px] text-foreground">{lead}</b> · {rest}
+        <b className="text-[15.5px] text-foreground">{lead}</b>
+        {rest ? ` · ${rest}` : null}
       </span>
     </div>
   );
@@ -1651,6 +1645,9 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
       );
     if (x.out) return "Cut";
     const bits: ReactNode[] = [];
+    // Round e3f: still to play at their own pace: their total can still move (its squares are dashed on the grid).
+    const left = wg.table.find((r) => r.playerId === x.playerId)?.toPlay?.length ?? 0;
+    if (left && !x.you) bits.push(<span key="left" data-to-play={left} className="text-foreground">{left} to play</span>);
     if (x.week != null && v !== "record") bits.push(`${signed(x.week)} ${epName(show.words, gl.through, "short")}`);
     if (v === "record") bits.push(`${num(x.total)} pts for`);
     const mv = x.was != null ? x.was - x.place : 0;

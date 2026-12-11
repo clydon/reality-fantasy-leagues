@@ -280,9 +280,31 @@ export function MovesStrip({ show, tab, night = true }: { show: ShowData; tab?: 
   );
 }
 
-function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night: boolean }) {
+/** What a tap on the strip does, for anything that offers the strip's move (the reveal's last beat, round e3f): one way in. */
+export function useStripGo(show: ShowData): (s: StripState) => void {
   const nav = useNav();
+  return (s: StripState) => {
+    const seasonId = show.header?.seasonId ?? "";
+    const open = show.moves.filter(isRequired);
+    const lead = open[0];
+    const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
+    // Every move as a sheet (game-glance.md, "The edits"; show-games-build.md, slice 2): the strip opens one sheet, everything due
+    // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
+    // own episode's move), a draft and a page of its own keep their direct way in.
+    if (show.header?.show.kind !== "sport" && !s.night && !s.open && !s.href && !s.paced && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
+    // A lineup's own sheet, titled by it ("Your lineup for Ep 8"), when the strip names that one move.
+    if (s.open) return openMoves(s.open.tab, s.open.leagueId, s.open.tab === "lineup");
+    if (s.href) return nav.push(s.href);
+    if (s.tone === "due" && href) return nav.push(href);
+    if (s.tone === "due" && lead?.kind === "calls" && show.header) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: lead.episode ?? show.upNext?.number ?? 1, label: showLabel(show), solo: show.solo });
+    if (s.tone === "due" && lead?.kind === "questions" && show.header) return openSheet({ seasonId, leagueId: lead.leagueId, episode: null, game: lead.leagueName });
+    openMoves(tabOf(lead), lead?.leagueId ?? null);
+  };
+}
+
+function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night: boolean }) {
   const s = stripState(show);
+  const stripGo = useStripGo(show);
   // The moment it's all set (the user's B3, 2026-11-15: "you're all set" as a moment, not a bar that vanishes): when the last due
   // move is saved, the tag's yellow drains once and the tick settles in (new.css .nd-settle; none under reduced motion).
   const was = useRef(s?.tone);
@@ -299,22 +321,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
   // Only a draft's (no episode of its own) stays under the card.
   if (!s || (!night && s.tag !== "Draft")) return null;
   const seasonId = show.header?.seasonId ?? "";
-  const go = () => {
-    const open = show.moves.filter(isRequired);
-    const lead = open[0];
-    const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
-    // Every move as a sheet (game-glance.md, "The edits"; show-games-build.md, slice 2): the strip opens one sheet, everything due
-    // before the next episode and then what's set, each row opening its own editor. An episode night's window, own-pace catch-up (its
-    // own episode's move), a draft and a page of its own keep their direct way in.
-    if (show.header?.show.kind !== "sport" && !s.night && !s.open && !s.href && !s.paced && s.tag !== "Draft" && (s.tone === "due" || s.tone === "set")) return openMovesList();
-    // A lineup's own sheet, titled by it ("Your lineup for Ep 8"), when the strip names that one move.
-    if (s.open) return openMoves(s.open.tab, s.open.leagueId, s.open.tab === "lineup");
-    if (s.href) return nav.push(s.href);
-    if (s.tone === "due" && href) return nav.push(href);
-    if (s.tone === "due" && lead?.kind === "calls" && show.header) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: lead.episode ?? show.upNext?.number ?? 1, label: showLabel(show), solo: show.solo });
-    if (s.tone === "due" && lead?.kind === "questions" && show.header) return openSheet({ seasonId, leagueId: lead.leagueId, episode: null, game: lead.leagueName });
-    openMoves(tabOf(lead), lead?.leagueId ?? null);
-  };
+  const go = () => stripGo(s);
   const due = s.tone === "due";
   // On Tonight in the window: the plate, a row a game (every other tab keeps the one-line strip).
   if (s.night && tab === "tonight" && s.tone !== "locked") return <NightPlate s={s} settled={settled} seasonId={seasonId} />;

@@ -71,6 +71,9 @@ export interface TableRow {
   outAt?: number | null;
   /** A computer player (bot-logic.js): a practice couch's. */
   bot: boolean;
+  /** Round e3f: the episodes this seat still has to play at its own pace (aired, results in, not watched yet): its squares there are
+   *  provisional. Absent when none. */
+  toPlay?: number[];
   /** Calls that were right (Call it, step 12 part 2): a public pool's Who goes home? (settings.calls) or Weekly Calls'; else 0. */
   calls: number;
   /** Step A11 part 4: head to head's record (wins, losses, ties: what it ranks by, then the regular season's points), the playoff
@@ -508,7 +511,10 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const over0 = pieces.hasCalls || pieces.hasBingo ? !!calls?.ended : StateLogic.gameOver(view);
   // A pool whose seats still standing haven't all played to here (behind, at their own pace) isn't decided yet: no champion until
   // they have (E3's pool: the Fan crowned on everyone else's screens, then out when they caught up).
-  const waitingOn = over0 && pieces.hasWeeklyPicks && StateLogic.PickEmLogic.parts(view)?.lives ? stillToPlay(view) : null;
+  // Every game at its own pace (round e3f): an episode counts for a seat once it has played it (watched it), so the season isn't
+  // decided while someone still standing has episodes to play; a pool with lives reads its own picks (stillToPlay).
+  const toPlay = own && !catchingUp ? toPlayOf(full, view, own.marks, through) : new Map<string, number[]>();
+  const waitingOn = over0 && pieces.hasWeeklyPicks && StateLogic.PickEmLogic.parts(view)?.lives ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay) : null;
   const over = over0 && !waitingOn;
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
@@ -525,6 +531,10 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     ? StateLogic.GhostLogic.lateWaiting(full, own.marks, now).map((w) => ({ ...w, name: everyone.find((r) => r.playerId === w.playerId)?.name ?? "someone" }))
     : [];
   const plays = playsOf(view, { rows: table, through, outside: calls?.episodes ?? null, next: nextIn, coop: calls?.walk?.coop ?? null });
+  for (const [pid, eps] of toPlay) {
+    for (const sq of plays.rows[pid] ?? []) if (eps.includes(sq.episode)) sq.provisional = true;
+    for (const r of everyone) if (r.playerId === pid) r.toPlay = eps;
+  }
   // Head to head: a matchup that waits on someone's late move isn't final yet, on either side of it: its squares say so, and
   // its result (played on the lineup they carried in) is left out of both records until it's set. The order stays the engine's.
   const matchups = seat ? StateLogic.MatchupLogic.view(view, me) : null;
@@ -920,6 +930,39 @@ function stillToPlay(view: LeagueState): GameView["waitingOn"] {
   const top = rows.length ? JSON.stringify(StateLogic.rankKey(view, rows[0])) : null;
   const leaders = rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => name(r.playerId));
   return { leaders, seats: seats.map((x) => ({ name: name(x.id), from: x.played + 1, to: through })) };
+}
+
+/** Round e3f: each seat at its own pace and the aired episodes with results it hasn't played yet (after its mark, not locked in, not
+ *  locked by hand), through what this view has; knocked-out seats have nothing left to play. */
+function toPlayOf(full: LeagueState, view: LeagueState, marks: Map<string, number>, through: number): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  // Only a game at its own pace: at live pace an episode locks for everyone once the next airs (lateWaiting has that window).
+  if (!StateLogic.GhostLogic.ownPace(full)) return out;
+  const outs = StateLogic.KnockoutLogic.on(view) ? StateLogic.KnockoutLogic.outs(view) : null;
+  const end = StateLogic.lastEpisode(full);
+  for (const p of view.players) {
+    if (p.ghost || p.active === false || p.disabled || p.automated || outs?.has(p.id)) continue;
+    // A seat behind is catching up (its copy at its mark: lateJoinOf); one up to date has its mark in the season's (paceMarks).
+    const lj = StateLogic.GhostLogic.lateJoinOf(full, p.id);
+    const mark = lj?.catchingUp && Number.isInteger(lj.seenThrough) ? (lj.seenThrough as number) : marks.get(p.id);
+    if (typeof mark !== "number") continue;
+    const start = StateLogic.GhostLogic.startFor(full, p.id) || 1;
+    const eps = (full.episodes ?? [])
+      .filter((e) => e.number > mark && e.number >= start && e.number <= through && (end === null || e.number <= end) && !e.lineupsLocked && !e.lockedIn?.[p.id])
+      .map((e) => e.number)
+      .sort((a, b) => a - b);
+    if (eps.length) out.set(p.id, eps);
+  }
+  return out;
+}
+
+/** Round e3f: the season as far as everyone else has played, waiting on those still to play (the pool's waiting line for every game). */
+function waitingOf(view: LeagueState, toPlay: Map<string, number[]>): GameView["waitingOn"] {
+  const name = (id: string) => view.players.find((p) => p.id === id)?.name ?? "";
+  const rows = StateLogic.computeScores(view);
+  const top = rows.length ? JSON.stringify(StateLogic.rankKey(view, rows[0])) : null;
+  const leaders = rows.filter((r) => JSON.stringify(StateLogic.rankKey(view, r)) === top).map((r) => name(r.playerId));
+  return { leaders, seats: [...toPlay].map(([id, eps]) => ({ name: name(id), from: eps[0], to: eps[eps.length - 1] })) };
 }
 
 /** A pool's pick open ahead of a seat's locked week (its view's pick episode `own`), as aheadOf says a lineup's. */

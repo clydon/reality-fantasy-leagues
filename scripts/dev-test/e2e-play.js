@@ -1646,8 +1646,14 @@ async function engineFor(r, seat, st) {
       latest,
     };
   }
-  const champion = over && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
-  return { seen, table, next, lock, air, gone, ahead, over, champion, latest };
+  // At its own pace a season is decided only once every seat has played the last episode as this seat has it (round e3f, restated
+  // from the rule, not the app's code): until then no champion; the page says who leads and who's still to play.
+  const throughView = S().SpoilerLogic.latestWithResults(view);
+  const waiting = [];
+  if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
+  const decided = over && !waiting.length;
+  const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
+  return { seen, table, next, lock, air, gone, ahead, over: decided, champion, latest, waiting };
 }
 /** What the game page shows a seat (as read from it): the table's rows, the due panel's episode and lock words, who on its team reads
  *  as gone, the page's words (for the spoiler and champion checks). */

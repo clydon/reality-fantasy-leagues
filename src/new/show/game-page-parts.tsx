@@ -468,6 +468,16 @@ const BIG = 8;
 const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? String(n) : String(Math.round(n * 10) / 10)).replace(/^-/, "−");
 
 /** What a square holds, in a line under the grid. */
+/** Round e3f: whose squares are dashed and why: "Dashed: Fan still plays Ep 12 and 13, and can change those lineups until then." */
+function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
+  const who = g.table.filter((r) => r.toPlay?.length && !r.you);
+  if (!who.length) return null;
+  const eps = (e: number[]) => (e.length === 1 ? epName(words, e[0], "short") : e.length === 2 ? `${epName(words, e[0], "short")} and ${e[1]}` : `${epName(words, e[0], "short")} to ${e[e.length - 1]}`);
+  const move = g.plays.kind === "pick" ? "picks" : "lineups";
+  const parts = who.map((r) => `${r.name.split(/\s+/)[0]} still plays ${eps(r.toPlay!)}`);
+  return `Dashed: ${parts.join("; ")}, and can change those ${move} until then.`;
+}
+
 function keyLine(g: GameView, words: ShowData["words"]): string {
   // Once it's over there are no next ones (E3: the finished grid still said they stay hidden).
   const k = g.over ? keyWords(g).replace(/ The next ones stay hidden until (they lock|they're decided)\./, "") : keyWords(g);
@@ -645,6 +655,11 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
       <p className="mt-2.5 text-[13px] leading-[1.4] text-muted-foreground">
         {eps.length || p.kind === "staged" ? keyLine(g, words) : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
+        {provisionalKey(g, words) && (
+          <span data-provisional-key className="mt-1 block">
+            {provisionalKey(g, words)}
+          </span>
+        )}
         {g.waiting?.length > 0 && p.kind === "result" && (
           <span data-waiting-key className="mt-1 block">
             {g.waiting.map((w) => `${epName(words, w.episode, "long")}: waiting on ${w.name}'s ${p.blocks.some((b) => b === "pick" || b === "picks") ? "pick" : "lineup"}.`).join(" ")}
@@ -700,6 +715,8 @@ function Tile({ g, x }: { g: GameView; x: Square }) {
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
   const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
+  // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a dashed outline, muted: not settled.
+  if (x.provisional) return <b data-provisional className={`${base} ${words.length > 4 ? "text-[11px]" : ""} border border-dashed border-edge text-muted-foreground`}>{words}</b>;
   // The night's best on the grey lift with a bone edge, never a white plate (round e3r check); a long number a step smaller to fit.
   return <b className={`${base} ${words.length > 4 ? "text-[11px]" : ""} ${x.won ? "bg-good text-good-foreground" : x.best ? "bg-foreground/15 font-black text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : v < 0 ? "bg-secondary text-muted-foreground" : "bg-secondary text-foreground"}`}>{words}</b>;
 }
@@ -725,6 +742,7 @@ function Cell({ g, x }: { g: GameView; x: Square }) {
   }
   if (x.points === null) return <span className="text-[13px] text-muted-foreground">–</span>;
   const v = k === "race" ? (x.total ?? 0) : x.points;
+  if (x.provisional) return <b data-provisional className="type-num rounded-[2px] border border-dashed border-edge px-1 text-[16px] text-muted-foreground">{num(v)}</b>;
   return <b className={`type-num text-[16px] ${x.won ? "rounded-[2px] bg-good px-1 text-good-foreground" : x.best ? "text-foreground" : "text-muted-foreground"}`}>{num(v)}</b>;
 }
 

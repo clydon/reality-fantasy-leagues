@@ -116,7 +116,10 @@ test("the old bench's recipes open as v2 definitions in the shared runtime (spor
     const { input } = recipeDefinition({ showGame, status, players: 3, history: 4, pace: 'friend-behind' }), s = R.open(input);
     try {
       const g = s.project(showGame, 'p1').game;
-      assert.equal(g.table.length, 3, showGame + ' ' + status); assert.equal(g.over, status === 'finished', showGame + ' ' + status + ' over');
+      assert.equal(g.table.length, 3, showGame + ' ' + status);
+      // Finished: decided, or (round e3f) waiting on the friend behind at their own pace, who is named; never either before the end.
+      assert.equal(g.over || !!g.waitingOn, status === 'finished', showGame + ' ' + status + ' over or waiting');
+      if (g.waitingOn) assert.ok(!g.over && g.waitingOn.seats.length > 0, showGame + ' waits on someone named');
       if (status === 'catchup') assert.equal(s.snapshot().contexts.show.marks.find(m => m.personId === 'p1').through, 2);
     } finally { s.dispose(); }
   }

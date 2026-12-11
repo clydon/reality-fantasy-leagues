@@ -69,6 +69,9 @@ export interface Square {
   late?: boolean;
   /** Head to head: the matchup waits on someone playing at their own pace who hasn't set that episode's move (GameView.waiting). */
   waiting?: boolean;
+  /** Round e3f: an episode this seat still has to play at its own pace (it hasn't watched it): its lineup can still change, so the
+   *  figure is the lineup's as it stands, drawn dashed (GameView.toPlay). */
+  provisional?: boolean;
 }
 
 export interface GamePlays {
