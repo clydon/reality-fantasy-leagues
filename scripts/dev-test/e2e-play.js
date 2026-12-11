@@ -29,6 +29,9 @@
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
 //        <run>/midseason/.
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
+//   node scripts/dev-test/e2e-play.js keep --as=<name> [--base=…] [--run=<run>]   a pass's run folders kept before a replay
+//        overwrites play/ (BACKLOG 456): .ui-atlas/e2e/play-<name>/<run>/, every run of the base (or the one named); a review's
+//        manifests and a story's frames can point there
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
 //   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
 //        (no moves, no reveals): <run>/mark-look/, NOT lines for what fails (checks written after a run, or a fix landed since)
@@ -1463,6 +1466,29 @@ function rejudge(checks) {
   }
   return checks;
 }
+// ---------- The words agree (BACKLOG 456 (1)): every surface's lock words against the engine, for every game ----------
+
+/** The lock clause a surface states ("Locks Wed 10:33 AM", "until you start watching", "Locks when it airs"), or null. */
+function lockClause(text) {
+  if (!text) return null;
+  const m = /(locks?\b(?! anything)[^·|\n]*|until (you|it|the|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^·|\n]*|before you start watching[^·|\n]*|as it airs|when it airs|when you reveal it)/i.exec(text);
+  return m ? m[0].trim() : null;
+}
+/** One lock, one form (round e3r §8; the pool's review found four phrasings of one lock): wherever a surface says when the seat's
+ *  next move locks, at your own pace it's "until (or before) you start watching", playing together the lock time the engine has.
+ *  A surface that says nothing of a lock is no failure; "Locked" (a week already locked) isn't the next move's. */
+function wordsAgree(add, eng, surfaces) {
+  if (eng.over || eng.next == null) return;
+  const own = eng.lock !== "at airtime";
+  const time = clockOf(eng.air);
+  for (const [name, text] of surfaces) {
+    const c = lockClause(text);
+    if (!c || /^locked\b/i.test(c)) continue;
+    const ok = own ? /(until|when|before) you start watching/i.test(c) : !!time && c.includes(time);
+    add(`the words agree: ${name}'s lock`, ok, c.slice(0, 120), own ? "until you start watching (own pace)" : `the lock time, ${time}`);
+  }
+}
+
 /** Whether the due panel's lock words agree with the engine's: at airtime, the air time said; at own pace, watching or revealing it. */
 function lockAgrees(want, saw) {
   if (!saw) return false;
@@ -1643,6 +1669,8 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
       }
       const checks = [];
       const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
+      // Every game: the strip, the sheet it opens, the game page's move and the row ahead say one lock, the engine's.
+      wordsAgree(add, eng, [["Tonight's strip", strip], ["the move sheet", sheet], ["the game page", pg.panel], ["the row ahead", pg.ahead && pg.ahead.text]]);
       // At your own pace nothing locks at a clock time: the move sheet the strip opens says so (E3's pool review: "All set · change
       // anything until Wed 10:32 AM").
       if (PACE === "own" && sheet && !eng.over) add("the move sheet's lock words (own pace)", !/until (Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)|locks? (at|when it) air/i.test(sheet), sheet.slice(0, 120), "until you start watching");
@@ -1821,6 +1849,21 @@ function report() {
   console.log(`${fails.length} failure line(s): ${path.join(ROOT, "results.md")}`);
 }
 
+/** A pass's run folders kept under .ui-atlas/e2e/play-<name>/ before a replay overwrites them (BACKLOG 456 (2): play-before and
+ *  play-r1 were copied by hand). Every run of --base (fantasy, lives, …), or the one --run names; refuses to overwrite a kept pass. */
+function keep() {
+  const as = opt("as");
+  if (!as || !/^[\w.-]+$/.test(as)) throw new Error("keep needs --as=<name> (letters, digits, . _ -)");
+  const to = path.resolve(`.ui-atlas/e2e/play-${as}`);
+  if (fs.existsSync(to)) throw new Error(`${to} already holds a kept pass: choose another --as`);
+  const one = opt("run");
+  const runs = fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, "run.json")) && (one ? d === one : d.startsWith(`${BASE_ID}-`))) : [];
+  if (!runs.length) throw new Error(`no ${one || `${BASE_ID}-*`} run in ${ROOT}`);
+  fs.mkdirSync(to, { recursive: true });
+  for (const d of runs) fs.cpSync(path.join(ROOT, d), path.join(to, d), { recursive: true });
+  console.log(`kept ${runs.length} run(s) in ${to}: ${runs.join(", ")}`);
+}
+
 /** The run's checks read again on the state it's in now, each seat at 390 into <run>/mark-look/ (no moves, no reveals): for checks
  *  written after a run, or a fix landed since. */
 async function look() {
@@ -1883,7 +1926,8 @@ async function main() {
   if (cmd === "run") return run();
   if (cmd === "down") return down();
   if (cmd === "report") return report();
-  console.log("Usage: node scripts/dev-test/e2e-play.js run|report|down (see the header comment)");
+  if (cmd === "keep") return keep();
+  console.log("Usage: node scripts/dev-test/e2e-play.js run|report|down|look|overlaps|keep (see the header comment)");
 }
 module.exports = {};
 if (require.main === module)
