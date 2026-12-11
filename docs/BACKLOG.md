@@ -927,6 +927,20 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**459. Faster E3 runs at the same confidence (the user, 2026-12-10: "there must be some way to speed up the replays while keeping high
+confidence in coverage ... at this rate we'd get a game or two done a day").** A 13-episode run takes about an hour (three at once on
+one dev server), and every fix replayed whole seasons. In order: (1) **checkpoints at the marks**: each run saves its zt rows (the
+league, the season copy, memberships, marks, results) at each mark; `look --mark=<mark>` restores one and re-reads it, so a
+screen-only fix is confirmed in minutes, not a replay; (2) **a change-impact planner** (`e2e-play.js plan`): `git diff --name-only`
+against the map of what each case and check reads (docs/UI-REVIEW-MAP.md, the Atlas): screens only → looks from checkpoints; waiver
+code → the waiver cases; engine or scoring → the full replay of the bases it touches; (3) **a production build for runs** (its own
+NEXT_DIST_DIR and port, never beside the user's dev server: memory dev-server-running): no on-demand compiles, fewer flakes;
+(4) **the season by writes, the browser for the human path**: the season generated headless by the explorer runtime
+(`gameplay-bench.js execute`) and put on the real routes as zt rows; browser moves and guards at couch own and strict, solo and bots
+by writes plus looks at the marks; (5) **waits and extras**: wait on the page's own markers, not fixed sleeps; motion off for shots;
+no research embedding in test seasons; weekly full-page shots only on a failing check. The six-way replay stays the step's final gate
+(or an unattended campaign: Chunk 4A's runner). Size: (1) M, (2) S-M, (3) S, (4) M, (5) S.
+
 **458. What round e3p left (the Survival pool's design round, 2026-12-10; docs/design-round/e3p-check.md).** Built: BACKLOG 452's items
 1 to 3, 5 to 8 and 10, and item 4 in part, with BACKLOG 455's tally as the general control. Left: (1) the pick sheet: Save disabled
 until a face is chosen, then named (`Pick Kyle`); titled with the game, not "Your moves"; (2) one move opens the pick itself from
