@@ -259,7 +259,7 @@ replays and five reviewers cost more than they found:
    pass had three of the driver's own expectations wrong: points for best streak, "lives" for "life", no next pick for out).
 5. **Quiet while it runs:** one notice when a run finishes or crashes, not one a mark.
 
-**Faster runs at the same confidence (BACKLOG 459 (1) and (2), built 2026-12-10 on branch `e3-fast`).** A fix is confirmed from the
+**Faster runs at the same confidence (BACKLOG 459 (1) and (2), built 2026-12-10 on branch `e3-fast`).** How to use all of it: [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md). A fix is confirmed from the
 moment it touches, not by replaying seasons:
 - **Checkpoints** (`scripts/dev-test/run-checkpoint.js`): every run keeps its rows (the season copy and the game, every row their
   foreign keys reach, found from the schema, never listed) at `made`, `drafted`, `ep<n>-moves` (the moves made, before it airs; the
