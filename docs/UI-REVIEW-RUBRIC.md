@@ -9,6 +9,17 @@ then subjectively if it plays well thru the ui".
 The objective verdict (does the game work: pass or fail, by script) is never this page's. This page is the subjective one, in two
 parts kept apart, so a screen that works but looks unfinished, or looks finished but misleads, reads as exactly that.
 
+## How to look (the user, 2026-12-10)
+
+- **Two views of every page:** the **first view** (the phone's first screen at 390 × 844, no scrolling: what's noticed first, what's
+  missing from it that a person needs to act or to know where they stand) and the **whole page** (everything below the fold, judged as
+  a person who scrolls). The packs carry both (`…-full` frames).
+- **Expansive redesigns are welcome.** A verdict may propose new sections, new screens or new ways to show the data (a structural
+  change, not only a repaint: docs/DESIGN-PROCESS.md's structural lens), whenever that's what makes the page intuitive and beautiful,
+  never tacky or gimmicky.
+- **A working playthrough comes first.** Full functionality (every move playable, every rule kept, every promise true) outranks any
+  redesign: a broken or false screen is raised before a design idea, and a redesign never trades away a working move.
+
 ## Each screen gets two verdicts
 
 **1. Works for a person** (*as intended · needs a change · broken*)

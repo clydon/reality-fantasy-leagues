@@ -1616,6 +1616,18 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
   } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
 }
 
+/** The page's whole length at 390 (the user, 2026-12-10: reviewers judge the first view and everything below it): the viewport grown to
+ *  the page's height, then put back (Playwright's fullPage smears the fixed tab bar and closed sheets into the middle). */
+async function fullShot(p, file) {
+  const h = await p.evaluate(() => Math.max(document.scrollingElement?.scrollHeight || 0, document.body.scrollHeight)).catch(() => 0);
+  if (!h || h <= H + 8) return E2E.shot(p, file);
+  await p.setViewportSize({ width: W, height: Math.min(6000, Math.ceil(h)) });
+  await p.waitForTimeout(400);
+  await E2E.shot(p, file);
+  await p.setViewportSize({ width: W, height: H });
+  await p.waitForTimeout(200);
+}
+
 /** A mark: for each seat, the objective checks (the page against the engine) and the shots at 390. At the end, the behind seat is
  *  looked at before it catches up (nothing ahead, no champion yet), then everyone watches to the end and looks again. */
 async function atMark(r, mark, n, { looksOnly = false } = {}) {
@@ -1629,14 +1641,17 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
     return asSeat(seat, r.couchId, async (p) => {
       const pg = await pageFor(p, r);
       await E2E.shot(p, path.join(dir, `${tag}-1-game.jpg`));
+      await fullShot(p, path.join(dir, `${tag}-1-game-full.jpg`));
       const rows = await standingsOf(p);
       await E2E.shot(p, path.join(dir, `${tag}-2-standings.jpg`), { whole: false });
+      await fullShot(p, path.join(dir, `${tag}-2-standings-full.jpg`));
       await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
       await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
       await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
       await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
       await p.waitForTimeout(2500);
       await E2E.shot(p, path.join(dir, `${tag}-3-tonight.jpg`));
+      await fullShot(p, path.join(dir, `${tag}-3-tonight-full.jpg`));
       const strip = (await p.locator("[data-strip]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
       let sheet = "";
       if (strip) {
