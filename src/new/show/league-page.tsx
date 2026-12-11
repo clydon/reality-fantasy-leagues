@@ -1579,8 +1579,10 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
  *  playoffs). Tap anyone for you and them. */
 function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const rows = gl.byPlace;
-  const stillIn = rows.filter((x) => !x.out);
-  const outs = rows.filter((x) => x.out);
+  // Everyone out (round e3p): the last to go won, so they sit above the Out line, undimmed; the rest go under it.
+  const allOut = gl.design.value === "streak" && !!poolOf(wg, show) && rows.length > 0 && rows.every((x) => x.out);
+  const stillIn = allOut ? rows.filter((x) => x.place === 1) : rows.filter((x) => !x.out);
+  const outs = allOut ? rows.filter((x) => x.place !== 1) : rows.filter((x) => x.out);
   const cut = gl.lines.find((l) => l.kind === "cut");
   const po = gl.lines.find((l) => l.kind === "playoffs");
   const fin = gl.lines.find((l) => l.kind === "finish");
@@ -1718,7 +1720,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
         )}
       </>
     );
-    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""} ${x.out ? "opacity-55" : ""}`;
+    const cls = `relative grid w-full grid-cols-[26px_34px_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-[7px] text-left ${x.you ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--chyron-line)_14%,transparent),transparent_70%)]" : ""} ${x.out && !(allOut && x.place === 1) ? "opacity-55" : ""}`;
     return x.you ? (
       <div key={x.playerId} data-rung="you" className={cls}>
         {inner}
@@ -1736,7 +1738,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     );
   };
   const out: ReactNode[] = [];
-  if (pool && outs.length && stillIn.length) out.push(<Line key="in" label="Still in" quiet />);
+  if (pool && outs.length && stillIn.length) out.push(<Line key="in" label={allOut ? "Went out last · won" : "Still in"} quiet />);
   stillIn.forEach((x, i) => {
     out.push(rung(x));
     if (po?.after && i === po.after - 1) out.push(<Line key="po" label={po.label} quiet />);

@@ -1081,14 +1081,14 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
         <div data-pool-lives={`${g.lives.from}-${g.lives.to}`} className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
           <Tally items={[{ kind: "lives", have: Math.max(0, g.lives.to), of: Math.max(g.lives.of, g.lives.from), lost: Math.max(0, g.lives.from - g.lives.to) }]} size="lg" />
           <span className="type-caption text-[20px] leading-none">
-            {g.lives.out ? "Out of lives" : g.lives.back ? "Bought back in · 1 life" : g.lives.to < g.lives.from ? `−1 life · ${g.lives.to} left` : `${g.lives.to} ${g.lives.to === 1 ? "life" : "lives"} left`}
+            {g.lives.out ? (g.pool?.won ? (g.pool.out.length ? "Tied for the win" : "You won") : "Out of lives") : g.lives.back ? "Bought back in · 1 life" : g.lives.to < g.lives.from ? `−1 life · ${g.lives.to} left` : `${g.lives.to} ${g.lives.to === 1 ? "life" : "lives"} left`}
           </span>
         </div>
       )}
       {g.pool && (g.pool.out.length > 0 || g.lives?.out) && (
         <p data-pool-news className="mt-2 text-[15px] leading-snug text-muted-foreground">
           {g.pool.won
-            ? `Everyone's out · you went out last${g.pool.out.length ? `, with ${g.pool.out.join(" and ")}` : ""}: you won${g.pool.out.length ? ", tied" : ""}`
+            ? `Everyone's out · ${g.pool.out.length ? `you and ${g.pool.out.join(" and ")}` : "you"} went out last`
             : [g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
         </p>
       )}

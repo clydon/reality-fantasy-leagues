@@ -378,7 +378,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
       const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
       // Out for good this night (round e3p): never "starts again" (there's no again).
-      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : row.out ? "Out of lives" : "Your streak starts again";
+      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : row.out ? "Your last life" : "Your streak starts again";
       // Lives (round e3p): the night's change, and the pool's news (who else went out, how many stand).
       const livesOf = StateLogic.PickEmLogic.parts(after)?.lives ?? null;
       const prevLives = rows.filter((r) => r.episode < n && r.lives != null).slice(-1)[0]?.lives ?? livesOf;
