@@ -17,6 +17,9 @@ parts kept apart, so a screen that works but looks unfinished, or looks finished
 - **Every surface a game touches, not only its page** (the user, 2026-12-10): Tonight (its strip, its rows, the Seen-it ask), the
   quick actions (Your moves, the move sheet the strip opens), the reveal and its recap screens, the Games tab, the game page and its
   sheets, and notifications (docs/UI-REVIEW-MAP.md's list). Each gets its verdicts and may get its redesign.
+- **The reveal for every seat** (the user, 2026-12-10): not only the playing seat's: at every mark each seat's latest watched
+  episode is replayed as it would play for them (the pack's `replay` frames: behind, out, bought back, a computer player's rival).
+  Does each seat's reveal tell their own night (their pick, their lives, where it leaves them) and end on their next move?
 - **The watch along** (the user, 2026-12-10): how the game appears while the episode airs (the pack's `watch` frames): is the
   seat's move, its stake (lives, a bank) and what tonight decides there without leaving the show, and does it stay out of the way of
   watching?

@@ -156,7 +156,7 @@ function packPlay() {
             .filter((f) => f.startsWith(`${tag}-`) && (tag.endsWith("-after") || !f.startsWith(`${seat.arch}-after-`)))
             .map((f) => {
               const k = f.replace(`${tag}-`, "").replace(/\.jpg$/, "");
-              return { file: path.join(dir, f), screen: PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : k) };
+              return { file: path.join(dir, f), screen: PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : /^replay-/.test(k) ? `the reveal of their latest episode, replayed (${k.replace(/^replay-\d+-/, "")})` : k) };
             });
           if (!shots.length) continue;
           const m = r.marks && r.marks[mark];

@@ -1597,6 +1597,14 @@ async function revealIn(p, r, k, dir, tag) {
     await E2E.shot(p, path.join(dir, `${tag}-reveal-none.jpg`));
     return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
   }
+  const beats = await stepBeats(p, dir, `${tag}-reveal`);
+  // Nothing played: what the tap opened instead (an ask, a sheet), shot.
+  if (!beats.length) await E2E.shot(p, path.join(dir, `${tag}-reveal-nothing.jpg`));
+  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200) || null }) };
+}
+
+/** The reveal's beats as they play, each shot (`<prefix>-<i>-<beat>.jpg`), tapping on to the last: the beats' names, in order. */
+async function stepBeats(p, dir, prefix) {
   let prev = null;
   const beats = [];
   for (let i = 0; i < 10; i++) {
@@ -1608,15 +1616,22 @@ async function revealIn(p, r, k, dir, tag) {
     const beat = await p.getAttribute("[data-beat]", "data-beat").catch(() => null);
     if (!beat || beat === prev) break;
     beats.push(beat);
-    await E2E.shot(p, path.join(dir, `${tag}-reveal-${i + 1}-${beat}.jpg`));
+    await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
     const stage = p.locator('[aria-label="The reveal"] [data-stage]');
     if ((await stage.getAttribute("aria-label").catch(() => null)) === "The last beat") break;
     prev = beat;
     await stage.click().catch(() => {});
   }
-  // Nothing played: what the tap opened instead (an ask, a sheet), shot.
-  if (!beats.length) await E2E.shot(p, path.join(dir, `${tag}-reveal-nothing.jpg`));
-  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200) || null }) };
+  return beats;
+}
+
+/** Every seat's reveal (the user, 2026-12-10): the seat's latest watched episode replayed (`?page=reveal&ep=N`: an episode already
+ *  seen plays again as it is now and writes nothing, so a seat's mark never moves), its beats shot as `<tag>-replay-…`. */
+async function replayIn(p, r, k, dir, tag) {
+  await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
+  await p.waitForTimeout(2500);
+  const beats = await stepBeats(p, dir, `${tag}-replay`);
+  return { ok: beats.length > 0, beats, episode: k };
 }
 
 /** A pool's checks at a mark for one seat, the screens against the engine at the seat's own mark: the standings (everyone, the
@@ -1737,6 +1752,13 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
       await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
       await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
       await p.waitForTimeout(1500);
+      // Every seat's reveal (the user, 2026-12-10), not only the playing seat's: its latest watched episode replayed, nothing written.
+      if (seat.arch !== "live" && eng.seen >= 1) (r.replays ||= []).push({ mark, seat: seat.label, ...(await replayIn(p, r, eng.seen, dir, tag)) });
+      if (seat.arch !== "live" && eng.seen >= 1) {
+        await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+        await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
+        await p.waitForTimeout(1500);
+      }
       const strip = (await p.locator("[data-strip]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
       let sheet = "";
       if (strip) {
