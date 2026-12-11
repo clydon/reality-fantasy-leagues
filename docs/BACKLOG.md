@@ -927,6 +927,27 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**463. Concluding a season at its own pace when someone never finishes (the user, 2026-12-11, on round e3f: "there could be an
+edgecase where some users abandon the app. we need to figure out a graceful way to conclude the game").** Round e3f holds the champion,
+the podium and Final until every seat still playing has watched the last episode (game-view.ts toPlayOf, waitingOn); a seat that
+abandons the app holds it for everyone forever (only the commissioner's lock of an episode ends the wait today). Two parts, the second
+needing the first:
+(1) **Clinched places.** The episodes a seat still has to play have aired and have results, so the engine can bound what each seat
+can still finish with: the most it could score (the best lineup from its own team in each episode it still plays, its open waiver
+claims at their best) and the least (its lineup as it stands, or nothing where a spot is empty). A place no seat still to play can take,
+even with perfect moves, is decided: the provisional standings say so ("Drive-by has won: nobody still to play can pass 82", "2nd is
+Fan's or Forgetter's"), and a seat whose place is settled is told it, with its podium, without waiting. The words, the reveal and
+Tonight's card read it from the same source as waitingOn. Only seats that have watched the finale are told; a seat still to play is
+never shown a clinch that spoils its episodes. (2) **DNF.** A way to end the season for the seats still to play: they finish DNF (did
+not finish), their remaining weeks as they stand (the decision: their carried lineups' points, or none), and the season is Final for
+everyone. Who and when to decide: the commissioner's "End the season" (Backstage, with who's still to play and what each could still
+reach from (1)), and/or by itself after a time with no activity (how long after the finale aired, whether the seat is warned first,
+and a push that says it). A seat that comes back after a DNF: watches on, its results kept as they stood (or its DNF lifted while
+nobody's place would change). Decisions for the user before it's built: what a DNF seat's remaining weeks count for; the automatic
+deadline and its warning; whether a DNF seat keeps its place on the podium or drops below everyone who finished. Reaches every screen
+round e3f touched (the game page's line and Final tab, the standings and grid, the reveal's table, Tonight's card, the Games row) plus
+Backstage and the push list: docs/UI-REVIEW-MAP.md's review. Size M.
+
 **462. What the E3 packs don't carry (the three reviewers' `missing` lists, 2026-12-11; .ui-atlas/review/e3-fast-looks/review.md,
 "What the packs didn't carry").** Fixed on branch e3-fast the same day: the watch along was never shot (every watch frame since round
 e3 was its Start sheet: lives-* too); a waiver guard claimed a changed mind with one castaway left ("undefined tapped"); the first
