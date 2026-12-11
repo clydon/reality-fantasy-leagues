@@ -16,8 +16,16 @@
 // browser from Tonight's strip or the game page (six faces there, the rest through Stats), its faces read against
 // PickEmLogic.eligibility; the marks read lives, who's out, best streaks and the last-one-standing order against the engine. Playing
 // together, the playing seat's reveal is "Seen it?" on Tonight (BACKLOG 451), asked once the episode has ended and its results are in.
+// Or Outlast (--base=outlast, kind "team": the coverage map's row 4): a snake draft of 3 each in the draft room (the playing seat's turns
+// and the Forgetter's, "Pick for them", in the browser; the others' through the route; a computer player's inside the write), then no
+// weekly move, a team that only loses people, scored by place; and the couch's finale call, "Who wins?", opening only once you've seen
+// the episode before the finale (`opens: { last: 1 }`, set by finale-winner-only.js after Start: BACKLOG 326). The call is made by habit
+// (the playing seat in the browser, a changed mind first; the Forgetter never; the Fan at its own pace as it catches up, playing together
+// refused: it hasn't seen the episode before the finale). The marks read the race (every team's people in or gone, as far as the seat
+// has watched, the show's winner never gone), the call (asked where due, not before it opens, every lock said beside it, its outcome)
+// and, for every seat, the finale's reveal (BACKLOG 464: the winner no loss, the reveal saying how the game ended for you).
 //
-//   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives] [--seats=k]
+//   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives|outlast] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
 //        a run is <base>-<case>-<pace> (or --name=<run>, with --seats=k so its people play no other run); it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
@@ -394,7 +402,19 @@ async function makeGame(r) {
   // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows
   // the run opens, then the setup and the made game below.
   await E2E.shot(p, path.join(dir, "0-sheet.jpg"));
-  await E2E.openBase(p, BASE_ID);
+  try {
+    await E2E.openBase(p, BASE_ID);
+  } catch (e) {
+    // A game this couch can't make (Outlast alone: "Needs 2 of you"): not applicable, with Start a game's own reason (the test
+    // matrix's n/a), its square shot as it says so.
+    const why = String(e.message).split("\n")[0];
+    if (!/held off/i.test(why)) throw e;
+    await E2E.shot(p, path.join(dir, "0-held-off.jpg"));
+    r.na = why.replace(/^held off:\s*/i, "");
+    r.steps.push(`Start a game › ${BASE_ID}: held off ("${r.na}"): n/a for this case`);
+    log(`n/a: Start a game holds ${BASE_ID} off for this couch: ${r.na}`);
+    return;
+  }
   await E2E.shot(p, path.join(dir, "0-base.jpg"));
   await E2E.shot(p, path.join(dir, "0-base-full.jpg"), { whole: true });
   r.steps.push(`Start a game › ${BASE_ID}`);
@@ -422,6 +442,15 @@ async function makeGame(r) {
     await E2E.toBase(p);
     r.steps.push("Who's playing › Computer players");
   }
+  // Outlast with its finale call, as the couch's real game is (memory finale-call-opens-late): Finale picks tapped here, then cut to
+  // "Who wins?" opening late below (Start a game doesn't offer the late opening yet: BACKLOG 326).
+  if (BASE_ID === "outlast") {
+    await E2E.openRow(p, "twists");
+    await E2E.toggle(p, "finalepicks");
+    await E2E.shot(p, path.join(dir, "0-finale-picks.jpg")).catch(() => {});
+    await E2E.toBase(p);
+    r.steps.push("Twists › Finale picks");
+  }
   const made = await E2E.sheetGame(p);
   r.sheet = { before: g0 && g0.pace, pace: made && made.pace, bots: made && made.bots };
   await E2E.shot(p, path.join(dir, "1-setup.jpg"), { whole: true });
@@ -438,11 +467,23 @@ async function makeGame(r) {
   r.leagueId = lg.id;
   if (PACE === "strict") await strictInBackstage(r, p, dir);
   if (NOCLAIM) await noFillInBackstage(r, p, dir);
+  if (BASE_ID === "outlast") await finaleCallOpensLate(r);
   const st = await stateOf(r.leagueId);
   r.made = { pace: paceOf(st), type: st.settings.leagueTypeId, players: st.players.map((x) => ({ id: x.id, name: x.name, bot: !!x.automated })) };
   // The game's weekly move, as the engine reads it: a pool's pick (score.by 'survive'), else a lineup (the Fantasy league's).
   r.kind = kindOf(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
+}
+/** The couch's Outlast call (2026-12-02): the finale picks cut to "Who wins?" alone, open for the season's last episode
+ *  (`opens: { last: 1 }`: once you've seen the episode before the finale), by the same one-time job that changed the real game
+ *  (scripts/finale-winner-only.js), on this run's database. Start a game and Game settings don't offer it (BACKLOG 326). */
+async function finaleCallOpensLate(r) {
+  const { join_code: code } = await one("SELECT join_code FROM leagues WHERE id = $1", [r.leagueId]);
+  const out = spawnSync(process.execPath, ["scripts/finale-winner-only.js", `--code=${code}`, `--db=${DBNAME}`, "--last=1", "--yes"], { encoding: "utf8" });
+  const said = `${out.stdout || ""}${out.stderr || ""}`.trim();
+  const ask = (S().gameOf(await stateOf(r.leagueId)).ask || []).map((q) => `${q.id}${q.opens ? ` opens last ${q.opens.last}` : ""}`);
+  if (out.status !== 0 || !ask.includes("winner opens last 1")) r.problems.push(`The finale call couldn't be set to open late: ${said.split("\n").slice(-1)[0]}`);
+  r.steps.push(`The finale call: "Who wins?" opens once you've seen the episode before the finale (finale-winner-only.js; Start a game doesn't offer it: BACKLOG 326) › asks ${ask.join(", ")}`);
 }
 /** Backstage › Game settings › Replacing people who leave › Fine-tune › Fallback pick off (round e3m's case: nothing fills a spot
  *  nobody claims, as in the couch's real Weekly Start/Bench). */
@@ -497,8 +538,14 @@ async function strictInBackstage(r, p, dir) {
 }
 
 const stateOf = async (id) => (await one("SELECT state FROM leagues WHERE id = $1", [id])).state;
-/** The game's weekly move: "pool" (a pick who stays, score.by 'survive') or "lineup". */
-const kindOf = (st) => (S().gameOf(st).score.by === "survive" ? "pool" : "lineup");
+/** The game's weekly move: "pool" (a pick who stays, score.by 'survive'), "team" (Outlast: a drafted team that only loses people,
+ *  every one counting, no weekly move: score.by 'place'), or "lineup". */
+const kindOf = (st) => {
+  const g = S().gameOf(st);
+  if (g.score.by === "survive") return "pool";
+  if (g.score.by === "place") return "team";
+  return "lineup";
+};
 const kind = (r) => r.kind || "lineup";
 /** The game's pace as the engine reads it (GhostLogic.pace). */
 function paceOf(st) {
@@ -511,7 +558,17 @@ async function joinOthers(r) {
   for (const seat of r.seats.slice(1)) {
     const a = await apiOf(seat);
     const o = await a.call("GET", `/api/couches/${r.couchId}/games/${r.leagueId}`);
-    const j = await a.call("POST", `/api/couches/${r.couchId}/games/${r.leagueId}`, { action: "join", start: o.body?.starts?.live ?? o.body?.start ?? null });
+    let j = await a.call("POST", `/api/couches/${r.couchId}/games/${r.leagueId}`, { action: "join", start: o.body?.starts?.live ?? o.body?.start ?? null });
+    // Exclusive teams played together ask first (GhostLogic.joinMode: at own pace anyone on the couch joins until the draft starts):
+    // the friend asks, the maker lets them in (as its inbox's Let in does), then they join.
+    if (j.status === 403 && /ask to join/i.test(JSON.stringify(j.body))) {
+      const asked = await a.call("POST", `/api/couches/${r.couchId}/games/${r.leagueId}`, { action: "ask" });
+      const req0 = await one("SELECT id FROM game_join_requests WHERE league_id = $1 AND user_id = $2 AND decided_at IS NULL ORDER BY created_at DESC LIMIT 1", [r.leagueId, seat.userId]);
+      const let0 = req0 ? await (await apiOf(r.seats[0])).call("POST", `/api/couches/${r.couchId}/requests/${req0.id}`, { letIn: true }) : { status: 0 };
+      j = await a.call("POST", `/api/couches/${r.couchId}/games/${r.leagueId}`, { action: "join", start: o.body?.starts?.live ?? o.body?.start ?? null });
+      r.steps.push(`${seat.label} asked to join (${asked.status}), ${r.seats[0].label} let them in (${let0.status})`);
+      (r.joinAsked ||= []).push(seat.label);
+    }
     if (j.status !== 200) r.problems.push(`${seat.label} couldn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
     else r.steps.push(`${seat.label} joined`);
   }
@@ -670,6 +727,174 @@ async function draftStage(r) {
   log(`draft: revealed ${D.revealed}; ${D.checks.filter((c) => c.ok).length}/${D.checks.length} teams as picked; guards ${D.guards.map((g) => (g.ok ? "ok" : "NOT")).join(" ")}`);
 }
 
+/** A draft in turns (Outlast's snake draft, `get.order: 'snake'`), as people make it in the draft room: the playing seat starts it
+ *  and takes its turns in the browser (a wrong face opened and closed with the phone's Back, a changed mind on the bar below, Back
+ *  out of the room half-way and in again), and takes the Forgetter's turns too ("Pick for them": away from the draft); the Fan and the
+ *  Drive-by pick on their turns through the draft's route; a computer player picks inside the write before its turn (bots.ts). */
+async function snakeDraft(r) {
+  const { page: p } = await browser(r);
+  const dir = path.join(OUT, "0-draft");
+  fs.mkdirSync(dir, { recursive: true });
+  const D = (r.draft = { kind: "snake", picks: {}, guards: [], turns: [] });
+  const room = `${BASE}/show/${r.season.seasonId}/draft?game=${r.leagueId}`;
+  await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+  await p.locator("[data-draft-start]").first().waitFor({ timeout: 60000 });
+  await E2E.shot(p, path.join(dir, "1-game-before.jpg"));
+  await p.locator("[data-draft-start]").first().click();
+  await p.locator("button[data-draft-start]").first().waitFor({ timeout: 30000 });
+  await settle(p, null, { quiet: 400, max: 3000 });
+  await E2E.shot(p, path.join(dir, "2-draft-waiting.jpg"));
+  await fullShot(p, path.join(dir, "2-draft-waiting-full.jpg"));
+  await p.locator("button[data-draft-start]").first().click();
+  await p.locator("[data-draft-wall] [data-tile]").first().waitFor({ timeout: 30000 });
+  r.steps.push("Draft › Start the draft now");
+  let st = await stateOf(r.leagueId);
+  const need = S().rosterSize ? S().rosterSize(st) : 3;
+  const me = r.seats[0];
+  const away = r.seats.find((x) => x.arch === "forgets");
+  const seatOfPid = (pid) => r.seats.find((x) => r.pids[x.username] === pid) || null;
+  const free = (s) => s.castaways.filter((c) => c.status === "active" && !(c.ownerIds || []).length).map((c) => c.id);
+  const sheetOpen = () => p.locator("[data-draft-sheet-foot]").first().isVisible().catch(() => false);
+  const openFace = async (id) => {
+    const t = p.locator(`[data-draft-wall] [data-tile="${id}"]`).first();
+    await t.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await t.click();
+    await p.locator("[data-draft-sheet-foot]").first().waitFor({ timeout: 8000 });
+    await p.waitForTimeout(300);
+  };
+  const closeSheet = async () => {
+    if (await sheetOpen()) await p.keyboard.press("Escape");
+    for (let i = 0; i < 20 && (await sheetOpen()); i++) await p.waitForTimeout(150);
+  };
+  /** The room once it shows this pick as the playing seat's to make (its bar below: "You're up", or "Picking for …"). */
+  const upFor = async (n, forPid) => {
+    for (let i = 0; i < 2; i++) {
+      if (forPid) {
+        const btn = p.locator(`[data-pick-for="${forPid}"]`).first();
+        await btn.waitFor({ timeout: 12000 }).catch(() => {});
+        if (await btn.count()) {
+          await btn.click();
+          await p.locator("[data-for-bar]").first().waitFor({ timeout: 8000 }).catch(() => {});
+        }
+      }
+      if (await p.locator("[data-confirm]").first().isVisible().catch(() => false)) return true;
+      await p.locator("[data-confirm]").first().waitFor({ timeout: 8000 }).catch(() => {});
+      if (await p.locator("[data-confirm]").first().isVisible().catch(() => false)) return true;
+      await p.goto(room, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-draft-wall] [data-tile]").first().waitFor({ timeout: 30000 }).catch(() => {});
+    }
+    return false;
+  };
+  let mine = 0;
+  for (let guard = 0; guard < 80; guard++) {
+    st = await stateOf(r.leagueId);
+    const turn = S().currentDraftTurn(st);
+    if (!turn || turn.isComplete) break;
+    const n = turn.overallPickNumber;
+    const seat = seatOfPid(turn.playerId);
+    if (!seat) {
+      // A computer player's turn that the write before it didn't take.
+      r.problems.push(`Draft: pick ${n} is a computer player's and nobody took it`);
+      break;
+    }
+    const want = preferOf(seat, st, free(st))[0];
+    const by = seat === me ? "browser" : seat === away ? "browser, for them" : "route";
+    D.turns.push({ n, seat: seat.label, by });
+    if (seat === me || seat === away) {
+      const forPid = seat === away ? turn.playerId : null;
+      if (!(await upFor(n, forPid))) {
+        await E2E.shot(p, path.join(dir, `x-pick-${n}-not-up.jpg`));
+        r.problems.push(`Draft: pick ${n} (${seat.label}'s) never showed as the playing seat's to make in the room`);
+        break;
+      }
+      if (seat === me) mine++;
+      if (seat === me && mine === 1) {
+        await E2E.shot(p, path.join(dir, "3-your-turn.jpg"));
+        // A mis-tap: the wrong face opened, and the phone's Back to close it (the sheet goes, the draft stays).
+        const wrong = free(st).find((x) => x !== want);
+        await openFace(wrong);
+        await E2E.shot(p, path.join(dir, "3a-face-sheet.jpg"));
+        const before = p.url();
+        await p.goBack({ waitUntil: "domcontentloaded" }).catch(() => {});
+        await p.waitForTimeout(1200);
+        const stayed = p.url() === before && (await p.locator("[data-draft-wall]").count()) > 0;
+        D.guards.push({ what: `mis-tap: ${castName(st, wrong)}'s sheet opened, then the phone's Back`, expect: "the sheet closes, the draft stays, nothing drafted", ok: stayed && !(await sheetOpen()) && (await stateOf(r.leagueId)).draftPicksMade === n - 1, saw: stayed ? ((await sheetOpen()) ? "the sheet is still open" : "the sheet closed on the draft") : `Back left the draft for ${p.url().replace(BASE, "")}` });
+        if (!stayed) await p.goto(room, { waitUntil: "domcontentloaded" }), await p.locator("[data-draft-wall] [data-tile]").first().waitFor({ timeout: 30000 });
+        else await closeSheet();
+        // Drafted from their sheet.
+        await openFace(want);
+        await p.locator("[data-sheet-draft]").first().click();
+      } else if (seat === me && mine === 2) {
+        // A changed mind on the bar below: one face tapped (its sheet closed), then another; the bar drafts the last.
+        const other = free(st).find((x) => x !== want);
+        await openFace(other);
+        await closeSheet();
+        await openFace(want);
+        await closeSheet();
+        const bar = (await textOf(p, "[data-draft-go]")).replace(/\s+/g, " ");
+        await E2E.shot(p, path.join(dir, "3b-changed-mind.jpg"));
+        D.guards.push({ what: `${castName(st, other)} tapped, then ${castName(st, want)}: the bar's Draft`, expect: `drafts ${castName(st, want)}`, ok: bar.includes(castName(st, want).split(" ")[0]), saw: bar || "(no Draft on the bar)" });
+        await p.locator("[data-draft-go]").first().click();
+      } else {
+        await openFace(want);
+        if (seat === away && !D.forShot) (D.forShot = true), await E2E.shot(p, path.join(dir, "5-pick-for.jpg"));
+        await p.locator("[data-sheet-draft]").first().click();
+      }
+      // The write lands (the toast), then the next turn.
+      for (let i = 0; i < 40 && (await stateOf(r.leagueId)).draftPicksMade < n; i++) await p.waitForTimeout(250);
+      await closeSheet();
+      const got = (await stateOf(r.leagueId)).draftLog?.find((e) => e.n === n);
+      if (!got) r.problems.push(`Draft: pick ${n} (${seat.label}'s, in the browser) didn't land`);
+      // Back half-way: the room left with the phone's Back after the first pick, then the room again.
+      if (seat === me && mine === 1) {
+        await p.goBack({ waitUntil: "domcontentloaded" }).catch(() => {});
+        await p.waitForTimeout(1500);
+        const wentTo = p.url().replace(BASE, "");
+        await E2E.shot(p, path.join(dir, "4-after-back.jpg"));
+        await p.goto(room, { waitUntil: "domcontentloaded" });
+        await p.locator("[data-draft-wall] [data-tile]").first().waitFor({ timeout: 30000 });
+        await settle(p, null, { quiet: 400, max: 3000 });
+        const team = await textOf(p, "body");
+        const name = castName(st, want).split(" ")[0];
+        D.guards.push({ what: "Back out of the room after the first pick, then the room again", expect: `${name} still on the team, the draft where it was`, ok: team.includes(name) && (await stateOf(r.leagueId)).draftLog?.some((e) => e.n === n && e.castawayId === want), saw: `Back went to ${wentTo}` });
+      }
+    } else {
+      const a = await apiOf(seat);
+      const res = await a.call("POST", `/api/seasons/${r.season.seasonId}/draft`, { leagueId: r.leagueId, action: "pick", castawayId: want, n });
+      if (res.status !== 200) {
+        r.problems.push(`Draft: ${seat.label}'s pick ${n}: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
+        break;
+      }
+    }
+  }
+  await p.goto(room, { waitUntil: "domcontentloaded" });
+  await settle(p, "[data-draft-done], [data-draft-wall]", { timeout: 20000 });
+  await E2E.shot(p, path.join(dir, "8-done.jpg"));
+  await fullShot(p, path.join(dir, "8-done-full.jpg"));
+  st = await stateOf(r.leagueId);
+  // Objective: every pick in the snake's order (down, then back up), each seat's team of `need`, nobody on two teams, and each pick
+  // as made (the browser's and the route's).
+  const order = st.draftOrder || [];
+  const log0 = st.draftLog || [];
+  const snakeOk = log0.every((e, i) => {
+    const round = Math.floor(i / order.length);
+    const at = i % order.length;
+    return (round % 2 === 0 ? order : [...order].reverse())[at] === e.playerId;
+  });
+  const owners = new Map();
+  for (const c of st.castaways) for (const o of c.ownerIds || []) owners.set(c.id, [...(owners.get(c.id) || []), o]);
+  D.checks = [
+    ...r.seats.map((seat) => {
+      const got = teamOf(st, r.pids[seat.username]);
+      return { seat: seat.label, ok: got.length === need, want: `${need} castaways`, got: got.map((x) => castName(st, x)) };
+    }),
+    { seat: "everyone", ok: [...owners.values()].every((o) => o.length === 1), want: "nobody on two teams", got: [...owners.entries()].filter(([, o]) => o.length > 1).map(([id]) => castName(st, id)) },
+    { seat: "everyone", ok: snakeOk && log0.length === order.length * need, want: `${order.length * need} picks, down the order then back up`, got: `${log0.length} picks${snakeOk ? "" : ", out of the snake's order"}` },
+  ];
+  for (const seat of r.seats) D.picks[seat.username] = teamOf(st, r.pids[seat.username]);
+  log(`draft: ${log0.length} picks; ${D.checks.filter((c) => c.ok).length}/${D.checks.length} checks; guards ${D.guards.map((g) => (g.ok ? "ok" : "NOT")).join(" ")}`);
+}
+
 // ---------- the season ----------
 
 /** The four marks for a season of E episodes: the first move (before Episode 1 airs), mid-season (after half the episodes), the
@@ -711,6 +936,7 @@ function lineupFor(st, seat, pid, k) {
 /** Episode n's moves for the seats that make theirs before it airs (the Fan, behind, after it airs: lateMoves). */
 async function movesBefore(r, n) {
   if (kind(r) === "pool") return poolMovesBefore(r, n);
+  if (kind(r) === "team") return teamMovesBefore(r, n);
   const did = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] }).moves;
   for (const seat of r.seats) {
     if (seat.arch === "behind" && PACE === "own" && n > 1) continue;
@@ -1228,10 +1454,174 @@ async function poolLateMoves(r, n) {
   e.probes.push({ what: `${fan.label} changes Ep ${n}'s pick an hour after it aired`, expect: "refused, and said (strict: everything locks when it airs)", ok: res.status >= 400 && after === cur && !!msg, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; pick ${after === cur ? "unchanged" : "CHANGED"}` });
 }
 
+// ---------- Outlast's one move: the finale call ----------
+
+/** Outlast's finale call (the couch's game, 2026-12-02): "Who wins?", asked once, open for the season's last episode (once you've seen
+ *  the one before the finale), closing as the finale starts (at your own pace, until you start watching it). */
+const CALL = "winner";
+async function callOf(r, pid) {
+  const row = await one("SELECT answer FROM game_answers WHERE league_id = $1 AND player_id = $2 AND question = $3", [r.leagueId, pid, CALL]);
+  return row ? row.answer : null;
+}
+/** Who a seat calls by its habit, from who's still in as far as it has watched: the Tinkerer by the ratings, the Fan by a taste of its
+ *  own, the Drive-by the first on the list. */
+function callBy(st, seat, pid, seen) {
+  const view = S().GhostLogic.viewFor(st, pid, seen);
+  const left = view.castaways.filter((c) => c.status === "active").map((c) => c.id);
+  return preferOf(seat, view, left)[0] || null;
+}
+async function apiCall(r, seat, want) {
+  const res = await (await apiOf(seat)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { answers: { [CALL]: want } });
+  const msg = (res.body && (res.body.error || res.body.message)) || "";
+  return { status: res.status, msg, held: await callOf(r, r.pids[seat.username]) };
+}
+/** The finale call before the finale airs, by habit: the playing seat in the browser, the Drive-by (binged to the eve) through the
+ *  route; the Forgetter never makes it (Joanna forgets); the Fan at its own pace makes it as it catches up (callBeforeReveal), and
+ *  playing together can't (it hasn't seen the episode before the finale: the call is refused, and said). Computer players call by
+ *  themselves. */
+async function teamMovesBefore(r, n) {
+  const E = r.season.episodeCount;
+  const e = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] });
+  if (n !== E) return;
+  const st = await stateOf(r.leagueId);
+  for (const seat of r.seats) {
+    const pid = r.pids[seat.username];
+    const seen = await markOf(r, seat);
+    if (seat.arch === "forgets") {
+      e.moves[seat.label] = `no call (forgets it; watched through ${seen})`;
+      continue;
+    }
+    if (seat.arch === "behind" && PACE === "own") continue;
+    const want = callBy(st, seat, pid, Math.max(seen, 0));
+    if (seen < E - 1) {
+      // Not open for a seat that hasn't seen the episode before the finale: naming someone is refused (403), and said.
+      const res = await apiCall(r, seat, want);
+      e.probes.push({ what: `${seat.label}, watched through Ep ${seen}, calls "Who wins?" before the finale airs`, expect: `refused and said (it opens once they've seen Ep ${E - 1})`, ok: res.status >= 400 && !res.held && !!res.msg, saw: `${res.status}${res.msg ? ` "${res.msg}"` : " (nothing said)"}${res.held ? "; HELD" : ""}` });
+      e.moves[seat.label] = `can't call yet (watched through ${seen})`;
+      continue;
+    }
+    if (seat.arch === "live" && !opt("hands-off", "").split(",").includes("live")) {
+      e.moves[seat.label] = await browserCall(r, n, want);
+      continue;
+    }
+    const res = await apiCall(r, seat, want);
+    e.moves[seat.label] = res.status === 200 && res.held === want ? `called ${castName(st, want)}` : `call NOT taken: ${res.status} ${res.msg}`;
+  }
+}
+/** The playing seat's finale call, made in the browser at 390, the way a person finds it: Tonight's strip and the sheet it opens (else
+ *  the game page), the faces offered read against who's still in as far as it has watched, a changed mind (another face first), then
+ *  Save; the engine must hold the last face tapped. */
+async function browserCall(r, n, want) {
+  const me = r.seats[0];
+  const pid = r.pids[me.username];
+  const dir = path.join(OUT, "moves");
+  fs.mkdirSync(dir, { recursive: true });
+  const st = await stateOf(r.leagueId);
+  const seen = await markOf(r, me);
+  const stillIn = S().GhostLogic.viewFor(st, pid, seen).castaways.filter((c) => c.status === "active").map((c) => c.id);
+  const out = await asSeat(me, r.couchId, async (p) => {
+    await tabOf(p, r, "tonight");
+    await E2E.shot(p, path.join(dir, `ep${n}-call-0-tonight.jpg`));
+    let via = null;
+    const open = (scope) => p.locator(`${scope} [data-question="${CALL}"][data-question-status="open"]`).first();
+    let q = null;
+    if (await textOf(p, "[data-strip]")) {
+      await p.locator("[data-strip]").first().click();
+      await p.locator("[role=dialog]:visible").first().waitFor({ timeout: 8000 }).catch(() => {});
+      await settle(p, null);
+      await E2E.shot(p, path.join(dir, `ep${n}-call-1-strip-sheet.jpg`));
+      if (await open("[role=dialog]:visible").count()) (q = open("[role=dialog]:visible")), (via = "Tonight's strip");
+      else {
+        // A list of moves ("Who wins? · Outlast · Do it"): the game's row opens its sheet.
+        const dlg = p.locator("[role=dialog]:visible");
+        let row = dlg.getByRole("button", { name: /who wins|outlast|finale/i }).first();
+        if (!(await row.count())) row = dlg.getByRole("button", { name: /^do it/i }).first();
+        if (!(await row.count())) row = dlg.getByRole("link", { name: /^do it|who wins/i }).first();
+        if (await row.count()) {
+          await row.click();
+          await open("[role=dialog]:visible").waitFor({ timeout: 8000 }).catch(() => {});
+          if (await open("[role=dialog]:visible").count()) (q = open("[role=dialog]:visible")), (via = "Tonight's strip › the game's move");
+        }
+      }
+    }
+    if (!q) {
+      await p.keyboard.press("Escape").catch(() => {});
+      await pageFor(p, r);
+      await open("body").waitFor({ timeout: 8000 }).catch(() => {});
+      if (await open("body").count()) (q = open("body")), (via = "the game page");
+    }
+    if (!q) {
+      await E2E.shot(p, path.join(dir, `ep${n}-call-none.jpg`));
+      return { ok: false, why: 'no open "Who wins?" on Tonight\'s strip or the game page' };
+    }
+    await q.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+    await E2E.shot(p, path.join(dir, `ep${n}-call-2-asked.jpg`));
+    const faces = await q.locator("[data-answer-face]").evaluateAll((els) => els.map((e) => e.getAttribute("data-answer-face")));
+    const other = faces.find((x) => x !== want);
+    if (other) await q.locator(`[data-answer-face="${other}"]`).first().click(), await p.waitForTimeout(300);
+    await q.locator(`[data-answer-face="${want}"]`).first().click();
+    await p.waitForTimeout(400);
+    await E2E.shot(p, path.join(dir, `ep${n}-call-3-chosen.jpg`));
+    // The sheet that holds the question (the moves list it opened from stays open under it), else the page.
+    const scope = via === "the game page" ? p : p.locator("[role=dialog]:visible", { has: p.locator(`[data-question="${CALL}"]`) }).last();
+    await scope.locator("[data-sheet-save]").locator("visible=true").first().click({ timeout: 10000 });
+    for (let i = 0; i < 20 && (await callOf(r, pid)) !== want; i++) await p.waitForTimeout(250);
+    await p.waitForTimeout(800);
+    await E2E.shot(p, path.join(dir, `ep${n}-call-4-saved.jpg`));
+    return { ok: true, via, faces, other };
+  });
+  const held = await callOf(r, pid);
+  if (!out.ok) {
+    r.problems.push(`Ep ${n}: the playing seat's finale call couldn't be made in the browser: ${out.why}`);
+    const res = await apiCall(r, me, want);
+    return `called ${castName(st, want)} through the route (the browser had ${out.why}; ${res.status})`;
+  }
+  (r.guards ||= []).push({ at: `Ep ${n}`, what: `"Who wins?" offers who's still in as far as they've watched (${out.via})`, expect: `${stillIn.length} faces, nobody gone`, ok: sameSet(out.faces, stillIn), saw: `${out.faces.length} offered${out.faces.some((x) => !stillIn.includes(x)) ? `, gone among them: ${out.faces.filter((x) => !stillIn.includes(x)).map((x) => castName(st, x)).join(", ")}` : ""}` });
+  if (out.other) r.guards.push({ at: `Ep ${n}`, what: `"Who wins?": ${castName(st, out.other)} tapped, then ${castName(st, want)} (a changed mind), Save`, expect: `${castName(st, want)} held`, ok: held === want, saw: held ? castName(st, held) : "nothing held" });
+  return held === want ? `called ${castName(st, want)} in the browser (${out.via})` : `call NOT held in the browser (${out.via}): ${held ? castName(st, held) : "nothing"}`;
+}
+/** At its own pace, a seat catching up calls before it starts the finale (its habit; the Forgetter doesn't). */
+async function callBeforeReveal(r, seat, k) {
+  const E = r.season.episodeCount;
+  if (k !== E || seat.arch === "forgets" || CASE === "solo" && seat !== r.seats[0]) return;
+  const pid = r.pids[seat.username];
+  if (await callOf(r, pid)) return;
+  const st = await stateOf(r.leagueId);
+  const want = callBy(st, seat, pid, E - 1);
+  const res = await apiCall(r, seat, want);
+  const e = (r.episodes[E] ||= { moves: {}, reveals: {}, probes: [] });
+  e.moves[seat.label] = `${res.status === 200 && res.held === want ? `called ${castName(st, want)}` : `call NOT taken: ${res.status} ${res.msg}`} (as it caught up, before the finale)`;
+  e.probes.push({ what: `${seat.label}, watched through Ep ${E - 1} after the finale aired, calls before starting it`, expect: "taken (own pace: open until you start watching)", ok: res.status === 200 && res.held === want, saw: `${res.status}${res.msg ? ` "${res.msg}"` : ""}` });
+}
+/** An hour after the finale aired: the playing seat changes its call. At its own pace, before starting to watch, it's taken; playing
+ *  together it's refused, and said. */
+async function teamLateMoves(r, n) {
+  const E = r.season.episodeCount;
+  if (n !== E) return;
+  const me = r.seats[0];
+  const pid = r.pids[me.username];
+  const had = await callOf(r, pid);
+  if (!had) return;
+  const st = await stateOf(r.leagueId);
+  const other = S().GhostLogic.viewFor(st, pid, E - 1).castaways.find((c) => c.status === "active" && c.id !== had);
+  if (!other) return;
+  const res = await apiCall(r, me, other.id);
+  const own = PACE === "own";
+  r.episodes[n].probes.push({
+    what: `${me.label} changes "Who wins?" an hour after the finale aired${own ? ", before starting to watch" : ""}`,
+    expect: own ? "taken (own pace: open until you start watching)" : "refused, and said (playing together it locks when the finale airs)",
+    ok: own ? res.status === 200 && res.held === other.id : res.status >= 400 && res.held === had && !!res.msg,
+    saw: `${res.status}${res.msg ? ` "${res.msg}"` : ""}; call ${res.held === had ? "unchanged" : res.held === other.id ? "changed" : "?"}`,
+  });
+  // Its call back as made (the browser's), so the season's checks read the call the seat chose.
+  if (own && res.held !== had) await apiCall(r, me, had);
+}
+
 /** After episode n airs: the Fan's move. At own pace it's for the episode after their mark (aired): open. At strict it's a change to
  *  Episode n after airtime: refused, and said. */
 async function lateMoves(r, n) {
   if (kind(r) === "pool") return poolLateMoves(r, n);
+  if (kind(r) === "team") return teamLateMoves(r, n);
   const fan = r.seats.find((x) => x.arch === "behind");
   if (!fan) return;
   const e = r.episodes[n];
@@ -1286,6 +1676,8 @@ async function watchTo(r, seat, to) {
   for (let k = from + 1; k <= to; k++) {
     // A pool at its own pace: pick, watch, reveal (a seat that catches up picks each one first).
     if (kind(r) === "pool" && PACE === "own") await pickBeforeReveal(r, seat, k);
+    // Outlast at its own pace: the finale call, made before starting the finale.
+    if (kind(r) === "team" && PACE === "own") await callBeforeReveal(r, seat, k);
     const res = await a.call("POST", `/api/seasons/${r.season.seasonId}/reveal`, { episode: k, couch: r.couchId });
     // The reveal says what the backups did (E3): "In for Jenna, gone Ep 1", or the spot left empty.
     const said = JSON.stringify(res.body || {});
@@ -1696,6 +2088,7 @@ async function engineFor(r, seat, st) {
       latest,
     };
   }
+  if (kind(r) === "team") return teamEngine(r, seat, st, { pid, seen, view, table, names, E, latest, over });
   // At its own pace a season is decided only once every seat has played the last episode as this seat has it (round e3f, restated
   // from the rule, not the app's code): until then no champion; the page says who leads and who's still to play.
   const throughView = S().SpoilerLogic.latestWithResults(view);
@@ -1705,6 +2098,65 @@ async function engineFor(r, seat, st) {
   const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
   return { seen, table, next, lock, air, gone, ahead, over: decided, champion, latest, waiting };
 }
+/** Outlast as a seat should see it (restated from the rules, not the app's code): the table at its mark; every team's people gone home
+ *  as far as it has watched (the show's winner never among them: they won it all, BACKLOG 464); the finale call's state for it (not
+ *  open until it has seen the episode before the finale; due until the finale starts, at its own pace until it starts watching; then
+ *  made, missed, and once it has seen the finale, right or wrong); the champion once everyone has played the finale (own pace). */
+async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, E, latest, over }) {
+  const S0 = S();
+  // The table with each seat's finale call (game_answers, graded once the finale's winner is in, as far as this seat has watched): a
+  // right call adds the question's points to that seat's total (the castaways' places are computeScores').
+  const q = (S0.gameOf(st).ask || []).find((x) => x.id === CALL);
+  const champ = S0.seasonWinner(view);
+  const calls = champ ? (await pool().query("SELECT player_id, answer FROM game_answers WHERE league_id = $1 AND question = $2", [r.leagueId, CALL])).rows : [];
+  const bonus = new Map(calls.filter((x) => x.answer === champ.id).map((x) => [x.player_id, (q && q.points) || 0]));
+  const table = bonus.size
+    ? S0.computeScores(view).map((x) => ({ name: names[x.playerId] || x.name, total: Math.round((x.total + (bonus.get(x.playerId) || 0)) * 10) / 10 })).sort((a, b) => b.total - a.total)
+    : table0;
+  const goneOf = (owner) => view.castaways.filter((c) => (c.ownerIds || []).includes(owner) && c.status !== "active" && !S0.isWinnerExit(view, c.exitMethod)).map((c) => c.name);
+  const goneBy = Object.fromEntries(st.players.map((x) => [names[x.id] || x.name, goneOf(x.id)]));
+  const gone = goneOf(pid);
+  const ahead = st.castaways.filter((c) => (c.ownerIds || []).includes(pid) && c.status !== "active" && !S0.isWinnerExit(st, c.exitMethod) && !gone.includes(c.name)).map((c) => c.name);
+  // The show's winner, as far as this seat has watched (null before the finale).
+  const won = S0.seasonWinner(view);
+  const winner = won ? won.name : null;
+  // The call.
+  const made = await callOf(r, pid);
+  const fin = await one("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [r.season.seasonId, E]);
+  const aired = !!fin && new Date(fin.air_at).getTime() <= Date.now();
+  const closed = PACE === "own" ? seen >= E : aired || latest >= E;
+  const state = seen < E - 1 && !(closed && PACE !== "own") ? "not yet" : !closed ? (made ? "made" : "due") : !made ? "missed" : seen >= E && winner ? (made === won.id ? "right" : "wrong") : "made";
+  const call = { state, made: made ? castName(st, made) : null, opensAfter: E - 1, winner };
+  const due = state === "due";
+  // At its own pace a season is decided once every seat has played the finale as this seat has it (round e3f).
+  const throughView = S0.SpoilerLogic.latestWithResults(view);
+  const waiting = [];
+  if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
+  const decided = over && !waiting.length;
+  const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
+  // How the game ended for this seat, as the finale's last beat and the Final say it: "You won", "Fan won · you 2nd of 4".
+  const place = table.findIndex((x) => x.name === "You") + 1;
+  const tied = place > 0 && table.filter((x) => x.total === table[place - 1].total).length > 1;
+  const ending = !decided || CASE === "solo" ? null : champion.includes("You") ? (champion.length > 1 ? "You won · a tie" : "You won") : `${champion.map((x) => x.split(" ")[0]).join(" and ")} won · you ${tied ? "tied " : ""}${["", "1st", "2nd", "3rd", "4th", "5th", "6th"][table.filter((x) => x.total > table[place - 1].total).length + 1]} of ${table.length}`;
+  // Each seat's team: who's still in and who's gone, as far as this seat has watched (the winner in).
+  const teamNames = (owner) => view.castaways.filter((c) => (c.ownerIds || []).includes(owner)).map((c) => c.name);
+  // Its people who went out in the finale (the winner among them), best first, with their places: the finale's beat leads with them.
+  const exitAt = (c) => view.episodes.find((e) => e.id === c.exitEpisodeId)?.number ?? null;
+  const placeOf = (c) => (typeof c.placementOrder === "number" ? view.castaways.length - c.placementOrder + 1 : 99);
+  const ordn = (k) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] || "th"}`;
+  const finalists = seen >= E ? view.castaways.filter((c) => (c.ownerIds || []).includes(pid) && exitAt(c) === E).sort((a, b) => placeOf(a) - placeOf(b)).map((c) => ({ first: c.name.split(" ")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), place: ordn(placeOf(c)) })) : [];
+  return {
+    seen, table, gone, goneBy, ahead, latest, waiting, call, winner, ending, finalists,
+    myTeam: teamNames(pid),
+    winnerOnTeam: !!won && (won.ownerIds || []).includes(pid),
+    next: due ? E : null,
+    lock: due ? (PACE === "own" ? "when you start watching" : "at airtime") : null,
+    air: fin ? fin.air_at : null,
+    over: decided,
+    champion,
+  };
+}
+
 /** What the game page shows a seat (as read from it): the table's rows, the due panel's episode and lock words, who on its team reads
  *  as gone, the page's words (for the spoiler and champion checks). */
 async function pageFor(p, r) {
@@ -1731,6 +2183,16 @@ async function standingsOf(p) {
     await tab.click();
     await settle(p, null);
   }
+  // Outlast's race (OutlastStandings): a row a person, its team as faces, in (bright) or gone home (greyed), each named in its label.
+  if (await p.locator("[data-outlast-row]").count())
+    return p.locator("[data-outlast-row]").evaluateAll((els) =>
+      els.map((e) => {
+        const faces = [...e.querySelectorAll("[data-outlast-team] [data-outlast-face]")].map((f) => ({ name: (f.getAttribute("aria-label") || "").split(",")[0].trim(), out: f.getAttribute("data-outlast-face") === "out" }));
+        const place = e.querySelector("span.type-num")?.textContent.trim() || "";
+        const nums = [...e.querySelectorAll("b.type-num")];
+        return { place, name: e.querySelector("button b")?.textContent.trim() || "", total: Number((nums.at(-1)?.textContent || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")), in: faces.filter((f) => !f.out).map((f) => f.name), out: faces.filter((f) => f.out).map((f) => f.name), line: e.querySelector("button small")?.textContent.trim() || "" };
+      }),
+    );
   const rungs = await p.locator("[data-standings] [data-rung]").evaluateAll((els) =>
     els.map((e) => {
       const bs = [...e.querySelectorAll("b")].map((b) => b.textContent.trim());
@@ -1797,6 +2259,11 @@ function lockClause(text) {
   const m = /(locks?\b(?! anything)[^·|\n]*|until (you|it|the|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^·|\n]*|before you start watching[^·|\n]*|as it airs|when it airs|when you reveal it)/i.exec(text);
   return m ? m[0].trim() : null;
 }
+/** Every lock clause a text states, in order (a sheet can say two). */
+function lockClauses(text) {
+  const re = /(locks?\b(?! anything)[^·|\n]*|until (you|it|the|Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^·|\n]*|before you start watching[^·|\n]*|as it airs|when it airs|when you reveal it)/gi;
+  return [...String(text || "").matchAll(re)].map((m) => m[0].trim());
+}
 /** One lock, one form (round e3r §8; the pool's review found four phrasings of one lock): wherever a surface says when the seat's
  *  next move locks, at your own pace it's "until (or before) you start watching", playing together the lock time the engine has.
  *  A surface that says nothing of a lock is no failure; "Locked" (a week already locked) isn't the next move's. */
@@ -1838,14 +2305,16 @@ async function revealIn(p, r, k, dir, tag) {
     await E2E.shot(p, path.join(dir, `${tag}-reveal-none.jpg`));
     return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
   }
-  const beats = await stepBeats(p, dir, `${tag}-reveal`);
+  const words = {};
+  const beats = await stepBeats(p, dir, `${tag}-reveal`, words);
   // Nothing played: what the tap opened instead (an ask, a sheet), shot.
   if (!beats.length) await E2E.shot(p, path.join(dir, `${tag}-reveal-nothing.jpg`));
-  return { ok: beats.length > 0, beats, via, ...(beats.length ? {} : { opened: (await textOf(p, "[role=dialog]:visible")).slice(0, 200) || null }) };
+  return { ok: beats.length > 0, beats, words, episode: k, via, ...(beats.length ? {} : { opened: (await textOf(p, "[role=dialog]:visible")).slice(0, 200) || null }) };
 }
 
-/** The reveal's beats as they play, each shot (`<prefix>-<i>-<beat>.jpg`), tapping on to the last: the beats' names, in order. */
-async function stepBeats(p, dir, prefix) {
+/** The reveal's beats as they play, each shot (`<prefix>-<i>-<beat>.jpg`), tapping on to the last: the beats' names, in order; each
+ *  beat's words into `words` (by its name: the finale's checks read what a beat says). */
+async function stepBeats(p, dir, prefix, words = {}) {
   let prev = null;
   const beats = [];
   for (let i = 0; i < 10; i++) {
@@ -1857,6 +2326,10 @@ async function stepBeats(p, dir, prefix) {
     const beat = await attrOf(p, "[data-beat]", "data-beat");
     if (!beat || beat === prev) break;
     beats.push(beat);
+    // Its words once its last line has faded in (the table beat's endings fade in after its rows move).
+    await p.waitForTimeout(beat === "table" ? 1200 : 0);
+    // The whole reveal's words, not only the beat's: own pace's reveal ends on a line under the stage ("Still 2nd of 4 · …").
+    words[beat] = ((await textOf(p, '[aria-label="The reveal"]:visible')) || (await textOf(p, "[data-beat]"))).replace(/\s+/g, " ").trim();
     await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
     const stage = p.locator('[aria-label="The reveal"] [data-stage]');
     if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
@@ -1871,8 +2344,9 @@ async function stepBeats(p, dir, prefix) {
 async function replayIn(p, r, k, dir, tag) {
   await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
   await settle(p, "[data-beat]", { timeout: 15000 });
-  const beats = await stepBeats(p, dir, `${tag}-replay`);
-  return { ok: beats.length > 0, beats, episode: k };
+  const words = {};
+  const beats = await stepBeats(p, dir, `${tag}-replay`, words);
+  return { ok: beats.length > 0, beats, words, episode: k };
 }
 
 /** A pool's checks at a mark for one seat, the screens against the engine at the seat's own mark: the standings (everyone, the
@@ -1946,6 +2420,89 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
   } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
 }
 
+/** Outlast's checks at a mark for one seat, the screens against the engine at the seat's own mark: the race (everyone, the engine's
+ *  totals, in order), every team's people gone home as far as it has watched and nothing past it, the show's winner never shown gone,
+ *  the finale call (asked where it's due and not before it opens, its lock in the words, its outcome once seen), the end. */
+function teamChecks(r, add, eng, pg, rows, strip, sheet, seat) {
+  const first = (x) => String(x || "").split(" ")[0];
+  const want = eng.table.map((x) => `${first(x.name)} ${x.total}`);
+  const saw = rows.map((x) => `${first(x.name)} ${x.total}`);
+  add("the standings: everyone, the engine's totals at this seat's mark", want.length === saw.length && want.every((w) => saw.includes(w)), saw.join(" · "), want.join(" · "));
+  add("the standings: in order of total", rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total), rows.map((x) => `${x.place}. ${first(x.name)}`).join(" "), "highest first");
+  // Every team's people gone home, as far as this seat has watched: no more (nothing ahead), no fewer.
+  if (rows.length && rows[0].out) {
+    const goneBy = Object.fromEntries(Object.entries(eng.goneBy).map(([k, v]) => [first(k), v]));
+    const off = rows.filter((x) => !sameSet(x.out, goneBy[first(x.name)] || []));
+    add("who's gone home on each team (as far as they've watched)", !off.length, off.map((x) => `${first(x.name)}: ${x.out.join(", ") || "nobody"}`).join(" · ") || "as the engine", off.map((x) => `${first(x.name)}: ${(goneBy[first(x.name)] || []).join(", ") || "nobody"}`).join(" · ") || "as the engine");
+    const mine = rows.find((x) => x.name === "You");
+    if (eng.ahead.length && mine) add("nothing ahead: their castaways gone after their mark aren't shown gone", !eng.ahead.some((x) => mine.out.includes(x)), mine.out.join(", ") || "nobody shown gone", `still in for them: ${eng.ahead.join(", ")}`);
+    if (eng.winner) {
+      const shownOut = rows.some((x) => x.out.includes(eng.winner));
+      add("the show's winner is never shown gone home", !shownOut, shownOut ? `${eng.winner} greyed, gone home` : `${eng.winner} shown in`, `${eng.winner} won it all`);
+    }
+  }
+  // The finale call.
+  const E = r.season.episodeCount;
+  const all = [strip, sheet, pg.text].filter(Boolean).join(" | ");
+  const asks = /who wins/i.test(all);
+  if (eng.call.state === "due") add("the finale call is asked (it's open and not made)", asks, (/[^|]{0,80}who wins[^|]{0,80}/i.exec(all) || ["(no surface asks who wins)"])[0].trim(), `"Who wins?", due before the finale${PACE === "own" ? " (until you start watching it)" : ""}`);
+  if (eng.call.state === "not yet" && eng.latest >= E - 1) {
+    // Not open until they've seen the episode before the finale: never asked as due (a line saying when it opens is fine).
+    const due = /who wins/i.test(strip || "") && !/opens|once you|after (Ep|Episode)|watch (Ep|Episode)/i.test(strip || "");
+    add("the finale call isn't asked before it opens (not seen the episode before the finale)", !due, strip || "(no strip)", `opens once they've seen Ep ${E - 1}`);
+  }
+  wordsAgree(add, eng, [["Tonight's strip", strip], ["the move sheet", sheet], ["the game page", pg.panel]]);
+  // Every lock said next to "Who wins?" (a surface can say two: the sheet's head "nothing locks until you start watching" and its row
+  // "Locks Fri 9:12 AM"), and the strip whole: one lock, the engine's (round e3r §8).
+  if (["due", "made"].includes(eng.call.state)) {
+    const own = PACE === "own";
+    const time = clockOf(eng.air);
+    for (const [name, text] of [["Tonight's strip", strip], ["the move sheet", sheet], ["the game page", pg.text]]) {
+      const segs = name === "Tonight's strip" ? [text || ""] : [...String(text || "").matchAll(/who wins\??[^|]{0,90}/gi)].map((m) => m[0]);
+      for (const seg of segs)
+        for (const c of lockClauses(seg)) {
+          if (/^locked\b/i.test(c)) continue;
+          add(`the words agree: ${name}'s lock on "Who wins?"`, own ? /(until|when|before) you start watching/i.test(c) : !!time && c.includes(time), c.slice(0, 120), own ? "until you start watching (own pace)" : `the finale's air time, ${time}`);
+        }
+    }
+  }
+  if (["right", "wrong"].includes(eng.call.state)) {
+    // Once the finale's seen: the call's outcome on the game page, its name beside the question.
+    const said = /who wins/i.test(pg.text) && pg.text.includes(first(eng.call.made));
+    add("the finale call's outcome is said (the game page)", said, (/[^.]{0,60}who wins[^.]{0,80}/i.exec(pg.text) || ["(the page doesn't mention the call)"])[0].trim(), `${eng.call.made}: ${eng.call.state}`);
+  }
+  if (eng.over) {
+    const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
+    const alone = CASE === "solo";
+    const says = alone ? /Final/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : first(x)));
+    add(alone ? "the end is said (alone)" : "the champion is named", says, (/[^.]*\b(won|champion)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
+  } else if (eng.latest >= E) add("no champion before they've watched the end (or while someone's still to play)", !/\b(won the game|champion|Final · You won|You won)\b/.test(pg.text), (/[^.]*\b(won the game|champion|You won)\b[^.]*/.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), eng.waiting.length ? `${eng.waiting.join(", ")} still to play` : "nothing says who won");
+}
+
+/** The finale's reveal for one seat (BACKLOG 464: found on Survivor 51's finale, fixed in 0223994d), from the beats it played or
+ *  replayed: the Outlast game's beat never counts the show's winner as a loss ("0 of 3 still in", "Nobody else lost anyone"); with
+ *  the winner on the seat's team it says they won it all; and the reveal says how the game ended for the seat, as its Final does. */
+function finaleChecks(r, add, eng, rv) {
+  const E = r.season.episodeCount;
+  if (!rv || rv.episode !== E || eng.seen < E) return;
+  add("the finale's reveal plays", (rv.beats || []).length > 0, (rv.beats || []).join(" › ") || rv.why || "nothing played", "its beats");
+  const words = rv.words || {};
+  const game = Object.entries(words).find(([k]) => k.startsWith(`game-${r.leagueId}`));
+  if (game) {
+    const [, w] = game;
+    // The night the winner is crowned everyone left goes out with a place: a team's best finisher heads the beat ("Aubry won it all",
+    // "Joe finished 2nd"); "N of M still in" only for a team with nobody in the finale. Never "Nobody else lost anyone" that night.
+    const best = eng.finalists[0];
+    const said = (/OUTLAST\s+(.{0,40}?(STILL IN|WON IT ALL|FINISHED \d+\w\w))/i.exec(w) || [, w.slice(0, 80)])[1];
+    add("the finale's Outlast beat: your team's end, the winner no loss", best ? new RegExp(`${best.first}\\s+(won it all|finished ${best.place})`, "i").test(w) && !/\b0 of \d+ still in\b/i.test(w) : /\b0 of \d+ still in\b/i.test(w), said, best ? `${best.first} ${best.place === "1st" ? "won it all" : `finished ${best.place}`}` : `0 of ${eng.myTeam.length} still in (nobody of theirs in the finale)`);
+    add("the finale's Outlast beat: never \"Nobody else lost anyone\" the night it ended", !/Nobody else lost anyone/i.test(w), (/Nobody else lost anyone|[^.]{0,20}'s \w+ (won it all|finished \d+\w\w)[^.]{0,60}/i.exec(w) || [w.slice(0, 80)])[0], "each other seat's best finisher");
+    if (eng.winnerOnTeam) add("the finale's Outlast beat: your castaway won it all", /won it all|\bWon\b/i.test(w), said, `${eng.winner} won it all`);
+  } else add("the finale's reveal has the Outlast game's beat", false, Object.keys(words).join(" › "), `a beat for the game (game-${r.leagueId}-…)`);
+  const all = Object.values(words).join(" | ");
+  if (eng.ending) add("the finale's reveal says how the game ended for you", all.includes(eng.ending), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["(no beat says who won)"])[0].trim(), eng.ending);
+  else if (eng.waiting && eng.waiting.length) add("the finale's reveal claims no winner while someone's still to play", !/\bYou won\b|\bwon · you\b/.test(all), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["nothing claims a winner"])[0].trim(), `${eng.waiting.join(", ")} still to play`);
+}
+
 /** The page's whole length at 390 (the user, 2026-12-10: reviewers judge the first view and everything below it): the viewport grown to
  *  the page's height, then put back (Playwright's fullPage smears the fixed tab bar and closed sheets into the middle). */
 async function fullShot(p, file) {
@@ -1967,7 +2524,7 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
   log(`mark ${mark} at Ep ${n}`);
   const dir = path.join(OUT, dirName);
   fs.mkdirSync(dir, { recursive: true });
-  const lookAt = async (seat, tag) => {
+  const lookAt = async (seat, tag, played = null) => {
     // Where a seat's look spends its time (BACKLOG 459 (5)): each step's milliseconds, kept with its checks.
     const took = {};
     let t0 = Date.now();
@@ -2006,7 +2563,9 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       await tabOf(p, r, "tonight");
       lap("tonight again");
       // Every seat's reveal (the user, 2026-12-10), not only the playing seat's: its latest watched episode replayed, nothing written.
-      if (seat.arch !== "live" && eng.seen >= 1) (r.replays ||= []).push({ mark, seat: seat.label, ...(await replayIn(p, r, eng.seen, dir, tag)) });
+      // (The playing seat's is the one the mark played in the browser: `played`.)
+      let rv = played && played.episode === eng.seen ? played : null;
+      if (seat.arch !== "live" && eng.seen >= 1) (r.replays ||= []).push({ mark, seat: seat.label, ...(rv = await replayIn(p, r, eng.seen, dir, tag)) });
       if (seat.arch !== "live" && eng.seen >= 1) await tabOf(p, r, "tonight");
       lap("replay");
       const strip = await textOf(p, "[data-strip]");
@@ -2077,6 +2636,12 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
         lap("strip and checks");
         return { seen: eng.seen, strip: strip || null, panel: pg.panel, checks: rejudge(checks), took };
       }
+      if (kind(r) === "team") {
+        teamChecks(r, add, eng, pg, rows, strip, sheet, seat);
+        finaleChecks(r, add, eng, rv);
+        lap("strip and checks");
+        return { seen: eng.seen, strip: strip || null, panel: pg.panel, call: eng.call, checks, took };
+      }
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
@@ -2120,7 +2685,7 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
         M.seats[seat.label + " reveal"] = await asSeat(seat, r.couchId, (p) => revealIn(p, r, k, dir, tag)).catch((e) => ({ ok: false, why: String(e.message).split("\n")[0] }));
       if ((await markOf(r, seat)) < k) await watchTo(r, seat, k);
     }
-    M.seats[seat.label] = await lookAt(seat, tag).catch((e) => ({ error: String(e.message).split("\n")[0] }));
+    M.seats[seat.label] = await lookAt(seat, tag, M.seats[seat.label + " reveal"] || null).catch((e) => ({ error: String(e.message).split("\n")[0] }));
   }
   if (mark === "end" && !looksOnly) {
     // Everyone watches to the end, then the last look.
@@ -2182,6 +2747,11 @@ async function runHeld(fx) {
 async function play(r) {
   if (r.stage === "season") {
     await makeGame(r);
+    if (r.na) {
+      r.stage = "n/a";
+      save(r);
+      return;
+    }
     await joinOthers(r);
     r.stage = "made";
     save(r);
@@ -2191,6 +2761,7 @@ async function play(r) {
   if (r.stage === "made") {
     // A pool has no draft: its first move is Ep 1's pick.
     if (kind(r) === "pool") r.draft = null;
+    else if (S().gameOf(await stateOf(r.leagueId)).get.order === "snake") await snakeDraft(r);
     else await draftStage(r);
     r.stage = "drafted";
     save(r);
@@ -2241,7 +2812,7 @@ function report() {
     for (const c of mid.filter((x) => !x.ok)) fails.push(`- **${name}** midseason ${c.t}, ${c.who} (watched through ${c.seen}): ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
     for (const e of midErr) fails.push(`- **${name}** midseason look stopped: ${e}`);
     for (const x of (r.pushes || []).filter((y) => y.leak)) fails.push(`- **${name}** a notification gives away Ep ${x.spoils} to ${x.seat} (watched through ${x.seen}): "${x.title} · ${x.body}"`);
-    L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${r.midseason ? frac(mid) : "–"} | ${(r.problems || []).length} |`);
+    L.push(`| ${name} | ${r.na ? `n/a: Start a game says "${r.na}"` : r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${r.midseason ? frac(mid) : "–"} | ${(r.problems || []).length} |`);
     // A pool: the faces its pick offered against who the rules allow; a seat behind (together) whose pick named someone gone since.
     for (const o of (r.offers || []).filter((x) => !x.ok)) fails.push(`- **${name}** offered (${o.at}, ${o.via}): ${o.saw}.`);
     for (const b of r.behindPicks || []) fails.push(`- **${name}** behind (noted, not counted): ${b.seat} picked ${b.picked} for Ep ${b.episode}, gone since they last watched; not taken, said nothing; holds ${b.held || "no pick"}.`);
@@ -2341,6 +2912,9 @@ const EXTRAS = [
   { key: "waivers-how", at: "waivers", what: "How waivers work here", sheet: true, open: (p) => tapName(p, /How waivers work here/) },
   { key: "waivers-past", at: "waivers", what: "Past waivers", sheet: true, open: (p) => tapName(p, /^Past waivers/) },
   { key: "waivers-replay", at: "waivers", what: "Watch the run again (the waiver run replayed)", sheet: true, open: (p) => tapName(p, /^Watch the run again/) },
+  // Outlast (--base=outlast): its other tab, and its finale call opened from the game page (asked, made, or how it went).
+  { key: "castaways", at: "game", what: "the game page's Castaways tab", full: true, open: (p) => tapSel(p, "[data-league-tab-button='castaways']") },
+  { key: "call", at: "game", what: "the finale call (\"Who wins?\") from the game page: asked, made, or how it went", sheet: true, open: (p) => tapName(p, /who wins/i) },
   { key: "recap", at: "game", what: "the Final tab's recap link, opened (where the season's last episode is told)", open: (p) => tapSel(p, "[data-recap]") },
   { key: "see-final", at: "tonight", what: "Tonight's finished card: See the final, opened", full: true, open: (p) => tapName(p, /^See the final$/) },
   { key: "share", at: "reveal", what: "Share your night, from the last beat of the seat's latest reveal", sheet: true, open: (p) => tapName(p, /Share your night/) },

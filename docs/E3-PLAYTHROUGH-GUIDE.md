@@ -53,7 +53,7 @@ A run is one game played one way. Its name is `<base>-<case>-<pace>` (`fantasy-c
 
 | Choice | Values |
 |---|---|
-| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers) or `lives` (Last one standing: a pick a week, 2 lives, a buyback) |
+| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) |
 | `--case` | `couch` (the four friends), `solo` (a couch of one), `bots` (the four and a computer player) |
 | `--pace` | `own` (each plays an episode when they watch it) or `strict` (everything locks at airtime) |
 | `--waivers=noclaim` | the couch's real Weekly Start/Bench set by hand, and the friends who never claim read each week (run name ends `-noclaim`) |

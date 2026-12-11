@@ -93,8 +93,9 @@ async function main() {
     },
     () => plainChange(by, "settings", text)
   );
-  const after = await pool.query("SELECT state->'settings'->'game'->'ask' AS ask FROM leagues WHERE id = $1", [id]);
-  console.log(`[finale] written: it asks ${after.rows[0].ask.map((q) => `"${q.ask}"${q.opens ? ` (opens for the last ${q.opens.last})` : ""}`).join(", ")}`);
+  // Read back as the game reads it (StateLogic.gameOf: a game's spec isn't always stored at settings.game).
+  const after = await pool.query("SELECT state FROM leagues WHERE id = $1", [id]);
+  console.log(`[finale] written: it asks ${(StateLogic.gameOf(after.rows[0].state).ask || []).map((q) => `"${q.ask}"${q.opens ? ` (opens for the last ${q.opens.last})` : ""}`).join(", ")}`);
 }
 
 main()
