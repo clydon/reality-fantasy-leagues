@@ -229,8 +229,8 @@ function Explainer() {
       cards.push({
         id: "pickups",
         fake: true,
-        title: pickups ? `If one of your ${t.castaways} goes home, you can replace them.` : `You can swap one of your ${t.castaways} for someone new.`,
-        detail: `${pickups ? rules.out : rules.swap} Claim from ${from}, in private; every claim processes at once before the next episode.${pickups && swaps ? ` Swaps: ${rules.swap.charAt(0).toLowerCase()}${rules.swap.slice(1)}` : ""}`,
+        title: pickups ? `If one of your ${t.castaways} goes home, you can replace them.` : `You can drop one of your ${t.castaways} for someone new.`,
+        detail: `${pickups ? rules.out : rules.swap} Claim from ${from}, in private; every claim processes at once before the next episode.${pickups && swaps ? ` Add/drops: ${rules.swap.charAt(0).toLowerCase()}${rules.swap.slice(1)}` : ""}`,
         visual: sample.pickup ? <PickupCard out={sample.pickup.out} replacement={sample.pickup.in} gone={pickups} /> : null,
       });
     }

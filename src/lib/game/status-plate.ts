@@ -151,7 +151,7 @@ function waiverPlate(state: LeagueState, me: string): StatusPlate | null {
       };
     }
     if (W.swapsLeft(state, p, me) > 0 && !W.replacementsOwed(state, me, p).count) {
-      return { tag: "Window", title: "Waiver window open", detail: processes ? `Optional swap · due ${processes}` : "Optional swap", action: "Waivers", href };
+      return { tag: "Window", title: "Waiver window open", detail: processes ? `Optional add/drop · due ${processes}` : "Optional add/drop", action: "Waivers", href };
     }
     return null;
   }
@@ -160,7 +160,7 @@ function waiverPlate(state: LeagueState, me: string): StatusPlate | null {
     return {
       tag: "FA",
       title: until ? `Free agency until ${until}` : "Free agency is open",
-      detail: "Your swap is unused · first come",
+      detail: "Your add/drop is unused · first come",
       action: "Free agency",
       href: `${href}/free-agency`,
     };

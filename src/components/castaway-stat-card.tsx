@@ -15,7 +15,7 @@ import { cn } from "cn";
 function movementSymbol(c: Castaway): { symbol: string; title: string } | null {
   if (c.departedVia === "trade") return { symbol: "⇄", title: "Traded away" };
   if (c.departedVia === "replenish") return { symbol: "↓", title: "Eliminated, replaced" };
-  if (c.acquiredVia === "trade") return { symbol: "↑", title: "Added via Swap" };
+  if (c.acquiredVia === "trade") return { symbol: "↑", title: "Added via add/drop" };
   if (c.acquiredVia === "replenish") return { symbol: "↑", title: "Picked up" };
   return null;
 }

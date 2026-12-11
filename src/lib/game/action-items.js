@@ -193,7 +193,11 @@ function waiverItems(state, playerId, seenThrough) {
   const owed = W.replacementsOwed(state, playerId, p);
   if (!owed.count) return [];
   const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
-  const text = names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
+  // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
+  // news ("Replace Ana", out in Ep 2) while someone else had just gone.
+  const text = W.fillsSpots(state, p)
+    ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`}`
+    : names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
   const base = waiversHref(state);
   if (p.phase === "open") {
     if (p.claimsIn.includes(playerId)) return [];

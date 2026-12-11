@@ -98,7 +98,7 @@ test("processed: names to those who've revealed, the same words to those who hav
   assert.equal(msgs["u-josie"].run, false);
   assert.doesNotMatch(JSON.stringify(msgs["u-josie"]), /Rob|Maggie|Patt|Jelly|pickup/);
   // Dee: a window with free agency, so the unused swap is still worth a line.
-  assert.match(msgs["u-dee"].body, /Your swap is still unused/);
+  assert.match(msgs["u-dee"].body, /Your add\/drop is still unused/);
 
   // Not a window: Dee (untouched) hears nothing.
   const quiet = opened({ swapEvery: 4 });
@@ -174,8 +174,13 @@ test("six hours before: owed with no claim, and not revealed; once each; not aft
   const pool = fakePool(s);
   const lg = { id: "L1", name: "Couch Crew", state: s };
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 7 * HOUR, { log: quietLog }), 0);
-  assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: quietLog }), 2);
-  assert.deepEqual([...pool.logged].sort(), ["u-josie|L1|waiverReveal|3", "u-sam|L1|waiverPickup|3"]);
+  const sent = await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: quietLog });
+  // Round e3m: Episode 3's week is a swap window, so a full team with its swap unused hears it too, as optional.
+  const swaps = [...pool.logged].filter((x) => x.includes("|waiverSwap|"));
+  assert.ok(swaps.length > 0, "a full team hears its swap window");
+  assert.equal(sent, 2 + swaps.length);
+  assert.deepEqual([...pool.logged].filter((x) => !x.includes("|waiverSwap|")).sort(), ["u-josie|L1|waiverReveal|3", "u-sam|L1|waiverPickup|3"]);
+  assert.ok(!swaps.some((x) => /u-(josie|sam)\|/.test(x)), "never on top of a reveal-first or a replacement owed");
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 4 * HOUR, { log: quietLog }), 0);
 
   // Sam's claim is in: nothing for Sam.
@@ -183,7 +188,7 @@ test("six hours before: owed with no claim, and not revealed; once each; not aft
   W.setClaimsIn(s2, W.current(s2), ["sam"]);
   const p2 = fakePool(s2);
   await WP.remindWaivers(p2, { id: "L1", name: "Couch Crew", state: s2 }, PROCESS_AT - 5 * HOUR, { log: quietLog });
-  assert.deepEqual([...p2.logged], ["u-josie|L1|waiverReveal|3"]);
+  assert.deepEqual([...p2.logged].filter((x) => !x.includes("|waiverSwap|")), ["u-josie|L1|waiverReveal|3"]);
 
   // Held after an undo: no time to remind about.
   W.current(s2).hold = true;
@@ -262,7 +267,7 @@ test("Overview's status plate: claim in, a waiver window, free agency with your 
   W.process(s, {}, { now: PROCESS_AT });
   const fa = statusPlate(s, { me: "dee", isCommissioner: false, now: PROCESS_AT });
   assert.equal(fa.tag, "FA");
-  assert.equal(fa.detail, "Your swap is unused · first come");
+  assert.equal(fa.detail, "Your add/drop is unused · first come");
   assert.equal(fa.href, "/waivers/free-agency");
 
   // Not a window, nothing owed, no claim: the usual weekly plate.
@@ -293,10 +298,10 @@ test("window open: the sheet's line to the rotation, no names, reveal first if y
   assert.equal(before, null, "no window yet");
   const { period } = W.openWindow(s, 2, T0, { replace: true });
   const line = require("../src/lib/game/waiver-words.js").windowLine(s, period);
-  assert.equal(line, "Replace who's out · Swap up to 2");
+  assert.equal(line, "Replace who's out · Up to 2 add/drops");
   const msgs = byUser(WP.windowMessages(s, before, period, "Couch Crew", PEOPLE, [], TZ, { actorUserId: "u-kim" }));
   assert.deepEqual(Object.keys(msgs).sort(), ["u-dee", "u-josie", "u-sam"]);
-  assert.equal(msgs["u-sam"].title, "Waiver window open: Replace who's out · Swap up to 2");
+  assert.equal(msgs["u-sam"].title, "Waiver window open: Replace who's out · Up to 2 add/drops");
   assert.equal(msgs["u-sam"].body, "Couch Crew: optional · claims due Mon 8:00 PM EDT.");
   assert.equal(msgs["u-sam"].url, "/waivers");
   assert.equal(msgs["u-josie"].title, msgs["u-sam"].title, "the same line, revealed or not");
@@ -315,7 +320,7 @@ test("window changed: told again only if the line or the deadline moved", () => 
   before = WP.windowSnapshot(s);
   ({ period } = W.openWindow(s, 3, T0 + HOUR));
   const msgs = byUser(WP.windowMessages(s, before, period, "Couch Crew", PEOPLE, [], TZ));
-  assert.equal(msgs["u-dee"].title, "Waiver window open: Replace who's out · Swap any");
+  assert.equal(msgs["u-dee"].title, "Waiver window open: Replace who's out · Add/drop any");
   assert.equal(msgs["u-dee"].body, "Couch Crew: changed · claims due Mon 8:00 PM EDT.");
 });
 
@@ -330,7 +335,7 @@ test("trimmed claims: their owners hear their claim changed instead, and nothing
   const msgs = byUser(WP.windowMessages(s, before, period, "Couch Crew", PEOPLE, ["sam"], TZ));
   assert.equal(msgs["u-sam"].title, "Your claim changed");
   assert.equal(msgs["u-sam"].body, "Couch Crew: the waiver window changed, so claims it no longer allows came out. Check yours before Mon 8:00 PM EDT.");
-  assert.equal(msgs["u-dee"].title, "Waiver window open: Swap 1");
+  assert.equal(msgs["u-dee"].title, "Waiver window open: 1 add/drop");
   assert.doesNotMatch(JSON.stringify(msgs), NAMES);
 });
 
@@ -342,8 +347,8 @@ test("turned off: the rotation hears it's off; a trimmed claim's owner hears the
   let before = WP.windowSnapshot(s);
   W.openWindow(s, null, T0 + HOUR);
   let msgs = byUser(WP.windowMessages(s, before, p, "Couch Crew", PEOPLE, ["dee"], TZ, { actorUserId: "u-kim" }));
-  assert.deepEqual([msgs["u-dee"].title, msgs["u-dee"].body], ["Your swaps came out", "Couch Crew: the waiver window was turned off, so your swaps came out."]);
-  assert.deepEqual([msgs["u-sam"].title, msgs["u-sam"].body], ["Waiver window off", "Couch Crew: your commissioner turned it off. No swaps this week."]);
+  assert.deepEqual([msgs["u-dee"].title, msgs["u-dee"].body], ["Your add/drops came out", "Couch Crew: the waiver window was turned off, so your add/drops came out."]);
+  assert.deepEqual([msgs["u-sam"].title, msgs["u-sam"].body], ["Waiver window off", "Couch Crew: your commissioner turned it off. No add/drops this week."]);
   assert.equal(msgs["u-kim"], undefined);
 
   // Nothing else to run: the week ends, and so does every claim.
@@ -366,7 +371,7 @@ test("sendWindow: one push each, to the right people, linked to the league; neve
   const lines = [];
   const sent = await WP.sendWindow(fakePool(s), "L1", s, null, period.id, [], { actorUserId: "u-kim", log: (l) => lines.push(l) });
   assert.equal(sent, 3);
-  assert.ok(lines.some((l) => l === "u-josie -- Waiver window open: Replace who's out · Swap up to 2: Couch Crew: claims due Mon 8:00 PM EDT. Reveal Episode 3 first to make yours."));
+  assert.ok(lines.some((l) => l === "u-josie -- Waiver window open: Replace who's out · Up to 2 add/drops: Couch Crew: claims due Mon 8:00 PM EDT. Reveal Episode 3 first to make yours."));
   assert.ok(!lines.some((l) => l.startsWith("u-kim ")));
   assert.equal(await WP.sendWindow({ query: async () => { throw new Error("down"); } }, "L1", s, null, period.id, []), 0);
 });

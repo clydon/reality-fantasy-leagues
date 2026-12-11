@@ -27,9 +27,9 @@ import { Chip, GroupHead, MoreButton, PrimaryButton, RowList, SettingsPage, Text
 // (RosterLogic.addPlayer) until the commissioner assigns them free agents directly -- there's no fair
 // turn order left to slot them into.
 const LEVELS = {
-  casual: { label: "Casual", help: "Plays its favourites and rarely swaps." },
+  casual: { label: "Casual", help: "Plays its favourites and rarely makes an add/drop." },
   solid: { label: "Solid", help: "Follows the form and avoids anyone in danger." },
-  sharp: { label: "Sharp", help: "Reads every warning sign and swaps whenever it pays." },
+  sharp: { label: "Sharp", help: "Reads every warning sign and makes an add/drop whenever it pays." },
 } as const;
 const BOT_HELP = "Plays itself: drafts, sets its lineup and makes its picks from how everyone's doing so far.";
 

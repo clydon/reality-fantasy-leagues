@@ -115,9 +115,9 @@ function feelLines(state: LeagueState, feel: WaiverFeel): string[] | null {
           : "Out is out: no replacements.";
   const swaps =
     w.swaps <= 0
-      ? "No optional swaps."
+      ? "No optional add/drops."
       : w.schedule === "manual"
-        ? "Optional swaps when you open a window."
+        ? "Optional add/drops when you open a window."
         : w.schedule === "everyEpisode"
           ? `${w.swaps} optional swap${w.swaps === 1 ? "" : "s"} every episode.`
           : `${w.swaps} optional swap${w.swaps === 1 ? "" : "s"} every ${w.every} episodes.`;

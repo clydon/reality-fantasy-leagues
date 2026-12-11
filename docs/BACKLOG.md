@@ -927,6 +927,19 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**457. What round e3m left (midseason moves you can't miss, 2026-12-10; docs/design-round/e3m-spec.md, e3m-check.md).** Listed, not
+built: (1) **claiming without revealing** (the user's call): a seat behind ranks claims the way the open lineup's "without spoilers, with
+backups" works, so a week can't pass while it hasn't watched; an engine rule (a claim named from the seat's mark, its backups standing
+in for anyone gone since); today one tap on Seen it covers Joanna, who has usually watched; (2) **the couch's Weekly Start/Bench has
+auto-fill off** (production, the commissioner's call: Backstage › the game › Replacing people who leave › Fine-tune › Fallback pick):
+Joanna and Andrew start 1 and 0 of 3 for Ep 12; turning it on fills a spot nobody claims with the free castaway with the most points;
+(3) **whether Joanna's and Andrew's phones get pushes** (not in a backup: push_subscriptions; the reminders already say the time and the
+stakes); (4) the strip doesn't lead with a missed week (the game page, Waivers and the reminder row do); (5) `npx eslint src` fails on
+master in lineup-sheet.tsx (`Date.now()` during render, line 186, and an unused `first`): not this round's, left alone; (6) the E3 driver's standings read once lost its tab tap under
+three runs' load (fantasy-couch-strict, mid-season, the Drive-by): `standingsOf` could wait for the Standings tab to be selected
+before reading. Size S each,
+(1) M.
+
 **456. E3's driver and story tools, from the pool's lessons (2026-12-10; PLAN-e2e-games.md, "How each representative game runs from
 here").** Small tools so each game's runs cost less: (1) **"the words agree" check** in e2e-play.js for every game: each surface's lock
 words (the strip, the move sheet's header and footer, the game page, the ahead row, the reveal's due move) and every claim about the

@@ -36,7 +36,7 @@ export interface TeamBanner {
 
 const orList = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`);
 
-/** The swaps you have left this week, as "Swap 1" / "Swap up to 2" / "Swap any" ("" for none). */
+/** The add/drops you have left this week, as "1 add/drop" / "Up to 2 add/drops" / "Add/drop any" ("" for none). */
 function swapsNow(state: LeagueState, w: ReturnType<typeof viewerWeek>): string {
   const R = StateLogic.rosterSize(state);
   return w.swapsLeft > 0 ? swapPhrase(w.swapsAllowed >= R ? R : w.swapsLeft, R) : "";
@@ -46,12 +46,12 @@ function swapsNow(state: LeagueState, w: ReturnType<typeof viewerWeek>): string 
  * What Team's banner says, or null when there's nothing to do (or waivers are off). Pure, so the alert
  * strip can stand aside on the same rule. Read from the viewer's own copy of the league: a week opened
  * by an episode they haven't revealed shows nothing, since who you can replace would say who left.
- *   short, window open:          WINDOW OPEN · "You're short: replace Jenna and Patt" · "Swap 1 · due Sat 1:33 PM"
- *   short, some of them:         "You're short: replace 1 of 3" · "Jenna, Patt or Rob · Swap 1 · due …"
+ *   short, window open:          WINDOW OPEN · "You're short: replace Jenna and Patt" · "1 add/drop · due Sat 1:33 PM"
+ *   short, some of them:         "You're short: replace 1 of 3" · "Jenna, Patt or Rob · 1 add/drop · due …"
  *   short, no window needed:     REPLACE, the same title
  *   short, after claims:         REPLACE · "Free agency until …"
  *   short, waiting for a window: quiet WAITING · "You're short" · "Replacements wait for the next waiver window"
- *   not short, swaps open:       WINDOW OPEN · "Swap 1 by Tue 8:05 PM" · "Optional: trade someone still in for someone free"
+ *   not short, swaps open:       WINDOW OPEN · "1 add/drop by Tue 8:05 PM" · "Optional: drop someone still in for someone free"
  * A claim that's in is a job done: no banner (the way in says it's in).
  */
 export function teamBanner(state: LeagueState, me: string | null, now: number, name: Name): TeamBanner | null {
@@ -83,7 +83,7 @@ export function teamBanner(state: LeagueState, me: string | null, now: number, n
     return { tag: "Waiting", tone: "quiet", title: "You're short", subtitle: "Replacements wait for the next waiver window" };
   }
   if (p && w.stage === "open" && swap && !w.claimIn) {
-    return { tag: "Window open", tone: "chyron", title: `${swap} ${due.replace(/^due/, "by")}`, subtitle: "Optional: trade someone still in for someone free" };
+    return { tag: "Window open", tone: "chyron", title: `${swap} ${due.replace(/^due/, "by")}`, subtitle: "Optional: drop someone still in for someone free" };
   }
   return null;
 }
@@ -236,7 +236,7 @@ export function waiverRows(state: LeagueState, me: string | null, castaway: stri
   if (win.swaps > 0) {
     const s = swapPhrase(win.swaps, R);
     const when = win.schedule === "everyEpisode" ? `${s} after any episode` : win.schedule === "manual" ? `${s} when the commissioner opens a window` : `${s} every ${win.every} episodes`;
-    rows.push(["Swaps", when, "Trade someone still in for someone free"]);
+    rows.push(["Add/drops", when, "Trade someone still in for someone free"]);
   } else if (rule === "windows") {
     rows.push(["Windows", win.schedule === "everyEpisode" ? "After every episode" : win.schedule === "manual" ? "When the commissioner opens one" : `Every ${win.every} episodes`]);
   }

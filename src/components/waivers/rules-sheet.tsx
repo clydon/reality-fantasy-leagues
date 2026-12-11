@@ -82,7 +82,7 @@ export function RulesContent() {
     </>,
     fa ? "Then free agency: anyone still free, first come, first served, until it airs." : null,
     replaces ? (W.autoFillOn(state) ? "No claim in for someone you can replace? They get the top free agent when the episode airs." : "No claim in for someone you can replace? You play short until you claim one.") : null,
-    "Replace someone and their points stay. Swap someone and their points go with them.",
+    "Replace someone and their points stay. Drop someone for someone free and their points go with them.",
     "Haven't watched yet? Your claims wait until you reveal it: who you can replace would give it away.",
   ].filter(Boolean);
 

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useState, useSyncExternalStore,
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronRight, CircleHelp, Play, Plus, RefreshCw, Zap } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronRight, CircleHelp, Info, Play, Plus, RefreshCw, Zap } from "lucide-react";
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
@@ -24,6 +24,7 @@ import { useGameDrill, type Door } from "./game-sheets";
 import { first } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
+import { resultsAsk } from "./seen-it";
 
 // Simple waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a):
 // a page pushed over the show from the moves dock, Tonight and Episodes. "Replace Jenna" (yellow: you need to) and
@@ -203,7 +204,7 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
           {label} · after Episode {week.period?.episode}
         </b>
         <small className="mt-0.5 block text-[13px] text-muted-foreground">
-          Open · {week.replace.length ? `replace ${names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")))}` : "optional swaps"}
+          Open · {week.replace.length ? `replace ${names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")))}` : "optional add/drops"}
         </small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -212,6 +213,49 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string;
 }
 
 /** Tonight's "Waivers ran" plate (the mock's tabTonight): a run you haven't watched, while its week is still going. */
+/** Tonight, an add/drop window open with your add/drops unused (round e3m; the user, 2026-12-10: "even if someone's team is full, are they
+ *  appropriately alerted that they could swap players?"): one quiet row a game, optional (no badge, no yellow), with its close. A seat
+ *  behind hears it on the Seen it ask instead (seen-it.tsx). */
+export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: ShowData }) {
+  const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, playsWaivers(show));
+  // Owed a replacement too: the strip leads with that; this row still names the window, quietly.
+  const open = (wv.data?.games ?? []).filter((g) => g.window?.left && g.closes && g.revealFirst === null);
+  // Behind (round e3m), where the hero's Reveal asks rather than the Seen it card (at your own pace): the week's time, what's owed so
+  // far and a window, from what you've seen; the card says the same when it's the one asking (seen-it.tsx).
+  const behind = resultsAsk(show) ? [] : (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
+  if (!open.length && !behind.length) return null;
+  return (
+    <>
+      {behind.map((g) => (
+        <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-waiver-ahead={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
+          <IconBox icon={ArrowLeftRight} />
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold leading-tight">
+              {g.name} · waivers run <span className="whitespace-nowrap">{lockTime(Date.parse(g.closes!))}</span>
+            </b>
+            <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
+            </small>
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </NavLink>
+      ))}
+      {open.map((g) => (
+        <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-swap-window={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
+          <IconBox icon={ArrowLeftRight} />
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold leading-tight">Add/drop window open · {g.name}</b>
+            <small className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+              {g.window!.left === 1 ? "1 add/drop" : `${g.window!.left} add/drops`} you haven&apos;t used · optional · until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
+            </small>
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </NavLink>
+      ))}
+    </>
+  );
+}
+
 export function WaiversRanPlate(props: { seasonId: string; show: ShowData }) {
   return (
     <Names seasonId={props.seasonId}>
@@ -314,7 +358,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
       ) : !data.data ? (
         <div aria-busy className="mx-4 mt-6 h-72 animate-pulse rounded-[4px] bg-card" />
       ) : !week ? (
-        <EmptyState icon={ArrowLeftRight} title="No waivers here" line="None of your games on this show replaces people or swaps them." />
+        <EmptyState icon={ArrowLeftRight} title="No waivers here" line="None of your games on this show has replacements or add/drops." />
       ) : (
         <>
           {data.data.games.length > 1 && (
@@ -348,7 +392,10 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   const ran = usePushedPage("waivers-ran", ["wv", "run"]);
   const replay = usePushedPage("waivers-run", ["wv"]);
   // Past waivers: the latest week anyone moved in (a quiet week says nothing), else the latest.
-  const past = [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? week.run;
+  // A week you missed (round e3m) is the one to look back at: it says your own outcome.
+  const missedAt = week.missed?.episode ?? (week.missedWindow && !week.window ? week.missedWindow.episode : null);
+  const missedRun = missedAt != null ? (week.runs.find((r) => r.episode === missedAt) ?? null) : null;
+  const past = missedRun ?? [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? week.run;
   const pastMoves = past ? movesIn(past) : 0;
   const rows = (
     <section className="mt-[26px] px-4">
@@ -359,7 +406,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
             <span className="min-w-0 flex-1">
               <b className="block text-[15px] font-semibold">Past waivers</b>
               <small className="block text-[13px] text-muted-foreground">
-                After Episode {past?.episode} · {pastMoves} {pastMoves === 1 ? "move" : "moves"}
+                After Episode {past?.episode} · {missedRun ? (week.missed ? "no claim from you" : "you didn't use your add/drops") : `${pastMoves} ${pastMoves === 1 ? "move" : "moves"}`}
               </small>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
@@ -386,11 +433,37 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   );
   return (
     <>
+      {/* What you let pass (round e3m), above whatever this week is: said once you've seen it. */}
+      {(week.missed || (week.missedWindow && !week.window)) && (
+        <div className="mt-4 px-3">
+          <MissedLine week={week} />
+        </div>
+      )}
       {week.revealFirst ? (
         <EmptyState
           icon={ArrowLeftRight}
           title={`Reveal Episode ${week.revealFirst} first`}
-          line="Who you can replace this week would give away who went home."
+          line={
+            // Round e3m: the week's time is everyone's, and what's owed is said from what you've seen; nothing past your mark.
+            <>
+              Who you can replace this week would give away who went home.
+              {week.soFar > 0 && (
+                <span data-wv-so-far={week.soFar} className="mt-2 block text-foreground">
+                  From what you&apos;ve seen: <b>{week.soFar === 1 ? "1 spot" : `${week.soFar} spots`}</b> of yours to fill.
+                </span>
+              )}
+              {week.window && (
+                <span data-wv-window={week.window.swaps} className="mt-2 block text-foreground">
+                  An add/drop window too: up to <b>{week.window.swaps === 1 ? "1 add/drop" : `${week.window.swaps} add/drops`}</b>, optional.
+                </span>
+              )}
+              {week.closes && (
+                <span data-wv-closes className="mt-2 block text-foreground">
+                  Claims run <b>{lockTime(Date.parse(week.closes))}</b>.{week.soFar > 0 ? (week.fallback ? " No claim by then? The free castaway with the most points comes in." : week.soFar > 1 ? " No claim by then? The spots stay empty." : " No claim by then? The spot stays empty.") : ""}
+                </span>
+              )}
+            </>
+          }
           action={
             <BtnLink tone="must" wide href={`${paths.show(seasonId, "tonight")}?page=reveal&ep=${week.revealFirst}`}>
               Reveal Ep {week.revealFirst}
@@ -544,7 +617,30 @@ function WaiverFaceSheet({ seasonId, show, face, onClose, foot }: { seasonId: st
  * isn't there... I'd rather the Swap button exist and it bring up Who comes in for Carter"): who's leaving, by face, the deadline
  * once, and Swap (the page's one yellow) opening the picker. Once claimed, the quiet panel: who's leaving, who comes in, Change.
  */
-function SpotPlate({ out, add, line, onSwap, onFace, lead = true }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean }) {
+/** A week that ran with a spot of yours owed and no claim in (round e3m): said once you've seen its episode, above this week's. */
+function MissedLine({ week }: { week: WaiverWeek }) {
+  // A swap window you let pass (the user, 2026-12-10), said until the next one opens.
+  const win = week.missedWindow && !week.window ? week.missedWindow : null;
+  if (!week.missed && !win) return null;
+  return (
+    <>
+      {week.missed && (
+        <p data-wv-missed={week.missed.episode} className="flex items-start gap-2 px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+          <Info className="mt-0.5 size-4 flex-none" aria-hidden />
+          Ep {week.missed.episode}&apos;s waivers ran without a claim from you: no one came in
+        </p>
+      )}
+      {win && (
+        <p data-wv-missed-window={win.episode} className="flex items-start gap-2 px-1 pb-1 text-[14px] leading-snug text-muted-foreground">
+          <Info className="mt-0.5 size-4 flex-none" aria-hidden />
+          Ep {win.episode}&apos;s add/drop window closed: you didn&apos;t use your {win.swaps === 1 ? "add/drop" : `${win.swaps} add/drops`} · {week.nextWindow ? `next window after Ep ${week.nextWindow}` : "no more windows on the schedule"}
+        </p>
+      )}
+    </>
+  );
+}
+
+function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
   const nm = useContext(CastNames);
   const due = !add;
   // The grey lift with the chyron's edge for a spot to fill, never a white plate (round e3r §7, the No White Blocks Rule); one yellow
@@ -568,12 +664,13 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true }: { out: Waive
       )}
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : `Replace ${nm(out.name)}`}
+          {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
+          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `Replace ${nm(out.name)}`}
         </b>
         <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">{line}</small>
       </span>
       <Btn tone={due && lead ? "must" : "optional"} data-swap={out.name} className="h-11 min-w-[84px] flex-none px-3.5" onClick={onSwap}>
-        {due ? "Swap" : "Change"}
+        {due ? "Claim" : "Change"}
       </Btn>
     </div>
   );
@@ -623,7 +720,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const bars = (f: WaiverFace) => (anyPoints ? <WeekBars values={pts.weeks(f.name)} max={max} /> : null);
   const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} pts`].filter(Boolean).join(" · ");
   // The game page's words (round e3r check: two phrasings of one promise).
-  const fallback = week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? The spot stays empty.`;
+  const fallback = week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? ${week.replace.filter((id) => !(spots.get(id) ?? []).length).length > 1 ? "The spots stay empty." : "The spot stays empty."}`;
 
   return (
     <>
@@ -638,12 +735,12 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
               ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
               : [week.needs, `Out in Ep ${out.out ?? episode}`, until ? `Claim by ${until}` : null, plays].filter(Boolean).join(" · ");
             const lead = week.replace.find((x) => !(spots.get(x) ?? []).length) === id;
-            return <SpotPlate key={id} out={out} add={add} line={line} lead={lead} onSwap={() => setPicking(id)} onFace={setLooking} />;
+            return <SpotPlate key={id} out={out} add={add} line={line} lead={lead} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
           })
         ) : total ? (
-          <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} swap${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
+          <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} add/drop${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
         ) : (
-          <MovePlate due={false} tag={episode ? `Ep ${episode}` : "Swaps"} title={`Any swaps? ${left} free this week`} line={until ? `Optional · until ${until}` : "Optional"} />
+          <MovePlate due={false} tag={episode ? `Ep ${episode}` : "Add/drop"} title={`Any add/drops? ${left} this week`} line={until ? `Optional · until ${until}` : "Optional"} />
         )}
         {open.length > 0 && (
           <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-[14px] leading-snug text-muted-foreground">
@@ -651,11 +748,18 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
             {fallback}
           </p>
         )}
+        {/* Owed a replacement in an add/drop window (round e3m): the window is said too, not left to the Drop buttons below. */}
+        {week.replace.length > 0 && left > 0 && (
+          <p data-wv-window-too={left} className="flex items-start gap-2 px-1 pt-1 text-[14px] leading-snug text-muted-foreground">
+            <ArrowLeftRight className="mt-0.5 size-4 flex-none" aria-hidden />
+            An add/drop window too: {left === 1 ? "1 add/drop" : `${left} add/drops`} left, optional · Drop one of yours below
+          </p>
+        )}
       </section>
 
       {team.length > 0 && (
         <section className="mt-[22px] px-4">
-          <SectionHead title="Your team" aside={anyPoints ? barsAside(pts.through, true) : left && week.replace.length ? `${left} free swap${left === 1 ? "" : "s"}` : undefined} flush />
+          <SectionHead title="Your team" aside={anyPoints ? barsAside(pts.through, true) : left && week.replace.length ? `${left} add/drop${left === 1 ? "" : "s"} left` : undefined} flush />
           <div className="flex flex-col">
             {team.map((f) => {
               const adds = spots.get(f.id) ?? [];
@@ -677,7 +781,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                         <span className="type-caption w-[88px] flex-none text-center text-[13px] tracking-[0.06em] text-muted-foreground">Going</span>
                       ) : !out && left > 0 ? (
                         <Btn data-swap={f.name} className="h-10 min-w-[88px] flex-none px-3 text-[14px]" onClick={() => setPicking(f.id)}>
-                          Swap
+                          Drop
                         </Btn>
                       ) : (
                         // The bar column stays where the other rows put it.
@@ -691,7 +795,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                       <span className="min-w-0 flex-1">
                         <b className="block text-[15px]">{nm(byId.get(adds[0])?.name ?? "someone")} comes in</b>
                         <small className="block text-[13px] text-muted-foreground">
-                          Optional swap{adds.length > 1 ? ` · backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : ""}
+                          Optional add/drop{adds.length > 1 ? ` · backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : ""}
                         </small>
                       </span>
                       <span className="text-[14px] font-bold">Change</span>
@@ -734,7 +838,7 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
                 setPicking(f.id);
               }}
             >
-              Swap {nm(f.name)}
+              Drop {nm(f.name)}
             </Btn>
           );
         })()}
@@ -975,7 +1079,7 @@ function PickSheet({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Who comes in for ${nm(drop.name)}?`}
-      subtitle={`${out ? `Replaces ${nm(drop.name)}` : `Optional swap · ${nm(drop.name)} goes back to free agents`}${due ? ` · due ${due}` : ""}`}
+      subtitle={`${out ? `Replaces ${nm(drop.name)}` : `Optional add/drop · ${nm(drop.name)} goes back to free agents`}${due ? ` · due ${due}` : ""}`}
     >
       <div data-wv-picker>
         {through > 1 && (
@@ -1164,7 +1268,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                   </span>
                   {can && (
                     <Btn data-fa-add={f.name} className="h-10 px-3 text-[14px]" onClick={() => setAdd(f)}>
-                      Swap in
+                      Add
                     </Btn>
                   )}
                 </li>
@@ -1220,7 +1324,7 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
         {(
           [
             ["Someone of yours voted out?", how.out],
-            ["Swap someone still in?", how.swap],
+            ["Drop someone still in for someone free?", how.swap],
             ["Two of you want the same person?", how.order],
           ] as const
         ).map(([q, a]) => (
@@ -1232,7 +1336,7 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
         <p className="type-caption mt-1 text-[15px] tracking-[0.04em]">When moves happen</p>
         <div className="flex flex-col gap-1.5" data-wv-lanes>
           {lane("Replace", L.replace)}
-          {lane("Swap", L.swap)}
+          {lane("Add/drop", L.swap)}
           <div className="flex items-center gap-1">
             <span className="w-16 flex-none" />
             {L.episodes.map((n) => (
@@ -1313,7 +1417,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
             key: "yours",
             node: (
               <div>
-                <Kick>{mine.length > 1 ? "Your swaps" : "You got"}</Kick>
+                <Kick>{mine.length > 1 ? "Your add/drops" : "You got"}</Kick>
                 {mine.map((m) => (
                   <div key={m.add!.id} className="mb-3 flex items-center gap-3">
                     <Face src={m.add!.photo} name={m.add!.name} className="size-24 flex-none rounded-[4px]" />

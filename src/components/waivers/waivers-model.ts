@@ -276,8 +276,8 @@ export function passLine(state: LeagueState, p: WaiverPass, me: string | null, n
  * choice. Josie got Rob first." / "Josie got Maggie first, so Lewis stays." / "No claim in."
  */
 export function resultWhy(state: LeagueState, r: WaiverResult, me: string | null, name: (id: string) => string): string {
-  if (r.outcome === "noClaim") return r.kind === "pickup" ? "No claim in" : "No swap";
-  if (r.outcome === "skipped") return "No swap";
+  if (r.outcome === "noClaim") return r.kind === "pickup" ? "No claim in" : "No add/drop";
+  if (r.outcome === "skipped") return "No add/drop";
   if (r.dropGone) return "Their drop had already left the team";
   const why = r.passed[0] ? `${passLine(state, r.passed[0], me, name)}.` : "";
   if (r.outcome === "got" && r.castawayId) {

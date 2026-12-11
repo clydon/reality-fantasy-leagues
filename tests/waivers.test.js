@@ -470,7 +470,7 @@ test("claims: pairs drop someone of yours and add a free agent, within what the 
   S.addElimination(s, "ep4", "d1", "Voted Out");
   const p4 = W.open(s, T0 + HOUR);
   assert.equal(p4.window, false);
-  assert.match(W.checkClaim(s, p4, "dee", { pairs: [pair("rob", "d2")] }).error, /No swaps this week/);
+  assert.match(W.checkClaim(s, p4, "dee", { pairs: [pair("rob", "d2")] }).error, /No add\/drops this week/);
   assert.equal(W.checkClaim(s, p4, "dee", { pairs: [pair("rob", "d1")] }).error, undefined);
   assert.match(W.checkClaim(s, p4, "kim", { pairs: [pair("rob", "x1")] }).error, /on your team/);
 });
@@ -594,8 +594,8 @@ test("free agency: instant, first come, just-dropped castaways in, swaps left, o
   assert.equal(W.freeAgencyMove(s, "josie", "mike", "lewis", EP4_AIRS - 2 * HOUR), null, "Mike was dropped in waivers");
   assert.deepEqual(owners(s, "mike"), ["josie"]);
   assert.deepEqual(S.MidSeasonLogic.priorityList(s), order, "free agency never moves the order");
-  assert.match(W.freeAgencyMove(s, "josie", "linnea", "jenna"), /used this window’s swaps/);
-  assert.match(W.freeAgencyMove(s, "kim", "linnea", "k2"), /used this window’s swaps/, "Kim's went through in waivers");
+  assert.match(W.freeAgencyMove(s, "josie", "linnea", "jenna"), /used this window’s add\/drops/);
+  assert.match(W.freeAgencyMove(s, "kim", "linnea", "k2"), /used this window’s add\/drops/, "Kim's went through in waivers");
   assert.match(W.freeAgencyMove(s, "dee", "mike", "d1"), /not a free agent/, "Josie got there first");
   assert.match(W.freeAgencyMove(s, "dee", "linnea"), /who to drop/, "nothing to replace: an add needs a drop");
   assert.match(W.freeAgencyMove(s, "dee", "linnea", "kilby"), /on your team/);
@@ -685,7 +685,7 @@ test("Open a waiver window: turns the open week into one, changes it, or turns i
   S.addElimination(s, "ep4", "d1", "Voted Out");
   const p = W.open(s, T0 + HOUR);
   assert.equal(p.window, false);
-  assert.match(W.checkClaim(s, p, "kim", { pairs: [pair("rob", "mike")] }).error, /No swaps/);
+  assert.match(W.checkClaim(s, p, "kim", { pairs: [pair("rob", "mike")] }).error, /No add\/drops/);
   assert.equal(W.openWindow(s, 2, T0 + HOUR).period, p);
   assert.deepEqual([p.window, p.swaps, p.addDrop, p.openedBy], [true, 2, true, "commissioner"]);
   const dee = claim(s, "dee", { pairs: [pair("rob", "d1"), pair("maggie", "d2"), pair("ori", "d3")] });

@@ -21,6 +21,13 @@
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
 //        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
+//        --waivers=noclaim: midseason moves you can't miss (PLAN-e2e-games.md, E3's coverage map; round e3m): the game's waivers
+//        set as the couch's real Weekly Start/Bench (Backstage, as a commissioner would: swap windows every 3 episodes with 2
+//        swaps, free agency off, no fallback pick), and after each episode's results the seats who never claim or swap (the
+//        Forgetter, Joanna's archetype, and the Fan, behind) read on Tonight, the game page and Waivers against the engine: the
+//        open move named (from their own mark), a swap window named even with a full team, its close time said, and a week or a
+//        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
+//        <run>/midseason/.
 //   node scripts/dev-test/e2e-play.js report                     every run's checks as a table (.ui-atlas/e2e/play/results.md)
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
 //   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
@@ -59,7 +66,9 @@ if (!["couch", "solo", "bots"].includes(CASE)) throw new Error("--case is couch,
 const PACE = opt("pace", "own");
 if (!["own", "strict"].includes(PACE)) throw new Error("--pace is own or strict");
 const BASE_ID = opt("base", "fantasy");
-const RUN = `${BASE_ID}-${CASE}-${PACE}`;
+// Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
+const NOCLAIM = opt("waivers") === "noclaim";
+const RUN = `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
 const ROOT = path.resolve(".ui-atlas/e2e/play");
 const OUT = path.join(ROOT, RUN);
 const CHECKPOINT = path.join(OUT, "run.json");
@@ -220,12 +229,49 @@ async function makeGame(r) {
   if (!lg) throw new Error("Start made no league");
   r.leagueId = lg.id;
   if (PACE === "strict") await strictInBackstage(r, p, dir);
+  if (NOCLAIM) await noFillInBackstage(r, p, dir);
   const st = await stateOf(r.leagueId);
   r.made = { pace: paceOf(st), type: st.settings.leagueTypeId, players: st.players.map((x) => ({ id: x.id, name: x.name, bot: !!x.automated })) };
   // The game's weekly move, as the engine reads it: a pool's pick (score.by 'survive'), else a lineup (the Fantasy league's).
   r.kind = kindOf(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
 }
+/** Backstage › Game settings › Replacing people who leave › Fine-tune › Fallback pick off (round e3m's case: nothing fills a spot
+ *  nobody claims, as in the couch's real Weekly Start/Bench). */
+async function noFillInBackstage(r, p, dir) {
+  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
+  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
+  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
+  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
+  await p.locator('[data-setting-line="waivers"] button').first().click();
+  await p.locator("[data-waiver-rule] [data-fine]").waitFor({ timeout: 20000 });
+  await p.locator("[data-waiver-rule] [data-fine]").click();
+  const body = p.locator("[data-waiver-rule] [data-fine-body]");
+  await body.waitFor({ timeout: 10000 });
+  // Each control writes at once (a toast); wait for the write before the next.
+  const settle = () => p.waitForTimeout(1500);
+  const every = body.locator('[role=group][aria-label="When windows open"] button', { hasText: /^Every \d+$/ }).first();
+  if ((await every.getAttribute("aria-pressed")) !== "true") (await every.click(), await settle());
+  // The stepper itself: the innermost box holding its title (an outer one holds the timing steppers too).
+  const swaps = body.locator("div", { has: p.getByText(/^Optional (add\/drops|swaps) each$/) }).last().locator('button[aria-label="More"]');
+  for (let i = 0; i < 2; i++) (await swaps.click(), await settle());
+  const toggleOff = async (title) => {
+    const t = body.locator("button[aria-pressed]", { hasText: title }).first();
+    await t.waitFor({ timeout: 10000 });
+    if ((await t.getAttribute("aria-pressed")) === "true") (await t.click(), await settle());
+  };
+  await toggleOff("Free agency");
+  await toggleOff("Fallback pick");
+  await E2E.shot(p, path.join(dir, "3-waivers-as-the-couch.jpg"), { whole: true });
+  const st = await stateOf(r.leagueId);
+  const W = S().WaiverLogic;
+  const w = W.waivers(st);
+  const as = `windows ${w.windows.schedule} ${w.windows.every} with ${w.windows.swaps} swaps, free agency ${w.freeAgency ? "on" : "off"}, fallback ${w.autoFill ? "on" : "off"}`;
+  r.steps.push(`Manage this game › Replacing people who leave › Fine-tune: ${as}`);
+  if (w.autoFill || w.freeAgency || w.windows.schedule !== "every" || !(w.windows.swaps > 0)) r.problems.push(`Backstage didn't set the couch's waivers (${as}): the no-claim case can't run as designed`);
+}
+
 /** Backstage › Game settings › How moves lock › Late moves: None (everything locks when it airs). */
 async function strictInBackstage(r, p, dir) {
   // Games you run (Backstage's address) › the game's row › Manage this game.
@@ -1093,6 +1139,7 @@ async function season(r) {
       if (did.length) r.episodes[n].reveals[seat.label] = did;
     }
     log(`Ep ${n}: ${Object.entries(r.episodes[n].moves).map(([k, v]) => `${k} ${v}`).join("; ")}`);
+    if (NOCLAIM) await midseasonLook(r, n);
     r.next = n + 1;
     save(r);
     if (n === M.mid && !r.marks.mid) await atMark(r, "mid", n);
@@ -1121,7 +1168,8 @@ async function claims(r, n) {
   const dir = path.join(OUT, "moves");
   try {
     await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
-    const swap = p.getByRole("button", { name: /^swap$/i }).first();
+    // Replace X's card: Claim (round e3m renamed the waiver words: Swap was the lineup's too). Older builds said Swap.
+    const swap = p.getByRole("button", { name: /^(claim|swap)$/i }).first();
     await swap.waitFor({ timeout: 60000 });
     await E2E.shot(p, path.join(dir, `ep${n}-waivers.jpg`));
     await swap.click();
@@ -1171,6 +1219,116 @@ async function claimed(r, n) {
   if (e.waivers.claim) (r.claims ||= []).push({ at: n, who: e.waivers.claim.who, cameIn: null });
   const mine = e.waivers.teams[r.seats[0].label] || [];
   for (const c of r.claims || []) if (c.cameIn === null && mine.includes(c.who)) c.cameIn = n;
+}
+
+// ---------- Midseason moves you can't miss (round e3m, --waivers=noclaim) ----------
+
+/** The seats who never claim: the Forgetter (Joanna's archetype) and the Fan (behind: the week waits behind a reveal). */
+const NEVER_CLAIM = ["forgets", "behind"];
+/** What the engine says a seat should be told about waivers now, from its own mark: the open week's close, what it's owed so far, and
+ *  the latest week it may see that ran with a replacement of its owed and no claim (auto-fill off). The same reads as waiver-view.ts. */
+function owedAtMark(st, pid, mark) {
+  const SL = S();
+  const W = SL.WaiverLogic;
+  const view = SL.GhostLogic.viewFor(st, pid, mark);
+  // At own pace the seat's copy stops at its mark: a week further on (a shared game runs it on the clock) is the full season's.
+  // The open week is the game's; past the seat's mark it's hidden (whatever older week the copy still holds).
+  const fullCur = W.current(st);
+  const cur = fullCur && fullCur.phase === "open" && fullCur.episode > mark ? { ...fullCur, hidden: true } : W.current(view);
+  const open = !!cur && cur.phase === "open" && W.rotation(view).includes(pid);
+  const soFar = open ? W.replacementsOwed(view, pid, cur).count : 0;
+  const lastMine = [...W.periods(view)].reverse().find((x) => x.run && !x.hidden && x.run.results.some((y) => y.playerId === pid && y.kind === "pickup"));
+  const missed = lastMine && !W.autoFillOn(view) && lastMine.run.results.some((y) => y.playerId === pid && y.kind === "pickup" && y.outcome === "noClaim") ? lastMine.episode : null;
+  const full = W.current(st);
+  // A swap window open (said to everyone, behind too), and the last one this seat let pass (seen, not the week running now).
+  const window = open && W.isWindow(cur) && W.swapsAllowed(cur) > 0 ? W.swapsAllowed(cur) : 0;
+  const lastWin = [...W.periods(view)].reverse().find((x) => x.run && !x.hidden && (!cur || x.id !== cur.id) && W.isWindow(x) && W.swapsAllowed(x) > 0 && x.run.results.some((y) => y.playerId === pid && y.kind === "addDrop"));
+  const missedWindow = !window && lastWin && lastWin.run.results.some((y) => y.playerId === pid && y.kind === "addDrop" && y.outcome === "noClaim") && W.swapsMade(view, lastWin, pid) === 0 ? lastWin.episode : null;
+  return { open, hidden: open && !!cur.hidden, episode: open ? cur.episode : null, soFar, missed, window, missedWindow, closes: open && full ? (full.hold ? full.closesAt : full.processAt) : null, spots: open && W.fillsSpots(st, full) };
+}
+/** After episode n's results open a week: each never-claiming seat's Tonight, game page and Waivers, read against owedAtMark. */
+async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
+  const st = await stateOf(r.leagueId);
+  if (!S().WaiverLogic.supported(st)) return;
+  const dir = path.join(OUT, "midseason");
+  fs.mkdirSync(dir, { recursive: true });
+  const out = ((r.midseason ||= {})[tag] = { at: n, seats: {} });
+  const text = async (p) => (await p.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
+  for (const seat of r.seats.filter((x) => NEVER_CLAIM.includes(x.arch))) {
+    const pid = r.pids[seat.username];
+    const mark = await seenOf(r, seat, st);
+    const want = owedAtMark(st, pid, mark);
+    if (!want.soFar && !want.missed && !want.window && !want.missedWindow) {
+      out.seats[seat.label] = { seen: mark, checks: [], skipped: "nothing owed so far, no window, nothing missed" };
+      continue;
+    }
+    const saw = {};
+    try {
+      await asSeat(seat, r.couchId, async (p) => {
+        await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+        await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(2000);
+        saw.tonight = await text(p);
+        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-1-tonight.jpg`));
+        await pageFor(p, r);
+        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(1500);
+        saw.game = await text(p);
+        saw.card = (await p.locator("[data-waiver-block]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-2-game.jpg`));
+        await p.goto(`${BASE}/show/${r.season.seasonId}/waivers?game=${r.leagueId}`, { waitUntil: "domcontentloaded" });
+        await p.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+        await p.waitForTimeout(2000);
+        saw.waivers = await text(p);
+        await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-3-waivers.jpg`));
+      });
+    } catch (e) {
+      out.seats[seat.label] = { seen: mark, want, error: String(e.message).split("\n")[0] };
+      continue;
+    }
+    const checks = [];
+    const add = (what, wantS, sawS, ok) => checks.push({ what, want: wantS, saw: (sawS || "").slice(0, 220), ok: !!ok });
+    const time = clockOf(want.closes);
+    if (want.soFar) {
+      const n2 = want.soFar === 1 ? "1 spot" : `${want.soFar} spots`;
+      // Behind: "N spots to fill so far" (from the seat's own mark); caught up: the card names what's owed.
+      if (want.hidden) add("the game page: what's owed so far (behind)", `${n2} to fill so far`, saw.card, saw.card.includes(`${n2} to fill so far`));
+      else add("the game page: the move named", want.spots ? `${n2} to fill` : "owed / Replace", saw.card, want.spots ? saw.card.includes(`${n2} to fill`) : /owed|replace/i.test(saw.card));
+      add("the game page: when claims run", time, saw.card, time && saw.card.includes(time));
+      add("Tonight: when claims run", time, saw.tonight, time && saw.tonight.includes(time));
+      add("Waivers: when claims run", time, saw.waivers, time && saw.waivers.includes(time));
+      add("Waivers: what no claim means", "No claim by then", saw.waivers, /no claim by/i.test(saw.waivers));
+      // Never past the mark: behind, nothing on Waivers names who to replace.
+      // Never past the mark: behind, nobody who left after the seat's mark is named on Waivers (the spoiler the wall is for).
+      if (want.hidden) {
+        const epOf = (id) => (st.episodes.find((e) => e.id === id) || {}).number;
+        const later = st.castaways.filter((c) => c.status === "eliminated" && epOf(c.exitEpisodeId) > mark).map((c) => c.name);
+        const named = later.filter((nm) => saw.waivers.includes(nm) || saw.waivers.includes(nm.split(" ")[0] + "'s"));
+        add("Waivers: nothing past the mark (behind)", `Reveal Episode ${want.episode} first, none of ${later.length} later exits named`, named.length ? `names ${named.join(", ")}` : saw.waivers, saw.waivers.toLowerCase().includes(`reveal episode ${want.episode} first`) && !named.length);
+      }
+    }
+    // A swap window (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they could swap?").
+    if (want.window) {
+      add("Tonight: the add/drop window named", "Add/drop window / an add/drop window", saw.tonight, /add\/drop window/i.test(saw.tonight));
+      add("Tonight: when the window's claims run", time, saw.tonight, time && saw.tonight.includes(time));
+      add("the game page: the add/drop window named", "Add/drop window / an add/drop window / Optional", saw.card, /add\/drop window|optional/i.test(saw.card));
+      add("Waivers: the add/drop window named", "add/drop", saw.waivers, /add\/drop/i.test(saw.waivers));
+      if (!want.soFar) add("Waivers: when the window's claims run", time, saw.waivers, time && saw.waivers.includes(time));
+    }
+    if (want.missedWindow) {
+      const line = `Ep ${want.missedWindow}'s add/drop window closed`;
+      // The game page's card holds it while a week is open; after the season's last week (nothing more to do) only Waivers keeps it.
+      if (want.open) add("the game page: the missed window said", line, saw.card, saw.card.includes(line));
+      add("Waivers: the missed window said", line, saw.waivers, saw.waivers.includes(line) || saw.waivers.includes(`After Episode ${want.missedWindow} · you didn't use your add/drops`));
+    }
+    if (want.missed) {
+      const line = `Ep ${want.missed}'s waivers ran without a claim from you`;
+      if (want.soFar) add("the game page: the missed week said", line, saw.card, saw.card.includes(line));
+      add("Waivers: the missed week said", line, saw.waivers, saw.waivers.includes(line) || saw.waivers.includes(`After Episode ${want.missed} · no claim from you`));
+    }
+    out.seats[seat.label] = { seen: mark, want, checks };
+  }
 }
 
 /** A seat's mark as the game page takes it: the season's, or its own week in this game while it's catching up, whichever is earlier. */
@@ -1597,7 +1755,7 @@ async function run() {
 function report() {
   const runs = fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, "run.json"))) : [];
   const L = [`# E3: a representative game through a taped season (${new Date().toISOString().slice(0, 10)})`, "", "Objective only (pass/fail by script): the screens read against the engine at each mark, the moves' guards, the pace probes. The subjective verdicts are the review stage's (ui-review.js pack --from=play).", ""];
-  L.push("| Run | Made | Draft | Moves | Offered | Guards | Pace probes | Rules | Reveals | First move | Mid-season | Finale's eve | The end | Problems |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+  L.push("| Run | Made | Draft | Moves | Offered | Guards | Pace probes | Rules | Reveals | First move | Mid-season | Finale's eve | The end | Midseason moves | Problems |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   const fails = [];
   for (const name of runs.sort()) {
     const r = JSON.parse(fs.readFileSync(path.join(ROOT, name, "run.json"), "utf8"));
@@ -1622,7 +1780,14 @@ function report() {
     const reveals = Object.entries(r.marks || {}).flatMap(([k, m]) => Object.entries(m.seats || {}).filter(([who]) => / reveal$/.test(who)).map(([who, x]) => ({ ok: !!(x && x.ok), mark: k, who, x })));
     for (const v of reveals.filter((x) => !x.ok)) fails.push(`- **${name}** reveal at ${v.mark}, ${v.who.replace(/ reveal$/, "")}: ${v.x.why || `nothing played${v.x.opened ? `; it opened "${v.x.opened}"` : ""}`} (via ${v.x.via || "Reveal"}).`);
     const browserMoves = moves.filter((x) => /in the browser|couldn't open/.test(String(x)));
-    L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${(r.problems || []).length} |`);
+    // Round e3m's weekly look (--waivers=noclaim): every never-claiming seat's checks, every week.
+    // Runs from before the game page's missed window was asked only while a week is open (after the season's last week, Waivers keeps it).
+    for (const w of Object.values(r.midseason || {})) for (const x of Object.values(w.seats || {})) for (const c of (x && x.checks) || []) if (c.what === "the game page: the missed window said" && x.want && !x.want.open && !c.ok) Object.assign(c, { ok: true, note: "no week open: Waivers says it" });
+    const mid = Object.entries(r.midseason || {}).flatMap(([t, w]) => Object.entries(w.seats || {}).flatMap(([who, x]) => ((x && x.checks) || []).map((c) => ({ ...c, t, who, seen: x.seen }))));
+    const midErr = Object.entries(r.midseason || {}).flatMap(([t, w]) => Object.entries(w.seats || {}).filter(([, x]) => x && x.error).map(([who, x]) => `${t}, ${who}: ${x.error}`));
+    for (const c of mid.filter((x) => !x.ok)) fails.push(`- **${name}** midseason ${c.t}, ${c.who} (watched through ${c.seen}): ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
+    for (const e of midErr) fails.push(`- **${name}** midseason look stopped: ${e}`);
+    L.push(`| ${name} | ${r.made ? `${r.made.pace}, ${r.made.players.length} seat${r.made.players.length === 1 ? "" : "s"}` : "no"} | ${frac(draft)} | ${frac(browserMoves.map((x) => ({ ok: !/NOT as tapped|couldn't/.test(x) })))} in the browser | ${frac(r.offers || [])} | ${frac(guards)} | ${frac(probes.filter((x) => !x.rule))} | ${frac(probes.filter((x) => x.rule))} | ${frac(reveals)} | ${markCell("first")} | ${markCell("mid")} | ${markCell("eve")} | ${markCell("end")} | ${r.midseason ? frac(mid) : "–"} | ${(r.problems || []).length} |`);
     // A pool: the faces its pick offered against who the rules allow; a seat behind (together) whose pick named someone gone since.
     for (const o of (r.offers || []).filter((x) => !x.ok)) fails.push(`- **${name}** offered (${o.at}, ${o.via}): ${o.saw}.`);
     for (const b of r.behindPicks || []) fails.push(`- **${name}** behind (noted, not counted): ${b.seat} picked ${b.picked} for Ep ${b.episode}, gone since they last watched; not taken, said nothing; holds ${b.held || "no pick"}.`);
@@ -1662,6 +1827,7 @@ async function look() {
   const r = load();
   if (!r) throw new Error(`no run ${RUN} to look at`);
   await atMark(r, "look", Math.max(0, (r.next || 1) - 1), { looksOnly: true });
+  if (NOCLAIM) await midseasonLook(r, Math.max(0, (r.next || 1) - 1), { tag: "look" });
   save(r);
   const all = Object.values(r.marks.look.seats).flatMap((x) => (x && x.checks) || []);
   for (const [who, x] of Object.entries(r.marks.look.seats)) for (const c of (x && x.checks) || []) if (!c.ok) console.log(`NOT ${who}: ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);

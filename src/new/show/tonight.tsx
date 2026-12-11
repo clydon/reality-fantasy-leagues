@@ -20,7 +20,7 @@ import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { openMoves } from "./moves";
 import { Block, Face } from "./parts";
-import { WaiversRanPlate } from "./waivers";
+import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
 import { OwnPacePlates } from "./pace-plate";
@@ -72,6 +72,7 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
       {!playing && <SeenItCard show={show} />}
       {!playing && <Following show={show} />}
       {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
+      {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
       {playing && <OwnPacePlates show={show} />}
       {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
       <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />

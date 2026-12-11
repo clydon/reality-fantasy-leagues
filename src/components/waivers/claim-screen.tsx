@@ -75,7 +75,7 @@ export function quietPlate(state: LeagueState, me: string | null, name: (id: str
   const latest = latestEpisode(state);
   const nextSwap = nextWindow(state, latest, true);
   const nextAny = nextWindow(state, latest, false);
-  const swapLine = manual ? "Your commissioner opens waiver windows" : nextSwap ? `Next swap window: after Episode ${nextSwap}` : "";
+  const swapLine = manual ? "Your commissioner opens waiver windows" : nextSwap ? `Next add/drop window: after Episode ${nextSwap}` : "";
   const quiet = (title: string, subtitle?: string): PlateProps => ({ tag: "Waivers", tone: "quiet", title, subtitle: subtitle || undefined });
   if (StateLogic.MidSeasonLogic.seasonOver(state) && latest > 0) return quiet("No more waivers this season", "Nobody's left in the game to claim.");
   const lost = me ? unreplaced(state, me) : [];
@@ -280,7 +280,7 @@ export function YourClaims({
         return (
           <div key={swapGroup ? "swap" : list[0].dropId} className="flex flex-col">
             <div className="flex items-baseline justify-between gap-3 pb-1 pt-3.5">
-              <h3 className="type-caption text-[19px]">{swapGroup ? `Swap · ${allowed} allowed` : `Replacing ${name(list[0].dropId)}`}</h3>
+              <h3 className="type-caption text-[19px]">{swapGroup ? `Add/drop · ${allowed} allowed` : `Replacing ${name(list[0].dropId)}`}</h3>
               <span className="text-[13px] text-muted-foreground">You get {get >= StateLogic.rosterSize(state) ? "any" : get}</span>
             </div>
             <ReorderList
@@ -385,7 +385,7 @@ export function YourClaims({
         )}
       </BottomSheet>
 
-      <BottomSheet open={whoOpen} onOpenChange={setWhoOpen} title="Swap who?">
+      <BottomSheet open={whoOpen} onOpenChange={setWhoOpen} title="Drop who?">
         <div className="flex flex-col">
           {team.map((c) => (
             <SheetAction

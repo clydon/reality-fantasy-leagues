@@ -379,14 +379,14 @@ function sharedMoves(s) {
 /** C4: the sentence's few words for it: ", replacements from anyone still in". */
 function sharedMovesPhrase(m) {
   if (m.replace && m.swap) return ', pickups from anyone still in';
-  return m.replace ? ', replacements from anyone still in' : ', swaps from anyone still in';
+  return m.replace ? ', replacements from anyone still in' : ', add/drops from anyone still in';
 }
 /** C4: How it works' rule for it ("Lose someone? Their replacement can be anyone still in, even a castaway on another team: ..."). */
 function sharedMovesRule(m, w) {
   const anyone = `anyone still in, even a ${w.castaway} on another team: they're on both teams then.`;
   if (m.replace && m.swap) return `Anyone you pick up can be ${anyone}`;
-  if (m.replace) return `Lose someone? Their replacement can be ${anyone}${m.swaps ? " A swap brings in only someone on nobody's team." : ''}`;
-  return `A swap can bring in ${anyone}${m.replaces ? " A replacement is someone on nobody's team." : ''}`;
+  if (m.replace) return `Lose someone? Their replacement can be ${anyone}${m.swaps ? " An add/drop brings in only someone on nobody's team." : ''}`;
+  return `An add/drop can bring in ${anyone}${m.replaces ? " A replacement is someone on nobody's team." : ''}`;
 }
 /** A14 part 3: a bounty, the sentence's and How it works' first rule: "Bounties: when one of your castaways votes out someone else's,
  *  you take 2 points from them." Null for none. */
@@ -1533,8 +1533,8 @@ function rulesOf(s, w) {
     if ((count === 'start' || count === 'best') && !(budgetParts(s) || {}).trade) {
       const pickups = isObj(waivers) && waivers.replace !== 'never';
       const swaps = isObj(waivers) && isObj(waivers.windows) && waivers.windows.swaps > 0;
-      if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you swap someone too.' : ''}`);
-      else if (swaps) rules.push(`Waiver windows let you swap one of your ${w.castaways} for someone new.`);
+      if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you add/drop someone too.' : ''}`);
+      else if (swaps) rules.push(`Waiver windows let you drop one of your ${w.castaways} for someone new.`);
     }
     // C2 part 4c: its own questions, their points added to your team's.
     const asks = draftQuestions(s);
@@ -1982,7 +1982,7 @@ function twistShorts(s, w) {
   if (Array.isArray(sc.multiply) && sc.multiply.length) {
     const m = sc.multiply[0];
     const first = Array.isArray(m.times) ? m.times[0] : m.times;
-    out.push(`${m.joined === 'draft' ? 'Draftees' : m.joined === 'swap' ? 'Swaps' : m.joined === 'pickup' ? 'Pickups' : 'Replacements'} score ${timesShort(first)}`);
+    out.push(`${m.joined === 'draft' ? 'Draftees' : m.joined === 'swap' ? 'Add/drops' : m.joined === 'pickup' ? 'Pickups' : 'Replacements'} score ${timesShort(first)}`);
   }
   if (finaleIn(asks)) out.push('Finale picks');
   else if (g.by === 'draft' && asks.length) out.push(asks.length === 1 && typeof asks[0].ask === 'string' && asks[0].ask.trim() ? `Plus ${lowerFirst(asks[0].ask.trim().replace(/\?$/, ''))}` : `Plus ${asks.length} ${asks.length === 1 ? 'question' : 'questions'}`);

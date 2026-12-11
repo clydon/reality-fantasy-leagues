@@ -54,7 +54,7 @@ export function WaiversSettingsPage() {
   if (!W.supported(state)) {
     return (
       <SettingsPage title="Waivers">
-        <NotInThisLeague what="replacements or swaps" />
+        <NotInThisLeague what="replacements or add/drops" />
       </SettingsPage>
     );
   }
@@ -138,7 +138,7 @@ export function WaiversSettingsPage() {
       <section className="flex flex-col gap-3.5" data-tour="waiver-windows">
         <div className="flex flex-col gap-1">
           <h2 className="type-caption text-[24px]">Waiver windows</h2>
-          <p className="text-[13px] leading-[1.4] text-muted-foreground">When players can swap someone still in. Swapped castaways take their points with them.</p>
+          <p className="text-[13px] leading-[1.4] text-muted-foreground">When players can add/drop someone still in. A dropped castaway takes their points with them.</p>
         </div>
         <Segmented
           label="When waiver windows open"
@@ -159,7 +159,7 @@ export function WaiversSettingsPage() {
         )}
         <div className="grid grid-cols-[1fr_auto] items-center gap-3">
           <span className="flex flex-col gap-0.5">
-            <span className="text-base font-semibold">Swaps each</span>
+            <span className="text-base font-semibold">Add/drops each</span>
             <span className="text-[13px] text-muted-foreground">{w.schedule === "manual" ? "Set when you open one" : next ? `Next window: after Episode ${next}` : "No more this season"}</span>
           </span>
           <SwapCounter value={w.swaps} roster={R} onChange={(swaps) => setWindows({ swaps })} disabled={ro} label="Swaps each" />

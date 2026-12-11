@@ -101,11 +101,11 @@ export function SpotPicker({ dropId, forId }: { dropId: string | null; forId: st
   if (!period || !subject) return <Closed>Claims aren&rsquo;t open right now.</Closed>;
   const W = StateLogic.WaiverLogic;
   const drop = dropId ? StateLogic.getCastaway(state, dropId) : undefined;
-  if (!drop || !drop.ownerIds.includes(subject)) return <Closed>Choose who to replace or swap from {other ? `${other.name}'s` : "your"} team.</Closed>;
+  if (!drop || !drop.ownerIds.includes(subject)) return <Closed>Choose who to replace or drop from {other ? `${other.name}'s` : "your"} team.</Closed>;
   const out = drop.status !== "active";
   const owed = W.replacementsOwed(state, subject, period);
   const swapsLeft = W.swapsLeft(state, period, subject);
-  if (out ? !owed.outIds.includes(drop.id) : swapsLeft <= 0) return <Closed>{out ? `${name(drop.id)} can't be replaced this week.` : "There are no swaps this week."}</Closed>;
+  if (out ? !owed.outIds.includes(drop.id) : swapsLeft <= 0) return <Closed>{out ? `${name(drop.id)} can't be replaced this week.` : "There are no add/drops this week."}</Closed>;
 
   const shared = isShared(state);
   const pairs = other ? [] : mine.claim.pairs;
@@ -119,7 +119,7 @@ export function SpotPicker({ dropId, forId }: { dropId: string | null; forId: st
   const room = (id: string) => elsewhere.has(id) || new Set([...elsewhere, ...sel, id]).size <= max;
   const usedFor = (id: string) => {
     const x = pairs.find((p) => p.addId === id && p.dropId !== drop.id);
-    return x ? (StateLogic.getCastaway(state, x.dropId)?.status === "active" ? "your swap" : `for ${name(x.dropId)}`) : null;
+    return x ? (StateLogic.getCastaway(state, x.dropId)?.status === "active" ? "your add/drop" : `for ${name(x.dropId)}`) : null;
   };
   const toggle = (id: string) => {
     setError(null);

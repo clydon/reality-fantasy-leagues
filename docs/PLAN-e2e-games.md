@@ -4,7 +4,7 @@
 > solid baseline of something working. Later passes will be small visual adjustments, maybe visual overhauls, on top of it; this
 > plan is what they start from, so no game leaves it unplayable, broken or undesigned.
 
-> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; next: midseason moves you can't miss, then the pool's design round.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; midseason moves you can't miss built as round e3m (2026-12-10, waiting on review); next: the pool's design round.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -283,7 +283,7 @@ checks only). Each representative game runs the lean way (above) and is judged o
 
 | # | Family | Game (base) | What it proves | Show | Status |
 |---|---|---|---|---|---|
-| 1 | fantasy | Fantasy league (`fantasy`: draft, lineup, waivers) | a lineup, a blind draft, replacements, waivers | Survivor 50 | run, fixed, designed (e3r), approved; midseason moves next |
+| 1 | fantasy | Fantasy league (`fantasy`: draft, lineup, waivers) | a lineup, a blind draft, replacements, waivers | Survivor 50 | run, fixed, designed (e3r), approved; midseason moves (e3m) built and confirmed (`--waivers=noclaim`), waiting on review |
 | 2 | pools | Last one standing (`lives`) | a pick, lives, a buyback, last one standing, picks without spoilers | Survivor 50 | run, fixed, the user's calls built; design round (452, 455) |
 | 3 | fantasy | Best ball (`bestball`) | no lineup to set: the best count | Survivor | to run |
 | 4 | fantasy | Outlast (`outlast`) | a team that only loses people; the finale call | Survivor | to run |
@@ -327,8 +327,9 @@ void pick, no offered answer refused), at own pace and strict, couch/solo/bots. 
 
 **Threads every representative game is judged on** (besides the rubric):
 - **Midseason moves you can't miss** (the user, 2026-12-10, from real play: Joanna's nearly empty roster): every open or owed move
-  reaches a seat that doesn't know it exists, before its window closes; a missed one says what happened. Next step: the Fantasy
-  league with auto-fill off and a seat that never claims.
+  reaches a seat that doesn't know it exists, before its window closes; a missed one says what happened. Built for the Fantasy
+  league as round e3m (docs/design-round/e3m-spec.md; `e2e-play.js --waivers=noclaim`, the weekly look of every never-claiming seat);
+  each later game with a move outside its weekly one runs the same look.
 - **A game's own currency as a visual** (BACKLOG 455): lives, buybacks, a bank, cash and worth, a budget, a streak, a distance.
 - **The words agree** (BACKLOG 456): every lock and every claim about the seat's own night against the engine, by script.
 - **Nothing early** for a seat behind; **the end in the game's own terms** (who won and how, solo's yardstick in its own units).

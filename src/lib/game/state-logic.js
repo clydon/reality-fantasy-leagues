@@ -3039,7 +3039,7 @@ class CompositionLogic {
     if(!free.some(id => CompositionLogic.match(state, slots, [...without, id]).size >= before)) return null;
     const lost = CompositionLogic.short(state, [...without, add]).filter(x => !CompositionLogic.short(state, mine).some(y => y.value === x.value && y.of === x.of && y.n >= x.n));
     const v = (lost[0] || CompositionLogic.short(state, [...without, add])[0] || {}).value;
-    return v ? `Your team needs someone from ${v}: replace them with someone from ${v}` : 'That swap would leave your team short of what it needs';
+    return v ? `Your team needs someone from ${v}: replace them with someone from ${v}` : 'That add/drop would leave your team short of what it needs';
   }
 }
 
@@ -8058,6 +8058,11 @@ class WaiverLogic {
     const rule = WaiverLogic.replaceRule(state);
     return rule === 'always' || rule === 'whenShort' || (rule === 'windows' && WaiverLogic.isWindow(period));
   }
+  /** The week's replacements fill spots (only when short, and not a window that replaces everyone out): the words say "Fill 2
+   *  spots", not the oldest exits' names the claim pairs with (round e3m). */
+  static fillsSpots(state, period){
+    return WaiverLogic.replaceRule(state) === 'whenShort' && !(WaiverLogic.isWindow(period) && period.replace === true);
+  }
   static swapsLeft(state, period, playerId){
     return period ? Math.max(0, WaiverLogic.swapsAllowed(period) - WaiverLogic.swapsMade(state, period, playerId)) : 0;
   }
@@ -8391,9 +8396,9 @@ class WaiverLogic {
     // BACKLOG 71: nothing's left to play once the game's over (a window still open can be turned off).
     if(swaps !== null && gameOver(state)) return { error: 'This game is over' };
     const R = rosterSize(state);
-    if(swaps !== null && !(Number.isInteger(swaps) && swaps >= 0 && swaps <= R)) return { error: `Choose 0 to ${R} swaps` };
+    if(swaps !== null && !(Number.isInteger(swaps) && swaps >= 0 && swaps <= R)) return { error: `Choose 0 to ${R} add/drops` };
     const replace = opts && typeof opts.replace === 'boolean' ? opts.replace : undefined;
-    if(swaps === 0 && replace === false) return { error: 'Allow replacements or swaps: this window has nothing to claim' };
+    if(swaps === 0 && replace === false) return { error: 'Allow replacements or add/drops: this window has nothing to claim' };
     const cur = WaiverLogic.current(state);
     const done = 'This episode’s waivers have processed: open a window after the next episode';
     if(cur && cur.phase !== 'open') return { error: done };
@@ -8480,15 +8485,15 @@ class WaiverLogic {
     if(blocked) return blocked;
     if(pair.dropId === null){
       if(!IrLogic.openSpots(state, playerId)) return 'Your roster is full: drop someone';
-      if(!WaiverLogic.swapsAllowed(period)) return 'No swaps this week';
-      if(!swapsLeft) return 'You’ve used this window’s swaps';
+      if(!WaiverLogic.swapsAllowed(period)) return 'No add/drops this week';
+      if(!swapsLeft) return 'You’ve used this window’s add/drops';
       return MidSeasonLogic.isAvailableFor(state, pair.addId, playerId, 'swap') ? null : 'Claim free agents only';
     }
     const drop = Core.getCastaway(state, pair.dropId);
     if(!drop || !ownerListOf(drop).includes(playerId)) return 'Drop someone on your team';
     if(drop.status === 'active'){
-      if(!WaiverLogic.swapsAllowed(period)) return 'No swaps this week';
-      if(!swapsLeft) return 'You’ve used this window’s swaps';
+      if(!WaiverLogic.swapsAllowed(period)) return 'No add/drops this week';
+      if(!swapsLeft) return 'You’ve used this window’s add/drops';
     } else {
       if(!owed.count) return 'You can’t replace anyone this week';
       if(!owed.outIds.includes(drop.id)) return `${drop.name} can’t be replaced`;
@@ -8537,8 +8542,8 @@ class WaiverLogic {
         if(parsed.pickupIds.length > max) return { error: `Claim up to ${max}` };
       }
       if(parsed.dropId || parsed.addIds.length){
-        if(!WaiverLogic.swapsAllowed(period)) return { error: 'No swaps this week' };
-        if(!swapsLeft) return { error: 'You’ve used this window’s swaps' };
+        if(!WaiverLogic.swapsAllowed(period)) return { error: 'No add/drops this week' };
+        if(!swapsLeft) return { error: 'You’ve used this window’s add/drops' };
         if(!parsed.dropId) return { error: 'Choose who to drop' };
         if(!parsed.addIds.length) return { error: 'Choose who to add' };
         if(parsed.addIds.length > 3) return { error: 'Claim up to 3' };
@@ -8752,8 +8757,8 @@ class WaiverLogic {
     if(!dropId){
       // Step 2.4: no drop and an open spot (someone on IR) is an add into it, as a swap counts.
       if(!owed.count && IrLogic.openSpots(state, playerId) > 0){
-        if(!WaiverLogic.swapsAllowed(p)) return 'No swaps this week';
-        if(!WaiverLogic.swapsLeft(state, p, playerId)) return 'You’ve used this window’s swaps';
+        if(!WaiverLogic.swapsAllowed(p)) return 'No add/drops this week';
+        if(!WaiverLogic.swapsLeft(state, p, playerId)) return 'You’ve used this window’s add/drops';
         if(!MidSeasonLogic.isAvailableFor(state, addId, playerId, 'swap')) return 'They’re not a free agent any more';
         MidSeasonLogic.applyAdd(state, playerId, addId, meta);
         return null;
@@ -8774,8 +8779,8 @@ class WaiverLogic {
       MidSeasonLogic.applyPickup(state, playerId, addId, drop.id, entryOf(drop.id));
       return null;
     }
-    if(!WaiverLogic.swapsAllowed(p)) return 'No swaps this week';
-    if(!WaiverLogic.swapsLeft(state, p, playerId)) return 'You’ve used this window’s swaps';
+    if(!WaiverLogic.swapsAllowed(p)) return 'No add/drops this week';
+    if(!WaiverLogic.swapsLeft(state, p, playerId)) return 'You’ve used this window’s add/drops';
     if(!MidSeasonLogic.isAvailableFor(state, addId, playerId, 'swap')) return 'They’re not a free agent any more';
     const over = BudgetLogic.moveProblem(state, playerId, dropId, addId, prices);
     if(over) return over;

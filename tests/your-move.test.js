@@ -144,7 +144,7 @@ test("The mid-season draft: someone of yours to replace is due; your claim isn't
 test("A swap window set for a later episode shows quietly; a replace window after every episode doesn't", () => {
   const later = yourMove(game(), ctx({ waivers: waivers({ stage: "none", period: null }) }));
   assert.equal(later.kind, "swaps");
-  assert.equal(later.title, "Swaps open after Episode 9");
+  assert.equal(later.title, "Add/drops open after Episode 9");
   assert.equal(later.due, false);
   const none = waivers({ stage: "none", period: null, how: { out: "", swap: "", order: "", lanes: { episodes: [7, 8], now: 6, replace: [true, true], swap: [false, false] } } });
   assert.equal(yourMove(game(), ctx({ waivers: none })), null);

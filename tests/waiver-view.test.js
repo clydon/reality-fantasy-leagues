@@ -65,6 +65,60 @@ test("behind on results: reveal it first, and nothing in the week says who left"
   assert.ok(w.team.every((f) => f.out === null), "A1 still in, as far as ann has seen");
 });
 
+// Round e3m (docs/design-round/e3m-spec.md): midseason moves you can't miss.
+test("behind: the week's time is everyone's, and what's owed is said only as far as your own mark shows it", () => {
+  const s = league();
+  const due = W.current(s).processAt;
+  const w = waiverWeek(ref, s, "ann", 2, userOf, null);
+  assert.equal(w.closes, due, "the schedule sets it, not a result: said before the reveal");
+  assert.equal(w.soFar, 0, "A1 left in Episode 3, which ann hasn't seen");
+  assert.equal(w.period, null);
+  assert.deepEqual(w.replace, []);
+  // A loss ann has seen (A2, Episode 2) and one she hasn't (A1, Episode 3): one so far, named nowhere.
+  const t = league();
+  S.addElimination(t, "ep2", "a2", "Voted Out");
+  const v = waiverWeek(ref, t, "ann", 2, userOf, null);
+  assert.equal(v.revealFirst, 3);
+  assert.equal(v.soFar, 1, "A2, from what ann has seen");
+  assert.deepEqual(v.replace, [], "still nobody named before the reveal");
+  assert.equal(waiverWeek(ref, t, "ann", 3, userOf, null).soFar, 2, "caught up: both");
+});
+
+test("a missed week: said once seen, only when nothing filled the spot (auto-fill off); a claim that came in is no miss", () => {
+  const run = (autoFill, claim) => {
+    const s = league({ settings: { autoFill } });
+    const claims = claim ? { ann: W.checkClaim(s, W.current(s), "ann", { pairs: [{ addId: "f1", dropId: "a1" }] }).claim } : {};
+    W.process(s, claims, { now: T0 + 3600e3, by: "schedule" });
+    S.addElimination(s, "ep4", "b2", "Voted Out");
+    W.open(s, T0 + 7 * 86400e3);
+    return s;
+  };
+  assert.deepEqual(waiverWeek(ref, run(false, false), "ann", 4, userOf, null).missed?.episode, 3, "Ep 3's week ran with A1 owed and no claim");
+  assert.equal(waiverWeek(ref, run(false, false), "ann", 2, userOf, null).missed, null, "not before ann has seen Episode 3");
+  assert.equal(waiverWeek(ref, run(true, false), "ann", 4, userOf, null).missed, null, "auto-fill filled it: nothing missed");
+  assert.equal(waiverWeek(ref, run(false, true), "ann", 4, userOf, null).missed, null, "her claim came in");
+});
+
+test("a swap window: named to every seat (behind too, its swaps unused unknown), a closed one you let pass said, and the next", () => {
+  const s = league();
+  const w = waiverWeek(ref, s, "ann", 3, userOf, null);
+  assert.deepEqual(w.window, { swaps: 1, left: 1 }, "Episode 3's results open a window with one swap");
+  assert.deepEqual(waiverWeek(ref, s, "ann", 2, userOf, null).window, { swaps: 1, left: null }, "behind: the window, not who's free");
+  W.process(s, {}, { now: T0 + 3600e3, by: "schedule" });
+  S.addElimination(s, "ep4", "b2", "Voted Out");
+  W.open(s, T0 + 7 * 86400e3);
+  const v = waiverWeek(ref, s, "ann", 4, userOf, null);
+  assert.equal(v.window, null, "Episode 4's week isn't a window");
+  assert.deepEqual(v.missedWindow, { episode: 3, swaps: 1 });
+  assert.equal(v.nextWindow, 6, "every 3: after 3, then 6");
+});
+
+test("only when short, the move is spots to fill (the claim pairs with the oldest exits)", () => {
+  // A lineup game (Classic has no lineup to be short of, so the spec reads "only when short" there as every exit).
+  assert.equal(waiverWeek(ref, league({ settings: { leagueTypeId: "active-roster", activeSlots: 2, replaceRule: "whenShort" } }), "ann", 3, userOf, null).spotsRule, true);
+  assert.equal(waiverWeek(ref, league(), "ann", 3, userOf, null).spotsRule, false, "every exit replaced: the names are the news");
+});
+
 test("your own picks, a spot at a time: first choice first, then backups", () => {
   const s = league();
   const w = waiverWeek(ref, s, "ann", 3, userOf, [{ addId: "f2", dropId: "a1" }, { addId: "f1", dropId: "a1" }]);

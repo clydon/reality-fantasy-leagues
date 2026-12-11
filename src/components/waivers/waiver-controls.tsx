@@ -53,7 +53,7 @@ export function Segmented<T extends string>({
 }
 
 /** −/+ for swaps: None · 1 · 2 … · All (the whole roster). */
-export function SwapCounter({ value, roster, onChange, disabled, label = "Swaps" }: { value: number; roster: number; onChange: (n: number) => void; disabled?: boolean; label?: string }) {
+export function SwapCounter({ value, roster, onChange, disabled, label = "Add/drops" }: { value: number; roster: number; onChange: (n: number) => void; disabled?: boolean; label?: string }) {
   const btn = "flex size-11 items-center justify-center hover:bg-accent focus-visible:outline-3 focus-visible:outline-chyron-line disabled:opacity-35";
   return (
     <span className="inline-grid shrink-0 grid-cols-[44px_56px_44px] items-center rounded-[4px] border border-input">

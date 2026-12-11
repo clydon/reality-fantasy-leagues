@@ -297,11 +297,11 @@ export function RunResults({ state, period, me }: { state: LeagueState; period: 
       )}
       {addDrops.length > 0 && (
         <>
-          <h4 className="type-caption mt-1.5 text-[15px] text-muted-foreground">Swaps</h4>
+          <h4 className="type-caption mt-1.5 text-[15px] text-muted-foreground">Add/drops</h4>
           <ol className="border-t border-border">{addDrops.map(row)}</ol>
         </>
       )}
-      {pickups.length === 0 && addDrops.length === 0 && <Note>Nobody could replace or swap anyone this week.</Note>}
+      {pickups.length === 0 && addDrops.length === 0 && <Note>Nobody could replace or add/drop anyone this week.</Note>}
     </div>
   );
 }

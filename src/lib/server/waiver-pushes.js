@@ -192,7 +192,7 @@ function processedMessages(state, period, name, people, label = null) {
       body = [at, fill].join(" · ");
     } else if (!daily && fa && W.swapsLeft(state, period, m.playerId) > 0) {
       title = `${name} waivers ran`;
-      body = [at, fa, "Your swap is still unused"].join(" · ");
+      body = [at, fa, "Your add/drop is still unused"].join(" · ");
     } else continue;
     out.push({ userId: m.userId, message: { title, body: body.trim(), url: `${base}/results/${n}`, run: true } });
   }
@@ -223,8 +223,9 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
 /**
  * The reminders before a week processes (once each, reminder_log): anyone owed a pickup with no claim
  * in hears they have one to claim; anyone who hasn't revealed the episode hears to reveal it first,
- * owed or not. Optional add/drops get no reminder. A held week (after an Undo) has no time to remind
- * about. Returns how many were sent.
+ * owed or not. A swap window's optional swaps get one too, worded as optional, for anyone with every swap unused and someone to
+ * swap (round e3m; the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they could swap
+ * players?"). A held week (after an Undo) has no time to remind about. Returns how many were sent.
  */
 async function remindWaivers(db, league, now, opts = {}) {
   const state = league.state;
@@ -252,8 +253,13 @@ async function remindWaivers(db, league, now, opts = {}) {
     } else if (owed.count && !p.claimsIn.includes(m.playerId)) {
       kind = "waiverPickup";
       // The strip's own words for the move (step 8: the same move, the same words everywhere).
-      title = `Replace ${andList(owed.lossIds.map((id) => firstName(state, id)))} by ${due}`;
+      title = W.fillsSpots(state, p) ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`} by ${due}` : `Replace ${andList(owed.lossIds.map((id) => firstName(state, id)))} by ${due}`;
       body = `${at} · ${W.autoFillOn(state) ? "Forget, and the best one free comes in" : "Forget, and the spot stays empty"}`;
+    } else if (!p.claimsIn.includes(m.playerId) && W.isWindow(p) && W.swapsMade(state, p, m.playerId) === 0 && W.couldSwap(state, p, m.playerId)) {
+      kind = "waiverSwap";
+      const k = W.swapsLeft(state, p, m.playerId);
+      title = `Add/drops close at ${due}`;
+      body = `${at} · ${k === 1 ? "1 add/drop" : `${k} add/drops`} you haven't used · optional`;
     } else continue;
     if (!opts.dry) {
       const { rowCount } = await db.query(
@@ -302,7 +308,7 @@ async function nudgeMessage(db, leagueId, state, playerId, byName) {
       ? `Reveal Episode ${n} before then to make any claims.`
       : W.replacementsOwed(state, playerId, p).count
         ? "You have someone to replace."
-        : "A waiver window is open, if you want to swap.";
+        : "A waiver window is open, if you want an add/drop.";
   return {
     userIds: m.map((x) => x.userId),
     message: {
@@ -357,8 +363,8 @@ function windowMessages(state, before, period, name, people, trimmed, tz, opts =
       title = "Your claim changed";
       body = `${name}: the waiver window changed, so claims it no longer allows came out. Check yours${timed ? ` before ${clock(period.processAt, m.tz || tz)}` : ""}.`;
     } else if (!on && cut.has(m.playerId)) {
-      title = closed ? "Your claims came out" : "Your swaps came out";
-      body = `${name}: the waiver window was turned off, so your ${closed ? "claims" : "swaps"} came out.`;
+      title = closed ? "Your claims came out" : "Your add/drops came out";
+      body = `${name}: the waiver window was turned off, so your ${closed ? "claims" : "add/drops"} came out.`;
     } else if (on && !same) {
       title = line ? `Waiver window open: ${line}` : "Waiver window open";
       body = m.seen < n
@@ -366,7 +372,7 @@ function windowMessages(state, before, period, name, people, trimmed, tz, opts =
         : `${name}: ${changed ? "changed" : "optional"} · ${dueFor(m)}.`;
     } else if (!on && before) {
       title = "Waiver window off";
-      body = `${name}: your commissioner turned it off. ${closed ? "Nothing to claim this week." : "No swaps this week."}`;
+      body = `${name}: your commissioner turned it off. ${closed ? "Nothing to claim this week." : "No add/drops this week."}`;
     } else continue;
     out.push({ userId: m.userId, message: { title, body, url } });
   }

@@ -295,7 +295,7 @@ const SETTINGS = act("Settings", [
   {
     id: "waivers-windows",
     route: under("/setup/waivers"),
-    line: () => "Windows also let players swap someone still in.",
+    line: () => "Windows also let players add/drop: one still in for someone free.",
     detail: () => "Open one every episode, every few, or only when you say. Swapped castaways take their points with them.",
     targets: [],
     look: ["waiver-windows"],
@@ -429,7 +429,7 @@ const WAIVERS = act("Waivers", [
     id: "window-sheet",
     route: at("/waivers"),
     line: () => "Choose what players can do, then open it.",
-    detail: () => "Replace everyone who's out, and how many swaps each player gets. Players are told it's open.",
+    detail: () => "Replace everyone who's out, and how many add/drops each player gets. Players are told it's open.",
     targets: ["window-go"],
     done: did("window-opened"),
   },

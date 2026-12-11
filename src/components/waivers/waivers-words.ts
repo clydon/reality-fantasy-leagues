@@ -26,7 +26,7 @@ export function swapsLabel(n: number, roster: number): string {
   return n <= 0 ? "None" : n >= roster ? "All" : String(n);
 }
 
-/** "Swap 1" / "Swap up to 2" / "Swap any": what a window allows, with no names (waiver-words.js). */
+/** "1 add/drop" / "Up to 2 add/drops" / "Add/drop any": what a window allows, with no names (waiver-words.js). */
 export { swapPhrase };
 
 /** The claim deadline, as the settings say it: "1 day before". */
@@ -155,13 +155,13 @@ export function ruleAnswers(state: LeagueState, names?: Record<string, string>):
   let swap =
     w.swaps <= 0
       ? w.schedule === "manual"
-        ? "When your commissioner opens a waiver window that allows swaps."
-        : "There are no swaps in this league."
+        ? "When your commissioner opens a waiver window that allows add/drops."
+        : "There are no add/drops in this league."
       : w.schedule === "manual"
         ? "When your commissioner opens a waiver window."
         : w.schedule === "everyEpisode"
-          ? `After any episode: ${n === "any" ? "any of them" : n === "1" ? "1 swap" : `up to ${n}`}.`
-          : `Once every ${w.every} episodes, ${n === "any" ? "any of them" : n === "1" ? "1 swap" : `up to ${n} swaps`}${next ? `: next after Episode ${next}` : ""}.`;
+          ? `After any episode: ${n === "any" ? "any of them" : n === "1" ? "1 add/drop" : `up to ${n} add/drops`}.`
+          : `Once every ${w.every} episodes, ${n === "any" ? "any of them" : n === "1" ? "1 add/drop" : `up to ${n} add/drops`}${next ? `: next after Episode ${next}` : ""}.`;
   // Waivers that start with a phase, still ahead: nothing until it, then a window replacing everyone who's out, then the usual.
   const ahead = waiversAhead(state);
   let replace = out;

@@ -21,6 +21,7 @@ import { episodesOf } from "../screens/show-space";
 import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
+import { useOpenReveal } from "./reveal";
 import { PersonTile, useLook } from "./people-look";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
@@ -592,6 +593,7 @@ const ordW = (n: number) => ["1st", "2nd", "3rd"][n - 1] ?? `${n}th`;
  *  Change; run: "You got Maggie" and everyone's moves. Null when the window has nothing of yours to say. */
 export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void }) {
   const seasonId = show.header?.seasonId ?? "";
+  const openReveal = useOpenReveal();
   const ep = (n: number) => epName(show.words, n, "short");
   const when = (iso: string | null | undefined) => (iso ? lockTime(Date.parse(iso)) : null);
   const faceOf = (id: string) => wk.team.find((f) => f.id === id) ?? wk.free.find((f) => f.id === id) ?? null;
@@ -613,11 +615,78 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
     wk.stage === "open" && wk.swapsLeft > 0 ? (
       <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-swap className="nd-press mt-3 flex min-h-11 items-center gap-2.5 border-t border-border pt-2.5 text-[14px] font-semibold text-muted-foreground">
         <ArrowLeftRight className="size-4 flex-none" aria-hidden />
-        <span className="min-w-0 flex-1">Optional · {plural(wk.swapsLeft, "change")}: one of yours for a free castaway</span>
+        <span className="min-w-0 flex-1">Optional · {plural(wk.swapsLeft, "add/drop", "add/drops")}: one of yours dropped for a free castaway</span>
         <ChevronRight className="size-4 flex-none" aria-hidden />
       </NavLink>
     ) : null;
-  if (wk.revealFirst) return box("calm", head(null, `Reveal ${ep(wk.revealFirst)} first`, "Who went home decides who you can replace"), "reveal");
+  // A missed week (round e3m): said once you've seen its episode, what ran and that nothing came in; the open move follows it. A
+  // swap window you let pass is said the same way until the next one opens (the user, 2026-12-10: a full team, alerted it could swap).
+  const swapWord = (n: number) => (n === 1 ? "add/drop" : `${n} add/drops`);
+  const nextWin = wk.nextWindow ? `next window after ${ep(wk.nextWindow)}` : "no more windows on the schedule";
+  const missedWin = wk.missedWindow && !wk.window ? `${ep(wk.missedWindow.episode)}'s add/drop window closed: you didn't use your ${swapWord(wk.missedWindow.swaps)} · ${nextWin}` : null;
+  const missedLines = (
+    <>
+      {wk.missed && <p data-waiver-missed={wk.missed.episode}>{ep(wk.missed.episode)}&apos;s waivers ran without a claim from you: no one came in</p>}
+      {missedWin && <p data-waiver-missed-window={wk.missedWindow!.episode}>{missedWin}</p>}
+    </>
+  );
+  // Above an open move, a hairline parts it from the move's headline; alone, it's the card.
+  const missed = wk.missed || missedWin ? <div className="mb-3 border-b border-border pb-2.5 text-[13.5px] leading-snug text-muted-foreground">{missedLines}</div> : null;
+  const missedAlone = wk.missed || missedWin ? box("calm", <div className="text-[14px] leading-snug text-muted-foreground">{missedLines}</div>, "missed") : null;
+  // A swap window open, nothing owed (round e3m): optional, so ink and calm, but named with its close, behind too.
+  const windowCard = (behind: number | null) =>
+    wk.window && wk.closes
+      ? box(
+          "calm",
+          <>
+            {missed}
+            <b data-waiver-window={wk.window.swaps} className="block text-[17px] leading-tight">
+              Add/drop window open · until <span className="whitespace-nowrap">{when(wk.closes)}</span>
+            </b>
+            <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
+              {behind
+                ? `Optional: up to ${swapWord(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
+                : `Optional: up to ${swapWord(wk.window.swaps)}, one of yours dropped for anyone free · ${wk.window.left === wk.window.swaps ? "you've used none" : `${wk.window.left} left`}`}
+            </small>
+            {behind ? (
+              <button type="button" data-waiver-reveal={behind} onClick={() => openReveal(behind)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+                Seen {ep(behind)}
+              </button>
+            ) : (
+              <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-swaps className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+                Look at add/drops
+              </NavLink>
+            )}
+          </>,
+          "window"
+        )
+      : null;
+  // Behind (round e3m): the week's time is everyone's (the schedule sets it), and what you're owed is said as far as your own mark
+  // shows it. The reveal is the way in; its button stays ink (the screen's yellow is the lineup's or the strip's).
+  if (wk.revealFirst) {
+    const next = Math.min(wk.revealFirst, wg.through + 1);
+    if (wk.closes && !wk.soFar && wk.window) return windowCard(next);
+    // Nothing owed so far and no window: only what you let pass (you've seen it), quietly.
+    if (!wk.closes || !wk.soFar) return missedAlone;
+    return box(
+      "calm",
+      <>
+        {missed}
+        <b data-waiver-so-far={wk.soFar} className="block text-[17px] leading-tight">
+          {plural(wk.soFar, "spot")} to fill so far
+        </b>
+        <small className="mt-0.5 block text-[13.5px] leading-snug text-muted-foreground">
+          Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
+          {wk.window ? ` · an add/drop window too: up to ${swapWord(wk.window.swaps)}` : ""}
+        </small>
+        <button type="button" data-waiver-reveal={next} onClick={() => openReveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-[16px] font-extrabold">
+          Seen {ep(next)}
+        </button>
+        <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{wk.fallback ? "No claim by then? You get the free castaway with the most points." : wk.soFar > 1 ? "No claim by then? The spots stay empty." : "No claim by then? The spot stays empty."}</p>
+      </>,
+      "behind"
+    );
+  }
   // The run: what you got, and free agency after it.
   const mine = wk.stage === "processed" ? (wk.run?.moves ?? []).filter((m) => m.you && m.add) : [];
   if (wk.stage === "processed" && wk.run) {
@@ -638,7 +707,12 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
   if (wk.stage !== "open") return null;
   const dropId = wk.replace[0] ?? null;
   const out = dropId ? faceOf(dropId) : null;
-  if (!out) return swaps ? box("calm", <><b className="block text-[16px]">Waivers are open{wk.period?.due ? ` until ${when(wk.period.due)}` : ""}</b>{swaps}</>, "open") : null;
+  if (!out) {
+    if (wk.window?.left) return windowCard(null);
+    if (swaps) return box("calm", <><b className="block text-[16px]">Waivers are open{wk.period?.due ? ` until ${when(wk.period.due)}` : ""}</b>{swaps}</>, "open");
+    // Nothing to do this week, but a window you let pass: said once, quietly, with when the next opens.
+    return missedAlone;
+  }
   if (wk.nobodyFree) return box("calm", head(out, `${firstName(out.name)} went home in ${ep(out.out ?? wg.through)}`, "Nobody's free to come in: everyone still in is on a team", true), "nobody");
   const claim = wk.spots.find((x) => x.dropId === dropId)?.addIds ?? [];
   const pos = wk.order.findIndex((o) => o.you) + 1;
@@ -674,9 +748,54 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
       "claimed"
     );
   }
+  // Only when short (round e3m): the move is spots to fill, said with who left most recently and how many still start; the engine
+  // pairs a claim with the oldest exits, but naming Ana (out in Ep 2) read as news while Thien had just gone.
+  const L2 = wg.lineup;
+  const stillIn = L2 ? L2.roster.filter((id) => !wg.cast.find((c) => c.id === id)?.left).length : null;
+  const latest = [...wk.team].filter((f) => f.out != null).sort((a, b) => (b.out ?? 0) - (a.out ?? 0)).slice(0, Math.min(3, owed.length));
+  const stays = owed.length > 1 ? "The spots stay empty." : "The spot stays empty.";
+  const safetyLine = (
+    <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
+      {safety}
+      {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? "You get the free castaway with the most points." : stays}`}
+    </p>
+  );
+  if (wk.spotsRule)
+    return box(
+      "due",
+      <>
+        {missed}
+        <div className="flex items-center gap-2.5">
+          <span className="flex flex-none -space-x-2.5">
+            {latest.map((f) => (
+              <Face key={f.id} src={f.photo} name={f.name} out className="size-11 rounded-[8px] ring-2 ring-card grayscale" />
+            ))}
+          </span>
+          <span className="min-w-0">
+            <b data-waiver-owed={owed.length} className="block text-[17px] leading-tight">
+              {plural(owed.length, "spot")} to fill
+            </b>
+            <small className="text-[13.5px] text-muted-foreground">{L2 && stillIn != null ? `You're down to ${stillIn} of ${L2.slots} starters` : `${andNames(latest.map((f) => firstName(f.name)))} went home`}</small>
+          </span>
+        </div>
+        {owed.length > 1 ? (
+          <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-claim className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+            Fill {owed.length} spots
+          </NavLink>
+        ) : (
+          <button type="button" data-waiver-claim onClick={onClaim} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-[17px] font-extrabold ${btn}`}>
+            Fill the spot
+          </button>
+        )}
+        {safetyLine}
+        {swaps}
+      </>,
+      "owed"
+    );
   return box(
     "due",
     <>
+      {missed}
       {owed.length > 1 ? (
         <div className="flex items-center gap-2.5">
           <span className="flex flex-none -space-x-2.5">
@@ -703,10 +822,7 @@ export function WaiverBlock({ show, wg, wk, onClaim, onRun }: { show: ShowData; 
           Replace {firstName(out.name)}
         </button>
       )}
-      <p className="mt-2.5 text-[13.5px] leading-snug text-muted-foreground">
-        {safety}
-        {wk.fallback ? `${safety ? ". " : ""}No claim by then? You get the free castaway with the most points.` : ""}
-      </p>
+      {safetyLine}
       {swaps}
     </>,
     "owed"

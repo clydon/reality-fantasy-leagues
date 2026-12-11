@@ -54,10 +54,10 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
         ) : !week ? (
           <div aria-busy className="h-40 animate-pulse rounded-[4px] bg-secondary" />
         ) : !spots.length ? (
-          <p className="py-4 text-sm text-muted-foreground">{who?.name} has nobody to replace this week, and no swaps.</p>
+          <p className="py-4 text-sm text-muted-foreground">{who?.name} has nobody to replace this week, and no add/drops.</p>
         ) : (
           <>
-            <p className="type-caption mb-2 text-[13px] tracking-[0.06em] text-muted-foreground">{week.replace.length ? "Who goes" : "Swap out"}</p>
+            <p className="type-caption mb-2 text-[13px] tracking-[0.06em] text-muted-foreground">{week.replace.length ? "Who goes" : "Drop"}</p>
             <div className="flex flex-wrap gap-1.5">
               {spots.map((id) => (
                 <button
@@ -68,7 +68,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                   onClick={() => setSpot(id)}
                   className={`flex h-9 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === id ? (week.replace.includes(id) ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background") : "bg-secondary"}`}
                 >
-                  {week.replace.includes(id) ? "Replace" : "Swap"} {first(face(id)?.name ?? "someone")}
+                  {week.replace.includes(id) ? "Replace" : "Drop"} {first(face(id)?.name ?? "someone")}
                 </button>
               ))}
             </div>
@@ -126,7 +126,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
 
 const FEEL_WORDS = {
   casual: "Forgiving. Nobody falls behind for bad luck.",
-  balanced: "In between. Replacements come in set windows, with a swap now and then.",
+  balanced: "In between. Replacements come in set windows, with an add/drop now and then.",
   competitive: "Every loss costs you. Stay sharp.",
 } as const;
 const RULES: [WaiverAdminGame["settings"]["replaceRule"], string, string][] = [
@@ -242,7 +242,7 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
             </span>
             {c.you ? (
               <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-[14px] font-bold outline-1 -outline-offset-1 outline-input">
-                Your swaps
+                Your add/drops
               </NavLink>
             ) : c.in ? (
               <span className="flex flex-none items-center gap-1 text-[14px] font-bold text-good">
@@ -425,12 +425,12 @@ function RunLines({ r }: { r: RunPreview }) {
 
 const PRESETS: [string, string, string, boolean, (roster: number) => number][] = [
   ["rep", "Replace who's out", "Everyone replaces who's out.", true, () => 0],
-  ["one", "Replace + 1 swap", "And 1 optional swap each, for anyone.", true, () => 1],
-  ["all", "Swap anyone", "Replace who's out and swap any of the rest, e.g. after the merge.", true, (r) => r],
+  ["one", "Replace + 1 add/drop", "And 1 optional add/drop each, for anyone.", true, () => 1],
+  ["all", "Add/drop anyone", "Replace who's out and add/drop any of the rest, e.g. after the merge.", true, (r) => r],
 ];
 
 function windowWords(replace: boolean, swaps: number, roster: number): string {
-  return [replace ? "Replace who's out" : "", swaps ? (swaps >= roster ? "swap anyone" : `${swaps} optional swap${swaps > 1 ? "s" : ""} each`) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase());
+  return [replace ? "Replace who's out" : "", swaps ? (swaps >= roster ? "add/drop anyone" : `${swaps} optional add/drop${swaps > 1 ? "s" : ""} each`) : ""].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase());
 }
 
 function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: boolean; onOpenChange: (o: boolean) => void; seasonId: string; couchId: string; g: WaiverAdminGame }) {
@@ -490,10 +490,10 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
         ) : (
           <>
             <Toggle on={replace} onClick={() => setReplace(!replace)} title="Replace castaways who are out" line={replace ? "Each gets a free agent." : "Out castaways stay on the team."} />
-            <Stepper title="Optional swaps each" line={swaps === 0 ? "Nobody still in can move." : swaps >= R ? "Any of them." : `Up to ${swaps} each.`} value={swaps === 0 ? "None" : swaps >= R ? "All" : String(swaps)} onStep={(d) => setSwaps(Math.max(0, Math.min(R, swaps + d)))} />
+            <Stepper title="Optional add/drops each" line={swaps === 0 ? "Nobody still in can move." : swaps >= R ? "Any of them." : `Up to ${swaps} each.`} value={swaps === 0 ? "None" : swaps >= R ? "All" : String(swaps)} onStep={(d) => setSwaps(Math.max(0, Math.min(R, swaps + d)))} />
           </>
         )}
-        <p className="mt-1 text-[13px] text-muted-foreground">{line ? "Everyone gets a notification saying what they can swap and by when." : "Nothing to swap yet."}</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">{line ? "Everyone gets a notification saying what they can add/drop and by when." : "Nothing to add/drop yet."}</p>
         <div className="mt-1 grid grid-cols-2 gap-2">
           <Btn onClick={() => onOpenChange(false)}>Not now</Btn>
           <Btn data-bs-open-go tone="ink" disabled={!line || busy} onClick={go}>
@@ -592,7 +592,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
             ))}
           </div>
           <Stepper
-            title="Optional swaps each"
+            title="Optional add/drops each"
             line={S.windows.schedule === "manual" ? "Set when you open one" : "For anyone still on the team"}
             value={S.windows.swaps === 0 ? "None" : S.windows.swaps >= S.roster ? "All" : String(S.windows.swaps)}
             onStep={(d) => set("waiverWindows", { swaps: Math.max(0, Math.min(S.roster, S.windows.swaps + d)) })}

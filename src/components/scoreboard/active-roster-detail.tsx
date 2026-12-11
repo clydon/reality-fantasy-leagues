@@ -156,7 +156,7 @@ export function RosterBreakdown({ state, playerId }: { state: LeagueState; playe
                   </span>
                 )}
                 {l.current && (l.c.acquiredVia === "trade" || l.c.acquiredVia === "replenish") && (
-                  <span className="ml-1 text-muted-foreground" title={l.c.acquiredVia === "trade" ? "Added via Swap" : "Picked up"}>
+                  <span className="ml-1 text-muted-foreground" title={l.c.acquiredVia === "trade" ? "Added via add/drop" : "Picked up"}>
                     ↑
                   </span>
                 )}
@@ -272,7 +272,7 @@ export function ScoreboardLegend() {
         <span>
           <span className="text-destructive">✕</span> Eliminated
         </span>
-        <span>↑ Added by replenish or swap</span>
+        <span>↑ Added by replacement or add/drop</span>
         <span>⇄ Swapped away</span>
         <span>Faded: out of the game, or no longer on the roster</span>
       </div>

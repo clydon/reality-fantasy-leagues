@@ -2810,7 +2810,7 @@ function specProblems(spec, ctx, opts) {
       else waiverProblems(e.waivers, s).forEach(([at, p]) => add(`extras.waivers${at}`, p));
     } else if (waiversFit(s)) {
       // null is "no waivers can happen here"; a draft with free agents says what it does, even if that's nothing.
-      add('extras.waivers', "A draft whose castaways can come free has waivers: replace 'never' and manual windows with no swaps for none");
+      add('extras.waivers', "A draft whose castaways can come free has waivers: replace 'never' and manual windows with no add/drops (swaps) for none");
     }
     if (e.bets !== null) {
       if (!(isObj(e.bets) && isInt(e.bets.points, 1) && e.bets.points <= MAX_BET_POINTS)) add('extras.bets', `Side bets are { points: 1 to ${MAX_BET_POINTS} }, or null`);
@@ -4053,7 +4053,7 @@ function waiverProblems(w, s) {
   if (w.daily !== undefined) {
     if (typeof w.daily !== 'boolean') out.push(['.daily', 'daily is true or false']);
     else if (w.daily && s.closes !== 'game') out.push(['.daily', 'Waivers every game day go with a lineup that locks at each game (closes: game)']);
-    else if (w.daily && !(isObj(win) && win.schedule === 'everyEpisode')) out.push(['.daily', 'Waivers every game day run on a window every episode (its swaps the week’s)']);
+    else if (w.daily && !(isObj(win) && win.schedule === 'everyEpisode')) out.push(['.daily', 'Waivers every game day run on a window every episode (its add/drops the week’s)']);
   }
   return out;
 }
@@ -4071,7 +4071,7 @@ function waiverOwnProblems(o, s) {
   for (const k of KEYS.waiverOwn) {
     if (o[k] === undefined) continue;
     if (own(VOCAB['extras.waivers.own'], o[k]) !== 'now') out.push([`.${k}`, `A ${k === 'replace' ? 'replacement' : 'swap'} brings in someone exclusive (on nobody's team) or shared (anyone still in who isn't yours already)`]);
-    else if (o[k] === 'exclusive' && s.get.own === 'shared') out.push([`.${k}`, `In a shared draft anyone can be on more than one team, so ${k === 'replace' ? 'a replacement' : 'a swap'} can be too: only someone on nobody's team goes with an exclusive draft`]);
+    else if (o[k] === 'exclusive' && s.get.own === 'shared') out.push([`.${k}`, `In a shared draft anyone can be on more than one team, so ${k === 'replace' ? 'a replacement' : 'an add/drop'} can be too: only someone on nobody's team goes with an exclusive draft`]);
   }
   if (marketOf(s)) out.push(['', "A stock market buys at its draft's own: make the draft shared for buying someone another team holds"]);
   return out;
@@ -4212,7 +4212,7 @@ function multiplyProblems(list, s) {
   list.forEach((m, i) => {
     const at = `[${i}]`;
     if (!isObj(m)) return out.push([at, 'Each is { joined, times }']);
-    if (!one('score.multiply.joined', m.joined)) return out.push([`${at}.joined`, 'How they joined: draft, pickup, replacement (for someone gone) or swap (for someone still in)']);
+    if (!one('score.multiply.joined', m.joined)) return out.push([`${at}.joined`, 'How they joined: draft, pickup, replacement (for someone gone) or swap (an add/drop, for someone still in)']);
     if (kinds.has(m.joined) || (m.joined === 'pickup' && (kinds.has('replacement') || kinds.has('swap'))) || (m.joined !== 'pickup' && m.joined !== 'draft' && kinds.has('pickup'))) out.push([`${at}.joined`, 'Say each way of joining once (a pickup is a replacement or a swap: pickups, or each of them)']);
     kinds.add(m.joined);
     const many = Array.isArray(m.times);
@@ -4227,7 +4227,7 @@ function multiplyProblems(list, s) {
     // What the game's waivers can make.
     if (m.joined === 'replacement' && !replaces) out.push([`${at}.joined`, 'This game never replaces anyone: its waivers make no replacements']);
     if (m.joined === 'swap' && !swaps) out.push([`${at}.joined`, "This game's waivers make no swaps"]);
-    if ((m.joined === 'pickup' || m.joined === 'draft') && !replaces && !swaps) out.push([`${at}.joined`, "Nobody joins a team after the draft in this game: give it waivers that replace or swap"]);
+    if ((m.joined === 'pickup' || m.joined === 'draft') && !replaces && !swaps) out.push([`${at}.joined`, "Nobody joins a team after the draft in this game: give it waivers that replace or add/drop"]);
   });
   return out;
 }

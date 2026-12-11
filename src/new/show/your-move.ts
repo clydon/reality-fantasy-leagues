@@ -141,12 +141,12 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     } else if (w.period.window && w.swapsLeft > 0) {
       found.push({
         kind: "swaps",
-        title: "Optional swaps open",
+        title: "Optional add/drops open",
         line: `${closes ? `Until ${closes} · ` : ""}swap up to ${w.swapsLeft}`,
         faces: stillIn.slice(0, 3),
         out: [],
         empty: 0,
-        action: "Swap",
+        action: "Add/drop",
         due: false,
         go: { href },
       });
@@ -235,8 +235,8 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     if (at >= 0) {
       found.push({
         kind: "swaps",
-        title: `Swaps open after ${epAt(lanes.episodes[at])}`,
-        line: "Swap castaways on your team then",
+        title: `Add/drops open after ${epAt(lanes.episodes[at])}`,
+        line: "Drop one of yours for someone free then",
         faces: w.team.filter((f) => f.out == null).map((f) => f.id).slice(0, 3),
         out: [],
         empty: 0,

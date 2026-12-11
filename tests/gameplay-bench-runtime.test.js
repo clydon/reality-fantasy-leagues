@@ -1183,7 +1183,7 @@ test("the commissioner's waiver actions: a manual window opens only when they op
     assert.equal(week(), undefined, 'the results open no week: its windows are opened by hand');
     // Open a window: only whoever runs the game (the first seat), 0 up to the team's size or null, and never one with nothing to claim.
     no({ ...win({ swaps: 1 }), personId: 'p2' }, /Only whoever runs the game/);
-    no(win({ swaps: 1.5 }), /whole number/); no(win({ swaps: 4 }), /Choose 0 to 3 swaps/); no(win({ swaps: 0, replace: false }), /nothing to claim/); no(win({ swaps: null }), /no waiver window to turn off/);
+    no(win({ swaps: 1.5 }), /whole number/); no(win({ swaps: 4 }), /Choose 0 to 3 add\/drops/); no(win({ swaps: 0, replace: false }), /nothing to claim/); no(win({ swaps: null }), /no waiver window to turn off/);
     ok(win({ swaps: 1, replace: true }));
     assert.deepEqual([week().id, week().episode, week().phase, week().window, week().swaps, week().replace, week().openedBy], ['wv-g-1-1', 1, 'open', true, 1, true, 'commissioner']);
     // Claim for them waits for the sender's own reveal, and is one spot of someone in this week's waivers; only whoever runs the game.

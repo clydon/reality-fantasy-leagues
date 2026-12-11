@@ -57,6 +57,27 @@ export interface WaiverWeek extends GameRefIn {
   shared: boolean;
   /** The week's episode isn't revealed yet: reveal it first (nothing here says who left). */
   revealFirst: number | null;
+  /** When the week's claims run (open) or it closes (a held week), said to every seat, revealed or not: the schedule sets it (a day
+   *  before the next episode airs), never a result (round e3m: a seat behind was told nothing until it revealed). */
+  closes: string | null;
+  /** Replacements owed as far as your own mark shows them (a week you haven't revealed: "1 spot to fill so far"); the same as
+   *  `replace`'s count once you have. */
+  soFar: number;
+  /** The rule fills spots (only when short: a team back up to its starters), so the move is "Fill 2 spots", not a list of whoever
+   *  left first (round e3m: "Replace Ana" read as news for a spot open since Ep 2). */
+  spotsRule: boolean;
+  /** The latest week you may see that ran with a replacement of yours owed and no claim in, while auto-fill was off (so the spot
+   *  stayed empty), or null. Said once a seat has seen that week's episode (round e3m: a missed week was silent everywhere). */
+  missed: { episode: number; at: string } | null;
+  /** A swap window open this week (optional swaps), said to every seat, revealed or not: when one opens is the schedule's or whoever
+   *  runs the game's, never a result's. `left`: your swaps still unused (none claimed, none made); null behind, when who's free depends
+   *  on an episode you haven't seen (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they
+   *  could swap players?"). */
+  window: { swaps: number; left: number | null } | null;
+  /** The latest swap window you may see that closed with none of your swaps used, and how many it had. */
+  missedWindow: { episode: number; swaps: number } | null;
+  /** The next episode whose results open a window on the schedule, or null (windows by hand only, or none left). */
+  nextWindow: number | null;
   /** none: no week running; open: picks in until `due`; processed: free agency until `until`. */
   stage: "none" | "open" | "processed";
   period: { id: string; episode: number; window: boolean; swaps: number; due: string | null; until: string | null } | null;
@@ -220,11 +241,18 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   if (!W.supported(full)) return null;
   const view = StateLogic.GhostLogic.viewFor(full, playerId, seen);
   const current = W.current(view);
-  if (!W.enabled(view) && !current) return null;
+  // At your own pace a seat's copy stops at its mark, so a week opened by an episode further on isn't in it at all, while a shared game
+  // runs it on the clock (round e3m: the Fan, at Ep 1, was told nothing before Ep 4's week ran). Its time and whether it's a window
+  // are the schedule's, never a result's: said from the full season, like a week the copy holds but hides.
+  const fullCur = W.current(full);
+  // (Whatever older week the copy still holds, hidden: the open one is the game's.)
+  const ahead = fullCur && fullCur.phase === "open" && Number.isInteger(seen) && fullCur.episode > (seen as number) && (!current || current.id !== fullCur.id) ? fullCur : null;
+  const week = ahead ?? current;
+  if (!W.enabled(view) && !week) return null;
   const faces = new Map(castOf(view).map((c) => [c.id, c]));
   const shared = view.settings.ownershipMode === "shared";
   const inRotation = W.rotation(view).includes(playerId);
-  const hidden = !!current?.hidden;
+  const hidden = !!current?.hidden || !!ahead;
   const live = !!current && !hidden && inRotation;
   const stage: WaiverWeek["stage"] = !current || hidden ? "none" : current.phase === "open" ? "open" : "processed";
   const owed = live ? W.replacementsOwed(view, playerId, current) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
@@ -280,11 +308,34 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
         })),
     }));
   const run = runs[runs.length - 1] ?? null;
+  // A week you haven't revealed still has its time (the schedule's) and what you're owed from what you've seen (the view is yours).
+  const open = !!week && inRotation && week.phase === "open";
+  const soFar = live ? owed.count : open ? W.replacementsOwed(view, playerId, week).count : 0;
+  // The last run you may see in which a replacement of yours was in play: no claim in, auto-fill off, is a missed week.
+  const lastMine = [...W.periods(view)].reverse().find((p: WaiverPeriod) => p.run && !p.hidden && p.run.results.some((r) => r.playerId === playerId && r.kind === "pickup"));
+  const missedRun = lastMine && !W.autoFillOn(view) && lastMine.run!.results.some((r) => r.playerId === playerId && r.kind === "pickup" && r.outcome === "noClaim") ? lastMine : null;
+  // Swap windows (round e3m, the user's follow-up): one open now, the last one you let pass, and when the next opens.
+  const winOpen = open && W.isWindow(week) && W.swapsAllowed(week) > 0;
+  const claimedSwaps = spots.filter((x) => !owed.outIds.includes(x.dropId)).length;
+  const window = winOpen ? { swaps: W.swapsAllowed(week), left: live && current ? (W.couldSwap(view, current, playerId) ? Math.max(0, W.swapsLeft(view, current, playerId) - claimedSwaps) : 0) : null } : null;
+  const lastWin = [...W.periods(view)].reverse().find((p: WaiverPeriod) => p.run && !p.hidden && p.id !== current?.id && W.isWindow(p) && W.swapsAllowed(p) > 0 && p.run.results.some((r) => r.playerId === playerId && r.kind === "addDrop"));
+  const missedWindow =
+    lastWin && lastWin.run!.results.some((r) => r.playerId === playerId && r.kind === "addDrop" && r.outcome === "noClaim") && W.swapsMade(view, lastWin, playerId) === 0
+      ? { episode: lastWin.episode, swaps: W.swapsAllowed(lastWin) }
+      : null;
+  const nextWindow = W.nextWindowEpisode(view, Math.max(week?.episode ?? 0, StateLogic.SpoilerLogic.latestWithResults(view)), 0);
   return {
     ...game,
     playerId,
     shared,
-    revealFirst: hidden ? current!.episode : null,
+    window,
+    missedWindow,
+    nextWindow,
+    revealFirst: hidden ? week!.episode : null,
+    closes: open ? (week!.hold ? week!.closesAt : week!.processAt) || null : null,
+    soFar,
+    spotsRule: W.fillsSpots(view, week),
+    missed: missedRun ? { episode: missedRun.episode, at: missedRun.run!.at } : null,
     stage,
     period:
       current && !hidden

@@ -421,7 +421,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const parlay = wg.page.facts.parlays?.[0] ?? null;
   const parlayQ = useGameQuestions(seasonId, wg.leagueId, null, !!parlay);
   const parlayWorth = parlay ? (parlayQ.data?.questions ?? []).filter((q) => parlay.of.includes(q.id)).reduce((s, q) => s + (q.points ?? 0), 0) : 0;
-  const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run)) ? p.waivers : null;
+  // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
+  const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   const entry =
@@ -683,18 +684,36 @@ function LineupEntry(p: LeagueProps) {
           )}
         </div>
       ))}
-      {empty > 0 && (
-        <div data-lineup-empty={empty} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2">
-          <span aria-hidden className="grid size-11 place-items-center rounded-[8px] bg-secondary text-[15px] font-extrabold text-muted-foreground">
-            {empty}
-          </span>
-          <span className="min-w-0">
-            <b className="block text-[15.5px]">No one left to start {empty === 1 ? "a spot" : `${empty} spots`}</b>
-            <small className="text-[12.5px] text-muted-foreground">{wg.page.places.includes("move:waivers") ? "Replace who went home in Waivers" : "Nobody's left on your team to start"}</small>
-          </span>
-          <span />
-        </div>
-      )}
+      {empty > 0 &&
+        (() => {
+          // Round e3m: the empty row is a door to Waivers with the week's time (it was a grey line nobody could tap).
+          const wv = wg.page.places.includes("move:waivers");
+          const closes = p.waivers?.closes ?? null;
+          const behind = p.waivers?.revealFirst ?? null;
+          const line = !wv ? "Nobody's left on your team to start" : closes ? `Fill it in Waivers${behind ? ` after ${epName(show.words, behind, "short")}` : ""} · by ${lockTime(Date.parse(closes))}` : "Fill it in Waivers";
+          const kids = (
+            <>
+              <span aria-hidden className="grid size-11 place-items-center rounded-[8px] bg-secondary text-[15px] font-extrabold text-muted-foreground">
+                {empty}
+              </span>
+              <span className="min-w-0">
+                <b className="block text-[15.5px]">No one left to start {empty === 1 ? "a spot" : `${empty} spots`}</b>
+                <small className="text-[12.5px] text-muted-foreground">{line}</small>
+              </span>
+              {wv ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <span />}
+            </>
+          );
+          const cls = "grid w-full grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left";
+          return wv && show.header?.seasonId ? (
+            <NavLink href={`${paths.showPage(show.header.seasonId, "waivers")}?game=${wg.leagueId}`} data-lineup-empty={empty} className={`nd-press ${cls}`}>
+              {kids}
+            </NavLink>
+          ) : (
+            <div data-lineup-empty={empty} className={cls}>
+              {kids}
+            </div>
+          );
+        })()}
       {bench.length > 0 && (
         <>
           <p className="mb-1.5 mt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Bench</p>

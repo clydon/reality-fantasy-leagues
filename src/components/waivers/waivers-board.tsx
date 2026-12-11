@@ -37,7 +37,7 @@ export function WaiversBoard() {
     return (
       <>
         <h2 className="type-caption mb-4 text-[28px] max-nav:hidden">Waivers</h2>
-        <p className="text-base text-muted-foreground">This league has no replacements or swaps.</p>
+        <p className="text-base text-muted-foreground">This league has no replacements or add/drops.</p>
         {canManage && <CommissionerTools state={state} period={null} now={now} />}
       </>
     );
@@ -65,7 +65,7 @@ export function WaiversBoard() {
           ) : (
             <YourClaims state={state} period={period} me={me} w={w} claim={claim} save={save} now={now} />
           )}
-          {!claim.pairs.length && !isShared(state) && <Note className="-mt-3 text-[13px]">Tap Replace or Swap to make a claim.</Note>}
+          {!claim.pairs.length && !isShared(state) && <Note className="-mt-3 text-[13px]">Tap Replace or Drop to make a claim.</Note>}
           {canManage && StateLogic.WaiverLogic.isWindow(period) && <WindowControl state={state} period={period} now={now} compact />}
         </>
       ) : (

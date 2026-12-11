@@ -65,12 +65,12 @@ export function WhenMovesHappen({ state, compact = false }: { state: LeagueState
             ? "No replacements."
             : "";
   const swapText = manual
-    ? "Swaps when your commissioner opens a waiver window."
+    ? "Add/drops when your commissioner opens a waiver window."
     : w.swaps <= 0
       ? ""
       : w.schedule === "everyEpisode"
-        ? `Swap ${n} after any episode.`
-        : `Swap ${n} every ${w.every} episodes.`;
+        ? `Add/drop ${n} after any episode.`
+        : `Add/drop ${n} every ${w.every} episodes.`;
   const summary =
     manual && (rule === "windows" || rule === "never")
       ? `Nothing moves until your commissioner opens a waiver window.${rule === "never" ? " Out is out otherwise." : ""}`

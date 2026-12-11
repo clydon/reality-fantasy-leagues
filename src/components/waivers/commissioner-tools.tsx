@@ -41,7 +41,7 @@ function canOpenWindow(state: LeagueState, period: WaiverPeriod | null): boolean
   return !prev || prev.episode < latest;
 }
 
-/** "WAIVER WINDOW OPEN / Replace who's out · Swap any · due Tue 8:05 PM", with Change and Turn off. */
+/** "WAIVER WINDOW OPEN / Replace who's out · Add/drop any · due Tue 8:05 PM", with Change and Turn off. */
 /** `compact`: a one-line strip (under the commissioner's own claim plate, which already says what's open); else its own plate. */
 export function WindowControl({ state, period, now, compact = false }: { state: LeagueState; period: WaiverPeriod; now: number; compact?: boolean }) {
   const leagueId = useLeagueStore((s) => s.leagueId);
@@ -50,7 +50,7 @@ export function WindowControl({ state, period, now, compact = false }: { state: 
   const [busy, setBusy] = useState(false);
   const line = windowLine(state, period);
   async function turnOff() {
-    const ok = await confirm("Claims for swaps (and replacements, if it opened those) are taken out. Players aren't told who claimed what.", {
+    const ok = await confirm("Claims for add/drops (and replacements, if it opened those) are taken out. Players aren't told who claimed what.", {
       title: "Turn off this waiver window?",
       confirmLabel: "Turn off",
       danger: true,
@@ -185,12 +185,12 @@ export function OpenWindowSheet({
         )}
         <div className="flex min-h-[64px] items-center gap-3 border-b border-border py-2.5">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-base font-semibold">Swap castaways still in</span>
+            <span className="text-base font-semibold">Add/drop castaways still in</span>
             <span className="text-[13px] leading-snug text-muted-foreground">
               {swaps === 0 ? "Nobody still in can move." : swaps >= R ? "Any of them. Their points go too." : `Up to ${swaps} each. Their points go too.`}
             </span>
           </span>
-          <SwapCounter value={swaps} roster={R} onChange={setSwaps} label="Swaps each" />
+          <SwapCounter value={swaps} roster={R} onChange={setSwaps} label="Add/drops each" />
         </div>
         <div className="flex flex-col gap-2 pb-2.5 pt-3.5">
           <span className="text-[13px] text-muted-foreground">Players get</span>
@@ -237,7 +237,7 @@ export function CommissionerTools({ state, period, now }: { state: LeagueState; 
     <div className="flex flex-col gap-3 border-b border-border py-3.5">
       <span className="flex flex-col gap-0.5">
         <span className="font-semibold leading-[1.3]">Open a waiver window</span>
-        <span className="text-[13px] leading-[1.35] text-muted-foreground">Let everyone replace who&rsquo;s out or swap who&rsquo;s still in, this week.</span>
+        <span className="text-[13px] leading-[1.35] text-muted-foreground">Let everyone replace who&rsquo;s out or add/drop who&rsquo;s still in, this week.</span>
       </span>
       <div data-tour="window-open" className="flex flex-col nav:self-start">
         <PlainButton
@@ -335,7 +335,7 @@ export function CommissionerTools({ state, period, now }: { state: LeagueState; 
               const owed = W.replacementsOwed(state, p.id, period).count;
               const swaps = W.swapsLeft(state, period, p.id);
               const has = period.claimsIn.includes(p.id);
-              const can = [owed > 0 && `can replace ${owed}`, swaps > 0 && "can swap"].filter(Boolean).join(" · ");
+              const can = [owed > 0 && `can replace ${owed}`, swaps > 0 && "can add/drop"].filter(Boolean).join(" · ");
               const actionable = owed > 0 || swaps > 0;
               // Nudge: someone with nothing in yet and an account to reach, once a week.
               const nudged = (period.nudged ?? []).includes(p.id);

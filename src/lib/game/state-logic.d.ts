@@ -380,6 +380,7 @@ declare const StateLogic: {
     /** Whether replacements happen in this week (a window's own say, else the rule). */
     windowReplaces(state: LeagueState, period: WaiverPeriod | null | undefined): boolean;
     swapsLeft(state: LeagueState, period: WaiverPeriod | null | undefined, playerId: string): number;
+    fillsSpots(state: LeagueState, period: WaiverPeriod | null | undefined): boolean;
     addDropUsed(state: LeagueState, period: WaiverPeriod, playerId: string): boolean;
     /** How many this player may replace in `period`; lossIds: the oldest that many; outIds: every loss a claim may name. */
     /** Nothing owed while nobody's free to come in (`nobodyFree`: a loss that would be, if someone were). */

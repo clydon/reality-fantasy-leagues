@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Radio } from "lucide-react";
-import { useAfterWatching, useAiredEpisodes, watching } from "../data";
+import { useAfterWatching, useAiredEpisodes, useSeasonWaivers, watching } from "../data";
+import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { type ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
@@ -12,6 +13,7 @@ import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { airedOn, StepGuard } from "./step-through";
 import { stripState } from "./strip";
+import { playsWaivers } from "./waivers";
 
 // Live's question on Tonight (keep-up.ts, db/migrations/0141): on a show you keep up with live, when a new episode has ended past
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
@@ -55,6 +57,10 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   const openReveal = useOpenReveal();
   // A sport's titles are the matchups ("Game 4: Brewers at Rays"); anything else's stays hidden until it's seen.
   const aired = useAiredEpisodes(n != null && (show.following || play) ? seasonId : null);
+  // Round e3m: a waiver week open behind an episode you haven't said you've seen has a time everyone may know (the schedule's) and,
+  // from what you've seen, maybe a spot of yours to fill: said here, where the reveal is asked, so the stake rides on the gate.
+  const wv = useSeasonWaivers(seasonId ?? "", show.couch?.id ?? null, play && n != null && !!seasonId && playsWaivers(show));
+  const stakes = (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
   if (n == null || !seasonId) return null;
   if (!play && (!show.following || show.plays)) return null;
   const from = play ? ask!.from : (show.seenThrough ?? 0) + 1;
@@ -106,6 +112,13 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
           {many ? `Seen ${epName(w, from, "short")}?` : "Seen it?"}{" "}
           {play ? "They play when you say, not before." : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
+        {stakes.map((g) => (
+          <small key={g.leagueId} data-seen-it-waivers={g.leagueId} className="text-[13.5px] leading-snug text-muted-foreground">
+            {g.name} · waivers run <b className="font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
+            {g.soFar > 0 ? ` · ${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : ""}
+            {g.window ? ` · an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : ""}
+          </small>
+        ))}
         <div className="mt-1 flex gap-2">
           <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
             {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}
