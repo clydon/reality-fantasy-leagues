@@ -131,7 +131,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const leave = () => nav.back(paths.show(seasonId), isTabOf(seasonId));
   const sport = show.header?.show.kind === "sport";
   const names = useCastNames(seasonId, sport, game?.cast ?? NO_CAST);
-  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "snake" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   return (
     <CastNames.Provider value={names}>
@@ -1047,7 +1047,9 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
         )}
       </div>
       <p className="mb-2 text-[13px] text-muted-foreground">
-        {game.size} {game.size === 1 ? "pick" : "picks"} each. Picks go down the list, then back up: 1, 2, 3, then 3, 2, 1.
+        {/* The snake as this game's seats run it (it said "1, 2, 3, then 3, 2, 1" for four and five seats too: E3's Outlast review). */}
+        {game.size} {game.size === 1 ? "pick" : "picks"} each. Picks go down the list, then back up: {game.seats.map((_, i) => i + 1).join(", ")}, then{" "}
+        {game.seats.map((_, i) => game.seats.length - i).join(", ")}.
       </p>
       <ol>
         {game.seats.map((s, i) => (

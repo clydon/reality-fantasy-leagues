@@ -146,6 +146,20 @@ function scorersIn(view: LeagueState, ep: Episode): Scorer[] {
 const teamOf = (view: LeagueState, me: string) => view.castaways.filter((c) => c.ownerIds.includes(me));
 const exitNumber = (view: LeagueState, c: Castaway) => view.episodes.find((e) => e.id === c.exitEpisodeId)?.number ?? null;
 
+/** The finale's call for the seat, on the night the winner's crowned (round e3o: Outlast's one move after the draft was never told):
+ *  "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call"; null for a game with no such call, or with no answers
+ *  read (never "No call" for a sheet that failed to load). */
+function finaleCall(view: LeagueState, sheet: RevealSheet | undefined, finished: (c: Castaway) => string): string | null {
+  type Ask = { id: string; asked?: string; closes?: string; answer?: string; points?: number };
+  const q = ((StateLogic.gameOf(view) as { ask?: Ask[] }).ask ?? []).find((x) => x.asked === "once" && x.closes === "finale" && x.answer === "person");
+  if (!q || !sheet) return null;
+  const id = sheet.called?.[q.id];
+  if (!id) return "No call";
+  const c = view.castaways.find((x) => x.id === id);
+  if (!c) return null;
+  return StateLogic.isWinnerExit(view, c.exitMethod) ? `You called it: ${first(c.name)} · +${q.points ?? 0}` : `Your call: ${first(c.name)} · ${finished(c)} · +0`;
+}
+
 /** How a Prediction Sheet's night went for you, by episode (answer-points.ts sheetNights): what you answered, how many of those are
  *  settled, how many of those didn't count (off: nobody went home), right, and what they earned. */
 export type SheetNights = Map<number, { answered: number; settled: number; off: number; right: number; earned: number }>;
@@ -288,6 +302,8 @@ export interface RevealGame {
   pool?: { out: string[]; standing: number; won?: boolean };
   /** Who it's about, as plates: the pool's pick (`in` survived, `out` went home); Outlast's team, still in, `out` in this episode
    *  or `gone` before it (`outEp`). */
+  /** The finale's call, how it went for you (round e3o): "You called it: Aubry · +3", "Your call: Joe · finished 2nd · +0", "No call". */
+  call?: string | null;
   /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
   faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won"; outEp?: number | null; place?: number | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
@@ -327,6 +343,8 @@ export interface RevealSheet {
   was: GameCalls | null;
   now: GameCalls | null;
   nights: SheetNights;
+  /** The seat's answers to the calls asked once, by question (round e3o: the finale's beat says the call). */
+  called?: Record<string, string>;
 }
 
 export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: number, userOf: UserOf, sheet?: RevealSheet): RevealPart | null {
@@ -422,6 +440,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
         ...base,
         title: mine.length ? `${first(mine[0].name)} ${finished(mine[0])}` : `${still} of ${team.length} still in`,
         line: others.map((x) => `${x.p.name}'s ${first(x.best!.name)} ${finished(x.best!)}`).join(" · "),
+        call: finaleCall(after, sheet, finished),
         faces: team
           .map((c) => {
             const at = exitNumber(after, c);

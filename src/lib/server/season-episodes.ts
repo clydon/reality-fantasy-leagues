@@ -84,7 +84,9 @@ async function revealSheet(h: GameHere, n: number): Promise<RevealSheet | undefi
     // A draft's own questions: their lines only (the reveal's night line is a Prediction Sheet's).
     const sheet = StateLogic.piecesOf(h.state).hasQuestions;
     const [was, now, nights] = await Promise.all([leagueAnswers({ ...o, mark: n - 1 }), leagueAnswers({ ...o, mark: n }), sheet ? sheetNights({ ...o, mark: n }) : new Map()]);
-    return { was, now, nights };
+    // The seat's own calls asked once (Outlast's "Who wins?"), so the finale's beat says how its call went (round e3o).
+    const called = Object.fromEntries(o.rows.filter((r) => r.playerId === h.playerId && r.episode === 0 && typeof r.answer === "string").map((r) => [r.question, r.answer as string]));
+    return { was, now, nights, called };
   } catch (e) {
     // The mark has moved already: the reveal goes on without the sheet's points rather than failing.
     console.error(`[season-episodes] reveal sheet ${h.game.leagueId}:`, e);

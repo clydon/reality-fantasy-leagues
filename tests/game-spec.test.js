@@ -262,7 +262,7 @@ test("every kind of league round-trips through its spec", () => {
 
 test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always did, and now a sport's pool and finale predictions", () => {
   const sheet = (type, after) => gameRules(made(type, after));
-  const BETS = "Predictions: a right answer earns its points (usually 1), once at least two of you have answered.";
+  const BETS = "Side bets: anyone can post one on an episode; a right answer earns its points (usually 1), once at least two of you have answered.";
   assert.deepEqual(sheet("classic-draft"), [
     "Snake-draft a team of three: once someone picks a castaway, nobody else can have them.",
     "Each castaway earns 1 point, plus 1 for every boot they outlast.",

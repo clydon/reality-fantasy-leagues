@@ -1541,9 +1541,15 @@ function rulesOf(s, w) {
     if (asks.length) {
       const each = asks.some((q) => q.asked !== 'once');
       at(each ? 'each' : 'start');
-      rules.push(`Answer ${say(asks.length)} ${asks.length === 1 ? 'question' : 'questions'} too${each ? '' : ' before it starts'}, their points added to your team's:`);
-      for (const q of asks) rules.push(questionRule(q, w, each, s.ask));
-      rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
+      // One call at the finale (Outlast's "Who wins?", round e3o: "…added to your team's:" then the question, then "until it starts"
+      // read as three rules for one call): one line, its worth, when it opens and closes.
+      const one = asks.length === 1 && asks[0].asked === 'once' && asks[0].closes === 'finale' ? asks[0] : null;
+      if (one) rules.push(`${questionRule(one, w, false, s.ask)} Its points go on your team's total; change it until the finale starts. Nobody sees anyone's until then.`);
+      else {
+        rules.push(`Answer ${say(asks.length)} ${asks.length === 1 ? 'question' : 'questions'} too${each ? '' : ' before it starts'}, their points added to your team's:`);
+        for (const q of asks) rules.push(questionRule(q, w, each, s.ask));
+        rules.push(each ? `Change an answer until its ${w.part} starts. Nobody sees them until then.` : 'Change your answers until it starts. Nobody sees them until then.');
+      }
     }
     // A11 part 5: teams of players; C2 part 4b: said first when they're knocked out or race, whose rules say who wins.
     at('win');
@@ -1710,7 +1716,8 @@ function rulesOf(s, w) {
   at('odd');
   // Side bets count only beside a draft (a pool, Weekly Calls and Weekly Bingo never scored them).
   if (isObj(s.extras.bets) && betsFit(s)) {
-    rules.push(`Predictions: a right answer earns its points (usually ${s.extras.bets.points}), once at least two of you have answered.`);
+    // Named as side bets (round e3o: "Predictions … usually 1" read as the finale call's own rule beside its 3 points).
+    rules.push(`Side bets: anyone can post one on an episode; a right answer earns its points (usually ${s.extras.bets.points}), once at least two of you have answered.`);
   }
   const fin = s.get.by === 'draft' ? finaleIn(s.ask) : null;
   if (fin) {

@@ -473,8 +473,11 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
   const who = g.table.filter((r) => r.toPlay?.length && !r.you);
   if (!who.length) return null;
   const eps = (e: number[]) => (e.length === 1 ? epName(words, e[0], "short") : e.length === 2 ? `${epName(words, e[0], "short")} and ${e[1]}` : `${epName(words, e[0], "short")} to ${e[e.length - 1]}`);
-  const move = g.plays.kind === "pick" ? "picks" : "lineups";
   const parts = who.map((r) => `${r.name.split(/\s+/)[0]} still plays ${eps(r.toPlay!)}`);
+  // A game with no weekly move (Outlast) has nothing to change there: its standings just aren't settled until they've watched (E3's
+  // Outlast review: "can change those lineups" on a game without lineups).
+  if (!g.lineup && !g.pick) return `Not settled yet: ${parts.join("; ")}.`;
+  const move = g.plays.kind === "pick" ? "picks" : "lineups";
   return `Dashed: ${parts.join("; ")}, and can change those ${move} until then.`;
 }
 

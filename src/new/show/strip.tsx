@@ -266,6 +266,15 @@ export function stripState(show: ShowData): StripState | null {
   // A pool you're out of (round e3p) has nothing to set: no "All set" for it.
   const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId) && !(g.you && g.you.lives !== undefined && g.you.outAt != null));
   if (!up || !others.length || others.every((g) => g.over)) return null;
+  // The finale's eve, a call this seat can't make yet (it opens once you've seen the episode before the finale): said, never "All set"
+  // (round e3o: the strict Fan, two behind, read "All set for Ep 13" with Outlast's +3 call still ahead of it).
+  // (show-space's episodesOf, inline: show-space imports this file.)
+  const E = show.header?.episodeCount ?? show.latestAired;
+  for (const g of others) {
+    const q = g.page.questions.find((x) => x.lock === "finale" && x.section === "once");
+    if (!q || g.over || up.number !== E || g.cast.some((c) => c.won) || (g.sheet && g.sheet.of > 0) || g.through >= E - 1) continue;
+    return { tone: "waits", tag: epName(show.words, up.number, "tag"), title: `${q.ask} · +${q.points ?? 0}`, line: `Opens once you've seen ${epName(show.words, E - 1, "short")}${g.ownPace ? "" : ", before the finale airs"}` };
+  }
   const done = doneCards(others, show.words.names);
   // The air time is the control's: the strip says until when in words (R1: each fact once).
   // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).

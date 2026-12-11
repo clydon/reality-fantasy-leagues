@@ -210,7 +210,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "league-rules") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Rules" subtitle={`${wg.name} · how it scores, waivers, how it plays`}>
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Rules" subtitle={`${wg.name} · how it scores${wg.page.places.includes("move:waivers") ? ", waivers" : ""}, how it plays`}>
         <LeagueRulesBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} />
       </Sheet>
     );

@@ -82,7 +82,8 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "questions": {
       // "Fill in your sheet (3 questions)": the title, and how many in the line.
       const [, title, more] = /^(.*?)\s*\((.*)\)$/.exec(m.text) ?? [null, m.text, null];
-      return { key, title, line: `${more ? `${more} · ` : ""}${when ? `locks ${when}` : "locks at airtime"}${which}`, action: "Fill it in", sheet: { leagueId: m.leagueId, game: m.leagueName }, leagueId: m.leagueId };
+      // At your own pace nothing but starting the episode locks it: its deadline is null (answers.ts, round e3o), never "at airtime".
+      return { key, title, line: `${more ? `${more} · ` : ""}${when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Fill it in", sheet: { leagueId: m.leagueId, game: m.leagueName }, leagueId: m.leagueId };
     }
     default:
       return { key, title: m.text, line: m.leagueName, action: "Open", tab: "lineup" };

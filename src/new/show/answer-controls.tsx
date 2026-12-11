@@ -284,7 +284,7 @@ function Faces({ q, value, onValue, onPlayer }: Props) {
           seasonId={q.seasonId}
           couchId={null}
           lead={q.lead}
-          choices={(q.faces ?? []).map((f) => ({ id: f.id, name: f.name, photo: f.photo, group: null, why: null }))}
+          choices={(q.faces ?? []).map((f) => ({ id: f.id, name: f.name, photo: f.photo, group: null, why: null, owner: f.team ?? null }))}
           chosen={chosen}
           onTap={tap}
           pickName={q.ask}

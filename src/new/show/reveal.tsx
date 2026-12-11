@@ -1188,6 +1188,12 @@ function TeamBeat({ g }: { g: FacedGame }) {
           />
         ))}
       </div>
+      {/* The finale's call (round e3o): how the season's one move after the draft went for you. */}
+      {g.call && (
+        <p data-reveal-call className="nd-beat-row mt-4 text-[17px] font-semibold" style={after}>
+          {g.call}
+        </p>
+      )}
       {g.others?.length ? (
         <ul className="mt-4 flex flex-col gap-2">
           {g.others.map((o) => (

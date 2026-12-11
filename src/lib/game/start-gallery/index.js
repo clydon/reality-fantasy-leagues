@@ -951,6 +951,19 @@ const CHANGES = [
     ],
   },
   {
+    // The couch's Survivor 51 Outlast (round e3o; the user, 2026-12-11: "a mid season replenish and optional one drop (swap) ... it
+    // helps the game not feel like a lost cause halfway thru"): nothing replaced until a later stage (the merge), whose first episode
+    // refills everyone who's out, with one optional add/drop. Offered, never the default (the user's pick).
+    id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: "Everyone who's out is replaced at the merge, plus one optional swap", icon: 'swap',
+    fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results && Array.isArray(pg.later) && pg.later.length > 0, 'A refill needs a stage still to come, like the merge'),
+    on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && isObj(s.extras.waivers.from),
+    apply: (s, pg) => ({
+      ...s,
+      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, freeAgency: false, autoFill: false } },
+    }),
+    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
+  },
+  {
     id: 'pool', row: 'play', kinds: ['draft', 'pick'], name: "Who's in the pool", line: 'Everyone still in, or only some', icon: 'filter',
     homes: { 'pool.where': ['stillIn'] },
     on: () => true,

@@ -24,6 +24,8 @@ export interface ShowChoice {
   group: { name: string; color?: string | null } | null;
   /** Why they can't be picked this time ("Used Ep 4", "Last time"), or null. */
   why: string | null;
+  /** Whose team they're on, where nobody shares one ("Yours", "Drive-by's", "Free": Outlast's call, round e3o). */
+  owner?: string | null;
 }
 
 const firstName = (n: string) => n.split(" ")[0];
@@ -132,6 +134,7 @@ export function ShowPick({
                 >
                   <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
                   <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>
+                  {c.owner && <small data-pick-owner className={`-mt-1 max-w-full truncate text-[11.5px] font-semibold ${c.owner === "Yours" ? "text-foreground" : "text-muted-foreground"}`}>{c.owner}</small>}
                   <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? (noStats ? "" : capOf(lead, v, shown)))}</small>
                 </button>
               );

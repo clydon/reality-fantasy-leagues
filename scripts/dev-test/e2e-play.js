@@ -117,11 +117,16 @@ if (!["own", "strict"].includes(PACE)) throw new Error("--pace is own or strict"
 const BASE_ID = opt("base", "fantasy");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
 const NOCLAIM = opt("waivers") === "noclaim";
+// --waivers=merge (round e3o; the user's Survivor 51 Outlast): nothing replaced until the merge, whose first episode opens a window that
+// refills everyone who's out, with one optional add/drop; no free agency, no fallback (Manage this game, as a commissioner sets it).
+// The Fan and the Drive-by claim by habit (the Drive-by takes its add/drop too), the Forgetter lets the window pass; the playing seat
+// claims in the browser; the never-claiming seat is read each week as round e3m reads them.
+const MERGE = opt("waivers") === "merge";
 // --name=<run>: a run's own name in place of <base>-<case>-<pace>, so a second run of one base (or another session's) never shares
 // a folder or zt rows; pair it with --seats=k (e2e-create.js up --shards=k) so its people aren't in another run's games.
 const NAMED = opt("name", null);
 if (NAMED && !/^[a-z0-9][a-z0-9-]*$/.test(NAMED)) throw new Error("--name is lowercase letters, digits and -");
-const RUN = NAMED || `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
+const RUN = NAMED || `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : MERGE ? "-merge" : ""}`;
 const ROOT = path.resolve(".ui-atlas/e2e/play");
 const OUT = path.join(ROOT, RUN);
 const CHECKPOINT = path.join(OUT, "run.json");
@@ -467,12 +472,80 @@ async function makeGame(r) {
   r.leagueId = lg.id;
   if (PACE === "strict") await strictInBackstage(r, p, dir);
   if (NOCLAIM) await noFillInBackstage(r, p, dir);
+  if (MERGE) await mergeInBackstage(r, p, dir);
   if (BASE_ID === "outlast") await finaleCallOpensLate(r);
   const st = await stateOf(r.leagueId);
   r.made = { pace: paceOf(st), type: st.settings.leagueTypeId, players: st.players.map((x) => ({ id: x.id, name: x.name, bot: !!x.automated })) };
   // The game's weekly move, as the engine reads it: a pool's pick (score.by 'survive'), else a lineup (the Fantasy league's).
   r.kind = kindOf(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
+}
+/** Manage this game › Replacing people who leave: When Merged starts (its first episode refills everyone who's out), then Fine-tune:
+ *  one optional add/drop, free agency off, the fallback pick off: the couch's real Survivor 51 Outlast (round e3o). */
+async function mergeInBackstage(r, p, dir) {
+  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
+  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
+  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
+  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
+  await p.locator('[data-setting-line="waivers"] button').first().click();
+  const wait = () => p.waitForTimeout(1500);
+  const merged = p.locator('[data-start="merged"]').first();
+  await merged.waitFor({ timeout: 20000 });
+  await E2E.shot(p, path.join(dir, "3-replacing-before.jpg"), { whole: true }).catch(() => {});
+  await merged.click();
+  await wait();
+  await p.locator("[data-waiver-rule] [data-fine]").click();
+  const body = p.locator("[data-waiver-rule] [data-fine-body]");
+  await body.waitFor({ timeout: 10000 });
+  const swaps = body.locator("div", { has: p.getByText(/^Optional (add\/drops|swaps) each$/) }).last();
+  for (let i = 0; i < 4 && (S().WaiverLogic.waivers(await stateOf(r.leagueId)).windows.swaps || 0) < 1; i++) (await swaps.locator('button[aria-label="More"]').click(), await wait());
+  for (let i = 0; i < 4 && (S().WaiverLogic.waivers(await stateOf(r.leagueId)).windows.swaps || 0) > 1; i++) (await swaps.locator('button[aria-label="Fewer"]').click(), await wait());
+  const toggleOff = async (title) => {
+    const t = body.locator("button[aria-pressed]", { hasText: title }).first();
+    if (!(await t.count())) return;
+    if ((await t.getAttribute("aria-pressed")) === "true") (await t.click(), await wait());
+  };
+  await toggleOff("Free agency");
+  await toggleOff("Fallback pick");
+  await E2E.shot(p, path.join(dir, "3-replacing-at-the-merge.jpg"), { whole: true });
+  const st = await stateOf(r.leagueId);
+  const W = S().WaiverLogic;
+  const w = W.waivers(st);
+  const at = W.startsAt(st);
+  const as = `from ${at ? `${at.phase} (Ep ${at.at ?? "?"})` : "the start"}, replace ${w.replace}, ${w.windows.swaps} add/drop, free agency ${w.freeAgency ? "on" : "off"}, fallback ${w.autoFill ? "on" : "off"}`;
+  r.steps.push(`Manage this game › Replacing people who leave › When Merged starts › Fine-tune: ${as}`);
+  if (!at || w.windows.swaps !== 1 || w.freeAgency || w.autoFill) r.problems.push(`Manage this game didn't set the merge refill as the couch's (${as})`);
+}
+/** The merge window's claims by habit (the Fan and the Drive-by; the playing seat's are the browser's, the Forgetter lets it pass): each
+ *  seat once it has seen the window's episode, through the claim route: a refill for each of its people gone (the free castaway it
+ *  prefers), and the Drive-by's optional add/drop (the castaway still in it likes least for the next it prefers). */
+async function mergeClaims(r, n) {
+  const st = await stateOf(r.leagueId);
+  const W = S().WaiverLogic;
+  const cur = W.current(st);
+  if (!cur || cur.phase !== "open") return;
+  const e = (r.episodes[n] ||= { moves: {}, reveals: {}, probes: [] });
+  for (const seat of r.seats.filter((x) => x.arch === "behind" || x.arch === "binge")) {
+    const key = `${seat.username}:${cur.id}`;
+    if ((r.mergeClaimed ||= {})[key]) continue;
+    const pid = r.pids[seat.username];
+    if ((await seenOf(r, seat, st)) < cur.episode) continue;
+    const owed = W.replacementsOwed(st, pid, cur);
+    const free = preferOf(seat, st, st.castaways.filter((c) => c.status === "active" && !(c.ownerIds || []).length).map((c) => c.id));
+    const pairs = owed.lossIds.slice(0, owed.count).map((dropId, i) => ({ addId: free[i], dropId })).filter((x) => x.addId);
+    if (seat.arch === "binge" && W.swapsAllowed(cur) > 0 && free[pairs.length]) {
+      // Everyone still in has the same points in Outlast (a point a boot each): it drops the one it likes least.
+      const mine = st.castaways.filter((c) => c.status === "active" && (c.ownerIds || []).includes(pid)).map((c) => c.id);
+      const worst = preferOf(seat, st, mine).at(-1);
+      if (worst) pairs.push({ addId: free[pairs.length], dropId: worst });
+    }
+    if (!pairs.length) continue;
+    const res = await (await apiOf(seat)).call("PUT", `/api/leagues/${r.leagueId}/waivers/claims`, { pairs });
+    r.mergeClaimed[key] = true;
+    e.moves[seat.label] = `claimed at the merge (Ep ${cur.episode}): ${pairs.map((x) => `${castName(st, x.addId)} for ${castName(st, x.dropId)}`).join(", ")} (${res.status}${res.status !== 200 ? ` ${JSON.stringify(res.body).slice(0, 120)}` : ""})`;
+    if (res.status !== 200) r.problems.push(`${seat.label}'s merge claim: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
+  }
 }
 /** The couch's Outlast call (2026-12-02): the finale picks cut to "Who wins?" alone, open for the season's last episode
  *  (`opens: { last: 1 }`: once you've seen the episode before the finale), by the same one-time job that changed the real game
@@ -1725,6 +1798,7 @@ async function season(r) {
       // The week after the last results: replacements owed are claimed (the playing seat in the browser), then the clock to 12 hours
       // before episode n airs (past the claims' processing, a day before), the hourly job runs them, and the lineups are set.
       if (n > 1) await claims(r, n);
+      if (MERGE && n > 1) await mergeClaims(r, n);
       await setClock(r, n, 12 * 3600 * 1000);
       // The day-before reminder (the hourly job, on this game only).
       await remindJob(r);
@@ -1770,7 +1844,7 @@ async function season(r) {
     await remindJob(r);
     await pushesFor(r, n);
     log(`Ep ${n}: ${Object.entries(r.episodes[n].moves).map(([k, v]) => `${k} ${v}`).join("; ")}`);
-    if (NOCLAIM) await midseasonLook(r, n);
+    if (NOCLAIM || MERGE) await midseasonLook(r, n);
     r.next = n + 1;
     save(r);
     // Its results in, everyone watched as their habit (at a mark, the playing seat one short: the mark plays its reveal).
@@ -1944,7 +2018,7 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const out = ((r.midseason ||= {})[tag] = { at: n, seats: {} });
   const text = async (p) => (await p.locator("body").innerText().catch(() => "")).replace(/\s+/g, " ");
-  for (const seat of r.seats.filter((x) => NEVER_CLAIM.includes(x.arch))) {
+  for (const seat of r.seats.filter((x) => (MERGE ? ["forgets"] : NEVER_CLAIM).includes(x.arch))) {
     const pid = r.pids[seat.username];
     const mark = await seenOf(r, seat, st);
     const want = owedAtMark(st, pid, mark);
@@ -2880,7 +2954,7 @@ async function look() {
   if (!r) throw new Error(`no run ${RUN} to look at`);
   if (opt("mark", null)) return lookFrom(r, opt("mark"));
   await atMark(r, "look", Math.max(0, (r.next || 1) - 1), { looksOnly: true });
-  if (NOCLAIM) await midseasonLook(r, Math.max(0, (r.next || 1) - 1), { tag: "look" });
+  if (NOCLAIM || MERGE) await midseasonLook(r, Math.max(0, (r.next || 1) - 1), { tag: "look" });
   save(r);
   const all = Object.values(r.marks.look.seats).flatMap((x) => (x && x.checks) || []);
   for (const [who, x] of Object.entries(r.marks.look.seats)) for (const c of (x && x.checks) || []) if (!c.ok) console.log(`NOT ${who}: ${c.what}. Engine: ${c.want}. Screen: ${c.saw}.`);
@@ -3141,7 +3215,7 @@ async function lookFrom(r, name) {
   try {
     const body = (async () => {
       await atMark(r0, label, n, { looksOnly: before || real === "last", dirName, into });
-      if (NOCLAIM && !before) await midseasonLook(r0, n, { tag: dirName });
+      if ((NOCLAIM || MERGE) && !before) await midseasonLook(r0, n, { tag: dirName });
       if (has("open") || opt("open", null)) await openExtras(r0, path.join(OUT, dirName));
       if (has("watch")) {
         if (!/-moves$/.test(real)) log(`--watch needs an ep<n>-moves checkpoint (the moves made, before it airs): ${real} isn't one`);
@@ -3171,7 +3245,7 @@ async function lookFrom(r, name) {
   r.looks ||= {};
   // A look of one seat (--seat) adds to the checkpoint's last look of every seat, never drops the others' checks.
   const kept = r.looks[real] && opt("seat", null) ? r.looks[real] : null;
-  r.looks[real] = { label, checkpoint: real, episode: n, taken: snap.takenAt, when: L.when, seconds: Math.round((Date.now() - t0) / 1000), seat: kept && !kept.seat ? null : opt("seat", null), seats: { ...(kept ? kept.seats : {}), ...L.seats }, ...(NOCLAIM && r0.midseason && r0.midseason[dirName] ? { midseason: r0.midseason[dirName] } : {}) };
+  r.looks[real] = { label, checkpoint: real, episode: n, taken: snap.takenAt, when: L.when, seconds: Math.round((Date.now() - t0) / 1000), seat: kept && !kept.seat ? null : opt("seat", null), seats: { ...(kept ? kept.seats : {}), ...L.seats }, ...((NOCLAIM || MERGE) && r0.midseason && r0.midseason[dirName] ? { midseason: r0.midseason[dirName] } : {}) };
   save(r);
   // Against the run's own pass at this mark: what changed.
   const was = checkMap(r.marks && r.marks[label]);

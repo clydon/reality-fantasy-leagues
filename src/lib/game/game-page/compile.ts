@@ -68,6 +68,8 @@ export interface PageFacts {
   start: number | null;
   each: number | null;
   raceTo: number | null;
+  /** Round e3o: replacements that start with a later stage of the season (Outlast's "Refill at the merge"): its phase, else null. */
+  refill?: string | null;
   bank: number | null;
   captainTimes: number | null;
   lives: number | null;
@@ -219,7 +221,11 @@ export function compileGame(spec: Obj): GamePage {
     if (gt.groups) put("badge", "group");
     if (gt.second) put("move", "second");
     if (gt.keep) put("move", "keepers");
-    if (ex.waivers) put("move", "waivers");
+    // Waivers only where they do something: replacements, add/drops, or waivers that open with a phase (WaiverLogic.enabled's rule,
+    // read on the spec). A draft preset carries "no waivers" as an object (replace never, no swaps): E3's Outlast wore a Waivers tag
+    // while its Waivers page said "No waivers here".
+    const wv = isObj(ex.waivers) ? (ex.waivers as { replace?: string; windows?: { swaps?: number }; from?: unknown }) : null;
+    if (wv && (wv.replace !== "never" || (wv.windows?.swaps ?? 0) > 0 || !!wv.from)) put("move", "waivers");
     if (g.card && (gt.by === "pick" || gt.by === "draft")) put("main", "weeklyCard");
   }
   // The questions, each with its control, riders, lock and section.
@@ -262,6 +268,7 @@ export function compileGame(spec: Obj): GamePage {
       start: num(count.start),
       each: num(gt.each),
       raceTo: race,
+      refill: isObj(spec.extras) && isObj((spec.extras as Obj).waivers) && isObj(((spec.extras as Obj).waivers as Obj).from) ? String((((spec.extras as Obj).waivers as Obj).from as Obj).phase ?? "") || null : null,
       bank,
       captainTimes: captain,
       lives: num(sc.lives),

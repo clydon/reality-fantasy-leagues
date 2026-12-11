@@ -215,11 +215,12 @@ function worth(q: QuestionView): string {
 
 /** When a group of questions locks: "Locks Wed 8:05 PM · in 2 days", ticking inside the last day; a question about each game of a
  *  week locks one game at a time, the last at `at` (BACKLOG 382: "Each locks at its kickoff · the last Mon 8:15 PM"). */
-function LockLine({ at, closed, byGame = false }: { at: string | null; closed: boolean; byGame?: boolean }) {
+function LockLine({ at, closed, byGame = false, untilWatching = false }: { at: string | null; closed: boolean; byGame?: boolean; untilWatching?: boolean }) {
   const t = at ? Date.parse(at) : null;
   const now = useNow(t != null && ticks(t));
   if (closed) return <span className="text-[13px] font-semibold text-muted-foreground">Locked</span>;
-  if (t == null) return null;
+  // At your own pace starting the episode locks it, never a clock (E3's Outlast: "Locks Fri 9:12 AM · in 7 days" on a call still open after).
+  if (t == null) return untilWatching ? <span data-sheet-locks className="text-[13px] text-muted-foreground">Until you start watching</span> : null;
   return (
     <span data-sheet-locks className="text-[13px] tabular-nums text-muted-foreground">
       {byGame ? `Each locks at its kickoff · the last ${lockTime(t, now)}` : `Locks ${lockTime(t, now)} · ${calm(t, now)}`}
@@ -315,7 +316,8 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   const settled = closedOnes.filter((q) => q.verdict?.state === "known" && q.people.some((p) => p.you));
   const rightOnes = settled.filter((q) => q.people.find((p) => p.you)?.right).length;
   const firstLock = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity)).reduce((a, b) => Math.min(a, b), Infinity);
-  const until = Number.isFinite(firstLock) ? lockTime(firstLock) : "it locks";
+  // At your own pace no clock closes them: starting the episode does (one lock, one form: round e3r §8).
+  const until = Number.isFinite(firstLock) ? lockTime(firstLock) : d.untilWatching ? "you start watching" : "it locks";
   const answered = Math.max(0, ...open.map((q) => q.answered));
 
   const save = async () => {
@@ -356,7 +358,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
           <section key={g.key} data-sheet-group={g.key} className="mt-4 first:mt-1">
             <div className={`flex items-baseline justify-between gap-3 border-b border-border pb-1.5 ${place === "page" && groups.length === 1 ? "sr-only" : ""}`}>
               <b className="type-caption text-[15px] tracking-[0.04em] text-muted-foreground">{g.label}</b>
-              <LockLine at={lock} closed={!gOpen.length} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
+              <LockLine at={lock} closed={!gOpen.length} untilWatching={!!d.untilWatching} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
             </div>
             {g.list.map((q) => (
               <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={answerOf(q)} others={d.questions} onPlayer={onPlayer} titled={titled} />

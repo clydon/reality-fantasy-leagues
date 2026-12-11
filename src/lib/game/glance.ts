@@ -223,6 +223,21 @@ export interface GlanceCtx {
 }
 
 /** A game's glance, as the GameView's viewer sees it at their own mark. */
+/** Outlast's reach for your seat (round e3o; the race's own "could reach": OutlastStandings): your total, plus a point a boot for each of
+ *  your people still in as long as they last (the best of them outlasting every boot left), plus the finale call's points while it's
+ *  unsettled. Null for any other game, a reversed Outlast, and while a refill at a later stage is still to come. */
+export function outlastReachOf(g: GameView, value: number): { most: number; stillIn: number; call: number } | null {
+  if (g.page.facts.scoreBy !== "place" || g.page.facts.reverse || g.refill?.pending) return null;
+  const team = new Set(g.table.find((r) => r.you)?.team ?? []);
+  const stillIn = g.cast.filter((c) => team.has(c.id) && !c.left).length;
+  const onShow = g.cast.filter((c) => !c.left).length;
+  let more = 0;
+  for (let j = 0; j < stillIn; j++) more += Math.max(0, onShow - 1 - j);
+  const crowned = g.cast.some((c) => c.won);
+  const call = crowned ? 0 : g.page.questions.filter((q) => q.lock === "finale").reduce((n, q) => n + (q.points ?? 0), 0);
+  return { most: value + more + call, stillIn, call };
+}
+
 export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const watcher = !!ctx.watcher;
   const page = g.page;
@@ -337,7 +352,15 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       goal = ties.length ? `with ${ties.map(nameOf).join(", ")}` : b ? `${amount(you.value - b.value)} ahead of ${b.first}` : "";
     } else {
       standing = ties.length ? `Tied ${ord(you.place)}` : ord(you.place);
-      goal = `${amount(a.value - you.value)} to catch ${a.first}`;
+      const reach = outlastReachOf(g, you.value);
+      // Outlast (round e3o): a chase only where this seat's reach (boots left for its people still in, and the finale call while it's
+      // unsettled) can close it; never before a refill at a later stage has run (a refilled team can come back).
+      goal =
+        reach && reach.most < a.value
+          ? reach.stillIn === 0 && reach.call > 0
+            ? `can't catch ${a.first} · the call is your last ${amount(reach.call)}`
+            : `can't catch ${a.first}`
+          : `${amount(a.value - you.value)} to catch ${a.first}`;
     }
   }
 

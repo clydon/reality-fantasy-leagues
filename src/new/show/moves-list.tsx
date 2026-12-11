@@ -74,7 +74,8 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     if (!gl.now.editor || !["due", "set", "locked"].includes(gl.now.state)) continue;
     named.add(g.leagueId);
     // At your own pace on an aired episode, a move locks when you reveal it: its airtime has passed and isn't a deadline.
-    const paced = catchingUpIn(g);
+    // At your own pace, up to date or not, nothing locks at a clock time (round e3o: the call's row said "Locks Fri 9:12 AM").
+    const paced = catchingUpIn(g) || !!g.ownPace;
     const locks = paced ? null : gl.now.locks;
     rows.push({
       key: g.leagueId,
@@ -89,7 +90,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   // The moves no game's glance draws: a replacement owed, a draft's turn or start, Call it.
   for (const m of show.moves.filter(isRequired)) {
     if (named.has(m.leagueId) && ["lineup", "pick", "questions"].includes(m.kind)) continue;
-    const c = moveCard(m, seasonId, false, false, show.words.episode, show.words.names);
+    const c = moveCard(m, seasonId, false, games.length > 0 && games.every((g) => g.ownPace), show.words.episode, show.words.names);
     rows.push({
       key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
       title: c.title,

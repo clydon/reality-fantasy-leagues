@@ -71,6 +71,9 @@ export interface QuestionFace {
   id: string;
   name: string;
   photo: string | null;
+  /** A draft of teams nobody shares (Outlast): whose team they're on as you've seen it ("Yours", "Drive-by's", "Free"): in Outlast
+   *  that's what a call on them stakes (round e3o). Absent elsewhere. */
+  team?: string;
 }
 
 /** A13: one question of a trivia round (its key's, the bot's trivia research), as the round shows it: the right answer, why and its
@@ -225,6 +228,8 @@ export interface GameQuestions {
   /** Where you are (the last episode you've seen), or null when you see results as they come: a locked question past it says
    *  "once you've seen it", not "waiting". */
   mark: number | null;
+  /** At your own pace: no clock closes these questions, you do by starting the episode (the sheet says "until you start watching"). */
+  untilWatching?: boolean;
   /** Step A11 part 2b: in a game that knocks players out, the last episode that counted for you once you're out (as far as you've
    *  seen), else null: you answer nothing more. */
   out: number | null;
@@ -387,7 +392,19 @@ function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatG
   // F3 part 2: on a season played in groups the league doesn't hold (pairs), the groups going into the lock, from the format's
   // state over time ("Ann & Bea"); none when that isn't sure, unless the question follows the people (carry-on). A14 part 2: the
   // engine's (AnswerLogic.faces), which the bot's calls are checked against too.
-  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).map((f) => ({ id: f.id, name: f.name, photo: publicMediaSrc(f.photoUrl) }));
+  const g = StateLogic.gameOf(view) as { get?: { by?: string; own?: string } };
+  const teams = g.get?.by === "draft" && g.get?.own === "exclusive";
+  const teamOf = (id: string): string | undefined => {
+    if (!teams) return undefined;
+    const owners = view.castaways.find((c) => c.id === id)?.ownerIds ?? [];
+    if (owners.includes(playerId)) return "Yours";
+    const p = view.players.find((x) => x.id === owners[0]);
+    return p ? `${p.name.split(/\s+/)[0]}'s` : "Free";
+  };
+  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).map((f) => {
+    const team = teamOf(f.id);
+    return { id: f.id, name: f.name, photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
+  });
 }
 
 /** Why a group question on the timeline's groups (F3 part 2) has nothing to pick at an episode's lock, or null. */
@@ -618,6 +635,10 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   // (AnswerLogic.ownWeek: docs/PLAN-own-pace-games.md part 4).
   const ownWeek = StateLogic.AnswerLogic.ownWeek(h.state, me);
   const catching = StateLogic.GhostLogic.isCatchingUp(h.state, me) && !ownWeek;
+  // At your own pace, up to date or catching up, no clock closes a question: you do, by starting the episode that closes it (its late
+  // window, GhostLogic.lateWindow, keeps it open past airtime until you watch: AnswerLogic.closed). E3's Outlast playthrough found the
+  // finale call said "Locks Fri 9:12 AM" with a countdown while a change an hour after the finale aired was taken.
+  const untilWatching = ownWeek || (StateLogic.GhostLogic.ownPace(h.state) && StateLogic.GhostLogic.playsOwnPace(h.state, me));
   const mark = h.mark ?? Number.POSITIVE_INFINITY;
   const graded = StateLogic.AnswerLogic.grade(view, all, facts);
   const out: QuestionView[] = [];
@@ -702,7 +723,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       opensAfter: later,
       catchUp: behind && !catching ? seen : null,
       // At your own pace no clock closes it: you do, by revealing the episode (the page says so: game-page/model.ts).
-      closesAt: ownWeek ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
+      closesAt: untilWatching ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
       // A pairs question's faces are its pairs'; a side's (one game's: Pick'em on a matchup's game) its game's two teams.
       faces:
         later !== null
@@ -808,6 +829,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     cast,
     groups,
     mark: h.mark,
+    untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
@@ -1101,6 +1123,8 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
     behind,
     finale,
     ask: open.length === 1 ? open[0].ask : null,
+    points: open.length === 1 ? open[0].points : null,
+    called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
   };
@@ -1131,6 +1155,8 @@ export function sheetMoveText(m: SheetMove): string {
     const left = m.picks.of - m.picks.picked;
     return m.picks.picked ? `Finish your picks (${left} to go)` : `Make your picks (${m.picks.of} ${m.picks.of === 1 ? "game" : "games"})`;
   }
+  // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
+  if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
   return m.answered ? `Finish your sheet (${m.of - m.answered} to go)` : `Fill in your sheet (${m.of} ${m.of === 1 ? "question" : "questions"})`;
 }
 

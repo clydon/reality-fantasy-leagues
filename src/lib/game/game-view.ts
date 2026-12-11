@@ -34,6 +34,8 @@ export interface CastFace {
   role?: string | null;
   /** Left the game, as far as you've seen (a finalist too: `knocked` says who was knocked out). */
   left: boolean;
+  /** The show's winner (the Sole Survivor: out on the finale with a winner's exit), as far as you've seen: never "went home". */
+  won?: boolean;
   knocked: boolean;
   /** The episode they left in, when known. */
   out: number | null;
@@ -222,6 +224,9 @@ export interface SheetMove {
   finale: boolean;
   /** U1 step 2: the question's own words when exactly one is open ("Who goes home?"), for the game page's strip; else null. */
   ask?: string | null;
+  /** Round e3o: when exactly one is open, what it's worth (`+3`) and, once you've named someone, their name (`Your call: Joe`). */
+  points?: number | null;
+  called?: string | null;
   /** A question about each game of the episode (a slate's week): its first game's start and its last's, for the strip ("Under way ·
    *  last game Mon 8:15 PM": BACKLOG 382), and the next of them still to start (null once none is); absent otherwise. */
   games?: { first: string; last: string; next: string | null } | null;
@@ -306,6 +311,9 @@ export interface GameRefIn {
   archived?: boolean;
   /** A game at your own pace (docs/PLAN-own-pace-games.md): Tonight shows it as one plate (Pick · Watch · Reveal). */
   ownPace?: boolean;
+  /** A refill at a later stage (Outlast's "Refill at the merge": waivers from a phase), as far as you've seen: the episode it opens at
+   *  (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o). */
+  refill?: { phase: string; episode: number | null; pending: boolean } | null;
   /** U1 step 2: a stage of a game in stages (step A12: leagues.stage_of, its parent's league id), else null. */
   stageOf?: string | null;
   /** Who runs it: its Commissioners' seats (show-space.ts games), for "Waiting for Riley to start the draft". */
@@ -570,6 +578,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     players: everyone.length,
     rules: gameRules(view, undefined, game.newMoments),
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
+    refill: refillOf(view),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,
     cast: castOf(view),
@@ -880,12 +889,24 @@ export function castOf(view: LeagueState): CastFace[] {
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),
       left,
+      ...(left && StateLogic.isWinnerExit(view, c.exitMethod) ? { won: true } : {}),
       knocked: isKnockedOut(view, c),
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
       place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
       points: outlast ? castawayPoints(view, c) : pieces.hasActiveRoster ? (stats ? (stats.get(c.id) ?? 0) : castawayEventStats(view, c.id).total) : null,
     };
   });
+}
+
+/** A refill at a later stage (waivers from a phase), as this seat has seen it: still to come while the phase hasn't started or its
+ *  window is open (WaiverLogic.waiting, current). */
+function refillOf(view: LeagueState): GameView["refill"] {
+  const W = StateLogic.WaiverLogic;
+  const at = W.startsAt(view);
+  if (!at) return null;
+  const n = StateLogic.SpoilerLogic.latestWithResults(view);
+  const cur = W.current(view);
+  return { phase: at.phase, episode: at.at, pending: W.waiting(view, n) || (!!cur && cur.phase === "open" && cur.episode === at.at) };
 }
 
 /** The lineup still open past a behind seat's own (locked) week, on the game as it stands: its episode, its lock, whether a lineup

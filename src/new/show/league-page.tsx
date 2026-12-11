@@ -34,7 +34,7 @@ import { StatTable } from "../stats/stat-table";
 import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
-import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason } from "./league-moments";
+import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleNext, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -809,20 +809,25 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const rival = outlast ? (gl.you && gl.you.place > 1 ? gl.byPlace.filter((x) => x.value > gl.you!.value).sort((a, b) => a.value - b.value)[0] : gl.byPlace.find((x) => !x.you)) : null;
   const rivalIn = rival ? (wg.table.find((r) => r.playerId === rival.playerId)?.team ?? []).filter((id) => !wg.cast.find((c) => c.id === id)?.left).length : 0;
   const team = (wg.you?.team ?? []).map((id) => wg.cast.find((c) => c.id === id)).filter((c) => !!c);
-  const inn = team.filter((c) => !c.left);
-  const gone = team.filter((c) => c.left);
+  // The show's winner leads the team, never in Went home (BACKLOG 464's family on the page).
+  const champ = team.filter((c) => c.won);
+  const inn = [...champ, ...team.filter((c) => !c.left)];
+  const gone = team.filter((c) => c.left && !c.won);
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
+  // The finale call, while it isn't yours to make yet (it opens once you've seen the episode before the finale): not open, not made.
+  const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
+  const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
   const row = (c: (typeof team)[number]) => (
-    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "opacity-45" : ""}`}>
+    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left && !c.won ? "opacity-45" : ""}`}>
       <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })}>
-        <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left ? "grayscale" : ""}`} />
+        <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-[16px] ${c.left && !c.won ? "grayscale" : ""}`} />
       </button>
       <span className="min-w-0">
         <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-[15.5px] font-bold">
           {c.name}
         </button>
         <small className="text-[12.5px] text-muted-foreground">
-          {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "pt")}` : ""}` : outlast ? `${plural(c.points ?? 0, "pt")} · still in` : `${plural(c.points ?? 0, "pt")} this season`}
+          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "pt")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "pt")}` : ""}` : outlast ? `${plural(c.points ?? 0, "pt")} · still in` : `${plural(c.points ?? 0, "pt")} this season`}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
@@ -831,10 +836,10 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   );
   return (
     <Panel data="team">
-      <MineHead title="Your team" lock={`${inn.length} of ${team.length} still in`} />
+      <MineHead title="Your team" lock={champ.length ? `${firstName(champ[0].name)} won it all` : `${inn.length} of ${team.length} still in`} />
       {outlast ? (
         <p data-outlast-rate className="mb-1 mt-1 text-[14px] leading-snug text-muted-foreground">
-          <b className="text-[15px] text-foreground">{inn.length ? `${inn.length} still in: ${wg.page.facts.reverse ? `${inn.length} a boot less` : `+${inn.length} a boot`}` : "None of yours still in"}</b>
+          <b className="text-[15px] text-foreground">{champ.length ? `${firstName(champ[0].name)} won it all` : inn.length ? `${inn.length} still in: ${wg.page.facts.reverse ? `${inn.length} a boot less` : `+${inn.length} a boot`}` : "None of yours still in"}</b>
           {rival ? ` · ${rival.first}: ${rivalIn} still in` : ""}
         </p>
       ) : (
@@ -842,6 +847,16 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
       )}
       {inn.map(row)}
       {gone.length > 0 && <GoneList>{gone.map(row)}</GoneList>}
+      {/* The finale call before it opens (round e3o: a seat that couldn't make it yet was never told it existed): one quiet line. */}
+      {outlast && callBefore && (
+        <p data-call-later className="mt-3 text-[13.5px] leading-snug text-muted-foreground">
+          <b className="font-semibold text-foreground">The finale call</b> · {callBefore.ask} · +{num(callBefore.points)} · opens once you&apos;ve seen{" "}
+          {epName(show.words, episodesOf(show) - 1, "short")}
+          {wg.ownPace ? "" : ", before the finale airs"}
+        </p>
+      )}
+      {/* The finale seen, the season not decided yet (others still to play): how your call went, here, not only on Final (round e3o). */}
+      {outlast && !wg.over && wg.cast.some((c) => c.won) && <YourSeasonPicks show={show} wg={wg} />}
     </Panel>
   );
 }
@@ -1555,7 +1570,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
             {gl.goal && (
               <>
                 {" · "}
-                <b className="text-chyron-line">{gl.goal}</b>
+                <b className={/^can't catch/.test(gl.goal) ? "font-semibold text-muted-foreground" : "text-chyron-line"}>{gl.goal}</b>
               </>
             )}
           </p>

@@ -328,7 +328,7 @@ export function GameCard({ show, g, name, watcher = false, action = null }: { sh
       </>
     ) : gl.goal ? (
       <>
-        {gl.standing} · <b className="text-chyron-line">{gl.goal}</b>
+        {gl.standing} · <b className={/^can't catch/.test(gl.goal) ? "font-semibold text-muted-foreground" : "text-chyron-line"}>{gl.goal}</b>
       </>
     ) : (
       gl.standing

@@ -589,10 +589,12 @@ function SeasonBest({ show, wg, gl, champ }: { show: ShowData; wg: GameView; gl:
 }
 
 /** Your season picks, settled: "Who wins? You said Lewis: out Ep 6", "Final three: none right". */
-function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
+export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
   const q = useGameQuestions(show.header?.seasonId ?? "", wg.leagueId, null, true);
-  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known" && x.mine != null);
+  // Settled, yours or not: a call you never made is said too ("No call · Aubry won": round e3o, the Forgetter's Final said nothing).
+  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known");
   if (!settled.length) return null;
+  const champ = wg.cast.find((c) => c.won);
   const finalists = new Set(rightOf(settled.find((x) => (x.pick ?? 1) > 1)?.verdict));
   return (
     <section data-season-picks className="mt-4">
@@ -603,9 +605,21 @@ function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
         const me = (x.people ?? []).find((p) => p.you);
         const pts = me?.earned ?? 0;
         let words: string;
-        if ((x.pick ?? 1) === 1) {
+        if (!ids.length) {
+          words = champ && x.answer === "person" ? `No call · ${firstName(champ.name)} won` : "No answer";
+        } else if ((x.pick ?? 1) === 1) {
           const c = castOf(wg, ids[0]);
-          words = `You said ${firstName(c?.name)}: ${right.has(ids[0]) ? `right, ${signed(pts)}` : finalists.has(ids[0]) ? "made the final three" : c?.out ? `out ${epName(show.words, c.out, "short")}` : "not it"}`;
+          // A finalist by their finish, never "out Ep 13" (round e3o: the runner-up read as knocked out).
+          const how = right.has(ids[0])
+            ? null
+            : finalists.has(ids[0])
+              ? "made the final three"
+              : c?.place && c.out === Math.max(...wg.cast.map((y) => y.out ?? 0))
+                ? `finished ${ord(c.place)}`
+                : c?.out
+                  ? `out ${epName(show.words, c.out, "short")}`
+                  : "not it";
+          words = how === null ? `You called it: ${firstName(c?.name)} · ${signed(pts)}` : `You said ${firstName(c?.name)} · ${how}${champ ? ` · ${firstName(champ.name)} won` : ""}`;
         } else {
           const hit = ids.filter((i) => right.has(i)).length;
           words = `${andList(ids.map((i) => firstName(castOf(wg, i)?.name)))}: ${hit ? `${hit} right, ${signed(pts)}` : "none right"}`;
@@ -1796,8 +1810,11 @@ type OFace = GameView["cast"][number];
 export function outlastTeam(wg: GameView, playerId: string): OFace[] {
   const ids = wg.table.find((r) => r.playerId === playerId)?.team ?? [];
   const faces = ids.map((id) => castOf(wg, id)).filter((c): c is OFace => !!c);
-  return [...faces].sort((a, b) => Number(a.left) - Number(b.left) || (a.left ? (b.out ?? 0) - (a.out ?? 0) : (b.points ?? 0) - (a.points ?? 0)));
+  // The show's winner first (they won it all: never "went home", BACKLOG 464's family), then still in, then the rest, the latest out first.
+  return [...faces].sort((a, b) => Number(!!b.won) - Number(!!a.won) || Number(a.left) - Number(b.left) || (a.left ? (b.out ?? 0) - (a.out ?? 0) : (b.points ?? 0) - (a.points ?? 0)));
 }
+/** Gone home: left the show, and not as its winner. */
+export const wentHome = (c: { left: boolean; won?: boolean }) => c.left && !c.won;
 /** The most a team can still reach: its castaways still in as the last ones standing, the best of them outlasting every boot left. */
 export function outlastReach(wg: GameView, total: number, stillIn: number): number {
   const onShow = wg.cast.filter((c) => !c.left).length;
@@ -1808,11 +1825,12 @@ export function outlastReach(wg: GameView, total: number, stillIn: number): numb
 
 /** One castaway in a team's strip: face over first name, gone home greyed with its episode (the name always goes with the face). */
 function OutlastChip({ c, size = 40, onTap }: { c: OFace; size?: number; onTap: () => void }) {
+  const gone = wentHome(c);
   return (
-    <button type="button" data-outlast-face={c.left ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.left ? `, went home Ep ${c.out ?? ""}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
-      <Face src={c.photo} name={c.name} className={`rounded-[8px] ${c.left ? "opacity-40 grayscale" : ""}`} style={{ width: size, height: size }} />
-      <b className={`mt-0.5 max-w-full truncate text-[11.5px] leading-tight ${c.left ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
-      {c.left && <small className="text-[10.5px] leading-tight text-muted-foreground">Ep {c.out ?? "?"}</small>}
+    <button type="button" data-outlast-face={c.won ? "won" : gone ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.won ? ", won it all" : gone ? `, went home Ep ${c.out ?? ""}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
+      <Face src={c.photo} name={c.name} className={`rounded-[8px] ${gone ? "opacity-40 grayscale" : ""}`} style={{ width: size, height: size }} />
+      <b className={`mt-0.5 max-w-full truncate text-[11.5px] leading-tight ${gone ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
+      {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">Ep {c.out ?? "?"}</small>}
     </button>
   );
 }
@@ -1836,8 +1854,12 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
         <p className="text-[15px] leading-snug" data-outlast-night>
           <b>{epName(show.words, last, "short")}:</b>{" "}
           {/* (A double boot off the same teams is one line: "Maggie and Carter went home, both off your team".) */}
+          {/* The finale: the winner won it all, on whoever's team (never "went home, off your team": BACKLOG 464's family). */}
           {boot.length
-            ? [...new Set(boot.map((c) => whose(c.id)))].map((w) => { const xs = boot.filter((c) => whose(c.id) === w); return `${andList(xs.map((c) => firstName(c.name)))} went home, ${xs.length === 2 ? "both " : xs.length > 2 ? "all " : ""}${w}`; }).join(" · ")
+            ? [
+                ...boot.filter((c) => c.won).map((c) => `${firstName(c.name)} won it all, ${whose(c.id).replace(/^off /, "on ")}`),
+                ...[...new Set(boot.filter((c) => !c.won).map((c) => whose(c.id)))].map((w) => { const xs = boot.filter((c) => !c.won && whose(c.id) === w); return `${andList(xs.map((c) => firstName(c.name)))} went home, ${xs.length === 2 ? "both " : xs.length > 2 ? "all " : ""}${w}`; }),
+              ].join(" · ")
             : "nobody went home"}
         </p>
       )}
@@ -1845,6 +1867,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
         {gl.byPlace.map((p) => {
           const team = outlastTeam(wg, p.playerId);
           const inn = team.filter((c) => !c.left).length;
+          const champ = team.find((c) => c.won);
           return (
             <div key={p.playerId} data-outlast-row={p.you ? "you" : p.first} className={`-mx-3 border-t border-border px-3 py-2.5 first:border-t-0 ${p.you ? "bg-gradient-to-r from-chyron/15 to-transparent" : ""}`}>
               <div className="grid grid-cols-[22px_30px_minmax(0,1fr)_auto] items-center gap-x-2.5">
@@ -1853,7 +1876,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                 <button type="button" onClick={() => (p.you ? drill.open({ kind: "person", playerId: p.playerId, episode: null }) : drill.open({ kind: "you-them", playerId: p.playerId }))} className="min-w-0 text-left">
                   <b className="block truncate text-[16px]">{p.you ? "You" : p.first}</b>
                   <small className="block text-[13px] leading-snug text-muted-foreground">
-                    {inn ? `${inn} still in · ${rev ? `${inn} a boot less` : `+${inn} a boot`}` : "none still in"}
+                    {champ ? `${firstName(champ.name)} won it all` : inn ? `${inn} still in · ${rev ? `${inn} a boot less` : `+${inn} a boot`}` : "none still in"}
                     {!rev && inn > 0 ? ` · could reach ${num(outlastReach(wg, p.value, inn))}` : ""}
                   </small>
                 </button>
@@ -1893,11 +1916,11 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
           return (
             <div key={c.id} data-outlast-boot className="mb-2 grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 rounded-[12px] bg-secondary p-2.5">
               <button type="button" aria-label={c.name} onClick={() => cast(c.id)}>
-                <Face src={c.photo} name={c.name} className="size-14 rounded-[10px] grayscale" />
+                <Face src={c.photo} name={c.name} className={`size-14 rounded-[10px] ${c.won ? "" : "grayscale"}`} />
               </button>
               <span className="min-w-0">
                 <b className="block text-[16.5px]">
-                  {firstName(c.name)} went home{c.place ? ` · ${ord(c.place)}` : ""}
+                  {c.won ? `${firstName(c.name)} won it all` : `${firstName(c.name)} went home${c.place ? ` · ${ord(c.place)}` : ""}`}
                 </b>
                 <small className="text-[14px] text-muted-foreground">
                   {hs.length ? `Off ${andList(hs.map((h) => (h.you ? "your" : `${h.first}'s`)))} team${hs.length > 1 ? "s" : ""}.` : "On nobody's team."} Everyone still in earned a point.

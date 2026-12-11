@@ -374,17 +374,20 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   if (pool?.out != null) return { kind: "out", tag: "Out", tone: "quiet", title: `Out since ${epName(ctx.words, pool.out)}`, line: pool.buyBack ? "You can buy back in: it's in Your moves" : "Your streak stands where it ended", due: false, inPlace: false, go: pool.buyBack ? { tab: "pool" } : null };
   if (sheet) {
     const left = sheet.of - sheet.answered;
-    // Catching up at your own pace, nothing but your reveal locks it (docs/PLAN-own-pace-games.md part 4), as a pick there.
+    // At your own pace (catching up or not) nothing but starting the episode locks it (docs/PLAN-own-pace-games.md part 4), as a pick there.
     // A week of games locks one game at a time: the soonest to lock, not the last (the strip says the last: BACKLOG 382).
-    const lock = sheet.games?.next ? `Next game locks ${ctx.when(sheet.games.next)}` : sheet.closesAt ? `Locks ${ctx.when(sheet.closesAt)}` : g.catchingUp && g.pace ? "Until you start watching" : airs ? `Locks ${airs}` : "Open now";
+    const lock = sheet.games?.next ? `Next game locks ${ctx.when(sheet.games.next)}` : sheet.closesAt ? `Locks ${ctx.when(sheet.closesAt)}` : (g.catchingUp && g.pace) || g.ownPace ? "Until you start watching" : airs ? `Locks ${airs}` : "Open now";
     // A single question says itself ("Who goes home?").
     const title = sheet.of === 1 && sheet.ask ? sheet.ask : sheet.finale ? `${plural(left, "finale pick")} to make` : `${plural(left, "question")}${sheet.episode ? ` for ${epName(ctx.words, sheet.episode)}` : ""}`;
-    return { kind: "answers", tag: left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: lock, due: true, inPlace, go: { sheet: true } };
+    // One call with its worth (Outlast's "Who wins?": round e3o): "Your call", and what it's worth beside its one lock.
+    const one = sheet.of === 1 && sheet.points != null;
+    return { kind: "answers", tag: one ? "Your call" : left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: one ? `+${sheet.points} · ${lock.replace(/^Until/, "until").replace(/^Locks/, "locks")}` : lock, due: true, inPlace, go: { sheet: true } };
   }
   // Every answer in: still made in place (to see or change), the strip quiet.
   if (g.sheet && g.sheet.of > 0 && inPlace) {
-    const lock = g.sheet.closesAt ? ctx.when(g.sheet.closesAt) : g.catchingUp && g.pace ? "you start watching" : airs;
-    return { kind: "answers", tag: "Set", tone: "quiet", title: g.sheet.of === 1 ? "Your answer is in" : `Your ${g.sheet.of} answers are in`, line: g.sheet.games?.next ? "Change each pick until its game starts" : lock ? `Change until ${lock}` : "Change until it locks", due: false, inPlace, go: { sheet: true } };
+    const lock = g.sheet.closesAt ? ctx.when(g.sheet.closesAt) : (g.catchingUp && g.pace) || g.ownPace ? "you start watching" : airs;
+    const called = g.sheet.of === 1 && g.sheet.called ? g.sheet.called.split(/\s+/)[0] : null;
+    return { kind: "answers", tag: "Set", tone: "quiet", title: called ? `Your call: ${called}` : g.sheet.of === 1 ? "Your answer is in" : `Your ${g.sheet.of} answers are in`, line: g.sheet.games?.next ? "Change each pick until its game starts" : lock ? `Change until ${lock}` : "Change until it locks", due: false, inPlace, go: { sheet: true } };
   }
   if (g.bingo?.open) return { kind: "bingo", tag: "Bingo", tone: "chy", title: `Your card for ${epName(ctx.words, g.bingo.episode)}`, line: `Tick it as it airs · ${plural(g.bingo.ticked, "square")} so far`, due: true, inPlace: false, go: { bingo: g.bingo.episode } };
   if (g.call?.open && g.call.made < g.call.of) return { kind: "calls", tag: "Your calls", tone: "chy", title: `${plural(g.call.of - g.call.made, "call")} for ${epName(ctx.words, g.call.episode)}`, line: g.call.airsAt ? `Locks ${ctx.when(g.call.airsAt)}` : "Before it airs", due: true, inPlace: false, go: { call: g.call.episode } };
@@ -505,7 +508,7 @@ function chipsOf(page: GamePage, line: string, twists?: GameView["twists"], word
   add(has(page, "move", "vote"), "The couch votes");
   add(has(page, "move", "host"), "A host writes the card");
   add(has(page, "move", "squares"), "Squares");
-  add(has(page, "move", "waivers"), "Waivers");
+  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : "Waivers");
   add(has(page, "rider", "beat"), "Beat the bot");
   add(has(page, "rider", "stake") && !!f.bank, `A bank of ${f.bank}`);
   // A tag the short line already says goes ("3 lives" beside "· 3 lives", "The cut" beside "Lowest score is cut", "Buy back in"
