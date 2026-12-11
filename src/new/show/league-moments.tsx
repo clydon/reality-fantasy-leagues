@@ -389,7 +389,8 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
         )}
         <small className="mt-0.5 block text-[13px] text-muted-foreground">{words}</small>
         <span className={`type-num mt-2 grid w-full place-items-center rounded-t-[8px] text-[26px] ${step === 1 ? "h-[84px] bg-foreground text-background" : step === 2 ? "h-[58px] bg-secondary text-muted-foreground" : "h-[40px] bg-secondary text-muted-foreground"}`}>
-          {ps.length > 1 ? `T${place}` : ord(place)}
+          {/* A tie's plate already says "Tied 1st": the step its place alone. */}
+          {ord(place)}
         </span>
       </div>
     );

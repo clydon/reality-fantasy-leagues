@@ -283,8 +283,9 @@ export interface RevealGame {
   streak?: { from: number; to: number };
   /** A pool with lives (round e3p): lives before and after the night, of how many, and whether it put them out or they bought back. */
   lives?: { from: number; to: number; of: number; out: boolean; back: boolean };
-  /** A pool with lives: who else went out tonight (first names), and how many are still standing after it. */
-  pool?: { out: string[]; standing: number };
+  /** A pool with lives: who else went out tonight (first names), how many are still standing after it, and whether this seat won by
+   *  going out last (everyone out, nobody after it). */
+  pool?: { out: string[]; standing: number; won?: boolean };
   /** Who it's about, as plates: the pool's pick (`in` survived, `out` went home); Outlast's team, still in, `out` in this episode
    *  or `gone` before it (`outEp`). */
   faces?: (RevealFace & { fate: "in" | "out" | "gone"; outEp?: number | null })[];
@@ -376,13 +377,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       // or the pick and its backups all gone before the episode (no pick stood: a miss).
       const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
       const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
-      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : "Your streak starts again";
+      // Out for good this night (round e3p): never "starts again" (there's no again).
+      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : row.out ? "Out of lives" : "Your streak starts again";
       // Lives (round e3p): the night's change, and the pool's news (who else went out, how many stand).
       const livesOf = StateLogic.PickEmLogic.parts(after)?.lives ?? null;
       const prevLives = rows.filter((r) => r.episode < n && r.lives != null).slice(-1)[0]?.lives ?? livesOf;
       const lives = Number.isInteger(livesOf) && livesOf! > 0 ? { from: prevLives ?? livesOf!, to: row.lives ?? prevLives ?? livesOf!, of: livesOf!, out: !!row.out, back: typeof row.boughtBack === "number" } : undefined;
       const field = lives ? after.players.filter((p) => !p.ghost && p.active !== false).map((p) => ({ p, h: StateLogic.pickEmHistory(after, p.id) })) : [];
-      const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing: field.filter((x) => x.h.out == null).length } : undefined;
+      const standing = lives ? field.filter((x) => x.h.out == null).length : 0;
+      // Everyone out, and this seat among the last to go (it went out tonight, nobody later): it won, tied or alone (last one standing's
+      // rule: the last out wins). The reveal said "Out of lives · 0 still standing" to a winner.
+      const lastOut = !!lives && !!row.out && standing === 0 && field.every((x) => x.h.out == null || x.h.out <= n);
+      const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing, won: lastOut } : undefined;
       part = {
         ...base,
         title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,

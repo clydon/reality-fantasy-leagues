@@ -1087,7 +1087,9 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
       )}
       {g.pool && (g.pool.out.length > 0 || g.lives?.out) && (
         <p data-pool-news className="mt-2 text-[15px] leading-snug text-muted-foreground">
-          {[g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
+          {g.pool.won
+            ? `Everyone's out · you went out last${g.pool.out.length ? `, with ${g.pool.out.join(" and ")}` : ""}: you won${g.pool.out.length ? ", tied" : ""}`
+            : [g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
         </p>
       )}
       {n > 0 && n <= 24 && !ended && (
