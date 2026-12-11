@@ -39,6 +39,8 @@ E3's case `e2e-play.js --waivers=noclaim`: 182/182 weekly checks at own pace and
 passing; confirming runs after the add/drop rename (62/62 through Ep 6, own pace), no words over words. The Fantasy league replayed six
 ways, every mark passing but one standings read whose tab tap was lost under load. Story: https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN.
 
+**Approved by the user ("Looks good", 2026-12-10).**
+
 ## Open (BACKLOG 457)
 
 Claiming without revealing (the user's call); the couch's Weekly Start/Bench has auto-fill off (the commissioner's call, production);

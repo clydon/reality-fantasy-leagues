@@ -312,15 +312,14 @@ Newest first. The plan or archive section named holds the detail.
   confirmed but a seat behind in a strict pool. The user took both of BACKLOG 453's calls and they're built and confirmed six ways (a behind seat
   picks without spoilers, with backups; own pace says "Fan leads · still to play" until everyone standing has played); story
   https://claude.ai/artifact/6gELgcos9HV7ab2fPefGk7. **Midseason moves you can't miss (round e3m, 2026-12-10, branch e3-midseason,
-  not pushed; waiting on the user's review):** diagnosed on production read only (Weekly Start/Bench: auto-fill off, free agency off,
+  not pushed; approved by the user, "Looks good"):** diagnosed on production read only (Weekly Start/Bench: auto-fill off, free agency off,
   only when short; Joanna let four waiver weeks pass, a seat behind was told nothing, a missed week never said); designed
   (docs/design-round/e3m-spec.md, -first-view, -shape, -check) and built: the week's time and an add/drop window said to every seat,
   revealed or not, what's owed from the seat's own mark, a missed week or window said once seen, only-when-short as spots, a full team
   told a window is open (the user's follow-up), and "swap" renamed **add/drop** everywhere (the user). E3's new case `e2e-play.js
   --waivers=noclaim` (the couch's real settings set in Backstage; the Forgetter and the Fan never claim): 182/182 own, 197/197 strict;
   the Fantasy league replayed six ways, every mark passes (one standings tab tap lost under load); story
-  https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN. Left: BACKLOG 457. **Next, after the
-  user's review:** the pool's design round (BACKLOG 452 with 455) with BACKLOG 456's two tools first, then the betting pool, a sports
+  https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN. Left: BACKLOG 457. **Next:** the pool's design round (BACKLOG 452 with 455) with BACKLOG 456's two tools first, then the betting pool, a sports
   tape and the NFL lineup, the rest, every other idea by writes, E4.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
