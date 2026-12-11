@@ -128,6 +128,51 @@ function screensOfFile(file) {
   return screens().filter((s) => s.files.some((f) => (f.endsWith("/") ? file.startsWith(f) : file === f))).map((s) => s.screen);
 }
 
+/** Who imports each file under src/ (relative and @/ imports, resolved to a file): so a component the map doesn't name reaches the
+ *  screens that draw it. */
+let IMPORTERS = null;
+function importers() {
+  if (IMPORTERS) return IMPORTERS;
+  IMPORTERS = new Map();
+  const all = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.posix.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|jsx?|mjs|cjs)$/.test(e.name)) all.push(p);
+    }
+  };
+  if (fs.existsSync("src")) walk("src");
+  const known = new Set(all);
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/") ? path.posix.join("src", spec.slice(2)) : spec.startsWith(".") ? path.posix.join(path.posix.dirname(from), spec) : null;
+    if (!base) return null;
+    for (const c of [base, ...[".tsx", ".ts", ".js", ".jsx", ".mjs", ".cjs"].map((x) => base + x), ...["tsx", "ts", "js"].map((x) => `${base}/index.${x}`)]) if (known.has(c)) return c;
+    return null;
+  };
+  for (const f of all) {
+    const text = fs.readFileSync(f, "utf8");
+    for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*|require\(\s*)["']([^"']+)["']/g)) {
+      const to = resolve(f, m[1]);
+      if (to && to !== f) IMPORTERS.set(to, [...(IMPORTERS.get(to) || []), f]);
+    }
+  }
+  return IMPORTERS;
+}
+/** The nearest screens a file is drawn on, through what imports it (up to four steps): [] when none is named. */
+function screensThrough(file, depth = 4) {
+  const seen = new Set([file]);
+  let ring = [file];
+  for (let i = 0; i < depth && ring.length; i++) {
+    const next = [...new Set(ring.flatMap((f) => importers().get(f) || []))].filter((f) => !seen.has(f));
+    next.forEach((f) => seen.add(f));
+    const found = [...new Set(next.flatMap(screensOfFile))];
+    if (found.length) return { screens: found, via: next.filter((f) => screensOfFile(f).length).slice(0, 3) };
+    ring = next;
+  }
+  return { screens: [], via: [] };
+}
+
 // ---------- the engine's blocks and the bases that play them ----------
 
 /** state-logic.js's classes by the Start a game bases (start-gallery/bases.json) whose games run them: a best reading of each
@@ -192,14 +237,18 @@ function analyze(changes) {
     if (/^scripts\/dev-test\/(e2e-create|browser|playtest|tapes|motion|overlaps|test-art)\.js$/.test(f)) return is("harness", "a tool the runs play through");
     if (/^(package(-lock)?\.json|next\.config\.\w+|tsconfig\.json|postcss\.config\.\w+|eslint\.config\.\w+)$/.test(f)) return is("config", "the build's settings: the dev server restarts");
     if (/^db\/[^/]+\.js$/.test(f)) return is("results", "a job or research that writes as the season plays (results filed, the clock's jobs)");
-    const sc = screensOfFile(f);
-    if (/^src\/(new|components)\/|^src\/app\/\(new\)\/|\.css$|^src\/app\/.*\/(page|layout)\.tsx$/.test(f)) return is("screen", sc.length ? `a screen: ${sc.join(", ")}` : "a screen the map doesn't name", { screens: sc });
-    if (/^src\/lib\//.test(f)) return is("read", sc.length ? `a read behind ${sc.join(", ")}` : "a server or view read the map doesn't name", { screens: sc });
+    const own = screensOfFile(f);
+    // Not named in the map: the screens that import it (a sheet, a card, a part of the watch along).
+    const thru = own.length || !/^src\//.test(f) ? null : screensThrough(f);
+    const sc = own.length ? own : thru ? thru.screens : [];
+    const via = thru && thru.screens.length ? ` (through ${thru.via.join(", ")})` : "";
+    if (/^src\/(new|components)\/|^src\/app\/\(new\)\/|\.css$|^src\/app\/.*\/(page|layout)\.tsx$/.test(f)) return is("screen", sc.length ? `a screen: ${sc.join(", ")}${via}` : "a screen the map doesn't name", { screens: sc });
+    if (/^src\/lib\//.test(f)) return is("read", sc.length ? `a read behind ${sc.join(", ")}${via}` : "a server or view read the map doesn't name", { screens: sc });
     return is("other", "not in the impact map (add it to e2e-impact.js)");
   });
 }
 
-module.exports = { changed, analyze, declsOf, screensOfMap, screensOfFile, readsOf, screens, CLASS_BASES, READS };
+module.exports = { changed, analyze, declsOf, screensOfMap, screensOfFile, screensThrough, readsOf, screens, CLASS_BASES, READS };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

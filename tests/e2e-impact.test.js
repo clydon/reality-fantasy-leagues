@@ -3,6 +3,7 @@
 // history): a file's class from its path and the declarations its changed lines sit in (state-logic.js's blocks by class, a route's
 // GET or POST, the driver's checks or its playing), the screens read from docs/UI-REVIEW-MAP.md's table, and the time shift (ISO
 // times and dates in JSON moved, the engine's 1970 sentinel and plain words left). Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
@@ -94,4 +95,14 @@ test("a run's roots: its show by slug and every game on it", () => {
   const roots = CP.rootsOf({ showSlug: "zt-e2e-play-x" });
   assert.deepEqual(roots.map((r) => r.table), ["shows", "leagues"]);
   assert.ok(roots.every((r) => r.params[0] === "zt-e2e-play-x"));
+});
+
+test("a component the map doesn't name reaches the screens that import it", () => {
+  // The watch along's parts are imported by src/new/show/watch-along.tsx, the map's Watch along row: so a change to one is a watch look.
+  const t = I.screensThrough("src/new/show/live-view.tsx");
+  assert.ok(t.screens.some((s) => /^Watch along/.test(s)), JSON.stringify(t));
+  assert.ok(t.via.includes("src/new/show/watch-along.tsx"));
+  const row = one("src/new/show/live-cards.tsx");
+  assert.equal(row.kind, "screen");
+  assert.match(row.why, /Watch along.*through src\/new\/show\/watch-along\.tsx/);
 });

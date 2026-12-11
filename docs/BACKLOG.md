@@ -927,12 +927,39 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**462. What the E3 packs don't carry (the three reviewers' `missing` lists, 2026-12-11; .ui-atlas/review/e3-fast-looks/review.md,
+"What the packs didn't carry").** Fixed on branch e3-fast the same day: the watch along was never shot (every watch frame since round
+e3 was its Start sheet: lives-* too); a waiver guard claimed a changed mind with one castaway left ("undefined tapped"); the first
+mark was packed with Ep 1's results push. Left, in two kinds. **Sheets a look could open** (reads: cheap, a `look --open` pass): the
+lineup sheet's Stats tab and presets, How it plays and the rules, "How waivers work here", Past waivers, Everyone's moves, Watch the run
+again, the Scores tab, what See the final / Ep 13 recap / Share your night open, the claim sheet from the game page, the bell's inbox
+rendered, the hub; `-full` frames for the draft, the lineup sheets and Waivers; the standings grid scrolled to its first episodes.
+**States the season never plays** (a run's own choices): the Forgetter at a mark inside its forgotten week, the Drive-by mid-binge, a
+seat behind revealing with a short lineup (is it warned?), a seat changing an open lineup and the others' standings after it, a
+free-agent pickup, the bots' own moves, the finale's watch along, the watch along with something scored, the couch talking, the game row opened, or for a seat behind or at its own pace from the start (every frame is 42:00 into a live airing), each frame's clock beside it (strict's Manage page says Ep 1 is open
+"until Wed 8:00 PM" while its sheet says "locks Fri 1:14 PM": unexplained, not yet a finding). Size S (the opens), M (the states).
+
+**461. The design list from the Fantasy league's review on look frames (2026-12-11; .ui-atlas/review/e3-fast-looks/review.md, three
+reviewers on 84 screens: 9 broken, 40 needs a change, 35 as intended).** The first review read off checkpoints (BACKLOG 459), after
+rounds e3r and e3m. **Broken:** (1) own pace calls the season "Final · Drive-by won" while the Fan, behind, still has Ep 12 open, and
+an own-pace seat's unwatched, unlocked weeks read as settled in everyone's standings grid (their scores move between marks: the Fan's
+Ep 11 is -1 at the eve, +2 at the end); (2) the reveal's standings table colours seats by initial (Fan and Forgetter both orange,
+everywhere else apart); (3) reveals don't end on the next move: the Fan's ends on "Reveal Episode 11" with that lineup short (revealing
+locks it, unwarned; the Fan lost by 8.5 with two empty spots), the Tinkerer's eve on "Done" with two replacements owed, the finale's
+never says who won ("You're 1st, 8.5 ahead"), solo's says "73% … so far". **Needs a change, the most-asked:** a waiver pickup lands
+silently on the bench while it outscores the starters; the finale is never named on its eve or in the reveal button, with no stakes
+line; a short lineup saves on the same yellow "Save" as a full one and the Fan got no reminder of empty spots from Ep 8; the Games tab's
+chip says "Lineup set" with replacements owed and folds a finished game to "No firsts yet"; the draft card says "0 of 5" after Back
+while the draft holds 3; the "Bench someone first" toast covers the row and stays after Save; the nudge preview names episode 2 after
+Ep 1's save; solo still says "1st", "everyone" and "first come, first served"; "Weekly Lineup" for the game's name, "1 pts", tribe
+names like placeholders. **The watch along (its first review: it was never shot before):** its face strip is the cast, not your starters (yours are a collapsed "Your 3 starters · Ep 7" with no faces); "1st · 0.0" in every run reads as the season's place (bots' seat was 5th); nothing says where tonight's points come from or what each starter can still earn; solo at own pace still says "the couch" with a Couch filter; the computer player is nowhere; strict's Start sheet shows no game line ("locked at airtime: A, B, C"). The rest by screen in review.md. For the next E3 fix batch with BACKLOG 460, through a design round. Size M.
+
 **460. The move sheet for a seat behind in a game played together (found 2026-12-10 by E3's move-sheet check, left alone for the
 next E3 fix batch).** The Fantasy league at strict, the Fan watched through Ep 5 at mid-season: Tonight's strip says "Ep 8 lineup ·
 Locks Thu 9:03 PM · your lineup carries over", but the sheet it opens says "Your moves · Episode 6 · change it until you start watching"
 (own pace's words, for an episode that aired and is locked for everyone) and offers only "Reveal Episode 6 first", never the Ep 8
 lineup without spoilers that the game page's row ahead opens (`look --mark=mid` on fantasy-couch-strict, behind-4-move-sheet.jpg; the
-six-way replay the same night: the Fan at mid and at the eve in both strict games, couch and bots, the only checks that failed). Why
+six-way replay the same night: the Fan at mid and at the eve in both strict games, couch and bots, the only checks that failed). **The Drive-by too (2026-12-11, the moves-night looks: `look --mark=ep7-moves` and `ep12-moves` at strict, couch and bots):** on the night of a move, whoever is behind gets it, not only the Fan: the Drive-by (watched through Ep 0 at Ep 7, through 7 at Ep 12) is offered "Reveal Episode 1 first" and "Reveal Episode 8 first", so the binge archetype can't set a lineup without the reveal either. Why
 it wasn't caught before: the driver read the first `[role=dialog]`, and Tonight keeps the reveal's dialog mounted, hidden, ahead of the
 sheet, so every run's move-sheet words read as "" and its checks never ran (fixed on branch e3-fast: `[role=dialog]:visible`). The
 lives-* runs' move sheets were never checked either: worth one `look` per mark there before their story's claims rest on it. Size S.
@@ -941,7 +968,7 @@ lives-* runs' move sheets were never checked either: worth one `look` per mark t
 confidence in coverage ... at this rate we'd get a game or two done a day").** **(1) and (2) built 2026-12-10 on branch `e3-fast`
 (not merged; PLAN-e2e-games.md, "Faster runs at the same confidence"): `look --mark`, `run --from`, `plan [--go]`. (3) and (5) built
 the same day: `e2e-serve.js`, waits on the page's own markers, sessions kept, no embedding in test seasons; a seat's look 72 s to 20 s,
-a replay to Ep 7 about 15 min to under 3. Left: (4), the season by writes (now the smallest gain: an episode plays in about 15 s).**
+a replay to Ep 7 about 15 min to under 3. Left: (4), the season by writes (now the smallest gain: an episode plays in about 15 s). Proven 2026-12-11 on a second base (the Survival pool, `--name`) and by a three-reviewer round on look frames from the planner's own big-redesign plan (PLAN-e2e-games.md, "The gap closed"; its findings BACKLOG 461, its gaps 462).**
 A 13-episode run takes about an hour (three at once on
 one dev server), and every fix replayed whole seasons. In order: (1) **checkpoints at the marks**: each run saves its zt rows (the
 league, the season copy, memberships, marks, results) at each mark; `look --mark=<mark>` restores one and re-reads it, so a

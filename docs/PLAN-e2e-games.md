@@ -311,6 +311,21 @@ moment it touches, not by replaying seasons:
   and the six-way replay as each step's final gate.
 - **Safety:** a run holds `running.json` and a look waits for it (a look restores the rows under a run); the driver, e2e-create.js
   and test-art.js now use the database `.env.local` names (they defaulted to the main folder's, even in a lane).
+- **The gap closed (2026-12-11): a second base, and a review on look frames.** *A second base:* the Survival pool played whole
+  under its own name (`run --base=lives --name=pool-couch-own --seats=5`: a run's own name and its own people, so it never shares a
+  folder, rows or a Tonight with another run; `e2e-create.js up --shards=5` makes the fifth set) in about 7 minutes, every mark passing
+  (48, 44, 46, 52); `look --mark=mid` on it restored and re-read in 65 s, 0 changed against its mid. *A big redesign end to end:* the
+  planner given the game page, Tonight, the Games tab, the lineup sheet and the watch along's live view picked the mode "big redesign"
+  and 45 looks on the seven fantasy runs (every mark and seat, the watch along at Ep 1, mid, eve), ran them with `--go --jobs=2` in about
+  13 minutes (0 changed against every mark; the only failures BACKLOG 460, now with the Drive-by too), and `ui-review.js pack --looks`
+  made the three groups (first with mid, eve with the end, the moves: the packer still made five until now). *The three reviewers*
+  read them against the rubric: 84 screens, 9 broken, 40 needing a change, the design list BACKLOG 461; each listed what the pack didn't
+  carry (`missing`, merged into review.md): BACKLOG 462. *What the review found in the tools, fixed the same day:* the watch along had
+  never been shot (every watch frame since round e3, the lives-* runs' too, was its Start sheet: the driver now shoots the sheet, taps
+  Start and shoots the live view, after the late moves so own pace's probe still saves first); the first mark was packed with Ep 1's
+  results push; a waiver guard claimed a changed mind with one castaway left; a one-seat look replaced the checkpoint's look of every
+  seat (it adds to it now); the planner said "every mark" for a component the map doesn't name and never shot the watch along for one
+  (it follows the file's importers to their screens now: `screensThrough`), and didn't say why it skipped the noclaim run.
 
 ## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
 capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,

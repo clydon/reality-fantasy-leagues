@@ -19,7 +19,7 @@
 //
 //   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
-//        a run is <base>-<case>-<pace>; it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
+//        a run is <base>-<case>-<pace> (or --name=<run>, with --seats=k so its people play no other run); it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //        --waivers=noclaim: midseason moves you can't miss (PLAN-e2e-games.md, E3's coverage map; round e3m): the game's waivers
 //        set as the couch's real Weekly Start/Bench (Backstage, as a commissioner would: swap windows every 3 episodes with 2
@@ -104,7 +104,11 @@ if (!["own", "strict"].includes(PACE)) throw new Error("--pace is own or strict"
 const BASE_ID = opt("base", "fantasy");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
 const NOCLAIM = opt("waivers") === "noclaim";
-const RUN = `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
+// --name=<run>: a run's own name in place of <base>-<case>-<pace>, so a second run of one base (or another session's) never shares
+// a folder or zt rows; pair it with --seats=k (e2e-create.js up --shards=k) so its people aren't in another run's games.
+const NAMED = opt("name", null);
+if (NAMED && !/^[a-z0-9][a-z0-9-]*$/.test(NAMED)) throw new Error("--name is lowercase letters, digits and -");
+const RUN = NAMED || `${BASE_ID}-${CASE}-${PACE}${NOCLAIM ? "-noclaim" : ""}`;
 const ROOT = path.resolve(".ui-atlas/e2e/play");
 const OUT = path.join(ROOT, RUN);
 const CHECKPOINT = path.join(OUT, "run.json");
@@ -1301,12 +1305,13 @@ async function season(r) {
     await setClock(r, n, 90 * 60 * 1000);
     await remindJob(r);
     if (!(await setClock(r, n, -3600 * 1000))) r.problems.push(`Ep ${n}: the schedule has no time for it, so its airing can't be put behind now`);
-    // On air: the watch along as the playing seat sees it (the user, 2026-12-10), on the first episode, mid-season and the finale's eve.
-    if (n === 1 || n === M.mid || n === M.eve) await watchAlongShots(r, n);
     // The hourly job at airtime, as it runs before any results come in: a week closes there (autoFill: replacements still owed are
     // filled), a claim due runs.
     await require("../../db/waivers.js").runWaivers(pool(), { leagueIds: [r.leagueId], log: (l) => (r.episodes[n].job ||= []).push(l) });
     await lateMoves(r, n);
+    // On air: the watch along as the playing seat sees it (the user, 2026-12-10), on the first episode, mid-season and the finale's eve:
+    // after the late moves, since its Start begins the seat's watching (own pace's probe saves once more before that).
+    if (n === 1 || n === M.mid || n === M.eve) await watchAlongShots(r, n);
     await results(r, n);
     // The results restamp the next episode's date from their research: the clock again, now with the episode over (three hours since
     // it aired: results land after it ends, and playing together "Seen it?" asks only then). Then the hourly job, as it would run
@@ -1376,8 +1381,9 @@ async function claims(r, n) {
     await p.waitForTimeout(1500);
     await E2E.shot(p, path.join(dir, `ep${n}-waivers-saved.jpg`));
     e.waivers.claim = { who: names[0], button: label, guard: label.includes(names[0].split(" ")[0]) ? "the changed mind took the last tapped" : `the button says "${label}" after tapping ${names[0]} last` };
-    if (!label.includes(names[0].split(" ")[0])) (r.guards ||= []).push({ at: `Ep ${n}`, what: `Waivers: ${names[1]} tapped, then ${names[0]}`, expect: `${names[0]} comes in`, ok: false, saw: label });
-    else (r.guards ||= []).push({ at: `Ep ${n}`, what: `Waivers: ${names[1]} tapped, then ${names[0]} (a changed mind)`, expect: `${names[0]} comes in`, ok: true, saw: label });
+    // One free castaway left (the finale's week): no changed mind to test, only the one tap.
+    const what = names[1] ? `Waivers: ${names[1]} tapped, then ${names[0]} (a changed mind)` : `Waivers: ${names[0]}, the one free castaway, tapped`;
+    (r.guards ||= []).push({ at: `Ep ${n}`, what, expect: `${names[0]} comes in`, ok: label.includes(names[0].split(" ")[0]), saw: label });
   } catch (err) {
     await E2E.shot(p, path.join(dir, `ep${n}-waivers-stopped.jpg`)).catch(() => {});
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
@@ -1416,6 +1422,16 @@ async function watchAlongShots(r, n, dirName = "watch") {
   try {
     const { page: p } = await browser(r);
     await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=watch&ep=${n}`, { waitUntil: "domcontentloaded" });
+    // The Start sheet first (what locks when you start), then Start: the watch along itself. Before 2026-12-11 every watch frame was
+    // this sheet, never the live view behind it.
+    const start = p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ });
+    await start.first().waitFor({ timeout: 8000 }).catch(() => {});
+    if (await start.count()) {
+      await settle(p, null, { max: 2000 });
+      await E2E.shot(p, path.join(dir, `ep${n}-watch-start.jpg`));
+      await start.first().click();
+      await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
+    }
     // The live view's top line (its clock ticks each second, so it settles at its cap).
     await settle(p, "[data-watch-top], [data-watch-card]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
@@ -2094,7 +2110,7 @@ async function runHeld(fx) {
     if (fs.existsSync(OUT)) fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(OUT, { recursive: true });
     fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
-    r = { run: RUN, started: new Date().toISOString(), case: CASE, pace: PACE, base: BASE_ID, seats: seatsOf(fx), couchId: couchOf(fx), steps: [], problems: [], marks: {}, episodes: {}, stage: "new" };
+    r = { run: RUN, started: new Date().toISOString(), case: CASE, pace: PACE, base: BASE_ID, seatSet: SEAT_SET, seats: seatsOf(fx), couchId: couchOf(fx), steps: [], problems: [], marks: {}, episodes: {}, stage: "new" };
     r.season = await seasonFor(r);
     r.stage = "season";
     save(r);
@@ -2286,7 +2302,9 @@ async function lookFrom(r, name) {
   }
   const L = into[label];
   r.looks ||= {};
-  r.looks[real] = { label, checkpoint: real, episode: n, taken: snap.takenAt, when: L.when, seconds: Math.round((Date.now() - t0) / 1000), seat: opt("seat", null), seats: L.seats, ...(NOCLAIM && r0.midseason && r0.midseason[dirName] ? { midseason: r0.midseason[dirName] } : {}) };
+  // A look of one seat (--seat) adds to the checkpoint's last look of every seat, never drops the others' checks.
+  const kept = r.looks[real] && opt("seat", null) ? r.looks[real] : null;
+  r.looks[real] = { label, checkpoint: real, episode: n, taken: snap.takenAt, when: L.when, seconds: Math.round((Date.now() - t0) / 1000), seat: kept && !kept.seat ? null : opt("seat", null), seats: { ...(kept ? kept.seats : {}), ...L.seats }, ...(NOCLAIM && r0.midseason && r0.midseason[dirName] ? { midseason: r0.midseason[dirName] } : {}) };
   save(r);
   // Against the run's own pass at this mark: what changed.
   const was = checkMap(r.marks && r.marks[label]);
@@ -2336,7 +2354,10 @@ async function checkpointNow() {
 /** The runs in play/ with their records. */
 const runsHere = () => (fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => fs.existsSync(path.join(ROOT, d, "run.json"))).map((d) => ({ name: d, r: JSON.parse(fs.readFileSync(path.join(ROOT, d, "run.json"), "utf8")) })) : []);
 /** The arguments that name a run. */
-const runArgs = (r) => [`--base=${r.base}`, `--case=${r.case}`, `--pace=${r.pace}`, ...(/-noclaim$/.test(r.run) ? ["--waivers=noclaim"] : [])];
+const runArgs = (r) => {
+  const named = r.run !== `${r.base}-${r.case}-${r.pace}` && r.run !== `${r.base}-${r.case}-${r.pace}-noclaim`;
+  return [`--base=${r.base}`, `--case=${r.case}`, `--pace=${r.pace}`, ...(/-noclaim$/.test(r.run) ? ["--waivers=noclaim"] : []), ...(named ? [`--name=${r.run}`] : []), ...(named && r.seatSet ? [`--seats=${r.seatSet}`] : [])];
+};
 const MARKS = ["first", "mid", "eve", "end"];
 /** What a diff reaches, as steps on the runs that exist: looks from checkpoints for screens and reads, replays from a checkpoint for
  *  writes, jobs and the engine; and what it doesn't run, with why. --go runs the steps. The header has the flags. */
@@ -2447,6 +2468,8 @@ async function plan() {
   if (!runs.length) not("every look and replay", `no E3 run${onlyBase ? ` of ${onlyBase}` : ""} in ${ROOT}: nothing to restore`);
   for (const e of looks.values()) steps.push({ cmd: ["look", ...runArgs(e.run.r), `--mark=${e.cp}`, ...(e.watch ? ["--watch"] : []), ...base], why: [...e.why], kind: "look", run: e.run.name });
   for (const e of replays.values()) steps.push({ cmd: ["run", ...runArgs(e.run.r), `--from=${e.from}`, ...(e.through ? [`--through=${e.through}`] : []), ...base], why: [...e.why], kind: "replay", run: e.run.name, through: e.through });
+  // A run nothing reached says so: a noclaim run is its couch run's game but for waiver claims, read only when a change reaches them.
+  for (const x of runs) if (!steps.some((st) => st.run === x.name) && byCase(x)) not(x.name, /-noclaim$/.test(x.name) ? "its couch run's game with nobody claiming waivers: read when a change reaches Waivers, its claims or their pushes" : "nothing in the diff reaches it");
   if (has("gate")) for (const b of [...new Set([...replays.values(), ...looks.values()].map((e) => e.run.r.base))]) for (const c of ["couch", "solo", "bots"]) for (const p of ["own", "strict"]) steps.push({ cmd: ["run", `--base=${b}`, `--case=${c}`, `--pace=${p}`, "--again", ...base], why: ["the six-way replay: the step's final gate (keep the pass first: `keep --as=<name>`)"], kind: "gate", run: `${b}-${c}-${p}` });
   else if (replays.size || looks.size) not("the six-way replay", "the step's final gate, once before its story (plan --gate)");
   if (!solo && !bots && (looks.size || replays.size)) not("solo and bots runs", "between passes only when a fix touches them (the lean rules 1); the diff doesn't name them (--all-cases)");
