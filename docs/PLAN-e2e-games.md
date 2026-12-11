@@ -4,7 +4,7 @@
 > solid baseline of something working. Later passes will be small visual adjustments, maybe visual overhauls, on top of it; this
 > plan is what they start from, so no game leaves it unplayable, broken or undesigned.
 
-> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; midseason moves you can't miss built as round e3m (2026-12-10, approved); next: the pool's design round.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
+> **Status (2026-12-09): E0 to E2 done and confirmed; E3's Fantasy league run, fixed, designed (e3r) and approved; strict's recap behind "Seen it?" built; E3's second game, the Survival pool with lives, run six ways, its bugs fixed and confirmed, the user's two calls built (BACKLOG 453). E3's coverage map (2026-12-10) pins the 27 representative games, shows, sports and threads; midseason moves you can't miss built as round e3m (2026-12-10, approved); the pool's design round built as round e3p (2026-12-10, story https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT, waiting on the user's review); next: the betting pool.** The user, 2026-12-08: "In our documents somewhere is a list of all kinds of game
 > ideas and capabilities. I want to see if that can be created in the ui rather than just being engine compatible. We should
 > test end to end. Creation, gameplay, mid point, and end game."
 
@@ -284,7 +284,7 @@ checks only). Each representative game runs the lean way (above) and is judged o
 | # | Family | Game (base) | What it proves | Show | Status |
 |---|---|---|---|---|---|
 | 1 | fantasy | Fantasy league (`fantasy`: draft, lineup, waivers) | a lineup, a blind draft, replacements, waivers | Survivor 50 | run, fixed, designed (e3r), approved; midseason moves (e3m) built, confirmed (`--waivers=noclaim`) and approved |
-| 2 | pools | Last one standing (`lives`) | a pick, lives, a buyback, last one standing, picks without spoilers | Survivor 50 | run, fixed, the user's calls built; design round (452, 455) |
+| 2 | pools | Last one standing (`lives`) | a pick, lives, a buyback, last one standing, picks without spoilers | Survivor 50 | run, fixed, the user's calls built; designed (e3p, 452 and 455), waiting on the review |
 | 3 | fantasy | Best ball (`bestball`) | no lineup to set: the best count | Survivor | to run |
 | 4 | fantasy | Outlast (`outlast`) | a team that only loses people; the finale call | Survivor | to run |
 | 5 | fantasy | Head to head with playoffs (`h2h`) | this week's opponent, a record, a bracket | Challenge 41 | to run |

@@ -319,8 +319,15 @@ Newest first. The plan or archive section named holds the detail.
   told a window is open (the user's follow-up), and "swap" renamed **add/drop** everywhere (the user). E3's new case `e2e-play.js
   --waivers=noclaim` (the couch's real settings set in Backstage; the Forgetter and the Fan never claim): 182/182 own, 197/197 strict;
   the Fantasy league replayed six ways, every mark passes (one standings tab tap lost under load); story
-  https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN. Left: BACKLOG 457. **Next:** the pool's design round (BACKLOG 452 with 455) with BACKLOG 456's two tools first, then the betting pool, a sports
-  tape and the NFL lineup, the rest, every other idea by writes, E4.
+  https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN. Left: BACKLOG 457. **The Survival pool's design round (round e3p, 2026-12-10,
+  same branch, waiting on the user's review):** BACKLOG 456's two tools (the words-agree check, `keep --as`), then the three skills
+  (docs/design-round/e3p-spec.md, -first-view, -shape, -check) and built: the end in the pool's terms, being out, lives/points/buyback as
+  one tally control (BACKLOG 455) with the ledger rule, one lock form, solo's yardstick, the computer player, own-pace reminders. The
+  driver now shoots every surface a game touches (Games tab, every seat's reveal, the watch along, Start a game, pushes as words).
+  Own-pace couch replay: 40/36/35/38 at the marks, 20/20 at the end, 0 overlaps, 0 leaking pushes; story
+  https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. Left: BACKLOG 458. BACKLOG 459 (faster runs) runs in its own session and worktree,
+  on a branch off e3-midseason (merged back after the review). **Next:** the betting pool (14), a sports tape and the NFL lineup, the
+  rest, every other idea by writes, E4.
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
