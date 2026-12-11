@@ -19,7 +19,7 @@ import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { Face } from "./parts";
-import { finishWords, howWonWords, lastedWords, poolSeat, whoWords, type PoolSeat } from "@/lib/game/pool-words";
+import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
 // A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
 // (Pick · Watch · Reveal) is folded into the show's two parts since the design round's step 3 (the user, 2026-11-15: "fold"): the
@@ -364,10 +364,14 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const where = (x: GameView): string => {
     const y = x.you!;
     // Last one standing (round e3p): standing and lasted, never a streak gap or "N so far".
-    const ps = poolSeats(x);
+    const ps = poolSeatsOf(x);
     if (ps) {
       const me = ps.find((z) => z.you);
       if (!me) return "";
+      // Decided as far as everyone else has played, waiting on someone still standing (the pool's own rule): the game page's line,
+      // never "Forgetter lasted to Ep 13" beside a Fan still in (the e3-fast merge's check).
+      const poolWaits = ps.length > 1 ? waitingWords(show.words, x) : null;
+      if (poolWaits) return `${poolWaits.lead}${poolWaits.rest ? ` · ${poolWaits.rest}` : ""}.`;
       if (ps.length === 1) return `${lastedWords(me, Math.max(x.through, me.lasted)).replace(/^./, (c) => c.toUpperCase())}.`;
       const won = howWonWords(ps, x.over);
       if (won) return `${finishWords(me, ps, won.winners)}.`;
@@ -447,7 +451,10 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
           // (round e3f: the Tinkerer's eve ended on Done with two replacements owed), as Tonight's strip has it.
           <>
             <p data-pace-caught-up className="text-center text-[14px] text-muted-foreground">
-              You&rsquo;re caught up: {epName(show.words, r.episode + 1, "short")} is next, as it airs.
+              {games.some((x) => x.waitingOn)
+                ? // The season's last episode played, someone still to play theirs (never "Ep 14 is next" after a 13-episode season).
+                  "Your season’s played; it waits on the rest."
+                : <>You&rsquo;re caught up: {epName(show.words, r.episode + 1, "short")} is next, as it airs.</>}
             </p>
             {dueMove && (
               <Btn
@@ -478,12 +485,6 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} end={end} onClose={onClose} />;
 }
 
-/** A pool with lives (round e3p): its seats in last-one-standing order; null for any other game. */
-function poolSeats(g: GameView): PoolSeat[] | null {
-  if (!g.table.some((r) => r.lives !== undefined)) return null;
-  return [...g.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, g.from ?? 1), g.through));
-}
-
 /** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still
  *  has it hidden; the game by its own name. At any pace. */
 function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
@@ -501,7 +502,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
   const solo = table.length === 1;
   const youWon = !!champ?.you && !tie;
   // Last one standing (round e3p): who lasted, never a streak as points ("By -1 pt", "led all season").
-  const pool = poolSeats(g);
+  const pool = poolSeatsOf(g);
   const poolWon = pool ? howWonWords(pool, true) : null;
   const poolMe = pool ? (pool.find((x) => x.you) ?? null) : null;
   const poolYouWon = !!poolWon && !!poolMe && poolWon.winners.some((w) => w.playerId === poolMe.playerId);

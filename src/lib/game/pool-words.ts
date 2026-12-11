@@ -1,4 +1,4 @@
-import type { TableRow } from "./game-view";
+import type { GameView, TableRow } from "./game-view";
 
 // A survival pool in its own terms (round e3p, docs/design-round/e3p-spec.md): who lasts, not points. One source for every surface
 // (the header, standings, Final, Tonight's finished card, the reveal), so the place rule and the champion rule can't disagree
@@ -48,6 +48,13 @@ export function poolSeat(row: TableRow, from: number, through: number): PoolSeat
     boughtBack: bought ? bought.episode : null,
     points: row.points,
   };
+}
+
+/** A pool with lives: its seats in last-one-standing order; null for any other game (the own-pace reveal's end and the reveal's
+ *  table beat read the pool's words from these). */
+export function poolSeatsOf(g: GameView): PoolSeat[] | null {
+  if (!g.table.some((r) => r.lives !== undefined)) return null;
+  return [...g.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, g.from ?? 1), g.through));
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

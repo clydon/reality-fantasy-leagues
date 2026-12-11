@@ -1038,7 +1038,7 @@ until a face is chosen, then named (`Pick Kyle`); titled with the game, not "You
 Tonight's strip, never a list of one, and the strip names the saved pick with its face (`Ep 4 · Kyle stays`); (3) Start a game's setup
 (item 9): the lives and the buyback in its closing line (the sentence's `get` part alone is shown there), no Scoring row for a survival
 base, a made game landing on its page at every pace, toasts by the game's title; (4) the finale's own moment (finalists large, a
-winner-relevant stat); (5) the Games tab's finished row says `No firsts yet` to someone who tied 2nd: it should say where you finished. Story: https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. The tally reused by the bank, the market and a budget as each E3 game reaches them (BACKLOG 455). Size S each,
+winner-relevant stat); (5) the Games tab's finished row says `No firsts yet` to someone who tied 2nd: it should say where you finished; (6) the reveal's table for a pool shows best streaks with no label and ranks as `T1` (the merge's look, 2026-12-11). Story: https://claude.ai/artifact/K6h3LcxudNVAyCz7HZRPCT. The tally reused by the bank, the market and a budget as each E3 game reaches them (BACKLOG 455). Size S each,
 (2) M.
 
 **457. What round e3m left (midseason moves you can't miss, 2026-12-10; docs/design-round/e3m-spec.md, e3m-check.md).** Listed, not

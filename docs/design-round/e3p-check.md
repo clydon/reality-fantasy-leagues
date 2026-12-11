@@ -43,3 +43,7 @@ The pick sheet's Save disabled until a face is chosen and then named (`Pick Kyle
 the pick itself (never a list of one), the strip naming the saved pick with its face; Start a game's setup saying the lives and the
 buyback in its closing line, no Scoring row for a survival base, a made game landing on its page at every pace (item 9); the finale's
 own moment and a winner-relevant stat.
+
+## After the e3-fast merge (2026-12-11)
+
+Round e3f's shared changes reached the pool's screens. The couch's own-pace pool was replayed whole on the merge: first 48/48, mid 44/44, eve 41/41, end 52/52; then looks at the eve and the end after the fixes (41/41, 52/52). The replay reached the pool's waiting state for the first time (the Fan, behind, still in after everyone else played Ep 13). Kept from e3f: the reveal ends on the move due; each seat one colour everywhere; your own row the white plate in the reveal's table. Fixed for the pool: e3f's dashed still-to-play key under the pick grid (nothing dashed there, and a seat already out was said to be able to change its picks): a pool with lives keeps its own rule (game-view `livesPool`); the reveal's table beat ending in points words: the pool's finishWords (pool-words `poolSeatsOf`, shared with the own-pace reveal's end); the own-pace reveal's end in the waiting state named the seat above you as if decided and offered Ep 14: now the game page's waiting line and "Your season's played; it waits on the rest". Left: BACKLOG 458 (6). Story section 8.

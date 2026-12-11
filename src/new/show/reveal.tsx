@@ -25,6 +25,7 @@ import { Tally } from "../ui/tally";
 import { usePeopleLook } from "./people-look";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
+import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -187,7 +188,12 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
   const toPlay = tableGame ? Object.fromEntries(tableGame.table.filter((x) => x.toPlay?.length).map((x) => [x.playerId, x.toPlay!.length])) : {};
-  const ending = waits ? `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.` : tableGame ? ((e) => (e ? `${e}.` : null))(endingWords(tableGame)) : null;
+  // A pool with lives ends in its own terms (pool-words: who lasted, never a points gap; the e3-fast merge's check).
+  const pool = tableGame ? poolSeatsOf(tableGame) : null;
+  const poolMe = pool?.find((z) => z.you) ?? null;
+  const poolWon = pool ? howWonWords(pool, tableGame!.over) : null;
+  const poolEnd = pool ? (poolMe && poolWon && tableGame!.over ? `${finishWords(poolMe, pool, poolWon.winners)}.` : null) : undefined;
+  const ending = waits ? `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.` : poolEnd !== undefined ? poolEnd : tableGame ? ((e) => (e ? `${e}.` : null))(endingWords(tableGame)) : null;
   const [seeing, setSeeing] = useState(false);
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
   const backPassing = () => {

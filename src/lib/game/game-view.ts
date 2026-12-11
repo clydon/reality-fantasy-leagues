@@ -513,8 +513,11 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // they have (E3's pool: the Fan crowned on everyone else's screens, then out when they caught up).
   // Every game at its own pace (round e3f): an episode counts for a seat once it has played it (watched it), so the season isn't
   // decided while someone still standing has episodes to play; a pool with lives reads its own picks (stillToPlay).
-  const toPlay = own && !catchingUp ? toPlayOf(full, view, own.marks, through) : new Map<string, number[]>();
-  const waitingOn = over0 && pieces.hasWeeklyPicks && StateLogic.PickEmLogic.parts(view)?.lives ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay) : null;
+  // A pool with lives keeps its own rule (stillToPlay: a seat out of lives has nothing left to play, and a pick square is never
+  // dashed): no to-play episodes, so no dashed key under its grid and no "to play" beside its reveal's table (the e3-fast merge's check).
+  const livesPool = pieces.hasWeeklyPicks && !!StateLogic.PickEmLogic.parts(view)?.lives;
+  const toPlay = own && !catchingUp && !livesPool ? toPlayOf(full, view, own.marks, through) : new Map<string, number[]>();
+  const waitingOn = over0 && livesPool ? stillToPlay(view) : over0 && toPlay.size ? waitingOf(view, toPlay) : null;
   const over = over0 && !waitingOn;
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
