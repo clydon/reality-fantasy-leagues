@@ -42,7 +42,7 @@
 //   node scripts/dev-test/e2e-play.js down   [--run=<run>]       a run's season copy and its game (all runs' without --run)
 //   node scripts/dev-test/e2e-play.js look   --case=… --pace=… [--base=…]   the run's checks read again on its state now, at 390
 //        (no moves, no reveals): <run>/mark-look/, NOT lines for what fails (checks written after a run, or a fix landed since)
-//   node scripts/dev-test/e2e-play.js look   --mark=<checkpoint> [--seat=<arch|label>] [--watch] [--stay]   (BACKLOG 459 (1))
+//   node scripts/dev-test/e2e-play.js look   --mark=<checkpoint> [--seat=<arch|label>] [--watch] [--stay] [--max-min=10]   (BACKLOG 459 (1))
 //        the run's rows restored to a checkpoint (run-checkpoint.js: every row of its season copy and its game, times moved to now)
 //        and that moment read again as the run read it: at a mark (first, mid, eve, end) the whole mark (each seat's pages at 390, both
 //        views, the playing seat's reveal in the browser, the others' replays, at the end the catch-ups); at any other checkpoint each
@@ -2281,19 +2281,32 @@ async function lookFrom(r, name) {
   const before = /-moves$|^made$|^drafted$/.test(real);
   const dirName = `look-${real}`;
   const into = {};
+  // A look that never ends (2026-12-11: one sat 10 minutes without a frame, then passed in 57 s run again) stops at --max-min (10 by
+  // default) with the run's rows put back, so an unattended plan moves on instead of waiting on it or leaving the rows at the checkpoint.
+  const maxMin = Number(opt("max-min", 10)) || 10;
+  let dog = null;
   try {
-    await atMark(r0, label, n, { looksOnly: before || real === "last", dirName, into });
-    if (NOCLAIM && !before) await midseasonLook(r0, n, { tag: dirName });
-    if (has("watch")) {
-      if (!/-moves$/.test(real)) log(`--watch needs an ep<n>-moves checkpoint (the moves made, before it airs): ${real} isn't one`);
-      else {
-        await setClock(r0, n, -3600 * 1000);
-        await watchAlongShots(r0, n, path.join(dirName, "watch"));
+    const body = (async () => {
+      await atMark(r0, label, n, { looksOnly: before || real === "last", dirName, into });
+      if (NOCLAIM && !before) await midseasonLook(r0, n, { tag: dirName });
+      if (has("watch")) {
+        if (!/-moves$/.test(real)) log(`--watch needs an ep<n>-moves checkpoint (the moves made, before it airs): ${real} isn't one`);
+        else {
+          await setClock(r0, n, -3600 * 1000);
+          await watchAlongShots(r0, n, path.join(dirName, "watch"));
+        }
       }
-    }
+    })();
+    await Promise.race([body, new Promise((_, no) => (dog = setTimeout(() => no(new Error(`look ${real}: no end after ${maxMin} min, stopped (the run's rows put back)`)), maxMin * 60_000)))]);
+  } catch (e) {
+    // Whatever still hangs mustn't keep the process up once the rows are back.
+    if (/no end after/.test(String(e.message))) setTimeout(() => process.exit(2), 60_000).unref();
+    throw e;
   } finally {
+    clearTimeout(dog);
     if (B) {
-      await B.close().catch(() => {});
+      // (A hung browser's close can hang too: 15 s at most.)
+      await Promise.race([B.close().catch(() => {}), new Promise((ok) => setTimeout(ok, 15_000))]);
       B = null;
     }
     // The run's rows back where the run left them (--stay: where this look left them).
