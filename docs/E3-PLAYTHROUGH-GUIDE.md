@@ -5,6 +5,15 @@ without replaying, open any moment for a person or Claude to walk, and hand the 
 scripts; their header comments carry the same flags in more detail. The why and the history are in
 [PLAN-e2e-games.md](PLAN-e2e-games.md) (E3, "Faster runs at the same confidence"); what's open is BACKLOG 459 to 463.
 
+## The rule that saves the most time: confirm with a look, never a replay
+
+**A fix is confirmed by `look --mark=<checkpoint>` from the moment it shows at, in minutes, never by playing a season again** (the
+user, 2026-12-11, after round e3o spent hours replaying whole seasons to confirm screen and server fixes: "we need to make sure that
+never happens again ... that was a huge time waste"). Run `plan` after a change: it names the looks. An engine change plays on with
+`run --from=<checkpoint>`. The whole six-way replay runs **once**, as the step's final gate, before the story. The driver enforces it:
+`run --again` on a run that has checkpoints refuses unless `--gate` (that final gate) or `--remake` (the making or the draft changed).
+A new case (a new `--waivers=` or base) is the only full season you play before its first look: play it once, then look.
+
 ## A playthrough design round
 
 The whole process for one game has a name (the user, 2026-12-11): a **playthrough design round**. In order:

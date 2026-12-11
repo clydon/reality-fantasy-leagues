@@ -794,9 +794,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           lock={lock}
           onRow={(row) => push({ k: "change", row })}
           onPopular={(id, row) => {
-            const st = gm.changeStates(game.spec, row, pg).find((c) => c.id === id);
+            const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+            const st = gm.changeStates(game.spec, row, pgB).find((c) => c.id === id);
             if (!st || (st.why && !st.on)) return;
-            change(row, st.on ? gm.dropChange(game.spec, id, pg) : gm.applyChange(game.spec, id, pg));
+            change(row, st.on ? gm.dropChange(game.spec, id, pgB) : gm.applyChange(game.spec, id, pgB));
           }}
           onUndo={(row) => {
             const was = game.before[row];
@@ -1033,7 +1034,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     ({ body, foot } = gameScreen(game));
   } else if (game && level.k === "change") {
     const row = level.row;
-    const states = gm.changeStates(game.spec, row, pg);
+    // A computer player is a player: the changes that need 2 or more of you count it (pg.bots).
+    const states = gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 });
     const playName = gm.playRow(game.spec).name;
     const qGame = gm.kindOf(game.spec) === "questions";
     title = ROW_TITLE[row] ?? (row === "play" ? (gm.kindOf(game.spec) === "draft" ? "How you get them" : qGame ? "Ways to ask" : playName) : gm.ROWS.find((r) => r.id === row)?.name ?? row);
@@ -1877,7 +1879,7 @@ function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input[
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const found = ws.length
     ? ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"]
-        .flatMap((row) => gm.changeStates(game.spec, row, pg).map((st) => ({ row, st })))
+        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 }).map((st) => ({ row, st })))
         .filter(({ st }) => {
           const hay = `${st.name} ${st.line} ${gm.changeById(st.id)?.aka ?? ""}`.toLowerCase();
           return ws.every((w) => hay.includes(w));

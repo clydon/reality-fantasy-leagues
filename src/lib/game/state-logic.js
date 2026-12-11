@@ -10484,6 +10484,9 @@ class GhostLogic {
     const m = gameOf(state).extras.join;
     if(m === 'open' && GhostLogic.sharedJoin(state)) return m;
     if(m === 'ask') return m;
+    // Exclusive teams played together, before their draft starts (the user, 2026-12-11, round e3o: "take your recs"): anyone on the
+    // couch joins, as at your own pace; asking first is for once the draft is under way (a seat then changes who's left to draft).
+    if(!GhostLogic.sharedJoin(state) && GhostLogic.teamSize(state) > 0 && !DraftLogic.isStarted(state)) return 'open';
     return GhostLogic.recommendedJoinMode(state);
   }
   // Shared ownership (or no teams): anyone on the couch; exclusive: ask first.

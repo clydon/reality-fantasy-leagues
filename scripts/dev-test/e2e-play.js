@@ -28,6 +28,8 @@
 //   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives|outlast] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
 //        a run is <base>-<case>-<pace> (or --name=<run>, with --seats=k so its people play no other run); it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
+//        --again on a run that has checkpoints refuses (confirm a fix with `look --mark=…`, minutes, never a replay) unless --gate (the
+//        step's final six-way gate) or --remake (the making or the draft changed): the user, 2026-12-11;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //        --waivers=noclaim: midseason moves you can't miss (PLAN-e2e-games.md, E3's coverage map; round e3m): the game's waivers
 //        set as the couch's real Weekly Start/Bench (Backstage, as a commissioner would: swap windows every 3 episodes with 2
@@ -415,10 +417,28 @@ async function makeGame(r) {
     const why = String(e.message).split("\n")[0];
     if (!/held off/i.test(why)) throw e;
     await E2E.shot(p, path.join(dir, "0-held-off.jpg"));
-    r.na = why.replace(/^held off:\s*/i, "");
-    r.steps.push(`Start a game › ${BASE_ID}: held off ("${r.na}"): n/a for this case`);
-    log(`n/a: Start a game holds ${BASE_ID} off for this couch: ${r.na}`);
-    return;
+    // Alone, where computer players make up the count (round e3o: the user's call): the held-off tile's way in, "Play it with a
+    // computer player", as a person takes it.
+    let took = false;
+    const tile = p.locator(`[data-gallery-tile="${BASE_ID}"]`).first();
+    if (await tile.count()) {
+      await tile.click();
+      const way = p.getByRole("button", { name: /^Play it with (a|\d+) computer players?$/i }).first();
+      if (await way.waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) {
+        await E2E.shot(p, path.join(dir, "0-held-off-way.jpg"));
+        await way.click();
+        await p.locator('[data-gallery="base"]').waitFor({ timeout: 15000 });
+        r.steps.push(`Start a game › ${BASE_ID}: held off ("${why.replace(/^held off:\s*/i, "")}") › Play it with a computer player`);
+        r.botsByWay = true;
+        took = true;
+      }
+    }
+    if (!took) {
+      r.na = why.replace(/^held off:\s*/i, "");
+      r.steps.push(`Start a game › ${BASE_ID}: held off ("${r.na}"): n/a for this case`);
+      log(`n/a: Start a game holds ${BASE_ID} off for this couch: ${r.na}`);
+      return;
+    }
   }
   await E2E.shot(p, path.join(dir, "0-base.jpg"));
   await E2E.shot(p, path.join(dir, "0-base-full.jpg"), { whole: true });
@@ -2796,9 +2816,27 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
 
 // ---------- run ----------
 
+/** A whole season played again where a look from a saved moment would confirm the fix (the user, 2026-12-11, round e3o: "we need to
+ *  make sure that never happens again ... that was a huge time waste"): `run --again` on a run that has checkpoints refuses, unless it's
+ *  the step's final gate (`--gate`) or the run's making or draft changed (`--remake`). A fix is confirmed with `look --mark=<checkpoint>`
+ *  (`plan` says which), minutes; an engine change plays on with `run --from=<checkpoint>`. */
+function refuseNeedlessReplay() {
+  if (!has("again") || has("gate") || has("remake")) return;
+  const r = fs.existsSync(CHECKPOINT) ? JSON.parse(fs.readFileSync(CHECKPOINT, "utf8")) : null;
+  const cps = r && r.checkpoints ? Object.keys(r.checkpoints) : [];
+  if (!cps.length) return;
+  throw new Error(
+    `${RUN} has checkpoints (${cps.slice(0, 6).join(", ")}${cps.length > 6 ? ", …" : ""}): confirm a fix with a look, not a replay.\n` +
+      `  A screen fix:   node scripts/dev-test/e2e-play.js look ${process.argv.slice(3).filter((a) => a !== "--again").join(" ")} --mark=<first|mid|eve|end|ep<n>>  (plan says which)\n` +
+      `  An engine fix:  run … --from=<checkpoint>  (plays on from that moment)\n` +
+      `  The step's final six-way gate only: add --gate. A change to the making or the draft: add --remake.`,
+  );
+}
+
 async function run() {
   const fx = JSON.parse(fs.readFileSync(E2E.FIXTURE, "utf8"));
   refuseWhilePlaying();
+  refuseNeedlessReplay();
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }));
   try {
@@ -3433,7 +3471,7 @@ async function plan() {
   for (const e of replays.values()) steps.push({ cmd: ["run", ...runArgs(e.run.r), `--from=${e.from}`, ...(e.through ? [`--through=${e.through}`] : []), ...base], why: [...e.why], kind: "replay", run: e.run.name, through: e.through });
   // A run nothing reached says so: a noclaim run is its couch run's game but for waiver claims, read only when a change reaches them.
   for (const x of runs) if (!steps.some((st) => st.run === x.name) && byCase(x)) not(x.name, /-noclaim$/.test(x.name) ? "its couch run's game with nobody claiming waivers: read when a change reaches Waivers, its claims or their pushes" : "nothing in the diff reaches it");
-  if (has("gate")) for (const b of [...new Set([...replays.values(), ...looks.values()].map((e) => e.run.r.base))]) for (const c of ["couch", "solo", "bots"]) for (const p of ["own", "strict"]) steps.push({ cmd: ["run", `--base=${b}`, `--case=${c}`, `--pace=${p}`, "--again", ...base], why: ["the six-way replay: the step's final gate (keep the pass first: `keep --as=<name>`)"], kind: "gate", run: `${b}-${c}-${p}` });
+  if (has("gate")) for (const b of [...new Set([...replays.values(), ...looks.values()].map((e) => e.run.r.base))]) for (const c of ["couch", "solo", "bots"]) for (const p of ["own", "strict"]) steps.push({ cmd: ["run", `--base=${b}`, `--case=${c}`, `--pace=${p}`, "--again", "--gate", ...base], why: ["the six-way replay: the step's final gate (keep the pass first: `keep --as=<name>`)"], kind: "gate", run: `${b}-${c}-${p}` });
   else if (replays.size || looks.size) not("the six-way replay", "the step's final gate, once before its story (plan --gate)");
   if (!solo && !bots && (looks.size || replays.size)) not("solo and bots runs", "between passes only when a fix touches them (the lean rules 1); the diff doesn't name them (--all-cases)");
   for (const base of bases) for (const x of all.filter((y) => y.r.base === base && !byCase(y))) not(x.name, `${x.r.case}: not named by the diff`);

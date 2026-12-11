@@ -931,7 +931,8 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 waiting on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
 (a snake draft, a team that only loses people, the couch's "Who wins?" opening once you've seen the episode before the finale) and
 `--waivers=merge` (the couch's Survivor 51 setup: a refill at the merge, one optional swap). Every seat's finale reveal and Final is a
-driver check (BACKLOG 464). Six ways plus the merge at both paces, every mark passing on the final build; solo n/a ("Needs 2 of you").
+driver check (BACKLOG 464). Six ways plus the merge at both paces, every mark passing on the final build; solo with a computer player
+(own 4/4/12/10, strict 3/3/11/9).
 Three reviewers on 118 screens (.ui-atlas/review/e3o/review.md); papers docs/design-round/e3o-spec.md, -first-view, -shape, -check.
 Built: the own-pace call's lock ("until you start watching" everywhere; a clock had been said while a late change was taken); the Sole
 Survivor never read as gone home in the race, Scores, My team or Tonight's finale list; a chase only where reachable ("can't catch …
@@ -940,10 +941,11 @@ faces, The finale); its outcome told (the finale beat, the page while others sti
 quiet line before it opens; no Waivers tag or Rules "waivers" where there are none ("Refill at the merge" where there is); the
 side-bet rule named; the call's rule in one line; the draft room's own snake order; Start a game's "Refill at the merge" (offered, not
 default: the user); and Tonight's own-pace waiver gate never asking to gather for a loss no week will replace ("Waiting on ." until the
-finale's eve, found by the merge case). **The user's calls:** (1) an exclusive game played together asks to join even before the draft
-(at own pace anyone joins until the draft): recommended open until the draft at both paces; (2) solo Outlast held off: recommended with a
-computer player; (3) a seat behind playing together can never make the call (it opens at Ep 12, locks at the finale's airing): keep, and
-say it on Tonight's catch-up card. **Open:** Tonight's catch-up card and strip for that seat ("Before you watch · All set"); a finalist
+finale's eve, found by the merge case). **The user's calls, built on the recs (2026-12-11):** (1) an exclusive game played together is open to the couch until its draft
+starts, at both paces (`joinMode`), then asks; (2) solo Outlast offered with a computer player ("With a computer player" on its tile;
+Start a game's changes count the computer player, so Finale picks fits); (3) a seat behind keeps the rule, and Tonight's catch-up
+card says what the call is worth and when it opens. The driver refuses a needless `run --again` on a run with checkpoints (looks, not
+replays: the guide's first section). **Open:** Tonight's catch-up card and strip for that seat ("Before you watch · All set"); a finalist
 under My team's Went home; pushes for the call; the call sheet's head and a winner's Stats; Tonight's "GAME · EP 14" after the last
 episode; the Games tab, hub and Share after the season; a "what's still possible" strip; the watch along's race board. A test-data note:
 tests/game-spec "every league round-trips" fails on a zt league another session's run made on the main database (settings this branch

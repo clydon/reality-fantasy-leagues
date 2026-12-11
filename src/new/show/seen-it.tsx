@@ -61,6 +61,13 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   // from what you've seen, maybe a spot of yours to fill: said here, where the reveal is asked, so the stake rides on the gate.
   const wv = useSeasonWaivers(seasonId ?? "", show.couch?.id ?? null, play && n != null && !!seasonId && playsWaivers(show));
   const stakes = (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
+  // Round e3o (the user's call): playing together on the finale's eve, a seat still to see the episode before the finale can't make the
+  // finale call (it opens once you've seen it, and locks as the finale airs): said here, where catching up is asked.
+  const E = show.header?.episodeCount ?? show.latestAired;
+  const callStakes = (show.play ?? [])
+    .filter((g) => !g.over && !g.ownPace && show.upNext?.number === E && g.through < E - 1 && !g.cast.some((c) => c.won) && !(g.sheet && g.sheet.of > 0))
+    .map((g) => ({ g, q: g.page.questions.find((x) => x.lock === "finale" && x.section === "once") }))
+    .filter((x) => !!x.q);
   if (n == null || !seasonId) return null;
   if (!play && (!show.following || show.plays)) return null;
   const from = play ? ask!.from : (show.seenThrough ?? 0) + 1;
@@ -119,6 +126,13 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
             {g.window ? ` · an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : ""}
           </small>
         ))}
+        {play &&
+          callStakes.map(({ g, q }) => (
+            <small key={`call-${g.leagueId}`} data-seen-it-call={g.leagueId} className="text-[13.5px] leading-snug text-muted-foreground">
+              {g.name} · <b className="font-bold text-foreground">{q!.ask} +{q!.points ?? 0}</b> opens once you&rsquo;ve seen {epName(w, E - 1, "short")}
+              {show.upNext?.airAt ? <>, before the finale airs <b className="font-bold text-foreground">{lockTime(Date.parse(show.upNext.airAt))}</b></> : ", before the finale airs"}
+            </small>
+          ))}
         <div className="mt-1 flex gap-2">
           <Btn tone={yellow ? "must" : "ink"} className="flex-1" data-seen-it-yes disabled={busy} onClick={() => (many ? setGuard(true) : answer(true))}>
             {many ? `Seen ${epName(w, from, "tag")}` : "Seen it, show me"}

@@ -336,7 +336,9 @@ Newest first. The plan or archive section named holds the detail.
   **Outlast's playthrough design round (round e3o, 2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off a54a4514, not pushed;
   waiting on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r; BACKLOG 465):** `e2e-play.js --base=outlast`
   and `--waivers=merge` (the couch's S51 setup), six ways and the merge at both paces, every mark passing; the finale call, the race's
-  end and the merge's refill designed and built. Three calls wait on the user (BACKLOG 465). Next after the review: the betting pool (14).
+  end and the merge's refill designed and built; the user's three calls built on their recs (BACKLOG 465). Next after the review: the
+  betting pool (14). **Confirm with a look from a checkpoint, never a replay** (the guide's first section; the driver refuses a
+  needless `run --again`).
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 
@@ -631,6 +633,9 @@ are 155 (previews' switch), 156 (writer), 52, 158–159 and 94.
   --backup=<folder>`. It scores every league with the live engine and this tree's, and lists any whose table would change.
 - **A change to when anything locks:** rerun every check that asserts a lock at airtime (check-trivia-game.js was once
   missed), and check-lock-in.js.
+- **E3 playthroughs: confirm a fix with a look, never a replay** (the user, 2026-12-11): `look --mark=<checkpoint>` from the moment
+  the fix shows at (`plan` names it); `run --from=` for an engine change; the six-way replay once, as the final gate (`--gate`). The
+  driver refuses `run --again` on a run with checkpoints otherwise. docs/E3-PLAYTHROUGH-GUIDE.md, the first section.
 - **Tests and fixtures:** reuse and extend scripts/dev-test/ (CLAUDE.md, "Testing: build for reuse"). Key test rows on a `zt-`
   prefix with an up/down pair. Run one check on a fixture at a time. Long checks (golden, blind, the rehearsal) run once per
   step, last.

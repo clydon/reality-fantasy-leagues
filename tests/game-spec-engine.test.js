@@ -304,3 +304,12 @@ test("the season's stats read a Weekly Lineup's own points as it plays (season-s
   // A facts league that isn't a Weekly Lineup scores by the rulebook's own (so the stats pass the game's type with them).
   assert.notEqual(S.ActiveRosterLogic.pointsFor(facts({ eventPoints: { [id]: 99 } }), id), 99);
 });
+
+test("an Outlast played together is open to the couch until its draft starts, then asks first (round e3o, the user's call)", () => {
+  const s = made("classic-draft");
+  assert.equal(S.gameOf(s).preset, "outlast");
+  assert.equal(S.GhostLogic.ownPace(s), false);
+  assert.equal(S.GhostLogic.joinMode(s), "open", "before the draft: anyone on the couch");
+  s.draftForceStarted = true;
+  assert.equal(S.GhostLogic.joinMode(s), "ask", "once the draft is under way: ask first");
+});

@@ -27,6 +27,11 @@ import type { Draft } from "../../sports/make-model";
 
 type GM = typeof GalleryModule;
 
+/** A tile held off by the couch's size says its way in where computer players make up the count (round e3o: Outlast alone read
+ *  "Needs 2 of you" as a dead end, while "Play it with a computer player" was one tap in). */
+const smallWhy = (v: { need?: number; bots?: number } | undefined) =>
+  v?.bots ? `With ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}` : `Needs ${v?.need ?? 2} of you`;
+
 // ---------- say it ----------
 
 /** Say it: the AI's field, first on the sheet; a tap on an example fills it (nothing is sent until Make it). */
@@ -704,7 +709,7 @@ export function EveryBody(p: EveryProps) {
                     <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
                     <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say(b.name, input.nouns, true)}</b>
                     {twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>}
-                    {dashed && <span data-tile-why className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : st === "small" ? `Needs ${p.verdicts.get(b.id)?.need ?? 2} of you` : "Needs setting up"}</span>}
+                    {dashed && <span data-tile-why className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : st === "small" ? smallWhy(p.verdicts.get(b.id)) : "Needs setting up"}</span>}
                   </button>
                 );
               })}

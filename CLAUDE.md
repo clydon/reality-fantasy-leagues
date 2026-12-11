@@ -26,7 +26,7 @@ concrete plan, routes, and schema ready to execute against. `docs/archive/` is h
 
 Browser checks and fixtures live in `scripts/dev-test/` (see its scripts' header comments: headless browser helper, linked-league fixture, reveal check). Look there before writing a new test setup, and reuse or extend what exists.
 
-**A game played through a whole season (E3), its checkpoints, looks, the planner, exploring a saved moment and the review round:** read [docs/E3-PLAYTHROUGH-GUIDE.md](docs/E3-PLAYTHROUGH-GUIDE.md) instead of the scripts.
+**A game played through a whole season (E3), its checkpoints, looks, the planner, exploring a saved moment and the review round:** read [docs/E3-PLAYTHROUGH-GUIDE.md](docs/E3-PLAYTHROUGH-GUIDE.md) instead of the scripts. **Confirm every fix with `look --mark=<checkpoint>` (minutes), never by replaying a season** (the user, 2026-12-11: a huge time waste); the six-way replay runs once, as the final gate (`run --again --gate`).
 
 When you write a test, script or fixture for a check, design it to be reusable: parameterize it (width, league type, episode), key any DB rows on a `zt-` prefix with an `up`/`down` pair so it cleans up after itself, and put it in `scripts/dev-test/` with a header comment saying what it needs and how to run it. If a one-off really is one-off, say so rather than leaving it half-reusable. Never touch real accounts or leagues from a test.
 
