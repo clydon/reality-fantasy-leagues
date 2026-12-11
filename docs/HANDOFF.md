@@ -321,6 +321,10 @@ Newest first. The plan or archive section named holds the detail.
   the Fantasy league replayed six ways, every mark passes (one standings tab tap lost under load); story
   https://claude.ai/artifact/BUc43aJBXPwC6BtYdJKqfN. Left: BACKLOG 457. **Next:** the pool's design round (BACKLOG 452 with 455) with BACKLOG 456's two tools first, then the betting pool, a sports
   tape and the NFL lineup, the rest, every other idea by writes, E4.
+  **Faster runs (BACKLOG 459 (1) and (2), 2026-12-10, branch `e3-fast` off e3-midseason db132c35, worktree ../rfl-e3-fast with its own
+  npm install, port 3102, database rfl_e3_fast; not pushed or merged):** checkpoints of a run's rows and `look --mark` from them, `run
+  --from`, and the change-impact planner `e2e-play.js plan [--go]` (PLAN-e2e-games.md, "Faster runs at the same confidence"). Left:
+  BACKLOG 459 (3) to (5).
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to

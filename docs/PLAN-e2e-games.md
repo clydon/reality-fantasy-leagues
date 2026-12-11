@@ -259,6 +259,39 @@ replays and five reviewers cost more than they found:
    pass had three of the driver's own expectations wrong: points for best streak, "lives" for "life", no next pick for out).
 5. **Quiet while it runs:** one notice when a run finishes or crashes, not one a mark.
 
+**Faster runs at the same confidence (BACKLOG 459 (1) and (2), built 2026-12-10 on branch `e3-fast`).** A fix is confirmed from the
+moment it touches, not by replaying seasons:
+- **Checkpoints** (`scripts/dev-test/run-checkpoint.js`): every run keeps its rows (the season copy and the game, every row their
+  foreign keys reach, found from the schema, never listed) at `made`, `drafted`, `ep<n>-moves` (the moves made, before it airs; the
+  first mark is `ep1-moves`), `ep<n>` (its results in, each seat watched as its habit; mid, eve and end are these) and `last`, with
+  run.json as it stood and the commit. `e2e-play.js look --mark=<mark or checkpoint> [--seat=] [--watch]` restores one, every time
+  moved to now so the moment reads as it did ("locks in 12 hours" still does), and reads it again exactly as the run did: a mark
+  whole (both views of every page, the playing seat's reveal in the browser, every other seat's replay, the catch-ups at the end),
+  into `look-<checkpoint>/` and run.json `looks`, printing each check that changed against the run's own mark; then it puts the
+  run's rows back. `run --from=<checkpoint>` plays on from one (an engine fix that changes the season from mid-season on).
+  `checkpoints` lists them; `run-checkpoint.js capture|restore --slug=<zt-…>` does the same for any zt world (a bench case, a story).
+- **The change-impact planner** (`e2e-play.js plan`, `scripts/dev-test/e2e-impact.js`): git's diff since the commit the runs'
+  checkpoints were taken on, each changed line's file and top-level declaration classed (a screen or a read: looks at the marks it
+  shows at, from docs/UI-REVIEW-MAP.md's table; a route's write, a job, the driver's playing: a dry run from `drafted --through=3`;
+  the engine: a replay of the bases its blocks play, from `made` when the draft's touched; the driver's checks: looks again), as
+  steps on the runs that exist, with **what it didn't run and why** (a screen no look opens, a base with no run, solo and bots
+  unless the diff names them, the six-way gate unless `--gate`). Its modes are BACKLOG 459's: a quick test is one `look --mark
+  --seat`; a small or big redesign looks (a big one packs them for the three reviewers: `ui-review.js pack --from=play --looks`);
+  an engine change replays; a new base gets its dry run. `--go` runs the steps and `report` lists each look beside the pass it re-read.
+- **Measured (2026-12-10, the Fantasy league, couch, own pace, Survivor 50 through Ep 7, alone on one dev server):** a checkpoint
+  takes 0.3 s and restores in 0.7 s, 15 KB to 365 KB gzipped (about 50 KB an episode). The run took 17 min (35 to 45 s an episode,
+  4.5 to 5.5 min a mark). `look --mark=first`: 32/32 in 5.5 min, `look --mark=mid`: 28/28 and the reveal in 4.5 min, **nothing
+  changed against the run's own marks**, the frames the same but for the clock (an air time 11 minutes later, as moved), and the rows
+  back at `last` after each. `run --from=ep6 --through=7`: Ep 7 and the mid mark again in 5.4 min, 28/28. `plan --files=strip.tsx
+  --go`: its two looks in 10 min. Strict the same way (32/32, 28/28 in 17 min); `plan --files=reveal.tsx --go --jobs=2`: both
+  runs' mid-season looks side by side in 4 min 42 s, 29/29 each and nothing changed (strict's reveal through "Seen it?"). A look
+  costs what the mark costs (about 70 s a seat: a browser each, signing in, fixed waits), so BACKLOG 459 (5)'s waits are the next
+  speed-up for looks.
+- **What doesn't change:** the three reviewers on every seat's real frames at every mark against the rubric, the design rounds,
+  and the six-way replay as each step's final gate.
+- **Safety:** a run holds `running.json` and a look waits for it (a look restores the rows under a run); the driver, e2e-create.js
+  and test-art.js now use the database `.env.local` names (they defaulted to the main folder's, even in a lane).
+
 ## E3's coverage map (2026-12-10: the user, "do we have a solid plan now writing out so we cover all our bases? all game types,
 capabilities, sports, shows, reality, player archetypes, casual own pace (the most important play style), and strict due at airing,
 and solo, and bots")

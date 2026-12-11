@@ -928,7 +928,9 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
 **459. Faster E3 runs at the same confidence (the user, 2026-12-10: "there must be some way to speed up the replays while keeping high
-confidence in coverage ... at this rate we'd get a game or two done a day").** A 13-episode run takes about an hour (three at once on
+confidence in coverage ... at this rate we'd get a game or two done a day").** **(1) and (2) built 2026-12-10 on branch `e3-fast`
+(not merged; PLAN-e2e-games.md, "Faster runs at the same confidence"): `look --mark`, `run --from`, `plan [--go]`. Left: (3), (4), (5).**
+A 13-episode run takes about an hour (three at once on
 one dev server), and every fix replayed whole seasons. In order: (1) **checkpoints at the marks**: each run saves its zt rows (the
 league, the season copy, memberships, marks, results) at each mark; `look --mark=<mark>` restores one and re-reads it, so a
 screen-only fix is confirmed in minutes, not a replay; (2) **a change-impact planner** (`e2e-play.js plan`): `git diff --name-only`

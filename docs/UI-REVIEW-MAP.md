@@ -12,6 +12,10 @@ Then:
 
 The checks marked **fails** stop a build or a test run until the screen has a design. The rest depend on this map being read.
 
+E3's change-impact planner (`scripts/dev-test/e2e-play.js plan`, through `scripts/dev-test/e2e-impact.js`) reads the table below
+to know which screen a changed file is: keep its Code column's paths real (`tests/e2e-impact.test.js` checks the game page's), and
+a new screen's row tells the planner what to look at when its code changes.
+
 The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of capability by surface, and
 [ENGINE-CAPABILITIES.md](ENGINE-CAPABILITIES.md) is what plays now. This page is the short list of where to look.
 

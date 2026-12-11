@@ -8,7 +8,9 @@
 //                                             paths first), every case's shots for each; writes .ui-atlas/review/<run>/<group>.manifest.json
 //                                             and index.json (the groups, largest first)
 //   node scripts/dev-test/ui-review.js pack   --from=play --run=e3 [--from-dir=.ui-atlas/e2e/play]
-//                                             [--only=<run prefix>, e.g. lives-: one base's runs]
+//                                             [--only=<run prefix>, e.g. lives-: one base's runs] [--looks]
+//                                             --looks: a mark's latest look from a checkpoint (e2e-play.js look --mark: its
+//                                             look-<checkpoint>/ frames and checks) in place of the run's own pass, where there is one
 //                                             E3's runs (e2e-play.js) by mark: mark-first, mark-mid, mark-eve, mark-end and moves, each
 //                                             run's seats with their shots and the mark's objective checks beside them
 //   node scripts/dev-test/ui-review.js report --run=<name>    merges .ui-atlas/review/<run>/verdicts/*.json into review.md: the
@@ -145,7 +147,9 @@ function packPlay() {
     const r = JSON.parse(fs.readFileSync(path.join(root, name, "run.json"), "utf8"));
     const keep = (arch) => r.case === "couch" || arch === "live";
     for (const mark of ["first", "mid", "eve", "end"]) {
-      const dir = path.join(root, name, `mark-${mark}`);
+      // --looks: the mark's latest look (fresh frames after a fix), else the pass.
+      const lk = args.includes("--looks") ? Object.values(r.looks || {}).filter((x) => x.label === mark && fs.existsSync(path.join(root, name, `look-${x.checkpoint}`))).sort((a, b) => Date.parse(b.when) - Date.parse(a.when))[0] : null;
+      const dir = path.join(root, name, lk ? `look-${lk.checkpoint}` : `mark-${mark}`);
       if (!fs.existsSync(dir)) continue;
       const files = fs.readdirSync(dir).filter((f) => f.endsWith(".jpg"));
       const seats = [];
@@ -159,7 +163,7 @@ function packPlay() {
               return { file: path.join(dir, f), screen: PLAY_SCREENS[k] || (/^reveal-/.test(k) ? `the reveal (${k.replace(/^reveal-\d+-/, "")})` : /^replay-/.test(k) ? `the reveal of their latest episode, replayed (${k.replace(/^replay-\d+-/, "")})` : k) };
             });
           if (!shots.length) continue;
-          const m = r.marks && r.marks[mark];
+          const m = lk || (r.marks && r.marks[mark]);
           const look = m && m.seats && (m.seats[tag.endsWith("-after") ? `${seat.label} at the end` : seat.label]);
           // What this seat was told up to this mark (the bell's rows, what each push said): the reviewers judge the words too.
           const prev = { first: 0, mid: r.marks?.first?.at ?? 0, eve: r.marks?.mid?.at ?? 0, end: r.marks?.eve?.at ?? 0 }[mark] ?? 0;
@@ -167,7 +171,7 @@ function packPlay() {
           seats.push({ seat: seat.label, who: ARCH[seat.arch] + (tag.endsWith("-after") ? ", after catching up" : ""), watched: look && look.seen, checks: (look && look.checks) || [], shots, pushes: told });
         }
       }
-      if (seats.length) groups[`mark-${mark}`].push({ run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, seats });
+      if (seats.length) groups[`mark-${mark}`].push({ run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, ...(lk ? { look: { checkpoint: lk.checkpoint, when: lk.when } } : {}), seats });
     }
     // The moves sampled: the making and the draft whole; the weeks the walks differ (Episodes 1 to 3: the strip, the game page, Back, a
     // mis-tap), the first waiver week and the finale's.
