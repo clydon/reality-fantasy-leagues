@@ -270,6 +270,8 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
     "No lineups to set. Just watch.",
     // B5b (How it plays): a draft's points total says who wins, as a pool's and a sheet's always did.
     "Most points wins.",
+    // An Outlast's tie-break (the user, 2026-12-11).
+    "Level on points, whoever's best castaway lasted longest is ahead; level on that too, you share the place.",
     BETS,
   ]);
   assert.deepEqual(sheet("active-roster", (s) => { S.updateSettings(s, "startEpisode", 3); S.updateSettings(s, "endEpisode", 9); }), [

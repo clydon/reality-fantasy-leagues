@@ -49,3 +49,34 @@ test("final totals equal the old boot-order formula", () => {
   });
   assert.deepEqual(locked(s), { p1: oldFormula(s, "p1"), p2: oldFormula(s, "p2") });
 });
+
+test("level on points, whoever's best castaway finished highest is ahead; level on that too, they share it", () => {
+  const s = StateLogic.defaultState();
+  Object.assign(s.settings, { leagueTypeId: "classic-draft", teamSize: 2, setupComplete: true });
+  s.castaways = ["a", "b", "c", "d", "e", "f"].map((id) => ({ id, name: id, tribeId: null, ownerIds: [], status: "active", exitEpisodeId: null }));
+  s.players = [
+    { id: "p1", name: "One", color: "#f00", active: true, disabled: false },
+    { id: "p2", name: "Two", color: "#00f", active: true, disabled: false },
+  ];
+  // p2 holds the 3rd and 4th out (3 + 4), p1 the 1st out and the winner (1 + 6): level on 7, p1's winner the best finish.
+  ["c", "d"].forEach((id) => StateLogic.Core.setOwner(s, id, "p2"));
+  ["a", "f"].forEach((id) => StateLogic.Core.setOwner(s, id, "p1"));
+  s.episodes = [];
+  ["a", "b", "c", "d", "e", "f"].forEach((id, i) => {
+    const ep = StateLogic.EpisodeLogic.create(s, i + 1, false);
+    StateLogic.EpisodeLogic.addElimination(s, ep.id, id, i === 5 ? "Sole Survivor" : "voted");
+  });
+  const rows = StateLogic.EliminationOrderScoringStrategy.compute(s);
+  assert.deepEqual(rows.map((r) => [r.playerId, r.total, r.best]), [["p1", 7, 6], ["p2", 7, 4]]);
+  assert.notDeepEqual(StateLogic.rankKey(s, rows[0]), StateLogic.rankKey(s, rows[1]), "the tie is broken");
+  // Level on the best too (one castaway each, both still in): they share the place.
+  const t = StateLogic.defaultState();
+  Object.assign(t.settings, { leagueTypeId: "classic-draft", teamSize: 1, setupComplete: true });
+  t.castaways = ["a", "b"].map((id) => ({ id, name: id, tribeId: null, ownerIds: [], status: "active", exitEpisodeId: null }));
+  t.players = s.players.map((p) => ({ ...p }));
+  StateLogic.Core.setOwner(t, "a", "p1");
+  StateLogic.Core.setOwner(t, "b", "p2");
+  t.episodes = [];
+  const level = StateLogic.EliminationOrderScoringStrategy.compute(t);
+  assert.deepEqual(StateLogic.rankKey(t, level[0]), StateLogic.rankKey(t, level[1]));
+});

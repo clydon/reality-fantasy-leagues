@@ -945,9 +945,12 @@ finale's eve, found by the merge case). **The user's calls, built on the recs (2
 starts, at both paces (`joinMode`), then asks; (2) solo Outlast offered with a computer player ("With a computer player" on its tile;
 Start a game's changes count the computer player, so Finale picks fits); (3) a seat behind keeps the rule, and Tonight's catch-up
 card says what the call is worth and when it opens. The driver refuses a needless `run --again` on a run with checkpoints (looks, not
-replays: the guide's first section). **Open:** Tonight's catch-up card and strip for that seat ("Before you watch · All set"); a finalist
+replays: the guide's first section). **The tie-break (the user, 2026-12-11):** level on points, whose best castaway finished highest
+is ahead (rankKey [total, best]; a Reverse Outlast's, the one who went home earliest); level on that too, they share the place. The
+Rules say it after "Most points wins."; 2 recorded reads moved (tests/fixtures/scoring-shapes.js's header). **Open:** Tonight's catch-up card and strip for that seat ("Before you watch · All set"); a finalist
 under My team's Went home; pushes for the call; the call sheet's head and a winner's Stats; Tonight's "GAME · EP 14" after the last
-episode; the Games tab, hub and Share after the season; a "what's still possible" strip; the watch along's race board. A test-data note:
+episode; the Games tab, hub and Share after the season; a "what's still possible" strip; the watch along's race board; a broken tie shown as one (two rows on the same points at different places say nothing of
+why: a design for the standings and Final). A test-data note:
 tests/game-spec "every league round-trips" fails on a zt league another session's run made on the main database (settings this branch
 doesn't know), not on this change. Size: built; the open list M.
 

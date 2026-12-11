@@ -1568,7 +1568,11 @@ function rulesOf(s, w) {
     // C5: weeks won.
     rules.push(...weekRules(s, w));
     // B5b: a draft's points total says who wins, as a pool's and a sheet's do.
-    if (s.rank.by === 'total' && !isObj(s.rank.race) && !teamParts(s) && !knockoutParts(s) && !matchupParts(s) && !weekParts(s) && !categoryParts(s)) rules.push('Most points wins.');
+    if (s.rank.by === 'total' && !isObj(s.rank.race) && !teamParts(s) && !knockoutParts(s) && !matchupParts(s) && !weekParts(s) && !categoryParts(s)) {
+      rules.push('Most points wins.');
+      // An Outlast's tie-break (rankKey, the user's 2026-12-11).
+      if (s.score.by === 'place') rules.push(`Level on points, whoever's best ${w.castaway} ${s.score.reverse === true ? 'went home earliest' : 'lasted longest'} is ahead; level on that too, you share the place.`);
+    }
   } else if (by === 'pick' && momentsPick(s)) {
     at('each');
     // C5: a pick each episode, one or several, scored by what they do in it.

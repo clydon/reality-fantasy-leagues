@@ -60,7 +60,11 @@
 // (2026-12-04: once the winner's crowned, someone still in is someone the results never removed, worth no more than where they
 // stood going into the crowning episode, below the winner) moved 396 reads, every shape's at the marks that see the season's
 // crown (7 and -), as nobody and as each seat: the still-in points only (16 to 10). Nobody's still in there, so no place, row,
-// series or total moves; proven by hand in tests/finale-places.test.js; `--diff --ref=dd3ecdf2` lists them:
+// series or total moves; proven by hand in tests/finale-places.test.js; `--diff --ref=dd3ecdf2` lists them. An Outlast's tie-break
+// (2026-12-11, the user: level on points, whose best castaway finished highest) moved 2 reads, outlast-reverse at mark 4 as nobody
+// and as bo: cy and ann level on 35, cy's best (13, out earliest) now ahead of ann's, where they were in the order they joined. Each
+// row's `best` is left out of the reads (bare): no total moves. Proven by hand in tests/classic-live-scoring.test.js; `--diff
+// --ref=511f72e5` lists them:
 //   node tests/fixtures/scoring-shapes.js --write [--ref=<git ref>]      the record, from this tree's engine (or the ref's)
 //   node tests/fixtures/scoring-shapes.js --print <shape> <seat|-> <mark|-|all> [--ref=<git ref>]   one read, in full
 //   node tests/fixtures/scoring-shapes.js --diff [<shape>] [--ref=d5222e68]   where this tree's reads part from the ref's (the
@@ -913,7 +917,7 @@ function readOf(S, v, o, seat, eng) {
   if (lines) v = S.AnswerLogic.withLines(v, lines);
   const g = S.gameOf(v);
   const ids = (list) => (list || []).map((c) => c.id);
-  const rows = S.computeScores(v).map((r) => ({ ...r, roster: ids(r.roster), formerRoster: ids(r.formerRoster) }));
+  const rows = S.computeScores(v).map((r) => ({ ...bare(r), roster: ids(r.roster), formerRoster: ids(r.formerRoster) }));
   const series = g.get.by !== "draft" ? null : S.KnockoutLogic.series(v).map((x) => ({ number: x.number, quiet: x.quiet, totals: [...x.totals], rows: [...x.rows] }));
   const played = (v.episodes || []).filter((e) => S.EpisodeLogic.hasResults(e)).sort((a, b) => a.number - b.number);
   const A = S.ActiveRosterLogic;
@@ -970,7 +974,7 @@ function questionsRead(S, v, o, seat, { G, GV }) {
     earned: plain(graded.earned),
     worth: plain(graded.worth),
     walk: plain(walk),
-    rows: S.computeScores(view).map((r) => ({ ...r, roster: ids(r.roster), formerRoster: ids(r.formerRoster) })),
+    rows: S.computeScores(view).map((r) => ({ ...bare(r), roster: ids(r.roster), formerRoster: ids(r.formerRoster) })),
     table: GV.tableOf(view, seat || "", (p) => p, right),
     matchups: S.MatchupLogic.on(view) ? plain(S.MatchupLogic.run(view)) : null,
     teams: S.TeamLogic.on(view) ? plain(S.TeamLogic.series(view)) : null,
@@ -1012,6 +1016,13 @@ function readAll(S, G, T, only, GV) {
     }
   }
   return out;
+}
+// An Outlast's row carries its best castaway's points for the tie-break (rankKey, the user's 2026-12-11), a read no scorer before it
+// gave: left out, so each read is the scorers' as before (the order the tie-break moves is a read of its own, tests/sequence-agree).
+function bare(r) {
+  const { best, ...rest } = r;
+  void best;
+  return rest;
 }
 const hash = (read) => crypto.createHash("sha1").update(read).digest("hex");
 

@@ -579,7 +579,10 @@ class EliminationOrderScoringStrategy {
     // 3: half a point) are in it.
     const rounded = asks || !!joinedFactors(state) || !!BountyLogic.of(state) || !!SecretRoleLogic.known(state);
     Object.values(results).forEach(r=> r.total = Seq.total(r, bets, rounded));
-    return Seq.byTotal(Object.values(results));
+    // The tie-break (the user, 2026-12-11): level on points, whose best castaway finished highest, the most any one of yours earned
+    // (a place: in reverse too, the most points is the best finish). Your castaways now; one you dropped counts for nobody.
+    Object.values(results).forEach(r=> r.best = r.roster.reduce((m, c) => Math.max(m, EliminationOrderScoringStrategy.castawayPoints(state, c)), 0));
+    return Object.values(results).sort((a,b) => PickEmScoringStrategy.compareKeys(rankKey(state, b), rankKey(state, a)));
   }
 }
 // C3: a draft's multipliers on how a holding joined (score.multiply, read as the one multiplier piece: Spec.multipliersOf), or null
@@ -670,7 +673,7 @@ class PickEmScoringStrategy {
 }
 // The order a game's table ranks a score row in, as a key compared from its first number on (higher first, compareKeys): a
 // pool's last one standing (standingKey) or longest streak, then its points; a stock market ranked by worth (A10 part 3c), its
-// worth, then its points; anything else, its points. One definition for the engine's own sorts, the table (game-view.ts
+// worth, then its points; an Outlast, its points, then its best castaway's finish; anything else, its points. One definition for the engine's own sorts, the table (game-view.ts
 // tableOf) and the waivers' order by standings (Weekly Calls' and Weekly Bingo's tables rank by what's counted outside the state).
 function rankKey(state, r){
   const g = gameOf(state);
@@ -708,6 +711,9 @@ function rankKey(state, r){
     const w = r.weeks;
     return w ? [1, w.won, w.points, r.total || 0] : [0, 0, 0, r.total || 0];
   }
+  // An Outlast (scored by place) level on points: whose best castaway finished highest (EliminationOrderScoringStrategy puts `best` on
+  // its rows; the user, 2026-12-11). Level on that too, they share the place.
+  if(g.score.by === 'place') return [r.total, r.best || 0];
   return [r.total];
 }
 // Weekly Calls (docs/PLAN-new-design.md step 12 part 2): a talk show's season game, scored from each person's calls

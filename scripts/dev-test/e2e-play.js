@@ -2152,7 +2152,8 @@ async function engineFor(r, seat, st) {
   const view = S().GhostLogic.viewFor(st, pid, seen);
   const scores = S().computeScores(view);
   const names = Object.fromEntries(st.players.map((x) => [x.id, x.id === pid ? "You" : x.name]));
-  const table = scores.map((x) => ({ name: names[x.playerId] || x.name, total: Math.round(x.total * 10) / 10 })).sort((a, b) => b.total - a.total);
+  // An Outlast's tie-break: level on points, whose best castaway finished highest (`best`, rankKey's second number; 0 elsewhere).
+  const table = scores.map((x) => ({ name: names[x.playerId] || x.name, total: Math.round(x.total * 10) / 10, best: x.best || 0 })).sort(byRank);
   const E = r.season.episodeCount;
   const latest = S().SpoilerLogic.latestWithResults(st);
   // Its next move: at own pace the episode after its mark; together the next one to air.
@@ -2211,13 +2212,15 @@ async function engineFor(r, seat, st) {
   const waiting = [];
   if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
   const decided = over && !waiting.length;
-  const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
+  const champion = decided && table.length ? table.filter((x) => !byRank(x, table[0])).map((x) => x.name) : null;
   return { seen, table, next, lock, air, gone, ahead, over: decided, champion, latest, waiting };
 }
 /** Outlast as a seat should see it (restated from the rules, not the app's code): the table at its mark; every team's people gone home
  *  as far as it has watched (the show's winner never among them: they won it all, BACKLOG 464); the finale call's state for it (not
  *  open until it has seen the episode before the finale; due until the finale starts, at its own pace until it starts watching; then
  *  made, missed, and once it has seen the finale, right or wrong); the champion once everyone has played the finale (own pace). */
+/** A table's order (higher first): points, then an Outlast's best castaway's finish; 0 where they're level on both (a shared place). */
+const byRank = (a, b) => b.total - a.total || (b.best || 0) - (a.best || 0);
 async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, E, latest, over }) {
   const S0 = S();
   // The table with each seat's finale call (game_answers, graded once the finale's winner is in, as far as this seat has watched): a
@@ -2227,7 +2230,7 @@ async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, 
   const calls = champ ? (await pool().query("SELECT player_id, answer FROM game_answers WHERE league_id = $1 AND question = $2", [r.leagueId, CALL])).rows : [];
   const bonus = new Map(calls.filter((x) => x.answer === champ.id).map((x) => [x.player_id, (q && q.points) || 0]));
   const table = bonus.size
-    ? S0.computeScores(view).map((x) => ({ name: names[x.playerId] || x.name, total: Math.round((x.total + (bonus.get(x.playerId) || 0)) * 10) / 10 })).sort((a, b) => b.total - a.total)
+    ? S0.computeScores(view).map((x) => ({ name: names[x.playerId] || x.name, total: Math.round((x.total + (bonus.get(x.playerId) || 0)) * 10) / 10, best: x.best || 0 })).sort(byRank)
     : table0;
   const goneOf = (owner) => view.castaways.filter((c) => (c.ownerIds || []).includes(owner) && c.status !== "active" && !S0.isWinnerExit(view, c.exitMethod)).map((c) => c.name);
   const goneBy = Object.fromEntries(st.players.map((x) => [names[x.id] || x.name, goneOf(x.id)]));
@@ -2249,11 +2252,11 @@ async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, 
   const waiting = [];
   if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
   const decided = over && !waiting.length;
-  const champion = decided && table.length ? table.filter((x) => x.total === table[0].total).map((x) => x.name) : null;
+  const champion = decided && table.length ? table.filter((x) => !byRank(x, table[0])).map((x) => x.name) : null;
   // How the game ended for this seat, as the finale's last beat and the Final say it: "You won", "Fan won · you 2nd of 4".
   const place = table.findIndex((x) => x.name === "You") + 1;
-  const tied = place > 0 && table.filter((x) => x.total === table[place - 1].total).length > 1;
-  const ending = !decided || CASE === "solo" ? null : champion.includes("You") ? (champion.length > 1 ? "You won · a tie" : "You won") : `${champion.map((x) => x.split(" ")[0]).join(" and ")} won · you ${tied ? "tied " : ""}${["", "1st", "2nd", "3rd", "4th", "5th", "6th"][table.filter((x) => x.total > table[place - 1].total).length + 1]} of ${table.length}`;
+  const tied = place > 0 && table.filter((x) => !byRank(x, table[place - 1])).length > 1;
+  const ending = !decided || CASE === "solo" ? null : champion.includes("You") ? (champion.length > 1 ? "You won · a tie" : "You won") : `${champion.map((x) => x.split(" ")[0]).join(" and ")} won · you ${tied ? "tied " : ""}${["", "1st", "2nd", "3rd", "4th", "5th", "6th"][table.filter((x) => byRank(x, table[place - 1]) < 0).length + 1]} of ${table.length}`;
   // Each seat's team: who's still in and who's gone, as far as this seat has watched (the winner in).
   const teamNames = (owner) => view.castaways.filter((c) => (c.ownerIds || []).includes(owner)).map((c) => c.name);
   // Its people who went out in the finale (the winner among them), best first, with their places: the finale's beat leads with them.
