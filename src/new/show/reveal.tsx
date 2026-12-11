@@ -8,6 +8,7 @@ import { useGameDrill } from "./game-sheets";
 import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
+import type { GameView } from "@/lib/game/game-view";
 import { Avatar } from "../ui/bars";
 import { useFinalLine } from "../final-words";
 import { usePushedPage } from "../ui/page";
@@ -227,6 +228,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         r={r}
         error={error}
         replay={replay}
+        endings={endingsOf(show.play, n)}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -341,6 +343,7 @@ function Beats({
   art,
   ending = null,
   toPlay = {},
+  endings = [],
   end,
   onClose,
   onLeftEarly,
@@ -359,6 +362,8 @@ function Beats({
   ending?: string | null;
   /** Round e3f: episodes each player still has to play at their own pace, beside their total. */
   toPlay?: Record<string, number>;
+  /** The games that ended with this episode (the finale), how each ended for you: the table beat's last words (BACKLOG 464). */
+  endings?: Ending[];
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -388,7 +393,7 @@ function Beats({
         ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
         // Each other game a beat of its own, in its own measure (never one list of everything else).
         ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
-        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} /> }] : []),
+        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
       ]
     : [];
   const last = beats.length > 0 && k >= beats.length - 1;
@@ -556,6 +561,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           season={show.header?.seasonNumber ?? null}
           n={reveals[0].episode}
           r={paceBeats(reveals)}
+          endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}
@@ -716,7 +722,7 @@ function Recap({ r }: { r: SeasonReveal }) {
 // the colour lands last; a fate (Out, Survived) wipes onto the photo once the plate is up (new.css nd-plate, nd-strip, nd-fate-*).
 
 type Plated = { name: string; photo: string | null; tribe?: { name: string; colour: string } | null };
-type Fate = "in" | "out" | "gone";
+type Fate = "in" | "out" | "gone" | "won";
 
 // Wedge and FateTag: the plate's parts, shared with any player plate (ui/plate-parts.tsx).
 
@@ -746,7 +752,7 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
     >
       <div className="relative overflow-hidden rounded-t-[3px] bg-secondary">
         <Face src={f.photo} name={f.name} out={gone} className={`aspect-[4/5] w-full text-[28px] ${gone ? "opacity-55" : ""}`} />
-        {tag && <FateTag tone={fate === "out" ? "live" : "quiet"}>{tag}</FateTag>}
+        {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
       <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
         <b className={`type-caption truncate leading-none ${dense ? "text-[13px]" : "text-[15px]"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
@@ -1171,7 +1177,15 @@ function TeamBeat({ g }: { g: FacedGame }) {
       <b className="type-caption block text-[44px] leading-[.95]">{g.title}</b>
       <div className={`mt-4 grid gap-2 ${faces.length > 8 ? "grid-cols-5" : "grid-cols-4"}`}>
         {shown.map((f, i) => (
-          <PlateTile key={f.id} f={f} i={i} dense={faces.length > 8} fate={f.fate} tag={f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined} />
+          // The finale (BACKLOG 464): the winner tagged Won, the other finalists by their place in colour, the rest out by theirs.
+          <PlateTile
+            key={f.id}
+            f={f}
+            i={i}
+            dense={faces.length > 8}
+            fate={f.fate === "out" && f.place != null && f.place <= 3 ? "in" : f.fate}
+            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
+          />
         ))}
       </div>
       {g.others?.length ? (
@@ -1213,7 +1227,30 @@ function standingNote(r: SeasonReveal): string | null {
   return `You're ${ordinal(me.after.place)}, ${gap(rows[i - 1].after.total, me.after.total)} behind ${rows[i - 1].name}.`;
 }
 
-function TableBeat({ r, ending = null, toPlay = {} }: { r: SeasonReveal; ending?: string | null; toPlay?: Record<string, number> }) {
+/** How a game that ended tonight ended for you, as its Final line says it: "You won", "Conor won · you 2nd of 3". */
+interface Ending {
+  leagueId: string;
+  name: string;
+  words: string;
+  won: boolean;
+}
+function endingsOf(play: GameView[] | null | undefined, n: number): Ending[] {
+  const out: Ending[] = [];
+  for (const g of play ?? []) {
+    if (!g.over || g.through !== n || !g.you || g.table.length < 2) continue;
+    const champs = g.table.filter((x) => x.place === 1);
+    const won = champs.some((x) => x.you);
+    const tied = g.table.filter((x) => x.place === g.you!.place).length > 1;
+    const who = champs.map((x) => first(x.name));
+    const names = who.length < 3 ? who.join(" and ") : `${who.slice(0, -1).join(", ")} and ${who.at(-1)}`;
+    const words = won ? (champs.length > 1 ? "You won · a tie" : "You won") : `${names} won · you ${tied ? "tied " : ""}${ordinal(g.you.place)} of ${g.table.length}`;
+    out.push({ leagueId: g.leagueId, name: g.name, words, won });
+  }
+  // A game you won first: the night's news for you, never under a loss (BACKLOG 464: Joanna's win went untold).
+  return out.sort((a, b) => Number(b.won) - Number(a.won));
+}
+
+function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonReveal; ending?: string | null; toPlay?: Record<string, number>; endings?: Ending[] }) {
   const t = r.table!;
   const [moved, setMoved] = useState(false);
   useEffect(() => {
@@ -1256,7 +1293,19 @@ function TableBeat({ r, ending = null, toPlay = {} }: { r: SeasonReveal; ending?
           );
         })}
       </div>
-      <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ? <b data-ending className="type-caption block text-[22px] leading-tight tracking-[0.01em] text-foreground">{ending}</b> : standingNote(r)}</p>
+      {endings.length ? (
+        // The finale: every game that ended tonight, how it ended for you, the one you won first (BACKLOG 464).
+        <ul data-finale-endings className={`mt-4 flex flex-col gap-2.5 transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>
+          {endings.map((e) => (
+            <li key={e.leagueId} data-ending={e.won ? "won" : "lost"} className="flex flex-col">
+              <span className="type-caption text-[13px] tracking-[0.04em] text-muted-foreground">{e.name}</span>
+              <b className={`text-[18px] leading-tight ${e.won ? "text-foreground" : "font-semibold text-muted-foreground"}`}>{e.words}</b>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ? <b data-ending className="type-caption block text-[22px] leading-tight tracking-[0.01em] text-foreground">{ending}</b> : standingNote(r)}</p>
+      )}
     </div>
   );
 }
