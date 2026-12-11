@@ -937,8 +937,10 @@ the sheet's bank bar and `Stake · up to N`, the ticket optional, the bets one m
 zero and "your season's done" cards, nights and the reveal in the bank's terms, the false ▲/▼ (placesFromPlays), the watch along's
 rows graded (live-games.ts), the waiting leaders by the game's table, a first visit read from results seen, Final with the bank (alone,
 `30 of your 500`), and **the season graph in points wherever points decide (the user, 2026-12-11)**. Confirmed by looks: first 35/35, mid
-33/33, eve 32/32, end 28/29 (couch); solo, bots and strict alike. **The user's calls (the spec):** (1) the economy (even money on a 1-in-14
-guess: never betting wins; rec. pool odds); (2) at zero (rec. "You're out" by default); (3) a seat behind playing together can't bet at
+33/33, eve 32/32, end 28/29 (couch); solo, bots and strict alike. **The user's calls (the spec):** (1) and (2) **decided 2026-12-11: a bank plus bonus bets
+each episode** (three settings: Starting bank 500, Bonus bets each episode 100 lost if unused, Most from your bank each episode 100;
+fixed payouts ×2 yes/no, ×3 who, ticket ×5 at most; bonus bets pay profit only; e3b-spec.md "The new rules"; to build, an engine
+rule: extra high); (3) a seat behind playing together can't bet at
 all (rec. yes/no bets open, then backups). **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
 chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
 (after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database

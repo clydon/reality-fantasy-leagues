@@ -30,6 +30,78 @@ screen; an empty bank is said with what it means.
 immunity" about 1 in 10. Betting loses on average, so the seat that never bets wins: on the couch at own pace the Drive-by (never a
 bet) won on 500; the Tinkerer (a quarter of the bank a bet) and the Fan (all in) went broke, and so did the computer player.
 
+## The new rules (the user, 2026-12-11): a bank plus bonus bets each episode
+
+Decided in conversation after the story, replacing calls 1 and 2 below. The round above was played under the old rules (even money, a
+bank only); everything in this section is to build.
+
+**Why.** Under the old rules, betting loses on average, so a seat that never bets wins on 500. Pool odds (the first recommendation) fail
+a couch of 2 to 4: if most pick the same castaway the bet barely pays, a 2-person game is zero-sum, and at your own pace a caught-up
+seat can't be paid until the slowest seat has bet. Fixed odds by the field fail the other way: 100 on a ×12 first boot is a season in
+one night. The user's hybrid keeps the bank and makes not betting cost something, with limits so no one night decides it.
+
+**Loop.** Everyone starts with a bank. Before each episode everyone also gets **bonus bets**, that episode's only: used on tonight's bets
+or lost when the episode locks. A stake is drawn from the bonus bets first, then from the bank, up to the episode's limit from the bank.
+Winnings go into the bank. The biggest bank at the end wins.
+
+**Settings (Start a game, one group under the betting pool, preset to the defaults; three, not four).**
+
+| Setting (its words) | Default | Choices | What it changes |
+|---|---|---|---|
+| Starting bank | 500 | 0 · 250 · 500 · 1,000 · Other | how much cushion there is for risk; 0 is the pure use-or-lose game |
+| Bonus bets each episode (lost if unused) | 100 | 0 · 50 · 100 · 200 · Other | the free play each week; what makes a seat that never bets fall behind. **On by default** (the user: casual first) |
+| Most from your bank each episode | 100 | 50 · 100 · 250 · No limit | how big one night's swing can be |
+
+Not settings: a most per bet (the per-episode limit already does that job, and a per-bet limit would forbid putting everything on one
+call); the payouts (where a number that breaks the game is easiest to pick); "Long shots pay more" (the user: excluded).
+
+**Payouts (fixed, the same for everyone, known before staking, never depending on anyone else's bets).**
+
+- A yes/no bet (is an idol found): ×2.
+- A "who" bet (who goes home, who wins immunity): ×3, however many are left.
+- The ticket: its legs multiplied, ×5 at most.
+- **Bank chips:** a right bet returns stake × payout (100 at ×3 → 300 back, +200). Wrong loses the stake.
+- **Bonus bets pay the profit only** (the sportsbook rule): 100 at ×3 → +200; wrong costs nothing.
+- A bet that doesn't count (no individual immunity that night): bank chips back; bonus bets on it lapse with the night.
+
+**Numbers with the defaults (estimates; the playthrough measures them).** An engaged seat spreading its 100 bonus bets gains about +50 a
+night, so a season ends around 1,100. Never bet: 500. The best night without a ticket: +400 (100 bonus and 100 bank on a who-bet that
+hits). With a ticket that hits every leg: up to +800, rare (a two-leg ticket of who-bets is about a 1 in 50 to 100 guess).
+
+**Ledger (replaces the one above when built).**
+
+| Resource | Balance shown | Earned | Spent | At zero | Decisions that use it |
+|---|---|---|---|---|---|
+| The bank | the line (`Bank 620`), standings, the reveal's beat, Final | right bets (bank chips: stake × payout; bonus bets: the profit) | bank chips on a wrong bet | still gets bonus bets each episode: `Bank empty · your 100 bonus bets still play`. No "out" | every stake past the bonus bets |
+| Bonus bets | `100 bonus bets for Ep 4` (the line, the sheet's head) | each episode, the setting's amount | each stake first; the rest lapses at the lock | `Bonus bets used` | how much to put on tonight's bets |
+| From your bank this episode | `Add from your bank · up to 100` (the sheet) | the setting, each episode | stakes past the bonus bets | `Bank limit reached for Ep 4` | the risk taken tonight |
+| A bet's own most | `up to 200` on its stake control | the bonus bets left plus the bank's room tonight plus what the bet holds | — | — | that one stake |
+
+**Words on the screens (to design and build).**
+
+- The line: `Bank 620 · 100 bonus bets for Ep 4`; placed: `Bank 620 · bets placed on Ep 4`; empty: `Bank empty · 100 bonus bets for Ep 4`.
+- The sheet's head: the bonus bets and what's left of them; below the bets, optional (as the ticket is): `Add from your bank · up to
+  100`, its total climbing as it fills, the limit visible before it's reached. Each stake says what it wins (`to win 200`).
+- The strip and Your moves: `Place your bets · 100 bonus bets`; a seat that hasn't bet is reminded that unused bonus bets lapse.
+- A night never bet: `Ep 4 · no bets · 100 bonus bets lapsed · bank 500`.
+- The reveal's beat and the night row: the night's net and the bank after (`+150 on your bets · bank 770`).
+- Final: `Biggest bank`; alone, the bank against its start (`1,150 from your 500`).
+- Start a game: the three settings and an example worked through with the settings as they stand: "A great night: +400 · A typical
+  season: about 1,100 · Never bet: stay at 500". With bonus bets at 0 its last line says the old game's truth: "Never bet: stay at 500,
+  and you might win". "At zero" is shown only when bonus bets are 0 (otherwise no bank is ever out of play).
+
+**Goes away when built:** the empty-bank card ("you sit out the rest of the season on 0"), the "At zero" choice while bonus bets are on,
+call 2.
+
+**Engine.** Bonus bets per episode, their profit-only payout and lapse, the per-episode bank limit and the fixed payouts are new rules
+every bank game reads: the brief's extra high. The spec's `score.bank` gains `bonus`, `bankMost` and the fixed payouts; even money and
+`odds: "pool"` stay in the engine for existing specs and the general controls, but the betting pool's base no longer uses them.
+
+**Driver checks to add (`--base=bank`).** Each seat's bonus bets each episode and what lapsed; a stake drawn bonus first, then bank, never
+past the limit (a stake over it refused with words); bonus bets paying profit only; a seat that never bets ends below every seat that
+used its bonus bets; an empty bank still betting; and **no single night bigger than a third of the winner's gain over the season**
+across the six runs. If that fails, lower "Most from your bank" to 50 and the ticket's top to ×4, and run it again.
+
 ## Works first (each broken item, its change)
 
 1. **What's left to bet is wrong.** The line's "N left in your bank" is the first bet's own room (the bank less the other bets'
@@ -87,13 +159,13 @@ bet) won on 500; the Tinkerer (a quarter of the bank a bet) and the Fan (all in)
 
 ## The user's calls (named choices, not settled by another pass)
 
-1. **The economy.** Every bet pays even money, but "who goes home" is about a 1 in 14 guess, so betting loses on average and the seat
+1. **The economy. Decided (the user, 2026-12-11): see "The new rules" above.** Was: every bet pays even money, but "who goes home" is about a 1 in 14 guess, so betting loses on average and the seat
    that never bets wins (the couch's Drive-by won on 500; the Tinkerer, the Fan and the computer player went broke). Options: (a) pay
    by the odds the couch makes (the engine's pool odds, `odds: "pool"`: the wrong stakes split among the right ones, so a long shot few
    picked pays more); (b) fixed odds by how many are left (who goes home pays ×N for N still in, roughly fair); (c) leave even money and
    say so at Start. **Recommended: (a)**, already in the engine and fair by construction; one spec change to the base (an engine rule
    every bank game reads: extra high).
-2. **At zero.** "Keep playing" (the default) with bets worth 0 points leaves an empty bank on 0 for good. Options: (a) default to
+2. **At zero. Decided: bonus bets each episode mean no bank is ever out of play (see "The new rules").** Was: "Keep playing" (the default) with bets worth 0 points leaves an empty bank on 0 for good. Options: (a) default to
    "You're out" at zero (the game's own rule: out, its place kept); (b) a top-up (back to a floor, say 50, once); (c) keep it and say so
    at Start (what's built: the empty card says it). **Recommended: (a)**, honest and already a Start a game option.
 3. **A seat behind, playing together (strict).** Every bet waits until it has seen the episode before, so the Fan can't bet at all on
@@ -106,8 +178,7 @@ bet) won on 500; the Tinkerer (a quarter of the bank a bet) and the Fan (all in)
 
 - **Pushes for bets** ("bets open", "bets lock soon"): every reviewer noticed none reach a seat; the notification rules are a
   cross-game step (BACKLOG, with the reminder job).
-- **Start a game's ledger words** (even money, what a ticket pays, what "Keep playing" at zero means; "Most points" → "Biggest bank";
-  Parlay beside Build a ticket): waits on calls 1 and 2, whose answers change the words.
+- **Start a game's ledger words:** now in "The new rules" (the three settings and their example); built with them.
 - **Tonight after the finale** ("GAME · EP 14", the finalists tagged OUT): BACKLOG 465's open list, every game's.
 - **A slip under the line and folding answered bets** (the reviewers' bigger restructure): the bank bar and the line carry the numbers
   now; folding the face grid once picked is a sheet change for every game of questions, its own round.
