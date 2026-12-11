@@ -1881,10 +1881,16 @@ async function claims(r, n) {
     if (o && o.count) e.waivers.owed[seat.label] = o.count;
   }
   if (!owed || !owed.count) return;
+  // Only while a week is open to claim in (a refill at the merge's window, once run, still counts its losses as owed).
+  const cur = W.current(st);
+  if (!cur || cur.phase !== "open") return;
   const { page: p } = await browser(r);
   const dir = path.join(OUT, "moves");
+  // Every spot owed, one Claim at a time (the merge's refill owes a whole team: round e3o); the changed mind on the first.
+  for (let spot = 0; spot < owed.count; spot++) {
   try {
     await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
+    if (spot > 0 && !(await p.getByRole("button", { name: /^(claim|swap)$/i }).first().waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) break;
     // Replace X's card: Claim (round e3m renamed the waiver words: Swap was the lineup's too). Older builds said Swap.
     const swap = p.getByRole("button", { name: /^(claim|swap)$/i }).first();
     await swap.waitFor({ timeout: 60000 });
@@ -1899,13 +1905,17 @@ async function claims(r, n) {
       await el.click({ position: { x: 30, y: 20 } });
       await p.waitForTimeout(300);
     };
-    if (names[1]) await tapFa(names[1]);
+    if (names[1] && spot === 0) await tapFa(names[1]);
     await tapFa(names[0]);
     const label = (await p.locator("[data-wv-save]").innerText()).replace(/\s+/g, " ");
-    await E2E.shot(p, path.join(dir, `ep${n}-waivers-pick.jpg`));
+    await E2E.shot(p, path.join(dir, `ep${n}-waivers-pick${spot ? `-${spot + 1}` : ""}.jpg`));
     await p.locator("[data-wv-save]").click();
     await p.waitForTimeout(1500);
-    await E2E.shot(p, path.join(dir, `ep${n}-waivers-saved.jpg`));
+    await E2E.shot(p, path.join(dir, `ep${n}-waivers-saved${spot ? `-${spot + 1}` : ""}.jpg`));
+    if (spot > 0) {
+      (e.waivers.more ||= []).push(names[0]);
+      continue;
+    }
     e.waivers.claim = { who: names[0], button: label, guard: label.includes(names[0].split(" ")[0]) ? "the changed mind took the last tapped" : `the button says "${label}" after tapping ${names[0]} last` };
     // One free castaway left (the finale's week): no changed mind to test, only the one tap.
     const what = names[1] ? `Waivers: ${names[1]} tapped, then ${names[0]} (a changed mind)` : `Waivers: ${names[0]}, the one free castaway, tapped`;
@@ -1913,6 +1923,8 @@ async function claims(r, n) {
   } catch (err) {
     await E2E.shot(p, path.join(dir, `ep${n}-waivers-stopped.jpg`)).catch(() => {});
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
+    break;
+  }
   }
 }
 /** The open waiver week's stored times moved back by its processing hours and a minute (its openedAt and processAt; closesAt where it

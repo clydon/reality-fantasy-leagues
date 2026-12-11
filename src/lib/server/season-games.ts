@@ -77,6 +77,9 @@ function gatherOf(state: LeagueState, mark: number | null, me: string): NonNulla
     if (W.waiting(state, n)) continue;
     const week = periods.find((p) => p.episode === n);
     if (week && week.phase !== "open") continue;
+    // A game that replaces nobody outside its windows (the merge's refill done): a loss with no week for it waits for nothing (round
+    // e3o: after the merge's window ran, an Ep 9 loss brought "Wait for everyone else · Waiting on ." back until the finale's eve).
+    if (!week && W.replaceRule(state) === "never") continue;
     const lost = state.castaways.filter((c) => c.exitEpisodeId === ep.id && W.lossOpen(state, c));
     if (!lost.length) continue;
     const waiting = state.players
