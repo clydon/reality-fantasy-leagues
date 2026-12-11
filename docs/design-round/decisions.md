@@ -2639,7 +2639,7 @@
 - Rests on: restore_finale's Survivor 51 Outlast (waivers from the merged phase, one swap, no free agency, no fallback); docs/design-round/e3o-spec.md
 
 ## 2026-12-11 · Round e3o: Outlast in its own terms (the finale call, the race's end, the merge's refill)
-- Decided by: the main session (the user's playthrough design round), pending the user's review of the story
+- Decided by: the main session (the user's playthrough design round); approved by the user ("approve design", 2026-12-11)
 - Why: E3's Outlast pass and three reviewers (118 screens, 22 broken): the own-pace call locked by a clock it didn't keep, the Sole Survivor greyed as gone home in the race, unreachable chases, the call's outcome never told
 - Rejected: designing the race as lanes or a "what's still possible" strip in this round (a larger display, after the words hold)
 - Rests on: .ui-atlas/review/e3o/review.md; docs/design-round/e3o-spec.md, e3o-first-view.md
