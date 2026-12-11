@@ -283,7 +283,8 @@ export interface RevealGame {
   streak?: { from: number; to: number };
   /** Who it's about, as plates: the pool's pick (`in` survived, `out` went home); Outlast's team, still in, `out` in this episode
    *  or `gone` before it (`outEp`). */
-  faces?: (RevealFace & { fate: "in" | "out" | "gone"; outEp?: number | null })[];
+  /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
+  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won"; outEp?: number | null; place?: number | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
   others?: { name: string; lost: RevealFace[] }[];
 }
@@ -372,7 +373,10 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       // or the pick and its backups all gone before the episode (no pick stood: a miss).
       const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
       const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
-      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : "Your streak starts again";
+      // The game's last episode (the finale): nothing starts again after it (BACKLOG 464); the season's best streak instead.
+      const lastNight = StateLogic.lastEpisode(after) === n || (StateLogic.gameOver(after) && !rows.some((r) => r.episode > n));
+      const best = Math.max(0, ...rows.map((r) => r.streak ?? 0));
+      const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : lastNight ? (best ? `Your best streak: ${best}` : "No streak this season") : "Your streak starts again";
       part = {
         ...base,
         title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,
@@ -383,13 +387,41 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }
   } else if (pieces.hasRoster && !pieces.hasActiveRoster) {
     const team = teamOf(after, me);
+    // The finale (BACKLOG 464): the night the show's winner is crowned, everyone left goes out with a place, the winner first. A
+    // team's people there finished; the winner won it all. Never "0 of 3 still in" with the winner tagged Out.
+    const crowned = after.castaways.some((c) => exitNumber(after, c) === n && StateLogic.isWinnerExit(after, c.exitMethod));
+    if (crowned) {
+      const placeOf = (c: Castaway) => (typeof c.placementOrder === "number" ? after.castaways.length - c.placementOrder + 1 : null);
+      const ord = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][k % 10] ?? "th")}`;
+      const finished = (c: Castaway) => (StateLogic.isWinnerExit(after, c.exitMethod) ? "won it all" : placeOf(c) ? `finished ${ord(placeOf(c)!)}` : "went out");
+      const tonight = (cs: Castaway[]) => cs.filter((c) => exitNumber(after, c) === n).sort((a, b) => (placeOf(a) ?? 99) - (placeOf(b) ?? 99));
+      const mine = tonight(team);
+      const others = after.players
+        .filter((p) => p.id !== me && !p.ghost && p.active !== false)
+        .map((p) => ({ p, best: tonight(after.castaways.filter((c) => c.ownerIds.includes(p.id)))[0] }))
+        .filter((x) => !!x.best);
+      const still = team.filter((c) => c.status !== "eliminated").length;
+      part = {
+        ...base,
+        title: mine.length ? `${first(mine[0].name)} ${finished(mine[0])}` : `${still} of ${team.length} still in`,
+        line: others.map((x) => `${x.p.name}'s ${first(x.best!.name)} ${finished(x.best!)}`).join(" · "),
+        faces: team
+          .map((c) => {
+            const at = exitNumber(after, c);
+            const won = at === n && StateLogic.isWinnerExit(after, c.exitMethod);
+            const fate = won ? ("won" as const) : c.status !== "eliminated" || at === null || at > n ? ("in" as const) : at === n ? ("out" as const) : ("gone" as const);
+            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" ? null : at, place: at === n ? placeOf(c) : null };
+          })
+          .sort((a, b) => ["won", "out", "in", "gone"].indexOf(a.fate) - ["won", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
+      };
+    }
     const lost = team.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
     const others = after.players
       .filter((p) => p.id !== me && !p.ghost && p.active !== false)
       .map((p) => ({ p, gone: after.castaways.filter((c) => c.ownerIds.includes(p.id) && exitNumber(after, c) === n && isKnockedOut(after, c)) }))
       .filter((x) => x.gone.length);
     const still = team.filter((c) => c.status !== "eliminated").length;
-    part = {
+    if (!crowned) part = {
       ...base,
       title: lost.length ? `You lost ${names(lost.map((c) => first(c.name)))}` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
       line: others.length ? others.map((x) => `${x.p.name} lost ${names(x.gone.map((c) => first(c.name)))}`).join(" · ") : "Nobody else lost anyone",
