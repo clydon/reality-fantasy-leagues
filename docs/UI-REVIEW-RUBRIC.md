@@ -14,6 +14,9 @@ parts kept apart, so a screen that works but looks unfinished, or looks finished
 - **Two views of every page:** the **first view** (the phone's first screen at 390 × 844, no scrolling: what's noticed first, what's
   missing from it that a person needs to act or to know where they stand) and the **whole page** (everything below the fold, judged as
   a person who scrolls). The packs carry both (`…-full` frames).
+- **Every surface a game touches, not only its page** (the user, 2026-12-10): Tonight (its strip, its rows, the Seen-it ask), the
+  quick actions (Your moves, the move sheet the strip opens), the reveal and its recap screens, the Games tab, the game page and its
+  sheets, and notifications (docs/UI-REVIEW-MAP.md's list). Each gets its verdicts and may get its redesign.
 - **Expansive redesigns are welcome.** A verdict may propose new sections, new screens or new ways to show the data (a structural
   change, not only a repaint: docs/DESIGN-PROCESS.md's structural lens), whenever that's what makes the page intuitive and beautiful,
   never tacky or gimmicky.

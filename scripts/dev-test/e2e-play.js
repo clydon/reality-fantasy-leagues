@@ -1445,6 +1445,14 @@ async function standingsOf(p) {
     }),
   );
   if (rungs.length) return rungs;
+  // Alone in a pool (round e3p): the yardstick card, its hearts and whether you're out, in place of a ladder of one.
+  const solo = await p.locator("[data-standing-goal='solo']").first().evaluate((e) => {
+    const tally = e.querySelector("[data-tally-lives]")?.getAttribute("data-tally-lives");
+    const out = /Out Ep (\d+)/.exec(e.textContent || "");
+    const best = /best streak (\d+)/.exec(e.textContent || "");
+    return { place: "1", name: "You", total: best ? Number(best[1]) : 0, lives: tally != null ? Number(tally) : 0, out: !!out };
+  }).catch(() => null);
+  if (solo) return [solo];
   // No ladder (round e3r: before anything has scored, and alone, the season grid is the one list): its names and totals, in order.
   return p.locator("[data-standings]").first().evaluate((root) => {
     const names = [...root.querySelectorAll("button[data-restack][data-player]")];
@@ -1652,6 +1660,17 @@ async function atMark(r, mark, n, { looksOnly = false } = {}) {
       await p.waitForTimeout(2500);
       await E2E.shot(p, path.join(dir, `${tag}-3-tonight.jpg`));
       await fullShot(p, path.join(dir, `${tag}-3-tonight-full.jpg`));
+      // The Games tab, as this seat sees it (the user, 2026-12-10: every surface a game touches is reviewed, both views), then back to
+      // Tonight for the strip and its sheet.
+      await p.goto(`${BASE}/show/${r.season.seasonId}/games`, { waitUntil: "domcontentloaded" });
+      await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(1500);
+      await E2E.shot(p, path.join(dir, `${tag}-6-games.jpg`));
+      await fullShot(p, path.join(dir, `${tag}-6-games-full.jpg`));
+      await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-tab], [data-strip], [data-next-episode]").first().waitFor({ timeout: 60000 }).catch(() => {});
+      await p.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await p.waitForTimeout(1500);
       const strip = (await p.locator("[data-strip]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
       let sheet = "";
       if (strip) {

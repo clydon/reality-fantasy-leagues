@@ -1523,7 +1523,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
             <b className="block text-[19px] leading-tight">{lastedWords(poolMe, pool.of).replace(/^./, (c) => c.toUpperCase())}</b>
             <span className="mt-1.5 flex items-center gap-2 text-[13.5px] text-muted-foreground">
               <Tally items={poolTally(poolMe, pool.livesOf)} size="md" />
-              {poolMe.best ? `best streak ${poolMe.best}` : ""}
+              {[standingWords(poolMe), poolMe.best ? `best streak ${poolMe.best}` : null].filter(Boolean).join(" · ")}
             </span>
           </div>
         )

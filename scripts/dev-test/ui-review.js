@@ -133,7 +133,7 @@ function report() {
  */
 // Each page twice (the user, 2026-12-10): its first view (the phone's first screen, no scrolling: what's noticed first) and its whole
 // length (everything a person may need, below the fold included).
-const PLAY_SCREENS = { "1-game": "the game page, first view (its first tab: My team, My pick)", "1-game-full": "the game page, its whole length", "2-standings": "the standings, first view", "2-standings-full": "the standings, their whole length", "3-tonight": "Tonight, first view", "3-tonight-full": "Tonight, its whole length", "4-move-sheet": "the move sheet from Tonight's strip" };
+const PLAY_SCREENS = { "1-game": "the game page, first view (its first tab: My team, My pick)", "1-game-full": "the game page, its whole length", "2-standings": "the standings, first view", "2-standings-full": "the standings, their whole length", "3-tonight": "Tonight, first view", "3-tonight-full": "Tonight, its whole length", "4-move-sheet": "the move sheet from Tonight's strip (Your moves)", "6-games": "the Games tab, first view", "6-games-full": "the Games tab, its whole length" };
 const ARCH = { live: "the Tinkerer, watching live (the playing seat)", behind: "the Fan, a couple of episodes behind", binge: "the Drive-by, who binges", forgets: "the Forgetter, who forgets a week" };
 function packPlay() {
   const root = path.resolve(opt("from-dir", ".ui-atlas/e2e/play"));
