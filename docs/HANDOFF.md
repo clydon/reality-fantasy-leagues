@@ -325,7 +325,7 @@ Newest first. The plan or archive section named holds the detail.
   npm install, port 3102, database rfl_e3_fast; not pushed or merged):** checkpoints of a run's rows and `look --mark` from them, `run
   --from`, and the change-impact planner `e2e-play.js plan [--go]`; then (3) and (5): `e2e-serve.js` (a production build on :3103),
   waits on the page's own markers (a seat's look 72 s to 20 s; a replay to Ep 7 under 3 min) (PLAN-e2e-games.md, "Faster runs at the
-  same confidence"). Found: the move sheet's words were never read by any run; read now, BACKLOG 460. 2026-12-11: proven on a second base (the pool, `--name`) and by a three-reviewer round on look frames (the watch along was never shot before: fixed); the Fantasy league's design list BACKLOG 461, the packs' gaps 462. Left: BACKLOG 459 (4).
+  same confidence"). Found: the move sheet's words were never read by any run; read now, BACKLOG 460. 2026-12-11: proven on a second base (the pool, `--name`) and by a three-reviewer round on look frames (the watch along was never shot before: fixed); the Fantasy league's design list BACKLOG 461, the packs' gaps 462. Then BACKLOG 460 fixed, and 461's broken items built as round e3f (story https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR): waiting on the user's review. Left: BACKLOG 459 (4).
 
 - **Creating a game, designed and decided** (2026-12-07, design rounds 24 to 24d, a human walkthrough design session; the user's
   "take your recs"): [PLAN-create-a-game.md](PLAN-create-a-game.md) has every decision with its mock frame and the build in steps B0 to
