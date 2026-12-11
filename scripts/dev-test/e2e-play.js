@@ -196,7 +196,12 @@ async function makeGame(r) {
   await pool().query("DELETE FROM leagues WHERE state->'settings'->>'showId' = $1", [SLUG]);
   const t0 = new Date();
   await E2E.openSheet(p, r.season.seasonId);
+  // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows
+  // the run opens, then the setup and the made game below.
+  await E2E.shot(p, path.join(dir, "0-sheet.jpg"));
   await E2E.openBase(p, BASE_ID);
+  await E2E.shot(p, path.join(dir, "0-base.jpg"));
+  await E2E.shot(p, path.join(dir, "0-base-full.jpg"), { whole: true });
   r.steps.push(`Start a game › ${BASE_ID}`);
   const want = PACE === "own" ? "own" : "live";
   const g0 = await E2E.sheetGame(p);
@@ -206,6 +211,7 @@ async function makeGame(r) {
       if (await E2E.visible(p, '[data-setup-row="more"]')) await E2E.tap(p, '[data-setup-row="more"]', "More rules");
       await E2E.tap(p, '[data-setup-row="pace"]', "the Pace row");
     });
+    await E2E.shot(p, path.join(dir, "0-pace-row.jpg")).catch(() => {});
     const card = `[data-gallery-lock] [data-gallery-option="lock-${want}"]`;
     if ((await p.locator(card).getAttribute("data-chosen").catch(() => null)) === null) await E2E.tap(p, card, `the ${want === "own" ? "At your own pace" : "Together"} card`);
     r.steps.push(`Pace › ${want === "own" ? "At your own pace" : "Together"}`);
