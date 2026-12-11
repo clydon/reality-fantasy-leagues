@@ -940,8 +940,8 @@ rows graded (live-games.ts), the waiting leaders by the game's table, a first vi
 33/33, eve 32/32, end 28/29 (couch); solo, bots and strict alike. **The user's calls (the spec):** (1) and (2) **decided 2026-12-11: a bank plus bonus bets
 each episode** (three settings: Starting bank 500, Bonus bets each episode 100 lost if unused, Most from your bank each episode 100;
 fixed payouts ×2 yes/no, ×3 who, ticket ×5 at most; bonus bets pay profit only; e3b-spec.md "The new rules"; to build, an engine
-rule: extra high); (3) a seat behind playing together can't bet at
-all (rec. yes/no bets open, then backups). **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
+rule: extra high); (3) **decided 2026-12-11: strict stays strict**: a seat behind can't bet, the week locks and its bonus
+bets lapse, said before the lock (`Watch Ep 5 to bet on Ep 6 · locks …`) and after it; no DUE or All set on a week never bet. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
 chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
 (after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database
 (BACKLOG 465's note). Size: built; the calls S to M each.

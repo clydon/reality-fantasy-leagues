@@ -168,11 +168,17 @@ across the six runs. If that fails, lower "Most from your bank" to 50 and the ti
 2. **At zero. Decided: bonus bets each episode mean no bank is ever out of play (see "The new rules").** Was: "Keep playing" (the default) with bets worth 0 points leaves an empty bank on 0 for good. Options: (a) default to
    "You're out" at zero (the game's own rule: out, its place kept); (b) a top-up (back to a floor, say 50, once); (c) keep it and say so
    at Start (what's built: the empty card says it). **Recommended: (a)**, honest and already a Start a game option.
-3. **A seat behind, playing together (strict).** Every bet waits until it has seen the episode before, so the Fan can't bet at all on
-   Ep 6, 8 and 9 and the weeks lock unbet; reviewers also saw "DUE" on a locked week and "All set" for a week never bet. Lineups and
-   picks got "without spoilers, with backups"; bets haven't. Options: (a) open the yes/no bets to a seat behind (an idol found names
-   nobody), person bets later with backups; (b) say plainly that the week locked while you were behind. **Recommended: (a) then (b)**,
-   an engine read rule (extra high).
+3. **A seat behind, playing together (strict). Decided (the user, 2026-12-11): keep it strict and lock it.** A strict game is played
+   together; a seat that hasn't seen the episode before can't bet on the next one (its choices, who's still in, would spoil it), and the
+   week locks at its time as for everyone. No yes/no bets opened early, no backups. With bonus bets this has a cost that fits strict:
+   that week's bonus bets lapse. What must be built is the words, so it's a move nobody misses:
+   - **Before the lock, behind:** the line and the strip `Watch Ep 5 to bet on Ep 6 · locks Wed 8:00 PM` (the time, never a bet
+     button); the bets panel `Ep 6's bets open once you've seen Ep 5`.
+   - **After the lock:** the night row `Ep 6 · locked before you'd seen Ep 5 · 100 bonus bets lapsed · bank 500`; the reveal's beat
+     `No bets: Ep 6 locked before you'd seen Ep 5`.
+   - **Never** "DUE" on a locked week, never "All set" or "Bets placed" for a week never bet (both seen by the reviewers).
+   - **Driver checks (strict, the Fan behind on Ep 6, 8, 9):** the reason and the lock time said before the lock; the lock said after
+     it; the bonus bets lapsed; no DUE, no All set. Own pace is unchanged (a seat bets at its own pace, before it starts watching).
 
 ## Left out, and why
 
