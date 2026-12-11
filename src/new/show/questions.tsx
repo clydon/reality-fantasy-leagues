@@ -309,7 +309,8 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   const groups = [
     // Asked each episode, and over a run or a phase (A7): this week's.
     { key: "each", label: d.episode ? epOf(d, d.episode) : "This episode", list: d.questions.filter((q) => q.asked !== "once") },
-    { key: "once", label: target.finale ? "The finale" : "For the season", list: d.questions.filter((q) => q.asked === "once") },
+    // Calls that close at the finale are the finale's (round e3o: Outlast's one call read "Episode 13 · … · For the season").
+    { key: "once", label: target.finale || d.questions.filter((q) => q.asked === "once").every((q) => q.closes === "finale") ? "The finale" : "For the season", list: d.questions.filter((q) => q.asked === "once") },
   ].filter((g) => g.list.length);
   const closedOnes = d.questions.filter((q) => q.status === "closed");
   const mineEarned = closedOnes.flatMap((q) => q.people.filter((p) => p.you)).reduce((n, p) => n + p.earned, 0);
@@ -319,6 +320,9 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   // At your own pace no clock closes them: starting the episode does (one lock, one form: round e3r §8).
   const until = Number.isFinite(firstLock) ? lockTime(firstLock) : d.untilWatching ? "you start watching" : "it locks";
   const answered = Math.max(0, ...open.map((q) => q.answered));
+  // One call naming one person: Save names the pick ("Call Joe": round e3o's check, R4).
+  const callQ = open.length === 1 && open[0].answer === "person" && (open[0].pick ?? 1) === 1 ? open[0] : null;
+  const callName = callQ && typeof picked[callQ.id] === "string" ? (d.cast.find((c) => c.id === picked[callQ.id])?.name ?? null) : null;
 
   const save = async () => {
     if (!changed.length) return onDone();
@@ -389,7 +393,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
             )
           ) : (
             <Btn tone={changed.length ? "must" : "optional"} wide className="mt-3" disabled={saving} onClick={save} data-sheet-save>
-              {saving ? "Saving…" : changed.length ? "Save my answers" : "Done"}
+              {saving ? "Saving…" : changed.length ? (callName ? `Call ${first(callName)}` : "Save my answers") : "Done"}
             </Btn>
           )}
         </>

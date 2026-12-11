@@ -438,7 +438,8 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const still = team.filter((c) => c.status !== "eliminated").length;
       part = {
         ...base,
-        title: mine.length ? `${first(mine[0].name)} ${finished(mine[0])}` : `${still} of ${team.length} still in`,
+        // Nobody of theirs in the finale: said as the season's end, not a count (round e3o's check: "0 of 3 still in" led finale night).
+        title: mine.length ? `${first(mine[0].name)} ${finished(mine[0])}` : still ? `${still} of ${team.length} still in` : team.length > 1 ? `All ${team.length} went before the finale` : "Yours went before the finale",
         line: others.map((x) => `${x.p.name}'s ${first(x.best!.name)} ${finished(x.best!)}`).join(" · "),
         call: finaleCall(after, sheet, finished),
         faces: team

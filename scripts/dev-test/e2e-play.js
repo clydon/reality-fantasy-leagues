@@ -465,7 +465,8 @@ async function makeGame(r) {
   await E2E.shot(p, path.join(dir, "2-made.jpg"));
   let lg = null;
   for (let i = 0; !lg && i < 30; i++) {
-    lg = await one("SELECT id FROM leagues WHERE created_by = $1 AND created_at >= $2 AND stage_of IS NULL ORDER BY created_at DESC LIMIT 1", [r.seats[0].userId, t0]);
+    // On this run's own season copy: two runs side by side can share a maker (the merge case and its base, one set of people).
+    lg = await one("SELECT id FROM leagues WHERE created_by = $1 AND created_at >= $2 AND stage_of IS NULL AND state->'settings'->>'showId' = $3 ORDER BY created_at DESC LIMIT 1", [r.seats[0].userId, t0, SLUG]);
     if (!lg) await p.waitForTimeout(2000);
   }
   if (!lg) throw new Error("Start made no league");
@@ -2567,8 +2568,8 @@ function finaleChecks(r, add, eng, rv) {
     // The night the winner is crowned everyone left goes out with a place: a team's best finisher heads the beat ("Aubry won it all",
     // "Joe finished 2nd"); "N of M still in" only for a team with nobody in the finale. Never "Nobody else lost anyone" that night.
     const best = eng.finalists[0];
-    const said = (/OUTLAST\s+(.{0,40}?(STILL IN|WON IT ALL|FINISHED \d+\w\w))/i.exec(w) || [, w.slice(0, 80)])[1];
-    add("the finale's Outlast beat: your team's end, the winner no loss", best ? new RegExp(`${best.first}\\s+(won it all|finished ${best.place})`, "i").test(w) && !/\b0 of \d+ still in\b/i.test(w) : /\b0 of \d+ still in\b/i.test(w), said, best ? `${best.first} ${best.place === "1st" ? "won it all" : `finished ${best.place}`}` : `0 of ${eng.myTeam.length} still in (nobody of theirs in the finale)`);
+    const said = (/OUTLAST\s+(.{0,40}?(STILL IN|WON IT ALL|FINISHED \d+\w\w|BEFORE THE FINALE))/i.exec(w) || [, w.slice(0, 80)])[1];
+    add("the finale's Outlast beat: your team's end, the winner no loss", best ? new RegExp(`${best.first}\\s+(won it all|finished ${best.place})`, "i").test(w) && !/\b0 of \d+ still in\b/i.test(w) : /\b0 of \d+ still in\b|went before the finale/i.test(w), said, best ? `${best.first} ${best.place === "1st" ? "won it all" : `finished ${best.place}`}` : `nobody of theirs in the finale (round e3o: "All ${eng.myTeam.length} went before the finale")`);
     add("the finale's Outlast beat: never \"Nobody else lost anyone\" the night it ended", !/Nobody else lost anyone/i.test(w), (/Nobody else lost anyone|[^.]{0,20}'s \w+ (won it all|finished \d+\w\w)[^.]{0,60}/i.exec(w) || [w.slice(0, 80)])[0], "each other seat's best finisher");
     if (eng.winnerOnTeam) add("the finale's Outlast beat: your castaway won it all", /won it all|\bWon\b/i.test(w), said, `${eng.winner} won it all`);
   } else add("the finale's reveal has the Outlast game's beat", false, Object.keys(words).join(" › "), `a beat for the game (game-${r.leagueId}-…)`);
