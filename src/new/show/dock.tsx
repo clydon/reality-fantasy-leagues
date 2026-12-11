@@ -93,7 +93,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     : lockedNow
       ? `Episode ${up!.number} · locked at airtime`
     : ahead
-      ? `Episode ${ahead.episode} · change it until ${ahead.locksAt ? lockTime(Date.parse(ahead.locksAt)) : "it airs"}`
+      ? `Episode ${ahead.episode}` // (when it locks is the row's: said once, e3f's check)
       : yours.length > 1
       ? `Episodes ${yours.join(" and ")}`
       : yours.length === 1

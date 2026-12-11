@@ -9,7 +9,7 @@ const first = (n: string) => n.split(/\s+/)[0];
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th"}`;
 const gap = (a: number, b: number) => Math.round(Math.abs(a - b) * 10) / 10;
 
-/** "Drive-by leads · Fan still to play Ep 12 and 13"; the leader still to play themself: "Drive-by leads, with Ep 13 still to play". */
+/** "Drive-by leads · Fan still to play Ep 12 and 13"; two or more: "Drive-by leads · still to play: Drive-by Ep 13, Fan Ep 12 and 13". */
 export function waitingWords(words: ShowData["words"], wg: GameView): { lead: string; rest: string } | null {
   const w = wg.waitingOn;
   if (!w) return null;
@@ -18,12 +18,10 @@ export function waitingWords(words: ShowData["words"], wg: GameView): { lead: st
   const leaders = w.leaders.map(who);
   const lead = `${leaders.length > 2 ? `${leaders.slice(0, -1).join(", ")} and ${leaders.at(-1)}` : leaders.join(" and ")} ${leaders.length === 1 && leaders[0] !== "You" ? "leads" : "lead"}`;
   const eps = (s: { from: number; to: number }) => (s.from === s.to ? epName(words, s.from, "short") : s.to === s.from + 1 ? `${epName(words, s.from, "short")} and ${s.to}` : `${epName(words, s.from, "short")} to ${s.to}`);
-  // A leader who is themself still to play says so in the lead ("Drive-by leads, with Ep 13 still to play": "· still to play Ep 13"
-  // read as nobody's); everyone else still to play by name.
-  const own = w.seats.find((s) => leaders.length === 1 && who(s.name) === leaders[0]);
-  const lead2 = own ? `${lead}, with ${eps(own)} still to play` : lead;
-  const rest = w.seats.filter((s) => s !== own).map((s) => `${who(s.name) === "You" ? "you" : who(s.name)} still to play ${eps(s)}`).join(" · ");
-  return { lead: lead2, rest };
+  // Each seat still to play by name, the leader too ("Drive-by leads, with Ep 13 still to play" read as nobody's Ep 13: e3f's check).
+  const one = (s: { name: string; from: number; to: number }) => `${who(s.name) === "You" ? "you" : who(s.name)} ${eps(s)}`;
+  const rest = w.seats.length === 1 ? `${one(w.seats[0]).replace(/^(\S+) /, "$1 still to play ")}` : `still to play: ${w.seats.map(one).join(", ")}`;
+  return { lead, rest };
 }
 
 /** How a finished game ended for you, in its points: "You won the Fantasy league by 8.5", "Drive-by won · you finished 2nd, 8.5

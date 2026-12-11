@@ -1542,6 +1542,12 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
         <p className="text-[15px]" data-standing-goal="final">
           <b className="font-semibold">{finishLine(wg.table, wg.you)}</b>
         </p>
+      ) : wg.waitingOn && wg.you && !wg.you.toPlay?.length ? (
+        // Your season played, others' still to come (round e3f's check: a yellow "19 pts to catch Forgetter" offered a chase with nothing
+        // left to play): where you stand, plainly, while it waits.
+        <p className="text-[15px] text-muted-foreground" data-standing-goal="waiting">
+          <b className="font-semibold text-foreground">{gl.standing}</b> · your season&rsquo;s played; it waits on the rest
+        </p>
       ) : (
         gl.design.measure !== "hearts" && !outlastOf(wg) && (
           <p className="text-[15px]" data-standing-goal>

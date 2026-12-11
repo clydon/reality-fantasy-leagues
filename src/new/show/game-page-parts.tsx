@@ -480,7 +480,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
 
 function keyLine(g: GameView, words: ShowData["words"]): string {
   // Once it's over there are no next ones (E3: the finished grid still said they stay hidden).
-  const k = g.over ? keyWords(g).replace(/ The next ones stay hidden until (they lock|they're decided)\./, "") : keyWords(g);
+  const k = g.over || g.waitingOn ? keyWords(g).replace(/ The next ones stay hidden until (they lock|they're decided)\./, "") : keyWords(g);
   return k.replaceAll("episode", words.episode.toLowerCase());
 }
 

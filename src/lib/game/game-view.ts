@@ -535,6 +535,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     for (const sq of plays.rows[pid] ?? []) if (eps.includes(sq.episode)) sq.provisional = true;
     for (const r of everyone) if (r.playerId === pid) r.toPlay = eps;
   }
+  // A week's best waits until everyone has played that week (e3f's check: Ep 12 outlined while the Fan's Ep 12 could still change).
+  const open = new Set([...toPlay.values()].flat());
+  for (const squares of Object.values(plays.rows)) for (const sq of squares) if (open.has(sq.episode)) sq.best = false;
   // Head to head: a matchup that waits on someone's late move isn't final yet, on either side of it: its squares say so, and
   // its result (played on the lineup they carried in) is left out of both records until it's set. The order stays the engine's.
   const matchups = seat ? StateLogic.MatchupLogic.view(view, me) : null;
@@ -569,7 +572,13 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     cast: castOf(view),
     plays,
     twists: twistsOf(view, me, next, new Map(everyone.map((r) => [r.playerId, r.team])), end ?? Math.max(0, ...(full.episodes ?? []).map((e) => e.number))),
-    lineup: blind ?? lineup,
+    // The season's last episode played by this seat: nothing left to set (e3f's check: "No one left to start · Fill it in Waivers" on
+    // an Ep 13 lineup that had scored), the lineup as it played.
+    lineup: (() => {
+      const l = blind ?? lineup;
+      const last = end ?? StateLogic.lastEpisode(full);
+      return l && last != null && l.episode <= last && seen !== null && seen >= last ? { ...l, locked: true } : l;
+    })(),
     ahead,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,

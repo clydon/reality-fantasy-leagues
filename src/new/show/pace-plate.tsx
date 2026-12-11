@@ -459,7 +459,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                   stripGo(dueMove);
                 }}
               >
-                {dueMove.tag} · {dueMove.title}
+                {dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`}
               </Btn>
             )}
             {dueMove ? (

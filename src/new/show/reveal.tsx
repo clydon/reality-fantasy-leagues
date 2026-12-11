@@ -185,6 +185,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   // The table's game at its end: who's still to play, or how it ended for you (never "You're 1st" after the last episode).
   const tableGame = r?.table ? ((show.play ?? []).find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
+  // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
+  const toPlay = tableGame ? Object.fromEntries(tableGame.table.filter((x) => x.toPlay?.length).map((x) => [x.playerId, x.toPlay!.length])) : {};
   const ending = waits ? `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.` : tableGame ? ((e) => (e ? `${e}.` : null))(endingWords(tableGame)) : null;
   const [seeing, setSeeing] = useState(false);
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
@@ -222,6 +224,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
+        toPlay={toPlay}
         onClose={onClose}
         onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
@@ -230,13 +233,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
             <>
               {/* Your slot in the couch's GIFs for this episode (the user, 2026-11-17: ask for a GIF per episode you watch, cleanly):
                   Last time's strip, yours first, one tap to add it, nothing to skip. Each episode of a recap in turn ends on its own. */}
-              {!show.readOnly && <EpisodeGifStrip target={gifTarget} ep={show.words.ep} cols={4} />}
-              {games && (
-                <Btn wide onClick={() => setSharing(true)}>
-                  <Send className="size-[18px]" aria-hidden />
-                  Share your night
-                </Btn>
-              )}
+              {/* The move due next first (round e3f: under the GIF tile and Share it came fourth). */}
               {dueMove && (
                 <Btn
                   tone="ink"
@@ -247,7 +244,14 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                     stripGo(dueMove);
                   }}
                 >
-                  {dueMove.tag} · {dueMove.title}
+                  {dueMove.act ?? `${dueMove.tag} · ${dueMove.title}`}
+                </Btn>
+              )}
+              {!show.readOnly && <EpisodeGifStrip target={gifTarget} ep={show.words.ep} cols={4} />}
+              {games && (
+                <Btn wide onClick={() => setSharing(true)}>
+                  <Send className="size-[18px]" aria-hidden />
+                  Share your night
                 </Btn>
               )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
@@ -330,6 +334,7 @@ function Beats({
   gifs,
   art,
   ending = null,
+  toPlay = {},
   end,
   onClose,
   onLeftEarly,
@@ -346,6 +351,8 @@ function Beats({
   art?: { seasonId: string; artUrl: string | null } | null;
   /** The table beat's line at the game's end (round e3f: waitingWords, endingWords), in place of "You're 1st, …". */
   ending?: string | null;
+  /** Round e3f: episodes each player still has to play at their own pace, beside their total. */
+  toPlay?: Record<string, number>;
   end: ReactNode;
   onClose: () => void;
   /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
@@ -375,7 +382,7 @@ function Beats({
         ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
         // Each other game a beat of its own, in its own measure (never one list of everything else).
         ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
-        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} /> }] : []),
+        ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} /> }] : []),
       ]
     : [];
   const last = beats.length > 0 && k >= beats.length - 1;
@@ -1200,7 +1207,7 @@ function standingNote(r: SeasonReveal): string | null {
   return `You're ${ordinal(me.after.place)}, ${gap(rows[i - 1].after.total, me.after.total)} behind ${rows[i - 1].name}.`;
 }
 
-function TableBeat({ r, ending = null }: { r: SeasonReveal; ending?: string | null }) {
+function TableBeat({ r, ending = null, toPlay = {} }: { r: SeasonReveal; ending?: string | null; toPlay?: Record<string, number> }) {
   const t = r.table!;
   const [moved, setMoved] = useState(false);
   useEffect(() => {
@@ -1233,12 +1240,17 @@ function TableBeat({ r, ending = null }: { r: SeasonReveal; ending?: string | nu
               <span className="type-num w-8 text-[22px]">{s.rank}</span>
               <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} colour={look.colour(x.userId ?? x.playerId)} />
               <b className="min-w-0 flex-1 truncate text-[16px]">{x.name}</b>
+              {toPlay[x.playerId] ? (
+                <small data-to-play={toPlay[x.playerId]} className={`flex-none text-[13px] ${x.you ? "text-plate-muted" : "text-muted-foreground"}`}>
+                  {toPlay[x.playerId]} to play
+                </small>
+              ) : null}
               <span className="type-num text-[24px]">{s.total}</span>
             </div>
           );
         })}
       </div>
-      <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ?? standingNote(r)}</p>
+      <p className={`mt-4 text-[15px] text-muted-foreground transition-opacity duration-500 ${moved ? "opacity-100" : "opacity-0"}`}>{ending ? <b data-ending className="type-caption block text-[22px] leading-tight tracking-[0.01em] text-foreground">{ending}</b> : standingNote(r)}</p>
     </div>
   );
 }

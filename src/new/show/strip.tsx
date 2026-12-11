@@ -46,6 +46,9 @@ export interface StripState {
   open?: { tab: MovesTab; leagueId: string };
   /** Or a page: the draft room of a draft that hasn't started. */
   href?: string;
+  /** The move as an action, where the title says a state ("2 of 3 starting"): "Fill your Ep 11 lineup · 1 spot empty". For a button
+   *  that offers the strip's move (the reveal's end, round e3f). */
+  act?: string;
   /** Your own-pace catch-up, all set: a tap opens Your moves at that episode (the moves list is the next episode's). */
   paced?: boolean;
   /** Episode night (strip-night.ts): while your moves for an episode on now or aired stay open, you've locked in, or one locked at
@@ -137,7 +140,10 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
   const names = L.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
   if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? "Claim replacements in Waivers" : null, href: owed.length ? waivers : undefined };
-  if (L.starters.length < can) return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting${replace ? ` · ${replace}` : ""}`, line: until, ...(replace ? {} : { open: lineup }) };
+  if (L.starters.length < can) {
+    const empty = can - L.starters.length;
+    return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting${replace ? ` · ${replace}` : ""}`, act: `Fill your ${epName(show.words, L.episode, "short")} lineup · ${empty} ${empty === 1 ? "spot" : "spots"} empty`, line: until, ...(replace ? {} : { open: lineup }) };
+  }
   if (replace) return { tone: "due", tag, title: replace, line: owed[0]?.deadline ? `Claims run ${lockTime(Date.parse(owed[0].deadline))}` : "Pick who comes in", href: owed.length ? waivers : undefined };
   return { tone: "set", tag, title: names.length ? `${names.join(", ")} ${names.length === 1 ? "starts" : "start"}` : `All set for ${epName(show.words, L.episode, "short")}`, line: until, open: lineup };
 }
