@@ -927,6 +927,15 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**458. What round e3p left (the Survival pool's design round, 2026-12-10; docs/design-round/e3p-check.md).** Built: BACKLOG 452's items
+1 to 3, 5 to 8 and 10, and item 4 in part, with BACKLOG 455's tally as the general control. Left: (1) the pick sheet: Save disabled
+until a face is chosen, then named (`Pick Kyle`); titled with the game, not "Your moves"; (2) one move opens the pick itself from
+Tonight's strip, never a list of one, and the strip names the saved pick with its face (`Ep 4 · Kyle stays`); (3) Start a game's setup
+(item 9): the lives and the buyback in its closing line (the sentence's `get` part alone is shown there), no Scoring row for a survival
+base, a made game landing on its page at every pace, toasts by the game's title; (4) the finale's own moment (finalists large, a
+winner-relevant stat). The tally reused by the bank, the market and a budget as each E3 game reaches them (BACKLOG 455). Size S each,
+(2) M.
+
 **457. What round e3m left (midseason moves you can't miss, 2026-12-10; docs/design-round/e3m-spec.md, e3m-check.md).** Listed, not
 built: (1) **claiming without revealing** (the user's call): a seat behind ranks claims the way the open lineup's "without spoilers, with
 backups" works, so a week can't pass while it hasn't watched; an engine rule (a claim named from the seat's mark, its backups standing

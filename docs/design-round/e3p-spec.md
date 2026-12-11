@@ -6,6 +6,18 @@ currency as one visual for every game). The pool works (every objective check pa
 out / behind / a buyback), the finale's eve, the end (everyone out, or one standing, or decided early at strict), solo, with a
 computer player. Archetypes: Joanna forgets, Andrew drives by, Conor tinkers. Phone first, 390.
 
+## The game's loop and its ledger (the user, 2026-12-10: "nothing tells us what our point balance is nor how to get points")
+
+**Loop:** pick one castaway each episode who stays; a wrong pick (or none) costs a life; last one standing wins; ties go to points,
+then the best streak. **Ledger:**
+
+| Resource | Balance shown | Earned | Spent | At zero | Decisions that use it |
+|---|---|---|---|---|---|
+| Lives | hearts: header, standings, pick chip, out card, reveal | (start with 2) | a wrong pick or none, automatically | the buyback, if left; else out | every pick |
+| Points | `3 pts`: header tally, standings line, pick chip | `+1 a right pick` (the spec's points) | a buyback takes its cost, automatically | stays at 0 (a tie-break) | ties at the end |
+| Buyback | the pick chip while open; the token once used | (one, until the merge) | automatically when lives run out, `−1 pt` | none left: out at zero lives | none: it isn't a choice, so never worded as an offer |
+| Streak | `4 in a row`, best streak on standings and Final | a right pick | a wrong pick resets it | 0 | the last tie-break |
+
 ## The pool's own measures (one source, every surface)
 
 A seat in a pool is told in this order, and never in points:

@@ -30,6 +30,14 @@ impeccable (shape, then critique) at 390 px first, then a pause for your review 
 pushback: when a design reason argues against one, raise it with the reasoning (as with UX flaws: say it head on), and the user
 decides. Don't quietly design around it, and don't treat it as settled beyond what they said.
 
+**The game's loop and its ledger, before any surface (the user, 2026-12-10).** Intent's spec opens with the game as a whole: its
+goal, its weekly move, and a ledger of every resource it counts (points, lives, buybacks, mulligans, a bank, cash and worth, a budget,
+a streak), each with where its balance shows, how it's earned, what spends it (a choice, or something the game does to you), what
+happens at zero, and the surfaces where a decision depends on it. Every surface is then checked against the loop: a cost or a
+reward never appears without the balance beside it and the earning rule one tap away. ("The big picture": a screen can be right on
+its own and still leave the game's economy unexplained; e3p's pool said "Buy back once for 1 point" with no balance anywhere and no
+word on how points are earned.)
+
 **What's covered: one system at several distances.** Each surface reads the same game model (what's due, what's locked, what each
 person has been told), so a move or a result looks the same at every layer, only closer or farther:
 - notifications (the one line);

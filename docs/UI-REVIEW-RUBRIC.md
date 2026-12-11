@@ -17,6 +17,12 @@ parts kept apart, so a screen that works but looks unfinished, or looks finished
 - **The game as its rules work:** lives as lives, a streak as a streak, head to head as this week's opponent and a record, a race as
   distance to the line, a bank as a balance, knockouts as who's out and when, a stage as where you are in the season. Can you see why
   your score is what it is?
+- **The game's economy closes (the user, 2026-12-10: "nothing tells us what our point balance is nor how to get points"):** for
+  every currency the screen names (points, lives, a buyback, mulligans, a bank, cash and worth, a budget, a streak): is its balance
+  shown where the decision is made, is it said how it's earned and what spends it (and whether a spend is the player's choice or
+  happens to them), and what happens at zero? A cost or a reward with no balance beside it, or a currency with no way to earn it on
+  screen, is *needs a change*; an automatic spend worded as an offer ("Buy back once for 1 point" for a buyback the game makes for
+  you) is *broken*.
 - **Context and comparison:** does each player get everything they need to understand where the game stands for them, and, where it's
   a competition, how they compare (their matchup, the gap to the leader, who's still alive, what others picked once shown)?
 - **Words that agree:** do this screen's words agree with each other and with the other screens (a lock time, a count, who's told)? A

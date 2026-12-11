@@ -24,6 +24,8 @@ export interface PoolSeat {
   streak: number;
   /** The episode they bought back in, or null. */
   boughtBack: number | null;
+  /** Points: what right picks earned, less what a buyback took (the tie-break; the user, 2026-12-10: the balance was never shown). */
+  points: number;
 }
 
 /** A pool's seat from its table row: `from` the game's first episode, `through` the latest scored episode as the viewer has it. */
@@ -44,6 +46,7 @@ export function poolSeat(row: TableRow, from: number, through: number): PoolSeat
     best: row.total,
     streak: row.week ?? 0,
     boughtBack: bought ? bought.episode : null,
+    points: row.points,
   };
 }
 

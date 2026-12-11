@@ -1578,6 +1578,9 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
     const night = eng.nights[Number(m[1])];
     add(`"your pick went home" (Ep ${m[1]}) only for a pick that did`, !!night && !!night.castawayId && night.correct === false, m[0], night ? (night.castawayId ? (night.correct ? "it stayed" : "it went home") : "no pick that night") : "no pick that night");
   }
+  // The game's economy closes (the user, 2026-12-10; docs/UI-REVIEW-RUBRIC.md): a cost in points on the pick sits beside the balance
+  // and how points are earned, never a price with no wallet.
+  if (pg.poolParts && /−\d+ pts?\b/.test(pg.poolParts)) add("the ledger: a cost beside the balance and how it's earned", /\d+ pts? · \+\d+ a right pick/.test(pg.poolParts), pg.poolParts, "N pts · +1 a right pick beside the cost");
   // The buyback offered only while it's open (before the merge, here).
   if (pg.poolParts && /buy back/i.test(pg.poolParts)) add("the buyback offered only while it's open", eng.buybackOpen, pg.poolParts, eng.buybackOpen ? "open" : "closed (past its window)");
   const noWay = /no way back in/i.test(pg.text);

@@ -438,10 +438,11 @@ export function poolOf(wg: GameView, show: ShowData): { seats: PoolSeat[]; by: M
   const seats = [...wg.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, from, wg.through));
   return { seats, by: new Map(seats.map((x) => [x.playerId, x])), of: episodesOf(show) || wg.through, livesOf: wg.page.facts.lives ?? null };
 }
-/** A seat's tally: its hearts and, once used, its buyback (BACKLOG 455's control). */
+/** A seat's tally: its hearts, its points (the ledger's balance: the user, 2026-12-10) and, once used, its buyback (BACKLOG 455's control). */
 export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
   const items: TallyItem[] = [];
   if (x.lives != null && livesOf) items.push({ kind: "lives", have: Math.max(0, x.lives), of: Math.max(livesOf, x.lives) });
+  items.push({ kind: "number", value: String(x.points), unit: x.points === 1 ? "pt" : "pts" });
   if (x.boughtBack != null) items.push({ kind: "buyback", state: "used", at: x.boughtBack });
   return items;
 }
@@ -1621,7 +1622,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   };
   const sub = (x: GPerson): ReactNode => {
     const ps = pool?.by.get(x.playerId);
-    if (ps) return [ps.best ? `best streak ${ps.best}` : "no streak yet", ps.out == null && ps.streak ? `${ps.streak} in a row` : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
+    if (ps) return [`${ps.points} ${ps.points === 1 ? "pt" : "pts"}`, ps.best ? `best streak ${ps.best}` : "no streak yet", ps.out == null && ps.streak ? `${ps.streak} in a row` : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
     if (v === "streak" || gl.design.goal === "alive") {
       return (
         <span className="mt-1 inline-flex items-center gap-[3px]">

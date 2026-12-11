@@ -71,6 +71,10 @@ export interface PageFacts {
   bank: number | null;
   captainTimes: number | null;
   lives: number | null;
+  /** A survival pool's ledger (round e3p; the user: "nothing tells us what our point balance is nor how to get points"): what a right
+   *  pick earns, and the buyback the game makes for you when your lives run out (its cost in points, how many, and until when). */
+  perPick: number | null;
+  buyback: { times: number; cost: number; before: string | null } | null;
   mulligans: number | null;
   /** How a game in stages ranks overall. */
   overallBy: string | null;
@@ -261,6 +265,14 @@ export function compileGame(spec: Obj): GamePage {
       bank,
       captainTimes: captain,
       lives: num(sc.lives),
+      perPick: sc.by === "survive" ? (num(sc.points) ?? 1) : null,
+      buyback: isObj(sc.buyback)
+        ? {
+            times: num(sc.buyback.times) ?? 1,
+            cost: num(sc.buyback.cost) ?? (sc.by === "survive" ? (num(sc.points) ?? 1) : 1),
+            before: isObj(sc.buyback.before) ? (typeof sc.buyback.before.phase === "string" ? sc.buyback.before.phase : num(sc.buyback.before.episode) != null ? `Ep ${num(sc.buyback.before.episode)}` : null) : null,
+          }
+        : null,
       mulligans: num(sc.mulligans),
       overallBy: isObj(spec.overall) && typeof spec.overall.by === "string" ? spec.overall.by : null,
       closes: typeof spec.closes === "string" ? spec.closes : "start",

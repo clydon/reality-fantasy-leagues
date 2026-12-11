@@ -27,6 +27,7 @@ import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 import { Tally } from "../ui/tally";
+import { phaseWord } from "@/components/waivers/waivers-words";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks, predictions). The games swipe by as a Weekly Lineup
@@ -1369,8 +1370,16 @@ function poolParts(g: GameView): ReactNode {
   // Lives as figures first (round e3p, BACKLOG 455's tally: one heart style everywhere), the count in words after them.
   if (t.livesOf) bits.push(<span key="l" className="inline-flex items-center gap-1.5"><Tally items={[{ kind: "lives", have: Math.max(0, t.lives ?? 0), of: t.livesOf }]} size="sm" />{t.lives === 1 ? "1 life left" : t.lives ? `${t.lives} lives left` : "No lives left"}</span>);
   if (t.mulligansOf) bits.push(<span key="m" className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" aria-hidden />{t.mulligans === 1 ? "1 mulligan left" : t.mulligans ? `${t.mulligans} mulligans left` : "No mulligans left"}</span>);
-  // A buyback past its window isn't offered (the merge closed it); its cost in points.
-  if (t.buybacks && t.buybacks.open !== false) bits.push(<span key="b" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />{t.buybacks.left ? `Out of lives? Buy back in ${t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`} · costs ${t.buybacks.cost} ${t.buybacks.cost === 1 ? "point" : "points"}` : "Buyback used"}</span>);
+  // The pool's ledger (the user, 2026-12-10: "nothing tells us what our point balance is nor how to get points"): the balance and how
+  // it's earned, beside what spends it. A buyback is the game's, not a choice: when your lives run out it brings you back once, for its
+  // cost off your points; said as that, and only while its window is open (or once used).
+  const f = g.page.facts;
+  const pts = g.you?.points ?? null;
+  if (pts != null && f.perPick) bits.push(<span key="p" data-pool-points={pts} className="inline-flex items-center gap-1"><b className="type-num text-foreground">{pts}</b> {pts === 1 ? "pt" : "pts"} · +{f.perPick} a right pick</span>);
+  const pt = (n: number) => `${n} ${n === 1 ? "pt" : "pts"}`;
+  if (t.buybacks && t.buybacks.left && t.buybacks.open !== false)
+    bits.push(<span key="b" data-pool-buyback="open" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />Lives run out? You&apos;re bought back in {t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`}{f.buyback?.before ? ` before ${phaseWord(f.buyback.before)} starts` : ""}, −{pt(t.buybacks.cost)}</span>);
+  else if (t.buybacks && !t.buybacks.left) bits.push(<span key="b" data-pool-buyback="used" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />Bought back in · −{pt(t.buybacks.cost)}</span>);
   return bits.length ? bits : null;
 }
 
