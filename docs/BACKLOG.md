@@ -939,7 +939,14 @@ NEXT_DIST_DIR and port, never beside the user's dev server: memory dev-server-ru
 (`gameplay-bench.js execute`) and put on the real routes as zt rows; browser moves and guards at couch own and strict, solo and bots
 by writes plus looks at the marks; (5) **waits and extras**: wait on the page's own markers, not fixed sleeps; motion off for shots;
 no research embedding in test seasons; weekly full-page shots only on a failing check. The six-way replay stays the step's final gate
-(or an unattended campaign: Chunk 4A's runner). **What doesn't change (the user, 2026-12-10: "will this plan still have the ai
+(or an unattended campaign: Chunk 4A's runner). **Built for reuse (the user, 2026-12-10: "lots of reusability: quick tests, small redesigns,
+big redesigns, engine changes, etc.").** One toolkit, one entry point a kind of work, all on the same checkpoints and planner:
+a **quick test** (one game, one seat, one mark or state: restore and read in a minute, any base, shows or sports); a **small
+redesign** (the marks and seats the diff's screens appear at, both views, the touched surfaces' checks); a **big redesign** (every
+mark and seat from checkpoints, both views, packed for the three reviewers); an **engine change** (the planner's full replays of
+the bases the rule touches, then the six-way gate); and a **new game or base** (the dry run, the first six-way pass). Each says
+what it ran and why, and what it didn't run and why, so a result's coverage is never assumed; usable by the design rounds, the
+bench and the explorer alike (no second harness). **What doesn't change (the user, 2026-12-10: "will this plan still have the ai
 subjectively view the pages ..."):** every game still gets its three reviewers reading every seat's real frames at every mark against
 docs/UI-REVIEW-RUBRIC.md through the archetypes (the economy ledger included), and its findings still go through a design round
 (Intent → PFD → Impeccable) and a story for the user; checkpoints let those reviews read fresh frames after each fix. Size: (1) M, (2) S-M, (3) S, (4) M, (5) S.
