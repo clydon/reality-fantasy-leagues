@@ -364,7 +364,7 @@ checks only). Each representative game runs the lean way (above) and is judged o
 | 1 | fantasy | Fantasy league (`fantasy`: draft, lineup, waivers) | a lineup, a blind draft, replacements, waivers | Survivor 50 | run, fixed, designed (e3r), approved; midseason moves (e3m) built, confirmed (`--waivers=noclaim`) and approved |
 | 2 | pools | Last one standing (`lives`) | a pick, lives, a buyback, last one standing, picks without spoilers | Survivor 50 | run, fixed, the user's calls built; designed (e3p, 452 and 455), waiting on the review |
 | 3 | fantasy | Best ball (`bestball`) | no lineup to set: the best count | Survivor | to run |
-| 4 | fantasy | Outlast (`outlast`) | a team that only loses people; the finale call | Survivor | to run |
+| 4 | fantasy | Outlast (`outlast`) | a team that only loses people; the finale call | Survivor | run six ways and with the merge refill (`--waivers=merge`), every seat's finale checked; designed (e3o, BACKLOG 465), waiting on the review |
 | 5 | fantasy | Head to head with playoffs (`h2h`) | this week's opponent, a record, a bracket | Challenge 41 | to run |
 | 6 | fantasy | Salary cap / auction (`cap`, `auction`) | a budget (a currency: 455) | Survivor | to run |
 | 7 | fantasy | Stock market (`market`) | cash and worth (455), buying and selling | Survivor | to run |

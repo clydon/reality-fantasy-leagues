@@ -333,6 +333,10 @@ Newest first. The plan or archive section named holds the detail.
   each seat's eve and finale night shot (`finale-looks.js`). BACKLOG 464's finale reveal fixes pushed to production (0223994d, off
   master); the e3 branch takes them in its next merge. Next game: **Outlast** (the user moved it ahead of the betting pool), as a
   **playthrough design round** (the process's name, E3-PLAYTHROUGH-GUIDE.md).
+  **Outlast's playthrough design round (round e3o, 2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off a54a4514, not pushed;
+  waiting on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r; BACKLOG 465):** `e2e-play.js --base=outlast`
+  and `--waivers=merge` (the couch's S51 setup), six ways and the merge at both paces, every mark passing; the finale call, the race's
+  end and the merge's refill designed and built. Three calls wait on the user (BACKLOG 465). Next after the review: the betting pool (14).
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 

@@ -927,6 +927,28 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; not pushed;
+waiting on the user's review: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
+(a snake draft, a team that only loses people, the couch's "Who wins?" opening once you've seen the episode before the finale) and
+`--waivers=merge` (the couch's Survivor 51 setup: a refill at the merge, one optional swap). Every seat's finale reveal and Final is a
+driver check (BACKLOG 464). Six ways plus the merge at both paces, every mark passing on the final build; solo n/a ("Needs 2 of you").
+Three reviewers on 118 screens (.ui-atlas/review/e3o/review.md); papers docs/design-round/e3o-spec.md, -first-view, -shape, -check.
+Built: the own-pace call's lock ("until you start watching" everywhere; a clock had been said while a late change was taken); the Sole
+Survivor never read as gone home in the race, Scores, My team or Tonight's finale list; a chase only where reachable ("can't catch …
+· the call is your last 3 pts"); the call named and worth said (strip, Your moves, the game page's card, "Call Aubry", owners on its
+faces, The finale); its outcome told (the finale beat, the page while others still play, Final; "All 3 went before the finale"); one
+quiet line before it opens; no Waivers tag or Rules "waivers" where there are none ("Refill at the merge" where there is); the
+side-bet rule named; the call's rule in one line; the draft room's own snake order; Start a game's "Refill at the merge" (offered, not
+default: the user); and Tonight's own-pace waiver gate never asking to gather for a loss no week will replace ("Waiting on ." until the
+finale's eve, found by the merge case). **The user's calls:** (1) an exclusive game played together asks to join even before the draft
+(at own pace anyone joins until the draft): recommended open until the draft at both paces; (2) solo Outlast held off: recommended with a
+computer player; (3) a seat behind playing together can never make the call (it opens at Ep 12, locks at the finale's airing): keep, and
+say it on Tonight's catch-up card. **Open:** Tonight's catch-up card and strip for that seat ("Before you watch · All set"); a finalist
+under My team's Went home; pushes for the call; the call sheet's head and a winner's Stats; Tonight's "GAME · EP 14" after the last
+episode; the Games tab, hub and Share after the season; a "what's still possible" strip; the watch along's race board. A test-data note:
+tests/game-spec "every league round-trips" fails on a zt league another session's run made on the main database (settings this branch
+doesn't know), not on this change. Size: built; the open list M.
+
 **464. Survivor 51's finale, played on a restored copy (2026-12-11, the finale eve; restore_finale, the couch's games as a shadow couch,
 `scripts/dev-test/finale-scenarios.js` and `finale-looks.js`, on e3-midseason's code; (1), (2) and (3) confirmed on master's build the same day, so production has them).** Every finishing
 order of the five left ran through the app's own results path, and each seat's eve and finale night were shot at 390. Found: (1) the
