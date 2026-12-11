@@ -21,6 +21,7 @@ import { Face } from "./parts";
 import { FateTag, Wedge } from "../ui/plate-parts";
 import { useStepEnd, useWatcherNext } from "./step-through";
 import { resultWords, WinnerFaces } from "./whats-on";
+import { Tally } from "../ui/tally";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -1075,7 +1076,21 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
           )}
         </div>
       </div>
-      {n > 0 && n <= 24 && (
+      {/* Lives (round e3p, BACKLOG 455's tally): the night's real news, a heart breaking, how many are left, still in or out. */}
+      {g.lives && (
+        <div data-pool-lives={`${g.lives.from}-${g.lives.to}`} className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Tally items={[{ kind: "lives", have: Math.max(0, g.lives.to), of: Math.max(g.lives.of, g.lives.from), lost: Math.max(0, g.lives.from - g.lives.to) }]} size="lg" />
+          <span className="type-caption text-[20px] leading-none">
+            {g.lives.out ? "Out of lives" : g.lives.back ? "Bought back in · 1 life" : g.lives.to < g.lives.from ? `−1 life · ${g.lives.to} left` : `${g.lives.to} ${g.lives.to === 1 ? "life" : "lives"} left`}
+          </span>
+        </div>
+      )}
+      {g.pool && (g.pool.out.length > 0 || g.lives?.out) && (
+        <p data-pool-news className="mt-2 text-[15px] leading-snug text-muted-foreground">
+          {[g.pool.out.length ? `${g.pool.out.join(" and ")} ${g.pool.out.length === 1 ? "is" : "are"} out too` : null, `${g.pool.standing} still standing`].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {n > 0 && n <= 24 && !ended && (
         <div aria-hidden data-pips={n} className="mt-5 flex gap-[3px]">
           {Array.from({ length: n }, (_, j) => (
             <i

@@ -189,12 +189,12 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         ...lineup,
         empty: Math.max(0, L.need - faces.length),
         title: `Set your ${epAt(L.episode)} lineup`,
-        line: (L.locksAt ?? L.airsAt) ? `Locks ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Locks when you reveal it" : "Locks at airtime",
+        line: (L.locksAt ?? L.airsAt) ? `Locks ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Until you start watching" : "Locks at airtime",
         action: "Set",
         due: true,
       });
     } else {
-      found.push({ ...lineup, empty: 0, title, line: (L.locksAt ?? L.airsAt) ? `Change until ${o.when((L.locksAt ?? L.airsAt)!)}` : g.catchingUp ? "Change until you reveal it" : "Change until airtime", action: "Edit", due: false });
+      found.push({ ...lineup, empty: 0, title, line: (L.locksAt ?? L.airsAt) ? `Change until ${o.when((L.locksAt ?? L.airsAt)!)}` : g.catchingUp ? "Change it until you start watching" : "Change until airtime", action: "Edit", due: false });
     }
   }
 
@@ -214,14 +214,14 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: "Locked at airtime", action: "See", due: false });
     } else if (!P.pick) {
       // Catching up (a late joiner's week, or a game at your own pace): the episode aired long ago; your pick locks when you reveal it.
-      found.push({ ...pick, faces: [], empty: 1, title: `Pick a survivor for ${epAt(P.episode)}`, line: P.airsAt ? `Locks ${o.when(P.airsAt)}` : g.catchingUp ? "Locks when you reveal it" : "Locks at airtime", action: "Pick", due: true });
+      found.push({ ...pick, faces: [], empty: 1, title: `Pick a survivor for ${epAt(P.episode)}`, line: P.airsAt ? `Locks ${o.when(P.airsAt)}` : g.catchingUp ? "Until you start watching" : "Locks at airtime", action: "Pick", due: true });
     } else {
       found.push({
         ...pick,
         faces: [P.pick],
         empty: 0,
         title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`,
-        line: P.airsAt ? `Change until ${o.when(P.airsAt)}` : g.catchingUp ? "Change until you reveal it" : "Change until airtime",
+        line: P.airsAt ? `Change until ${o.when(P.airsAt)}` : g.catchingUp ? "Change it until you start watching" : "Change until airtime",
         action: "Edit",
         due: false,
       });

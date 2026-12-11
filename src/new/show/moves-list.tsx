@@ -79,7 +79,7 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: g.leagueId,
       title: gl.now.title,
-      sub: [g.name, gl.now.sub || (paced ? "Change it until you reveal it" : locks ? `Locks ${lockTime(Date.parse(locks))}` : "")].filter(Boolean).join(" · "),
+      sub: [g.name, gl.now.sub || (paced ? "Change it until you start watching" : locks ? `Locks ${lockTime(Date.parse(locks))}` : "")].filter(Boolean).join(" · "),
       due: gl.now.state === "due",
       at: locks ? Date.parse(locks) : null,
       ep: gl.now.ep,

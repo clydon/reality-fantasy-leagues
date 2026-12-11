@@ -7,6 +7,9 @@ import type { PageModel, StripM } from "@/lib/game/game-page/model";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
+import { headerWords, howWonWords, lastedWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
+import { Tally, type TallyItem } from "../ui/tally";
+import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, couches, nudges, useAfterCouch, useNudgeable, useCouchGames, useGameQuestions, type JoinGame, type LeagueTwist, type WaiverWeek } from "../data";
 import { joinLine, JoinGameSheet } from "../couch/join-game";
@@ -230,7 +233,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -248,7 +251,29 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const place = (x: GPerson) => (x.tied ? `T${x.place}` : ord(x.place));
   let bold: ReactNode = null;
   let rest = "";
-  if (gl.design.measure === "hearts" && wg.coop) {
+  // A survival pool (round e3p): standing first, then lasted or the best streak, the seat's hearts as figures; alone the yardstick.
+  const pool = you && gl.design.value === "streak" ? poolOf(wg, show) : null;
+  const poolMe = pool && you ? (pool.by.get(you.playerId) ?? null) : null;
+  let tally: TallyItem[] | null = null;
+  if (pool && poolMe && you) {
+    const first = Math.max(1, wg.from ?? 1);
+    const alone = gl.field.length === 1;
+    tally = poolTally(poolMe, pool.livesOf);
+    if (!wg.over && wg.through < first) {
+      const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+      bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
+      rest = alone ? "Just you" : `${gl.field.length} playing`;
+    } else if (wg.over && !alone) {
+      const row = wg.table.find((r) => r.playerId === you.playerId);
+      bold = [`Finished ${placeWords(row?.rank ?? String(you.place)).replace(/^Tied/, "tied")}`, poolMe.out != null ? standingWords(poolMe) : null].filter(Boolean).join(" · ");
+      tally = null;
+    } else {
+      // A place only where the order is real: someone out below you.
+      const row = wg.table.find((r) => r.playerId === you.playerId);
+      const real = pool.seats.some((x) => x.out != null && x.playerId !== you.playerId) && poolMe.out == null;
+      bold = headerWords(poolMe, pool.of, real ? placeWords(row?.rank ?? String(you.place)) : null, alone);
+    }
+  } else if (gl.design.measure === "hearts" && wg.coop) {
     bold = `${plural(wg.coop.lives, "life", "lives")} left`;
     rest = `of ${wg.coop.of}, the couch together`;
   } else if (you && wg.gameType === "active-roster" && !wg.over && wg.through < Math.max(1, wg.from ?? 1)) {
@@ -284,6 +309,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
       {gl.design.measure === "hearts" && wg.coop && <Hearts left={wg.coop.lives} of={wg.coop.of} size={18} />}
       <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
         <b className="text-[15.5px] text-foreground">{bold}</b>
+        {tally && tally.length > 0 && <Tally items={tally} size="sm" className="ml-1.5" />}
         {stateLine ? <span data-your-line-state> · {stateLine}</span> : rest ? (gl.design.measure === "hearts" ? ` ${rest}` : ` · ${rest}`) : ""}
       </span>
     </div>
@@ -402,6 +428,24 @@ function JoinTab({ show, g, gl }: LeagueProps & { gl: GlanceM }) {
   );
 }
 
+// ---------- A survival pool in its own terms (round e3p) ----------
+
+/** A pool's seats in last-one-standing order, as pool-words.ts reads them, and the season's length; null for any other game. */
+export function poolOf(wg: GameView, show: ShowData): { seats: PoolSeat[]; by: Map<string, PoolSeat>; of: number; livesOf: number | null } | null {
+  // Last one standing: a pool with lives (a plain streak pool knocks nobody out, so "still in" would mean nothing there).
+  if (!wg.table.some((r) => r.lives !== undefined)) return null;
+  const from = Math.max(1, wg.from ?? 1);
+  const seats = [...wg.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, from, wg.through));
+  return { seats, by: new Map(seats.map((x) => [x.playerId, x])), of: episodesOf(show) || wg.through, livesOf: wg.page.facts.lives ?? null };
+}
+/** A seat's tally: its hearts and, once used, its buyback (BACKLOG 455's control). */
+export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
+  const items: TallyItem[] = [];
+  if (x.lives != null && livesOf) items.push({ kind: "lives", have: Math.max(0, x.lives), of: Math.max(livesOf, x.lives) });
+  if (x.boughtBack != null) items.push({ kind: "buyback", state: "used", at: x.boughtBack });
+  return items;
+}
+
 // ---------- My tab: your entry for the upcoming episode, edited in place ----------
 
 function waiversNote(p: LeagueProps): string | null {
@@ -426,7 +470,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   const entry =
-    n.state === "out" ? (
+    n.state === "out" && poolOf(wg, show) ? (
+      <PoolOutCard {...p} gl={gl} />
+    ) : n.state === "out" ? (
       <Panel>
         <b className="block text-[17px]">{n.title}</b>
         <small className="text-[13.5px] text-muted-foreground">{n.sub}</small>
@@ -566,7 +612,7 @@ function lockWords(p: LeagueProps): string {
   if (n.state === "locked" || wg.lineup?.locked) return "Locked";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
   if (wg.late) return "Until you start watching";
-  if (n.ep <= (show.latestAired ?? 0)) return "Locks when you reveal it";
+  if (n.ep <= (show.latestAired ?? 0)) return "Until you start watching";
   // At your own pace a move locks when you start watching it, never at airtime (E3, BACKLOG 448: the page said airtime).
   if (wg.ownPace) return "Until you start watching";
   return n.locks ? `Locks ${when(n.locks)}` : "";
@@ -848,9 +894,43 @@ function PickEntry(p: LeagueProps) {
 }
 
 /** The last episode as one line at My tab's foot, opening everyone's results; highlighted the first time it's seen (the news). */
-function RecapLine({ show, gl, news, second, onTab }: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
+/** Out of a pool (round e3p): when you went out and how far you lasted, then the race still on: who's still standing, their hearts. */
+function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
+  const pool = poolOf(wg, show)!;
+  const me = gl.you ? pool.by.get(gl.you.playerId) : null;
+  if (!me) return null;
+  const standing = pool.seats.filter((x) => x.out == null);
+  return (
+    <Panel data="out">
+      <b data-pool-out={me.out ?? ""} className="block text-[22px] leading-tight">{me.out != null ? `Out in ${epName(show.words, me.out, "short")}` : "Out"}</b>
+      <small className="mt-0.5 block text-[13.5px] text-muted-foreground">
+        {[`lasted ${me.lasted} of ${pool.of}`, me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back ${epName(show.words, me.boughtBack, "short")}` : null].filter(Boolean).join(" · ")}
+      </small>
+      {standing.length > 0 && (
+        <>
+          <p className="mb-1 mt-3.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Still standing</p>
+          {standing.map((x) => (
+            <button key={x.playerId} type="button" data-still-standing={x.name} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="nd-press grid w-full grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left">
+              <PersonTile id={wg.table.find((r) => r.playerId === x.playerId)?.userId ?? x.playerId} name={x.name} size={34} bot={x.bot} />
+              <span className="min-w-0">
+                <b className="block truncate text-[15.5px]">{firstName(x.name)}{x.bot ? <span className="font-normal text-muted-foreground"> · computer player</span> : null}</b>
+                <small className="text-[12.5px] text-muted-foreground">{x.streak ? `${x.streak} in a row` : "no streak yet"}</small>
+              </span>
+              <Tally items={poolTally(x, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
+            </button>
+          ))}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
   const L = gl.last;
   if (L.ep < 1 || (!gl.you && gl.design.measure !== "hearts")) return null;
+  // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
+  const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
+  const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
   const what =
     gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
@@ -859,14 +939,14 @@ function RecapLine({ show, gl, news, second, onTab }: LeagueProps & { gl: Glance
         : gl.design.last === "lives"
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" && /^[+−-]?1$/.test(L.words) ? "pt" : L.unit}` : ""}`;
-  const where = gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
+  const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
   const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? "answers" : second === "matchup" ? "matchups" : "scores";
   return (
     <button type="button" data-recap onClick={() => onTab(second)} className="nd-press mt-3 flex w-full items-center justify-between gap-2.5 rounded-[12px] bg-card px-3.5 py-3 text-left">
       <span className="min-w-0">
         <b className="flex items-center gap-2 text-[15px]">
           {news && <span className="type-caption rounded-[2px] bg-good px-1.5 text-[11px] tracking-[0.04em] text-good-foreground">New</span>}
-          {epName(show.words, L.ep, "short")}: {what}
+          {epName(show.words, L.ep, "short")}: {wasOut ? "you were out" : what}
           {where}
         </b>
         <small className="text-[13px] text-muted-foreground">
@@ -1401,6 +1481,10 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
   const lineupGame = wg.gameType === "active-roster";
   const solo = gl.field.length === 1;
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
+  // A survival pool (round e3p): no places before the first result, the order said once, alone the pool's own yardstick.
+  const pool = gl.design.value === "streak" ? poolOf(wg, show) : null;
+  const poolMe = pool && gl.you ? (pool.by.get(gl.you.playerId) ?? null) : null;
+  const poolWon = pool ? howWonWords(pool.seats, wg.over) : null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-standings>
       {/* A game in stages: the Overall line, above the ladder. */}
@@ -1432,7 +1516,27 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
       {outlastOf(wg) && <OutlastStandings show={show} wg={wg} gl={gl} drill={drill} />}
       {/* A lineup game (round e3r §4): before anything has scored no ranks (the grid's Set column is the one list); at the end where
           you finished, not a chase; alone, your season against your best lineup instead of a ladder of one. */}
-      {lineupGame && solo ? (
+      {pool && solo ? (
+        poolMe && (
+          <div data-standing-goal="solo" className="rounded-[14px] bg-card p-3.5">
+            <b className="block text-[19px] leading-tight">{lastedWords(poolMe, pool.of).replace(/^./, (c) => c.toUpperCase())}</b>
+            <span className="mt-1.5 flex items-center gap-2 text-[13.5px] text-muted-foreground">
+              <Tally items={poolTally(poolMe, pool.livesOf)} size="md" />
+              {poolMe.best ? `best streak ${poolMe.best}` : ""}
+            </span>
+          </div>
+        )
+      ) : pool && !scored ? (
+        <p className="text-[15px]" data-standing-goal="before">
+          <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
+        </p>
+      ) : pool ? (
+        <p className="text-[15px]" data-standing-goal="pool">
+          {poolWon ? <b className="font-semibold">{poolWon.line}</b> : poolMe ? <b className="font-semibold">{poolMe.out != null ? `You're out · since Ep ${poolMe.out}` : "You're still in"}</b> : null}
+          <span className="block text-[13.5px] text-muted-foreground">Last one standing: still in first, then whoever went out last</span>
+        </p>
+      ) : lineupGame && solo ? (
         wg.through >= Math.max(1, wg.from ?? 1) && <SoloSeason show={show} wg={wg} />
       ) : lineupGame && !scored ? (
         <p className="text-[15px]" data-standing-goal="before">
@@ -1456,7 +1560,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM }) {
           </p>
         )
       )}
-      {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && <Ladder {...p} gl={gl} />}
+      {!outlastOf(wg) && !(lineupGame && (solo || !scored)) && !(pool && (solo || !scored)) && <Ladder {...p} gl={gl} />}
       {/* Bounties (slice 6): right under the ladder (they're in its totals, not the grid's episodes). */}
       <BountyPanel wg={wg} gl={gl} />
       {/* Beat the Bot (slice 5): the bot's season, right under the ladder. */}
@@ -1488,6 +1592,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   const zero = lo < 0 ? (-lo / span) * 100 : 0;
   const v = gl.design.value;
   const bars = !(v === "record" || v === "weeks" || v === "streak");
+  // A survival pool (round e3p): ordered by standing, so each row shows what orders it: hearts while in, when they went out.
+  const pool = v === "streak" ? poolOf(wg, show) : null;
   const maxWon = Math.max(0, ...gl.field.map((x) => x.value));
   // A friend's Nudge (BACKLOG 321; move-nudge.ts): on the row of someone whose move isn't in, by the app's own to-do (someone behind
   // on results has catching up to do first), for anyone on the couch, playing or watching; the app's reminder with your name, once
@@ -1514,6 +1620,8 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     }
   };
   const sub = (x: GPerson): ReactNode => {
+    const ps = pool?.by.get(x.playerId);
+    if (ps) return [ps.best ? `best streak ${ps.best}` : "no streak yet", ps.out == null && ps.streak ? `${ps.streak} in a row` : null, ps.boughtBack != null ? `bought back Ep ${ps.boughtBack}` : null].filter(Boolean).join(" · ");
     if (v === "streak" || gl.design.goal === "alive") {
       return (
         <span className="mt-1 inline-flex items-center gap-[3px]">
@@ -1564,7 +1672,7 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     ) : null;
     const inner = (
       <>
-        <span className={`type-num text-center text-[22px] ${x.you ? "text-chyron-line" : "text-muted-foreground"}`}>{x.out ? "–" : x.place}</span>
+        <span className={`type-num text-center text-[22px] ${x.you ? "text-chyron-line" : "text-muted-foreground"}`}>{x.out && !pool ? "–" : x.place}</span>
         <PersonTile id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} out={x.out} bot={x.bot} />
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0">
@@ -1574,7 +1682,17 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
           {chip}
         </span>
         <span className="text-right">
-          <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+          {pool && pool.by.get(x.playerId) ? (
+            pool.by.get(x.playerId)!.out != null ? (
+              <b data-out-at={pool.by.get(x.playerId)!.out} className="type-caption inline-block rounded-[3px] bg-secondary px-1.5 py-1 text-[13px] tracking-[0.04em] text-muted-foreground">
+                {standingWords(pool.by.get(x.playerId)!)}
+              </b>
+            ) : (
+              <Tally items={poolTally(pool.by.get(x.playerId)!, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
+            )
+          ) : (
+            <b className="type-num block text-[23px] leading-none">{v === "record" ? rec(x.record) : num(x.value)}</b>
+          )}
         </span>
         {w != null && lo < 0 ? (
           <span aria-hidden data-ladder-zero className="relative col-[3/5] mt-1 flex h-[5px] bg-border">
@@ -1617,13 +1735,14 @@ function Ladder({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     );
   };
   const out: ReactNode[] = [];
+  if (pool && outs.length && stillIn.length) out.push(<Line key="in" label="Still in" quiet />);
   stillIn.forEach((x, i) => {
     out.push(rung(x));
     if (po?.after && i === po.after - 1) out.push(<Line key="po" label={po.label} quiet />);
     if (cut?.going && stillIn.length - 1 - i === cut.going.length) out.push(<Line key="cut" label={`${cut.label} · the lowest goes`} />);
   });
   if (outs.length) {
-    out.push(<Line key="outs" label={gl.design.goal === "alive" ? "Out of lives" : "Cut"} quiet />);
+    out.push(<Line key="outs" label={pool ? "Out" : gl.design.goal === "alive" ? "Out of lives" : "Cut"} quiet />);
     outs.forEach((x) => out.push(rung(x)));
   }
   return (

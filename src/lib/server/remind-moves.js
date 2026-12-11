@@ -80,10 +80,15 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   const first = moves[0];
   // Aired, and it locks only as they watch: theirs to set before they do ("Ep 5 aired: set your lineup first").
   const aired = !!airAt && !ahead && paced && !!n;
-  const title = ahead
-    ? `${ep} ${n} ${paced ? "airs" : "locks"} ${whenText(airAt, now)}`
-    : aired
-      ? `${ep} ${n} aired: ${moves.length === 1 ? lower(plain(first.text)).replace(/ \(.*\)$/, "") : "your moves"} first`
+  // At your own pace a move waits until you start watching (round e3p: "Ep 2 airs in about 2 hours" offered airtime for a pick that
+  // doesn't lock then): before you watch, never a clock.
+  const what = moves.length === 1 ? lower(plain(first.text)).replace(/ \(.*\)$/, "") : "your moves";
+  const title = ahead && paced
+    ? `${ep} ${n}: ${what} before you watch`
+    : ahead
+      ? `${ep} ${n} locks ${whenText(airAt, now)}`
+      : aired
+        ? `${ep} ${n} is out: ${what} before you watch`
       : n
         ? `${ep} ${n}: ${moves.length === 1 ? "a move is" : "moves are"} still open`
         : "A move is still open";
@@ -91,7 +96,7 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   const tab = TAB[first.kind];
   return {
     title,
-    body: [season.label, byName ? `${byName} ${verb}` : null, ...lines, paced && (ahead || aired) ? "It locks when you watch" : null].filter(Boolean).join(" · "),
+    body: [season.label, byName ? `${byName} ${verb}` : null, ...lines, paced && (ahead || aired) ? "It locks when you start watching" : null].filter(Boolean).join(" · "),
     url: `${(first.href || "/").split("#")[0] || "/"}?league=${encodeURIComponent(first.leagueId)}`,
     next: tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag: `reminder-${season.id}`,

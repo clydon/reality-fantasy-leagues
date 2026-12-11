@@ -281,6 +281,10 @@ export interface RevealGame {
   line: string;
   /** Survival Pool: the streak before and after. */
   streak?: { from: number; to: number };
+  /** A pool with lives (round e3p): lives before and after the night, of how many, and whether it put them out or they bought back. */
+  lives?: { from: number; to: number; of: number; out: boolean; back: boolean };
+  /** A pool with lives: who else went out tonight (first names), and how many are still standing after it. */
+  pool?: { out: string[]; standing: number };
   /** Who it's about, as plates: the pool's pick (`in` survived, `out` went home); Outlast's team, still in, `out` in this episode
    *  or `gone` before it (`outEp`). */
   faces?: (RevealFace & { fate: "in" | "out" | "gone"; outEp?: number | null })[];
@@ -373,11 +377,18 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       const chose = row.cameInFor ? StateLogic.getCastaway(after, row.cameInFor) : null;
       const stood = chose ? `In for ${first(chose.name)}, gone Ep ${exitNumber(after, chose) ?? "?"}` : null;
       const streakLine = row.correct ? `${row.streak} in a row` : before ? `Your streak ended at ${before}` : "Your streak starts again";
+      // Lives (round e3p): the night's change, and the pool's news (who else went out, how many stand).
+      const livesOf = StateLogic.PickEmLogic.parts(after)?.lives ?? null;
+      const prevLives = rows.filter((r) => r.episode < n && r.lives != null).slice(-1)[0]?.lives ?? livesOf;
+      const lives = Number.isInteger(livesOf) && livesOf! > 0 ? { from: prevLives ?? livesOf!, to: row.lives ?? prevLives ?? livesOf!, of: livesOf!, out: !!row.out, back: typeof row.boughtBack === "number" } : undefined;
+      const field = lives ? after.players.filter((p) => !p.ghost && p.active !== false).map((p) => ({ p, h: StateLogic.pickEmHistory(after, p.id) })) : [];
+      const poolNews = lives ? { out: field.filter((x) => x.p.id !== me && x.h.rows.some((r: { episode: number; out?: boolean }) => r.episode === n && r.out)).map((x) => first(x.p.name)), standing: field.filter((x) => x.h.out == null).length } : undefined;
       part = {
         ...base,
         title: !c ? (chose ? "No pick stood" : "No pick") : row.correct ? `${first(c.name)} survived` : `${first(c.name)} went home`,
         line: stood ? (c ? `${stood} · ${streakLine}` : `${first(chose!.name)} and your backups had all gone`) : streakLine,
         streak: { from: before, to: row.streak },
+        ...(lives ? { lives, pool: poolNews } : {}),
         ...(c ? { faces: [{ ...faceIn(after, c, n), fate: row.correct ? ("in" as const) : ("out" as const) }] } : {}),
       };
     }

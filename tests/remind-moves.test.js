@@ -55,12 +55,13 @@ test("at your own pace: before it airs, when it airs (it locks as you watch); on
   const paced = { ...pick, kind: "pick", ownPace: true };
   const next = { number: 6, airAt: new Date(NOW.getTime() + 3 * 3600 * 1000).toISOString() };
   const m = remindMessage([paced], SEASON, next, null, NOW);
-  assert.equal(m.title, "Ep 6 airs in about 3 hours");
-  assert.equal(m.body, "Survivor 51 · Make your pick · It locks when you watch");
+  // Round e3p: at your own pace, before you watch, never a clock.
+  assert.equal(m.title, "Ep 6: make your pick before you watch");
+  assert.equal(m.body, "Survivor 51 · Make your pick · It locks when you start watching");
   const aired = { number: 6, airAt: new Date(NOW.getTime() - 3600 * 1000).toISOString() };
   const late = remindMessage([{ ...lineup, kind: "lineup", ownPace: true }], SEASON, aired, null, NOW);
-  assert.equal(late.title, "Ep 6 aired: set your lineup first");
-  assert.equal(late.body, "Survivor 51 · Set your lineup (1 empty slot) · It locks when you watch");
+  assert.equal(late.title, "Ep 6 is out: set your lineup before you watch");
+  assert.equal(late.body, "Survivor 51 · Set your lineup (1 empty slot) · It locks when you start watching");
 });
 
 test("a sport says its own word for an episode: a week's lineup locks at kickoff", () => {

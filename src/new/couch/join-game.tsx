@@ -473,7 +473,7 @@ export function CatchUpSheet({ show, game, onOpenChange }: { show: ShowData; gam
       open={!!game}
       onOpenChange={openChange}
       title={done ? `Episode ${done.episode}` : `Catch up · Episode ${week}`}
-      subtitle={done ? g?.gameName : g?.pick ? "Pick who survives, then reveal when you've watched" : g?.lineup ? "Set your lineup, then reveal when you've watched" : "Reveal when you've watched"}
+      subtitle={done ? g?.gameName : g?.pick ? "Pick who stays, then reveal when you've watched" : g?.lineup ? "Set your lineup, then reveal when you've watched" : "Reveal when you've watched"}
     >
       {!g ? null : done ? (
         <>

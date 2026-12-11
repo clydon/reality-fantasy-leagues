@@ -161,6 +161,12 @@ html:has(.nd) body {
     opacity: 0;
   }
 }
+/* The tally (round e3p, BACKLOG 455): a heart lost tonight swells once and drains to its outline (the reveal's change). */
+@keyframes nd-heart-break {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.45; }
+}
 @keyframes nd-fade-in {
   from {
     opacity: 0;

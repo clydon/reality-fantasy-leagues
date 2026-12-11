@@ -1434,6 +1434,13 @@ async function standingsOf(p) {
       // A pool's hearts ("1 of 2 lives left"); a seat out shows "–" for its place.
       const hearts = /(\d+) of (\d+) lives? left/.exec(e.querySelector("[data-hearts]")?.getAttribute("aria-label") || "");
       const place = e.querySelector("span")?.textContent.trim() || "";
+      // Round e3p: a pool's row shows its hearts (the tally) or when it went out, its best streak in the line under the name.
+      const tally = e.querySelector("[data-tally-lives]")?.getAttribute("data-tally-lives");
+      const outAt = e.querySelector("[data-out-at]")?.getAttribute("data-out-at");
+      if (tally != null || outAt != null) {
+        const best = /best streak (\d+)/.exec(e.textContent || "");
+        return { place, name: bs[0] || "", total: best ? Number(best[1]) : 0, lives: tally != null ? Number(tally) : 0, out: outAt != null };
+      }
       return { place, name: bs[0] || "", total: Number((bs[bs.length - 1] || "").replace(/[^0-9.\-−]/g, "").replace("−", "-")), lives: hearts ? Number(hearts[1]) : null, out: place === "–" };
     }),
   );
@@ -1552,7 +1559,8 @@ function poolChecks(r, add, eng, pg, rows, strip, seat) {
   const sameNames = rows.length === T.length && rows.every((x) => byName.has(x.name));
   add("the standings: everyone, the engine's best streak at this seat's mark", sameNames && rows.every((x) => byName.get(x.name).total === x.total), rows.map((x) => `${x.name} ${x.total}`).join(" · "), T.map((x) => `${x.name} ${x.total}`).join(" · "));
   add("the standings: in the engine's order (last one standing)", sameNames && rows.every((x, i) => byName.get(x.name).key === T[i].key), rows.map((x) => `${x.place}. ${x.name}`).join(" "), T.map((x) => x.name).join(", "));
-  add(
+  // Before the first result a pool has no ladder (round e3p: no places until scoring starts, the grid's Set column the one list).
+  if (eng.seen >= 1) add(
     "lives left, each seat (and who's out)",
     sameNames && rows.every((x) => {
       const e = byName.get(x.name);

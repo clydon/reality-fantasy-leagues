@@ -179,15 +179,15 @@ export function stripState(show: ShowData): StripState | null {
     const g = mine[0];
     // A lineup's own forms, as everyone's strip (round e3r check: "Set your lineup" read as not set whatever it was).
     const own = g.lineup && !g.pick && mine.length === 1 && !open.length ? lineupStrip(show, g) : null;
-    if (own) return { ...own, line: own.line?.replace("Change it until you start watching", "Change it until you start watching it") ?? null };
+    if (own) return { ...own, line: own.line ?? null };
     const lineup = !!g.lineup && !g.pick;
     const more = mine.length + open.length - 1;
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
-      title: `${lineup ? "Set your lineup" : "Pick who survives"}${more > 0 ? ` · ${more} more` : ""}`,
+      title: `${lineup ? "Set your lineup" : "Pick who stays"}${more > 0 ? ` · ${more} more` : ""}`,
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
-      line: "Before you start watching it",
+      line: "Until you start watching",
       open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId },
     };
   }
@@ -233,14 +233,14 @@ export function stripState(show: ShowData): StripState | null {
     const waitsOn = open.map((m) => (m.late ? null : (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null))).find((x) => x != null) ?? null;
     if (waitsOn != null) return { tone: "waits", tag, title, line: `After you reveal ${epName(show.words, waitsOn, "short")}` };
     const lockWord = open.some((m) => m.kind === "pickup") ? "due" : open.length > 1 ? "first locks" : "locks";
-    // A lock at airtime is said by the control's air time: the strip says when in words, not the time again (R1: each fact once).
-    const atAir = first != null && up?.airAt != null && first === Date.parse(up.airAt) && lockWord !== "due";
+    // One lock, one form (round e3r §8; e3p's "words agree" check): the time, even at airtime ("Locks when it airs" beside the sheet's
+    // "Locks Wed 8:19 AM" was two forms of one instant).
     // At your own pace a move waits until you start watching, never airtime (E3's Survival pool: "Pick who survives · Locks when it
     // airs" beside a sheet saying "until you start watching").
     const own = lockWord !== "due" && open.every((m) => show.play?.find((g) => g.leagueId === m.leagueId)?.ownPace);
     // Not until the games have loaded: before that a game's pace isn't known (E3: own pace's strip said "Locks when it airs" on its
     // first paint).
-    const line = first == null || show.play == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : atAir ? (open.length > 1 ? "Lock when it airs" : "Locks when it airs") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
+    const line = first == null || show.play == null ? null : own ? (open.length > 1 ? "Lock when you start watching" : "Locks when you start watching") : `${lockWord[0].toUpperCase()}${lockWord.slice(1)} ${lockTime(first)}`;
     return { tone: "due", tag, title, line: turn ? "Your pick now" : line };
   }
   // A draft that hasn't started in a game here, and nothing of yours due: who it waits for, or when it starts (never "All set": you
@@ -255,14 +255,16 @@ export function stripState(show: ShowData): StripState | null {
   // Every own-pace move in for the episode you're on: all set until you reveal it.
   if (behind.length) {
     const w = Math.min(...behind.map((g) => g.catchUp!.week));
-    if (behind.some((g) => g.pick || g.lineup)) return { tone: "set", tag: epName(show.words, w, "tag"), title: `All set for ${epName(show.words, w, "short")}`, line: "Change it until you reveal", paced: true };
+    if (behind.some((g) => g.pick || g.lineup)) return { tone: "set", tag: epName(show.words, w, "tag"), title: `All set for ${epName(show.words, w, "short")}`, line: "Change it until you start watching", paced: true };
   }
-  const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId));
+  // A pool you're out of (round e3p) has nothing to set: no "All set" for it.
+  const others = (show.play ?? []).filter((g) => !paced.has(g.leagueId) && !(g.you && g.you.lives !== undefined && g.you.outAt != null));
   if (!up || !others.length || others.every((g) => g.over)) return null;
   const done = doneCards(others, show.words.names);
   // The air time is the control's: the strip says until when in words (R1: each fact once).
   // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).
-  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : "Change anything until it airs";
+  // Playing together, the lock in its one form (round e3r §8; e3p's "words agree" check: "until it airs" beside "Locks Wed 8:19 AM").
+  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(Date.parse(up.airAt))}` : "Change anything until it airs";
   return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line: done.length ? line : null };
 }
 

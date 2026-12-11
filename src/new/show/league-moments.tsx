@@ -22,6 +22,7 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { useOpenReveal } from "./reveal";
+import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { bestLineup, howTheyWon, ledSince, slotsOf } from "./season-story";
 
@@ -145,16 +146,23 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
   const list = gl.byPlace.filter((p) => p.place === gl.byPlace[0]?.place);
   const groups: [number, GPerson[], string][] = [];
   const unit = gl.design.value === "streak" ? "in a row" : gl.design.value === "weeks" ? "won" : "pts";
+  // Last one standing (round e3p): each place by when it went out (or still in), never a streak as its score.
+  const exit = (p: GPerson) => {
+    const r = wg.table.find((x) => x.playerId === p.playerId);
+    if (!r || r.lives === undefined) return null;
+    return r.outAt != null ? `out Ep ${r.outAt}` : r.lives != null ? `still in · ${plural(r.lives, "life", "lives")}` : "still in";
+  };
   for (const p of gl.byPlace) {
     if (p.place > 3) continue;
     const at = groups.find((x) => x[0] === p.place);
     if (at) at[1].push(p);
-    else groups.push([p.place, [p], `${num(p.value)} ${unit}`]);
+    else groups.push([p.place, [p], exit(p) ?? `${num(p.value)} ${unit}`]);
   }
   return { list, podium: groups.slice(0, 3) };
 }
 
-export const wonBy = (ps: GPerson[]) => andList(ps.map((p) => (p.you ? "You" : p.first)));
+// A computer player is named whole where it wins (e3r §8; the pool's review: "Final · Ada won" said nothing of Ada).
+export const wonBy = (ps: GPerson[]) => andList(ps.map((p) => (p.you ? "You" : p.bot ? `${p.first}, the computer player,` : p.first))).replace(/,$/, ",");
 const placeWords = (p: GPerson) => (p.tied ? `tied ${ord(p.place)}` : ord(p.place));
 
 /** A one-episode game's header line before it counts: "One episode · Ep 9 · it's over when Ep 9 is". */
@@ -170,9 +178,19 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
 }
 
 /** The header's line once it's over: the winner's tile, "Final · Sam won", and you (a one-episode game: which episode). */
-export function FinalLine({ gl, champs, oneEp = null, solo = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null }) {
+export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null; soloLine?: string | null }) {
   const you = gl.you;
   const youWon = champs.list.some((p) => p.you);
+  // Alone in a pool (round e3p; BACKLOG 451): the pool's yardstick whole, "Final · Lasted 9 of 13 · right on 7 of 9 picks".
+  if (soloLine && you)
+    return (
+      <div data-your-line data-final-line="solo" className="relative mx-4 mt-2 flex min-h-[52px] items-center gap-2.5 rounded-[12px] bg-card px-3 py-2.5">
+        <PersonTile id={you.userId ?? you.playerId} name={you.name} size={30} you />
+        <span className="min-w-0 text-[14.5px] leading-[1.3] text-muted-foreground">
+          <b className="text-[15.5px] text-foreground">Final · {soloLine}</b>
+        </span>
+      </div>
+    );
   // Alone (round e3r §5): your total against your best lineup, never "You won" against nobody.
   if (solo && you)
     return (
@@ -209,6 +227,20 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null }: { show: S
         <div className="mt-1">{again}</div>
       </div>
     );
+  // Alone in a pool (round e3p): no podium of one; how far you lasted, then your picks.
+  if (gl.field.length === 1 && gl.you && wg.table.some((r) => r.lives !== undefined)) {
+    const me = poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through);
+    return (
+      <div data-final-tab="solo">
+        <section data-solo-season className="rounded-[14px] bg-card p-3.5">
+          <b className="block text-[22px] leading-tight">{lastedWords(me, episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase())}</b>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">{[standingWords(me), me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · ")}</p>
+        </section>
+        <YourSeason show={show} wg={wg} gl={gl} />
+        <div className="mt-4">{again}</div>
+      </div>
+    );
+  }
   // Alone (round e3r §5): no podium of one; the season against your best lineup.
   if (gl.field.length === 1 && wg.gameType === "active-roster" && gl.you)
     return (
@@ -261,6 +293,16 @@ function Champion({ wg, children }: { wg: GameView; children: ReactNode }) {
 /** How the champion won, one line under the podium for every seat (round e3r §5; E3: "nothing says how the champion won"): the margin,
  *  since when they led, their best night. A points game's; head to head's podium says its final already. */
 function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM }) {
+  // Last one standing (round e3p): who lasted, in the pool's own terms.
+  if (wg.table.some((r) => r.lives !== undefined)) {
+    const seats = [...wg.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, wg.from ?? 1), wg.through));
+    const won = howWonWords(seats, wg.over);
+    return won ? (
+      <p data-how-won className="mx-1 mt-2.5 text-[15px] font-semibold leading-snug">
+        {won.line}
+      </p>
+    ) : null;
+  }
   if (["streak", "record", "weeks", "lines"].includes(gl.design.value) || wg.matchups) return null;
   const rows = [...wg.table].sort((a, b) => a.place - b.place);
   const champ = rows[0];
@@ -329,7 +371,8 @@ function Podium({ podium, onPerson }: { podium: [number, GPerson[], string][]; o
     const [place, ps, words] = x;
     const shown = ps.length > 2 ? [...ps.filter((p) => p.you), ...ps.filter((p) => !p.you)].slice(0, 2) : ps;
     const size = step === 1 ? (ps.length > 1 ? 44 : 60) : ps.length > 1 ? 34 : 46;
-    const name = ps.length > 2 ? `${shown.map((p) => (p.you ? "You" : p.first)).join(", ")} and ${ps.length - 2} more` : wonBy(ps);
+    // A tie is both faces over one plate, "Tied 1st" (E3's pool review: two names in caps wrapped to three lines); the how line names them.
+    const name = ps.length > 1 ? `Tied ${ord(place)}` : ps[0].you ? "You" : ps[0].first;
     return (
       <div data-podium={step} className="flex min-w-0 flex-col items-center justify-end text-center">
         <span className="flex gap-1">
@@ -383,15 +426,25 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
   );
   if (gl.design.value === "streak") {
     const picks = you.picks.filter((k) => k.correct !== null).slice(-12);
+    // Last one standing (round e3p): your exit and how far you lasted first, then right picks and the best streak.
+    const row = wg.table.find((r) => r.playerId === you.playerId);
+    const me = row && row.lives !== undefined ? poolSeat(row, Math.max(1, wg.from ?? 1), wg.through) : null;
+    const of = episodesOf(show) || T;
     return (
       <section data-your-season className="mt-3 rounded-[14px] bg-card p-3.5">
-        {head(`Your season · ${placeWords(you)} · ${num(you.value)} in a row`, `Your picks · ${you.picks.filter((k) => k.correct).length} of your ${you.picks.length} stayed`)}
+        {me
+          ? head(N > 1 ? `Your season · ${standingWords(me)} · lasted ${me.lasted} of ${of}` : `Your picks`, [me.made ? `right on ${me.right} of ${me.made} picks` : null, me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · "))
+          : head(`Your season · ${placeWords(you)} · ${num(you.value)} in a row`, `Your picks · ${you.picks.filter((k) => k.correct).length} of your ${you.picks.length} stayed`)}
         <div className="mt-2.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(6, Math.min(12, picks.length))}, minmax(0,1fr))` }}>
           {picks.map((k) => {
             const c = castOf(wg, k.castawayId);
             return (
-              <span key={k.episode} role="img" aria-label={`${epName(show.words, k.episode, "long")}: ${c?.name ?? ""}, ${k.correct ? "stayed" : "went home"}`} className="relative">
-                <Face src={c?.photo ?? null} name={c?.name} className="aspect-square w-full rounded-[6px]" />
+              <span key={k.episode} role="img" aria-label={`${epName(show.words, k.episode, "long")}: ${c ? `${c.name}, ${k.correct ? "stayed" : "went home"}` : "no pick"}`} className="relative">
+                {c ? (
+                  <Face src={c.photo ?? null} name={c.name} className="aspect-square w-full rounded-[6px]" />
+                ) : (
+                  <span data-no-pick className="grid aspect-square w-full place-items-center rounded-[6px] bg-secondary text-center text-[9.5px] font-bold uppercase leading-tight text-muted-foreground">no pick</span>
+                )}
                 <i className={`absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full text-[10px] font-black not-italic ${k.correct ? "bg-good text-good-foreground" : "bg-live text-white"}`}>{k.correct ? "✓" : "✕"}</i>
               </span>
             );

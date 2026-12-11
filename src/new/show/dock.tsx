@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Heart, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink } from "../nav";
@@ -26,6 +26,7 @@ import { askAfterSave } from "./remind";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
+import { Tally } from "../ui/tally";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks, predictions). The games swipe by as a Weekly Lineup
@@ -119,7 +120,7 @@ function moveTitle(show: ShowData, g: GameView): string {
 function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
   const locks = g.lineup ? (g.lineup.locksAt ?? g.lineup.airsAt) : (g.pick?.airsAt ?? null);
   const shut = g.lineup ? g.lineup.locked : g.pick ? !g.pick.open : false;
-  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you reveal it" : g.ownPace ? "until you start watching" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
+  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you start watching" : g.ownPace ? "until you start watching" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
   return [g.name, when].filter(Boolean).join(" · ");
 }
 
@@ -324,7 +325,7 @@ function MovesBody({
       const still = tabs.some((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
       const left = tabs.find((t) => t.kind !== "predict" && t.kind !== "outlast" && open(t));
-      const leftWords = left ? (left.kind === "pool" ? "Pick who survives" : "Fill your lineup") : null;
+      const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;
       // At your own pace nothing locks at airtime: the move waits until you start watching (E3, BACKLOG 448).
       const ownAll = play.length > 0 && play.every((g) => g.ownPace);
       toast(still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
@@ -1365,10 +1366,11 @@ function poolParts(g: GameView): ReactNode {
   const t = g.twists?.pool;
   if (!t) return null;
   const bits: ReactNode[] = [];
-  if (t.livesOf) bits.push(<span key="l" className="inline-flex items-center gap-1"><Heart className="size-3.5" aria-hidden />{t.lives === 1 ? "1 life left" : t.lives ? `${t.lives} lives left` : "No lives left"}</span>);
+  // Lives as figures first (round e3p, BACKLOG 455's tally: one heart style everywhere), the count in words after them.
+  if (t.livesOf) bits.push(<span key="l" className="inline-flex items-center gap-1.5"><Tally items={[{ kind: "lives", have: Math.max(0, t.lives ?? 0), of: t.livesOf }]} size="sm" />{t.lives === 1 ? "1 life left" : t.lives ? `${t.lives} lives left` : "No lives left"}</span>);
   if (t.mulligansOf) bits.push(<span key="m" className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" aria-hidden />{t.mulligans === 1 ? "1 mulligan left" : t.mulligans ? `${t.mulligans} mulligans left` : "No mulligans left"}</span>);
   // A buyback past its window isn't offered (the merge closed it); its cost in points.
-  if (t.buybacks && t.buybacks.open !== false) bits.push(<span key="b" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />{t.buybacks.left ? `Buy back ${t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`} for ${t.buybacks.cost} ${t.buybacks.cost === 1 ? "point" : "points"}` : "No buy-backs left"}</span>);
+  if (t.buybacks && t.buybacks.open !== false) bits.push(<span key="b" className="inline-flex items-center gap-1"><RotateCcw className="size-3.5" aria-hidden />{t.buybacks.left ? `Out of lives? Buy back in ${t.buybacks.left === 1 ? "once" : `${t.buybacks.left} times`} · costs ${t.buybacks.cost} ${t.buybacks.cost === 1 ? "point" : "points"}` : "Buyback used"}</span>);
   return bits.length ? bits : null;
 }
 

@@ -17,6 +17,7 @@ import { faceIn, first, openMoves } from "./moves";
 import { PaceRevealScreen } from "./reveal";
 import { bestLineup, finishLine, howTheyWon, slotsOf } from "./season-story";
 import { Face } from "./parts";
+import { finishWords, howWonWords, lastedWords, poolSeat, whoWords, type PoolSeat } from "@/lib/game/pool-words";
 
 // A game at your own pace on Tonight (docs/PLAN-own-pace-games.md, "The UI, mocked": the user's pick, 2026-11-05). Its weekly loop
 // (Pick · Watch · Reveal) is folded into the show's two parts since the design round's step 3 (the user, 2026-11-15: "fold"): the
@@ -357,6 +358,17 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   // Where it leaves you (round e3r §6): your place and how it moved, the gap, or at the end who won; alone, your best lineup.
   const where = (x: GameView): string => {
     const y = x.you!;
+    // Last one standing (round e3p): standing and lasted, never a streak gap or "N so far".
+    const ps = poolSeats(x);
+    if (ps) {
+      const me = ps.find((z) => z.you);
+      if (!me) return "";
+      if (ps.length === 1) return `${lastedWords(me, Math.max(x.through, me.lasted)).replace(/^./, (c) => c.toUpperCase())}.`;
+      const won = howWonWords(ps, x.over);
+      if (won) return `${finishWords(me, ps, won.winners)}.`;
+      const standing = ps.filter((z) => z.out == null).length;
+      return me.out != null ? `Out Ep ${me.out} · ${standing} still standing.` : `Still in · ${standing} standing.`;
+    }
     if (x.table.length === 1) {
       const b = x.gameType === "active-roster" ? bestLineup(y, slotsOf(x)) : null;
       return b ? `${b.pct}% of your best lineup so far.` : `${y.total} so far.`;
@@ -434,6 +446,12 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} end={end} onClose={onClose} />;
 }
 
+/** A pool with lives (round e3p): its seats in last-one-standing order; null for any other game. */
+function poolSeats(g: GameView): PoolSeat[] | null {
+  if (!g.table.some((r) => r.lives !== undefined)) return null;
+  return [...g.table].sort((a, b) => a.place - b.place).map((r) => poolSeat(r, Math.max(1, g.from ?? 1), g.through));
+}
+
 /** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still
  *  has it hidden; the game by its own name. At any pace. */
 function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
@@ -450,9 +468,36 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
   const second = table.find((r) => r.playerId !== champ?.playerId) ?? null;
   const solo = table.length === 1;
   const youWon = !!champ?.you && !tie;
+  // Last one standing (round e3p): who lasted, never a streak as points ("By -1 pt", "led all season").
+  const pool = poolSeats(g);
+  const poolWon = pool ? howWonWords(pool, true) : null;
+  const poolMe = pool ? (pool.find((x) => x.you) ?? null) : null;
+  const poolYouWon = !!poolWon && !!poolMe && poolWon.winners.some((w) => w.playerId === poolMe.playerId);
   // Alone, the result is the number (round e3r check: "You finished it" repeated the ruler's line).
-  const head = solo && g.you ? `${Math.round(g.you.total * 10) / 10} pts` : youWon ? "You won" : champ ? `${champ.name.split(" ")[0]} won` : "Finished";
-  const how = champ && !solo ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/, "By").replace(/^[^·]*?tied for 1st/, "A tie") : null;
+  const head = pool
+    ? solo && poolMe
+      ? lastedWords(poolMe, Math.max(g.through, poolMe.lasted)).split(" · ")[0].replace(/^./, (c) => c.toUpperCase())
+      : poolYouWon
+        ? poolWon!.winners.length > 1
+          ? "You won · a tie"
+          : "You won"
+        : poolWon
+          ? `${poolWon.winners.map(whoWords).join(" and ")}${poolWon.winners.at(-1)?.bot ? "," : ""} won`
+          : "Finished"
+    : solo && g.you
+      ? `${Math.round(g.you.total * 10) / 10} pts`
+      : youWon
+        ? "You won"
+        : champ
+          ? `${champ.name.split(" ")[0]} won`
+          : "Finished";
+  const how = pool
+    ? solo && poolMe
+      ? lastedWords(poolMe, Math.max(g.through, poolMe.lasted)).split(" · ").slice(1).join(" · ") || null
+      : (poolWon?.line ?? null)
+    : champ && !solo
+      ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/, "By").replace(/^[^·]*?tied for 1st/, "A tie")
+      : null;
   return (
     <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
       <span className="type-caption self-start bg-good py-1 pl-[7px] pr-3.5 text-[11px] tracking-[0.06em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -460,7 +505,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       </span>
       <b data-finish-head className="type-caption text-[34px] leading-none">{head}</b>
       {how && <p data-finish-how className="text-[14.5px] font-semibold leading-snug">{how}</p>}
-      {g.you && !youWon && !solo && <p className="text-[14.5px] leading-snug">{finishLine(table, g.you)}</p>}
+      {g.you && !solo && (pool ? !poolYouWon && poolMe && <p className="text-[14.5px] leading-snug">{finishWords(poolMe, pool, poolWon?.winners ?? [])}</p> : !youWon && <p className="text-[14.5px] leading-snug">{finishLine(table, g.you)}</p>)}
       {/* Alone: the season's points against your best lineup (round e3r §5). */}
       {solo && g.you && g.gameType === "active-roster" && (
         <p data-finish-how className="text-[14.5px] font-semibold leading-snug">

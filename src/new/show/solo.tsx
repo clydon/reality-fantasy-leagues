@@ -242,7 +242,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
             {g.revealFirst
               ? "Results are in that you haven't seen: reveal them, then make this week's pick."
               : pick?.open
-                ? `Pick who survives Episode ${pick.episode}${when ? ` by ${when}` : ""}. No repeats until you've picked everyone still in.`
+                ? `Pick who stays in Episode ${pick.episode}${when ? ` by ${when}` : ""}. No repeats until you've picked everyone still in.`
                 : pick
                   ? `Picks for Episode ${pick.episode} closed when it started.`
                   : "Picks open with the next episode."}

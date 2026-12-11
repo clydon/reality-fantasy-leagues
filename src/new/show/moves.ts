@@ -55,13 +55,13 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     const why = `${m.episode != null ? epAt(m.episode) : `${episodeWord} ${m.episode}`} aired · you haven't watched it · ${m.kind === "lineup" ? "set your lineup" : "pick"} first${which}`;
     return m.kind === "lineup"
       ? { key, title: "Set your lineup", line: why, action: "Set lineup", tab: "lineup", leagueId: m.leagueId }
-      : { key, title: "Pick who survives", line: why, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
+      : { key, title: "Pick who stays", line: why, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
   }
   switch (m.kind) {
     case "lineup":
-      return { key, title: "Set your lineup", line: `${plural(slotsOf(m), "open slot")}${when ? ` · locks ${when}` : paced ? " · locks when you reveal it" : ""}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
+      return { key, title: "Set your lineup", line: `${plural(slotsOf(m), "open slot")}${when ? ` · locks ${when}` : paced ? " · until you start watching" : ""}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
     case "pick":
-      return { key, title: "Pick who survives", line: `${paced && !when ? "Picks close when you reveal it" : "Picks close at airtime"}${when ? ` · ${when}` : ""}${which}`, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
+      return { key, title: "Pick who stays", line: `${paced && !when ? "Until you start watching" : "Picks close at airtime"}${when ? ` · ${when}` : ""}${which}`, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
     case "pickup":
       return { key, title: m.text, line: `${when ? `Due ${when} · ` : ""}you pick who comes in${which}`, action: "Pick who comes in", href: `${paths.showPage(seasonId, "waivers")}?game=${m.leagueId}` };
     case "draftStart":

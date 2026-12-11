@@ -33,7 +33,8 @@ const firstName = (n: string) => n.split(" ")[0];
 function capOf<C extends { short: string }>(lead: C, v: number | null, shown: (c: C, v: number | null) => string): string {
   if (/^pts/i.test(lead.short)) return `${shown(lead, v)} ${lead.short.toLowerCase()}`;
   if (v == null) return "–";
-  return v === 0 ? "never" : v === 1 ? "once" : `${shown(lead, v)} times`;
+  // A count with its own mark (round e3p: "never" under every face read as how often you'd used them): "0×", "2×".
+  return `${shown(lead, v)}×`;
 }
 
 export function ShowPick({
@@ -81,11 +82,15 @@ export function ShowPick({
   // The plates in the lead's order (best first), whoever can't be picked after them.
   const order = sortRows(choices.filter((c) => !c.why).map(rowOf), null, lead);
   const rank = new Map(order.map((x, i) => [x.row.name.toLowerCase(), i]));
-  const sorted = [...choices].sort((a, b) => Number(!!a.why) - Number(!!b.why) || (rank.get(a.name.toLowerCase()) ?? 999) - (rank.get(b.name.toLowerCase()) ?? 999));
+  // Your pick leads, lit (round e3p: a saved pick sorted out of the six read as no pick made), then the lead's order.
+  const mine = new Set(chosen);
+  const sorted = [...choices].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || Number(!!a.why) - Number(!!b.why) || (rank.get(a.name.toLowerCase()) ?? 999) - (rank.get(b.name.toLowerCase()) ?? 999));
   const shownList = onlyPickable ? sorted.filter((c) => !c.why) : sorted;
   const tiles = onlyPickable ? shownList.slice(0, 6) : shownList;
   const more = shownList.length - tiles.length;
   const seen = Math.max(1, d.through ?? 1);
+  // Nothing has aired for this seat yet (round e3p): no stat to sort by, and none claimed ("through Ep 1", "never" under every face).
+  const noStats = !d.through;
   const sw = spanWords(span, seen, d.turns ?? []);
   const picked = new Set(chosen);
   // A choice by the table's key: the game's castaway id inside a game, else the person's name.
@@ -100,7 +105,13 @@ export function ShowPick({
       {view === "pick" ? (
         <>
           <p className="pb-1 pt-3 text-[13px] text-muted-foreground">
-            <b className="font-bold text-foreground">{lead.label}</b> · {sw.narrowed ? sw.label : `through Ep ${seen}`} · {lead.better === "lower" ? "fewest first" : "most first"}
+            {noStats ? (
+              "Stats start after Ep 1"
+            ) : (
+              <>
+                <b className="font-bold text-foreground">{lead.label}</b> · {sw.narrowed ? sw.label : `through Ep ${seen}`} · {lead.better === "lower" ? "fewest first" : "most first"}
+              </>
+            )}
           </p>
           <div className="grid grid-cols-3 gap-2.5 pt-2" data-pick-plates>
             {tiles.map((c) => {
@@ -121,7 +132,7 @@ export function ShowPick({
                 >
                   <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
                   <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>
-                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? capOf(lead, v, shown))}</small>
+                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? (noStats ? "" : capOf(lead, v, shown)))}</small>
                 </button>
               );
             })}

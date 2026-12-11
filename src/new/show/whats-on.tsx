@@ -9,6 +9,7 @@ import { GameCard, JoinChip } from "./board";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Block } from "./parts";
+import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool-words";
 import { countedYet, latestSeen, quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -68,6 +69,15 @@ const firstFor = (a: Pick<ArchivedGame, "you" | "level" | "nobody">) => !!a.you 
 
 /** A finished game's page line (the week card's state on a finished game, Round 3): "You won · 3 pts", "Jordan won · you 2nd of 4". */
 export function finalLine(g: GameView): string {
+  // Last one standing (round e3p): who lasted and how you finished, never a streak as points ("You won · 4 pts").
+  if (g.table.some((r) => r.lives !== undefined)) {
+    const from = Math.max(1, g.from ?? 1);
+    const seats = [...g.table].sort((x, y) => x.place - y.place).map((r) => poolSeat(r, from, g.through));
+    const won = howWonWords(seats, true);
+    const me = seats.find((x) => x.you);
+    if (seats.length === 1 && me) return `Final · ${lastedWords(me, Math.max(g.through, me.lasted)).replace(/^./, (c) => c.toUpperCase())}`;
+    return me ? `Final · ${finishWords(me, seats, won?.winners ?? [])}` : (won?.line ?? "Final");
+  }
   const a = resultOf(g);
   const words = resultWords(a);
   if (!a.you || a.nobody) return words;
