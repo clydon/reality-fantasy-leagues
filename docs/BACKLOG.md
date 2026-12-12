@@ -927,8 +927,8 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
-**466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast; not pushed;
-the user moving to merge 2026-12-12: stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 (the pool, split bets) and
+**466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast;
+pushed to master 2026-12-12 (6cc680cc, the user's OK); the open list below next, in the same lane: stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 (the pool, split bets) and
 https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6 (the own-pace reveal)).** E3's coverage map row 14: `e2e-play.js --base=bank`
 (the Tinkerer's stakes in the browser at 390, a mis-tap, Back and a changed mind; the Fan all in from Ep 5, the bank that runs out; the
 Drive-by never bets; the Forgetter forgets Ep 4; the banks graded by the engine, AnswerLogic.grade). Six ways, every week's moves in the
