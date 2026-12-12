@@ -495,7 +495,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.state = answered ? "set" : "due";
       now.title = answered ? "Bets placed" : "Place your bets";
       // With bonus bets (the user, 2026-12-11): the move is theirs to place, and the ones still unplaced are said beside "placed".
-      now.sub = S.bank.bonus ? (answered ? (S.bank.staked < S.bank.bonus ? `${S.bank.bonus - S.bank.staked} bonus bets left` : "All bonus bets placed") : `${S.bank.bonus} bonus bets`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
+      now.sub = S.bank.bonus ? (answered ? ((S.bank.left ?? S.bank.bonus - S.bank.staked) > 0 ? `${S.bank.left ?? S.bank.bonus - S.bank.staked} bonus bets left` : "All bonus bets placed") : `${S.bank.bonus} bonus bets`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
       return now;
     }
     if (answered < of) {

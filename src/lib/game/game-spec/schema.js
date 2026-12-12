@@ -1090,7 +1090,9 @@ function bankOf(s) {
   const bonus = isInt(b.bonus, 1) && b.bonus <= MAX_BONUS ? b.bonus : 0;
   if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) return null;
   const most = isInt(b.most, 1) && b.most <= MAX_BANK ? b.most : null;
-  return { start: b.start, out: bonus ? false : b.out === undefined ? BANK.out : b.out === true, bonus, most };
+  // The most bonus bets on one bet (the user, 2026-12-12): only beside bonus bets, below them.
+  const one = bonus && isInt(b.one, 1) && b.one < bonus ? b.one : null;
+  return { start: b.start, out: bonus ? false : b.out === undefined ? BANK.out : b.out === true, bonus, most, one };
 }
 /** C6: whether a question's stake is drawn from your points as they stand (A9's wager of any of them, 'total') or, beside a bank
  *  (bankOf's), from the bank (any stake): what the server holds a new stake to, less what's on the line still to settle. */
@@ -1102,15 +1104,20 @@ const drawsOnBank = (q, bank) => isObj(q) && q.wager !== undefined && (q.wager =
  * would carry it). Not co-op: its lives are the couch's together, with nothing for a bank to rank.
  * Round e3b: bonus?: 1 to MAX_BONUS (bonus bets each episode: with them the start may be 0, `out` is refused, since nobody's bank is
  * ever out of play, and a stake asked each episode has to be there to use them on); most?: 1 to MAX_BANK (the most from the bank
- * each episode).
+ * each episode); one?: 1 to fewer than the bonus (the most bonus bets one bet may use, the user's of 2026-12-12: the rest of a bet
+ * is the bank's).
  */
 function bankProblems(b, s) {
   const top = MAX_BANK.toLocaleString('en-US');
-  if (!isObj(b)) return [['', `A bank is { start: 1 to ${top}, out?: true, bonus?: 1 to ${MAX_BONUS.toLocaleString('en-US')}, most?: 1 to ${top} }`]];
+  if (!isObj(b)) return [['', `A bank is { start: 1 to ${top}, out?: true, bonus?: 1 to ${MAX_BONUS.toLocaleString('en-US')}, most?: 1 to ${top}, one?: fewer than the bonus }`]];
   const out = [];
   const bonus = b.bonus !== undefined;
   if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Bonus bets each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
   if (b.most !== undefined && !(isInt(b.most, 1) && b.most <= MAX_BANK)) out.push(['.most', `The most from a bank each episode is a whole number, 1 to ${top} (leave it out for no limit)`]);
+  if (b.one !== undefined) {
+    if (!bonus) out.push(['.one', 'The most bonus bets on one bet needs bonus bets each episode']);
+    else if (!(isInt(b.one, 1) && isInt(b.bonus, 1) && b.one < b.bonus)) out.push(['.one', `The most bonus bets on one bet is a whole number, 1 to ${isInt(b.bonus, 2) ? b.bonus - 1 : 1} (leave it out for any of them)`]);
+  }
   // A bank of nothing is only a game with bonus bets to play (the pure use-or-lose game).
   if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) out.push(['.start', `A bank starts with ${bonus ? 0 : 1} to ${top}`]);
   if (b.out !== undefined && typeof b.out !== 'boolean') out.push(['.out', 'A bank at zero is out (true), or plays on (false)']);
@@ -3218,7 +3225,7 @@ const KEYS = {
   buyback: ['times', 'before', 'cost'],
   before: ['phase', 'episode'],
   parlay: ['of', 'times'],
-  bank: ['start', 'out', 'bonus', 'most'],
+  bank: ['start', 'out', 'bonus', 'most', 'one'],
   ticketLegs: ['min', 'max'],
   captain: ['times'],
   when: ['times', 'episode', 'from', 'to', 'phase', 'finale'],

@@ -921,16 +921,19 @@ function spendBonus(state, made, room, staking) {
     // Everything it has down that episode: what's stored and still to settle, with this run's in its place.
     const on = new Map(room.held);
     for (const [k, n] of staking) on.set(k, n);
+    // (Each stake's bonus share: held to the most bonus bets on one bet, the rest of a stake is the bank's; a top-up stays within
+    // it, so it never draws on the bank.)
     let down = 0;
-    for (const [k, n] of on) if (keyEpisode(k) === ep && n > 0) down += n;
-    let left = bank.bonus - ((room.covered && room.covered.get(ep)) || 0) - down;
+    for (const [k, n] of on) if (keyEpisode(k) === ep && n > 0) down += Spec.bonusShare(n, bank);
+    let left = Math.min(bank.bonus, bank.bonus - ((room.covered && room.covered.get(ep)) || 0) - down);
+    const room1 = (row, q) => Math.min(Number.isInteger(q.wager) ? q.wager - row.answer.stake : Infinity, bank.one ? Math.max(0, bank.one - row.answer.stake) : Infinity);
     while (left > 0) {
-      const open = list.filter(({ row, q }) => !Number.isInteger(q.wager) || row.answer.stake < q.wager);
+      const open = list.filter(({ row, q }) => room1(row, q) > 0);
       if (!open.length) break;
       const each = Math.max(1, Math.floor(left / open.length));
       for (const { row, q } of open) {
         if (left <= 0) break;
-        const add = Math.min(each, left, Number.isInteger(q.wager) ? q.wager - row.answer.stake : Infinity);
+        const add = Math.min(each, left, room1(row, q));
         row.answer = { ...row.answer, stake: row.answer.stake + add };
         staking.set(`${q.id}|${ep}`, row.answer.stake);
         left -= add;

@@ -9800,16 +9800,20 @@ class AnswerLogic {
     // Round e3b: each episode's bonus bets cover its losing stakes first, a line of its own (after the parlays: one multiplies only
     // whoever's right on every leg, so it never touches a losing stake).
     if(bank && bank.bonus){
+      // Each losing stake's bonus share too (held to the bank's most on one bet, `one`: the rest of a bet is the bank's), since a
+      // seat has one stake a question in a window.
       const lost = new Map();
+      const shares = new Map();
       groups.forEach(({ q, ep, list }, key) => {
         if(ep < 1 || !earned.has(key) || !Spec.drawsOnBank(q, bank)) return;
         Spec.lostStakes(q, verdicts.get(key), list, f).forEach((n, pid) => {
-          if(!lost.has(ep)) lost.set(ep, new Map());
+          if(!lost.has(ep)) { lost.set(ep, new Map()); shares.set(ep, new Map()); }
           lost.get(ep).set(pid, (lost.get(ep).get(pid) || 0) + n);
+          shares.get(ep).set(pid, (shares.get(ep).get(pid) || 0) + Spec.bonusShare(n, bank));
         });
       });
       [...lost.keys()].sort((a, b) => a - b).forEach(ep => {
-        const cover = Spec.bonusCover(lost.get(ep), bank);
+        const cover = Spec.bonusCover(lost.get(ep), bank, shares.get(ep));
         if(cover.size) earned.set(Spec.BONUS_LINE + '|' + ep, cover);
       });
     }

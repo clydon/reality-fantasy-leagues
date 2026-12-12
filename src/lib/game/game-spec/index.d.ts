@@ -196,12 +196,14 @@ export interface SpecParlay {
 /** C6, money: a game of questions' bank: everyone starts with `start`, every stake is drawn from it, and with `out` whoever's on
  *  nothing after a night is out. Round e3b (both off when left out): `bonus`, bonus bets every seat gets each episode, that
  *  episode's only (1 to MAX_BONUS; with them `start` may be 0 and `out` is refused); `most`, the most a seat may draw from its
- *  bank in one episode (1 to MAX_BANK). */
+ *  bank in one episode (1 to MAX_BANK); `one`, the most bonus bets one bet may use (below `bonus`; the rest of a bet is the
+ *  bank's: the user, 2026-12-12). */
 export interface SpecBank {
   start: number;
   out?: boolean;
   bonus?: number;
   most?: number;
+  one?: number;
 }
 
 export interface SpecRank {
@@ -927,7 +929,9 @@ export function stakeParts(points: number, held: Map<string, number>, key: strin
  *  ticket's); what an episode's bonus bets cover of each seat's (`lost`: their sum that episode), the grade's line under
  *  BONUS_LINE's window; and what a seat's have covered so far by episode, from the grade's `earned` (for stakeMost). */
 export function lostStakes(q: Question, v: Verdict | undefined, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Map<string, number>;
-export function bonusCover(lost: Map<string, number>, bank: Bank | null): Map<string, number>;
+export function bonusCover(lost: Map<string, number>, bank: Bank | null, shares?: Map<string, number> | null): Map<string, number>;
+/** A stake's bonus share: the most of it an episode's bonus bets can take (held to the bank's `one`). */
+export function bonusShare(stake: number, bank: Bank | null): number;
 export function bonusCovered(earned: Map<string, Map<string, number>>, me: string): Map<number, number>;
 /** E1: why computer players don't play a game yet, or null (the one rule the gallery, the tracker, Randomize and botsPlay read). */
 export function botsWhy(spec: GameSpec | SpecInput | null | undefined): string | null;
@@ -980,8 +984,10 @@ export interface Bank {
   out: boolean;
   bonus: number;
   most: number | null;
+  /** The most bonus bets on one bet; null: any of them. */
+  one: number | null;
 }
-/** C6: a game of questions' bank, { start, out, bonus, most }, or null. */
+/** C6: a game of questions' bank, { start, out, bonus, most, one }, or null. */
 export function bankOf(spec: GameSpec | SpecInput | null | undefined): Bank | null;
 /** C6: whether a question's stake is drawn from a bank or your points as they stand (a wager of any of them, or any stake beside a
  *  bank): what answers.ts holds it to. */

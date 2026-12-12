@@ -718,7 +718,11 @@ function bankWords(bank, part) {
   if (!bank.bonus && bank.most === null) return ` Everyone starts with a bank of ${pointsWord(bank.start)}.${bank.out ? " Run out and you're out." : ''}`;
   const bonus = bank.bonus ? `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them` : '';
   const start = bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)}${bonus ? ` and gets ${bonus}` : ''}.` : `Everyone gets ${bonus}.`;
-  const most = bank.most === null ? '' : bank.bonus ? ` You can add up to ${bank.most} from your bank each ${part}.` : ` You can stake up to ${bank.most} of it each ${part}.`;
+  // The most bonus bets on one bet (the user, 2026-12-12), said with the bank's part a bet may add.
+  const one = bank.bonus && bank.one ? ` Up to ${bank.one} of them on one bet` : '';
+  const most = bank.most === null
+    ? one ? `${one}, and the rest from your bank.` : ''
+    : bank.bonus ? (one ? `${one}; add up to ${bank.most} from your bank each ${part}.` : ` You can add up to ${bank.most} from your bank each ${part}.`) : ` You can stake up to ${bank.most} of it each ${part}.`;
   return ` ${start}${bank.out ? " Run out and you're out." : ''}${most}`;
 }
 /** Round e3b: a bank's rules as How it works says them, one line each: where it starts and the bonus bets, what a bet draws on, what a
@@ -728,7 +732,7 @@ function bankRules(bank, part) {
   if (bank.bonus) {
     const bonus = `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them`;
     out.push(bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)} and gets ${bonus}.` : `Everyone gets ${bonus}. Nobody starts with a bank: what you win goes into yours.`);
-    out.push(`A bet uses your bonus bets first, then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
+    out.push(`A bet uses your bonus bets first${bank.one ? `, up to ${bank.one} of them on one bet,` : ','} then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
     out.push(`A losing bet costs your bonus bets first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
     out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. An empty bank still gets its bonus bets.");
   } else {

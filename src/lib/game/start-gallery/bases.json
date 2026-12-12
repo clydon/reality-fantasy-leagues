@@ -1135,8 +1135,7 @@
      "by": "answers",
      "bank": {
       "start": 500,
-      "bonus": 100,
-      "most": 50
+      "bonus": 100
      }
     },
     "rank": {
@@ -1149,7 +1148,7 @@
       "answer": "person",
       "points": 0,
       "asked": "each",
-      "wager": 50,
+      "wager": "total",
       "odds": 3,
       "settle": {
        "by": "results",
@@ -1162,7 +1161,7 @@
       "answer": "person",
       "points": 0,
       "asked": "each",
-      "wager": 50,
+      "wager": "total",
       "odds": 3,
       "settle": {
        "by": "moment",
@@ -1176,7 +1175,7 @@
       "answer": "yesNo",
       "points": 0,
       "asked": "each",
-      "wager": 50,
+      "wager": "total",
       "settle": {
        "by": "moment",
        "moment": "idolFound",
@@ -1189,7 +1188,7 @@
       "answer": "ticket",
       "points": 0,
       "asked": "each",
-      "wager": 50,
+      "wager": "total",
       "legs": {
        "max": 2
       },

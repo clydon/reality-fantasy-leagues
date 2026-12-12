@@ -91,8 +91,14 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
   const cap = typeof q.wager === "number" ? q.wager : Infinity;
   const b = d.bank;
   if (b?.bonus && q.status === "open" && q.asked !== "once") {
-    const others = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open" && o.asked !== "once").reduce((n, o) => n + stakeIn(picked[o.id]), 0);
-    return { ...q, bonusBets: true, bankCanAdd: !bankOn && b.room > 0, stakeMost: Math.max(0, Math.min(b.bonus.each + (bankOn ? b.room : 0) - others, cap)) };
+    // The user, 2026-12-12: a bet uses at most `one` of the bonus bets (half of them), the rest of it the bank's. The bonus bets this
+    // bet can still use, then (with the bank on) what the bank may still give tonight past what the other bets draw from it.
+    const others = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open" && o.asked !== "once").map((o) => stakeIn(picked[o.id]));
+    const total = others.reduce((n, x) => n + x, 0);
+    const shared = Math.min(b.bonus.each, shareOf(others, b.bonus.one));
+    const bonusHere = Math.min(b.bonus.one ?? Infinity, Math.max(0, b.bonus.each - shared));
+    const bankHere = bankOn ? Math.max(0, b.room - (total - shared)) : 0;
+    return { ...q, bonusBets: true, bankCanAdd: !bankOn && b.room > 0, stakeMost: Math.max(0, Math.min(bonusHere + bankHere, cap)) };
   }
   // (A bet that waits, playing together and behind, is still one of the game's bets: it says what it wins as the open ones do.)
   if (b?.bonus && q.asked !== "once" && q.status !== "closed") return { ...q, bonusBets: true };
@@ -100,7 +106,10 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
   return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, cap)) };
 }
 /** Tonight's stakes as the sheet has them (typed or saved), on the bets that draw on the bank. */
-const stakedNow = (d: GameQuestions, picked: Record<string, unknown>) => d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.asked !== "once").reduce((n, q) => n + stakeIn(picked[q.id]), 0);
+const stakesNow = (d: GameQuestions, picked: Record<string, unknown>) => d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.asked !== "once").map((q) => stakeIn(picked[q.id]));
+const stakedNow = (d: GameQuestions, picked: Record<string, unknown>) => stakesNow(d, picked).reduce((n, x) => n + x, 0);
+/** The bonus bets some stakes can use, each held to the most on one bet (`one`; null: any): the wallet's share. */
+const shareOf = (stakes: number[], one: number | null | undefined) => stakes.reduce((n, x) => n + (one == null ? x : Math.min(x, one)), 0);
 /** Round e3b: a bank's three figures at the head of its bets (R2, R3: "bank" names one number; what's on these bets and what's left are
  *  their own), `left` moving as a stake is typed: the bank less what's on the line, less what's typed here and not saved yet. (A bank
  *  with no bonus bets; one with them has BudgetHead.) */
@@ -137,8 +146,10 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
   const b = d.bank!;
   const each = b.bonus!.each;
   const staked = stakedNow(d, picked);
-  const left = Math.max(0, each - staked);
-  const fromBank = Math.max(0, staked - each);
+  // A bet's bonus bets are held to the most on one bet; the rest of it is the bank's.
+  const used = Math.min(each, shareOf(stakesNow(d, picked), b.bonus!.one));
+  const left = Math.max(0, each - used);
+  const fromBank = Math.max(0, staked - used);
   // The bank's part of the track, held to twice the bonus bets' so a bank with no limit doesn't shrink them to a sliver.
   const bankSpan = Math.min(b.room, each * 2);
   const waits = d.questions.filter((q) => q.status === "behind" && q.stakeRoom != null && q.catchUp != null);
@@ -158,7 +169,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
       </div>
       <div aria-hidden className="mt-3 flex gap-0.5">
         <span className="h-1.5 overflow-hidden rounded-[2px] bg-border" style={{ flexGrow: each, flexBasis: 0 }}>
-          <i className="block h-full bg-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (Math.min(staked, each) / each) * 100)}%` }} />
+          <i className="block h-full bg-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (used / each) * 100)}%` }} />
         </span>
         {b.room > 0 && (
           <span className={`h-1.5 overflow-hidden rounded-[2px] ${bankOn ? "bg-border" : "outline-1 -outline-offset-1 outline-border"}`} style={{ flexGrow: bankSpan, flexBasis: 0 }}>

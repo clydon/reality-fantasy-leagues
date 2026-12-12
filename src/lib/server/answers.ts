@@ -268,7 +268,7 @@ export interface BankView {
   left: number;
   /** Bonus bets (the user, 2026-12-11: score.bank.bonus): how many each episode, and for the episode the open bets are for, what
    *  your saved stakes come to there and how many bonus bets that leaves; null for a bank without them. */
-  bonus: { each: number; episode: number | null; staked: number; left: number } | null;
+  bonus: { each: number; episode: number | null; staked: number; left: number; /** The most bonus bets on one bet; null: any. */ one: number | null } | null;
   /** The most an episode may draw from the bank (score.bank.most), null for no limit. */
   most: number | null;
   /** The most that episode's bets can draw from your bank in all (the limit, or what's free of the bank if that's less). */
@@ -885,7 +885,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
  *  windows' lines: a stake's win or loss, a ticket's, what the bonus bets covered), the bank after it. With bonus bets (the user,
  *  2026-12-11), `episode`'s (the one the open bets are for): what's saved there, the bonus bets that leaves, what it draws from the
  *  bank and the most it may. Pure. */
-export function bankView(bank: { start: number; bonus?: number; most?: number | null }, balance: number, held: Map<string, number>, covered: Map<number, number>, rows: AnswerRow[], earned: Map<string, Map<string, number>>, me: string, through: number, episode: number | null = null): BankView {
+export function bankView(bank: { start: number; bonus?: number; most?: number | null; one?: number | null }, balance: number, held: Map<string, number>, covered: Map<number, number>, rows: AnswerRow[], earned: Map<string, Map<string, number>>, me: string, through: number, episode: number | null = null): BankView {
   const r1 = (x: number) => Math.round(x * 10) / 10;
   const terms = Wallet.terms(bank);
   const epOf = (key: string) => {
@@ -893,14 +893,23 @@ export function bankView(bank: { start: number; bonus?: number; most?: number | 
     return Number.isInteger(n) && n >= 1 ? n : null;
   };
   // Your stakes still to settle, by episode (null: a call made once, the bank's whole).
+  // Each stake's bonus share too: held to the most bonus bets on one bet (terms.one), the rest of a bet is the bank's.
   const heldBy = new Map<number | null, number>();
-  for (const [key, n] of held) heldBy.set(epOf(key), (heldBy.get(epOf(key)) ?? 0) + n);
-  const risk = (ep: number | null) => (ep === null ? (heldBy.get(null) ?? 0) : Wallet.exposure(heldBy.get(ep) ?? 0, terms, covered.get(ep) ?? 0));
+  const shareBy = new Map<number | null, number>();
+  for (const [key, n] of held) {
+    heldBy.set(epOf(key), (heldBy.get(epOf(key)) ?? 0) + n);
+    shareBy.set(epOf(key), (shareBy.get(epOf(key)) ?? 0) + Wallet.share(n, terms));
+  }
+  const risk = (ep: number | null) => (ep === null ? (heldBy.get(null) ?? 0) : Wallet.exposure(heldBy.get(ep) ?? 0, terms, covered.get(ep) ?? 0, shareBy.get(ep) ?? 0));
   const onLine = [...heldBy.keys()].reduce((t: number, ep) => t + risk(ep), 0);
   const staked = new Map<number, number>();
+  const used = new Map<number, number>();
   for (const a of rows) {
     const stake = a.answer && typeof a.answer === "object" ? (a.answer as { stake?: unknown }).stake : undefined;
-    if (a.playerId === me && Number.isInteger(stake) && (stake as number) > 0) staked.set(a.episode, (staked.get(a.episode) ?? 0) + (stake as number));
+    if (a.playerId === me && Number.isInteger(stake) && (stake as number) > 0) {
+      staked.set(a.episode, (staked.get(a.episode) ?? 0) + (stake as number));
+      used.set(a.episode, (used.get(a.episode) ?? 0) + Wallet.share(stake as number, terms));
+    }
   }
   const net = new Map<number, number>();
   for (const [key, by] of earned) {
@@ -913,22 +922,23 @@ export function bankView(bank: { start: number; bonus?: number; most?: number | 
   for (let ep = 1; ep <= through; ep++) {
     after += net.get(ep) ?? 0;
     const st = staked.get(ep) ?? 0;
-    nights.push({ episode: ep, staked: st, net: r1(net.get(ep) ?? 0), covered: r1(covered.get(ep) ?? 0), lapsed: Math.max(0, terms.bonus - st), after: r1(after) });
+    nights.push({ episode: ep, staked: st, net: r1(net.get(ep) ?? 0), covered: r1(covered.get(ep) ?? 0), lapsed: Math.max(0, terms.bonus - (used.get(ep) ?? 0)), after: r1(after) });
   }
   // The episode the open bets are for: what's down there, and what its bets may draw from the bank in all (the wallet's room with
   // none of them down: its bank part).
   const here = episode != null && episode >= 1 ? (heldBy.get(episode) ?? 0) : 0;
-  const others = [...heldBy].filter(([ep]) => ep !== episode).map(([ep, n]) => ({ period: ep, staked: n, covered: ep === null ? 0 : (covered.get(ep) ?? 0) }));
+  const hereShare = episode != null && episode >= 1 ? (shareBy.get(episode) ?? 0) : 0;
+  const others = [...heldBy].filter(([ep]) => ep !== episode).map(([ep, n]) => ({ period: ep, staked: n, share: shareBy.get(ep) ?? 0, covered: ep === null ? 0 : (covered.get(ep) ?? 0) }));
   const parts = episode != null && episode >= 1 ? Wallet.roomParts({ terms, balance, period: episode, periods: others }) : null;
   return {
     start: terms.start,
     balance: r1(balance),
     onLine: r1(onLine),
     left: Math.max(0, r1(balance - onLine)),
-    bonus: terms.bonus ? { each: terms.bonus, episode: episode != null && episode >= 1 ? episode : null, staked: here, left: Math.max(0, terms.bonus - here) } : null,
+    bonus: terms.bonus ? { each: terms.bonus, episode: episode != null && episode >= 1 ? episode : null, staked: here, left: Math.max(0, terms.bonus - hereShare), one: terms.one } : null,
     most: terms.most,
     room: parts ? Math.max(0, parts.bank) : 0,
-    fromBank: episode != null && episode >= 1 ? r1(Wallet.exposure(here, terms)) : 0,
+    fromBank: episode != null && episode >= 1 ? r1(Wallet.exposure(here, terms, 0, hereShare)) : 0,
     nights,
   };
 }
@@ -1203,7 +1213,7 @@ function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Se
     const staked = bets.reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const locks = bets.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
     const first = Math.min(...locks, Infinity);
-    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each } : {}) } };
+    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
   }
   const questions = g.questions.filter((q) => !skip.has(q.id));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
@@ -1261,7 +1271,10 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
 export function sheetMoveText(m: SheetMove): string {
   // With bonus bets (the user, 2026-12-11) the move is theirs to place ("Place your bets · 100 bonus bets"); the ones still unplaced
   // once some are go beside "Bets placed", never as a second move due.
-  if (m.bank?.bonus) return m.answered ? `Bets placed${m.bank.staked < m.bank.bonus ? ` · ${m.bank.bonus - m.bank.staked} bonus bets left` : ""}` : `Place your bets · ${m.bank.bonus} bonus bets`;
+  if (m.bank?.bonus) {
+    const left = m.bank.left ?? Math.max(0, m.bank.bonus - m.bank.staked);
+    return m.answered ? `Bets placed${left > 0 ? ` · ${left} bonus bets left` : ""}` : `Place your bets · ${m.bank.bonus} bonus bets`;
+  }
   if (m.bank) return m.answered ? `Bets placed · ${m.bank.staked} on ${m.episode ? `Ep ${m.episode}` : "these"}` : `Place your bets · Bank ${m.bank.balance}`;
   if (m.picks && m.of === 1) {
     const left = m.picks.of - m.picks.picked;

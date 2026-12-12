@@ -967,7 +967,12 @@ graph; the sheet's head not pinned; the strip's "All set" with bonus bets unplac
 game's bet rows without their payout; the Saved toast over Your moves' row. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
 chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
 (after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database
-(BACKLOG 465's note). Size: built; the calls S to M each.
+(BACKLOG 465's note). **Loosened, 2026-12-12 (the user: "maybe the big nights are part of the fun … Let's loosen up"):** the 50
+holds only the bonus bets on one bet (`score.bank.one`, the wallet's `share`); the rest of a bet is the bank's, up to 100 from the
+bank each episode, so one bet can be 150; the bets' own most gone (`wager: "total"`); Start a game's "Most bonus bets on one bet";
+the driver's "no night over a third" check dropped (the biggest night noted). **Then open by default (the user, the same evening:
+"the straight forward nonrestrictive approach is the default"):** the base is a bank of 500 and 100 bonus bets, no limits; both limits
+stay as settings. Size: built; the calls S to M each.
 
 **465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
 2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design approved by the user 2026-12-11: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`

@@ -1354,16 +1354,20 @@ function lostStakes(q, v, answers, facts) {
  * lostStakes over its windows), as the line the grade adds for it under BONUS_LINE's window: Map playerId -> covered (the wallet's:
  * all of them, up to the bonus), only for seats with something covered. Nothing for a bank without bonus bets (`bank`: bankOf's).
  */
-function bonusCover(lost, bank) {
+function bonusCover(lost, bank, shares) {
   const out = new Map();
   const t = Wallet.terms(bank);
   if (!t.bonus) return out;
   lost.forEach((n, pid) => {
-    const c = Seq.round(Wallet.covered(n, t));
+    // `shares`: the losing stakes' bonus share by seat (each stake held to the bank's `one`: Wallet.share), left out all of them.
+    const c = Seq.round(Wallet.covered(n, t, shares ? shares.get(pid) : undefined));
     if (c > 0) out.set(pid, c);
   });
   return out;
 }
+/** A stake's bonus share (the user, 2026-12-12): the most of it the episode's bonus bets can take, held to the bank's most on one
+ *  bet (`one`); the rest of it is the bank's. All of it when the bank has no such most. */
+const bonusShare = (n, bank) => Wallet.share(n, bank);
 /** Round e3b: what a seat's bonus bets have covered so far, by episode: Map episode -> covered, from the grade's `earned` (its
  *  BONUS_LINE windows). What stakeMost needs of an episode some of whose stakes are still to settle (the cover it has left). */
 function bonusCovered(earned, me) {
@@ -1681,14 +1685,17 @@ function stakeParts(points, held, key, staking, bank, covered) {
   on.delete(key);
   const at = windowEpisode(key);
   const staked = new Map(at === null ? [] : [[at, 0]]);
+  const shares = new Map(at === null ? [] : [[at, 0]]);
   for (const [k, n] of on) {
     if (!(n > 0)) continue;
     const ep = windowEpisode(k);
     staked.set(ep, (staked.get(ep) || 0) + n);
+    // Each stake's bonus share, held to the bank's most on one bet (Wallet.share).
+    shares.set(ep, (shares.get(ep) || 0) + Wallet.share(n, t));
   }
-  const periods = [...staked].map(([period, n]) => ({ period, staked: n, covered: period !== null && covered ? covered.get(period) || 0 : 0 }));
+  const periods = [...staked].map(([period, n]) => ({ period, staked: n, share: shares.get(period) || 0, covered: period !== null && covered ? covered.get(period) || 0 : 0 }));
   const parts = Wallet.roomParts({ terms: t, balance: points, period: at, periods });
   return { ...parts, by: at === null ? null : parts.by, terms: t };
 }
 
-module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, bonusCover, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };
+module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, bonusCover, bonusShare, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };

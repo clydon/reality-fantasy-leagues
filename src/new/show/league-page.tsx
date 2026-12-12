@@ -323,8 +323,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
             ? `${num(B.each)} bonus bets for ${ep}`
             : bankV.fromBank > 0
               ? `Bets placed · ${num(bankV.fromBank)} of your bank on ${ep}`
-              : staked < B.each
-                ? `${num(B.each - staked)} bonus bets still to place`
+              : B.left > 0
+                ? `${num(B.left)} bonus bets still to place`
                 : `Bets placed on ${ep}`
       : bankV.balance <= 0 && bankV.onLine <= 0
         ? "Bank empty"

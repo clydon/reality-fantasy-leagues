@@ -7,18 +7,25 @@ const assert = require("node:assert/strict");
 const W = require("../src/lib/game/wallet/index.js");
 
 const POOL = { start: 500, bonus: 100, most: 100 };
+// The betting pool as the user loosened it (2026-12-12): half the bonus bets at most on one bet, the bank on top.
+const ONE = { start: 500, bonus: 100, most: 100, one: 50 };
 const room = (o) => W.room({ terms: POOL, periods: [], ...o });
 
-test("terms: read the one way, bonus 0 and most null when they're left out", () => {
-  assert.deepEqual(W.terms({ start: 500, bonus: 100, most: 100 }), { start: 500, bonus: 100, most: 100 });
-  assert.deepEqual(W.terms({ start: 500 }), { start: 500, bonus: 0, most: null });
+test("terms: read the one way, bonus 0, most and one null when they're left out", () => {
+  assert.deepEqual(W.terms({ start: 500, bonus: 100, most: 100 }), { start: 500, bonus: 100, most: 100, one: null });
+  assert.deepEqual(W.terms({ start: 500 }), { start: 500, bonus: 0, most: null, one: null });
   // game-spec bankOf's read of a spec, as it is.
-  assert.deepEqual(W.terms({ start: 500, out: false, bonus: 0, most: null }), { start: 500, bonus: 0, most: null });
-  assert.deepEqual(W.terms({ start: 0, bonus: 50 }), { start: 0, bonus: 50, most: null });
-  for (const none of [null, undefined, 500, "bank", []]) assert.deepEqual(W.terms(none), { start: 0, bonus: 0, most: null });
+  assert.deepEqual(W.terms({ start: 500, out: false, bonus: 0, most: null }), { start: 500, bonus: 0, most: null, one: null });
+  assert.deepEqual(W.terms({ start: 0, bonus: 50 }), { start: 0, bonus: 50, most: null, one: null });
+  for (const none of [null, undefined, 500, "bank", []]) assert.deepEqual(W.terms(none), { start: 0, bonus: 0, most: null, one: null });
   // Nothing that isn't an amount is one.
-  assert.deepEqual(W.terms({ start: -5, bonus: NaN, most: 0 }), { start: 0, bonus: 0, most: null });
-  assert.deepEqual(W.terms(W.terms(POOL)), POOL, "terms of terms are the same");
+  assert.deepEqual(W.terms({ start: -5, bonus: NaN, most: 0 }), { start: 0, bonus: 0, most: null, one: null });
+  assert.deepEqual(W.terms(W.terms(POOL)), { ...POOL, one: null }, "terms of terms are the same");
+  // The most bonus bets on one stake: only beside bonus bets, and only below them (all of them is no limit).
+  assert.deepEqual(W.terms(ONE), { start: 500, bonus: 100, most: 100, one: 50 });
+  assert.equal(W.terms({ start: 500, one: 50 }).one, null, "no bonus bets, nothing to hold");
+  assert.equal(W.terms({ start: 500, bonus: 100, one: 100 }).one, null);
+  assert.equal(W.terms({ start: 500, bonus: 100, one: 250 }).one, null);
 });
 
 test("exposure: what a period's stakes put of the balance at risk, past what its bonus bets cover", () => {
@@ -164,4 +171,33 @@ test("the rules hold together: whatever a seat stakes within its room, losing al
       assert.ok(balance >= 0, `${JSON.stringify(terms)}: period ${period} left ${balance}`);
     }
   }
+});
+
+test("one: a stake uses at most `one` of the bonus bets; the rest of it is the bank's", () => {
+  assert.equal(W.share([30, 80, 50], ONE), 130, "30 + 50 + 50");
+  assert.equal(W.share(80, POOL), 80, "no `one`: all of it");
+  // 150 on one bet: 50 bonus bets, 100 from the bank.
+  assert.equal(W.exposure(150, ONE, 0, W.share(150, ONE)), 100);
+  // 50 and 50 on two bets: all bonus bets.
+  assert.equal(W.exposure(100, ONE, 0, W.share([50, 50], ONE)), 0);
+  // 150 on one, lost: the bonus bets cover its 50; the bank loses 100.
+  assert.equal(W.covered(150, ONE, W.share(150, ONE)), 50);
+  assert.equal(W.covered(200, ONE, W.share([150, 50], ONE)), 100);
+  const r = (o) => W.roomParts({ terms: ONE, periods: [], ...o });
+  // Nothing down: 50 bonus bets and up to 100 from the bank on one bet.
+  assert.deepEqual(r({ balance: 500, period: 4 }), { most: 150, bonus: 50, bank: 100, by: "limit" });
+  // 50 down on another bet (all bonus bets): 50 bonus bets left for this one, and the bank's 100.
+  assert.deepEqual(r({ balance: 500, period: 4, periods: [{ period: 4, staked: 50, share: 50 }] }), { most: 150, bonus: 50, bank: 100, by: "limit" });
+  // 150 down on another (50 bonus, 100 bank): 50 bonus bets left, the bank's limit spent.
+  assert.deepEqual(r({ balance: 500, period: 4, periods: [{ period: 4, staked: 150, share: 50 }] }), { most: 50, bonus: 50, bank: 0, by: "limit" });
+  // 50 and 50 down (both bonus): no bonus bets left, the bank's 100.
+  assert.deepEqual(r({ balance: 500, period: 4, periods: [{ period: 4, staked: 100, share: 100 }] }), { most: 100, bonus: 0, bank: 100, by: "limit" });
+  // A bank of 30: 50 bonus bets and 30 from the bank.
+  assert.deepEqual(r({ balance: 30, period: 4 }), { most: 80, bonus: 50, bank: 30, by: "balance" });
+  // An empty bank: the bonus bets still play, 50 on a bet.
+  assert.deepEqual(r({ balance: 0, period: 4 }), { most: 50, bonus: 50, bank: 0, by: "balance" });
+  // A night: 150 on the boot (lost), 50 on immunity (won at 2x: +100). The bonus bets cover 50 of the loss; 50 of them lapsed.
+  assert.deepEqual(W.night({ terms: ONE, stakes: [{ stake: 150, net: -150 }, { stake: 50, net: 100 }] }), { staked: 200, bonusUsed: 100, fromBank: 100, lapsed: 0, won: 100, lost: 150, covered: 50, net: 0 });
+  assert.deepEqual(W.night({ terms: ONE, stakes: [{ stake: 150, net: -150 }] }), { staked: 150, bonusUsed: 50, fromBank: 100, lapsed: 50, won: 0, lost: 150, covered: 50, net: -100 });
+  assert.deepEqual(W.night({ terms: ONE, stakes: [{ stake: 150, net: 300 }] }).net, 300, "and right: +300");
 });

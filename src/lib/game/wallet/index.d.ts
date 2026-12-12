@@ -7,9 +7,11 @@ export interface WalletTerms {
   start: number;
   bonus: number;
   most: number | null;
+  /** The most bonus bets one stake may use (null: any of them); past it, the stake is the balance's. */
+  one: number | null;
 }
 /** Anything shaped like a wallet's terms: a spec's score.bank, game-spec bankOf's read of it, terms already. */
-export type WalletLike = { start?: number; bonus?: number | null; most?: number | null } | null | undefined;
+export type WalletLike = { start?: number; bonus?: number | null; most?: number | null; one?: number | null } | null | undefined;
 
 /** What a seat has down in one period besides the stake being sized (`period` null: outside any period). */
 export interface WalletPeriod<P = number | string> {
@@ -20,6 +22,10 @@ export interface WalletPeriod<P = number | string> {
   settled?: number;
   /** What the period's bonus bets have covered of its losing stakes already. */
   covered?: number;
+  /** The bonus share of `staked` (share's: each stake held to the terms' `one`); left out, all of it. */
+  share?: number;
+  /** The bonus share of `settled`; left out, all of it. */
+  settledShare?: number;
 }
 
 /** One stake of a period and what it did by itself: more than 0 its winnings, less than 0 the stake lost, 0 or left out nothing
@@ -45,9 +51,11 @@ export interface WalletNight {
 export function terms(bank: WalletLike): WalletTerms;
 /** What of the balance is at risk in one period with `staked` still on the line there: what its bonus bets don't cover (`covered`:
  *  what they've covered there already). */
-export function exposure(staked: number, terms: WalletLike, covered?: number): number;
-/** What a period's bonus bets cover of its losing stakes (`lost`: their sum): up to the bonus. */
-export function covered(lost: number, terms: WalletLike): number;
+export function exposure(staked: number, terms: WalletLike, covered?: number, share?: number | null): number;
+/** What a period's bonus bets cover of its losing stakes (`lost`: their sum; `share`: their bonus share): up to the bonus. */
+export function covered(lost: number, terms: WalletLike, share?: number | null): number;
+/** What bonus bets some stakes could use, each held to the terms' `one` (not yet held to the bonus). */
+export function share(stakes: number | number[], terms: WalletLike): number;
 /** The most a new stake can be in `period` (null: outside any), whole and at least 0: its bonus bets first, then the balance up to
  *  the limit, less what's down there already; the balance less what's at risk elsewhere. */
 export function room<P = number | string>(o: { terms: WalletLike; balance: number; period: P | null; periods?: WalletPeriod<P>[] }): number;

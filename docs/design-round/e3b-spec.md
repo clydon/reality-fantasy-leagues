@@ -112,6 +112,23 @@ the UI." So each bet takes 50 at most (its own `wager: 50`; no engine change: a 
 game it is the fourth setting, **Most on one bet** (25 · 50 · 100 · No limit). On the sheet it is only each stake's own caption,
 `Stake · up to 50`, and its presets; nothing else says it. A great night with every bet right is +250.
 
+**Loosened (the user, 2026-12-12, after seeing it): "maybe the big nights are part of the fun. If it's a grind it won't be fun, it'll
+just be safe betting. Let's loosen up."** The 50 now holds only the **bonus bets** on one bet: a bet uses at most 50 of them, and the
+rest of it comes from the bank, up to **100 from the bank each episode**. So one bet can be 150 (50 bonus bets and 100 of your own),
+and a hunch can pay +300; the bonus bets still have to be spread, so the free half of the night can't all ride on one call. The
+night's bonus bets cover its losing stakes first, each bet's share held to its 50 (150 on the boot, lost: 50 covered, the bank loses
+100). The bets have no most of their own (`wager: "total"`); the spec's `score.bank` gains `one` (the most bonus bets on one bet,
+below `bonus`), the wallet's `share`. In Start a game the fourth setting is **Most bonus bets on one bet** (a quarter, half, No limit;
+"More comes from your bank"); **Most on one bet** in all stays for a bank without bonus bets. The "no night bigger than a third of the
+winner's gain" check is gone (the biggest night is noted, no limit). A great night without a ticket: +400.
+
+**Open by default (the user, 2026-12-12, the same evening): "These settings are technically possible but the straight forward
+nonrestrictive approach is the default."** The betting pool's base is a bank of 500 and 100 bonus bets each episode, nothing else:
+**no most on one bet and no most from the bank each episode**. Both limits stay as Start a game's settings (Most from your bank each
+episode: 50 · 100 · 250 · No limit; Most bonus bets on one bet: a quarter, half, No limit), the engine and the driver's checks
+reading them when set. A bet can be the bonus bets and the whole bank (600 on one boot, +1,200 when right); the sheet's "Add from
+your bank" switch stays off until asked for, so the bank is never spent by a slider dragged too far.
+
 **One payout figure (the review of 2026-12-12).** A payout is said as what a right stake wins, times: `wins 2×` on who goes home and
 who wins immunity, `wins 1×` on the idol, `wins 3×` on the ticket (what this spec calls ×3, ×2 and ×4, the stake counted in: a bonus
 bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100).
@@ -123,7 +140,7 @@ every bank game reads: the brief's extra high. The spec's `score.bank` gains `bo
 **Driver checks to add (`--base=bank`).** Each seat's bonus bets each episode and what lapsed; a stake drawn bonus first, then bank, never
 past the limit (a stake over it refused with words); bonus bets paying profit only; a seat that never bets ends below every seat that
 used its bonus bets; an empty bank still betting; and **no single night bigger than a third of the winner's gain over the season**
-across the six runs. If that fails, lower "Most from your bank" to 50 and the ticket's top to ×4, and run it again.
+across the six runs. If that fails, lower "Most from your bank" to 50 and the ticket's top to ×4, and run it again. (Dropped when the user loosened the rules, 2026-12-12: big nights are part of the fun.)
 
 ## Works first (each broken item, its change)
 

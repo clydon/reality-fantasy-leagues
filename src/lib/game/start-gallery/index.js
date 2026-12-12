@@ -782,10 +782,14 @@ const CHANGES = [
               // is most points again.
               bank.bonus = v;
               delete bank.out;
+              // The most of them on one bet stays below them (half of them, as it was, when it was half).
+              if (isInt(bank.one, 1) && bank.one >= v) bank.one = Math.floor(v / 2) >= 1 ? Math.floor(v / 2) : undefined;
+              if (bank.one === undefined) delete bank.one;
               if (isObj(out.rank) && out.rank.by === 'standing' && !isInt(out.score.lives, 1) && !(Array.isArray(out.rank.cut) && out.rank.cut.length)) out.rank = { ...out.rank, by: 'total' };
             } else {
               // Off: a bank of nothing has nothing to play with, so it's the change's own start again.
               delete bank.bonus;
+              delete bank.one;
               if (!isInt(bank.start, 1)) bank.start = 100;
             }
             return { ...out, score: { ...out.score, bank } };
@@ -797,10 +801,27 @@ const CHANGES = [
         read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.most, 1) ? s.score.bank.most : 'none'),
         write: (s, v) => pathSet(clone(s), 'score.bank.most', isInt(v, 1) ? v : undefined),
       }),
-      // The most on any one bet (the user, 2026-12-12: half the bonus bets at most on one bet, so a night is played across its bets,
-      // never all on one): each staked question's own most (its `wager`), or any of what the night allows. ('cap', a typed game's
-      // word for "up to a number", is 50.)
+      // With bonus bets, the most of them on one bet (the user, 2026-12-12: half of them, so a night's free bets are spread over its
+      // bets; then loosened the same day: past it a bet is the bank's, as big as the bank's limit allows): a quarter or half of them,
+      // or any. score.bank.one.
+      {
+        ...chips('one', 'Most bonus bets on one bet', [[25, '25'], [50, '50'], ['none', 'No limit']], undefined, 'none', {
+          read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.one, 1) ? s.score.bank.one : 'none'),
+          write: (s, v) => pathSet(clone(s), 'score.bank.one', isInt(v, 1) && v < bankBonus(s) ? v : undefined),
+          when: (s) => bankBonus(s) > 1,
+        }),
+        optionsFor: (pg, s) => {
+          const b = bankBonus(s);
+          const parts = [...new Set([Math.floor(b / 4), Math.floor(b / 2)])].filter((n) => n >= 1 && n < b);
+          return [...parts.map((n) => [n, String(n)]), ['none', 'No limit']];
+        },
+        sub: 'More comes from your bank',
+      },
+      // The most on any one bet, bank and all: each staked question's own most (its `wager`), or any of what the night allows.
+      // Offered without bonus bets (with them, the bank's limit an episode holds a bet). ('cap', a typed game's word for "up to a
+      // number", is 50.)
       chips('take', 'Most on one bet', [[25, '25'], [50, '50'], [100, '100'], ['total', 'No limit']], undefined, 'total', {
+        when: (s) => !bankBonus(s),
         read: (s) => {
           const caps = asks(s).filter((q) => q.wager !== undefined).map((q) => q.wager);
           return caps.length && caps.every((w) => isInt(w, 1) && w === caps[0]) ? caps[0] : caps.some((w) => isInt(w, 1)) ? Math.max(...caps.filter((w) => isInt(w, 1))) : 'total';
@@ -815,6 +836,7 @@ const CHANGES = [
           const out = pathSet(clone(s), 'score.bank.out', v);
           if (v === true && bankBonus(out)) {
             delete out.score.bank.bonus;
+            delete out.score.bank.one;
             if (!isInt(out.score.bank.start, 1)) out.score.bank.start = 100;
           }
           return out;
@@ -1862,21 +1884,24 @@ function bankExample(spec) {
   const full = expand(spec);
   const bank = S.bankOf(full);
   if (!bank) return null;
-  const room = Wallet.room({ terms: bank, balance: bank.start, period: 1, periods: [] });
-  // A great night without a ticket: the night's most spread over its bets, best payout first, each held to its own most (the most
-  // on one bet), and every one of them right.
+  // A great night without a ticket: best payout first, each bet as big as it can be (its bonus bets, held to the most on one bet,
+  // then what the bank may still give the night, held to the bet's own most), and every one of them right.
+  const t = Wallet.terms(bank);
   const bets = asks(full)
     .map((q) => ({ times: q.answer === 'ticket' || q.asked === 'once' || !q.asked ? null : S.oddsTimes(q), cap: isInt(q.wager, 1) ? q.wager : Infinity }))
     .filter((b) => b.times !== null)
     .sort((a, b) => b.times - a.times);
-  let left = room;
+  let bonusLeft = t.bonus;
+  let bankLeft = Math.min(t.most === null ? Infinity : t.most, bank.start);
   let great = 0;
   let stake = 0;
   for (const b of bets) {
-    const n = Math.min(left, b.cap);
-    left -= n;
-    stake += n;
-    great += n * (b.times - 1);
+    const fromBonus = Math.min(t.one === null ? Infinity : t.one, bonusLeft, b.cap);
+    const fromBank = Math.min(bankLeft, b.cap - fromBonus);
+    bonusLeft -= fromBonus;
+    bankLeft -= fromBank;
+    stake += fromBonus + fromBank;
+    great += (fromBonus + fromBank) * (b.times - 1);
   }
   const top = bets.length ? { best: bets[0].times, stake, great: Math.round(great * 100) / 100 } : null;
   return { start: bank.start, bonus: bank.bonus, most: bank.most, best: top ? top.best : null, stake: top ? top.stake : null, great: top ? top.great : null, never: bank.start };
