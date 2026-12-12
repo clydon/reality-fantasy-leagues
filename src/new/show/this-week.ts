@@ -40,6 +40,9 @@ export interface WeekCard {
   last: { episode: number; line: string; result: "win" | "loss" | "tie" | "quiet" | "final"; playerId?: string } | null;
   /** The season's champion, once there is one. */
   champion: WeekSide | null;
+  /** Round e3n: the hero's display line in place of "You" (a sport's seat out of the championship, or its season over and not won:
+   *  "3rd · 5–11"). */
+  big?: string | null;
   /** The week the card's matchup sheet opens on. */
   episode: number | null;
 }
@@ -65,6 +68,8 @@ export interface WeekContext {
    *  said in place of an air time already past; a week's questions, its own when ("First game Thu 8:15 PM", "Under way · last game
    *  Mon 8:15 PM": BACKLOG 382). */
   underWay?: string | null;
+  /** Round e3n: a sport's game (its show is a league): its words are a sport's (a week's first kickoff, the championship). */
+  sport?: boolean;
 }
 
 const fmt = (n: number) => String(Math.round(n * 10) / 10).replace("-", "\u2212");
@@ -102,13 +107,20 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
   const solo = g.players <= 1 || g.solo === "practice";
   // A game of questions is on its sheet's episode (a one-week game plays that week, not the show's next: BACKLOG 382).
   const nextEp = g.lineup?.episode ?? g.pick?.episode ?? g.sheet?.episode ?? c.next?.number ?? null;
-  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `Airs ${c.next.when}` : null);
+  const when = c.underWay ?? (c.next && c.next.number === nextEp && c.next.when ? `${c.sport ? "First kickoff" : "Airs"} ${c.next.when}` : null);
+  // Round e3n: a sport's last round is the championship; a show's, the final.
+  const FINAL = c.sport ? "The championship" : "The final";
   const due = !!c.move?.due;
   const caught = g.catchUp && g.catchUp.latest >= g.catchUp.week ? g.catchUp.week : null;
   const waitingEp = g.revealFirst ?? caught ?? (c.reveal && c.reveal.episode > (c.seen ?? 0) ? c.reveal.episode : null);
   const latest = caught !== null ? g.catchUp!.latest : c.aired;
   const behind = waitingEp !== null;
   const early = behind && c.reveal?.stage === "early" && c.reveal.episode === waitingEp;
+
+  // Round e3n: a draft to come or under way (a snake's picks being made): nobody has a team yet, so the draft is the card, never a
+  // matchup or a bye.
+  if (g.drafting)
+    return { kind: "standing", label: "The draft", you, them: null, stand: null, state: "Your team comes from the draft", tone: "due", score: null, mine: null, theirs: null, last: null, champion: null, episode: null };
 
   // ---- head to head ----
   const m = g.matchups;
@@ -141,7 +153,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       // Over without a result (called off): said once, no season's words.
       return { kind: "standing", label: "Final", you, them: null, stand: null, state: "It wasn't played: it counts for nobody", tone: "over", score: null, mine: null, theirs: null, last: null, champion: null, episode: m.last?.episode ?? null };
     }
-    if (g.over) {
+    // The champion decided as far as this seat has seen (at its own pace others may still be catching up): its season's over.
+    if (g.over || (champ && !m.next && !behind)) {
       const won = champ?.you;
       const fin = m.playoffs?.bracket.at(-1)?.games[0];
       const finLine: WeekCard["last"] =
@@ -151,10 +164,13 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
               const [wp, lp] = fin.winner === fin.a ? [fin.aPoints!, fin.bPoints!] : [fin.bPoints!, fin.aPoints!];
               const name = (id: string) => (id === me.playerId ? "You" : first(row(id)?.name ?? "someone"));
               const ep = m.playoffs!.bracket.at(-1)!.episode;
-              return { episode: ep, line: `${epName(W, ep, "tag")} · The final · ${name(w)} beat ${name(l) === "You" ? "you" : name(l)} · ${scoreWords(wp, lp)}`, result: w === me.playerId ? "win" : l === me.playerId ? "loss" : "final" };
+              return { episode: ep, line: `${epName(W, ep, "tag")} · ${FINAL} · ${name(w)} beat ${name(l) === "You" ? "you" : name(l)} · ${scoreWords(wp, lp)}`, result: w === me.playerId ? "win" : l === me.playerId ? "loss" : "final" };
             })()
           : null;
       const place = me.rank.startsWith("T") ? `tied ${ordinal(Number(me.rank.slice(1)))}` : ordinal(me.place);
+      // A sport's season not won (round e3n's check): your own place first, the champion named once under it.
+      if (c.sport && champ && !won)
+        return { kind: "standing", label: "Season over", you, them: null, stand: null, big: `${place[0].toUpperCase()}${place.slice(1)} · ${you.record}`, state: `${first(champ.name)} won the title`, tone: "over", score: null, mine: null, theirs: null, last: finLine ?? last, champion: null, episode: finLine?.episode ?? m.last?.episode ?? null };
       return {
         // Without a champion (no playoffs) there's nobody to face: your place, not a matchup against a bye.
         kind: champ ? "matchup" : "standing",
@@ -162,7 +178,8 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
         you,
         them: null,
         stand: null,
-        state: won ? `You won the season · ${you.record}` : `You finished ${place} · ${you.record}`,
+        // A sport's champion: the hero says it and the final's line has the score (the check: the win said three times).
+        state: won ? (c.sport ? "" : `You won the season · ${you.record}`) : `You finished ${place} · ${you.record}`,
         tone: "over",
         score: null,
         mine: null,
@@ -178,7 +195,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     const po = m.playoffs;
     const seeded = !!po?.seeds?.length;
     const round = next?.round ?? null;
-    const roundName = round === null ? null : po && round >= po.rounds ? "The final" : `Playoffs · round ${round}`;
+    const roundName = round === null ? null : po && round >= po.rounds ? FINAL : `Playoffs · round ${round}`;
     const label = [roundName, next ? `${epName(W, next.episode, "tag")}` : nextEp !== null ? `${epName(W, nextEp, "tag")}` : null, roundName ? null : when].filter(Boolean).join(" · ");
     // Out of the playoffs once they're seeded (said as such, never OUT): the final's two still shown, small.
     if (seeded && !me.record?.alive && !next) {
@@ -187,17 +204,22 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       const fin = bracket?.games[0] ?? null;
       const a = row(fin?.a ?? null), b = row(fin?.b ?? null);
       const seedOf = (r: TableRow | null) => (r?.record?.seed ? ` (${r.record.seed})` : "");
+      // Played (this seat has seen it): who won it and the score; else its two and their seeds.
+      const won = fin?.winner && fin.aPoints !== null && fin.bPoints !== null ? (fin.winner === fin.a ? [a, b, fin.aPoints, fin.bPoints] as const : [b, a, fin.bPoints, fin.aPoints] as const) : null;
       const finalLine: WeekCard["last"] =
         a && b && bracket
-          ? { episode: bracket.episode, line: `${epName(W, bracket.episode, "tag")} · The final · ${first(a.name)}${seedOf(a)} vs ${first(b.name)}${seedOf(b)}`, result: "final", playerId: a.playerId }
+          ? won && won[0] && won[1]
+            ? { episode: bracket.episode, line: `${epName(W, bracket.episode, "tag")} · ${FINAL} · ${first(won[0].name)} beat ${first(won[1].name)} · ${scoreWords(won[2]!, won[3]!)}`, result: "final", playerId: won[0].playerId }
+            : { episode: bracket.episode, line: `${epName(W, bracket.episode, "tag")} · ${FINAL} · ${first(a.name)}${seedOf(a)} vs ${first(b.name)}${seedOf(b)}`, result: "final", playerId: a.playerId }
           : last;
       return {
         kind: "standing",
-        label: po && po.rounds === 1 ? `The final · ${epName(W, po.from, "tag")}` : `The playoffs · from ${epName(W, po?.from, "tag")}`,
+        label: c.sport ? "Out of the championship" : po && po.rounds === 1 ? `The final · ${epName(W, po.from, "tag")}` : `The playoffs · from ${epName(W, po?.from, "tag")}`,
         you,
         them: null,
         stand: null,
-        state: `You missed the playoffs · ${place} · ${you.record}`,
+        ...(c.sport ? { big: `${place[0].toUpperCase()}${place.slice(1)} · ${you.record}` } : {}),
+        state: c.sport ? (won && won[0] ? `${first(won[0].name)} won the title` : bracket ? `The top two play for the title in ${epName(W, bracket.episode, "tag")}` : "The top two play for the title") : `You missed the playoffs · ${place} · ${you.record}`,
         tone: "out",
         score: null,
         mine: null,
@@ -230,17 +252,24 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
     } else if (g.lineup && !g.lineup.set) {
       state = g.lineup.carried ? "Your lineup isn't set · last week's stands in till then" : "Your lineup isn't set";
       tone = due ? "due" : "plain";
+    } else if (g.lineup?.set && g.lineup.games && g.lineup.starters.some((id) => g.lineup!.games![id]?.bye)) {
+      // Round e3n: a starter whose team has no game this week isn't set: said by name.
+      const byes = g.lineup.starters.filter((id) => g.lineup!.games![id]?.bye).map((id) => first(g.cast.find((x) => x.id === id)?.name ?? "someone"));
+      state = `${g.lineup.starters.length - byes.length} of ${g.lineup.slots} play · ${byes.join(" and ")} ${byes.length === 1 ? "is" : "are"} on a bye`;
+      tone = "due";
     } else if (g.lineup?.set) {
-      state = opp ? `You're set · ${them?.name}'s shows when it locks` : "You're set";
+      state = opp ? `You're set · ${them?.name}'s ${c.sport ? "starters show as each game kicks off" : "shows when it locks"}` : "You're set";
       tone = "set";
     } else {
       state = "";
       tone = "plain";
     }
+    // The championship: what decides it, said once (Round e3n).
+    if (roundName === FINAL && c.sport && !behind) state = state ? `Most points wins the title · ${state}` : "Most points wins the title";
     // Last week's opponent hasn't watched it yet (own pace): you may see your result; say they haven't.
     const lastOpp = m.last ? row(m.last.opponent) : null;
     const lastBehind = !behind && lastOpp && m.last && g.pace?.others.some((o) => o.name === lastOpp.name && o.week !== null && o.week <= m.last!.episode);
-    if (lastBehind && last) last.line += ` · ${first(lastOpp!.name)} hasn't watched it yet`;
+    if (lastBehind && last) last.line += c.sport ? ` · ${first(lastOpp!.name)} hasn't caught up yet` : ` · ${first(lastOpp!.name)} hasn't watched it yet`;
     return {
       kind: "matchup",
       label,

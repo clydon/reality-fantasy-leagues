@@ -532,7 +532,10 @@ const num = (n: number) => (Number.isInteger(n) || Number.isInteger(n * 4) ? Str
 /** What a square holds, in a line under the grid. */
 /** Round e3f: whose squares are dashed and why: "Dashed: Fan still plays Ep 12 and 13, and can change those lineups until then." */
 function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
-  const who = g.table.filter((r) => r.toPlay?.length && !r.you);
+  // A playoff round a seat isn't in is no week it still plays (round e3n: "Fan still plays Wk 17" for a seat out of the championship).
+  const po = g.matchups?.playoffs ?? null;
+  const inIt = (id: string, e: number) => !po || e < po.from || !!po.bracket.find((x) => x.episode === e)?.games.some((x) => x.a === id || x.b === id);
+  const who = g.table.map((r) => ({ ...r, toPlay: r.toPlay?.filter((e) => inIt(r.playerId, e)) })).filter((r) => r.toPlay?.length && !r.you);
   if (!who.length) return null;
   const eps = (e: number[]) => (e.length === 1 ? epName(words, e[0], "short") : e.length === 2 ? `${epName(words, e[0], "short")} and ${e[1]}` : `${epName(words, e[0], "short")} to ${e[e.length - 1]}`);
   const parts = who.map((r) => `${r.name.split(/\s+/)[0]} still plays ${eps(r.toPlay!)}`);
@@ -609,7 +612,8 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
   const square = (playerId: string, episode: number) => (p.kind === "result" ? drill.open({ kind: "matchup", playerId, episode }) : person(playerId, episode));
   const po = p.kind === "result" ? g.matchups?.playoffs : null;
   const cut = m.couch.cutAfter ?? (po && all.length > po.teams ? po.teams : null);
-  const cutLabel = m.couch.cutLabel ?? (po ? "Playoffs" : null);
+  // A sport's playoff cut, as its spec has it (round e3n): the line, not a heading over the seats under it.
+  const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : "Playoffs") : null);
   const cutAt = (i: number) => cut !== null && cut === i && i > 0;
   const unit = m.couch.unit === "Points" ? "Pts" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
   const lives = p.lives;

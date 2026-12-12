@@ -1,10 +1,11 @@
 "use client";
 
+import { bySlots, slotsFor, slotWord } from "./slot-words";
 import { epName } from "@/lib/game/show-words";
 import { matchSlots } from "@/lib/lineup-slots";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { PriceEnd } from "./price-end";
-import { Check, ChevronRight, Lock, MessageCircleQuestion, X } from "lucide-react";
+import { Check, ChevronRight, Lock, MessageCircleQuestion, Trophy, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { bets as betWrites, moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
 import type { ShowData } from "../screens/show-space";
@@ -62,6 +63,7 @@ const byPosition = (g: GameView, ids: string[]) =>
 
 /** Starters as faces (a sport's with their position under each); "hidden": the other side before it locks (dashed places). */
 function Starters({ g, faces, count, className = "" }: { g: GameView; faces: string[] | "hidden"; count?: number; className?: string }) {
+  const slots = Array.isArray(faces) ? slotsFor(faces, g.lineup?.lineupSlots) : new Map<string, string>();
   if (faces === "hidden") {
     const n = count ?? g.lineup?.slots ?? 2;
     return (
@@ -78,12 +80,14 @@ function Starters({ g, faces, count, className = "" }: { g: GameView; faces: str
     <span className={`flex flex-wrap gap-1 ${className}`} data-week-starters>
       {count !== undefined &&
         Array.from({ length: Math.max(0, count - faces.length) }, (_, i) => <span key={`gap-${i}`} aria-label="A place still to fill" className="size-[30px] rounded-[2px] border border-dashed border-foreground/60" />)}
-      {byPosition(g, faces).map((id) => {
+      {(slots.size ? bySlots(faces, g.lineup?.lineupSlots) : byPosition(g, faces)).map((id) => {
         const c = faceIn(g, id);
+        // A sport's starter by the slot he fills (the flex as W/R/T; K, D/ST: round e3n), else his position.
+        const word = slots.get(id) ?? slotWord(c?.role);
         return (
           <span key={id} className="flex w-[32px] flex-col items-center">
             <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-[30px] rounded-[2px] text-[13px]" />
-            {c?.role && <span className="mt-0.5 text-[11px] font-bold tracking-[0.02em] text-muted-foreground">{c.role}</span>}
+            {word && <span className="mt-0.5 whitespace-nowrap text-[11px] font-bold tracking-[0.02em] text-muted-foreground">{word}</span>}
           </span>
         );
       })}
@@ -153,7 +157,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
       ) : (
         <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press mt-3 flex w-full items-center gap-3 text-left">
           <Avatar id={w.you.userId ?? w.you.playerId} name="You" size={56} />
-          <b className="type-caption text-[26px] leading-[.95]">{w.kind === "solo" ? "Your season" : "You"}</b>
+          <b className="type-caption text-[26px] leading-[.95]" data-week-big={w.big ? "" : undefined}>{w.big ?? (w.kind === "solo" ? "Your season" : "You")}</b>
         </button>
       )}
       {!small && w.kind === "matchup" && w.mine && (
@@ -163,14 +167,14 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
           {w.them && (
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-muted-foreground" data-week-theirs>
               {w.theirs === "hidden" ? <Lock className="size-3.5 flex-none" aria-hidden /> : null}
-              {w.theirs === "hidden" ? `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks` : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}
+              {w.theirs === "hidden" ? (w.tone === "behind" && w.episode != null ? `${w.them.name}'s lineup shows with ${epName(words, w.episode, "short")}'s results` : g.lineup?.games ? `${w.them.name}'s starters show as each game kicks off` : `${w.them.name}'s ${g.lineup?.slots ?? ""} show when the week locks`) : Array.isArray(w.theirs) ? `${w.them.name}'s ${w.theirs.length} are locked in · the matchup has them` : null}
             </p>
           )}
         </div>
       )}
       {w.state && (
         <p className="mt-3 text-[15px] leading-snug text-foreground/90" data-week-state>
-          {!small && w.them ? w.state.replace(/ · [^·]*'s shows when it locks$/, "") : w.state}
+          {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game kicks off)$/, "") : w.state}
         </p>
       )}
       {note && (
@@ -199,7 +203,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, news, onMatchup, o
 
 /** A week's result as the season grid squares it: W teal, L and T on the input fill, a quiet week a dash. */
 export function ResultSquare({ r }: { r: "win" | "loss" | "tie" | "quiet" | "final" }) {
-  const t = r === "win" ? "W" : r === "loss" ? "L" : r === "tie" ? "T" : r === "final" ? "F" : "–";
+  // A final someone else played (a seat out of it): the title's mark, never a grey F (round e3n's check).
+  if (r === "final") return <b aria-label="The final" className="grid size-6 flex-none place-items-center rounded-[2px] bg-input text-foreground"><Trophy className="size-3.5" aria-hidden /></b>;
+  const t = r === "win" ? "W" : r === "loss" ? "L" : r === "tie" ? "T" : "–";
   return <b className={`type-num grid size-6 flex-none place-items-center rounded-[2px] text-[14px] ${r === "win" ? "bg-good text-good-foreground" : r === "quiet" ? "border border-dashed border-edge text-muted-foreground" : "bg-input text-foreground"}`}>{t}</b>;
 }
 
@@ -616,7 +622,10 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
   const m = matchupOf(g, pid, n);
   const an = m.a ? (m.a.you ? "You" : first(m.a.name)) : "";
   const bn = m.b ? (m.b.you ? "you" : first(m.b.name)) : m.stand === "median" ? "the middle score" : "a bye";
-  const title = `${epName(words, n, "short")}`;
+  // The last round of the playoffs is named (round e3n's check: the championship's sheet was titled "Wk 17").
+  const po = g.matchups?.playoffs;
+  const last = !!po && po.bracket.at(-1)?.episode === n;
+  const title = last ? `${g.lineup?.games || g.lineup?.eachGame ? "The championship" : "The final"} · ${epName(words, n, "short")}` : epName(words, n, "short");
   const pair = `${an} vs ${bn}`;
   let subtitle: string;
   if (m.quiet) subtitle = `${pair} · counted for nobody, records unchanged`;
@@ -625,7 +634,7 @@ export function MatchupTitle(g: GameView, pid: string, n: number, words: ShowDat
     const verb = r.r === "W" ? (m.a?.you ? "you won" : `${an} won`) : r.r === "L" ? (m.a?.you ? "you lost" : `${an} lost`) : "a tie";
     subtitle = `${pair} · ${verb === "a tie" ? "a tie" : `${verb} by ${fmt(Math.abs(r.us - (r.them ?? 0)))}`}`;
   } else if (m.lockA) subtitle = `${pair} · locked, results when they're in`;
-  else subtitle = `${pair} · lineups lock when it airs`;
+  else subtitle = `${pair} · ${g.lineup?.games || g.lineup?.eachGame ? "each player locks at his kickoff" : "lineups lock when it airs"}`;
   return { title, subtitle };
 }
 
@@ -713,8 +722,8 @@ export function MatchupBody({ g, pid, n, words, sport, onFace, onCompare, onPers
         <PairedLineups g={g} pairs={pairs} a={A.starters!} b={B.starters!} played={m.played} onCompare={onCompare} />
       ) : (
       <div className="mt-2 grid grid-cols-2 gap-3">
-        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} label={A.team ? "Their team · season pts" : m.played ? "Starting" : "Starting · season pts"} onFace={(id) => onFace(id, m.a?.playerId)} />
-        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} label={B.team ? "Their team · season pts" : m.played ? "Starting" : "Starting · season pts"} onFace={(id) => onFace(id, m.b?.playerId)} />
+        <Column g={g} who={null} total={null} lines={A.team ?? A.starters} max={max} neg={neg} played={m.played} collapse={!!A.team} slotted={!A.team} label={A.team ? "Their team · season pts" : m.played ? "Starting" : "Starting · season pts"} onFace={(id) => onFace(id, m.a?.playerId)} />
+        <Column g={g} who={null} total={null} lines={B.team ?? B.starters ?? (m.b ? [] : null)} max={max} neg={neg} played={m.played} collapse={!!B.team} slotted={!B.team} label={B.team ? "Their team · season pts" : m.played ? "Starting" : "Starting · season pts"} onFace={(id) => onFace(id, m.b?.playerId)} />
       </div>
       )}
       {(A.team || B.team) && (
@@ -769,9 +778,13 @@ export function MatchupBody({ g, pid, n, words, sport, onFace, onCompare, onPers
   );
 }
 
-function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, onFace }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; onFace: (id: string) => void }) {
+function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, label, collapse, slotted, onFace }: { g: GameView; who: TableRow | null; total: number | null; lines: Line[] | "hidden" | null; max: number; neg: boolean; played: boolean; dim?: boolean; noBars?: boolean; label?: string; collapse?: boolean; slotted?: boolean; onFace: (id: string) => void }) {
   const [all, setAll] = useState(false);
-  const sorted = Array.isArray(given) ? byPosition(g, given.map((l) => l.id)).map((id) => given.find((l) => l.id === id)!) : given;
+  // A sport's starters by their slots, in the lineup's order and words (round e3n's check: K, the flex as W/R/T).
+  const ls = g.lineup?.lineupSlots ?? null;
+  const slots = slotted && Array.isArray(given) ? slotsFor(given.map((l) => l.id), ls) : new Map<string, string>();
+  const ids = Array.isArray(given) ? (slots.size ? bySlots(given.map((l) => l.id), ls) : byPosition(g, given.map((l) => l.id))) : [];
+  const sorted = Array.isArray(given) ? ids.map((id) => given.find((l) => l.id === id)!) : given;
   const lines = Array.isArray(sorted) && collapse && !all && sorted.length > 8 ? sorted.slice(0, 6) : sorted;
   const hidden = Array.isArray(sorted) && Array.isArray(lines) ? sorted.length - lines.length : 0;
   return (
@@ -802,7 +815,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
                   <span className="flex w-full items-center gap-1.5">
                     <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-7 flex-none rounded-[2px] text-[12px]" />
                     <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{castName(c, g)}</span>
-                    {c?.role && <span className="text-[11px] font-bold tracking-[0.04em] text-muted-foreground">{c.role}</span>}
+                    {(slots.get(l.id) ?? c?.role) && <span className="text-[11px] font-bold tracking-[0.04em] text-muted-foreground">{slots.get(l.id) ?? slotWord(c?.role)}</span>}
                     {played ? <b className={`type-num text-[17px] ${l.points > 0 ? "text-good" : "text-muted-foreground"}`}>{signed(l.points)}</b> : <span className="type-num text-[14px] text-muted-foreground">{fmt(c?.points ?? 0)}</span>}
                   </span>
                   {played && !noBars && (
@@ -836,7 +849,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
 
 /** The league's other games this week (head to head): the two faces and records, then whether each is set, locked, or the
  *  score; each opens that matchup. Yours isn't repeated (it's the card above). */
-export function WeekGames({ g, words, onOpen }: { g: GameView; words: ShowData["words"]; onOpen: (playerId: string, episode: number) => void }) {
+export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; words: ShowData["words"]; onOpen: (playerId: string, episode: number) => void; behind?: boolean }) {
   const wk = g.games;
   if (!wk) return null;
   const others = wk.games.filter((x) => x.a !== g.playerId && x.b !== g.playerId);
@@ -856,6 +869,8 @@ export function WeekGames({ g, words, onOpen }: { g: GameView; words: ShowData["
     );
   const status = (x: (typeof others)[number]) => {
     if (x.locked) return "Locked";
+    // A week this seat hasn't caught up on: its lineups and scores wait for it, never "not set" (Round e3n).
+    if (behind) return "After you catch up";
     const a = row(x.a), b = row(x.b);
     const out = [x.set.a ? null : a, x.b && x.set.b === false ? b : null].filter(Boolean) as TableRow[];
     if (!out.length) return x.b ? "Both set" : "Set";
@@ -1186,8 +1201,8 @@ type Pair = { slot: string; a: Line | null; b: Line | null };
 /** A number as the page shows it, and a total from the numbers shown (so the parts always add up to it). */
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const sumShown = (xs: number[]) => r1(xs.reduce((t, x) => t + r1(x), 0));
-/** A sport's position as a lineup card says it. */
-export const slotWord = (r: string) => (r === "PK" ? "K" : r === "DST" || r === "D/ST" ? "DEF" : r);
+// A sport's position as a lineup card says it: slot-words.ts (one word everywhere: round e3n).
+export { slotWord };
 
 /** Pairs two lineups to read across. A sport's by position (QB with QB, your nth RB with their nth RB; anyone left without a
  *  partner as Flex); a show's by rank once scored (your best against their best, "Best", "2nd best": its slots are

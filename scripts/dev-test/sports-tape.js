@@ -8,7 +8,7 @@
 //   games      a game that starts after the moment still to play; one started less than GAME_MS before it being played (no score,
 //              no box score); one over by then final with its score and box score, as recorded. A playoff round is listed once the
 //              round before it (the Wild Card: the regular season) is over, as ESPN lists them, so nobody sees who made it early.
-//   rosters    everyone in a team's box scores that season, each on the team of his latest game by the moment (a player traded
+//   rosters    everyone in a team's box scores that season (his jersey number his latest box score's by then), each on the team of his latest game by the moment (a player traded
 //              midway moves then), else his first; with that season's position and face
 //   leaders    every player's season so far, added up from the finals by the moment (the Players tab, a pick's numbers)
 //   calendar   the season's stages and weeks, shifted; its year the season's as replayed (2025 replayed in late 2026 is "2026")
@@ -81,6 +81,31 @@ function read(name = TAPE) {
   t.summaries = t.summaries ? path.join(snapshot.SEASON_DIR, name, "summaries") : null;
   tapes.set(name, t);
   return t;
+}
+
+/** Each player's jersey number as of a moment: the number his latest box score by then gives (ESPN's `athlete.jersey`; the season
+ *  file's rosters have none), read once from the tape's summaries. */
+function jerseyAt(tape, id, moment) {
+  if (!tape.jerseys) {
+    tape.jerseys = new Map(); // id -> [{ at, jersey }] in time order
+    for (const e of tape.events) {
+      const s = summaryOf(tape, e.id);
+      for (const side of s?.boxscore?.players ?? [])
+        for (const st of side.statistics ?? [])
+          for (const a of st.athletes ?? []) {
+            const x = a.athlete;
+            if (!x?.id || !x.jersey) continue;
+            const h = tape.jerseys.get(String(x.id)) ?? [];
+            if (!h.length || h[h.length - 1].jersey !== x.jersey) h.push({ at: Date.parse(e.at), jersey: String(x.jersey) });
+            tape.jerseys.set(String(x.id), h);
+          }
+    }
+  }
+  const h = tape.jerseys.get(String(id));
+  if (!h) return null;
+  let j = h[0].jersey;
+  for (const x of h) if (x.at <= moment) j = x.jersey;
+  return j;
 }
 
 const sums = new Map(); // event id -> summary (the recorded one, as the app reads it)
@@ -159,8 +184,26 @@ function writeEntry(league, e) {
   fs.mkdirSync(LEAGUES, { recursive: true });
   const f = fileOf(league);
   const tmp = `${f}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ ...e, league }, null, 1));
-  fs.renameSync(tmp, f);
+  const body = JSON.stringify({ ...e, league }, null, 1);
+  fs.writeFileSync(tmp, body);
+  // (Windows refuses a rename over a file another process is reading at that moment: again, then a plain write.)
+  for (let i = 0; ; i++) {
+    try {
+      fs.renameSync(tmp, f);
+      return;
+    } catch (err) {
+      if (err.code !== "EPERM" && err.code !== "EBUSY") throw err;
+      if (i >= 5) {
+        fs.writeFileSync(f, body);
+        fs.rmSync(tmp, { force: true });
+        return;
+      }
+      const until = Date.now() + 50 * (i + 1);
+      while (Date.now() < until) {
+        /* a short wait */
+      }
+    }
+  }
 }
 /** When anything on the tape last changed (the stand-in reads the leagues again then). */
 function stamp() {
@@ -314,7 +357,7 @@ function sliceOf(league, entry, now = Date.now()) {
   const byId = new Map(teams.map((x) => [x.id, x]));
   for (const [id, team] of teamNow) {
     const p = t.people.get(id);
-    if (p && byId.has(team)) byId.get(team).roster.push(p);
+    if (p && byId.has(team)) byId.get(team).roster.push({ ...p, jersey: jerseyAt(t, id, moment) ?? p.jersey ?? null });
   }
   const cal = t.calendars[t.league];
   const sh = (s) => iso(Date.parse(s) + shift);

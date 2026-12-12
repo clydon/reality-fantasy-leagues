@@ -12,7 +12,7 @@ import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
 import { ordinal } from "../games";
-import { closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
+import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { epName } from "@/lib/game/show-words";
 import { Face, IconBox } from "./parts";
@@ -26,6 +26,7 @@ import { askAfterSave } from "./remind";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameColour } from "../games";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
+import { shortName, slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/components/waivers/waivers-words";
 
@@ -41,6 +42,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const { open, tab, leagueId, only } = useMovesSheet();
   // One game's move (openMove): its own sheet, titled by the move.
   const one = only ? ((show.play ?? []).find((g) => g.leagueId === leagueId) ?? null) : null;
+  // A sport's week as the sheet's only move: titled by it ("Week 2 lineup": round e3n).
+  const sportOne = sheetTabs(show.play ?? []).length === 1 ? ((show.play ?? []).find((g) => g.lineup?.games) ?? null) : null;
   const closeRef = useRef<(() => void) | null>(null);
   // Opened from the address (`?moves=<tab>&game=<leagueId>`): the hub's next thing goes straight to its move, one tap (the design
   // round's step 7). Once the games are read, then the address drops it, so back and a reload don't open it again.
@@ -73,7 +76,9 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   const settable = sheetTabs(show.play ?? []).length > 0;
   // Episode night (strip-night.ts): in the window your moves for the episode on or aired are open until you watch it, not until its
   // air time (which has passed); locked in (you said you're watching it), they're closed.
-  const night = windowEpisode(show);
+  // A sport's week has no night to start watching: its players lock at their own kickoffs (round e3n: the sheet asked "Have you
+  // started watching Episode 1?" over a played week).
+  const night = show.header?.show.kind === "sport" ? null : windowEpisode(show);
   const inWindow = night != null && yours.includes(night);
   const watching = lockedInEpisode(show);
   const lockedIn = !inWindow && watching != null && yours.includes(watching);
@@ -97,14 +102,14 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       : yours.length > 1
       ? `Episodes ${yours.join(" and ")}`
       : yours.length === 1
-        ? `Episode ${yours[0]}${byGame ? " · change anyone until their game starts" : behind || ownAll ? " · change it until you start watching" : until ? ` · change anything until ${until}` : ""}`
+        ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when his game kicks off" : behind || ownAll ? (show.header?.show.kind === "sport" ? " · change it until you show its results" : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
         : up
           ? `Episode ${up.number}${until ? ` · change anything until ${until}` : ""}`
           : undefined;
   return (
     // Closing it (its X, the phone's back, a tap outside) keeps what you chose: the body saves first when something changed (saving
     // locks nothing), and says so (docs/PLAN-sports-polish.md step 6, BACKLOG 281: a pick vanished on a back).
-    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle}>
+    <Sheet open={open} onOpenChange={(o) => !o && (closeRef.current ? closeRef.current() : closeMoves())} title={one ? moveTitle(show, one) : sportOne ? moveTitle(show, sportOne) : "Your moves"} subtitle={one ? moveLine(one, inWindow, lockedIn) : subtitle}>
       {show.play ? (
         // A fresh body each time it opens, at the tab it was opened for, from what's saved.
         <MovesBody key={`${open}-${tab}-${leagueId}-${only}`} show={show} play={one ? [one] : show.play} only={!!one} initial={tab} initialLeague={leagueId} seasonId={seasonId} until={until} inWindow={inWindow} closeRef={closeRef} />
@@ -119,6 +124,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
 function moveTitle(show: ShowData, g: GameView): string {
   const ep = g.lineup?.episode ?? g.pick?.episode ?? show.upNext?.number ?? null;
   const at = ep != null ? ` for ${epName(show.words, ep, "short")}` : "";
+  // A sport's week: "Week 2 lineup" (round e3n).
+  if (g.lineup?.games && ep != null) return `${epName(show.words, ep, "long")} lineup`;
   if (g.lineup) return `Your lineup${at}`;
   if (g.pick) return g.pick.each > 1 ? `Your ${g.pick.each} picks${at}` : `Your pick${at}`;
   return g.name;
@@ -141,7 +148,7 @@ function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
 export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const up = show.upNext;
   const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
-  const night = windowEpisode(show);
+  const night = show.header?.show.kind === "sport" ? null : windowEpisode(show);
   const ep = game.lineup?.episode ?? game.pick?.episode ?? null;
   const inWindow = night != null && ep === night;
   return <MovesBody key={`${game.leagueId}:${JSON.stringify(game.pick?.picks ?? game.pick?.pick ?? null)}:${game.lineup?.starters.join(",") ?? ""}`} show={show} play={[game]} initial={game.pick ? "pool" : "lineup"} initialLeague={game.leagueId} seasonId={seasonId} until={until} inWindow={inWindow} place="page" />;
@@ -336,7 +343,11 @@ function MovesBody({
       const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;
       // At your own pace nothing locks at airtime: the move waits until you start watching (E3, BACKLOG 448).
       const ownAll = play.length > 0 && play.every((g) => g.ownPace);
-      toast(still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
+      // A sport's week locks each player at his own kickoff, at any pace (round e3n: the toast said "when you start watching").
+      // Catching up at your own pace, the week waits for you to show its results instead (its games shown, not locked).
+      const byKickoff = play.some((g) => g.lineup?.eachGame) && play.filter((g) => g.lineup || g.pick).every((g) => g.lineup?.eachGame);
+      const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.games);
+      toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when his game kicks off") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
       askAfterSave([...kinds]);
     } catch (e) {
@@ -554,13 +565,13 @@ function MovesBody({
           // Catching up, an episode locks when you reveal it, not at its airtime (it's aired already).
           const up = show.upNext?.number ?? Infinity;
           // A lineup that locks game by game: each player's own game does (not airtime, not a reveal).
-          if (play.some((g) => g.lineup?.eachGame)) return "Each player locks when their game starts.";
+          if (play.some((g) => g.lineup?.eachGame)) return "Each player locks when his game kicks off.";
           const eps = play.map((g) => g.lineup?.episode ?? g.pick?.episode).filter((n): n is number => Number.isInteger(n));
           const behind = eps.filter((n) => n < up).length;
           // A live game's episode that aired and you haven't started watching: starting to is what locks it.
           if (lateMoves.length) return "Starting to watch does.";
           // At your own pace, always (E3, BACKLOG 448: the footer said "Airtime does").
-          if (play.every((g) => g.ownPace)) return "Starting to watch it does.";
+          if (play.every((g) => g.ownPace)) return play.some((g) => g.lineup?.games) ? "Showing its results does." : "Starting to watch it does.";
           // Catching up, starting to watch it locks it too (the lock-in route, 2026-12-02).
           return !behind ? "Airtime does." : behind === eps.length ? "Starting to watch it does." : "Airtime does, or starting an episode you’re catching up on.";
         })()}
@@ -580,7 +591,7 @@ function PlaceSave({ play, picks, seconds, saving, onSave }: { play: GameView[];
   const chosen = picks[g.leagueId] ?? [];
   const saved = p.picks.length ? p.picks : p.pick ? [p.pick] : [];
   const changed = !sameSet(chosen, saved) || (p.second ? (seconds[g.leagueId] ?? null) !== p.second.id : false);
-  const names = chosen.map((id) => first(faceIn(g, id)?.name ?? ""));
+  const names = chosen.map((id) => castName(faceIn(g, id), g));
   const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
   const short = chosen.length < p.each;
   const empty = g.page.main === "ladder" ? "Choose who stays" : p.each > 1 ? (chosen.length ? `Choose ${p.each - chosen.length} more` : `Choose ${p.each}`) : "Choose one";
@@ -704,7 +715,7 @@ function LineupPanel({
   if (l.locked) {
     // Who started as the episode scored them (a carried lineup or a backup in), else as chosen (E3: "nobody started" while two had).
     const ran = g.you?.weeks.find((w) => w.episode === l.episode)?.started.map((x) => x.id) ?? l.starters;
-    const who = (ran.length ? ran : l.starters).map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+    const who = (ran.length ? ran : l.starters).map((id) => castName(faceIn(g, id), g)).filter(Boolean);
     return <Note>{who.length ? `Locked for Episode ${l.episode}: ${who.join(", ")} ${who.length === 1 ? "starts" : "start"}.` : `Locked for Episode ${l.episode}: your last lineup stands.`}</Note>;
   }
   const stillIn = roster.filter((c) => !c.left).length;
@@ -712,13 +723,13 @@ function LineupPanel({
   // the server refuses.)
   const stuck = new Set(l.eachGame?.locked ?? []);
   const toggle = (id: string) => {
-    if (stuck.has(id)) return toast.quiet(`${first(faceIn(g, id)?.name ?? "")}'s game has started: they stay ${starters.includes(id) ? "in" : "out"} until the day's over`);
+    if (stuck.has(id)) return toast.quiet(`${castName(faceIn(g, id), g)}'s game has started: they stay ${starters.includes(id) ? "in" : "out"} until the day's over`);
     if (starters.includes(id)) return onStarters(starters.filter((x) => x !== id));
     if (starters.length >= l.slots) return toast.quiet("Bench someone first");
     if (ls && !fitsWith(starters, id, ls.fits, ls.widths)) {
       // Which slots would take them, all full: say those ("plays QB, and your QB slot is full"), or that nothing takes them.
       const can = [...new Set((ls.fits[id] ?? []).map((i) => ls.labels[i]))];
-      const who = first(faceIn(g, id)?.name ?? "");
+      const who = castName(faceIn(g, id), g);
       return toast.quiet(can.length ? `${who} plays ${can.join(" or ")}, and your ${can.join(" and ")} ${can.length > 1 ? "slots are" : "slot is"} full. Bench someone there first` : `No slot in this lineup takes ${who}`);
     }
     onStarters([...starters, id]);
@@ -801,6 +812,16 @@ function LineupPanel({
         {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
       </>
     );
+  // A sport's week (its players' games stamped): the lineup by its slots (round e3n).
+  if (ls && l.games)
+    return (
+      <>
+        {statLead && <LineupSwitch view={view} onView={setView} />}
+        {l.carried && sameSet(starters, l.starters) && <p className={`text-[13px] text-muted-foreground ${statLead ? "mt-3" : ""}`}>Last week&rsquo;s lineup carries over unless you change it.</p>}
+        <SportLineup g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} />
+        {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
+      </>
+    );
   return (
     <>
       {statLead && <LineupSwitch view={view} onView={setView} />}
@@ -827,7 +848,10 @@ function LineupPanel({
               >
                 {c.left ? (pickup ? "Out · replace" : "Out") : on && pieces && cap && pieces.captain === c.id ? `Captain ×${cap.times}` : on ? (slotOf(c.id) ?? "Starting") : "Bench"}
               </span>
-              <b className="type-caption text-[15px]">{first(c.name)}</b>
+              <b className="type-caption text-[15px]">
+                {castName(c, g)}
+                {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
+              </b>
               <small className={`text-[11px] ${c.left ? "text-chyron-line" : "opacity-85"}`}>
                 {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : `${c.points ?? 0} pts`}
               </small>
@@ -862,6 +886,165 @@ function LineupPanel({
       {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
       {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
     </>
+  );
+}
+
+// ---------- a sport's lineup by its slots (round e3n) ----------
+/** A team by its nickname ("Philadelphia Eagles" → "Eagles"). */
+const nick = (team: string | null | undefined) => (team ? team.trim().split(/\s+/).at(-1)! : "");
+const kickoff = (at: string) => new Date(at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", "");
+
+type SportGames = NonNullable<NonNullable<GameView["lineup"]>["games"]>;
+type Slots = NonNullable<NonNullable<GameView["lineup"]>["lineupSlots"]>;
+
+/**
+ * A sport's weekly lineup as its slots, as ESPN, Yahoo and Sleeper set one (docs/design-round/e3n-spec.md, "The weekly lineup"):
+ * the starters in slot order, then the bench, a row each: the slot, the face, the short name, his team and position, this week's game
+ * (its kickoff, BYE, or LOCKED once it's kicked off) and his points this season. A tap on a row lists who can take that place (only
+ * those whose position fits; a starter can also go to the bench); a tap there swaps them. Nobody whose game has kicked off moves.
+ */
+function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g: GameView; roster: string[]; starters: string[]; onStarters: (s: string[]) => void; stuck: Set<string>; ls: Slots; games: SportGames }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const owner = matchSlots(starters, ls.fits, ls.widths);
+  const bench = roster.filter((id) => !starters.includes(id));
+  const face = (id: string) => faceIn(g, id);
+  const can = (id: string) => !stuck.has(id) && !face(id)?.left;
+  // `slot`: the row's own slot, so a starter whose slot says his position doesn't say it twice (round e3n's check: the kickoff was
+  // cut off: "Bengals WR · vs Bears · Tue 10:41 ...").
+  const line = (id: string, slot?: string) => {
+    const c = face(id);
+    const x = games[id];
+    const pos = slotWord(c?.role);
+    const who = [nick(c?.tribe?.name), pos === slot ? null : pos].filter(Boolean).join(" ");
+    const game = !x ? null : x.bye ? "BYE" : x.locked ? `Locked${x.vs ? ` · vs ${nick(x.vs)}` : ""}` : x.vs && x.at ? `vs ${nick(x.vs)} · ${kickoff(x.at)}` : x.at ? kickoff(x.at) : null;
+    return { who, game, bye: !!x?.bye, locked: !!x?.locked };
+  };
+  const swap = (out: string | null, inn: string | null) => {
+    const next = starters.filter((s) => s !== out).concat(inn ? [inn] : []);
+    onStarters(next);
+    setOpen(null);
+  };
+  // Who can take slot i (bench players whose position it takes), and where a bench player can go (the slots that take him).
+  const forSlot = (i: number) => bench.filter((id) => can(id) && (ls.fits[id] ?? []).includes(i));
+  const forBench = (id: string) => (ls.fits[id] ?? []).filter((i) => (owner[i] === null || can(owner[i]!)));
+  const Row = ({ id, slot, k, empty }: { id: string | null; slot: string; k: string; empty?: boolean }) => {
+    const c = id ? face(id) : null;
+    const l = id ? line(id, slot) : null;
+    const on = open === k;
+    const locked = id ? !can(id) : false;
+    const pts = c?.points ?? null;
+    return (
+      <button
+        type="button"
+        {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
+        data-slot={slot}
+        aria-expanded={on}
+        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has kicked off: he stays where he is`) : setOpen(on ? null : k))}
+        className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
+      >
+        <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-[13px] tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
+        {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-[13px] ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
+        <span className="min-w-0">
+          <b className={`block truncate text-[15px] leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
+            {c ? shortName(c.name) : "Empty"}
+            {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+          </b>
+          <small className="block truncate text-[13px] leading-tight text-muted-foreground">
+            {c ? (
+              <>
+                {l!.who}
+                {l!.game ? " · " : ""}
+                {l!.bye ? <span className="font-bold text-live">BYE</span> : l!.game}
+              </>
+            ) : (
+              `Tap to fill ${slot}`
+            )}
+          </small>
+        </span>
+        <span className="type-num text-[17px] text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
+      </button>
+    );
+  };
+  // `of`: the slot a choice would fill, so its line doesn't say the position twice (its kickoff was cut off: "Tu…").
+  const Options = ({ title, items, back, onPick }: { title: string; items: { id: string | null; key: string; slot: string; verb: string; label?: string; of?: string }[]; back?: { label: string; onPick: () => void }; onPick: (id: string | null) => void }) => (
+    <div data-swap-list className="-mx-2 mb-2 rounded-b-[6px] bg-secondary/55 px-2 pb-1.5 pt-1">
+      <p className="px-0.5 pb-1 pt-0.5 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">{title}</p>
+      {items.length === 0 && <p className="pb-2 pl-0.5 text-[14px] text-muted-foreground">Nobody on your bench plays it.</p>}
+      {items.map((x) => {
+        const c = x.id ? face(x.id) : null;
+        const l = x.id ? line(x.id, x.of ?? x.slot) : null;
+        return (
+          <button key={x.key} type="button" data-swap-to={x.id ?? ""} onClick={() => onPick(x.id)} className="nd-press grid min-h-12 w-full grid-cols-[40px_32px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/70 py-1 text-left">
+            <span className="type-caption text-center text-[12px] text-muted-foreground">{x.slot}</span>
+            {c ? <Face src={c.photo} name={c.name} className="size-8 rounded-[3px] text-[12px]" /> : <span aria-hidden className="size-8 rounded-[3px] bg-background/40" />}
+            <span className="min-w-0">
+              <b className="block truncate text-[14.5px] font-semibold">
+                {c ? shortName(c.name) : (x.label ?? "Empty")}
+                {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+              </b>
+              {l && <small className="block truncate text-[12.5px] text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
+            </span>
+            <span className="flex items-center gap-2.5">
+              {c && <span className="type-num text-[15px] text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>}
+              <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
+                <ArrowLeftRight className="size-3.5" aria-hidden />
+                {x.verb}
+              </span>
+            </span>
+          </button>
+        );
+      })}
+      {back && (
+        <button type="button" data-swap-to="" onClick={back.onPick} className="nd-press flex min-h-11 w-full items-center border-t border-border/70 pl-[50px] text-left text-[14px] font-semibold text-muted-foreground">
+          {back.label}
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <div data-sport-lineup className="mt-3">
+      <div className="flex items-baseline justify-between pb-1 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+        <span>Starters · tap to swap</span>
+        <span>Pts this season</span>
+      </div>
+      {ls.labels.map((label, i) => {
+        const id = owner[i] ?? null;
+        const k = `s${i}`;
+        const word = slotWord(label);
+        return (
+          <div key={k}>
+            <Row id={id} slot={word} k={k} empty={!id} />
+            {open === k && (
+              <Options
+                title={`Who can play ${word}`}
+                items={forSlot(i).map((b) => ({ id: b, key: b, slot: "BN", verb: id ? "Swap" : "Start", of: word }))}
+                back={id ? { label: `Bench ${shortName(face(id)?.name ?? "")} · leaves ${word} empty`, onPick: () => swap(id, null) } : undefined}
+                onPick={(b) => swap(id, b)}
+              />
+            )}
+          </div>
+        );
+      })}
+      <div className="flex items-baseline justify-between pb-1 pt-4 text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
+        <span>Bench</span>
+        <span>{bench.length}</span>
+      </div>
+      {bench.map((id) => {
+        const k = `b${id}`;
+        return (
+          <div key={k}>
+            <Row id={id} slot="BN" k={k} />
+            {open === k && (
+              <Options
+                title={`Start ${shortName(face(id)?.name ?? "")} for`}
+                items={forBench(id).map((i) => ({ id: owner[i] ?? null, key: `${i}`, slot: slotWord(ls.labels[i]), verb: owner[i] ? "Swap" : "Start", label: `Open ${slotWord(ls.labels[i])}` }))}
+                onPick={(out) => swap(out, id)}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -923,7 +1106,7 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
   const ord = ["1st", "2nd", "3rd"];
   return (
     <div data-pick-backups className="mt-4">
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If {first(faceIn(g, pick)?.name ?? "they")}&rsquo;s gone</p>
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">If {castName(faceIn(g, pick), g) || "they"}&rsquo;s gone</p>
       <p className="mb-1.5 mt-0.5 text-[13px] leading-snug text-muted-foreground">The first here who&rsquo;s still in stands instead. Tap to make someone first.</p>
       {shown.map((id, i) => {
         const c = faceIn(g, id);
@@ -998,7 +1181,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
   const best = [...still].sort((a, b) => lately(g, b.id) - lately(g, a.id)).slice(0, l.slots).map((c) => c.id);
   const lastWeek = g.you?.weeks.at(-1) ?? null;
   const same = (lastWeek?.started ?? []).map((s) => s.id).filter((id) => still.some((c) => c.id === id)).slice(0, l.slots);
-  const goneNames = gone.map((c) => first(c.name));
+  const goneNames = gone.map((c) => castName(c, g));
   const ep = l.episode;
   // Nothing scored yet: no form to go on, so no Best lately and no "last 5" (round e3r check: "0 pts" five times under it).
   const scored = g.through >= Math.max(1, g.from ?? 1);
@@ -1022,7 +1205,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           </>
         ) : filled.length ? (
           <>
-            <b className="text-foreground">{gone.filter((c) => l.starters.includes(c.id)).map((c) => first(c.name)).join(", ")}</b> went home: the spot is filled with your best still in. Change it if you like.
+            <b className="text-foreground">{gone.filter((c) => l.starters.includes(c.id)).map((c) => castName(c, g)).join(", ")}</b> went home: the spot is filled with your best still in. Change it if you like.
           </>
         ) : l.carried && starters.length && starters.every((id) => l.starters.includes(id)) ? (
           "Your last lineup carries over unless you change it."
@@ -1106,7 +1289,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
     <div data-captain-row className="mt-3.5 border-t border-border pt-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="type-caption text-[14px] tracking-[0.02em] text-muted-foreground">Captain ×{times}</p>
-        <small className="text-[13px] text-muted-foreground">{captain ? `${first(faceIn(g, captain)?.name ?? "")} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
+        <small className="text-[13px] text-muted-foreground">{captain ? `${castName(faceIn(g, captain), g)} scores ${times === 2 ? "double" : `×${times}`}` : starters.length ? "No captain: pick one of your starters" : "Start someone first"}</small>
       </div>
       {captain && <p className="mt-1 text-[13px] text-muted-foreground">Carries to the next one unless you change it or bench them.</p>}
       <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Captain">
@@ -1363,7 +1546,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
                 </span>
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block truncate text-[14px]">{first(c.name)}</b>
+                <b className="type-caption block truncate text-[14px]">{castName(c, g)}</b>
                 <small className="block truncate text-[11px] text-plate-muted">{no ? (no.reason === "backToBack" ? "Last time" : `Used Ep ${no.episode}`) : (c.tribe?.name ?? "Still in")}</small>
               </span>
             </button>
@@ -1413,7 +1596,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always }: 
         )}
         <span className="pointer-events-none min-w-0 flex-1">
           <small className="type-caption block text-[11px] tracking-[0.06em] text-muted-foreground">{label}</small>
-          <b className={`block truncate text-[14px] ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? first(c.name) : empty}</b>
+          <b className={`block truncate text-[14px] ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? castName(c, g) : empty}</b>
         </span>
         {key === "second" && second && (
           <button type="button" data-pick-clear onClick={onClear} aria-label="Take the second pick out" className="relative z-[1] -my-2 -mr-2 grid size-11 flex-none place-items-center text-muted-foreground">

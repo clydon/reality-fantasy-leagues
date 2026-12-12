@@ -52,10 +52,16 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
     delete ep.locksAt;
     delete ep.gameStarts;
     delete ep.holdingGames;
+    delete (ep as { gameTeams?: Record<string, string[]> }).gameTeams;
+    delete (ep as { shownGames?: unknown }).shownGames;
   });
   delete state.paceFloor;
   const { showId, wikiSeason } = state.settings;
-  if (!showId || wikiSeason == null || StateLogic.RevealLogic.isCatchingUp(state)) return clear();
+  if (!showId || wikiSeason == null) return clear();
+  if (StateLogic.RevealLogic.isCatchingUp(state)) {
+    clear();
+    return stampShownGames(db, state, showId, wikiSeason);
+  }
   const { rows } = await db.query(
     `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
             sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release
@@ -87,6 +93,28 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
 }
 
 /**
+ * Round e3n: a seat catching up on a sport's game at its own pace (the viewer's copy) still sees each player's game that week, who
+ * he faces and a bye (game-view.ts gamesOf), never its locks: the week stays open until the seat shows its results (BACKLOG 218's
+ * one-game rule). Display only, as `ep.shownGames`; never saved (StatsLogic.stampedKeys).
+ */
+async function stampShownGames(db: Pool | PoolClient, state: LeagueState, showId: string, wikiSeason: number): Promise<void> {
+  if (!StateLogic.StatsLogic.on(state) || Spec.gameOf(state.settings).closes !== "game") return;
+  const { rows } = await db.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", [showId, wikiSeason]);
+  if (!rows.length) return;
+  const seasonId = String(rows[0].id);
+  await stampByes(db, state, seasonId);
+  await stampGameLocks(db, state, seasonId);
+  for (const ep of state.episodes) {
+    const e = ep as typeof ep & { gameTeams?: Record<string, string[]>; byeTeams?: string[]; shownGames?: unknown };
+    if (e.gameStarts) e.shownGames = { gameStarts: e.gameStarts, holdingGames: e.holdingGames ?? {}, gameTeams: e.gameTeams ?? {}, byeTeams: e.byeTeams ?? [] };
+    delete e.gameStarts;
+    delete e.holdingGames;
+    delete e.gameTeams;
+    delete e.byeTeams;
+  }
+}
+
+/**
  * L4 part 1a: a sport's game whose spec closes daily or weekly (its sport's lock cadence, spec.ts specCloses) carries each
  * episode's lock (ep.locksAt: a league's slate's episode at its own first game, else its day's or week's first start among the
  * game's own episodes, from their games' starts, season_events.starts_at: src/lib/sports/locks.ts); any other league, and an episode with no linked game, none. Asks nothing of
@@ -100,6 +128,8 @@ async function stampSportLocks(db: Pool | PoolClient, state: LeagueState, season
     delete ep.locksAt;
     delete ep.gameStarts;
     delete ep.holdingGames;
+    delete (ep as { gameTeams?: Record<string, string[]> }).gameTeams;
+    delete (ep as { shownGames?: unknown }).shownGames;
     delete (ep as { byeTeams?: string[] }).byeTeams;
     delete (ep as { playingTeams?: string[] }).playingTeams;
   });
@@ -280,6 +310,8 @@ async function stampGameLocks(db: Pool | PoolClient, state: LeagueState, seasonI
     if (!l) continue;
     ep.gameStarts = l.gameStarts;
     ep.holdingGames = l.holdingGames;
+    // Round e3n: each game's two sides, for a lineup to say who each player faces (game-view.ts gamesOf).
+    (ep as { gameTeams?: Record<string, string[]> }).gameTeams = Object.fromEntries(games.filter((g) => g.episode === ep.number).map((g) => [g.eventId, g.teams]));
   }
 }
 

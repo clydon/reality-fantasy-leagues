@@ -149,7 +149,7 @@ export function doneCards(play: GameView[], names?: Record<number, GameLabel> | 
     const which = twin(g) ? ` · ${g.name}` : "";
     const l = g.lineup;
     if (l && !l.locked && l.set && l.starters.length) {
-      const names = l.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+      const names = l.starters.map((id) => castName(faceIn(g, id), g)).filter(Boolean);
       const until = g.late?.episode === l.episode ? " · change until you watch it" : (l.locksAt ?? l.airsAt) ? ` · change until ${airTime(Date.parse((l.locksAt ?? l.airsAt)!))}` : "";
       cards.push({ key: `lineup-done-${g.leagueId}`, title: "Your lineup is in", line: `${names.join(", ")}${until}${which}`, action: "Change", tab: "lineup", leagueId: g.leagueId });
     }
@@ -176,7 +176,7 @@ export function doneCards(play: GameView[], names?: Record<number, GameLabel> | 
     if (p && p.open && p.pick) {
       cards.push({
         key: `pick-done-${g.leagueId}`,
-        title: `Survival Pool: ${first(faceIn(g, p.pick)?.name ?? "your pick")}`,
+        title: `Survival Pool: ${castName(faceIn(g, p.pick), g) || "your pick"}`,
         line: `${p.streak ? `Streak ${p.streak} on the line` : "Your first right pick starts a streak"}${which}`,
         action: "Change",
         tab: "pool",

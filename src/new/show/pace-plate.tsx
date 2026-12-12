@@ -90,12 +90,19 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, busy, onReveal 
   const noun = many ? "moves" : w === "answers" ? "answers" : w;
   const bonus = missing.map((g) => g.sheet?.bank?.bonus ?? 0).reduce((a, b) => a + b, 0);
   const not = w === "bets" ? "Place my bets" : w === "lineup" ? "Set my lineup" : w === "pick" ? "Make my pick" : many ? "Make my moves" : "Answer them";
+  // A sport's week (round e3n): its scores are seen, not watched; its results shown, not revealed.
+  const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
+  const one = noun === "lineup" || noun === "pick";
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
         <p className="text-[15px] leading-normal text-muted-foreground">
-          Your {noun} for {name} {noun === "lineup" || noun === "pick" ? "is" : "are"} open until you do.
-          {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${noun === "lineup" || noun === "pick" ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
+          {sport
+            ? `Your ${noun} for ${name} ${one ? "is" : "are"} open until you show its results. Show them without ${one ? "one" : "them"} and ${name} counts for nothing for you.`
+            : <>
+                Your {noun} for {name} {one ? "is" : "are"} open until you do.
+                {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${one ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
+              </>}
         </p>
         <Btn
           tone="ink"
@@ -110,7 +117,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, busy, onReveal 
           Not yet · {not}
         </Btn>
         <Btn wide data-pace-reveal-anyway disabled={busy} onClick={onReveal}>
-          {busy ? "Revealing…" : `Yes · Reveal ${name}`}
+          {busy ? (sport ? "Showing…" : "Revealing…") : sport ? `Yes · Show ${name}'s results` : `Yes · Reveal ${name}`}
         </Btn>
       </div>
     </Sheet>

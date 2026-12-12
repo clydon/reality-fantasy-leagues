@@ -148,6 +148,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const [openedAt] = useState(() => Date.now());
   const week = thisWeek(wg, {
     words: show.words,
+    sport: show.header?.show.kind === "sport",
     total: (r) => totalWords(wg, r),
     underWay:
       wg.lineup?.eachGame && wg.lineup.airsAt && Date.parse(wg.lineup.airsAt) <= openedAt
@@ -248,7 +249,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           onClick={() => wmove && "tab" in wmove.go && openMoves(wmove.go.tab, wg.leagueId)}
           className="mt-0.5 inline-flex min-h-11 items-center text-[15px] font-semibold underline decoration-border underline-offset-[4px]"
         >
-          {week?.tone === "behind" || week?.tone === "early" ? "Not watched it yet? Change your lineup" : "Change your lineup"}
+          {week?.tone === "behind" || week?.tone === "early" ? (sportLeague ? "Not seen the scores yet? Change your lineup" : "Not watched it yet? Change your lineup") : "Change your lineup"}
         </button>,
         wg.lineup && wg.twists?.captain ? (
           <p data-page-captain className="mt-0.5 text-[13px] text-muted-foreground">
@@ -280,18 +281,20 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     try {
       await couches.catchUp(seasonId, couchId, wg.leagueId);
       await afterCouch();
-      toast(`${epName(show.words, revealEp!, "long")} revealed`);
+      toast(sportLeague ? `${epName(show.words, revealEp!, "long")}'s results are in` : `${epName(show.words, revealEp!, "long")} revealed`);
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
       setRevealing(false);
     }
   };
+  // A sport's week at your own pace (round e3n, carried in from e3b): its results are shown, not watched (a week is a dozen games),
+  // and while the lineup is undone it comes first, the reveal plain under it.
   const reveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
-        <Btn tone="ink" wide disabled={revealing} onClick={() => (paced ? (moveDue ? setAsking(true) : revealHere()) : nav.push(paths.reveal(seasonId, revealEp)))}>
-          {revealing ? "Revealing…" : paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`}
+        <Btn tone={moveDue ? "optional" : "ink"} wide disabled={revealing} onClick={() => (paced ? (moveDue ? setAsking(true) : revealHere()) : nav.push(paths.reveal(seasonId, revealEp)))}>
+          {revealing ? (sportLeague ? "Showing…" : "Revealing…") : paced ? (sportLeague ? `Show ${epShort}'s results` : `I've watched ${epShort} · Reveal`) : week.tone === "early" ? `Reveal ${epShort}'s early results` : `Reveal ${epShort}`}
         </Btn>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>
       </div>
@@ -405,11 +408,11 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             <WeekBlock
               g={wg}
               w={strip.due && week.tone === "due" ? { ...week, state: "" } : wg.over && week.kind === "standing" ? { ...week, state: finalLine(wg) } : week}
-              colour={colour}
+              colour={week.tone === "out" ? null : colour}
               note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, wmove?.kind === "waivers" && strip.due)}
               news={news}
-              move={movePart}
-              reveal={reveal}
+              move={moveDue && movePart ? <>{movePart}{reveal}</> : movePart}
+              reveal={moveDue && movePart ? null : reveal}
               words={show.words}
               onMatchup={(n) => (week.kind === "matchup" && n !== null ? drill.open({ kind: "matchup", playerId: wg.playerId, episode: n }) : wg.you && drill.open({ kind: "person", playerId: wg.you.playerId, episode: n }))}
               onLast={(n, pid) => drill.open({ kind: "matchup", playerId: pid ?? wg.playerId, episode: n })}
@@ -429,7 +432,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {!sportQ && (
       <>
       <SideBetsRow g={wg} words={show.words} runs={runs} onOpen={() => drill.open({ kind: "bets" })} />
-      {week?.tone !== "out" && <WeekGames g={wg} words={show.words} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
+      {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
       {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}

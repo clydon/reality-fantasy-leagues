@@ -927,6 +927,49 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**469. The sports tape and the NFL lineup's playthrough design round, round e3n (2026-12-12, lane `rfl-sports-tape`, branch `e3-sports`
+off master; not pushed; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq, waiting on the user's review).** PLAN-e2e-games.md's order step 4, the coverage map's row 25.
+**The tape:** the 2025 NFL season recorded whole once (`espn-snapshot.js record --season=2025`, then `--summaries`: 600 calls in all,
+never again) into `~/rfl-tapes/sports/`, served as ESPN on each run's clock by `sports-tape.js` (each run its own zt league; games
+final, on or to play as of then; a live game's plays so far; playoff rounds listed once the round before is over; rosters as of then,
+trades when they happened, each player's jersey from his latest box score); `e2e-serve.js --tape` points a production build at it;
+`check-sports-tape.js` checks it, the scoring path over all 285 games included. **The base:** `e2e-play.js --base=nfl` (couch and bots,
+own and live; solo n/a: below), every week by game days with the hourly sports job, the Tinkerer's draft and lineups in the browser; a
+sport's mark (game page, matchup and lineup sheets, the league's tabs, Home) checked against the engine, and every week's points against
+the oracle (0 of 64 seat-weeks differ). docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup".
+**Designed and built (round e3n: e3n-spec.md, e3n-first-view.md, e3n-check.md):** the weekly lineup as nine slot rows (slot, face,
+`J. Chase #1`, team, this week's game with BYE and Locked, season points) with one-tap swap lists; one lock sentence (each player locks
+when his game kicks off); Week and kickoff, never Episode and airs; K, DEF and W/R/T in one slot order on the sheet, the hero and the
+matchup; the hero by state (the draft to come or on, a week, the championship in and out, the season over for the champion and the
+rest); a sport's own-pace reveal (`Show Wk 9's results`, the lineup first while it's undone: BACKLOG 466's carried item); a seat behind
+gets the same sheet (its week's games read from the whole game, never locked: game-view.ts `shownGamesOf`);
+athletes by last name with their jersey number (the user, 2026-12-12; season_cast.jersey, migration 0476).
+**Fixed in the app (found by the tape):**
+- (a) The football reader missed four ways ESPN tells a score: a safety by name ("Kaevon Merriweather Safety"), intentional grounding in
+  the end zone, "Return of Blocked Field Goal", a kickoff recovered in the end zone. 6 of the season's 10 safeties and a blocked field
+  goal's return touchdown were charged to the other defense's points allowed (and the scoring defense lost its safety or touchdown).
+  football.ts, with a test.
+- (b) A season remade under the same show and number kept its old id in a running server (score.ts stampStats), so a sport's results
+  never came in until a restart: it looks the season up again.
+- (c) Two leagues of one name added at once could both choose the same slug, and one failed (matchup.ts leagueShow): it takes the next.
+**Questions for the user:**
+- (d) Own pace: a seat behind keeps a played week's lineup open on its honour until it shows the results (BACKLOG 218's one-game rule),
+  so the champion can be shown while the other finalist can still change Week 17. Keep the honour window, or settle a sport's week at
+  each kickoff for everyone?
+- (e) A blocked **punt** returned for a touchdown counts against the other defense's points allowed; a blocked **field goal's** return
+  doesn't (football.ts's rule, Yahoo's "a turnover's return touchdown"). Two on the 2025 tape (PHI at TB, ARI at DAL). Same rule for both?
+- (f) A league's season game can't be started before its regular season's first day (league-now.ts `on`: the Games tab says "Nothing to
+  start until the season does" through the preseason, when fantasy drafts happen). Open it in the preseason?
+- (g) Alone, no season-long fantasy game is offered (Start a game's fantasy section for a couch of one: Game-night draft, Keeper,
+  Playoff challenge, two Coming), not even with a computer player, though the couch's own is offered with computer players. Offer it?
+- (h) The draft leaves the first lineup empty (`9 empty slots`). Fill Week 1's lineup from the draft (the best at each slot), as the
+  apps do?
+- (i) A seat out of the championship still scores Week 17, and it counts in its season total. Leave Week 17 out of their totals?
+**Listed, not chased:** a seat behind whose add/drops are open sees that line in the lineup link's place, so its lineup opens only from
+the strip or the matchup; the bench's head below the sheet's first view; seeds said twice (`(1)` beside `Seed 1`); `Patriots D/...` cut on the
+matchup's narrow column; the league's Games tab's bare `Tue 12:50 PM`; the season grid's note naming dashed squares where none is dashed (a seat behind's Week 17 counted while its lineup is open on its honour: (d)); the swap choices' kickoff still cut beside their points (`Tue 11…`); the one-episode sports game page (sports/sport-game-page.tsx) not
+looked at this round. Size: the questions S each.
+
 **466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast;
 pushed to master 2026-12-12 (6cc680cc, the user's OK); the open list below next, in the same lane: stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 (the pool, split bets) and
 https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6 (the own-pace reveal)).** E3's coverage map row 14: `e2e-play.js --base=bank`

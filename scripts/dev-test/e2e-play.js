@@ -219,6 +219,10 @@ async function restoreTo(r, name) {
     ST.register(LEAGUE);
     ST.setShift(LEAGUE, snap.tapeShiftMs + done.shiftedMs);
     await ST.forget(pool(), LEAGUE);
+    // Its people as their rosters stood then (a checkpoint taken before a roster fact was kept, a jersey number, gets it now).
+    const { castFromEvents } = harness().tsApp("lib/server/sports/cast");
+    const fill = await castFromEvents(snap.run.season.seasonId).catch((e) => ({ message: e.message }));
+    if (fill.message || fill.busy) log(`its people not refilled: ${fill.message || "a fill was under way"}`);
   }
   const r0 = snap.run;
   r0.pushedAt = Object.fromEntries(r0.seats.map((s) => [s.label, CP.shiftTime((r0.pushedAt || {})[s.label] || r0.started, done.shiftedMs)]));
@@ -532,10 +536,9 @@ async function sportSeason(r) {
     // (A show's mark plays the playing seat's reveal in the browser; a sport's reveals through the route, so nobody is left a week short.)
     for (const seat of r.seats) {
       const to = sportWantMark(seat, n);
-      // Live, a sport's results are everyone's as they land: no mark to move.
-      if (PACE !== "own") continue;
       // Behind at its own pace, a seat sets the week it's on before revealing it (open on its honour after it's played: BACKLOG 218).
-      if (seat.arch === "behind") await lineupBeforeReveal(r, seat, to);
+      // Live, everyone sees each week as it lands (their reveal, as a show's together pace has it: a week left unseen stays open).
+      if (PACE === "own" && seat.arch === "behind") await lineupBeforeReveal(r, seat, to);
       const did = await watchTo(r, seat, to);
       if (did.length) r.episodes[n].reveals[seat.label] = did;
     }
@@ -681,8 +684,14 @@ async function makeGame(r) {
     await E2E.openBase(p, GALLERY_BASE);
   } catch (e) {
     // A game this couch can't make (Outlast alone: "Needs 2 of you"): not applicable, with Start a game's own reason (the test
-    // matrix's n/a), its square shot as it says so.
-    const why = String(e.message).split("\n")[0];
+    // matrix's n/a), its square shot as it says so. A sport's sheet for a couch of one that doesn't offer the game at all: n/a too,
+    // its Every kind of game shot as evidence (a finding: not even with a computer player).
+    let why = String(e.message).split("\n")[0];
+    if (SPORT && /no the tile/.test(why)) {
+      await E2E.shot(p, path.join(dir, "0-not-offered.jpg"), { whole: true }).catch(() => {});
+      why = `held off: Start a game offers no ${GALLERY_BASE} (Fantasy football) to ${CASE === "solo" ? "a couch of one" : "this couch"}`;
+      (r.findings ||= []).push(`Start a game: ${why.replace(/^held off: /, "")}, not even with a computer player`);
+    }
     if (!/held off/i.test(why)) throw e;
     await E2E.shot(p, path.join(dir, "0-held-off.jpg"));
     // Alone, where computer players make up the count (round e3o: the user's call): the held-off tile's way in, "Play it with a
@@ -1127,14 +1136,33 @@ async function snakeDraft(r) {
   const free = (s) => s.castaways.filter((c) => c.status === "active" && !(c.ownerIds || []).length).map((c) => c.id);
   const sheetOpen = () => p.locator("[data-draft-sheet-foot]").first().isVisible().catch(() => false);
   const openFace = async (id) => {
-    if (SPORT) {
-      await p.locator("[data-draft-search]").first().fill(castName(await stateOf(r.leagueId), id));
-      await p.locator(`${WALL} [data-tile="${id}"]`).first().waitFor({ timeout: 8000 });
+    // (A room re-drawing as a pick lands can swallow a tap: again on the room read afresh, three times at most.)
+    for (let i = 0; ; i++) {
+      if (SPORT) {
+        // Found as a person would: the name without its suffix, else the surname alone (a name's punctuation, "Ja'Marr", "A.J.", is
+        // the search's to read), paging on with Show more where the search lists others first ("Pitts" lists the Steelers before Kyle
+        // Pitts: a finding), the row then by its id.
+        const nm = castName(await stateOf(r.leagueId), id).split(" ").filter((w) => !/^(jr\.?|sr\.?|ii|iii|iv)$/i.test(w));
+        const row = p.locator(`${WALL} [data-tile="${id}"]`).first();
+        for (const q of [nm.join(" "), nm.at(-1)]) {
+          await p.locator("[data-draft-search]").first().fill(q);
+          if (await row.waitFor({ timeout: 4000 }).then(() => true).catch(() => false)) break;
+          for (let k = 0; k < 6 && !(await row.count()) && (await p.locator("[data-show-more]").count()); k++) {
+            await p.locator("[data-show-more]").first().click().catch(() => {});
+            await p.waitForTimeout(400);
+          }
+          if (await row.count()) break;
+        }
+      }
+      const t = p.locator(`${WALL} [data-tile="${id}"]`).first();
+      await t.evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+      await t.click({ timeout: 8000 }).catch(() => {});
+      if (await p.locator("[data-draft-sheet-foot]").first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) break;
+      if (i >= 2) throw new Error(`Draft: ${castName(await stateOf(r.leagueId), id)}'s sheet never opened in the room`);
+      (D.reopened ||= []).push(id);
+      await p.goto(room, { waitUntil: "domcontentloaded" });
+      await p.locator(`${WALL} [data-tile]`).first().waitFor({ timeout: 30000 });
     }
-    const t = p.locator(`${WALL} [data-tile="${id}"]`).first();
-    await t.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await t.click();
-    await p.locator("[data-draft-sheet-foot]").first().waitFor({ timeout: 8000 });
     await p.waitForTimeout(300);
   };
   const closeSheet = async () => {
@@ -1459,7 +1487,8 @@ async function browserLineup(r, n, k, want) {
     r.problems.push(`Ep ${n}: the playing seat's lineup didn't open from ${via === "tonight" ? "Tonight's strip" : "the game page's Edit lineup"}: ${String(e.message).split("\n")[0]}`);
     return `Ep ${k}: couldn't open the lineup (${via})`;
   }
-  const scope = (await p.locator("[data-moves-save]").count()) ? "[role=dialog]" : "body";
+  // (A sport's lineup is always the open sheet's: its game page lists your team's rows too.)
+  const scope = SPORT ? "[role=dialog]:visible" : (await p.locator("[data-moves-save]").count()) ? "[role=dialog]" : "body";
   const startersNow = () => p.locator(`${scope} [data-starter][aria-pressed="true"]`).evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-starter")))]);
   const tapStarter = async (id) => {
     const el = p.locator(`${scope} [data-starter="${id}"]`).first();
@@ -1469,11 +1498,53 @@ async function browserLineup(r, n, k, want) {
   };
   const st = await stateOf(r.leagueId);
   const offered = await p.locator(`${scope} [data-starter]`).evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-starter")))]);
+  // A sport's lineup by its slots (round e3n): a row's tap opens its list of who can take that place; a tap there swaps.
+  const options = () => p.locator(`${scope} [data-swap-list] [data-swap-to]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-swap-to")));
+  const pickOption = async (id) => {
+    await p.locator(`${scope} [data-swap-list] [data-swap-to="${id}"]`).first().click();
+    await p.waitForTimeout(250);
+  };
+  const sportSwapOne = async () => {
+    const first0 = (await startersNow())[0];
+    if (!first0) return;
+    await tapStarter(first0);
+    const o = (await options()).filter(Boolean);
+    if (o.length) await pickOption(o[0]);
+    else await tapStarter(first0);
+  };
+  const sportSet = async (wanted) => {
+    for (let round = 0; round < 3; round++) {
+      // Each starter not wanted: in his row's list a wanted player who fits, else to the bench.
+      for (const u of (await startersNow()).filter((id) => !wanted.includes(id))) {
+        await tapStarter(u);
+        const o = await options();
+        // (A row whose game has kicked off opens no list: it stays.)
+        if (!o.length) continue;
+        const inn = o.find((id) => id && wanted.includes(id) && !(st.castaways.find((c) => c.id === id)?.status === "eliminated"));
+        if (inn || o.includes("")) await pickOption(inn ?? "");
+        else await tapStarter(u);
+      }
+      // Each wanted player still on the bench: into an open slot, else for a starter not wanted.
+      for (const w of wanted.filter((id) => offered.includes(id))) {
+        if ((await startersNow()).includes(w)) continue;
+        await tapStarter(w);
+        const o = await options();
+        const out = o.find((id) => id === "") ?? o.find((id) => id && !wanted.includes(id));
+        if (out === undefined) {
+          if (o.length) await tapStarter(w);
+        } else await pickOption(out);
+      }
+      const now = await startersNow();
+      if (wanted.every((id) => now.includes(id) || !offered.includes(id))) break;
+    }
+  };
   // Week 2: Back out half-done (one change, no Save): the saved lineup is what it was.
   if (n === 2) {
     const saved = S().ActiveRosterLogic.lineupFor(st, epRow(st, k)?.id, r.pids[r.seats[0].username]) || [];
     const flip = offered.find((id) => !(saved.length ? saved : []).includes(id)) || offered[0];
-    await tapStarter(flip);
+    // A sport's sheet swaps through a row's list (round e3n): one real swap, the first starter's first option.
+    if (SPORT) await sportSwapOne();
+    else await tapStarter(flip);
     const halfDone = await startersNow();
     await E2E.shot(p, path.join(dir, `ep${n}-half-done.jpg`));
     const at = p.url();
@@ -1491,9 +1562,13 @@ async function browserLineup(r, n, k, want) {
     await E2E.shot(p, path.join(dir, `ep${n}-after-back.jpg`));
     await open();
   }
-  // Bench everyone not wanted, start everyone wanted (a full lineup can't take one more: bench first).
-  for (const id of await startersNow()) if (!want.includes(id)) await tapStarter(id);
-  for (const id of want) if (!(await startersNow()).includes(id) && offered.includes(id)) await tapStarter(id);
+  // Bench everyone not wanted, start everyone wanted (a full lineup can't take one more: bench first). A sport's sheet swaps through
+  // each row's list instead (round e3n: a tap opens who can take that place).
+  if (SPORT) await sportSet(want);
+  else {
+    for (const id of await startersNow()) if (!want.includes(id)) await tapStarter(id);
+    for (const id of want) if (!(await startersNow()).includes(id) && offered.includes(id)) await tapStarter(id);
+  }
   // A mis-tap (odd weeks from 3): a bench castaway tapped by mistake, then tapped again.
   if (n >= 3 && n % 2) {
     const wrong = offered.find((id) => !want.includes(id) && st.castaways.find((c) => c.id === id)?.status === "active");
@@ -3735,6 +3810,7 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
       }
       // The lineup sheet, when there's one to set (Change your lineup).
       let sheet = "";
+      let sportSheet = null;
       const change = p.locator("[data-week-change]:visible, [data-matchup-change]:visible").first();
       if (await change.count()) {
         await change.click().catch(() => {});
@@ -3742,6 +3818,8 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
         await settle(p, null);
         await E2E.shot(p, path.join(dir, `${tag}-3-lineup.jpg`), { pause: 0 });
         sheet = await textOf(p, "[role=dialog]:visible");
+        // Round e3n: every seat's sheet is a sport's (slot rows, each player's game), a seat behind at its own pace's too.
+        sportSheet = (await p.locator("[role=dialog]:visible [data-sport-lineup]").count()) > 0;
         await p.keyboard.press("Escape").catch(() => {});
       }
       // The league's own pages as this seat has them, and Home.
@@ -3752,10 +3830,11 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
         await E2E.shot(p, path.join(dir, `${tag}-${k}.jpg`), { pause: 0 });
         if (k !== "6-home") await fullShot(p, path.join(dir, `${tag}-${k}-full.jpg`));
       }
-      return { text, card, last, grid, matchup, sheet };
+      return { text, card, last, grid, matchup, sheet, sportSheet };
     });
     const checks = [];
     const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
+    if (look.sportSheet !== null) add("the lineup sheet is a sport's (slot rows, each player's game)", look.sportSheet, look.sportSheet ? "slot rows" : (look.sheet || "").replace(/\s+/g, " ").slice(0, 80), "[data-sport-lineup]");
     // The season table: each seat's record as the engine has it at this seat's mark, in the game's order.
     const shownWl = new Map(look.grid.map((g) => [g.name, (/(\d+)\D(\d+)(?:\D(\d+))?/.exec(g.wl) || []).slice(1).filter(Boolean).join("-")]));
     add("the season table's records", eng.table.every((t) => shownWl.get(t.name) === t.wl), look.grid.map((g) => `${g.name} ${g.wl}`).join(", "), eng.table.map((t) => `${t.name} ${t.wl}`).join(", "));
@@ -3773,7 +3852,10 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
     // The last result, as the card above the season says it ("Beat Forgetter · 154.4-91.1"); a seat behind is shown none (a finding
     // for the design round, not a fault the check can call: what it should see there is a design question).
     if (eng.last && eng.last.result && eng.last.opponent && !look.last) (r.findings ||= []).push(`${mark}: ${seat.label}, watched through Week ${eng.seen}, is shown no last result (its Week ${eng.last.episode}: ${eng.last.result} vs ${eng.last.opponent})`);
-    if (eng.last && eng.last.result && eng.last.opponent && look.last) {
+    // Out of the playoffs, the card is the final's (whoever's in it): its two named.
+    const finalCard = /the (final|championship)/i.test(look.last) && !new RegExp(`\\b${seat.label}\\b`, "i").test(look.last.replace(/the (final|championship)/i, ""));
+    if (finalCard) add("the final's card (a seat out of it)", eng.played.length > 0, look.last.slice(0, 90), "the final's two");
+    if (eng.last && eng.last.result && eng.last.opponent && look.last && !finalCard) {
       const word = eng.last.result === "win" ? /beat/i : eng.last.result === "loss" ? /lost to/i : /tied/i;
       const nums = `${pts1(eng.last.points)}.${pts1(eng.last.against)}`;
       const saw = look.last.replace(/[–−-]/g, ".");
@@ -3785,7 +3867,12 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
       const watching = /when you start watching/i.test(look.sheet);
       add("the lineup sheet says one lock", !(each && watching), look.sheet.slice(0, 160), "each player at his game's start, or when you start watching: one of them");
     }
-    if (eng.over) add("the champion named", !!eng.champion && new RegExp(eng.champion, "i").test(look.text), (/champion[^.]{0,60}/i.exec(look.text) || ["(none)"])[0], eng.champion || "(none)");
+    if (eng.over) {
+      // The champion: their row in the season table says so (its tag), and the week card offers no matchup once the game is over.
+      const row = look.grid.find((g) => g.name === eng.champion);
+      add("the champion's row says so", !!row && /champ/i.test(row.wl), row ? `${row.name} ${row.wl}` : "(no row)", `${eng.champion} · Champ`);
+      add("the week card once the game is over", !/a bye|nobody to play/i.test(look.card), look.card.slice(0, 100), "no matchup (the season's over)");
+    }
     if (seat === r.seats[0] && M.scoring.compared) add("every week's points: the engine against the oracle (from the kept lines)", M.scoring.wrong.length === 0, `${M.scoring.compared} seat-weeks, ${M.scoring.wrong.length} differ${M.scoring.wrong.length ? `: ${M.scoring.wrong.slice(0, 3).map((x) => `Wk ${x.week} ${x.seat} ${x.engine} vs ${x.oracle}`).join("; ")}` : ""}`, "the same to the cent");
     M.seats[seat.label] = { seen: eng.seen === Number.MAX_SAFE_INTEGER ? null : eng.seen, card: look.card, last: look.last, checks };
     log(`  ${seat.label}: ${checks.filter((c) => c.ok).length}/${checks.length}${checks.some((c) => !c.ok) ? ` NOT: ${checks.filter((c) => !c.ok).map((c) => c.what).join("; ")}` : ""}`);
@@ -4024,6 +4111,15 @@ async function runHeld(fx) {
     (r0.checkpoints ||= {})[real] = { ...r.checkpoints[real], stale: undefined };
     r = r0;
     (r.resumedFrom ||= []).push({ checkpoint: real, at: new Date().toISOString() });
+    // The weekly moves' frames of every episode this replay plays again go (a pack never mixes two passes' frames: round e3n's
+    // reviewer read Week 2's result "flip" across two passes).
+    const playedTo = /-moves$/.test(real) ? (r0.next || 1) : (r0.next || 1) - 1;
+    const movesDir = path.join(OUT, "moves");
+    if (fs.existsSync(movesDir))
+      for (const f of fs.readdirSync(movesDir)) {
+        const m = /^ep(\d+)-/.exec(f);
+        if (m && Number(m[1]) > playedTo - (/-moves$/.test(real) ? 0 : 0)) fs.rmSync(path.join(movesDir, f), { force: true });
+      }
     save(r);
   }
   if (!r) {

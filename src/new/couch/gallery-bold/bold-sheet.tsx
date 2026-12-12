@@ -195,10 +195,11 @@ function ownTeamsOf(spec: Spec): boolean {
 }
 
 const PLAIN_LOCK: Record<"live" | "own", { title: string; line: (input: Input, ownTeams: boolean) => string }> = {
-  live: { title: "Together", line: (input) => `Everyone's move for each ${input.ep} locks when it ${input.sport ? "starts" : "airs on TV"}.` },
+  // A sport's lineup locks each player at his own kickoff at either pace: what the pace changes is when you see results (round e3n).
+  live: { title: "Together", line: (input) => (input.sport ? "Everyone sees results as the games end. Lineups lock at each player's kickoff." : `Everyone's move for each ${input.ep} locks when it airs on TV.`) },
   own: {
     title: "At your own pace",
-    line: (input, ownTeams) => `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
+    line: (input, ownTeams) => input.sport ? `Results wait until you've caught up; lineups still lock at each player's kickoff. Nobody's cut off.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}` : `Your move for each ${input.ep} locks when you start watching it. Nobody's cut off; the standings sit at different ${input.eps} for different people.${ownTeams ? " The draft is together first; once it starts, no one new can join." : ""}`,
   },
 };
 /** The Start bar's who: who Start tells, and the computer players beside you. */

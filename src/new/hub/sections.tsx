@@ -290,7 +290,8 @@ export function UpNext({ home, show, couch }: { home: Home; show: HomeShow; couc
   } else if (kind === "set" && up) {
     // At your own pace a move waits until you start watching (round e3r §8; E3 fixed the show's screens, the hub said airtime still).
     const own = show.games.length > 0 && show.games.every((g) => g.ownPace);
-    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: own ? "Change anything until you start watching" : "Change anything until it airs", to: href };
+    // A sport's week locks player by player (round e3n's check: the strip said "until it airs").
+    plate = { tag: tagOf(up.number), tone: "set", title: `All set for ${tagOf(up.number, "short")}`, line: show.sportsLeague ? "Change anyone until his game kicks off" : own ? "Change anything until you start watching" : "Change anything until it airs", to: href };
   }
   const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").

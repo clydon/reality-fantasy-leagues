@@ -385,7 +385,7 @@ checks only). Each representative game runs the lean way (above) and is judged o
 | 22 | solo | Beat the bot (`beatbot`) | alone against a computer player | Survivor | to run |
 | 23 | season | Stages (`minis`, `halves`, `redraft`) | a season in parts, where you are in it | Challenge 41 | to run |
 | 24 | season | Two shows (`twoshows`) | one game across two shows | Survivor + Traitors | to run |
-| 25 | sports | NFL lineup (a sport's fantasy) | a sport's week, its stats, players by team | a recorded NFL season | needs a sports tape |
+| 25 | sports | NFL lineup (a sport's fantasy) | a sport's week, its stats, players by team | the 2025 NFL season, taped whole (`sports-tape.js`) | run four ways (`--base=nfl`: couch and bots, own and live; solo offered no season game: BACKLOG 469 (g)), every mark passing, every week's points against the oracle; designed (round e3n), story waiting on the user (BACKLOG 469) |
 | 26 | sports | NFL pick'em (one sheet a week) | a week of games as one move | a recorded NFL season | needs a sports tape |
 | 27 | sports | A daily game (MLB or NBA) | a day's lock, a sport that plays daily | a recorded MLB/NBA stretch | needs a sports tape |
 

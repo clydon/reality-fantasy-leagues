@@ -414,7 +414,8 @@ function DraftList({
   // guards sat among the stars: round 21's first render); with no numbers, the pool's order.
   const found = list
     .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || c.name.toLowerCase().includes(term) || (c.tribe?.name ?? "").toLowerCase().includes(term)))
-    .sort((a, b) => (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
+    // A search's own words first: a player named for it before his team's ("Pitts" is Kyle Pitts before the Steelers: round e3n).
+    .sort((a, b) => (term ? Number(!a.name.toLowerCase().includes(term)) - Number(!b.name.toLowerCase().includes(term)) : 0) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
   return (
     <div data-draft-list className="px-4 pb-5 pt-3">
       <label className="relative block">
@@ -1364,6 +1365,8 @@ function markRevealSeen(leagueId: string) {
 }
 
 function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowData; game: DraftGame }) {
+  // An athlete by surname (castName, through the room's names), a show's cast by first name.
+  const nm = useContext(CastNames);
   const seenRaw = useSyncExternalStore(
     (l) => {
       revealListeners.add(l);
@@ -1420,7 +1423,7 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
                       <div className="nd-flip-front flex items-end p-[5px] text-white">
                         <Face src={c?.photo ?? null} name={c?.name} out={c?.left} className="absolute inset-0 -z-10 size-full" />
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
-                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-[13px]"}`}>{first(c?.name ?? "")}</b>
+                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-[13px]"}`}>{nm.name(c?.name)}</b>
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-[11px] font-extrabold text-chyron-foreground">×{n}</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />

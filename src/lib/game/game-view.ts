@@ -32,6 +32,8 @@ export interface CastFace {
   /** What qualifies them beside their name (the decision "A face carries its qualifier"): a sport's position ("WR", "1B"), a crew's
    *  role; filled on the phone from the season's roster (src/new/sports/faces.ts), absent where there's none. */
   role?: string | null;
+  /** A sport's player's jersey number ("1", "00"), from his roster (stamped per read: server/cast-props.ts castNumbers). */
+  number?: string;
   /** Left the game, as far as you've seen (a finalist too: `knocked` says who was knocked out). */
   left: boolean;
   /** The show's winner (the Sole Survivor: out on the finale with a winner's exit), as far as you've seen: never "went home". */
@@ -147,6 +149,12 @@ export interface LineupMove {
    * (src/lib/lineup-slots.ts). Null for a lineup without slots, or without the cast's properties to read.
    */
   lineupSlots: { labels: string[]; widths: number[]; fits: Record<string, number[]>; summary: string } | null;
+  /**
+   * Round e3n: a sport's week, each player's game in it as the lineup decides on it: the other side (`vs`, its name as the linked game
+   * names it), its kickoff (`at`), whether it has kicked off (`locked`); `bye` for a player whose team has no game that week. Absent
+   * for a game whose week isn't a sport's.
+   */
+  games?: Record<string, { vs: string | null; at: string | null; locked: boolean; bye: boolean }>;
 }
 
 export interface PickMove {
@@ -343,6 +351,8 @@ export interface GameView extends GameRefIn {
   to: number | null;
   /** Its draft before it starts (draft-soon.ts): when it starts by itself, why it can't yet, who starts it, whether that's due. */
   draftSoon: DraftSoon | null;
+  /** Round e3n: a snake draft under way (its picks being made): nobody has a team yet, the draft is the move. */
+  drafting: boolean;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
   /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
@@ -502,7 +512,11 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const everyone = tableOf(view, me, userOf, calls?.right).map((r) => (weekly ? { ...r, weeks: weeksOrLines(view, r.playerId) } : pickWeekly ? { ...r, weeks: pickWeeksOf(view, r.playerId) } : r));
   const table = isPublic ? poolTop(everyone) : everyone;
   const catchUp = catchingUp ? { week: (seen as number) + 1, latest: StateLogic.SpoilerLogic.latestWithResults(full) } : null;
-  const lineup = seat && pieces.hasActiveRoster ? lineupOf(view, me, now) : null;
+  // Round e3n: while a snake draft is under way nobody has a team yet: no lineup to set (the draft is the move).
+  const drafting = draftingNow(full);
+  // A seat catching up at its own pace reads its week's games from the whole game (its copy stops at what it has seen), shown and never
+  // locked: the week stays open until it shows the results (round e3n).
+  const lineup = seat && pieces.hasActiveRoster && !drafting ? lineupOf(view, me, now, catchingUp ? full : undefined) : null;
   const pick0 = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
   // A pool's pick open ahead of the week the seat is on, the same way (E3's pool, the user 2026-12-09).
   const ahead0 =
@@ -537,7 +551,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // The grid's next column: whose lineup or pick is in (weekProgress), or whose answers are (the server's); never what.
   // Before anyone has a team (a draft not started, or a blind draft not revealed) there's no lineup to set: no next column, never
   // "Set" for a seat with nobody to start (round 5 of the game preview: the stage a game in stages leads with before its draft).
-  const teamsYet = !StateLogic.piecesOf(view).hasRoster || full.castaways.some((c) => (c.ownerIds ?? []).length > 0);
+  const teamsYet = !StateLogic.piecesOf(view).hasRoster || (full.castaways.some((c) => (c.ownerIds ?? []).length > 0) && !draftingNow(full));
   const nextIn = over || !teamsYet
     ? null
     : progress && progress.episode > through && !isPublic
@@ -580,6 +594,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),
+    drafting,
     table,
     you: table.find((r) => r.you) ?? null,
     players: everyone.length,
@@ -891,6 +906,7 @@ export function castOf(view: LeagueState): CastFace[] {
   const defs = (view as { castPropDefs?: { key: string; main: boolean }[] }).castPropDefs ?? [];
   // Never gender, unless a rulebook marks it main: every season has it (cast properties), and a sport's face says its position.
   const mainKey = (defs.find((d) => d.main) ?? defs.find((d) => d.key !== "gender"))?.key;
+  const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
   return view.castaways.map((c: Castaway) => {
     const tribe = tribes.get(c.tribeId);
     const left = c.status === "eliminated";
@@ -902,6 +918,7 @@ export function castOf(view: LeagueState): CastFace[] {
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribe ? { name: tribe.name, colour: tribe.color } : null,
       ...(role ? { role } : {}),
+      ...(numbers?.[c.id] ? { number: numbers[c.id] } : {}),
       left,
       ...(left && StateLogic.isWinnerExit(view, c.exitMethod) ? { won: true } : {}),
       knocked: isKnockedOut(view, c),
@@ -1056,7 +1073,7 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
   };
 }
 
-function lineupOf(view: LeagueState, me: string, now?: number): LineupMove | null {
+function lineupOf(view: LeagueState, me: string, now?: number, whole?: LeagueState): LineupMove | null {
   const ep = StateLogic.currentEpisode(view);
   if (!ep) return null;
   // BACKLOG 47 (Round 5, B2): someone knocked out (a cut, a race won, one left) has no lineup to set: the server refuses it.
@@ -1089,8 +1106,58 @@ function lineupOf(view: LeagueState, me: string, now?: number): LineupMove | nul
     set: starters.length >= need,
     // Only when something stands in: a first week (or a lineup whose every starter has gone) carries nothing in.
     carried: AR.lineupIsCarried(view, ep.id, me) && starters.length > 0,
-    lineupSlots: slotsOf(view, mine.map((c) => c.id)),
+    // Every owned player's (round e3n: the matchup sheet labels the other side's nine by their slots too, in one order).
+    lineupSlots: slotsOf(view, [...new Set([...mine.map((c) => c.id), ...view.castaways.filter((c) => (c.ownerIds ?? []).length > 0).map((c) => c.id)])]),
+    ...((() => {
+      const games = gamesOf(view, ep, mine, now) ?? (whole ? shownGamesOf(whole, ep.number, mine, now) : null);
+      return games ? { games } : {};
+    })()),
   };
+}
+
+/** Round e3n: a snake draft still to come or under way: no pick made and nobody with a team yet, or its picks made fewer than every
+ *  seat's roster. */
+function draftingNow(state: LeagueState): boolean {
+  const s = state as LeagueState & { draftOrder?: string[]; draftPicksMade?: number };
+  if ((StateLogic.gameOf(state).get as { order?: string } | undefined)?.order !== "snake") return false;
+  if (!s.draftPicksMade) return !(state.castaways ?? []).some((c) => (c.ownerIds ?? []).length > 0);
+  return !!s.draftOrder?.length && s.draftPicksMade < s.draftOrder.length * StateLogic.rosterSize(state);
+}
+
+/** Round e3n: each of your players' game this week (LineupMove.games), from the week's stamped games (air-times.ts: gameStarts,
+ *  holdingGames, gameTeams, byeTeams); null for a week with none (a show's episode). */
+function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: LeagueState["castaways"], now?: number): LineupMove["games"] | null {
+  type Games = { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]>; gameTeams?: Record<string, string[]>; byeTeams?: string[] };
+  const own = ep as typeof ep & Games & { shownGames?: Games };
+  // A seat catching up sees the week's games without their locks (air-times.ts stampShownGames): open until it shows the results.
+  const shown = !own.gameStarts || !Object.keys(own.gameStarts).length;
+  const e: Games = shown ? (own.shownGames ?? {}) : own;
+  if (!e.gameStarts || !Object.keys(e.gameStarts).length) return null;
+  const byes = new Set((e.byeTeams ?? []).map((t) => t.toLowerCase()));
+  const teamOf = new Map((view.tribes ?? []).map((t) => [t.id, t.name]));
+  const t = now ?? Date.now();
+  const out: NonNullable<LineupMove["games"]> = {};
+  for (const c of mine) {
+    const event = (e.holdingGames?.[c.id] ?? [])[0];
+    const team = (c.tribeId ? teamOf.get(c.tribeId) : null) ?? null;
+    if (!event) {
+      out[c.id] = { vs: null, at: null, locked: false, bye: !!team && byes.has(team.toLowerCase()) };
+      continue;
+    }
+    const at = e.gameStarts[event]?.at ?? null;
+    const sides = e.gameTeams?.[event] ?? [];
+    const vs = sides.find((s) => !team || s.toLowerCase() !== team.toLowerCase()) ?? null;
+    out[c.id] = { vs, at, locked: !shown && !!at && Date.parse(at) <= t, bye: false };
+  }
+  return out;
+}
+
+/** Round e3n: a week's games as a seat catching up sees them, from the whole game's same week: who each player faces and a bye,
+ *  nothing locked (its week stays open until it shows the results). */
+function shownGamesOf(whole: LeagueState, n: number, mine: LeagueState["castaways"], now?: number): LineupMove["games"] | null {
+  const ep = whole.episodes.find((e) => e.number === n);
+  const games = ep ? gamesOf(whole, ep, mine, now) : null;
+  return games ? Object.fromEntries(Object.entries(games).map(([id, g]) => [id, { ...g, locked: false }])) : null;
 }
 
 /** A lineup's slots as the sheet reads them (LineupMove.lineupSlots), or null. */

@@ -186,7 +186,9 @@ draft room (a 15-round snake: the Tinkerer's picks found by name in the room's s
 
 **Time passing.** Moving a sport's clock moves **every time in the run's rows** with it (run-checkpoint's capture and restore by the
 amount: a lineup set before a game started still was when the game is scored; the engine counts whoever was in at each kickoff), and
-each checkpoint keeps the tape's shift, so a restore puts the tape back in step.
+each checkpoint keeps the tape's shift, so a restore puts the tape back in step. A restore also refills the season's people from the
+tape's rosters as they stood then (`castFromEvents`), so a fact kept after the checkpoint was taken (a jersey number, migration 0476)
+is there in the look.
 
 **Checkpoints and marks.** `made`, `drafted`, `ep<n>-moves`, `ep<n>-day` (the week in progress: every game day but its last played, a
 Monday night still to come), `ep<n>`, `last`. The marks follow the game's span (Weeks 1 to 17): `first` (Week 1's moves), `mid` (`ep9`),
@@ -195,7 +197,7 @@ Monday night still to come), `ep<n>`, `last`. The marks follow the game's span (
 **A sport's mark** reads, for each seat as itself at 390: the game page (first view and whole), the matchup sheet, the lineup sheet when
 there's one to set, the league's Games and Schedule tabs and Home. Its checks: the season table's records and order against the engine at
 the seat's mark, nothing past the mark (own pace), this week's opponent on the week card, the last result's card, the lineup sheet saying
-one lock, the champion at the end, and once a mark **every week's points: the engine against the oracle** (each seat's starters' lines as
+one lock and being a sport's (slot rows: `[data-sport-lineup]`, a seat behind's too), the champion at the end, and once a mark **every week's points: the engine against the oracle** (each seat's starters' lines as
 the app kept them, scored at the game's table by `tools/gameplay-bench/campaign/sports-oracle.cjs`).
 
 **Things that bit (sports).**
