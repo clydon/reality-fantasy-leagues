@@ -339,7 +339,35 @@ Newest first. The plan or archive section named holds the detail.
   end and the merge's refill designed and built; the user's three calls built on their recs (BACKLOG 465). Next: the
   betting pool (14), as a playthrough design round. **Confirm with a look from a checkpoint, never a replay** (the guide's first section; the driver refuses a
   needless `run --again`).
-  **The betting pool's playthrough design round (round e3b, 2026-12-11, lane `rfl-bank` on port 3120 / e2e-serve 3121, branch `e3-bank` off e3-outlast; not pushed; **the rules as of 2026-12-12: open by default** (a bank of 500 plus 100 use-or-lose bonus bets an episode, no limits unless the maker sets them, a right stake wins 2× / 1× / 3×, split bets "Cirie or Angelina" at 1½× a share: the wallet in `src/lib/game/wallet/`; six ways, every mark passing); **the own-pace reveal** (the move before Reveal, "Have you started Ep 6?"); stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 and https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6; pushed to master 2026-12-12 (6cc680cc, the user's OK); BACKLOG 466's open list next in the same lane):** `e2e-play.js --base=bank` six ways; one bank everywhere, the empty bank and never-bet said, nights and the end in the bank's terms, the false place arrows fixed for every game of questions, and the season graph in points wherever points decide (the user, 2026-12-11). Next (the user, 2026-12-12): **the sports tape and the NFL lineup** in a fresh session, its own lane off master (PLAN-e2e-games.md rows 25 to 27 and its prerequisite, the tape: extra high), with BACKLOG 466's open list alongside in `rfl-bank` (a split bet on the reveal and the watch along first). BACKLOG numbers: the main checkout's uncommitted 465 (Score it, typed) and 466 (the Reddit badge) clash with master's 465 (Outlast) and 466 (the betting pool): renumber them 467 and 468 when they're committed.
+  **The betting pool's playthrough design round (round e3b, 2026-12-11, lane `rfl-bank` on port 3120 / e2e-serve 3121, branch `e3-bank` off e3-outlast; not pushed; **the rules as of 2026-12-12: open by default** (a bank of 500 plus 100 use-or-lose bonus bets an episode, no limits unless the maker sets them, a right stake wins 2× / 1× / 3×, split bets "Cirie or Angelina" at 1½× a share: the wallet in `src/lib/game/wallet/`; six ways, every mark passing); **the own-pace reveal** (the move before Reveal, "Have you started Ep 6?"); stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 and https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6; pushed to master 2026-12-12 (6cc680cc, the user's OK); BACKLOG 466's open list next in the same lane):** `e2e-play.js --base=bank` six ways; one bank everywhere, the empty bank and never-bet said, nights and the end in the bank's terms, the false place arrows fixed for every game of questions, and the season graph in points wherever points decide (the user, 2026-12-11). Next (the user, 2026-12-12): **the sports tape and the NFL lineup**, below ("The sports tape and the NFL lineup: the next session"). BACKLOG numbers: the main checkout's uncommitted 465 (Score it, typed) and 466 (the Reddit badge) clash with master's 465 (Outlast) and 466 (the betting pool): renumber them 467 and 468 when they're committed.
+  **The sports tape and the NFL lineup: the next session (chosen by the user 2026-12-12; PLAN-e2e-games.md "Sports", order step 4,
+  rows 25 to 27).** A fresh session in its own lane: `node scripts/lane.js new sports-tape --port <free> --branch e3-sports`, then
+  base the branch on `e3-bank` (master plus this note) or on master once it's pushed; its own DB; never the main checkout's server or
+  database. **Model and effort (the plan's rule):** Opus 5.5 at **extra high** for the tape and its scoring path (sports data feeding
+  scoring is an engine rule every sports game reads), then **high** for the NFL lineup's playthrough design round.
+  **What a sports tape is:** a recorded stretch of real games and stats from the APIs (ESPN first; never GPT for stats: memory
+  sports-data-apis), replayable like a show's tape so `e2e-play.js` can play a season week by week with a clock. **What exists:**
+  `scripts/dev-test/espn-snapshot.js` records a league's season in `fake-espn.js`'s input (teams, rosters, calendar, games, box
+  scores) to `.ui-atlas/fixtures/espn/` (gitignored; real names stay local); the main checkout holds `football-nfl-2026-11-15.json`
+  (32 teams, 272 games, 137 finished when recorded: copy it to the lane, or record a whole finished season); `nfl-slate-fixture.js`
+  serves a recording on the process's clock; `check-sports-own-pace.js` (own pace for a sport: never more than one game behind,
+  BACKLOG 218's rule as built), `check-sport-week.js`, `check-sports-waivers.js`, `check-sports-through-playoffs.js` and ~20 more
+  `check-sports-*.js`; the explorer's generated sports worlds and `tools/gameplay-bench/campaign/sports-oracle.cjs` (a sport's
+  scoring restated apart from the engine). **What's missing:** the E3 driver plays shows only (`--base` is fantasy, lives, outlast,
+  bank); no tape advances a sport's clock week by week for it, and no sport's checks, flows or looks are in it.
+  **The step, in order:** (1) the tape: decide its form from what exists (a whole finished NFL season is the likely first one),
+  record it, and make it load and replay on a lane DB the way a show's does (checkpoints and `look --mark` must work on it); (2) the
+  E3 driver's first sport base, the NFL lineup (row 25: a sport's week, its stats, players by team), couch, solo and bots, own and
+  live pace (a sport has no strict pace; own pace is BACKLOG 218's one-game rule), every mark passing; (3) the playthrough design
+  round as the guide has it (Intent, PFD, Impeccable, one check, one batch, a story at 390, then pause for the user). Rows 26 (NFL
+  pick'em) and 27 (a daily MLB or NBA game) follow on the same tape machinery.
+  **Read first:** docs/E3-PLAYTHROUGH-GUIDE.md (a playthrough design round; confirm with `look --mark`, never a replay),
+  PLAN-e2e-games.md "Sports", PLAN-sports-ready.md, PLAN-sports-data.md, docs/UI-REVIEW-MAP.md ("A sport's capability"), and the
+  memories on sports: sports aren't shows to users (design from sports apps), spoiler shield (held by default), sports own-clock
+  timing, organize by the game, player picker everywhere, NFL play log, couch shielded from sports, sports game scope and timing.
+  **Carried in from the betting pool's round:** the old game page (a sport's, a one-episode game) keeps Reveal its only button,
+  though it asks first (BACKLOG 466); design it here. **Rules:** zt rows only, no paid AI keys, ESPN asked sparingly (recorded once,
+  cached), no pushes without the user's OK and never on a Wednesday.
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 
