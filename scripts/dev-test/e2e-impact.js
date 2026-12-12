@@ -234,6 +234,7 @@ function analyze(changes) {
     }
     if (f === "scripts/dev-test/ui-review.js") return is("review", "the review stage's packer (its packs, not the runs)");
     if (f === "scripts/dev-test/e2e-serve.js") return is("tooling", "the server the runs read (nothing in a run changes)");
+    if (f === "scripts/dev-test/check-own-pace.js") return is("tooling", "its own check (node scripts/dev-test/check-own-pace.js), not a run's");
     if (/^scripts\/dev-test\/(e2e-create|browser|playtest|tapes|motion|overlaps|test-art)\.js$/.test(f)) return is("harness", "a tool the runs play through");
     if (/^(package(-lock)?\.json|next\.config\.\w+|tsconfig\.json|postcss\.config\.\w+|eslint\.config\.\w+)$/.test(f)) return is("config", "the build's settings: the dev server restarts");
     if (/^db\/[^/]+\.js$/.test(f)) return is("results", "a job or research that writes as the season plays (results filed, the clock's jobs)");

@@ -248,6 +248,9 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   // A8's: a wager says its stake; an order or confidence its names in order; chips each one's; a split its numbers.
   if (q.wager !== null && v && typeof v === "object" && "answer" in (v as object)) {
     const bet = v as { answer: unknown; stake?: number };
+    // A split bet reads "Cirie or Angelina", as the game page's row (the user, 2026-12-12: "and" or "+" read as both needed).
+    if (q.split && Array.isArray(bet.answer) && bet.answer.length > 1)
+      return `${(bet.answer as string[]).map((id) => first(cast.get(id)?.name ?? "someone")).join(" or ")} (${bet.stake ?? 0} staked)`;
     return `${answerWords({ ...q, wager: null }, bet.answer, cast)} (${bet.stake ?? 0} staked)`;
   }
   if ((q.answer === "order" || q.answer === "confidence") && Array.isArray(v)) return (v as string[]).map((id) => first(cast.get(id)?.name ?? "someone")).join(" › ");

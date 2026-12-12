@@ -928,7 +928,8 @@ this season: word it from the moment's short name, or pick a shorter counted mom
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
 **466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast; not pushed;
-waiting on the user's review: story https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5).** E3's coverage map row 14: `e2e-play.js --base=bank`
+the user moving to merge 2026-12-12: stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 (the pool, split bets) and
+https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6 (the own-pace reveal)).** E3's coverage map row 14: `e2e-play.js --base=bank`
 (the Tinkerer's stakes in the browser at 390, a mis-tap, Back and a changed mind; the Fan all in from Ep 5, the bank that runs out; the
 Drive-by never bets; the Forgetter forgets Ep 4; the banks graded by the engine, AnswerLogic.grade). Six ways, every week's moves in the
 browser, every guard held. Three reviewers on the looks (.ui-atlas/review/e3b/review.md); papers docs/design-round/e3b-spec.md,
@@ -974,8 +975,17 @@ bank each episode, so one bet can be 150; the bets' own most gone (`wager: "tota
 the driver's "no night over a third" check dropped (the biggest night noted). **Then open by default (the user, the same evening:
 "the straight forward nonrestrictive approach is the default"):** the base is a bank of 500 and 100 bonus bets, no limits; both limits
 stay as settings. **Split bets (the user, 2026-12-12):** "Can't decide? Pick two" on the who-bets, each pick 1½× on its share, two at
-most, at least 10 on each in 20s, the lost half covered by bonus bets, on by default (e3b-spec.md "Split bets"). Size: built; the
-calls S to M each.
+most, at least 10 on each in 20s, the lost half covered by bonus bets, on by default (e3b-spec.md "Split bets"). **Said plainly (the user, 2026-12-12: "+" read as both, "each to win" as sums):** a split reads
+"Cirie or Angelina · 40 to win +30" (the whole stake, the shape of every row), "Either one wins +30" over "20 on each" in the sheet,
+the tag "wins ¾×" (the whole stake's; a single's "wins 2×"), and "Cirie or Angelina (40 staked)" wherever bets are listed (answerWords:
+the Bets tab, the person sheet). **The own-pace reveal (designed and built 2026-12-12, e3b-reveal-*.md):** the move first while it's
+undone ("Place your bets for Ep 6 · Open until you start watching", the reveal plain below; once in, "Your bets for Ep 6 are in ·
+Change" and the reveal yellow); Reveal with the move undone asks "Have you started Ep 6?" (Not yet · Place my bets / Yes · Reveal
+Ep 6, the bonus bets that lapse said once); Tonight's strip and ask read every game of questions; the reveal's last screen names the
+move in the game's words; the driver's `pace-ask` flow checks it. **Unreviewed, listed:** a split bet on the reveal's beat and on the
+watch along's rows; the behind card's two muted hold lines above the move; the old game page (sports, one-episode games) keeps the
+reveal its only button, though it asks first; other own-pace games of questions (the sheet) not run; the PFD and Impeccable passes on
+the reveal were my check against R1-R5, not separate skill runs. Size: built; the calls S to M each.
 
 **465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
 2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design approved by the user 2026-12-11: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`
