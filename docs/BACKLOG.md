@@ -982,10 +982,14 @@ the Bets tab, the person sheet). **The own-pace reveal (designed and built 2026-
 undone ("Place your bets for Ep 6 · Open until you start watching", the reveal plain below; once in, "Your bets for Ep 6 are in ·
 Change" and the reveal yellow); Reveal with the move undone asks "Have you started Ep 6?" (Not yet · Place my bets / Yes · Reveal
 Ep 6, the bonus bets that lapse said once); Tonight's strip and ask read every game of questions; the reveal's last screen names the
-move in the game's words; the driver's `pace-ask` flow checks it. **Unreviewed, listed:** a split bet on the reveal's beat and on the
-watch along's rows; the behind card's two muted hold lines above the move; the old game page (sports, one-episode games) keeps the
-reveal its only button, though it asks first; other own-pace games of questions (the sheet) not run; the PFD and Impeccable passes on
-the reveal were my check against R1-R5, not separate skill runs. Size: built; the calls S to M each.
+move in the game's words; the driver's `pace-ask` flow checks it. **The open list, worked 2026-12-12 (after 6cc680cc):** ~~a split bet on the
+reveal's beat and the watch along's rows~~ (neither names a bet's picks: totals only); ~~the Bets tab's "answers and stakes" read a
+split as "No answer"~~ ("Jonathan or Angelina · staked 40", the right pick's face); ~~a bet that didn't settle showed 0 with no
+reason~~ ("Who wins immunity? It didn't happen: it doesn't count, every stake back."); ~~the behind card's two muted hold lines~~ (one:
+"Results wait until you've watched · this game only"; "how your team did" was said in a game of bets: "how you did"). **Moved:** the
+old game page (sports, one-episode games) keeping Reveal its only button goes to the sports tape's round; other own-pace games of
+questions to the sheet's round (row 10). **Still listed:** the PFD and Impeccable passes on the reveal were my check against R1-R5,
+not separate skill runs. Size: built; the calls S to M each.
 
 **465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
 2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design approved by the user 2026-12-11: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`

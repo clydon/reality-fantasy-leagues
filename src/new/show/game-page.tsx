@@ -307,7 +307,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
           label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
-          note: paced ? "results for this game, at your own pace" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
+          note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
           busy: revealing,
           go: () => (paced ? (moveDue ? setAsking(true) : void revealHere()) : nav.push(paths.reveal(seasonId, revealEp))),
           move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,

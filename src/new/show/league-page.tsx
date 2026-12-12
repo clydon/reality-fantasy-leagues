@@ -404,7 +404,8 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
           {eps} {out > from ? "are" : "is"} out
         </b>
         <small className="text-[13px] text-muted-foreground">
-          {wg.through > 0 ? <>This game holds at {epName(show.words, wg.through, "short")} until you&apos;ve watched</> : <>Watch it to see how your team did</>} · {reveal.note}
+          {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
+          {wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
         </small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
@@ -1308,7 +1309,10 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 .sort((a2, b2) => Number(b2.you) - Number(a2.you) || (b2.earned ?? 0) - (a2.earned ?? 0))
                 .map((pp) => {
                   const a = answerOf(pp.answer);
-                  const f = typeof a === "string" ? faces.get(a) : null;
+                  // A split bet (two picks): "Stephenie or Angelina", the face of the right one when there is one (the user, 2026-12-12).
+                  const two = Array.isArray(a) && a.length > 1 ? (a as string[]) : null;
+                  const rightIn = two?.find((id) => answerIds.includes(id));
+                  const f = typeof a === "string" ? faces.get(a) : two ? faces.get(rightIn ?? two[0]) : null;
                   const st = stakeOf(pp.answer) ?? 0;
                   const e = pp.earned ?? 0;
                   return (
@@ -1317,7 +1321,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                       <span className="min-w-0">
                         <b className="block truncate text-[16px]">{pp.you ? "You" : firstName(pp.name)}</b>
                         <small className="text-[13.5px] text-muted-foreground">
-                          {f ? firstName(f.name) : typeof a === "string" ? a : "No answer"}
+                          {two ? two.map((id) => firstName(nameOf(id))).join(" or ") : f ? firstName(f.name) : typeof a === "string" ? a : "No answer"}
                           {st ? ` · staked ${st}` : ""}
                         </small>
                       </span>
@@ -1326,6 +1330,12 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                     </div>
                   );
                 })}
+              {/* A bet that didn't settle (no one to answer it that episode): said, so its row's 0 has a reason (the review of 2026-12-12). */}
+              {!answerIds.length && (x.verdict as { state?: string } | null)?.state === "off" && (
+                <p data-said-off className="mt-2 text-[14px] text-muted-foreground">
+                  {x.ask} {(x.verdict as { why?: string }).why || "No result"}: it doesn&apos;t count, every stake back.
+                </p>
+              )}
               {answerIds.length > 0 && (
                 <p className="mt-2 text-[14px] text-muted-foreground">
                   {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}.{" "}
