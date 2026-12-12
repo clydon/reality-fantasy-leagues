@@ -27,13 +27,14 @@
 //   T.read(name) the recording (cached); T.weeksOf(tape) each week { n, type, value, label, from, to, games, days: [{ day, first,
 //   last, end }] } (n as a full slate numbers them: the regular season's 1 to 18, its playoffs on from 19); T.leagueOf(run);
 //   T.register(league, tape) a run's league served, its clock unset; T.drop(league); T.shiftOf(league); T.momentOf(league);
-//   await T.clockTo(pool, league, at, ahead) the run's clock moved so the tape's moment `at` is `ahead` ms from now: the stand-in
-//   shifted, and the rows the app keeps from it (the season's episodes and games, its slate's windows) moved with it, its cache
-//   cleared; T.moveBy(league, ms) the shift alone moved (a checkpoint restore moves the rows itself); T.forget(pool, league) the
+//   await T.clockTo(pool, league, at, ahead, { roots }) the run's clock moved so the tape's moment `at` is `ahead` ms from now: the
+//   stand-in shifted, every time in the run's rows moved with it (roots: time passing for everything the run kept; without, only the
+//   rows the tape's times live in), its cache cleared; T.moveBy(league, ms) the shift alone moved (a checkpoint restore moves the rows itself); T.forget(pool, league) the
 //   league's cache rows cleared; await T.ensure(port) the stand-in started unless it answers.
 //
-// Needs: the recording (espn-snapshot.js record --season=2025, in ~/rfl-tapes/sports/). State: .ui-atlas/e2e/sports-tape/leagues.json
-// (each run's league, its tape and shift: every process that serves or moves it reads the file). zt leagues only.
+// Needs: the recording (espn-snapshot.js record --season=2025, in ~/rfl-tapes/sports/). State: .ui-atlas/e2e/sports-tape/leagues/, a
+// file a run's league (its tape and shift: every process that serves or moves it reads them; runs side by side write their own).
+// zt leagues only.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
@@ -128,20 +129,50 @@ function weeksOf(tape) {
   return out;
 }
 
-// ---------- the runs' leagues (the state file) ----------
+// ---------- the runs' leagues (a file each: runs side by side never write over each other's) ----------
 
+const LEAGUES = path.join(DIR, "leagues");
+const fileOf = (league) => path.join(LEAGUES, `${league.replace(/[^a-z0-9-]+/gi, "__")}.json`);
+/** Every run's league on the tape: { leagues: { [league]: { tape, shiftMs, at } } } (STATE, the single file it was kept in before,
+ *  read too for a league with none of its own). */
 function readState() {
+  const out = { leagues: {} };
   try {
-    return JSON.parse(fs.readFileSync(STATE, "utf8"));
+    Object.assign(out.leagues, JSON.parse(fs.readFileSync(STATE, "utf8")).leagues || {});
   } catch {
-    return { leagues: {} };
+    /* none */
   }
+  if (fs.existsSync(LEAGUES))
+    for (const f of fs.readdirSync(LEAGUES).filter((x) => x.endsWith(".json"))) {
+      try {
+        const e = JSON.parse(fs.readFileSync(path.join(LEAGUES, f), "utf8"));
+        if (e && e.league) out.leagues[e.league] = e;
+      } catch {
+        /* a file mid-write: the next read has it */
+      }
+    }
+  for (const [l, e] of Object.entries(out.leagues)) if (e && e.dropped) delete out.leagues[l];
+  return out;
 }
-function writeState(s) {
-  fs.mkdirSync(DIR, { recursive: true });
-  const tmp = `${STATE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 1));
-  fs.renameSync(tmp, STATE);
+/** One league's entry written (its own file, whole: a temp file renamed over it). */
+function writeEntry(league, e) {
+  fs.mkdirSync(LEAGUES, { recursive: true });
+  const f = fileOf(league);
+  const tmp = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ ...e, league }, null, 1));
+  fs.renameSync(tmp, f);
+}
+/** When anything on the tape last changed (the stand-in reads the leagues again then). */
+function stamp() {
+  let t = 0;
+  for (const f of [STATE, ...(fs.existsSync(LEAGUES) ? fs.readdirSync(LEAGUES).map((x) => path.join(LEAGUES, x)) : [])]) {
+    try {
+      t = Math.max(t, fs.statSync(f).mtimeMs);
+    } catch {
+      /* gone */
+    }
+  }
+  return `${t}|${fs.existsSync(LEAGUES) ? fs.readdirSync(LEAGUES).length : 0}`;
 }
 /** A run's league: football/zt-e2e-<run> (its sport the tape's). */
 const leagueOf = (run, tape = TAPE) => `${read(tape).league.split("/")[0]}/zt-e2e-${run}`;
@@ -151,16 +182,14 @@ const zt = (league) => {
 };
 /** A run's league served from `tape`, its clock unset until clockTo (its tape moment the season's first game until then). */
 function register(league, tape = TAPE) {
-  const s = readState();
+  const had = readState().leagues[zt(league)];
   const t = read(tape);
-  s.leagues[zt(league)] = { tape, shiftMs: s.leagues[league]?.shiftMs ?? Date.now() - Date.parse(t.events[0].at) + 7 * DAY, at: new Date().toISOString() };
-  writeState(s);
-  return s.leagues[league];
+  const e = { tape, shiftMs: had?.shiftMs ?? Date.now() - Date.parse(t.events[0].at) + 7 * DAY, at: new Date().toISOString() };
+  writeEntry(league, e);
+  return e;
 }
 function drop(league) {
-  const s = readState();
-  delete s.leagues[league];
-  writeState(s);
+  writeEntry(league, { dropped: true, at: new Date().toISOString() });
 }
 const entryOf = (league) => readState().leagues[league] ?? null;
 const shiftOf = (league) => entryOf(league)?.shiftMs ?? null;
@@ -171,20 +200,16 @@ const momentOf = (league) => {
 };
 /** The shift alone moved by `ms` (a checkpoint's restore moves its rows by as much, and the tape with them). */
 function moveBy(league, ms) {
-  const s = readState();
-  if (!s.leagues[league]) throw new Error(`${league} isn't on the tape`);
-  s.leagues[league].shiftMs += ms;
-  s.leagues[league].at = new Date().toISOString();
-  writeState(s);
-  return s.leagues[league].shiftMs;
+  const e = entryOf(league);
+  if (!e) throw new Error(`${league} isn't on the tape`);
+  writeEntry(league, { ...e, shiftMs: e.shiftMs + ms, at: new Date().toISOString() });
+  return e.shiftMs + ms;
 }
 /** The shift set outright. */
 function setShift(league, shiftMs) {
-  const s = readState();
-  if (!s.leagues[league]) throw new Error(`${league} isn't on the tape`);
-  s.leagues[league].shiftMs = shiftMs;
-  s.leagues[league].at = new Date().toISOString();
-  writeState(s);
+  const e = entryOf(league);
+  if (!e) throw new Error(`${league} isn't on the tape`);
+  writeEntry(league, { ...e, shiftMs, at: new Date().toISOString() });
 }
 
 /** The league's answers the app cached (the tape's prefix), cleared: a moved clock makes every one stale. */
@@ -214,15 +239,20 @@ async function moveRows(pool, league, ms) {
 
 /**
  * The run's clock: the tape's moment `at` (an ISO time in the recording, or ms) put `ahead` ms from now (negative: that long ago).
- * The stand-in serves it so from its next answer; the app's rows from the tape move by as much; the league's cache is cleared.
- * Returns { shiftMs, movedMs }.
+ * The stand-in serves it so from its next answer; the league's cache is cleared; and the app's rows move by as much: with `roots`
+ * (a run's: run-checkpoint.js rootsOf), every time in every row of the run (time passing: a lineup set before a game started
+ * still was, when each game was read, a waiver run's due time), else only the rows the tape's own times live in (moveRows: the
+ * season's episodes and games, its slate's windows). Returns { shiftMs, movedMs }.
  */
-async function clockTo(pool, league, at, ahead = 0) {
+async function clockTo(pool, league, at, ahead = 0, { roots = null } = {}) {
   const e = entryOf(league);
   if (!e) throw new Error(`${league} isn't on the tape: register it first`);
   const shiftMs = Date.now() + ahead - (typeof at === "number" ? at : Date.parse(at));
   const movedMs = shiftMs - e.shiftMs;
-  if (movedMs) await moveRows(pool, league, movedMs);
+  if (movedMs && roots) {
+    const CP = require("./run-checkpoint");
+    await CP.restore(pool, await CP.capture(pool, roots), { roots, shiftMs: movedMs });
+  } else if (movedMs) await moveRows(pool, league, movedMs);
   setShift(league, shiftMs);
   await forget(pool, league);
   return { shiftMs, movedMs };
@@ -361,14 +391,10 @@ async function serve(port = PORT) {
     return { name: `ZT ${l.name}`, short: `ZT ${l.short ?? "NFL"}` };
   };
   const refresh = (espn) => {
-    try {
-      const m = fs.statSync(STATE).mtimeMs;
-      if (m !== seen) {
-        seen = m;
-        state = readState();
-      }
-    } catch {
-      state = { leagues: {} };
+    const m = stamp();
+    if (m !== seen) {
+      seen = m;
+      state = readState();
     }
     const teams = [];
     const events = [];

@@ -455,9 +455,19 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
           FROM season_cast c WHERE c.season_id = $1),
        (SELECT string_agg(p.event_id || ':' || p.kept_at::text, ',' ORDER BY p.event_id)
           FROM season_events e JOIN sports_plays p ON p.provider = e.provider AND p.league = e.league AND p.event_id = e.event_id
-         WHERE e.season_id = $1 AND $2))) AS key`,
+         WHERE e.season_id = $1 AND $2))) AS key,
+       EXISTS (SELECT 1 FROM show_seasons WHERE id = $1) AS alive`,
     [seasonId, !!partOf(state)]
   );
+  // A season made again under the same show and number (one removed and added again; E3's sports tape remaking its run's copy) has
+  // a new id: the one kept for it, gone, is looked up again (it stamped nothing, so a sport's results never came in until a restart).
+  if (!rows[0]?.alive) {
+    seasons.delete(which);
+    const again = await seasonIdOf(state);
+    if (!again || again === seasonId) return state;
+    seasons.set(which, again);
+    return stampStats(state, o);
+  }
   const cast = (state.castaways ?? []).map((c) => `${c.id}:${c.name}`).join(",");
   const partKey = partOf(state) ? `|part:${JSON.stringify(partOf(state))}` : "";
   const key = `${seasonId}|${rows[0]?.key}|${cast}${partKey}`;

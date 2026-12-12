@@ -169,14 +169,15 @@ function shiftRow(row, cols, ms) {
 
 /** The snapshot's rows put back as they were captured: the roots' rows deleted (their foreign keys cascade), whatever of the snapshot
  *  is still there deleted by its key, then every row inserted, in one transaction with the foreign keys' triggers off (the rows
- *  reference each other in cycles: a league and its rulebook). Times shifted to now unless `shift: false`. Returns
+ *  reference each other in cycles: a league and its rulebook). Times shifted to now unless `shift: false` (or by `shiftMs`). Returns
  *  { rows, tables, shiftedMs }. */
-async function restore(pool, snap, { roots = snap.roots, shift = true } = {}) {
+async function restore(pool, snap, { roots = snap.roots, shift = true, shiftMs = null } = {}) {
   if (!snap || snap.v !== 1) throw new Error("not a run checkpoint (v1)");
   const db = await pool.connect();
   try {
     const schema = await schemaOf(db);
-    const ms = shift ? Date.now() - Date.parse(snap.takenAt) : 0;
+    // `shiftMs`: every time moved by exactly that much (E3's sports tape: time passing on a run's clock moves everything it kept).
+    const ms = shiftMs != null ? shiftMs : shift ? Date.now() - Date.parse(snap.takenAt) : 0;
     await db.query("BEGIN");
     await db.query("SET LOCAL TIME ZONE 'UTC'");
     for (const r of roots) await db.query(`DELETE FROM ${q(r.table)} WHERE ${r.where}`, r.params || []);

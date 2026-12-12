@@ -165,16 +165,21 @@ export async function leagueShow(db: Queryable, provider: string, league: string
   const { rows: taken } = await db.query("SELECT slug FROM shows WHERE slug = $1 OR slug LIKE $2", [base, `${base}-%`]);
   const slugs = new Set(taken.map((r) => r.slug as string));
   let slug = base;
-  for (let n = 2; slugs.has(slug); n++) slug = `${base}-${n}`;
-  const { rows: made } = await db.query(
-    `INSERT INTO shows (slug, name, castaway_term, tribe_term, episode_term, kind, created_by, set_up_at, sports_league)
-     VALUES ($1, $2, 'Player', 'Team', 'Game', 'sport', $3, NULL, $4) ON CONFLICT DO NOTHING RETURNING id`,
-    [slug, name, userId, tag]
-  );
-  if (made[0]) return made[0].id as string;
-  const { rows: again } = await db.query("SELECT id FROM shows WHERE sports_league = $1", [tag]);
-  if (!again[0]) throw new Error(`Couldn't make the show for ${league}`);
-  return again[0].id as string;
+  let n = 2;
+  for (; slugs.has(slug); n++) slug = `${base}-${n}`;
+  // Two leagues of one name added at once can both choose the same free slug: the one that loses it takes the next (a few tries).
+  for (let tries = 0; tries < 5; tries++) {
+    const { rows: made } = await db.query(
+      `INSERT INTO shows (slug, name, castaway_term, tribe_term, episode_term, kind, created_by, set_up_at, sports_league)
+       VALUES ($1, $2, 'Player', 'Team', 'Game', 'sport', $3, NULL, $4) ON CONFLICT DO NOTHING RETURNING id`,
+      [slug, name, userId, tag]
+    );
+    if (made[0]) return made[0].id as string;
+    const { rows: again } = await db.query("SELECT id FROM shows WHERE sports_league = $1", [tag]);
+    if (again[0]) return again[0].id as string;
+    slug = `${base}-${n++}`;
+  }
+  throw new Error(`Couldn't make the show for ${league}`);
 }
 
 /**

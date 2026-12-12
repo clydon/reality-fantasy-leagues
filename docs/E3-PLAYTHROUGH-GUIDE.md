@@ -62,7 +62,7 @@ A run is one game played one way. Its name is `<base>-<case>-<pace>` (`fantasy-c
 
 | Choice | Values |
 |---|---|
-| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) or `bank` (a betting pool: a bank of 500, three even-money bets a week and an optional ticket; the Tinkerer stakes in the browser, the Fan goes all in from Ep 5, the Drive-by never bets; every bank graded by the engine: BACKLOG 466) |
+| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) or `bank` (a betting pool: a bank of 500, three even-money bets a week and an optional ticket; the Tinkerer stakes in the browser, the Fan goes all in from Ep 5, the Drive-by never bets; every bank graded by the engine: BACKLOG 466) or `nfl` (the NFL lineup on the sports tape: "Sports" below) |
 | `--case` | `couch` (the four friends), `solo` (a couch of one), `bots` (the four and a computer player) |
 | `--pace` | `own` (each plays an episode when they watch it) or `strict` (everything locks at airtime) |
 | `--waivers=noclaim` | the couch's real Weekly Start/Bench set by hand, and the friends who never claim read each week (run name ends `-noclaim`) |
@@ -157,6 +157,54 @@ Pages: /home · /show/<season>/tonight · /show/<season>/game/<league> · /show/
 
 Claude walks it with the Playwright browser tools (sign in at `/signin`, set `gys.couch` in localStorage, open the pages), or with a
 short script on `scripts/dev-test/browser.js` (`open({ user, pass, width: 390, height: 844, keep: true })`). `explore --done` after.
+
+## Sports: the tape and the NFL lineup (`--base=nfl`)
+
+A sport plays on its own **sports tape**: a whole season that's over, recorded once from ESPN, replayed as ESPN to the run's app server
+on the run's clock (scripts/dev-test/sports-tape.js; the coverage map's rows 25 to 27). Nothing asks the real ESPN during a run.
+
+| Need | How |
+|---|---|
+| The tape | `node scripts/dev-test/espn-snapshot.js record --season=2025` then `record --season=2025 --summaries` (about 330 and 285 calls to ESPN, **once**; the 2025 NFL season is on this machine already). It lands in `~/rfl-tapes/sports/` (outside every worktree, shared by lanes, real names never in git): the calendar, 285 games with box scores, each game's summary as the app reads it (drives and plays, scoring plays, injuries), 1,867 players with that season's positions and faces. |
+| The stand-in | `node scripts/dev-test/sports-tape.js start` (port 3139; `status` lists each run's league and its tape moment; `weeks` lists the tape's weeks and game days). The driver starts it when nothing answers. |
+| The app server | `node scripts/dev-test/e2e-serve.js start --port=3131 --tape=3139`: every sports read goes to the tape (`SPORTS_TAPE_URL`, loopback only, never on Vercel). The driver refuses a server that doesn't read the tape. |
+| The tape's own check | `node scripts/dev-test/check-sports-tape.js`: served and read back with the app's client, the slate made and filled, the clock, a week's finals through the hourly job, a checkpoint restored in step, and **the scoring path**: every stat of all 285 games through the app's reader against the box scores, every defense's points allowed against the scoring plays. Run it after any change to a sport's reader or the stand-in. |
+
+**A sport's run.** `run --base=nfl --case=couch|solo|bots --pace=own|live` (a sport has no strict pace: its lineup locks at each player's
+game either way; live takes strict's people set). Each run plays its **own copy of the league** (`football/zt-e2e-<run>`, "ZT National
+Football League"), so its games, finals and lines are its own. The game is made by tapping the league's Games tab › Start a game ›
+Fantasy football (`sp-league`: 15 drafted, 9 starting, half PPR, Weeks 1 to 17 with the final between the top two), drafted in the
+draft room (a 15-round snake: the Tinkerer's picks found by name in the room's search), then played a week at a time:
+
+- **the week's moves** 12 hours before its first game (the hourly sports job first: it links the week's games), the Tinkerer's lineup
+  in the browser from the game page (Change your lineup), the others' through the lineup route;
+- **each game day** played: the clock half an hour past its last final, then the hourly job (finals and their lines in), as production
+  runs it within the hour; the job reads a game only from three days back, so the days go one at a time;
+- **the results**: an hour after the week's last final, each seat watching as its habit has it at own pace (never more than one game
+  behind: the Fan one behind, setting the week it's on before revealing it; the Drive-by never watching, moved on by the clock; the
+  Forgetter missing Week 4). Live, nobody reveals anything.
+
+**Time passing.** Moving a sport's clock moves **every time in the run's rows** with it (run-checkpoint's capture and restore by the
+amount: a lineup set before a game started still was when the game is scored; the engine counts whoever was in at each kickoff), and
+each checkpoint keeps the tape's shift, so a restore puts the tape back in step.
+
+**Checkpoints and marks.** `made`, `drafted`, `ep<n>-moves`, `ep<n>-day` (the week in progress: every game day but its last played, a
+Monday night still to come), `ep<n>`, `last`. The marks follow the game's span (Weeks 1 to 17): `first` (Week 1's moves), `mid` (`ep9`),
+`eve` (`ep16`), `end` (`ep17`, the final), `forgot` (`ep4`), `binging` (`ep8`).
+
+**A sport's mark** reads, for each seat as itself at 390: the game page (first view and whole), the matchup sheet, the lineup sheet when
+there's one to set, the league's Games and Schedule tabs and Home. Its checks: the season table's records and order against the engine at
+the seat's mark, nothing past the mark (own pace), this week's opponent on the week card, the last result's card, the lineup sheet saying
+one lock, the champion at the end, and once a mark **every week's points: the engine against the oracle** (each seat's starters' lines as
+the app kept them, scored at the game's table by `tools/gameplay-bench/campaign/sports-oracle.cjs`).
+
+**Things that bit (sports).**
+- A league's season game can't be started before its regular season's first day (league-now.ts `on`): the run makes and drafts on Week
+  1's first day, 14 hours before kickoff. A finding for the design round, not a driver choice.
+- A season remade under the same slug kept its old id in a running server's cache, so its results never came in (score.ts stampStats:
+  fixed, it looks a removed season up again).
+- The game page's strip (`data-game-due`) is a wrapper: tap its button, never the strip.
+- A sport's game page lists your team's rows too: wait on the sheet's (`[role=dialog] [data-starter]`), not the page's.
 
 ## The review round
 
