@@ -302,7 +302,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     const used = Math.min(bonusBank.bonus!.each, bets.reduce((n, q) => n + (one == null ? stakeOn(q) : Math.min(one, stakeOn(q))), 0));
     const left = Math.max(0, bonusBank.bonus!.each - used);
     const fromBank = Math.max(0, staked - used);
-    // A split bet (two picks sharing the stake): its picks, so its row says both and what each share wins.
+    // A split bet (two picks sharing the stake): its picks, so its row says "Cirie or Angelina" and what the right one wins.
     const splitOf = (q: (typeof open)[number]) => {
       const m = q.mine as { answer?: unknown };
       return q.split && Array.isArray(m.answer) && m.answer.length > 1 ? (m.answer as string[]) : null;
@@ -311,7 +311,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
       const m = q.mine as { answer?: unknown; legs?: unknown };
       if (Array.isArray(m.legs)) return `A ticket of ${m.legs.length}`;
       const two = splitOf(q);
-      if (two) return two.map((id) => (cast.get(id)?.name ?? id).split(" ")[0]).join(" + ");
+      if (two) return two.map((id) => (cast.get(id)?.name ?? id).split(" ")[0]).join(" or ");
       const a = typeof m.answer === "string" ? m.answer : "";
       return cast.get(a)?.name ?? a.charAt(0).toUpperCase() + a.slice(1);
     };
@@ -332,15 +332,8 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
                 <small className="block truncate text-[13px] text-muted-foreground">{q.ask}</small>
               </span>
               <span className="flex-none text-right text-[13.5px] text-muted-foreground">
-                {splitOf(q) ? (
-                  <>
-                    <b className="type-num text-[16px] text-foreground">{stakeOn(q) / splitOf(q)!.length}</b> each to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
-                  </>
-                ) : (
-                  <>
-                    <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
-                  </>
-                )}
+                {/* A split reads like any bet: its whole stake and what the right pick wins (the name says "or"). */}
+                <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
               </span>
             </li>
           ))}

@@ -994,7 +994,7 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
   // losing stakes first, so the loss is the night's (the sheet's head says it), not this bet's.
   const payoff = sp
     ? at
-      ? `${at / split} each · the right one wins +${Math.round(win * 100) / 100}`
+      ? `Either one wins +${Math.round(win * 100) / 100}`
       : `Pick a stake: ${sp.least} or more on each`
     : q.bonusBets
     ? at
@@ -1068,6 +1068,11 @@ function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionVi
         ))}
       </div>
       <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
+      {sp && at && !disabled ? (
+        <p data-stake-each className="text-[13px] leading-snug text-muted-foreground">
+          {at / split} on each
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -1132,7 +1137,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
               <Face key={f.id} src={f.photo} name={f.name} className={`size-14 rounded-[8px] text-[18px] ${i ? "-ml-3 ring-2 ring-card" : ""}`} />
             ))}
           </span>
-          <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => f.name.split(" ")[0]).join(" + ")}</b>
+          <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => f.name.split(" ")[0]).join(" or ")}</b>
           <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
             Change
           </button>

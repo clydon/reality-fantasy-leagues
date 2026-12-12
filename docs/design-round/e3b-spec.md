@@ -141,6 +141,9 @@ cover it: 100 split, one right, is +75 on bonus bets (+25 on the bank). Not on t
 ticket's legs. **On by default**; Start a game's **Split bets: On · Off** (a who-bet's split pays half a times under its own). The
 sheet: under a pick, "Can't decide? Pick two"; two faces folded "Ozzy + Angelina"; the tag "wins 1½× each"; under the stake "50 each
 · the right one wins +75"; placed, "Ozzy + Angelina · 50 each to win +75". Spec: `ask[].split: { most: 2, odds: 2.5 }` (schema.js
+**Said plainly (the user, 2026-12-12).** "Ozzy + Angelina" read as both, and "50 each to win +75" made people do sums. A split now reads
+like any bet: placed, "Ozzy or Angelina · 100 to win +75"; under the stake "Either one wins +75" (as a single's "Right wins +150") with "50 on each" beneath; the
+tag "wins ¾×" (the whole stake's, as a single's "wins 2×").
 splitBet; answers.js stakeLines, splitLost).
 
 **One payout figure (the review of 2026-12-12).** A payout is said as what a right stake wins, times: `wins 2×` on who goes home and
