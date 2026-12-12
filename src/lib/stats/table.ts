@@ -57,6 +57,9 @@ export interface TableRow {
   tag: TableTag | null;
   /** The line under a name beside the tag: a position ("RB"), a show's main property; null for none. */
   sub: string | null;
+  /** A sport's player's jersey number ("17", "00"), shown with his name and found by a search (the user, 2026-12-12); absent where
+   *  it isn't known (a show's cast, a team's defense). */
+  number?: string | null;
   /** Their team's or group's id, for a scope (This game: the game's two teams; a show's group). */
   team: string | null;
   /** Games (a sport) or episodes in (a show) counted. */
@@ -67,6 +70,27 @@ export interface TableRow {
   out?: string | null;
   /** Left the show, said as it happened ("Out Ep 4"): still ranked on what they did (Everyone), never pickable. */
   left?: string | null;
+}
+
+/** A search's words, as a player list reads them (the draft room, the Players tab): letters without accents, lower case. */
+export const plainWords = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Whether a player answers a search (the user, 2026-12-12: "searchable by" jersey number): every word of it is in his name or his
+ * team's names, or, all digits (a # before them or not), is his number exactly. "bills 17" is Josh Allen; "#1" no #10.
+ */
+export function playerMatches(q: string, p: { name: string; number?: string | null; teams?: (string | null | undefined)[] }): boolean {
+  const words = plainWords(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const name = plainWords(p.name);
+  const teams = (p.teams ?? []).filter((t): t is string => !!t).map(plainWords);
+  return words.every((w) => (/^#?\d{1,3}$/.test(w) ? !!p.number && p.number === w.replace(/^#/, "") : name.includes(w) || teams.some((t) => t.includes(w) || t === w)));
+}
+
+/** Whether a search's words (its number aside) are in the player's own name: a player before his team's ("Pitts" is Kyle Pitts). */
+export function nameAnswers(q: string, name: string): boolean {
+  const words = plainWords(q).split(/\s+/).filter((w) => w && !/^#?\d{1,3}$/.test(w));
+  return words.length > 0 && words.every((w) => plainWords(name).includes(w));
 }
 
 export interface StatsTable {

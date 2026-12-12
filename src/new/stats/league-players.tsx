@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
-import type { TableRow } from "@/lib/stats/table";
+import { playerMatches, type TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { paths } from "../routes";
 import { useLeagueWeek } from "../sports/sheets";
@@ -21,9 +21,7 @@ import { RowTag, StatsTableView, TableChips, firstSort, type TableSort } from ".
 // Two menus under the search: a team (the link's `?team=`, carried to and from the Schedule tab, where a team is its schedule: tap
 // the Patriots, then Players, and it opens on theirs) and which games count (the season, or a stretch the league's calendar has:
 // Last week, Last 4 weeks; Last 7, 15, 30 days; or any run of weeks or days on its range: span-range.tsx), the stretch counted from
-// the league's kept finals while they're read. Finding a player finds a team's too ("patriots").
-
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+// the league's kept finals while they're read. Finding a player finds a team's too ("patriots"), and a jersey number ("bills 17").
 
 export function LeaguePlayers({ league }: { league: string }) {
   const { games } = useLeagueWeek(league);
@@ -52,8 +50,8 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [sheet, setSheet] = useState(false);
   const rows = useMemo(() => {
     const all = (table?.rows ?? []).filter((r) => !team || r.team === team);
-    const f = plain(find.trim());
-    return f ? all.filter((r) => plain(r.name).includes(f) || plain(r.tag?.name ?? "").includes(f) || plain(r.tag?.label ?? "") === f) : all;
+    // A name, a team or a jersey number ("bills 17"; the user, 2026-12-12).
+    return find.trim() ? all.filter((r) => playerMatches(find, { name: r.name, number: r.number, teams: [r.tag?.name, r.tag?.label] })) : all;
   }, [table, find, team]);
   const chosenTeam = teams.find((t) => t.id === team) ?? null;
 

@@ -98,7 +98,7 @@ export function PlayerSheet({
             <div className="min-w-0 pb-1">
               <span className="flex items-center gap-1.5 text-[14.5px]">
                 <RowTag row={row} sport />
-                <span className="truncate">{[row.tag?.name ?? row.tag?.label, row.sub].filter(Boolean).join(" · ")}</span>
+                <span className="truncate">{[row.tag?.name ?? row.tag?.label, row.sub, row.number ? `#${row.number}` : null].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="mt-1.5 block text-[14px] text-muted-foreground">
                 {row.games} {row.games === 1 ? "game" : "games"} this season

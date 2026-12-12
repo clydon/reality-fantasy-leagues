@@ -179,6 +179,26 @@ export function throughWords(from: string, cal: LeagueCalendar | null): string |
   return `through ${day.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}`;
 }
 
+/**
+ * Each of a league's players' jersey numbers by the provider's athlete id, as the app's seasons on the league keep them from their
+ * rosters (season_cast.jersey, migration 0476; a season's newest first); none for a league nobody has a season of. A read that fails
+ * gives none: the table shows without them.
+ */
+async function jerseysOf(provider: string, league: string): Promise<Map<string, string>> {
+  try {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT ON (c.provider_ids->>$1) c.provider_ids->>$1 AS id, c.jersey
+         FROM season_cast c JOIN show_seasons ss ON ss.id = c.season_id JOIN shows s ON s.id = ss.show_id
+        WHERE s.sports_league LIKE '%' || $1 || ':' || $2 AND c.jersey IS NOT NULL AND c.provider_ids ? $1
+        ORDER BY c.provider_ids->>$1, ss.created_at DESC`,
+      [provider, league]
+    );
+    return new Map(rows.map((r) => [String(r.id), String(r.jersey)]));
+  } catch {
+    return new Map();
+  }
+}
+
 /** A league's players and their season, as the stats table's rows; `hideFrom`: the first held game's start (ISO). */
 export async function leagueTable(
   league: string,
@@ -262,6 +282,7 @@ export async function leagueTable(
       got = { ...got, people: got.people.map((x) => ({ ...x, games: 0, stats: {} })) };
     }
   }
+  const numbers = await jerseysOf(p.id, league);
   const rows: TableRow[] = got.people.map((x) => ({
     id: x.id,
     name: x.name,
@@ -269,6 +290,7 @@ export async function leagueTable(
     photo: x.headshot,
     tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
     sub: x.position,
+    number: numbers.get(x.id) ?? null,
     team: x.team,
     games: x.games,
     stats: { ...x.stats, GP: x.games },

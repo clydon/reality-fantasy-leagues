@@ -168,7 +168,7 @@ export function PlayersCard({
         const p = game.people[id];
         const s = sides.find((x) => x.id === p.team) ?? null;
         const r = byId.get(id);
-        return { id, name: p.name, short: r?.short ?? shortName(p.name), photo: r?.photo ?? null, tag: s ? { label: s.abbr ?? s.short, colour: s.color ? `#${s.color}` : null, name: s.short } : null, sub: p.position ?? r?.sub ?? null, team: p.team, games: 1, stats: { ...sport.full(lines[id] ?? {}), GP: 1 } };
+        return { id, name: p.name, short: r?.short ?? shortName(p.name), photo: r?.photo ?? null, tag: s ? { label: s.abbr ?? s.short, colour: s.color ? `#${s.color}` : null, name: s.short } : null, sub: p.position ?? r?.sub ?? null, number: r?.number ?? null, team: p.team, games: 1, stats: { ...sport.full(lines[id] ?? {}), GP: 1 } };
       }),
     [now.lined, game.people, sides, byId, sport, lines]
   );

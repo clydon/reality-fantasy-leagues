@@ -8,6 +8,9 @@
 //   const live = require("./sport-live-fixture");
 //   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play; speed: 1 real
 //                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals) or "mlb" (Red Sox at Yankees)
+//                                                    // game: another of the sport's recordings in tests/fixtures/espn/ in place of
+//                                                    // its default ("nfl-401873105.json": Bills at Patriots, 2026-12-06, 26-24, the
+//                                                    // couch's game; record one with record-espn.js, one call, the game final)
 //                                                    // over: minutes since its last play, in place of into: the game's final
 //                                                    // (ESPN and the stored rows say so), for a game watched after it ended
 //                                                    // seasons: ["matchup", "slate"]: the couch plays the game on these too, as
@@ -119,7 +122,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", reddit = false, over = null, seasons = [] } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [] } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -127,7 +130,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", red
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("sport-live-fixture runs against a local database only");
   await cleanup(pool);
   const fx = await fixture.up(pool);
-  const { s, event } = recording(LEAGUE, SP.file);
+  const { s, event } = recording(LEAGUE, game ?? SP.file);
   const comp = s.header.competitions[0];
   const homeC = comp.competitors.find((c) => c.homeAway === "home");
   const awayC = comp.competitors.find((c) => c.homeAway === "away");

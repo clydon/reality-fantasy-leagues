@@ -927,6 +927,19 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**470. The watch along's live game stats: the team side (the user, 2026-12-12, a streaming app's Stats tab during Vikings at
+Patriots, three shots kept locally in `.ui-atlas/refs/live-team-stats/`: "this is useful information for watch along live game
+stats").** What it shows: the score and the quarter with each team's record; a line score by quarter (1st to 4th, `-` for a quarter
+still to come); Team stats as paired bars, each team's number at its end and the bar split by share (Total yards, Rushing yards,
+Passing yards), then View team stats: Offense (those three, Time of possession, First downs, 3rd down efficiency `2/7`), Defense
+(Turnovers, Interceptions, Fumbles recovered, Sacks, Sack yards), Discipline (Penalties, Penalty yards); and each team's roster a
+row away. For a sport's watch along (live-view.tsx, its Players tab beside the plays): the team side as of the viewer's own moment,
+never ESPN's live box (the spoiler shield; own-clock timing). Most of it reduces from the plays the readers already read (yards by
+kind, penalties: football.ts's PEN, sacks, turnovers); time of possession and 3rd-down tries need the drives' and the plays' down and
+distance: check them against the recorded games (the 2025 tape, nfl-401873105.json) before designing. A design round, phone first;
+sports apps' own (ESPN's game cast, Yahoo's) to compare. Size M.
+
+
 **469. The sports tape and the NFL lineup's playthrough design round, round e3n (2026-12-12, lane `rfl-sports-tape`, branch `e3-sports`
 off master; not pushed; story https://claude.ai/artifact/2hqaXTixtaV1N8DP3B5noq, waiting on the user's review).** PLAN-e2e-games.md's order step 4, the coverage map's row 25.
 **The tape:** the 2025 NFL season recorded whole once (`espn-snapshot.js record --season=2025`, then `--summaries`: 600 calls in all,
@@ -969,6 +982,15 @@ athletes by last name with their jersey number (the user, 2026-12-12; season_cas
 the strip or the matchup; the bench's head below the sheet's first view; seeds said twice (`(1)` beside `Seed 1`); `Patriots D/...` cut on the
 matchup's narrow column; the league's Games tab's bare `Tue 12:50 PM`; the season grid's note naming dashed squares where none is dashed (a seat behind's Week 17 counted while its lineup is open on its honour: (d)); the swap choices' kickoff still cut beside their points (`Tue 11…`); the one-episode sports game page (sports/sport-game-page.tsx) not
 looked at this round. Size: the questions S each.
+**After the story (the user, 2026-12-12):** jersey numbers shown and searched wherever sports players are listed (the user: "sports
+should also have jersey numbers in the ui and searchable by it"): `TableRow.number` (src/lib/stats/table.ts), filled for a league's
+table from its seasons' people (leaders.ts `jerseysOf`: season_cast.jersey by the provider's athlete id; none for a league nobody has a
+season of) and for a game's draft from its cast; `#17` beside the name on the draft room's rows, the Players tab, the pick lists, the
+live game's players and a player's sheet; `playerMatches` finds a name, a team or a number exactly ("bills 17", "#87"), in the draft
+room and the Players tab (tests/player-stats.test.js). And one game's full log: Bills at Patriots, 2026-12-06 (26-24, the couch's
+game), recorded once (`tests/fixtures/espn/nfl-401873105.json`, 179 plays, the reader 477 of 477 numbers); `sport-live-fixture.js`
+replays it with `game: "nfl-401873105.json"`. **Listed:** the draft room's rows before the season say no team (`TE` alone: a row
+with no league numbers has no team tag); the Players tab says ESPN's `PK` for a kicker.
 
 **466. The betting pool's playthrough design round, round e3b (2026-12-11, lane `rfl-bank`, branch `e3-bank` off e3-outlast;
 pushed to master 2026-12-12 (6cc680cc, the user's OK); the open list below next, in the same lane: stories https://claude.ai/artifact/5opvdaRQZx92gW6CEwbxv5 (the pool, split bets) and

@@ -24,7 +24,7 @@ import { Face } from "./parts";
 import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
 import { PlayerRow } from "../stats/pick-list";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
-import { sortRows, type TableRow } from "@/lib/stats/table";
+import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
@@ -409,13 +409,14 @@ function DraftList({
   const best = lead ? Math.max(0, ...[...values.values()].map((v) => v ?? 0)) : 0;
   const at = (r: string) => (POSITION_ORDER.indexOf(r) < 0 ? 99 : POSITION_ORDER.indexOf(r));
   const positions = [...new Set(list.map(posOf).filter(Boolean))].sort((a, b) => at(a) - at(b));
-  const term = q.trim().toLowerCase();
+  const term = q.trim();
   // Best first by the number, the pool's own listing breaking ties (a sport's pool lists by team and name, so by its order alone the
   // guards sat among the stars: round 21's first render); with no numbers, the pool's order.
   const found = list
-    .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || c.name.toLowerCase().includes(term) || (c.tribe?.name ?? "").toLowerCase().includes(term)))
+    // A name, a team or a jersey number ("bills 17"; the user, 2026-12-12).
+    .filter((c) => (pos === "all" || posOf(c) === pos) && (!term || playerMatches(term, { name: c.name, number: c.number ?? byId.get(c.id)?.number, teams: [c.tribe?.name] })))
     // A search's own words first: a player named for it before his team's ("Pitts" is Kyle Pitts before the Steelers: round e3n).
-    .sort((a, b) => (term ? Number(!a.name.toLowerCase().includes(term)) - Number(!b.name.toLowerCase().includes(term)) : 0) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
+    .sort((a, b) => (term ? Number(!nameAnswers(term, a.name)) - Number(!nameAnswers(term, b.name)) : 0) || (values.get(b.id) ?? -1) - (values.get(a.id) ?? -1) || (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name));
   return (
     <div data-draft-list className="px-4 pb-5 pt-3">
       <label className="relative block">
@@ -470,7 +471,8 @@ function DraftList({
       )}
       <ul className="-mx-4">
         {found.slice(0, shown).map((c) => {
-          const row = byId.get(c.id) ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
+          const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
+          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null };
           const v = values.get(c.id) ?? null;
           const on = selected(c);
           const star = starred?.(c) ?? false;

@@ -344,7 +344,10 @@ export function StatTable({
             <Face src={x.r.photo} name={x.r.name} className={`size-[30px] flex-none rounded-[6px] text-[12px] ${dim ? "opacity-70 grayscale" : ""}`} />
             {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
             <span className="grid min-w-0 justify-items-start gap-0.5">
-              <b className={`max-w-full truncate text-[15px] font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>{x.r.short}</b>
+              <b className={`max-w-full truncate text-[15px] font-bold leading-tight ${dim ? "text-muted-foreground" : ""}`}>
+                {x.r.short}
+                {x.r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{x.r.number}</span> : null}
+              </b>
               {sub}
             </span>
           </button>

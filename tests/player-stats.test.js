@@ -272,3 +272,19 @@ test("a span of the phone's own: any run of the weeks that are over, or of days 
   assert.equal(X.windowOf("d20261103-20261101", daily, now), null, "backwards");
   assert.equal(X.windowOf("d7", daily, now).to, now);
 });
+
+test("a player list's search finds a name, a team or a jersey number (the user, 2026-12-12)", () => {
+  const allen = { name: "Josh Allen", number: "17", teams: ["Bills", "BUF"] };
+  const jacobs = { name: "Josh Jacobs", number: "8", teams: ["Packers", "GB"] };
+  const def = { name: "New England Patriots D/ST", number: null, teams: ["Patriots", "NE"] };
+  assert.ok(T.playerMatches("17", allen), "a number alone");
+  assert.ok(T.playerMatches("#17", allen), "with a #");
+  assert.ok(!T.playerMatches("1", allen), "a number is exact: #1 isn't #17");
+  assert.ok(T.playerMatches("bills 17", allen) && !T.playerMatches("bills 8", allen), "a team and a number together");
+  assert.ok(T.playerMatches("josh", allen) && T.playerMatches("josh", jacobs), "a name's word");
+  assert.ok(T.playerMatches("josh 8", jacobs) && !T.playerMatches("josh 8", allen), "a name and a number");
+  assert.ok(T.playerMatches("Allén", allen), "accents aside");
+  assert.ok(T.playerMatches("patriots", def) && !T.playerMatches("12", def), "a defense has no number to find");
+  assert.ok(T.playerMatches("", allen), "nothing typed: everyone");
+  assert.ok(T.nameAnswers("allen 17", "Josh Allen") && !T.nameAnswers("bills", "Josh Allen") && !T.nameAnswers("17", "Josh Allen"), "a name's own words rank first");
+});

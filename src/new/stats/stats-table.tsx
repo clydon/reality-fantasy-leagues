@@ -318,7 +318,10 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
           <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
             {/* A long word ("Merriweather") a size down so it keeps a line of its own; past that it breaks, never cut short. */}
-            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-[13px]" : "text-[15px]"}`}>{r.short}</b>
+            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${Math.max(...r.short.split(/[\s-]+/).map((w) => w.length)) >= 10 ? "text-[13px]" : "text-[15px]"}`}>
+              {r.short}
+              {r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{r.number}</span> : null}
+            </b>
             <small className="mt-px flex min-w-0 items-center gap-[5px] whitespace-nowrap text-[12px] text-muted-foreground">
               {r.left && !sport ? (
                 // Out: their group's colour square, then when (the group's name would crowd the line).
