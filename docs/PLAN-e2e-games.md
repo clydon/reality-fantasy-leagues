@@ -374,7 +374,7 @@ checks only). Each representative game runs the lean way (above) and is judged o
 | 11 | predict | Over/under (`overunder`) | a number's line | Dancing with the Stars 34 | to run |
 | 12 | predict | Season predictions (`seasonpred`) | calls made once, settled at the end | Survivor | to run |
 | 13 | predict | Live calls (`livecalls`) | calls mid-episode in the watch along | Survivor | to run |
-| 14 | bets | Betting pool (`bank`) | a bank's balance (455), stakes | Survivor | run six ways (`--base=bank`), designed (e3b, BACKLOG 466), waiting on the user's review and three calls |
+| 14 | bets | Betting pool (`bank`) | a bank's balance (455), stakes | Survivor | run six ways (`--base=bank`) on the new rules (a bank plus bonus bets each episode, 50 at most on one bet: e3b's second pass, BACKLOG 466), every mark passing; waiting on the user's review |
 | 15 | versus | A race (`race`) | distance to the line | Dancing with the Stars 34 | to run |
 | 16 | versus | Co-op (`coop`) | the couch's lives together | Traitors 4 | to run |
 | 17 | versus | Teams (`teams`) | teams of players, a team's total | Challenge 41 | to run |

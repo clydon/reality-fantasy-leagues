@@ -533,6 +533,8 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
               : "Your points after each episode";
   const colour = look.colour(you.userId ?? you.playerId);
   const banked = typeof wg.page.facts.bank === "number";
+  // A bank no night moved (a seat that never bet): no best or worst night to mark on its line.
+  const flat = banked && mine.every((v) => !v);
   return (
     <section data-your-season className="mt-3 rounded-[14px] bg-card p-3.5">
       {head(N === 1 ? `Your season · ${banked ? `bank ${num(you.value)}` : plural(you.value, "pt")}` : `Your season · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "pt")}`, story)}
@@ -551,14 +553,14 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
         {gl.field.map((p, pi) => (pi === yi ? null : <polyline key={p.playerId} points={line(pi)} fill="none" stroke="var(--edge)" strokeWidth={1.2} strokeOpacity={0.45} />))}
         <polyline points={line(yi)} fill="none" stroke={colour} strokeWidth={3} strokeLinejoin="round" />
         {cum[yi].slice(1).map((v, e) => (
-          <circle key={e} cx={x(e + 1)} cy={y(v)} r={e === best || e === worst ? 5.5 : 3} fill={e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={e === best || e === worst ? 2 : 0} />
+          <circle key={e} cx={x(e + 1)} cy={y(v)} r={!flat && (e === best || e === worst) ? 5.5 : 3} fill={flat ? colour : e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={!flat && e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={!flat && (e === best || e === worst) ? 2 : 0} />
         ))}
         <text x={x(T) + 8} y={y(endV) + 4} className="fill-foreground font-extrabold">
           {num(endV)}
         </text>
       </svg>
       {/* A seat that never moved its bank (it never bet, or every night came to nothing) has no best or worst night to mark. */}
-      {banked && mine.every((v) => !v) ? (
+      {flat ? (
         <p data-season-flat className="mt-1 text-[13px] text-muted-foreground">
           No night moved your bank: it stayed on {num(endV)}
         </p>

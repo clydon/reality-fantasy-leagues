@@ -94,6 +94,8 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
     const others = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open" && o.asked !== "once").reduce((n, o) => n + stakeIn(picked[o.id]), 0);
     return { ...q, bonusBets: true, bankCanAdd: !bankOn && b.room > 0, stakeMost: Math.max(0, Math.min(b.bonus.each + (bankOn ? b.room : 0) - others, cap)) };
   }
+  // (A bet that waits, playing together and behind, is still one of the game's bets: it says what it wins as the open ones do.)
+  if (b?.bonus && q.asked !== "once" && q.status !== "closed") return { ...q, bonusBets: true };
   const more = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open").reduce((n, o) => n + stakeIn(picked[o.id]) - stakeIn(o.mine), 0);
   return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, cap)) };
 }
