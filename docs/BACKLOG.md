@@ -972,7 +972,9 @@ holds only the bonus bets on one bet (`score.bank.one`, the wallet's `share`); t
 bank each episode, so one bet can be 150; the bets' own most gone (`wager: "total"`); Start a game's "Most bonus bets on one bet";
 the driver's "no night over a third" check dropped (the biggest night noted). **Then open by default (the user, the same evening:
 "the straight forward nonrestrictive approach is the default"):** the base is a bank of 500 and 100 bonus bets, no limits; both limits
-stay as settings. Size: built; the calls S to M each.
+stay as settings. **Split bets (the user, 2026-12-12):** "Can't decide? Pick two" on the who-bets, each pick 1½× on its share, two at
+most, at least 10 on each in 20s, the lost half covered by bonus bets, on by default (e3b-spec.md "Split bets"). Size: built; the
+calls S to M each.
 
 **465. Outlast's playthrough design round, round e3o (2026-12-11, lane `rfl-outlast`, branch `e3-outlast` off e3-midseason; pushed to master
 2026-12-11 (8841ccd3, the user's OK; e3-midseason's rounds with it); the design approved by the user 2026-12-11: story https://claude.ai/artifact/892Gc5YBhtDMPGuT2uKY3r).** E3's coverage map row 4: `e2e-play.js --base=outlast`

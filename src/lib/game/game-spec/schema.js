@@ -650,6 +650,23 @@ const BONUS_LINE = '$bonus';
 /** Round e3b: what a right stake returns, times its stake (the stake back and its winnings): even money 2, a number as it is, null
  *  for the pool's (its share isn't known before the stakes are in) and for a question with no stake. */
 const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' ? null : isNum(q.odds) ? q.odds : 2);
+/**
+ * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared evenly between up to `most`
+ * picks (2 to MAX_SPLIT), each share paying `odds` (what a right share returns, times: less than the single bet's, so one pick is
+ * always worth more; the betting pool's 2.5, "wins 1½× each" beside a single's 3, "wins 2×"). Each share at least SPLIT_LEAST (a
+ * win under 10 is never offered: the user's floor), in SPLIT_STEP's (10: at 1½× each a share wins a whole number). The question's `split`: { most, odds }.
+ */
+const MAX_SPLIT = 4;
+const SPLIT_LEAST = 10;
+const SPLIT_STEP = 10;
+/** A question's split bet as read: { most, odds, least, step }, or null when it has none (or one that isn't). */
+function splitBet(q) {
+  if (!isObj(q) || !isObj(q.split) || q.wager === undefined || !NAMES.includes(q.answer) || q.odds === 'pool') return null;
+  const t = oddsTimes(q);
+  const { most, odds } = q.split;
+  if (!(isInt(most, 2) && most <= MAX_SPLIT) || !(isNum(odds) && odds > 1 && t !== null && odds < t && Number.isInteger(odds * 2))) return null;
+  return { most, odds, least: SPLIT_LEAST, step: SPLIT_STEP };
+}
 const SHARES = ['split', 'only'];
 const SHRINK_PER = ['episode', 'change'];
 /** A9: a parlay's legs (2 to MAX_LEGS, each one answer that's right or wrong) and its most multiplier; most parlays. */
@@ -3100,6 +3117,12 @@ function questionProblems(q, at, s, ids, league) {
     // C6: a stake is the answer's own line, beside its points' share, rollover or shrink (the scoring sequence's order: the stake, then
     // the multipliers, then the share; nothing shares, carries or shrinks a stake).
   }
+  // A split bet: a stake on a person or group shared between picks, each paying less than the single bet.
+  if (q.split !== undefined) {
+    if (q.wager === undefined || !NAMES.includes(q.answer) || q.odds === 'pool') add('split', 'A split bet is a stake on one person or group at a fixed payout, shared between picks');
+    else if (!isObj(q.split) || !(isInt(q.split.most, 2) && q.split.most <= MAX_SPLIT)) add('split', `A split is { most: 2 to ${MAX_SPLIT} picks, odds }`);
+    else if (!splitBet(q)) add('split.odds', `A split's picks each pay less than the bet on one: more than 1, under ${oddsTimes(q)}, in halves`);
+  }
   // C6: what a right stake pays.
   if (q.odds !== undefined) {
     if (q.wager === undefined) add('odds', 'Only a stake has odds: give it a wager');
@@ -3251,7 +3274,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about'],
   beat: ['by', 'none'],
 };
@@ -5042,7 +5065,7 @@ function stagedWaits(s) {
 
 module.exports = {
   SPEC_VERSION, VOCAB, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
-  RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
+  RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,

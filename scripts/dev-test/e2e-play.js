@@ -1603,6 +1603,9 @@ function stakesBy(seat, sheet, st, k) {
     const q = qs[id];
     if (!q || answer == null) return;
     if (B) {
+      // A split (two picks) moves in 20s (10s on each), at least 10 on each.
+      if (Array.isArray(answer)) want = Math.floor(Math.min(want, bonusLeft + bankLeft) / 20) * 20;
+      if (Array.isArray(answer) && want < 20) return;
       const fromBonus = Math.max(0, Math.min(want, one, bonusLeft));
       const fromBank = Math.max(0, Math.min(want - fromBonus, bankLeft));
       const stake = Math.min(fromBonus + fromBank, typeof q.wager === "number" ? q.wager : Infinity);
@@ -1633,8 +1636,10 @@ function stakesBy(seat, sheet, st, k) {
       if (!all) put("idol", "yes", ticket ? part(0.1) : part(0.2));
       if (ticket && body.boot && body.idol) put("ticket", ["boot", "idol"], part(0.1));
     } else if (seat.arch === "behind") {
-      // Everything the night allows, the boot first, then immunity, then the idol (what it may name: behind, only the idol).
-      if (qs.boot) put("boot", preferOf(seat, view, faces("boot"))[0], room);
+      // Everything the night allows, the boot first, then immunity, then the idol (what it may name: behind, only the idol). Every
+      // other week it can't decide and splits the boot between its two favourites.
+      const fav = qs.boot ? preferOf(seat, view, faces("boot")) : [];
+      if (qs.boot) put("boot", k % 2 === 0 && qs.boot.split && fav.length > 1 ? fav.slice(0, 2) : fav[0], room);
       if (qs.imm) put("imm", preferOf(seat, view, faces("imm"))[0], room);
       put("idol", "yes", room);
     } else if (seat.arch === "forgets") {
@@ -1756,6 +1761,15 @@ async function browserStakes(r, n, k) {
         // The pick folds to the person picked, the stake straight under it.
         const picked = await attrOf(q, "[data-answer-picked]", "data-answer-picked");
         if (n === 1) guards.push({ episode: k, what: `a pick on ${id} folds to the person picked`, ok: picked === v.answer, saw: picked ? "folded to the pick" : "the faces stayed open" });
+        // A split (the user, 2026-12-12: "Can't decide? Pick two."): some weeks the Tinkerer splits immunity with a second face.
+        if (id === "imm" && k % 3 === 2 && (await q.locator("[data-answer-split]").count())) {
+          await q.locator("[data-answer-split]").first().click().catch(() => {});
+          const second = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
+          if (second) await q.locator(`[data-answer-face="${second}"]`).first().click().catch(() => {});
+          const two = await q.locator("[data-answer-split-picked]").count();
+          const tag = (await textOf(q, "[data-pays]")) || "";
+          guards.push({ episode: k, what: "Can't decide? Pick two: a second face joins the first, each pays less", ok: two > 0 && /1½×\s*each/.test(tag), saw: `${two ? "two faces folded" : "NOT folded to two"}; the tag "${tag.trim()}"` });
+        }
       }
     }
     const presets = q.locator("[data-stake-preset]");
@@ -1887,6 +1901,12 @@ async function overLimit(r, seat, k, e) {
   {
     const x = await post({ idol: { answer: "no", stake: cap + 1 } });
     e.probes.push({ what: `${seat.label} stakes ${cap + 1} on one bet for Ep ${k} (one past the most on one bet, ${cap}${typeof qs.idol.wager === "number" ? "" : `: ${one} bonus bets and ${B.room} from the bank`})`, expect: `refused, told the most (${cap}), nothing held`, ok: x.res.status >= 400 && new RegExp(`\\b${cap}\\b`).test(x.msg) && x.same, saw: x.saw });
+  }
+  // A split under its least (10 on each): refused, told the least, nothing held.
+  if (qs.imm && qs.imm.split && (qs.imm.faces || []).length > 1) {
+    const two = qs.imm.faces.slice(0, 2).map((f) => f.id);
+    const z = await post({ imm: { answer: two, stake: 15 } });
+    e.probes.push({ what: `${seat.label} splits 15 between two for immunity in Ep ${k} (under 10 on each)`, expect: "refused, told a split needs at least 10 on each, nothing held", ok: z.res.status >= 400 && /at least 10 on each/.test(z.msg) && z.same, saw: z.saw });
   }
   const most = B.bonus.each + B.room;
   const face = (id) => ((qs[id] && qs[id].faces) || []).map((f) => f.id)[0];
@@ -2686,13 +2706,30 @@ async function betEngine(r, seat, st, { pid, seen, view, E, latest, over, next, 
     night = { episode: seen, staked, on: Object.keys(stakes[seen] || {}), before: round1(b), after: balance, net: round1(balance - b), covered: round1(L.cover), lapsed: Math.max(0, bonus - shareOf(stakeList(stakes[seen]))), won: round1(L.won), lost: round1(L.lost) };
     if (bonus) {
       const asks = Object.fromEntries((S0.gameOf(st).ask || []).map((q) => [q.id, q]));
-      const wantCover = shareOf(L.lines.filter(([, n]) => n < 0).map(([, n]) => -n));
+      // (A split's lost share is lost though its line may be a win: the line tells which picks were wrong.)
+      const lostOf = ([id, n]) => {
+        const a = (stakes[seen] || {})[id];
+        const q = asks[id];
+        if (a && q && q.split && Array.isArray(a.answer)) {
+          const share = a.stake / a.answer.length;
+          for (let right = 0; right <= a.answer.length; right++) if (Math.abs(right * share * (q.split.odds - 1) - (a.answer.length - right) * share - n) < 0.01) return (a.answer.length - right) * share;
+        }
+        return n < 0 ? -n : 0;
+      };
+      const wantCover = shareOf(L.lines.map(lostOf).filter((x) => x > 0));
       const wantNet = round1(L.won - L.lost + wantCover);
       rules.push({ what: `Ep ${seen}: the night's bonus bets cover its losing stakes first${one ? ` (up to ${one} of a bet)` : ""}`, ok: round1(L.cover) === round1(wantCover) && night.net === wantNet, saw: `lost ${L.lost}, covered ${L.cover}, won ${L.won}: the bank moved ${night.net}`, expect: `covered ${wantCover} (up to ${bonus}), the bank moves ${wantNet}` });
       const off = L.lines.filter(([id, n]) => {
         const a = (stakes[seen] || {})[id];
         const q = asks[id];
         if (!a || !q || id === "ticket") return false;
+        // A split: one pick right wins its share at the split's payout and loses the other's (+share/2 a pick... for two: +S/2 overall);
+        // both wrong, the stake; both right, both shares won.
+        if (Array.isArray(a.answer) && q.split) {
+          const share = a.stake / a.answer.length;
+          const ok = [-a.stake, ...Array.from({ length: a.answer.length }, (_, i) => (i + 1) * share * (q.split.odds - 1) - (a.answer.length - i - 1) * share)];
+          return !ok.some((x) => Math.abs(x - n) < 0.01);
+        }
         return n > 0 ? n !== a.stake * ((typeof q.odds === "number" ? q.odds : 2) - 1) + (q.points || 0) : n !== -a.stake;
       });
       rules.push({ what: `Ep ${seen}: a right bet wins its stake times its payout less one, a wrong one its stake`, ok: !off.length, saw: L.lines.map(([id, n]) => `${id} ${n >= 0 ? "+" : ""}${n} on ${((stakes[seen] || {})[id] || {}).stake ?? "?"}`).join(", ") || "no bets settled", expect: "who goes home and immunity pay ×3 (+2× the stake), the idol ×2 (+the stake)" });

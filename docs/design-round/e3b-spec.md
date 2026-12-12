@@ -131,6 +131,18 @@ your bank" switch stays off until asked for, so the bank is never spent by a sli
 The six-way pass showed a seat that never bets (500) can finish above seats that bet their bank and lost; the user, asked: "That's
 okay."
 
+**Split bets (the user, 2026-12-12; my recommendation, framed casual first, easy to understand and show, fun: "winning bets is
+fun"; the user: "Yes").** "Can't decide? Pick two." On who goes home and who wins immunity, a second face joins the first and the
+stake is shared evenly. Each pick pays **1½× on its share** (a single pick 2×), so one pick is always worth more on average. **Two
+picks at most**: with two, a right pick always beats the other half lost, so a split that hits is a winning night (three at 1½×
+each would "win" and lose points). **At least 10 on each** (the user's floor: never a win under 10), the stake in **20s** (10s on
+each, so a share wins a whole number: 15 on each would win 22.50). The losing half counts as a lost stake, so the night's bonus bets
+cover it: 100 split, one right, is +75 on bonus bets (+25 on the bank). Not on the idol (a yes and a no is a sure thing) or a
+ticket's legs. **On by default**; Start a game's **Split bets: On · Off** (a who-bet's split pays half a times under its own). The
+sheet: under a pick, "Can't decide? Pick two"; two faces folded "Ozzy + Angelina"; the tag "wins 1½× each"; under the stake "50 each
+· the right one wins +75"; placed, "Ozzy + Angelina · 50 each to win +75". Spec: `ask[].split: { most: 2, odds: 2.5 }` (schema.js
+splitBet; answers.js stakeLines, splitLost).
+
 **One payout figure (the review of 2026-12-12).** A payout is said as what a right stake wins, times: `wins 2×` on who goes home and
 who wins immunity, `wins 1×` on the idol, `wins 3×` on the ticket (what this spec calls ×3, ×2 and ×4, the stake counted in: a bonus
 bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100).

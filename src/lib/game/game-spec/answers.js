@@ -86,7 +86,7 @@
 //   lostStakes(q, v, answers), bonusCover(lost, bank), bonusCovered(earned, me)  round e3b's bonus bets: a window's losing stakes,
 //                                 what an episode's bonus bets cover of them (the grade's line), and what they've covered so far
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, BONUS_LINE } = require('./schema.js');
+const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, BONUS_LINE, splitBet } = require('./schema.js');
 // C2 part 3 (docs/PLAN-start-a-game-gpt.md track C): a window's points are the scoring sequence's lines and combines; the grading
 // (which answers are right, and how many right ones each has) is here.
 const Seq = require('../sequence/index.js');
@@ -1305,12 +1305,44 @@ function stakeLines(q, v, answers, facts) {
   const base = unwagered(q);
   if (!v || v.state !== 'known' || !rightAnswers(base, v, facts)) return new Map();
   const bets = [];
+  const shares = [];
+  const sp = splitBet(q);
   for (const a of answers) {
     const bet = betOf(q, a.answer);
-    if (!bet || !(bet.stake > 0) || voided(base, v, bet.answer)) continue;
+    if (!bet || !(bet.stake > 0)) continue;
+    // A split bet (splitBet): the stake shared evenly between its picks, each share a bet of its own at the split's payout (a void pick's
+    // share neither won nor lost).
+    if (sp && Array.isArray(bet.answer)) {
+      const each = bet.stake / bet.answer.length;
+      for (const pick of bet.answer) {
+        if (voided(base, v, pick)) continue;
+        shares.push({ playerId: a.playerId, stake: each, right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts) });
+      }
+      continue;
+    }
+    if (voided(base, v, bet.answer)) continue;
     bets.push({ playerId: a.playerId, stake: bet.stake, right: !!isRight(base, v, { playerId: a.playerId, answer: bet.answer }, [], facts) });
   }
-  return Seq.stakes(bets, q.odds || ODDS);
+  const lines = Seq.stakes(bets, q.odds || ODDS);
+  return shares.length ? Seq.plus(lines, Seq.stakes(shares, sp.odds)) : lines;
+}
+/** A split bet's losing shares in one window, by seat (Map playerId -> what its wrong picks staked): what the bonus bets cover, though
+ *  the bet's line may be a win (one pick right pays more than the other's share lost). Empty for a question with no split. */
+function splitLost(q, v, answers, facts) {
+  const out = new Map();
+  const sp = splitBet(q);
+  const base = unwagered(q);
+  if (!sp || !v || v.state !== 'known' || !rightAnswers(base, v, facts)) return out;
+  for (const a of answers) {
+    const bet = betOf(q, a.answer);
+    if (!bet || !(bet.stake > 0) || !Array.isArray(bet.answer)) continue;
+    const each = bet.stake / bet.answer.length;
+    for (const pick of bet.answer) {
+      if (voided(base, v, pick) || isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts)) continue;
+      out.set(a.playerId, Seq.round((out.get(a.playerId) || 0) + each));
+    }
+  }
+  return out;
 }
 /**
  * C6: a wagered question's lines in one window, its points and its stakes apart: the points as the question earns them without its
@@ -1344,9 +1376,12 @@ function lostStakes(q, v, answers, facts) {
     return out;
   }
   if (q.wager === undefined) return out;
+  // A split's wrong shares are lost whatever its line says (splitLost); any other bet's loss is its line, less than 0.
+  const split = splitLost(q, v, answers, facts);
   stakeLines(q, v, answers, facts).forEach((n, pid) => {
-    if (n < 0) out.set(pid, (out.get(pid) || 0) - n);
+    if (!split.has(pid) && n < 0) out.set(pid, (out.get(pid) || 0) - n);
   });
+  split.forEach((n, pid) => out.set(pid, (out.get(pid) || 0) + n));
   return out;
 }
 /**
@@ -1460,6 +1495,17 @@ function answerProblem(q, value, faces, o) {
     // beside a bank, a stake of up to the wager is held to what's left of the bank too (o.most). Round e3b: `o` may be stakeParts'
     // whole answer (its most, and what of it is bonus bets and what the bank's), so a stake over it is told which limit it hit.
     if (!isObj(value) || !('answer' in value)) return 'Your answer and your stake: { answer, stake }';
+    // A split bet: two (up to its most) different picks, the stake shared evenly, each share at least its least, in its steps.
+    const sp = splitBet(q);
+    if (Array.isArray(value.answer) && value.answer.length !== 1) {
+      if (!sp) return 'Bet on one';
+      if (value.answer.length < 2 || value.answer.length > sp.most) return sp.most === 2 ? 'Split between two' : `Split between 2 to ${sp.most}`;
+      if (Number.isInteger(value.stake) && value.stake > 0) {
+        const n = value.answer.length;
+        if (value.stake < n * sp.least) return `A split needs at least ${sp.least} on each: ${n * sp.least} or more`;
+        if (value.stake % (n * sp.step) !== 0) return `A split shares its stake evenly: a stake in ${n * sp.step}s`;
+      }
+    }
     const left = o && isNum(o.most) ? Math.max(0, Math.floor(o.most)) : Infinity;
     const most = Number.isInteger(q.wager) ? Math.min(q.wager, left) : left;
     if (!(Number.isInteger(value.stake) && value.stake >= 0 && value.stake <= most)) {
@@ -1469,6 +1515,7 @@ function answerProblem(q, value, faces, o) {
       if (limited) return limited;
       return most === 0 ? 'You have no points to stake yet: stake 0' : `Stake 0 to ${most} points`;
     }
+    if (sp && Array.isArray(value.answer) && value.answer.length > 1) return answerProblem({ ...unwagered(q), pick: value.answer.length }, value.answer, faces);
     return answerProblem(unwagered(q), value.answer, faces);
   }
   // L3 part 2f part 2: a question about each game, `faces` each of the episode's games by event id with its sides (a Map).
@@ -1698,4 +1745,4 @@ function stakeParts(points, held, key, staking, bank, covered) {
   return { ...parts, by: at === null ? null : parts.by, terms: t };
 }
 
-module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, bonusCover, bonusShare, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };
+module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, splitLost, bonusCover, bonusShare, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };

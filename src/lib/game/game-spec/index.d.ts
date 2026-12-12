@@ -296,6 +296,8 @@ export interface SpecQuestion {
   /** A8: the most points you can stake on your answer: right, its points and the stake; wrong, the stake lost. A9: "total", any
    *  of your points as they stand when you answer. */
   wager?: number | "total";
+  /** A split bet: up to `most` picks sharing the stake, each right one returning `odds` times its share (less than the bet's own). */
+  split?: { most: number; odds: number };
   /** C6: what a right stake pays: even money (the default: the stake), or the pool (the window's wrong stakes split between its right
    *  ones by their stakes; nobody right, every stake back). Round e3b: or a number, a fixed payout: what a right stake returns,
    *  times (3: the stake back and twice it won; even money is 2), more than 1, up to MAX_TIMES, in halves. */
@@ -968,6 +970,14 @@ export const ODDS: "even";
 /** Round e3b: what a right stake returns, times its stake: even money 2, a fixed payout as it is; null for the pool's and for a
  *  question with no stake. */
 export function oddsTimes(q: unknown): number | null;
+/** A split bet (the user, 2026-12-12): up to MAX_SPLIT picks sharing a stake evenly, each share at least SPLIT_LEAST in SPLIT_STEP's. */
+export const MAX_SPLIT: number;
+export const SPLIT_LEAST: number;
+export const SPLIT_STEP: number;
+/** A question's split bet as read ({ most, odds: what a right share returns, times; least; step }), or null. */
+export function splitBet(q: unknown): { most: number; odds: number; least: number; step: number } | null;
+/** A split bet's losing shares in one window, by seat. */
+export function splitLost(q: Question, v: Verdict | undefined, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Map<string, number>;
 /** L3 part 3b: an over/under's line that's the game's own (Question.line), kept when the question opens in a league. */
 export const LINE_GAME: "game";
 /** L3 part 3b: a kept line's key (AnswerFacts.lines): the question, its window (0 asked once) and the game (an episode's one: ''). */

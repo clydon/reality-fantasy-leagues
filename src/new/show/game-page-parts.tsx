@@ -297,16 +297,28 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     // same figures the sheet's head counts (its markers too, so one read serves both).
     const cast = new Map(d.cast.map((c) => [c.id, c]));
     const staked = bets.reduce((n, q) => n + stakeOn(q), 0);
-    const left = Math.max(0, bonusBank.bonus!.each - staked);
-    const fromBank = Math.max(0, staked - bonusBank.bonus!.each);
+    // (Each bet's bonus share held to the most bonus bets on one bet when that's set: the server's own count, bankView.)
+    const one = bonusBank.bonus!.one;
+    const used = Math.min(bonusBank.bonus!.each, bets.reduce((n, q) => n + (one == null ? stakeOn(q) : Math.min(one, stakeOn(q))), 0));
+    const left = Math.max(0, bonusBank.bonus!.each - used);
+    const fromBank = Math.max(0, staked - used);
+    // A split bet (two picks sharing the stake): its picks, so its row says both and what each share wins.
+    const splitOf = (q: (typeof open)[number]) => {
+      const m = q.mine as { answer?: unknown };
+      return q.split && Array.isArray(m.answer) && m.answer.length > 1 ? (m.answer as string[]) : null;
+    };
     const said = (q: (typeof open)[number]) => {
       const m = q.mine as { answer?: unknown; legs?: unknown };
       if (Array.isArray(m.legs)) return `A ticket of ${m.legs.length}`;
+      const two = splitOf(q);
+      if (two) return two.map((id) => (cast.get(id)?.name ?? id).split(" ")[0]).join(" + ");
       const a = typeof m.answer === "string" ? m.answer : "";
       return cast.get(a)?.name ?? a.charAt(0).toUpperCase() + a.slice(1);
     };
     const wins = (q: (typeof open)[number]) => {
       const m = q.mine as { legs?: unknown };
+      const two = splitOf(q);
+      if (two && q.split) return Math.round((stakeOn(q) / two.length) * (q.split.odds - 1) * 10) / 10;
       const times = Array.isArray(m.legs) && q.ticket ? (q.ticket.pays[m.legs.length - q.ticket.min] ?? 0) : (typeof q.odds === "number" ? q.odds : 2) - 1;
       return Math.round(stakeOn(q) * times * 10) / 10;
     };
@@ -320,7 +332,15 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
                 <small className="block truncate text-[13px] text-muted-foreground">{q.ask}</small>
               </span>
               <span className="flex-none text-right text-[13.5px] text-muted-foreground">
-                <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
+                {splitOf(q) ? (
+                  <>
+                    <b className="type-num text-[16px] text-foreground">{stakeOn(q) / splitOf(q)!.length}</b> each to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
+                  </>
+                ) : (
+                  <>
+                    <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
+                  </>
+                )}
               </span>
             </li>
           ))}

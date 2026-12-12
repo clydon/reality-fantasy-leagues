@@ -1150,6 +1150,10 @@
       "asked": "each",
       "wager": "total",
       "odds": 3,
+      "split": {
+       "most": 2,
+       "odds": 2.5
+      },
       "settle": {
        "by": "results",
        "take": "out"
@@ -1163,6 +1167,10 @@
       "asked": "each",
       "wager": "total",
       "odds": 3,
+      "split": {
+       "most": 2,
+       "odds": 2.5
+      },
       "settle": {
        "by": "moment",
        "moment": "individualImmunity",

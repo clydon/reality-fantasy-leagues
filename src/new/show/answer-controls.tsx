@@ -976,16 +976,27 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
 }
 
 /** A stake on an answer: 0 to its most (the wager, what you have, or the bank's), what a right one pays. */
-function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null }) {
-  const most = q.stakeMost ?? (typeof q.wager === "number" ? q.wager : 0);
+function Stake({ q, stake, disabled, onStake, pays, split = 0 }: { q: QuestionView; stake: number; disabled: boolean; onStake: (n: number) => void; pays?: number | null; split?: number }) {
+  // A split (`split`: its picks, 0 for one): the stake in steps of the picks' (10 for two), at least `least` on each, each right one
+  // returning the split's payout on its share.
+  const sp = split > 1 && q.split ? q.split : null;
+  const splitStep = sp ? sp.step * split : 0;
+  const rawMost = q.stakeMost ?? (typeof q.wager === "number" ? q.wager : 0);
+  // A betting pool's stakes go in 5s (the user, 2026-12-12: "min denomination is 5"): never a stake of 3 that wins 3.
+  const fives = !!q.bonusBets && !sp;
+  const most = sp ? Math.floor(rawMost / splitStep) * splitStep : fives ? Math.floor(rawMost / 5) * 5 : rawMost;
   const pts = q.points ?? 0;
   const at = Math.min(stake, most);
   // What a right stake wins, times: a ticket's for its legs (`pays`), a bet's own payout less the stake itself (×3 wins twice it),
   // even money the stake.
-  const win = at * (pays ?? (typeof q.odds === "number" ? q.odds - 1 : 1));
+  const win = sp ? (at / split) * (sp.odds - 1) : at * (pays ?? (typeof q.odds === "number" ? q.odds - 1 : 1));
   // With bonus bets (the user, 2026-12-11) a bet says what it wins and never what it loses: the night's bonus bets cover the night's
   // losing stakes first, so the loss is the night's (the sheet's head says it), not this bet's.
-  const payoff = q.bonusBets
+  const payoff = sp
+    ? at
+      ? `${at / split} each · the right one wins +${Math.round(win * 100) / 100}`
+      : `Pick a stake: ${sp.least} or more on each`
+    : q.bonusBets
     ? at
       ? `Right wins +${pts + win}`
       : "Pick a stake to see what it wins"
@@ -998,9 +1009,20 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
         : `Right: +${pts} · wrong: nothing lost`;
   // The user, 2026-12-03: one point a tap made 200 of 500 two hundred taps. A slider in steps sized to the bank (fives up to a
   // bank of 1,000), and a tap each for None, a quarter, half and all of it.
-  const step = most <= 20 ? 1 : most <= 1000 ? 5 : 25;
-  const snap = (n: number) => Math.max(0, Math.min(most, Math.round(n / step) * step));
+  const step = sp ? splitStep : fives ? (most <= 1000 ? 5 : 25) : most <= 20 ? 1 : most <= 1000 ? 5 : 25;
+  const least = sp ? sp.least * split : 0;
+  const snap = (n: number) => {
+    const x = Math.max(0, Math.min(most, Math.round(n / step) * step));
+    return x > 0 && x < least ? least : x;
+  };
   const quick = [...new Set([0, snap(most / 4), snap(most / 2), most])];
+  // A split with too little left for its least on each: said, never a slider that can't reach it.
+  if (sp && most < least && !at)
+    return (
+      <p data-answer-stake data-stake-none className="mt-3 text-[14px] leading-snug text-muted-foreground">
+        A split needs at least {least}: {sp.least} on each.
+      </p>
+    );
   const pct = most ? (at / most) * 100 : 0;
   // Nothing left for this bet (the bonus bets are on the night's other bets, and the bank's part with them or switched off): one
   // line saying where it went, never a slider that can't move and "Pick a stake" (the review of 2026-12-12).
@@ -1033,7 +1055,7 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
           disabled={disabled || !most}
           aria-label="Stake"
           aria-valuetext={at ? `${at} of ${most}` : "None"}
-          onChange={(e) => onStake(Number(e.target.value))}
+          onChange={(e) => onStake(snap(Number(e.target.value)))}
           className="nd-range nd-range-one absolute inset-0 m-0 w-full"
           data-stake-slider
         />
@@ -1057,33 +1079,71 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
  */
 function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
   const bet = isObj(value) && "answer" in value ? (value as { answer: Value; stake?: number }) : null;
-  const inner = { ...q, wager: null };
   const set = (answer: Value, stake: number) => onValue(answer === null || answer === undefined ? null : { answer, stake });
   const [changing, setChanging] = useState(false);
-  const face = q.bonusBets && q.answer === "person" && (q.pick ?? 1) === 1 && bet && typeof bet.answer === "string" ? ((q.faces ?? []).find((f) => f.id === bet.answer) ?? null) : null;
+  // A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a second face joins the first, the stake shared evenly between
+  // them in tens, at least 10 on each.
+  const [splitting, setSplitting] = useState(false);
+  const sp = q.split;
+  const picked = bet ? idsOf(bet.answer) : [];
+  const isSplit = !!sp && picked.length > 1;
+  const inner = { ...q, wager: null, pick: sp && (splitting || isSplit) ? sp.most : q.pick };
+  const faceOf = (id: string) => (q.faces ?? []).find((f) => f.id === id) ?? null;
+  const folds = q.bonusBets && q.answer === "person" && (q.pick ?? 1) === 1 && !changing && !splitting;
+  const one = folds && picked.length === 1 ? faceOf(picked[0]) : null;
+  const two = folds && isSplit ? picked.map(faceOf).filter((f): f is QuestionFace => !!f) : [];
+  // A stake as a split takes it: in steps of its picks' (10 for two), at least `least` on each.
+  const splitStake = (n: number, picks: number) => {
+    if (!sp || picks < 2 || n <= 0) return n;
+    const step = sp.step * picks;
+    return Math.max(sp.least * picks, Math.floor(n / step) * step);
+  };
+  const choose = (a: Value) => {
+    const ids = idsOf(a);
+    // One left of a split is a bet on one again; none, nothing.
+    const answer: Value = sp && Array.isArray(a) ? (ids.length === 0 ? null : ids.length === 1 ? ids[0] : ids) : a;
+    set(answer, splitStake(bet?.stake ?? 0, idsOf(answer).length));
+    if (answer !== null && answer !== undefined && (!splitting || idsOf(answer).length >= (sp?.most ?? 1))) {
+      setChanging(false);
+      setSplitting(false);
+    }
+  };
   return (
     <>
-      {face && !changing ? (
-        <div data-answer-picked={face.id} className="flex items-center gap-3">
-          <Face src={face.photo} name={face.name} className="size-14 flex-none rounded-[8px] text-[18px]" />
-          <b className="min-w-0 flex-1 truncate text-[18px]">{face.name}</b>
+      {one ? (
+        <>
+          <div data-answer-picked={one.id} className="flex items-center gap-3">
+            <Face src={one.photo} name={one.name} className="size-14 flex-none rounded-[8px] text-[18px]" />
+            <b className="min-w-0 flex-1 truncate text-[18px]">{one.name}</b>
+            <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
+              Change
+            </button>
+          </div>
+          {sp && q.status === "open" && (
+            <button type="button" data-answer-split onClick={() => setSplitting(true)} className="nd-press mt-1 min-h-11 text-left text-[14px] text-muted-foreground">
+              Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
+            </button>
+          )}
+        </>
+      ) : two.length > 1 ? (
+        <div data-answer-picked={picked.join(",")} data-answer-split-picked className="flex items-center gap-3">
+          <span className="flex flex-none">
+            {two.map((f, i) => (
+              <Face key={f.id} src={f.photo} name={f.name} className={`size-14 rounded-[8px] text-[18px] ${i ? "-ml-3 ring-2 ring-card" : ""}`} />
+            ))}
+          </span>
+          <b className="min-w-0 flex-1 text-[17px] leading-snug">{two.map((f) => f.name.split(" ")[0]).join(" + ")}</b>
           <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
             Change
           </button>
         </div>
       ) : (
-        <Control
-          q={inner}
-          value={bet?.answer ?? null}
-          onValue={(a) => {
-            set(a, bet?.stake ?? 0);
-            if (a !== null && a !== undefined) setChanging(false);
-          }}
-          others={others}
-          onPlayer={onPlayer}
-        />
+        <>
+          {splitting && <p data-answer-split-hint className="mb-2 text-[14px] text-muted-foreground">Pick a second. Each pays less than one alone.</p>}
+          <Control q={inner} value={bet?.answer ?? null} onValue={choose} others={others} onPlayer={onPlayer} />
+        </>
       )}
-      <Stake q={q} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, n)} />
+      <Stake q={q} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, splitStake(n, picked.length))} split={isSplit ? picked.length : 0} />
       <Riders q={q} />
     </>
   );

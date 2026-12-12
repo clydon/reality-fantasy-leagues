@@ -529,6 +529,9 @@ const fitsOr = (ok, why) => (ok ? null : why);
 const dropRank = (rank, ...keys) => Object.fromEntries(Object.entries(rank || {}).filter(([k]) => !keys.includes(k)));
 /** Round e3b: a bank's bonus bets each episode as the spec says them (0: none, or no bank). */
 const bankBonus = (s) => (isObj(s) && isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.bonus, 1) ? s.score.bank.bonus : 0);
+/** A bet that can be split between two picks: a stake on a person or group at a fixed payout of more than 1.5 (its split half a times
+ *  less, still more than 1). */
+const splittable = (q) => isObj(q) && q.wager !== undefined && ['person', 'group'].includes(q.answer) && (q.pick === undefined || q.pick === 1) && S.oddsTimes(q) !== null && S.oddsTimes(q) - 0.5 > 1;
 const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'ties', 'oneLeft', 'allOut');
 
 /**
@@ -828,6 +831,24 @@ const CHANGES = [
         },
         write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : isInt(v, 1) ? v : S.WAGER_TOTAL } : q)) }),
       }),
+      // Split bets (the user, 2026-12-12: "Can't decide? Pick two."): a bet on a person or group at a fixed payout may be shared
+      // between two picks, each paying half a times less (the betting pool's who-bets: 2.5 beside 3, "wins 1½× each" beside "wins
+      // 2×"), so one pick is always worth more. On in the betting pool's base. ask[].split.
+      {
+        ...segment('split', 'Split bets', null, [[true, 'On'], [false, 'Off']], false, {
+          read: (s) => asks(s).some((q) => isObj(q.split)),
+          write: (s, v) => ({
+            ...s,
+            ask: asks(s).map((q) => {
+              if (!splittable(q)) return q;
+              const { split, ...rest } = q;
+              return v === true ? { ...rest, split: { most: 2, odds: S.oddsTimes(q) - 0.5 } } : rest;
+            }),
+          }),
+          when: (s) => asks(s).some(splittable),
+        }),
+        sub: 'Pick two, each pays less',
+      },
       // Offered only while bonus bets are off (with them no bank is ever out of play). Set to You're out where it isn't offered (a
       // typed game's order sets a control straight: game-words/order), it turns the bonus bets off, as they turn it off.
       segment('out', 'At zero', null, [[false, 'Keep playing'], [true, "You're out"]], S.BANK.out, {

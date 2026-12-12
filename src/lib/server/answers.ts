@@ -128,6 +128,9 @@ export interface QuestionView {
   /** Step C6: what a right stake pays: even money, or a share of the pool (the window's wrong stakes); null without a wager. Round
    *  e3b: or a number, a fixed payout: what a right stake returns, times (3: the stake back and twice it won). */
   odds: "even" | "pool" | number | null;
+  /** A split bet (the user, 2026-12-12: "Can't decide? Pick two."): up to `most` picks sharing the stake evenly, each right one
+   *  returning `odds` times its share, at least `least` on each, in `step`s; null when it can't be split. */
+  split: { most: number; odds: number; least: number; step: number } | null;
   /** Set by the sheet, never the server: the game has bonus bets each episode and this is one of its bets (its stake says what it wins
    *  and never what it loses: the night's bonus bets cover the night's losing stakes first). */
   bonusBets?: boolean;
@@ -740,6 +743,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       chips: q.answer === "chips" ? (q.chips ?? null) : null,
       wager: q.wager ?? null,
       odds: q.wager !== undefined && !Spec.isTicket(q) ? (q.odds ?? Spec.ODDS) : null,
+      split: Spec.splitBet(q),
       ticket: ticketView(q),
       card: line,
       share: q.share ?? null,

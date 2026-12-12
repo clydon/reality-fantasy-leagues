@@ -135,6 +135,8 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
   );
 }
 const n0 = (x: number) => String(Math.round(x * 10) / 10);
+/** A payout times as it reads: 2, 1½, 0.4. */
+const timesWord = (x: number) => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(Math.round(x * 100) / 100));
 /**
  * Tonight's budget, the head of a betting pool's sheet (the user, 2026-12-11: a bank plus bonus bets each episode; airy). One figure,
  * the bonus bets still to place; one track in two parts, the bonus bets filling first, then (after the mark) what's drawn from the
@@ -561,7 +563,15 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
             as three figures; a bonus bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100). */}
         {q.bonusBets && q.answer !== "ticket" && q.wager !== null && q.odds !== "pool" && (
           <span data-pays className="flex-none text-[14px] text-muted-foreground">
-            wins <b className="type-num">{(typeof q.odds === "number" ? q.odds : 2) - 1}×</b>
+            {q.split && idsOf((value as { answer?: unknown } | null)?.answer).length > 1 ? (
+              <>
+                wins <b className="type-num">{timesWord(q.split.odds - 1)}×</b> each
+              </>
+            ) : (
+              <>
+                wins <b className="type-num">{(typeof q.odds === "number" ? q.odds : 2) - 1}×</b>
+              </>
+            )}
           </span>
         )}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}
