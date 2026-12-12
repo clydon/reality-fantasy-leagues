@@ -1768,7 +1768,9 @@ async function browserStakes(r, n, k) {
           if (second) await q.locator(`[data-answer-face="${second}"]`).first().click().catch(() => {});
           const two = await q.locator("[data-answer-split-picked]").count();
           const tag = (await textOf(q, "[data-pays]")) || "";
-          guards.push({ episode: k, what: "Can't decide? Pick two: a second face joins the first, each pays less", ok: two > 0 && /1½×\s*each/.test(tag), saw: `${two ? "two faces folded" : "NOT folded to two"}; the tag "${tag.trim()}"` });
+          // Said plainly (the user, 2026-12-12): "Cirie or Angelina", the tag what the whole stake wins (¾×, under a single's 2×).
+          const names = two ? (await textOf(q, "[data-answer-split-picked]")) || "" : "";
+          guards.push({ episode: k, what: "Can't decide? Pick two: a second face joins the first, \"A or B\", the whole stake wins ¾×", ok: two > 0 && / or /.test(names) && /wins\s*¾×/.test(tag), saw: `${two ? `folded to "${names.trim().split("\n")[0]}"` : "NOT folded to two"}; the tag "${tag.trim()}"` });
         }
       }
     }
