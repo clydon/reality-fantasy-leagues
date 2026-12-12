@@ -128,6 +128,8 @@ nonrestrictive approach is the default."** The betting pool's base is a bank of 
 episode: 50 · 100 · 250 · No limit; Most bonus bets on one bet: a quarter, half, No limit), the engine and the driver's checks
 reading them when set. A bet can be the bonus bets and the whole bank (600 on one boot, +1,200 when right); the sheet's "Add from
 your bank" switch stays off until asked for, so the bank is never spent by a slider dragged too far.
+The six-way pass showed a seat that never bets (500) can finish above seats that bet their bank and lost; the user, asked: "That's
+okay."
 
 **One payout figure (the review of 2026-12-12).** A payout is said as what a right stake wins, times: `wins 2×` on who goes home and
 who wins immunity, `wins 1×` on the idol, `wins 3×` on the ticket (what this spec calls ×3, ×2 and ×4, the stake counted in: a bonus
