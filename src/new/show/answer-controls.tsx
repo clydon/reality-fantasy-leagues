@@ -990,8 +990,22 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
   const most = q.stakeMost ?? (typeof q.wager === "number" ? q.wager : 0);
   const pts = q.points ?? 0;
   const at = Math.min(stake, most);
-  const win = at * (pays ?? 1);
-  const payoff = q.odds === "pool" ? (at ? `Right: +${pts} and a share of the wrong stakes · wrong: −${at}` : `Right: +${pts} · wrong: nothing lost`) : at ? `Right: +${pts + win} · wrong: −${at}` : `Right: +${pts} · wrong: nothing lost`;
+  // What a right stake wins, times: a ticket's for its legs (`pays`), a bet's own payout less the stake itself (×3 wins twice it),
+  // even money the stake.
+  const win = at * (pays ?? (typeof q.odds === "number" ? q.odds - 1 : 1));
+  // With bonus bets (the user, 2026-12-11) a bet says what it wins and never what it loses: the night's bonus bets cover the night's
+  // losing stakes first, so the loss is the night's (the sheet's head says it), not this bet's.
+  const payoff = q.bonusBets
+    ? at
+      ? `Right wins +${pts + win}`
+      : "Pick a stake to see what it wins"
+    : q.odds === "pool"
+      ? at
+        ? `Right: +${pts} and a share of the wrong stakes · wrong: −${at}`
+        : `Right: +${pts} · wrong: nothing lost`
+      : at
+        ? `Right: +${pts + win} · wrong: −${at}`
+        : `Right: +${pts} · wrong: nothing lost`;
   // The user, 2026-12-03: one point a tap made 200 of 500 two hundred taps. A slider in steps sized to the bank (fives up to a
   // bank of 1,000), and a tap each for None, a quarter, half and all of it.
   const step = most <= 20 ? 1 : most <= 1000 ? 5 : 25;
@@ -1003,7 +1017,7 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
           Stake · up to {most}
-          {pays != null ? ` · pays ×${pays}` : ""}
+          {pays != null ? ` · pays ×${pays + 1}` : ""}
         </p>
         <b className="type-num text-[28px] leading-none" aria-hidden data-stake-shown>
           {at ? at : "None"}

@@ -9678,6 +9678,15 @@ class AnswerLogic {
   //   then each seat's sum, window by window (Seq.add).
   //   C6, money: a wager's stake a line of its own beside its points (Spec.wagerParts: even money or the pool, never shared, carried
   //   or shrunk), multiplied by a parlay it's a leg of; a bank's start every seat's line before the first (Spec.bankOf).
+  //   Round e3b, bonus bets (score.bank.bonus; the user's rules of 2026-12-11): for each seat and each episode from the first, over
+  //   that episode's windows that draw on the bank (a wager's, a ticket's: the window's own episode, the one it opens at), a right
+  //   stake wins what its payout says and a wrong one loses the stake, as any stake does, and then the episode's bonus bets cover its
+  //   losing stakes first: what they cover (Spec.bonusCover: the seat's losing stakes that episode, up to the bonus, read from the
+  //   stake lines themselves, Spec.lostStakes) is a line of its own in `earned`, under the reserved window Spec.BONUS_LINE + '|' +
+  //   episode ('$bonus|4': Map playerId -> covered, only seats with something covered; never a question's id). So an episode's net
+  //   is its winnings less whatever it lost past the bonus, and everything that adds `earned` up by episode has it. A stake that
+  //   didn't count is neither; a question asked once (episode 0) has no bonus bets; a window not graded yet (still to settle, or
+  //   after a rollover's first one waiting) covers nothing yet. A bank without bonus bets grades exactly as it did.
   static grade(state, answers, facts){
     const f = facts || AnswerLogic.facts(state);
     const qs = new Map(AnswerLogic.questions(state).filter(q => !Spec.isCalls(q)).map(q => [q.id, q]));
@@ -9788,6 +9797,22 @@ class AnswerLogic {
     // C6: a bank's start (score.bank), every seat's line before the first episode, so the table, the walk and a stake read it.
     const bank = Spec.bankOf(game);
     if(bank) seats.forEach(id => points.set(id, bank.start));
+    // Round e3b: each episode's bonus bets cover its losing stakes first, a line of its own (after the parlays: one multiplies only
+    // whoever's right on every leg, so it never touches a losing stake).
+    if(bank && bank.bonus){
+      const lost = new Map();
+      groups.forEach(({ q, ep, list }, key) => {
+        if(ep < 1 || !earned.has(key) || !Spec.drawsOnBank(q, bank)) return;
+        Spec.lostStakes(q, verdicts.get(key), list, f).forEach((n, pid) => {
+          if(!lost.has(ep)) lost.set(ep, new Map());
+          lost.get(ep).set(pid, (lost.get(ep).get(pid) || 0) + n);
+        });
+      });
+      [...lost.keys()].sort((a, b) => a - b).forEach(ep => {
+        const cover = Spec.bonusCover(lost.get(ep), bank);
+        if(cover.size) earned.set(Spec.BONUS_LINE + '|' + ep, cover);
+      });
+    }
     // To the cent: a split pot's shares are.
     earned.forEach(m => m.forEach((n, pid) => points.set(pid, Seq.add(points.get(pid) || 0, n))));
     return { points, verdicts, earned, worth };

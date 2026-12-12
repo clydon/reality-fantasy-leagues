@@ -65,8 +65,9 @@ export function needsFacts(state: LeagueState): boolean;
 export function factsDue(state: LeagueState, stored: { playerId: string; question: string; episode: number }[], playerId: string | null, week: number | null, now?: number): boolean;
 /** Whether a seat has a question staked from its points or a bank still to answer (`week`: a catching-up seat's; null: live). */
 export function needsRoom(state: LeagueState, stored: { playerId: string; question: string; episode: number }[], playerId: string, week: number | null): boolean;
-/** A seat's room to stake (answer-points.ts seatStakeRoom), keyed "seat|live" or "seat|mark". */
-export type StakeRoom = { points: number; held: Map<string, number> };
+/** A seat's room to stake (answer-points.ts seatStakeRoom), keyed "seat|live" or "seat|mark". Round e3b: `covered`, what its bonus
+ *  bets have covered so far by episode (a bank with them). */
+export type StakeRoom = { points: number; held: Map<string, number>; covered?: Map<number, number> };
 /** The weeks each catching-up computer player answers for, through the week after `n` (null: its own mark). */
 export function catchUpWeeks(state: LeagueState, n: number | null): { playerId: string; week: number }[];
 /** Whether any question computer players answer is staked from points or a bank (the server reads their rooms for those). */

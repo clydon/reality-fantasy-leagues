@@ -1670,7 +1670,7 @@ function BaseBody(p: {
               lockRow={<LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Picks lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} picks />}
             />
           )}
-          {bank && <BankTop gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => p.setGame({ ...game, spec: s, before: "bets" in game.before ? game.before : { ...game.before, bets: game.spec } })} />}
+          {bank && <BankTop gm={gm} spec={game.spec} pg={pgB} ep={input.ep} onSpec={(s) => p.setGame({ ...game, spec: s, before: "bets" in game.before ? game.before : { ...game.before, bets: game.spec } })} />}
           {kind === "questions" && asks.length > 1 && (
             <section data-gallery-own-part>
               {bank && <PartLabel aside={`each ${input.ep}`}>The bets</PartLabel>}

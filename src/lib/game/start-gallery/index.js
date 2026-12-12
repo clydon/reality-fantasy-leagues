@@ -21,6 +21,8 @@
 const S = { ...require('../game-spec/schema.js'), ...require('../game-spec/answers.js') };
 const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
+// Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
+const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
 const FEEL_NAMES = { casual: 'Relaxed', balanced: 'Standard', competitive: 'Strict' };
 const DATA = require('./bases.json');
@@ -525,6 +527,8 @@ const needCouch = (n, pg, what) => (couchOf(pg) && couchOf(pg) < n ? `${what} ne
 /** A roll twist's fits, as a why-not: null when it fits, else the words. */
 const fitsOr = (ok, why) => (ok ? null : why);
 const dropRank = (rank, ...keys) => Object.fromEntries(Object.entries(rank || {}).filter(([k]) => !keys.includes(k)));
+/** Round e3b: a bank's bonus bets each episode as the spec says them (0: none, or no bank). */
+const bankBonus = (s) => (isObj(s) && isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.bonus, 1) ? s.score.bank.bonus : 0);
 const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd', 'quiet', 'ties', 'oneLeft', 'allOut');
 
 /**
@@ -762,12 +766,55 @@ const CHANGES = [
     apply: (s) => ({ ...offBets(s), score: { ...s.score, bank: { start: 100 } }, ask: asks(s).map((q) => (q.asked === 'each' && !q.beat && !q.share && !q.rollover && q.answer !== 'calls' ? { ...q, wager: S.WAGER_TOTAL } : q)) }),
     off: offBets,
     controls: [
-      chips('start', 'Everyone starts with', [[100, '100'], [500, '500'], [1000, '1,000']], { min: 1, max: S.MAX_BANK }, 100, field('score.bank.start', 100)),
+      // Round e3b (the user's rules, 2026-12-11): the three settings where a bank's numbers meet, in this order. The betting pool's
+      // base comes with them set (500, 100 bonus bets, 100 from the bank); the change made on another game starts as it always did
+      // (a bank of 100, no bonus bets, no limit).
+      // With bonus bets a bank may start at nothing (the pure use-or-lose game), so 0 is offered only then.
+      { ...chips('start', 'Everyone starts with', [[100, '100'], [500, '500'], [1000, '1,000']], { min: 1, max: S.MAX_BANK }, 100, field('score.bank.start', 100)), optionsFor: (pg, s) => (bankBonus(s) ? [[0, '0'], [250, '250'], [500, '500'], [1000, '1,000']] : [[100, '100'], [500, '500'], [1000, '1,000']]) },
+      {
+        ...chips('bonus', 'Bonus bets each episode', [[0, 'Off'], [50, '50'], [100, '100'], [200, '200']], { min: 1, max: S.MAX_BONUS }, 0, {
+          read: (s) => bankBonus(s),
+          write: (s, v) => {
+            const out = clone(s);
+            const bank = { ...(isObj(out.score) && isObj(out.score.bank) ? out.score.bank : { start: 100 }) };
+            if (isInt(v, 1)) {
+              // With bonus bets nobody's bank is ever out of play: At zero goes, and a game that was last one standing on it alone
+              // is most points again.
+              bank.bonus = v;
+              delete bank.out;
+              if (isObj(out.rank) && out.rank.by === 'standing' && !isInt(out.score.lives, 1) && !(Array.isArray(out.rank.cut) && out.rank.cut.length)) out.rank = { ...out.rank, by: 'total' };
+            } else {
+              // Off: a bank of nothing has nothing to play with, so it's the change's own start again.
+              delete bank.bonus;
+              if (!isInt(bank.start, 1)) bank.start = 100;
+            }
+            return { ...out, score: { ...out.score, bank } };
+          },
+        }),
+        sub: 'Lost if unused',
+      },
+      chips('most', 'Most from your bank each episode', [[50, '50'], [100, '100'], [250, '250'], ['none', 'No limit']], undefined, 'none', {
+        read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.most, 1) ? s.score.bank.most : 'none'),
+        write: (s, v) => pathSet(clone(s), 'score.bank.most', isInt(v, 1) ? v : undefined),
+      }),
       segment('take', 'A guess can take', null, [['total', 'Any of your bank'], ['cap', 'Up to a number']], 'total', {
         read: (s) => (asks(s).some((q) => isInt(q.wager, 1)) ? 'cap' : 'total'),
         write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : S.WAGER_TOTAL } : q)) }),
       }),
-      segment('out', 'At zero', null, [[false, 'Keep playing'], [true, "You're out"]], S.BANK.out, field('score.bank.out', S.BANK.out), true),
+      // Offered only while bonus bets are off (with them no bank is ever out of play). Set to You're out where it isn't offered (a
+      // typed game's order sets a control straight: game-words/order), it turns the bonus bets off, as they turn it off.
+      segment('out', 'At zero', null, [[false, 'Keep playing'], [true, "You're out"]], S.BANK.out, {
+        read: field('score.bank.out', S.BANK.out).read,
+        write: (s, v) => {
+          const out = pathSet(clone(s), 'score.bank.out', v);
+          if (v === true && bankBonus(out)) {
+            delete out.score.bank.bonus;
+            if (!isInt(out.score.bank.start, 1)) out.score.bank.start = 100;
+          }
+          return out;
+        },
+        when: (s) => !bankBonus(s),
+      }, true),
     ],
   },
   {
@@ -1796,6 +1843,30 @@ function changeStates(spec, row, pg) {
   });
 }
 const changeById = (id) => CHANGES.find((c) => c.id === id) || null;
+/**
+ * Round e3b: a bank's numbers worked through with the settings as they stand, for Start a game's example ("A great night: +400 ·
+ * Never bet: stay at 500"). Pure numbers: the card and its words are the screen's. { start, bonus (0: none), most (null: no limit),
+ * best (the payout of the bet a great night is on, what a right stake returns, times; null when none of its bets asked each episode
+ * has a fixed one: the pool's odds aren't known before the stakes are in), stake (the most that bet can take on the first night:
+ * the bonus bets and what the bank may add, held to the bet's own most), great (that stake, right: stake x (best - 1); a great
+ * night without a ticket; null with no fixed payout), never (never bet: where you stay, the start) }, or null for a game with no
+ * bank.
+ */
+function bankExample(spec) {
+  const full = expand(spec);
+  const bank = S.bankOf(full);
+  if (!bank) return null;
+  const room = Wallet.room({ terms: bank, balance: bank.start, period: 1, periods: [] });
+  let top = null;
+  for (const q of asks(full)) {
+    const times = q.answer === 'ticket' || q.asked === 'once' || !q.asked ? null : S.oddsTimes(q);
+    if (times === null) continue;
+    const stake = Math.min(room, isInt(q.wager, 1) ? q.wager : Infinity);
+    const great = Math.round(stake * (times - 1) * 100) / 100;
+    if (!top || great > top.great) top = { best: times, stake, great };
+  }
+  return { start: bank.start, bonus: bank.bonus, most: bank.most, best: top ? top.best : null, stake: top ? top.stake : null, great: top ? top.great : null, never: bank.start };
+}
 /** Why computer players can't play this game yet, or null (E1a): the engine's one rule (game-spec answers.js botsWhy: a game in stages,
  *  squares, or a question they don't answer), as the tracker, Randomize's bots lock and computer-players.ts botsPlay read it. */
 function botsFit(s) {
@@ -1923,5 +1994,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets,
   searchKnown, botsFit, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

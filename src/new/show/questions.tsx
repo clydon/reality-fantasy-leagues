@@ -84,14 +84,24 @@ const stakeIn = (v: unknown) => {
 };
 /** The question with its stake's most for what's in the sheet now (the user, 2026-12-03: a slider never goes past your balance):
  *  the server's room (what's left of the bank, its other saved stakes off) less what the sheet's other questions stake beyond what
- *  they'd saved, then the wager's own cap. */
-function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, unknown>): QuestionView {
+ *  they'd saved, then the wager's own cap. With bonus bets (the user, 2026-12-11): tonight's budget, the bonus bets and, only once
+ *  `bankOn` (Add from your bank), the bank's room tonight, less what the sheet's other bets stake. */
+function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, unknown>, d: GameQuestions, bankOn: boolean): QuestionView {
   if (q.stakeRoom == null) return q;
+  const cap = typeof q.wager === "number" ? q.wager : Infinity;
+  const b = d.bank;
+  if (b?.bonus && q.status === "open" && q.asked !== "once") {
+    const others = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open" && o.asked !== "once").reduce((n, o) => n + stakeIn(picked[o.id]), 0);
+    return { ...q, bonusBets: true, stakeMost: Math.max(0, Math.min(b.bonus.each + (bankOn ? b.room : 0) - others, cap)) };
+  }
   const more = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open").reduce((n, o) => n + stakeIn(picked[o.id]) - stakeIn(o.mine), 0);
-  return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, typeof q.wager === "number" ? q.wager : Infinity)) };
+  return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, cap)) };
 }
+/** Tonight's stakes as the sheet has them (typed or saved), on the bets that draw on the bank. */
+const stakedNow = (d: GameQuestions, picked: Record<string, unknown>) => d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.asked !== "once").reduce((n, q) => n + stakeIn(picked[q.id]), 0);
 /** Round e3b: a bank's three figures at the head of its bets (R2, R3: "bank" names one number; what's on these bets and what's left are
- *  their own), `left` moving as a stake is typed: the bank less what's on the line, less what's typed here and not saved yet. */
+ *  their own), `left` moving as a stake is typed: the bank less what's on the line, less what's typed here and not saved yet. (A bank
+ *  with no bonus bets; one with them has BudgetHead.) */
 function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unknown> }) {
   const b = d.bank;
   if (!b) return null;
@@ -110,6 +120,80 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
       {cell("Bank", b.balance)}
       {cell("On these", Math.round((typed + (b.onLine - saved)) * 10) / 10)}
       {cell("Left", left, true)}
+    </div>
+  );
+}
+const n0 = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
+/**
+ * Tonight's budget, the head of a betting pool's sheet (the user, 2026-12-11: a bank plus bonus bets each episode; airy). One figure,
+ * the bonus bets still to place; one track in two parts, the bonus bets filling first, then (after the mark) what's drawn from the
+ * bank up to its limit; one sentence for the whole night's risk (the bonus bets cover a night's losing stakes first, so the risk is the
+ * night's, never a bet's); and Add from your bank, off until asked for, so a slider dragged too far can't spend the bank
+ * (docs/design-round/e3b-shape.md, "The new rules' shape"). "Bank" names one number here: the balance, quiet at the edge.
+ */
+function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; onBank: (on: boolean) => void; until: string }) {
+  const b = d.bank!;
+  const each = b.bonus!.each;
+  const staked = stakedNow(d, picked);
+  const left = Math.max(0, each - staked);
+  const fromBank = Math.max(0, staked - each);
+  // The bank's part of the track, held to twice the bonus bets' so a bank with no limit doesn't shrink them to a sliver.
+  const bankSpan = Math.min(b.room, each * 2);
+  const risk = !staked ? `Use them before ${until} or they're gone.` : fromBank ? `${n0(fromBank)} of your bank at risk.` : "Nothing at risk: your bonus bets cover these.";
+  return (
+    <div data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={b.balance} className="mb-6 mt-2">
+      <div className="flex items-end justify-between gap-3">
+        {left > 0 ? (
+          <p className="min-w-0">
+            <b className="type-num text-[44px] leading-[.9]">{n0(left)}</b>
+            <span className="ml-2 text-[16px] text-muted-foreground">bonus {left === 1 ? "bet" : "bets"} left</span>
+          </p>
+        ) : (
+          <b className="min-w-0 text-[20px] leading-tight">All {n0(each)} bonus bets placed</b>
+        )}
+        <span className="type-num flex-none pb-0.5 text-[15px] text-muted-foreground">Bank {n0(b.balance)}</span>
+      </div>
+      <div aria-hidden className="mt-3 flex gap-0.5">
+        <span className="h-1.5 overflow-hidden rounded-[2px] bg-border" style={{ flexGrow: each, flexBasis: 0 }}>
+          <i className="block h-full bg-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (Math.min(staked, each) / each) * 100)}%` }} />
+        </span>
+        {b.room > 0 && (
+          <span className={`h-1.5 overflow-hidden rounded-[2px] ${bankOn ? "bg-border" : "outline-1 -outline-offset-1 outline-border"}`} style={{ flexGrow: bankSpan, flexBasis: 0 }}>
+            <i className="block h-full bg-muted-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (fromBank / b.room) * 100)}%` }} />
+          </span>
+        )}
+      </div>
+      <p data-bank-risk className={`mt-2.5 text-[14px] leading-snug ${fromBank ? "text-foreground" : "text-muted-foreground"}`}>
+        {risk}
+      </p>
+      {b.room > 0 ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={bankOn}
+          data-bank-add={bankOn ? "on" : "off"}
+          disabled={fromBank > 0}
+          onClick={() => onBank(!bankOn)}
+          className="nd-press mt-3 flex min-h-12 w-full items-center gap-3 border-t border-border pt-1 text-left"
+        >
+          <span className="min-w-0 flex-1 text-[15px]">
+            {bankOn ? (
+              <>
+                From your bank · <b className="type-num">{n0(fromBank)}</b> of {n0(b.room)}
+              </>
+            ) : (
+              <>Add from your bank · up to {n0(b.room)}</>
+            )}
+          </span>
+          <span aria-hidden className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${bankOn ? "bg-foreground" : "bg-secondary shadow-[inset_0_0_0_1px_var(--edge)]"}`}>
+            <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${bankOn ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
+          </span>
+        </button>
+      ) : b.balance <= 0 ? (
+        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-[14px] leading-snug text-muted-foreground">
+          Bank empty: your bonus bets still play.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -229,7 +313,7 @@ function worth(q: QuestionView): string {
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
   if (q.answer === "ticket") return "Pays if every leg hits";
   // A bet worth nothing of its own (a betting pool's): what it plays for is the stake.
-  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : "Stake to play · right wins what you stake";
+  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds === 3 ? "twice" : `${q.odds - 1} times`} what you stake` : q.bonusBets ? "Right wins what you stake" : "Stake to play · right wins what you stake";
   if (q.each) return q.answer === "number" ? `Closest on each gets ${pts(q.points)}` : `${pts(q.points)} for each one right`;
   if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `Name ${q.pick} · ${pts(q.points)} for each one right`;
   if (q.answer === "number") return `Closest gets ${pts(q.points)}`;
@@ -289,6 +373,8 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
   const [picked, setPicked] = useState<Record<string, unknown>>(() => Object.fromEntries(d.questions.map((q) => [q.id, q.mine])));
   const [saving, setSaving] = useState(false);
   const open = d.questions.filter((q) => q.status === "open");
+  // Add from your bank (a betting pool with bonus bets): off until asked for, on already when the saved stakes pass the bonus bets.
+  const [bankOn, setBankOn] = useState(() => !!d.bank?.bonus && d.bank.fromBank > 0);
   // A week's picks (a question about each game) save on the tap, as a card's do: tapped and not saved, they were gone after Back
   // (walkthrough round 21; docs/design-round/week-pickem-journey.md). Every other question waits for Save.
   const changed = open.filter((q) => !savesOnTap(q) && !same(isIn(picked[q.id]) ? picked[q.id] : null, isIn(q.mine) ? q.mine : null));
@@ -365,7 +451,7 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
 
   return (
     <div data-sheet={target.leagueId} data-sheet-episode={d.episode ?? ""} data-sheet-status={open.length ? "open" : "closed"}>
-      {d.bank && open.some((q) => q.stakeRoom != null) && <BankBar d={d} picked={picked} />}
+      {d.bank && open.some((q) => q.stakeRoom != null) && (d.bank.bonus ? <BudgetHead d={d} picked={picked} bankOn={bankOn} onBank={setBankOn} until={until} /> : <BankBar d={d} picked={picked} />)}
       {settled.length > 0 && place === "sheet" && (
         <div data-sheet-score className="nd-beat mt-1 rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
           <span className="type-caption inline-block bg-chyron py-1 pl-2 pr-4 text-xs tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -389,13 +475,19 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
               <LockLine at={lock} closed={!gOpen.length} untilWatching={!!d.untilWatching} byGame={gOpen.length > 0 && gOpen.every((q) => q.each === "game" && (q.games?.length ?? 0) > 1)} />
             </div>
             {g.list.map((q) => (
-              <Question key={q.id} q={withRoom(q, d.questions, picked)} d={d} cast={cast} value={picked[q.id]} onValue={answerOf(q)} others={d.questions} onPlayer={onPlayer} titled={titled} />
+              <Question key={q.id} q={withRoom(q, d.questions, picked, d, bankOn)} d={d} cast={cast} value={picked[q.id]} onValue={answerOf(q)} others={d.questions} onPlayer={onPlayer} titled={titled} />
             ))}
           </section>
         );
       })}
       {open.length > 0 && (
         <>
+          {/* Bonus bets still unplaced once some are (the user, 2026-12-11: use them or lose them): said, never a second "due". */}
+          {d.bank?.bonus && stakedNow(d, picked) > 0 && stakedNow(d, picked) < d.bank.bonus.each && (
+            <p data-bonus-leftover className="mt-5 text-[14px] leading-snug text-foreground">
+              {n0(d.bank.bonus.each - stakedNow(d, picked))} bonus bets not placed yet: they&rsquo;re gone when {d.episode ? epOf(d, d.episode) : "this"} locks.
+            </p>
+          )}
           <p data-sheet-count className="mt-4 text-[13px] leading-snug text-muted-foreground">
             {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
             {onlyTaps
@@ -431,11 +523,17 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
 function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false }: { q: QuestionView; d: GameQuestions; cast: Map<string, QuestionFace>; value: unknown; onValue: (v: unknown) => void; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
   // `titled`: the panel's head already asks it (a game of one question on the league page), so its own heading is for screen readers.
   return (
-    <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : "py-3.5"}`}>
+    <div data-question={q.id} data-question-status={q.status} className={`border-b border-border last:border-b-0 ${titled ? "pb-3.5 pt-0" : q.bonusBets ? "py-6" : "py-3.5"}`}>
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
         {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
-        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional</span>}
+        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · pays ${q.ticket.pays.length > 1 ? "up to " : ""}×${Math.max(...q.ticket.pays) + 1}` : ""}</span>}
+        {/* What a bet pays, as what comes back (the user, 2026-12-11: ×2 a yes or no, ×3 a who), where the game has bonus bets. */}
+        {q.bonusBets && q.answer !== "ticket" && q.wager !== null && q.odds !== "pool" && (
+          <span data-pays className="type-num flex-none text-[14px] text-muted-foreground">
+            pays ×{typeof q.odds === "number" ? q.odds : 2}
+          </span>
+        )}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}
       </div>
       <small className={`block text-muted-foreground ${titled ? "text-[14.5px] leading-snug" : "mt-0.5 text-[13px]"}`}>
@@ -469,7 +567,12 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         <p data-question-behind={q.catchUp ?? "game"} className="mt-2.5 rounded-[4px] bg-background p-3 text-sm leading-snug text-muted-foreground outline-1 -outline-offset-1 outline-border">
           {q.catchUp === null
             ? "Catch up on the game first: its questions open once you're on the live episode."
-            : `Who's still in decides this one, so it waits until you've seen Episode ${q.catchUp}.`}
+            : d.bank?.bonus && q.stakeRoom != null
+              ? // Playing together and behind (the user, 2026-12-11: strict stays strict): said with what it costs, before it locks.
+                // (Your bonus bets go with the lock only when no other bet is open to take them: a yes or no names nobody, so it
+                // stays open to a seat behind.)
+                `This bet opens once you've seen ${epOf(d, q.catchUp)}.${q.closesAt ? ` It locks ${lockTime(Date.parse(q.closesAt))}${d.questions.some((o) => o.status === "open" && o.stakeRoom != null && o.answer !== "ticket") ? "." : `, and your bonus bets for ${d.episode ? epOf(d, d.episode) : "it"} go with it.`}` : ""}`
+              : `Who's still in decides this one, so it waits until you've seen Episode ${q.catchUp}.`}
         </p>
       ) : q.status === "later" ? (
         // A call open only for the finale's last episodes (`opens`): it waits until you know who's left.

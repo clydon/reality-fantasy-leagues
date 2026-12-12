@@ -439,6 +439,8 @@ function onlyEach(worth, by) {
  * to the pot exactly (each its cents rounded down, the cents left over one each to the largest remainders, the first first), wrong
  * loses the stake; nobody right, every stake comes back (nothing either way). Map playerId -> points, in the bets' order; a
  * stake that comes to nothing (the pool when everyone's right) has no line.
+ * Round e3b: `odds` a number, a fixed payout: what a right stake returns, times (3: the stake back and twice it won, so it wins
+ * stake x (odds - 1), to the cent; 2 is even money), wrong loses the stake. The same for everyone, whatever anyone else staked.
  */
 function stakes(bets, odds) {
   const out = new Map();
@@ -461,7 +463,9 @@ function stakes(bets, odds) {
     bets.forEach((b, i) => put(b.playerId, b.right ? share.get(i) / 100 : -b.stake));
     return out;
   }
-  for (const b of bets) put(b.playerId, b.right ? b.stake : -b.stake);
+  // A fixed payout wins the stake times one less than it returns (even money: the stake).
+  const wins = typeof odds === "number" && Number.isFinite(odds) ? odds - 1 : 1;
+  for (const b of bets) put(b.playerId, b.right ? b.stake * wins : -b.stake);
   return out;
 }
 /** C6: a window's lines from two sources added up for each seat (a wagered question's points and its stakes), in the order they come

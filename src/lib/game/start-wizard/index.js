@@ -244,7 +244,8 @@ function partsOf(spec, input) {
   const out = {};
   if (g.by === 'draft') Object.assign(out, { a: `A team of ${g.each}${g.own === 'exclusive' ? ', all yours' : ''}`, ag: 'draft', an: g.each });
   else if (g.by === 'card' || sc.by === 'lines') Object.assign(out, { a: 'A bingo card', ag: 'card', an: 0 });
-  else if (sc.bank) Object.assign(out, { a: `A bank of ${sc.bank.start}`, ag: 'bank', an: 0 });
+  // (Round e3b: a bank of nothing with bonus bets each episode is said by them, never "A bank of 0".)
+  else if (sc.bank) Object.assign(out, { a: sc.bank.bonus && !sc.bank.start ? `${sc.bank.bonus} bonus bets each episode` : `A bank of ${sc.bank.start}`, ag: 'bank', an: 0 });
   else Object.assign(out, { a: 'No team', ag: 'none', an: 0 });
   const asks = Array.isArray(spec.ask) ? spec.ask : [];
   if (sc.by === 'lines') Object.assign(out, { b: 'Tick squares live', bg: 'card' });

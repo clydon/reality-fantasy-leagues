@@ -546,11 +546,23 @@ On one question:
   the stake lost. On one answer only: a yes or no, a choice, an over/under, or one person or group. Since C6 the stake is a line
   of its own beside the question's points, so a wager goes with a share, a rollover or a shrink (the points do what they'd do
   without it; the stake is never shared, carried or shrunk), and a parlay multiplies a staked leg.
-- `odds: "even" | "pool"` (C6, money, with a wager): what a right stake pays. `even` (the default): the stake, double or nothing.
+- `odds: "even" | "pool" | n` (C6, money, with a wager): what a right stake pays. A number (round e3b, 2026-12-11): a fixed payout,
+  what a right stake returns, times: more than 1 up to 10, in halves (`3`: the stake back and twice it won; `even` is 2).
+  `even` (the default): the stake, double or nothing.
   `pool`: the couch's own odds (a tote): the window's wrong stakes are a pot split between the right ones by their stakes, each
   share to the cent; nobody right, every stake comes back. Odds only from data: nobody writes a line. "Stake any of your bank on
   each: right, a share of the wrong stakes; wrong, you lose it."
 - `beat: { by: "bot", none }`: played against the bot's own call (see "The players' own mechanics").
+
+**Bonus bets and a limit an episode** (round e3b, the user's rules of 2026-12-11; the arithmetic is the wallet's,
+`src/lib/game/wallet/`, which knows nothing of questions or shows so any game with stakes can read it):
+**`score.bank: { start, bonus?, most? }`**. `bonus` (1 to 1,000): bonus bets every seat gets each episode, that episode's only
+(unused, they lapse). A stake is drawn from them first, then from the bank; a right stake wins the same either way; and an episode's
+bonus bets cover its losing stakes first, so an episode's result is its winnings less whatever it lost past the bonus (the grade's
+own line, the reserved window `$bonus|<episode>`). `most` (1 to 10,000): the most one episode may draw from the bank. With `bonus`,
+`start` may be 0 (the pure use-or-lose game) and `out` isn't allowed (nobody's bank is ever out of play). The betting pool's base:
+`{ start: 500, bonus: 100, most: 50 }`, who goes home and immunity at `odds: 3`, its ticket two legs at `pays: [3]` (×4): tuned
+after the six-way playthrough of 2026-12-12 (a +400 night against a winner's gain of 700).
 
 **A bank** (C6, money), on the game's score: **`score.bank: { start, out? }`**: everyone starts with `start` points (1 to
 10,000), a line of their own before the first episode, and every stake on the game's questions is drawn from it (a fixed stake too:

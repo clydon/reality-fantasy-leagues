@@ -1577,11 +1577,20 @@ const stakeSum = (eps) => Object.values(eps || {}).reduce((t, a) => t + (a && Nu
  *   the Drive-by   never stakes (the seat that never stakes: its bank sits at the start)
  *   the Forgetter  50 on the boot and 50 on no idol, every week but the one it forgets
  * Each stake held to its sheet's room (the bank less what's on the line), in this order. {} when there's nothing to stake.
+ *
+ * With bonus bets each episode (the user's rules, 2026-12-11: the sheet's bank says them), the same people by the new budget:
+ *   the Tinkerer   spreads its bonus bets: half on the boot, 30% on immunity, the rest on the idol (every third week half of that on a
+ *                  ticket of the boot and the idol instead); every fourth week it adds half as much again from its bank on the boot
+ *   the Fan        everything the night allows on the boot: its bonus bets and all its bank may add (the bank that runs out, and
+ *                  then still bets its bonus bets)
+ *   the Drive-by   never stakes (its bonus bets lapse every week; its bank sits at the start)
+ *   the Forgetter  half its bonus bets on the boot, half on no idol, every week but the one it forgets
  */
 function stakesBy(seat, sheet, st, k) {
   if (!sheet || seat.arch === "binge") return {};
   const qs = Object.fromEntries((sheet.questions || []).filter((q) => q.status === "open").map((q) => [q.id, q]));
-  let room = Math.min(...Object.values(qs).filter((q) => q.stakeRoom != null).map((q) => Number(q.stakeRoom)), Infinity);
+  const B = sheet.bank && sheet.bank.bonus ? sheet.bank : null;
+  let room = B ? B.bonus.each + B.room : Math.min(...Object.values(qs).filter((q) => q.stakeRoom != null).map((q) => Number(q.stakeRoom)), Infinity);
   if (!Number.isFinite(room)) room = 0;
   const body = {};
   const put = (id, answer, want) => {
@@ -1594,6 +1603,25 @@ function stakesBy(seat, sheet, st, k) {
   };
   const faces = (id) => ((qs[id] && qs[id].faces) || []).map((f) => f.id);
   const view = S().GhostLogic.viewFor(st, null, k - 1);
+  if (B) {
+    const each = B.bonus.each;
+    const part = (x) => Math.round(each * x);
+    if (seat.arch === "live") {
+      const more = k % 4 === 0 ? Math.min(B.room, part(0.5)) : 0;
+      put("boot", preferOf(seat, view, faces("boot")).slice(-1)[0], part(0.5) + more);
+      put("imm", preferOf(seat, view, faces("imm"))[0], part(0.3));
+      const ticket = k % 3 === 0 && k % 4 !== 0;
+      put("idol", "yes", ticket ? part(0.1) : part(0.2));
+      if (ticket && body.boot && body.idol) put("ticket", ["boot", "idol"], part(0.1));
+    } else if (seat.arch === "behind") {
+      if (qs.boot) put("boot", preferOf(seat, view, faces("boot"))[0], room);
+      else put("idol", "yes", room);
+    } else if (seat.arch === "forgets") {
+      put("boot", faces("boot")[0], part(0.5));
+      put("idol", "no", part(0.5));
+    }
+    return body;
+  }
   if (seat.arch === "live") {
     const boot = faces("boot");
     put("boot", preferOf(seat, view, boot).slice(-1)[0], 60);
@@ -1644,7 +1672,10 @@ async function browserStakes(r, n, k) {
   const pid = r.pids[me.username];
   const guards = (r.guards ||= []);
   const st = await stateOf(r.leagueId);
-  const plan = stakesBy(me, await sheetOf(r, me, k), st, k);
+  const sheet0 = await sheetOf(r, me, k);
+  const plan = stakesBy(me, sheet0, st, k);
+  // Bonus bets each episode (the user's rules, 2026-12-11): the sheet's head and its switch are part of the move.
+  const bonusB = sheet0 && sheet0.bank && sheet0.bank.bonus ? sheet0.bank : null;
   if (!Object.keys(plan).length) return `Ep ${k}: nothing to stake (browser)`;
   const via = n % 2 ? "tonight" : "game";
   const open = async () => {
@@ -1677,6 +1708,12 @@ async function browserStakes(r, n, k) {
     root = await open();
   }
   const shown = {};
+  if (bonusB && n === 1) {
+    // A slider dragged too far can't spend the bank: with Add from your bank off, no stake's most passes the bonus bets.
+    const maxes = await root.locator("[data-stake-slider]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("max"))));
+    const sw = await attrOf(root, "[data-bank-add]", "data-bank-add");
+    guards.push({ episode: k, what: "Add from your bank is off until asked for: no stake's most passes the bonus bets", ok: sw === "off" && maxes.length > 0 && maxes.every((m) => m <= bonusB.bonus.each), saw: `switch ${sw || "(none)"}; stake mosts ${maxes.join(", ") || "(none)"}` });
+  }
   for (const [id, v] of Object.entries(plan)) {
     const q = root.locator(`[data-question="${id}"]`).first();
     if (id === "ticket") {
@@ -1692,8 +1729,30 @@ async function browserStakes(r, n, k) {
       await q.locator(`[data-answer-face="${v.answer}"]`).first().click().catch(() => {});
     }
     const presets = q.locator("[data-stake-preset]");
-    if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
+    if (bonusB) {
+      // By its presets: half its most on the boot and immunity, a quarter on the rest; every fourth week the bank switched on first
+      // and all of the night's most on the boot (bonus bets and bank).
+      if (id === "boot" && k % 4 === 0) {
+        if ((await attrOf(root, "[data-bank-add]", "data-bank-add")) === "off") await root.locator("[data-bank-add]").first().click().catch(() => {});
+        await p.waitForTimeout(200);
+        await presets.last().click().catch(() => {});
+      } else {
+        const at = id === "boot" || id === "imm" ? 2 : 1;
+        if ((await presets.count()) > at) await presets.nth(at).click().catch(() => {});
+      }
+    } else if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
     shown[id] = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
+  }
+  if (bonusB) {
+    // The sheet's head counts the bonus bets down as the stakes go on, then what's drawn from the bank, and says the night's risk.
+    const each = bonusB.bonus.each;
+    const T = Object.values(shown).reduce((t, x) => t + x, 0);
+    const left = Number(await attrOf(root, "[data-bank-bar]", "data-bonus-left"));
+    const from = Number(await attrOf(root, "[data-bank-bar]", "data-from-bank"));
+    const risk = (await textOf(root, "[data-bank-risk]")) || "";
+    const riskOk = T > each ? new RegExp(`\\b${T - each} of your bank at risk`).test(risk) : T > 0 ? /nothing at risk/i.test(risk) : /or they're gone/i.test(risk);
+    const over = await root.locator("[data-bonus-leftover]").count();
+    r.episodes[n].probes.push({ what: `the sheet's head as ${me.label} stakes Ep ${k}: bonus bets left, what's from the bank, the night's risk`, expect: `${Math.max(0, each - T)} bonus bets left, ${Math.max(0, T - each)} from the bank${T > each ? `, "${T - each} of your bank at risk"` : T ? ', "Nothing at risk"' : ""}${T > 0 && T < each ? ", the leftover said" : ""}`, ok: left === Math.max(0, each - T) && from === Math.max(0, T - each) && riskOk && (T > 0 && T < each ? over > 0 : over === 0), saw: `${left} left, ${from} from the bank, "${risk}"${over ? ", leftover said" : ""}` });
   }
   await E2E.shot(p, path.join(dir, `ep${n}-1-staked.jpg`), { whole: true });
   await root.locator("[data-sheet-save]").first().click().catch(() => {});
@@ -1722,7 +1781,13 @@ async function browserStakes(r, n, k) {
   const onLine = Object.entries(await stakesOf(r, pid)).filter(([kk]) => Number(kk) > settledTo).reduce((t, [, e]) => t + stakeSum(e), 0);
   const left = /([\d,]+) left\b/.exec(line);
   r.episodes[n].probes.push({ what: `${me.label} stakes Ep ${k} in the browser (${via}): the game holds what the sheet showed`, expect: Object.entries(shown).map(([id, s]) => `${s} on ${id}`).join(", "), ok: same, saw: Object.entries(h).map(([id, a]) => `${a.stake} on ${id}`).join(", ") || "nothing held" });
-  r.episodes[n].probes.push({ what: `the bank after ${me.label}'s stakes: the line says what's left`, expect: `${Math.round((bal - onLine) * 10) / 10} left (${bal} less ${onLine} on the line)`, ok: !!left && num(left[1]) === Math.round((bal - onLine) * 10) / 10, saw: line });
+  if (bonusB) {
+    // The line after the stakes: tonight's bonus bets (some still to place, all placed, or the bank's own chips on it).
+    const each = bonusB.bonus.each;
+    const T = stakeSum(h);
+    const want = T === 0 ? [/bonus bets for/, `${each} bonus bets for Ep ${k}`] : T < each ? [new RegExp(`\\b${each - T} bonus bets still to place`), `${each - T} bonus bets still to place`] : T === each ? [/Bets placed on/, `Bets placed on Ep ${k}`] : [new RegExp(`\\b${T - each} of your bank on`), `Bets placed · ${T - each} of your bank on Ep ${k}`];
+    r.episodes[n].probes.push({ what: `the line after ${me.label}'s stakes: tonight's bonus bets`, expect: `Bank ${bal} · ${want[1]}`, ok: want[0].test(line) && new RegExp(`Bank ${String(bal).replace(".", "\\.")}\\b`).test(line.replace(/,/g, "")), saw: line });
+  } else r.episodes[n].probes.push({ what: `the bank after ${me.label}'s stakes: the line says what's left`, expect: `${Math.round((bal - onLine) * 10) / 10} left (${bal} less ${onLine} on the line)`, ok: !!left && num(left[1]) === Math.round((bal - onLine) * 10) / 10, saw: line });
   await E2E.shot(p, path.join(dir, `ep${n}-3-line.jpg`));
   (r.stakes ||= {})[me.label] = { ...(r.stakes[me.label] || {}), [k]: h };
   return `Ep ${k}: staked in the browser (${via}) ${Object.entries(h).map(([id, a]) => `${a.stake} on ${id}`).join(", ")}${same ? "" : " (NOT as shown)"}`;
@@ -1747,9 +1812,24 @@ async function betMovesBefore(r, n) {
       e.moves[seat.label] = `forgot Ep ${k}'s sheet (watches it without a bet)`;
       continue;
     }
+    if (seat.arch === "forgets" && n === 3) await overLimit(r, seat, k, e);
     if (seat.arch === "live" && !has("api-stakes")) e.moves[seat.label] = await browserStakes(r, n, k);
     else e.moves[seat.label] = await apiStakes(r, seat, k);
   }
+}
+/** A stake past the night's most (the bonus bets and what the bank may add) is refused, and told which limit it hit; nothing held. */
+async function overLimit(r, seat, k, e) {
+  const sheet = await sheetOf(r, seat, k);
+  const B = sheet && sheet.bank && sheet.bank.bonus ? sheet.bank : null;
+  const q = sheet && (sheet.questions || []).find((x) => x.id === "idol" && x.status === "open");
+  if (!B || !q) return;
+  const pid = r.pids[seat.username];
+  const before = JSON.stringify((await stakesOf(r, pid))[k] || {});
+  const most = B.bonus.each + B.room;
+  const res = await (await apiOf(seat)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: k, answers: { idol: { answer: "no", stake: most + 1 } } });
+  const msg = (res.body && (res.body.error || res.body.message)) || "";
+  const after = JSON.stringify((await stakesOf(r, pid))[k] || {});
+  e.probes.push({ what: `${seat.label} stakes ${most + 1} on Ep ${k} (one past the night's most: ${B.bonus.each} bonus bets and ${B.room} from the bank)`, expect: "refused, told which limit (bonus bets, the bank this episode), nothing held", ok: res.status >= 400 && /bonus bets/i.test(msg) && /bank/i.test(msg) && after === before, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; stakes ${after === before ? "unchanged" : "CHANGED"}` });
 }
 /** Before revealing episode k at its own pace, a seat that catches up stakes on it first (its habit), unless it forgot that week. */
 async function stakeBeforeReveal(r, seat, k) {
@@ -2478,11 +2558,36 @@ const byRank = (a, b) => b.total - a.total || (b.best || 0) - (a.best || 0);
 async function banksAt(r, st, pid, mark) {
   const rows = (await pool().query("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [r.leagueId])).rows.map((x) => ({ playerId: x.player_id, question: x.question, episode: x.episode, answer: x.answer, late: x.late, changes: x.changes }));
   const v = S().GhostLogic.viewFor(st, pid, mark);
-  return { v, points: S().AnswerLogic.grade(v, rows, S().AnswerLogic.facts(v)).points };
+  const graded = S().AnswerLogic.grade(v, rows, S().AnswerLogic.facts(v));
+  return { v, points: graded.points, earned: graded.earned, rows };
+}
+/** One seat's night from the grade's lines (each window's, "question|episode"): what its right stakes won, what its wrong ones lost,
+ *  what the grade says its bonus bets covered ("$bonus|episode"), each bet's own line. */
+function nightLines(earned, who, ep) {
+  let won = 0;
+  let lost = 0;
+  let cover = 0;
+  const lines = [];
+  for (const [key, by] of earned) {
+    const cut = key.lastIndexOf("|");
+    const n = by.get(who);
+    if (Number(key.slice(cut + 1)) !== ep || typeof n !== "number") continue;
+    const id = key.slice(0, cut);
+    if (id === "$bonus") cover += n;
+    else {
+      if (n > 0) won += n;
+      else lost -= n;
+      lines.push([id, n]);
+    }
+  }
+  return { won, lost, cover, lines };
 }
 async function betEngine(r, seat, st, { pid, seen, view, E, latest, over, next, lock, air }) {
   const S0 = S();
   const start = (S0.gameOf(st).score.bank || {}).start || 0;
+  // Bonus bets each episode and the most from the bank each episode (the user's rules, 2026-12-11), as the game's spec says them.
+  const bonus = (S0.gameOf(st).score.bank || {}).bonus || 0;
+  const most = (S0.gameOf(st).score.bank || {}).most || null;
   const round1 = (x) => Math.round(x * 10) / 10;
   // Every bank as the engine grades the game's answers at this seat's view (AnswerLogic.grade: the start, each settled stake won or
   // lost), as the server's table reads it (answer-points.ts pointsOf), never the app's screens.
@@ -2492,24 +2597,74 @@ async function betEngine(r, seat, st, { pid, seen, view, E, latest, over, next, 
   const mine = table.find((x) => x.name === "You") || null;
   const settledTo = Math.min(seen, latest);
   const stakes = await stakesOf(r, pid);
-  const onLine = Object.entries(stakes).filter(([k]) => Number(k) > settledTo).reduce((t, [, eps]) => t + stakeSum(eps), 0);
+  // On the line: the bank's own chips at risk (each night still to settle, its stakes past its bonus bets).
+  const onLine = Object.entries(stakes).filter(([k]) => Number(k) > settledTo).reduce((t, [, eps]) => t + Math.max(0, stakeSum(eps) - bonus), 0);
   const balance = mine ? mine.total : start;
   let night = null;
+  // The rules restated (never the app's screens, and the cover apart from the grade's own line): what a right bet pays, what a wrong
+  // one costs, the night's bonus bets covering its losing stakes first, the night's stakes inside its most, no bank below zero.
+  const rules = [];
   if (seen >= 1 && seen <= latest) {
     const b = (await banksAt(r, st, pid, seen - 1)).points.get(pid) ?? start;
-    night = { episode: seen, staked: stakeSum(stakes[seen]), on: Object.keys(stakes[seen] || {}), before: round1(b), after: balance, net: round1(balance - b) };
+    const L = nightLines(now.earned, pid, seen);
+    const staked = stakeSum(stakes[seen]);
+    night = { episode: seen, staked, on: Object.keys(stakes[seen] || {}), before: round1(b), after: balance, net: round1(balance - b), covered: round1(L.cover), lapsed: Math.max(0, bonus - staked), won: round1(L.won), lost: round1(L.lost) };
+    if (bonus) {
+      const asks = Object.fromEntries((S0.gameOf(st).ask || []).map((q) => [q.id, q]));
+      const wantCover = Math.min(bonus, L.lost);
+      const wantNet = round1(L.won - L.lost + wantCover);
+      rules.push({ what: `Ep ${seen}: the night's bonus bets cover its losing stakes first`, ok: round1(L.cover) === round1(wantCover) && night.net === wantNet, saw: `lost ${L.lost}, covered ${L.cover}, won ${L.won}: the bank moved ${night.net}`, expect: `covered ${wantCover} (up to ${bonus}), the bank moves ${wantNet}` });
+      const off = L.lines.filter(([id, n]) => {
+        const a = (stakes[seen] || {})[id];
+        const q = asks[id];
+        if (!a || !q || id === "ticket") return false;
+        return n > 0 ? n !== a.stake * ((typeof q.odds === "number" ? q.odds : 2) - 1) + (q.points || 0) : n !== -a.stake;
+      });
+      rules.push({ what: `Ep ${seen}: a right bet wins its stake times its payout less one, a wrong one its stake`, ok: !off.length, saw: L.lines.map(([id, n]) => `${id} ${n >= 0 ? "+" : ""}${n} on ${((stakes[seen] || {})[id] || {}).stake ?? "?"}`).join(", ") || "no bets settled", expect: "who goes home and immunity pay ×3 (+2× the stake), the idol ×2 (+the stake)" });
+      rules.push({ what: `Ep ${seen}: the night's stakes inside its most`, ok: staked <= bonus + (most ?? Infinity), saw: `${staked} staked`, expect: `at most ${bonus} bonus bets${most ? ` and ${most} from the bank` : " and the bank"}` });
+    }
   }
+  if (bonus) rules.push({ what: "no bank below zero", ok: table.every((x) => x.total >= 0), saw: table.map((x) => `${x.name} ${x.total}`).join(" · "), expect: "every bank 0 or more" });
   const missed = [];
   for (let k = 1; k <= settledTo; k++) if (!stakeSum(stakes[k])) missed.push(k);
-  const broke = balance <= 0 && onLine === 0;
+  // With bonus bets nobody is ever out of bets: an empty bank still has them.
+  const empty = balance <= 0 && onLine === 0;
+  const broke = !bonus && empty;
   const throughView = S0.SpoilerLogic.latestWithResults(view);
   const waiting = [];
   if (over && PACE === "own") for (const x of r.seats) if (x.username && r.pids[x.username] !== pid && (await seenOf(r, x, st)) < throughView) waiting.push(x.label);
   const decided = over && !waiting.length;
   const champion = decided && table.length ? table.filter((x) => !byRank(x, table[0])).map((x) => x.name) : null;
+  if (bonus && decided) {
+    // The season, once it's decided: a seat that never bet sits at the start; one that only ever used its bonus bets is never below
+    // it; and no one night is bigger than a third of what the winner gained all season (the user: one lucky night mustn't decide it).
+    const by = new Map();
+    for (const a of now.rows) {
+      const stake = a.answer && Number.isInteger(a.answer.stake) ? a.answer.stake : 0;
+      if (!by.has(a.playerId)) by.set(a.playerId, new Map());
+      by.get(a.playerId).set(a.episode, (by.get(a.playerId).get(a.episode) || 0) + stake);
+    }
+    const seats = (now.v.players || []).filter((x) => x.active !== false);
+    const total = (id) => round1(now.points.get(id) ?? start);
+    const never = seats.filter((x) => ![...(by.get(x.id) || new Map()).values()].some((n) => n > 0));
+    const bonusOnly = seats.filter((x) => !never.includes(x) && [...(by.get(x.id) || new Map()).values()].every((n) => n <= bonus));
+    if (never.length) rules.push({ what: "a seat that never bet ends on the start", ok: never.every((x) => total(x.id) === start), saw: never.map((x) => `${nameOf[x.id] || x.name} ${total(x.id)}`).join(" · "), expect: `${start}` });
+    if (bonusOnly.length) rules.push({ what: "a seat that only ever used its bonus bets is never below the start", ok: bonusOnly.every((x) => total(x.id) >= start), saw: bonusOnly.map((x) => `${nameOf[x.id] || x.name} ${total(x.id)}`).join(" · "), expect: `${start} or more` });
+    let big = null;
+    for (const x of seats) for (let k = 1; k <= E; k++) {
+      const L = nightLines(now.earned, x.id, k);
+      const net = round1(L.won - L.lost + L.cover);
+      if (!big || net > big.net) big = { name: nameOf[x.id] || x.name, episode: k, net };
+    }
+    const gain = table.length ? round1(table[0].total - start) : 0;
+    // (Alone there's no winner for a night to decide.)
+    if (big && gain > 0 && seats.length > 1) rules.push({ what: "no one night bigger than a third of the winner's gain over the season", ok: big.net <= gain / 3, saw: `${big.name}'s Ep ${big.episode}: +${big.net}; the winner (${table[0].name}) gained ${gain} over the season`, expect: `no night over ${round1(gain / 3)}` });
+  }
+  // Playing together and behind (the user: strict stays strict): the next week's bets aren't this seat's until it has seen the week before.
+  const behind = PACE !== "own" && next != null && seen < next - 1;
   return {
     seen, table, next, lock, air, gone: [], ahead: [], over: decided, champion, latest, waiting,
-    bank: { start, balance, onLine, left: Math.max(0, round1(balance - onLine)), night, everStaked: Object.values(stakes).some((e) => stakeSum(e) > 0), missed, broke, next: next ? stakes[next] || null : null },
+    bank: { start, bonus, most, balance, onLine, left: Math.max(0, round1(balance - onLine)), night, everStaked: Object.values(stakes).some((e) => stakeSum(e) > 0), missed, broke, empty, behind, rules, next: next ? stakes[next] || null : null },
   };
 }
 async function teamEngine(r, seat, st, { pid, seen, view, table: table0, names, E, latest, over }) {
@@ -2591,6 +2746,10 @@ async function pageFor(p, r) {
     out.sheetEp = se ? Number(se) : null;
     // The sheet's bank bar (round e3b): its three figures, Bank, On these, Left.
     out.bankBar = await p.locator("[data-bank-bar]").first().evaluate((e) => [...e.querySelectorAll("b")].map((b) => Number((b.textContent || "").replace(/[^0-9.\-]/g, "")))).catch(() => null);
+    // With bonus bets (the user's rules, 2026-12-11) the sheet's head is tonight's budget: the bonus bets left, what's from the bank.
+    const hl = await attrOf(p, "[data-bank-bar]", "data-bonus-left");
+    out.bankHead = hl != null && hl !== "" ? { left: Number(hl), fromBank: Number(await attrOf(p, "[data-bank-bar]", "data-from-bank")), balance: Number(await attrOf(p, "[data-bank-bar]", "data-bank-balance")), risk: (await textOf(p, "[data-bank-risk]")) || "" } : null;
+    if (out.bankHead) out.bankBar = null;
     out.stakeBanks = await p.locator("[data-answer-stake]").evaluateAll((els) => els.map((e) => (/bank\s+([\d,]+)/i.exec((e.querySelector("p") || e).textContent || "") || [])[1]).filter(Boolean).map((x) => Number(x.replace(/,/g, ""))));
   }
   out.goneRows = await p.locator("[data-lineup-row]").evaluateAll((els) => els.filter((e) => /opacity-45/.test(e.className)).map((e) => e.querySelector("[data-cast-name]")?.textContent?.trim() || ""));
@@ -2865,8 +3024,25 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
     const pts = /Bank ([\d,.−-]+)/.exec(line);
     add("your bank on your line", !!pts && num(pts[1]) === B.balance, line || "(no line)", `Bank ${B.balance}`);
     const left = /([\d,.]+) left\b/.exec(line);
-    if (B.onLine > 0 || left) add("what's left to bet (your bank less what's on the line)", !!left && num(left[1]) === B.left, line || "(no line)", `${B.left} left (${B.balance} less ${B.onLine} on the line)`);
+    if (!B.bonus && (B.onLine > 0 || left)) add("what's left to bet (your bank less what's on the line)", !!left && num(left[1]) === B.left, line || "(no line)", `${B.left} left (${B.balance} less ${B.onLine} on the line)`);
+    if (B.bonus && eng.next != null) {
+      const T = stakeSum(B.next || {});
+      // Strict stays strict (the user, 2026-12-11): a bet that names who's still in waits until the seat has seen the episode before,
+      // and says so with when it locks; a yes or no names nobody, so it stays open and takes the bonus bets.
+      if (B.behind) add("playing together and behind: a bet that waits says what to watch first, and when it locks", /opens once you've seen [^.]+\. It locks/i.test(pg.text) || /Watch .+ to bet on .+locks/i.test(line), (/[^.]*opens once you've seen[^.]*\.[^.]*\./i.exec(pg.text) || [line || "(nothing says so)"])[0].slice(0, 160), `opens once you've seen Ep ${eng.next - 1}; locks at Ep ${eng.next}'s air time`);
+      if (B.behind && !pg.bankHead) {
+        add("playing together and behind: no bet asked that can't be placed", !/place your bets/i.test(strip || ""), strip || "(no strip)", "no \"Place your bets\"");
+      } else if (pg.sheetEp === eng.next) {
+        const want = T === 0 ? [/\bbonus bets for\b/, `${B.bonus} bonus bets for Ep ${eng.next}`] : T < B.bonus ? [new RegExp(`\\b${B.bonus - T} bonus bets still to place`), `${B.bonus - T} bonus bets still to place`] : T === B.bonus ? [/Bets placed on/, `Bets placed on Ep ${eng.next}`] : [new RegExp(`\\b${T - B.bonus} of your bank on`), `Bets placed · ${T - B.bonus} of your bank on Ep ${eng.next}`];
+        add("tonight's bonus bets on your line", want[0].test(line), line || "(no line)", want[1]);
+        if (pg.bankHead) add("the sheet's head: bonus bets left, what's from the bank, your bank", pg.bankHead.left === Math.max(0, B.bonus - T) && pg.bankHead.fromBank === Math.max(0, T - B.bonus) && pg.bankHead.balance === B.balance, `${pg.bankHead.left} bonus bets left · ${pg.bankHead.fromBank} from the bank · Bank ${pg.bankHead.balance}`, `${Math.max(0, B.bonus - T)} bonus bets left · ${Math.max(0, T - B.bonus)} from the bank · Bank ${B.balance}`);
+        else add("the sheet's head: tonight's bonus bets", false, "(no budget head on the sheet)", `${Math.max(0, B.bonus - T)} bonus bets left`);
+        if (B.empty) add("an empty bank still bets its bonus bets", /bank empty/i.test(`${line} ${pg.text}`) && !!pg.bankHead, line || "(no line)", "Bank empty, said, and the bonus bets still to place");
+      }
+    }
   }
+  // The rules restated against the grade (bonus bets: the cover, the payouts, the limit, no bank below zero; the season's at its end).
+  for (const x of B.rules || []) add(x.what, x.ok, x.saw, x.expect);
   // R2: "bank" names one number on the sheet: its bank bar (Bank, On these, Left) against the engine; no stake control calls itself a bank.
   if (pg.bankBar) add("the sheet's bank bar: your bank and what's left", pg.bankBar[0] === B.balance && pg.bankBar[2] === B.left, `Bank ${pg.bankBar[0]} · on these ${pg.bankBar[1]} · left ${pg.bankBar[2]}`, `Bank ${B.balance} · left ${B.left}`);
   if (pg.stakeBanks && pg.stakeBanks.length) add("no stake control says \"bank\"", false, pg.stakeBanks.map((n) => `bank ${n}`).join(", "), "Stake · up to N");
@@ -2876,14 +3052,19 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
   // Said where the seat looks: never bet at all on its line; the latest night it skipped on that night's row (and its reveal).
   if (lastMissed != null && !B.broke && (!B.everStaked || lastMissed === eng.seen)) {
     const all = `${pg.text} ${strip || ""}`;
-    const says = /(didn't|did not|never) (bet|stake)|no (bets|stakes)|nothing (bet|staked|on it)|sat out|you skipped/i.test(all);
+    const says = B.bonus ? /no bets[^.·]{0,24}lapsed|bonus bets lapsed|never placed a bet/i.test(all) : /(didn't|did not|never) (bet|stake)|no (bets|stakes)|nothing (bet|staked|on it)|sat out|you skipped/i.test(all);
     add(`a week you never bet on is said (${B.everStaked ? `Ep ${lastMissed}` : "you've never bet"})`, says, (/[^.·]*(didn't|never|no bets|no stakes|nothing (bet|staked)|sat out|skipped)[^.·]*/i.exec(all) || ["nothing says so"])[0].slice(0, 140), B.everStaked ? `no bets on Ep ${lastMissed}` : `never bet: bank still ${B.start}`);
+  }
+  // A night the bonus bets covered is said as covered, with how much.
+  if (B.bonus && B.night && B.night.staked > 0 && B.night.net === 0 && B.night.covered > 0 && rv && rv.words) {
+    const words = Object.values(rv.words).join(" ");
+    add(`Ep ${B.night.episode}: a night the bonus bets covered says so`, new RegExp(`covered ${B.night.covered}\\b`, "i").test(words) || new RegExp(`covered ${B.night.covered}\\b`, "i").test(pg.text), (/[^.]*\bcovered\b[^.]*/i.exec(`${words} ${pg.text}`) || ["nothing says covered"])[0].slice(0, 140), `your bonus bets covered ${B.night.covered}`);
   }
   // The night results settle a stake: the seat's last night (its stakes, what they did) in its reveal, its bank after.
   if (B.night && B.night.staked > 0 && rv && rv.words) {
     const words = Object.values(rv.words).join(" ");
     const net = B.night.net;
-    const sign = net > 0 ? `\\+\\s?${Math.abs(net)}` : net < 0 ? `[−-]\\s?${Math.abs(net)}` : "\\b0\\b|even|back";
+    const sign = net > 0 ? `\\+\\s?${Math.abs(net)}` : net < 0 ? `[−-]\\s?${Math.abs(net)}` : "\\b0\\b|even|back|nothing lost|covered";
     const after = String(B.night.after);
     const bankSaid = new RegExp(`bank\\D{0,16}\\b${after}\\b|\\b${after}\\b\\D{0,16}(in|left in) (the|your) bank`, "i").test(words);
     const says = new RegExp(sign, "i").test(words) && bankSaid;

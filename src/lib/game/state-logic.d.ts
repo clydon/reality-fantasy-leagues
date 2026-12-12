@@ -1464,7 +1464,8 @@ declare const StateLogic: {
     /** Whether a seat answers by its own mark: catching up in a game at your own pace (docs/PLAN-own-pace-games.md part 4). */
     ownWeek(state: LeagueState, playerId: string): boolean;
     /** earned: each window's ("question|episode") points by player, A9's ways of combining in; worth: a rollover's window's
-     *  points with its jackpot. */
+     *  points with its jackpot. Round e3b: beside a bank with bonus bets, `earned` also has each episode's cover under the
+     *  reserved window "$bonus|episode" (Spec.BONUS_LINE: what each seat's bonus bets covered of its losing stakes there). */
     grade(
       state: LeagueState,
       answers: { playerId: string; question: string; episode: number; answer: unknown; late?: number; changes?: number }[],

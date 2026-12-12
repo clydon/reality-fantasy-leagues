@@ -1122,7 +1122,7 @@
     "wagers"
    ],
    "plain": "Bet points on your guesses",
-   "about": "Everyone starts with 500 points to bet on three guesses each episode, or on a ticket of them. Right bets win, wrong ones lose. Points, never money.",
+   "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
    "ref": "p26",
@@ -1134,7 +1134,9 @@
     "score": {
      "by": "answers",
      "bank": {
-      "start": 500
+      "start": 500,
+      "bonus": 100,
+      "most": 50
      }
     },
     "rank": {
@@ -1148,6 +1150,7 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
+      "odds": 3,
       "settle": {
        "by": "results",
        "take": "out"
@@ -1160,6 +1163,7 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
+      "odds": 3,
       "settle": {
        "by": "moment",
        "moment": "individualImmunity",
@@ -1186,6 +1190,12 @@
       "points": 0,
       "asked": "each",
       "wager": "total",
+      "legs": {
+       "max": 2
+      },
+      "pays": [
+       3
+      ],
       "settle": {
        "by": "legs",
        "of": [

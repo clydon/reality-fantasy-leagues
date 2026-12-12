@@ -79,13 +79,21 @@
 //   allRight(legs, facts)         who's right on every leg of a parlay in one window (A9)
 //   factsThrough(facts, k)        the facts as they stood once episode k was in (A11 part 2b's walk)
 //   answerProblem(q, value, faces) why an answer can't be given (null: it can), faces: who (or which groups) it can name
+//   heldStakes(qs, answers, verdicts, me, bank)  someone's stakes still to settle, by window
+//   stakeMost / stakeParts(points, held, key, staking, bank, covered)  the most a stake can be in a window (and what it's made of).
+//                                 Round e3b: beside a bank with bonus bets or a limit an episode, the wallet's room (../wallet): the
+//                                 episode's bonus bets, then the bank up to the limit
+//   lostStakes(q, v, answers), bonusCover(lost, bank), bonusCovered(earned, me)  round e3b's bonus bets: a window's losing stakes,
+//                                 what an episode's bonus bets cover of them (the grade's line), and what they've covered so far
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia } = require('./schema.js');
+const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, BONUS_LINE } = require('./schema.js');
 // C2 part 3 (docs/PLAN-start-a-game-gpt.md track C): a window's points are the scoring sequence's lines and combines; the grading
 // (which answers are right, and how many right ones each has) is here.
 const Seq = require('../sequence/index.js');
 // L4 part 2: a bracket's draw, its answers' check and their points.
 const Bracket = require('../sequence/bracket.js');
+// Round e3b: a bank's arithmetic (bonus bets each episode, the most from the bank each episode) is the wallet's.
+const Wallet = require('../wallet/index.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WAITING = Object.freeze({ state: 'waiting' });
@@ -1147,15 +1155,17 @@ function pointsFor(q, v, answers, facts) {
   }
   if (q.wager) {
     // A wager (A8): right, its points and the stake; wrong, the stake lost; nothing either way when nothing's right (off, or
-    // right on the line).
+    // right on the line). Round e3b: at a fixed payout (odds a number), the stake times one less than it returns (the sequence's
+    // stakes; windowPoints sends one through wagerParts, and this says the same for anything that reads it straight).
     const base = unwagered(q);
     if (!rightAnswers(base, v, facts)) return out;
+    const wins = isNum(q.odds) ? q.odds - 1 : 1;
     for (const a of answers) {
       const bet = betOf(q, a.answer);
       // A void pick (A6 on F3: its group didn't play as offered) stakes nothing either way.
       if (!bet || voided(base, v, bet.answer)) continue;
       const ok = isRight(base, v, { playerId: a.playerId, answer: bet.answer }, [], facts);
-      const n = ok ? (isNum(q.points) ? q.points : 0) + bet.stake : -bet.stake;
+      const n = ok ? (isNum(q.points) ? q.points : 0) + (wins === 1 ? bet.stake : Seq.round(bet.stake * wins)) : -bet.stake;
       if (n) out.set(a.playerId, (out.get(a.playerId) || 0) + n);
     }
     return out;
@@ -1250,7 +1260,8 @@ function windowPoints(q, v, answers, facts, o) {
   const call = beatCall(q, v, o);
   if (q.wager) {
     // A8's wager, alone at even money: pointsFor, every read as it was. C6: anything beside it, its points and its stakes apart.
-    // (Kept apart on purpose: routing it through wagerParts grades the same numbers, its lines in another order.)
+    // (Kept apart on purpose: routing it through wagerParts grades the same numbers, its lines in another order.) Round e3b: a
+    // fixed payout (odds a number) isn't 'even', so it goes through wagerParts and the sequence's stakes.
     if (call === undefined && !q.share && !q.shrink && !q.rollover && (q.odds || ODDS) === 'even' && worth === q.points) return pointsFor(q, v, answers, facts);
     const parts = wagerParts(q, v, answers, facts, o);
     return Seq.plus(parts.points, parts.stakes);
@@ -1284,7 +1295,8 @@ function windowPoints(q, v, answers, facts, o) {
 }
 
 /**
- * C6, money: a wagered question's stakes in one window, as lines apart from its points (Seq.stakes: even money, or the pool). Each
+ * C6, money: a wagered question's stakes in one window, as lines apart from its points (Seq.stakes: even money, the pool, or (round
+ * e3b) a fixed payout: odds a number, what a right stake returns, times). Each
  * answer's stake (held to the wager: betOf) on its answer, right or wrong; a stake of 0, or a void pick (A6 on F3: its group didn't
  * play as offered), isn't one. Nothing either way until it's settled, or when nothing's right (off, or right on the line): every
  * stake comes back, A8's fallback, and a voided question's (a format change nobody announced) the same.
@@ -1313,6 +1325,57 @@ function wagerParts(q, v, answers, facts, o) {
     if (bet) calls.push({ ...a, answer: bet.answer });
   }
   return { points: windowPoints(unwagered(q), v, calls, facts, o), stakes: stakeLines(q, v, answers, facts) };
+}
+/**
+ * Round e3b, bonus bets: one window's losing stakes by seat (Map playerId -> the stake lost), read from the stake lines themselves,
+ * never guessed from a total: a wager's wrong stake is its own line, less than 0 (stakeLines: even money, a fixed payout and the pool
+ * alike lose the stake); a ticket's is its stake where its verdict says it lost. A stake that didn't count isn't lost (the question
+ * off, a void pick, the pool with nobody right, a ticket none of whose legs counted), and nothing is until the window's settled.
+ */
+function lostStakes(q, v, answers, facts) {
+  const out = new Map();
+  if (!v || v.state !== 'known') return out;
+  if (q.answer === 'ticket') {
+    for (const a of answers) {
+      const bet = ticketBet(q, a.answer);
+      const o = bet && isObj(v.tickets) ? v.tickets[a.playerId] : null;
+      if (o && o.right === false && bet.stake > 0) out.set(a.playerId, (out.get(a.playerId) || 0) + bet.stake);
+    }
+    return out;
+  }
+  if (q.wager === undefined) return out;
+  stakeLines(q, v, answers, facts).forEach((n, pid) => {
+    if (n < 0) out.set(pid, (out.get(pid) || 0) - n);
+  });
+  return out;
+}
+/**
+ * Round e3b: what each seat's bonus bets cover of one episode's losing stakes (`lost`: Map playerId -> their sum that episode, from
+ * lostStakes over its windows), as the line the grade adds for it under BONUS_LINE's window: Map playerId -> covered (the wallet's:
+ * all of them, up to the bonus), only for seats with something covered. Nothing for a bank without bonus bets (`bank`: bankOf's).
+ */
+function bonusCover(lost, bank) {
+  const out = new Map();
+  const t = Wallet.terms(bank);
+  if (!t.bonus) return out;
+  lost.forEach((n, pid) => {
+    const c = Seq.round(Wallet.covered(n, t));
+    if (c > 0) out.set(pid, c);
+  });
+  return out;
+}
+/** Round e3b: what a seat's bonus bets have covered so far, by episode: Map episode -> covered, from the grade's `earned` (its
+ *  BONUS_LINE windows). What stakeMost needs of an episode some of whose stakes are still to settle (the cover it has left). */
+function bonusCovered(earned, me) {
+  const out = new Map();
+  const pre = `${BONUS_LINE}|`;
+  for (const [key, by] of earned || []) {
+    if (!key.startsWith(pre) || !by || typeof by.get !== 'function') continue;
+    const n = by.get(me);
+    const ep = Number(key.slice(pre.length));
+    if (n > 0 && Number.isInteger(ep)) out.set(ep, n);
+  }
+  return out;
 }
 
 /**
@@ -1358,6 +1421,21 @@ function eachGameProblem(q, value, faces) {
 }
 
 /**
+ * Round e3b: why a stake is over its most, in words that say which limit it hit (`p`: stakeParts' answer for a stake asked each
+ * episode beside a bank with bonus bets or a limit an episode): how many bonus bets it can still use, and what can come from the
+ * bank, held either by the episode's limit ("this episode") or by what's left in the bank. "Stake 0 to 150: 100 bonus bets and up to
+ * 50 from your bank this episode".
+ */
+function stakeLimitWords(p) {
+  const head = p.most > 0 ? `Stake 0 to ${p.most}` : 'Stake 0';
+  const bonus = p.bonus > 0 ? `${p.bonus} bonus ${p.bonus === 1 ? 'bet' : 'bets'}` : p.terms && p.terms.bonus ? 'no bonus bets left' : null;
+  const bank = p.by === 'limit'
+    ? p.bank > 0 ? `up to ${p.bank} from your bank this episode` : 'no more from your bank this episode'
+    : p.bank > 0 ? `the ${p.bank} left in your bank` : 'nothing left in your bank';
+  return `${head}: ${[bonus, bank].filter(Boolean).join(' and ')}`;
+}
+
+/**
  * Why an answer can't be given, or null: the shape each kind takes. `faces`: the ids a person or group answer can name (who's
  * still in, or your own team; the groups someone still in is on), or who a question about each person asks about, as a Set. A
  * person or group answer naming more than one is a list of different ones, at most its pick. A question about each person is
@@ -1375,12 +1453,16 @@ function answerProblem(q, value, faces, o) {
   }
   if (q.wager) {
     // A8: { answer, stake }, the stake 0 to the wager; A9's 'total', 0 to your points as they stand (o.most; none given, any). C6:
-    // beside a bank, a stake of up to the wager is held to what's left of the bank too (o.most).
+    // beside a bank, a stake of up to the wager is held to what's left of the bank too (o.most). Round e3b: `o` may be stakeParts'
+    // whole answer (its most, and what of it is bonus bets and what the bank's), so a stake over it is told which limit it hit.
     if (!isObj(value) || !('answer' in value)) return 'Your answer and your stake: { answer, stake }';
     const left = o && isNum(o.most) ? Math.max(0, Math.floor(o.most)) : Infinity;
     const most = Number.isInteger(q.wager) ? Math.min(q.wager, left) : left;
     if (!(Number.isInteger(value.stake) && value.stake >= 0 && value.stake <= most)) {
       if (most === Infinity) return 'A stake is a whole number of points, 0 or more';
+      // The question's own most (a wager of up to a number) says itself as it always did; so does a bank without the new rules.
+      const limited = o && o.by && !(Number.isInteger(q.wager) && q.wager < left) ? stakeLimitWords(o) : null;
+      if (limited) return limited;
       return most === 0 ? 'You have no points to stake yet: stake 0' : `Stake 0 to ${most} points`;
     }
     return answerProblem(unwagered(q), value.answer, faces);
@@ -1559,12 +1641,54 @@ function heldStakes(qs, answers, verdicts, me, bank) {
   return held;
 }
 /** The most someone can stake on a wager of any of their points (A9) in a window (`key`): their points as they stand, less what's on
- *  the line in their other wagers of them still to settle (`held`, and `staking`: the ones this answer sends); at least 0. */
-function stakeMost(points, held, key, staking) {
-  let most = points;
-  for (const [k, n] of held) if (k !== key && !(staking && staking.has(k))) most -= n;
-  for (const [k, n] of staking || []) if (k !== key) most -= n;
-  return Math.max(0, Math.floor(most));
+ *  the line in their other wagers of them still to settle (`held`, and `staking`: the ones this answer sends); at least 0.
+ *  Round e3b: beside a bank with bonus bets or a limit an episode (`bank`: bankOf's; `covered`: bonusCovered's), stakeParts' most. */
+function stakeMost(points, held, key, staking, bank, covered) {
+  return stakeParts(points, held, key, staking, bank, covered).most;
+}
+/** A window's episode from its key ("question|episode"): 1 or more, or null for one asked once (0: outside any episode). */
+const windowEpisode = (key) => {
+  const n = Number(String(key).slice(String(key).lastIndexOf('|') + 1));
+  return Number.isInteger(n) && n >= 1 ? n : null;
+};
+/**
+ * The most someone can stake in a window (`key`), and what it's made of: { most, bonus (the bonus bets it can still use), bank (what
+ * it can draw from the bank or the points: most - bonus), by (what holds the bank's part: 'limit', the episode's; 'balance', what's
+ * left of it; null for a stake the new rules don't reach), terms (the wallet's: start, bonus, most) }.
+ *   Without bonus bets or a limit an episode (`bank` null, or one with neither): exactly as it always was: the points as they stand
+ *   less every other stake still on the line (`held`, and `staking`: the ones this answer sends, a stake taken back as 0), by null.
+ *   With them (round e3b, the wallet's room), for the window's episode E:
+ *     - the bank free: the points less, for each OTHER episode with stakes still to settle, what its bonus bets don't cover of them
+ *       (its exposure: `covered`, Map episode -> what they've covered there already, bonusCovered's, for an episode partly
+ *       settled), and less every stake still to settle on a question asked once;
+ *     - the most: bonus + min(the episode's limit, or no limit; the bank free) - the seat's other stakes in E; whole, at least 0.
+ *     - a question asked once (episode 0) has no bonus bets and no limit an episode: the bank free less the other stakes asked once.
+ *   (An episode's windows all lock as it starts, so none of E's own stakes has settled while one of them can still be made; were
+ *   one to, `covered` keeps the bank from being staked below zero, and the limit would count only what's still to settle.)
+ */
+function stakeParts(points, held, key, staking, bank, covered) {
+  const t = Wallet.terms(bank);
+  if (!t.bonus && t.most === null) {
+    let most = points;
+    for (const [k, n] of held) if (k !== key && !(staking && staking.has(k))) most -= n;
+    for (const [k, n] of staking || []) if (k !== key) most -= n;
+    most = Math.max(0, Math.floor(most));
+    return { most, bonus: 0, bank: most, by: null, terms: t };
+  }
+  // Every other stake still on the line: what's stored, with this answer's in its place (a stake taken back: 0).
+  const on = new Map(held);
+  for (const [k, n] of staking || []) on.set(k, n);
+  on.delete(key);
+  const at = windowEpisode(key);
+  const staked = new Map(at === null ? [] : [[at, 0]]);
+  for (const [k, n] of on) {
+    if (!(n > 0)) continue;
+    const ep = windowEpisode(k);
+    staked.set(ep, (staked.get(ep) || 0) + n);
+  }
+  const periods = [...staked].map(([period, n]) => ({ period, staked: n, covered: period !== null && covered ? covered.get(period) || 0 : 0 }));
+  const parts = Wallet.roomParts({ terms: t, balance: points, period: at, periods });
+  return { ...parts, by: at === null ? null : parts.by, terms: t };
 }
 
-module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };
+module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, bonusCover, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };

@@ -53,15 +53,15 @@ export function keepsAnswers(state: LeagueState): boolean {
 /**
  * A seat's room to stake (E1b's second slice: a computer player's, read as answers.ts reads a person's, stakeRoom): its points as they
  * stand at `mark` (null: as they come; a catching-up seat's own week before), less its stakes of them still on the line. `rows`: the
- * game's answers, read on the caller's transaction.
+ * game's answers, read on the caller's transaction. Round e3b: and what its bonus bets have covered so far, by episode (`covered`).
  */
-export async function seatStakeRoom(leagueId: string, state: LeagueState, playerId: string, mark: number | null, rows: AnswerRow[]): Promise<{ points: number; held: Map<string, number> }> {
+export async function seatStakeRoom(leagueId: string, state: LeagueState, playerId: string, mark: number | null, rows: AnswerRow[]): Promise<{ points: number; held: Map<string, number>; covered: Map<number, number> }> {
   const w = await walked({ leagueId, state, playerId, mark, rows });
   const all = keepsAnswers(state) ? w.rows : [];
   const graded = StateLogic.AnswerLogic.grade(w.view, all, w.facts);
   const points = w.walk ? (w.walk.totals[playerId] ?? 0) : (graded.points.get(playerId) ?? 0);
   const qs = StateLogic.AnswerLogic.questions(state).filter((q) => !Spec.isCalls(q));
-  return { points, held: Spec.heldStakes(qs, all, graded.verdicts, playerId, Spec.bankOf(StateLogic.gameOf(state))) };
+  return { points, held: Spec.heldStakes(qs, all, graded.verdicts, playerId, Spec.bankOf(StateLogic.gameOf(state))), covered: Spec.bonusCovered(graded.earned, playerId) };
 }
 
 /** The season's last episode, when the season says how many it has: what finale predictions wait for. */
@@ -533,6 +533,12 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
       }
       out.set(ep, n);
     }
+  }
+  // Round e3b: what a night's bonus bets covered of its losing stakes is the night's too (the grade's own line, Spec.BONUS_LINE).
+  for (const [ep, n] of out) {
+    const cover = earned.get(`${Spec.BONUS_LINE}|${ep}`)?.get(o.playerId) ?? 0;
+    n.earned += cover;
+    if (cover) n.covered = cover;
   }
   return out;
 }

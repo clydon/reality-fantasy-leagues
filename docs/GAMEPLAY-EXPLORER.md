@@ -1610,6 +1610,12 @@ was the next slice by the handoff's order.
   a loss), on a copy with no game day past the week after (`WaiverLogic.windowEvery` and `pacedView`, shared with the server's
   waivers.js). The runtime doesn't move a seat's mark by the next game's start (the server's stamped floor, sport-pace.ts): its
   own-pace sports games are plain own pace headless, and its real-route frames get the rule from the server.
+- **A bank's bonus bets and its limit an episode** (`core-runtime-50`, 2026-12-11, round e3b: `score.bank.bonus` and `most`):
+  `stakeLimit` restates a stake's most for its episode (the episode's bonus bets, then the bank up to the limit, the bank less what
+  other episodes still to settle put at risk), apart from the engine's `stakeParts` (the wallet, `src/lib/game/wallet/`); the
+  projection's `earned` carries each episode's cover under the grade's own window (`$bonus|<episode>`). A bank with neither, and
+  every other state, as it was. The runtime's refusal words stay "Stake 0 to N points" (only the number is mirrored); the campaign
+  generator doesn't make a bank with bonus bets, a limit or a fixed payout yet (BACKLOG 466).
 
 #### Sports statistics, the last slice: a game called off, and a week in progress (2026-11-14)
 

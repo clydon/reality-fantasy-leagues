@@ -194,10 +194,14 @@ export interface SpecParlay {
   times: number;
 }
 /** C6, money: a game of questions' bank: everyone starts with `start`, every stake is drawn from it, and with `out` whoever's on
- *  nothing after a night is out. */
+ *  nothing after a night is out. Round e3b (both off when left out): `bonus`, bonus bets every seat gets each episode, that
+ *  episode's only (1 to MAX_BONUS; with them `start` may be 0 and `out` is refused); `most`, the most a seat may draw from its
+ *  bank in one episode (1 to MAX_BANK). */
 export interface SpecBank {
   start: number;
   out?: boolean;
+  bonus?: number;
+  most?: number;
 }
 
 export interface SpecRank {
@@ -291,8 +295,9 @@ export interface SpecQuestion {
    *  of your points as they stand when you answer. */
   wager?: number | "total";
   /** C6: what a right stake pays: even money (the default: the stake), or the pool (the window's wrong stakes split between its right
-   *  ones by their stakes; nobody right, every stake back). */
-  odds?: "even" | "pool";
+   *  ones by their stakes; nobody right, every stake back). Round e3b: or a number, a fixed payout: what a right stake returns,
+   *  times (3: the stake back and twice it won; even money is 2), more than 1, up to MAX_TIMES, in halves. */
+  odds?: "even" | "pool" | number;
   /** C6 part 2, a ticket: the legs it takes (2 to the most it's built from), and its stake's winnings for each number of legs from 2. */
   legs?: { min?: number; max?: number };
   pays?: number[];
@@ -874,9 +879,11 @@ export function readsTimeline(q: Question): boolean;
 export function rightAnswers(q: Question, v: Verdict, facts?: AnswerFacts): string[] | null;
 export function pointsFor(q: Question, v: Verdict, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Map<string, number>;
 export function isRight(q: Question, v: Verdict, mine: { playerId: string; answer: unknown }, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): boolean | null;
-/** o.most: a wager of any of your points (A9), your points as they stand; C6, beside a bank, what's left of it for any stake. */
+/** o.most: a wager of any of your points (A9), your points as they stand; C6, beside a bank, what's left of it for any stake.
+ *  Round e3b: `o` may be stakeParts' whole answer, so a stake over its most is told which limit it hit ("Stake 0 to 150: 100 bonus
+ *  bets and up to 50 from your bank this episode"). */
 /** L4 part 2: a bracket's `faces` is its draw as it stands (sequence/bracket.js bracketOf). */
-export function answerProblem(q: Question, value: unknown, faces?: Set<string> | Map<string, Set<string> | null> | import("../sequence/bracket").BracketField | null, o?: { most?: number }): string | null;
+export function answerProblem(q: Question, value: unknown, faces?: Set<string> | Map<string, Set<string> | null> | import("../sequence/bracket").BracketField | null, o?: { most?: number } | StakeParts): string | null;
 /** A9: what each answer earns on one window with its ways of combining (a split pot, only the only right one, a rollover's worth,
  *  a shrinking call). */
 export function windowPoints(
@@ -900,7 +907,28 @@ export function unwagered(q: Question): Question;
 /** A9, C6: someone's stakes still on the line by window ("question|episode"), and the most they can stake in one (E1b moved both
  *  here from answers.ts, so a computer player's stake is held to them too). */
 export function heldStakes(qs: Question[], answers: { playerId: string; question: string; episode: number; answer: unknown }[], verdicts: Map<string, Verdict>, me: string, bank: { start: number } | null): Map<string, number>;
-export function stakeMost(points: number, held: Map<string, number>, key: string, staking?: Map<string, number>): number;
+/** Round e3b: `bank` (bankOf's) with bonus bets or a limit an episode holds the stake to the wallet's room for its episode: the
+ *  episode's bonus bets, then the bank up to the limit, less the seat's other stakes there; the bank less what's at risk in other
+ *  episodes still to settle (`covered`: bonusCovered's, what their bonus bets have covered already) and in stakes asked once.
+ *  Without either (or with no bank), exactly as it was. */
+export function stakeMost(points: number, held: Map<string, number>, key: string, staking?: Map<string, number> | null, bank?: Bank | null, covered?: Map<number, number> | null): number;
+/** stakeMost's number and what it's made of: the bonus bets the stake can still use, what it can draw from the bank (most - bonus),
+ *  what holds the bank's part (the episode's limit or what's left of the bank; null where the new rules don't reach: no bonus bets
+ *  and no limit, or a question asked once), and the wallet's terms. */
+export interface StakeParts {
+  most: number;
+  bonus: number;
+  bank: number;
+  by: "limit" | "balance" | null;
+  terms: import("../wallet").WalletTerms;
+}
+export function stakeParts(points: number, held: Map<string, number>, key: string, staking?: Map<string, number> | null, bank?: Bank | null, covered?: Map<number, number> | null): StakeParts;
+/** Round e3b, bonus bets: one window's losing stakes by seat, read from the stake lines themselves (a wager's wrong stake, a lost
+ *  ticket's); what an episode's bonus bets cover of each seat's (`lost`: their sum that episode), the grade's line under
+ *  BONUS_LINE's window; and what a seat's have covered so far by episode, from the grade's `earned` (for stakeMost). */
+export function lostStakes(q: Question, v: Verdict | undefined, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Map<string, number>;
+export function bonusCover(lost: Map<string, number>, bank: Bank | null): Map<string, number>;
+export function bonusCovered(earned: Map<string, Map<string, number>>, me: string): Map<number, number>;
 /** E1: why computer players don't play a game yet, or null (the one rule the gallery, the tracker, Randomize and botsPlay read). */
 export function botsWhy(spec: GameSpec | SpecInput | null | undefined): string | null;
 /** Whether a question's faces come from the server's facts: about each game, trivia, a side, a bracket. */
@@ -933,14 +961,28 @@ export function shrunk(q: Question, worth: number, a?: { late?: number; changes?
 export const WAGER_TOTAL: "total";
 /** C6, money: a stake's odds when the question leaves them out; a bank's most at the start, and its default (out at zero or not). */
 export const ODDS: "even";
+/** Round e3b: what a right stake returns, times its stake: even money 2, a fixed payout as it is; null for the pool's and for a
+ *  question with no stake. */
+export function oddsTimes(q: unknown): number | null;
 /** L3 part 3b: an over/under's line that's the game's own (Question.line), kept when the question opens in a league. */
 export const LINE_GAME: "game";
 /** L3 part 3b: a kept line's key (AnswerFacts.lines): the question, its window (0 asked once) and the game (an episode's one: ''). */
 export function lineKey(q: { id: string }, window: number, event: string): string;
 export const MAX_BANK: number;
 export const BANK: { out: boolean };
-/** C6: a game of questions' bank, { start, out }, or null. */
-export function bankOf(spec: GameSpec | SpecInput | null | undefined): { start: number; out: boolean } | null;
+/** Round e3b: a bank's most bonus bets each episode; the reserved window a seat's bonus cover is graded under ("$bonus|episode" in
+ *  AnswerLogic.grade's `earned`), never a question's id. */
+export const MAX_BONUS: number;
+export const BONUS_LINE: "$bonus";
+/** A game of questions' bank as bankOf reads it: bonus 0 and most null when the spec leaves them out; out false with bonus bets. */
+export interface Bank {
+  start: number;
+  out: boolean;
+  bonus: number;
+  most: number | null;
+}
+/** C6: a game of questions' bank, { start, out, bonus, most }, or null. */
+export function bankOf(spec: GameSpec | SpecInput | null | undefined): Bank | null;
 /** C6: whether a question's stake is drawn from a bank or your points as they stand (a wager of any of them, or any stake beside a
  *  bank): what answers.ts holds it to. */
 export function drawsOnBank(q: Question, bank: { start: number } | null): boolean;

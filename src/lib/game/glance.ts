@@ -493,7 +493,8 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.short = "bets";
       now.state = answered ? "set" : "due";
       now.title = answered ? "Bets placed" : "Place your bets";
-      now.sub = answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
+      // With bonus bets (the user, 2026-12-11): the move is theirs to place, and the ones still unplaced are said beside "placed".
+      now.sub = S.bank.bonus ? (answered ? (S.bank.staked < S.bank.bonus ? `${S.bank.bonus - S.bank.staked} bonus bets left` : "All bonus bets placed") : `${S.bank.bonus} bonus bets`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
       return now;
     }
     if (answered < of) {
@@ -535,8 +536,8 @@ const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
 export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { page?: Pick<GameView["page"], "facts"> }): TabM[] {
   const k = gl.design.compare;
-  // Round e3b: a bank's answers are bets.
-  const bank = !!g.page?.facts.bank;
+  // Round e3b: a bank's answers are bets (a bank of nothing with bonus bets too: its start is 0, never null).
+  const bank = g.page?.facts.bank != null;
   const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? (bank ? "My bets" : "My answers") : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];
   if (gl.main === "card") tabs.push({ key: "scores", label: "Scores" }, { key: "standings", label: "Standings" });

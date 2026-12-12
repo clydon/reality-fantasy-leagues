@@ -887,13 +887,56 @@ function staked(q, value, level, most) {
   return q.answer === "ticket" ? { ...value, stake } : { answer: value, stake };
 }
 /** The most a seat may stake on `q` in a window (`key`): a wager of house points, up to it; one drawn from its points or a bank
- *  (Spec.drawsOnBank), what's left of them as they stand (`room`: { points, held }, as answers.ts reads a person's), less what this
- *  run stakes elsewhere (`staking`); null with no room. */
+ *  (Spec.drawsOnBank), what's left of them as they stand (`room`: { points, held, covered }, as answers.ts reads a person's), less
+ *  what this run stakes elsewhere (`staking`); null with no room. Round e3b: beside a bank with bonus bets or a limit an episode,
+ *  the engine's limit for the episode (Spec.stakeMost with the bank: its bonus bets, then the bank up to the limit). */
 function mostFor(state, q, key, room, staking) {
   const cap = Number.isInteger(q.wager) ? q.wager : Infinity;
-  if (!Spec.drawsOnBank(q, Spec.bankOf(StateLogic.gameOf(state)))) return Number.isFinite(cap) ? cap : null;
+  const bank = Spec.bankOf(StateLogic.gameOf(state));
+  if (!Spec.drawsOnBank(q, bank)) return Number.isFinite(cap) ? cap : null;
   if (!room) return null;
-  return Math.min(cap, Spec.stakeMost(room.points, room.held, key, staking));
+  return Math.min(cap, Spec.stakeMost(room.points, room.held, key, staking, bank, room.covered));
+}
+/** A window's episode from its key ("question|episode"). */
+const keyEpisode = (key) => Number(String(key).slice(String(key).lastIndexOf("|") + 1));
+/**
+ * Round e3b: a computer player uses its bonus bets every episode it answers. Its stakes are its usual share of what it may stake
+ * (staked: the limit already counts the episode's bonus bets and holds the bank to its limit), so whatever of an episode's bonus
+ * bets those leave unused is spread over the stakes it made there in this run (`made`: its rows, changed in place), evenly, the
+ * first ones a point more where it doesn't divide, never past a question's own most. Bonus bets only: the episode's stakes together
+ * stay within its bonus bets when it tops up, so nothing more is drawn from its bank than its policy already drew, and no stake
+ * goes past its limit.
+ */
+function spendBonus(state, made, room, staking) {
+  const bank = Spec.bankOf(StateLogic.gameOf(state));
+  if (!bank || !bank.bonus || !room || !made.length) return;
+  const qs = new Map(answeredQuestions(state).map((q) => [q.id, q]));
+  const byEp = new Map();
+  for (const row of made) {
+    const q = qs.get(row.question);
+    if (!q || !(row.episode >= 1) || !Spec.drawsOnBank(q, bank) || !row.answer || !Number.isInteger(row.answer.stake)) continue;
+    byEp.set(row.episode, [...(byEp.get(row.episode) || []), { row, q }]);
+  }
+  for (const [ep, list] of byEp) {
+    // Everything it has down that episode: what's stored and still to settle, with this run's in its place.
+    const on = new Map(room.held);
+    for (const [k, n] of staking) on.set(k, n);
+    let down = 0;
+    for (const [k, n] of on) if (keyEpisode(k) === ep && n > 0) down += n;
+    let left = bank.bonus - ((room.covered && room.covered.get(ep)) || 0) - down;
+    while (left > 0) {
+      const open = list.filter(({ row, q }) => !Number.isInteger(q.wager) || row.answer.stake < q.wager);
+      if (!open.length) break;
+      const each = Math.max(1, Math.floor(left / open.length));
+      for (const { row, q } of open) {
+        if (left <= 0) break;
+        const add = Math.min(each, left, Number.isInteger(q.wager) ? q.wager - row.answer.stake : Infinity);
+        row.answer = { ...row.answer, stake: row.answer.stake + add };
+        staking.set(`${q.id}|${ep}`, row.answer.stake);
+        left -= add;
+      }
+    }
+  }
 }
 /** Whether a question's faces come from the server's facts (answers.ts factFaces): the engine's one rule. */
 const fromFacts = (q) => Spec.fromFacts(q);
@@ -1007,16 +1050,20 @@ function answers(state, stored, o) {
   const out = [];
   for (const pid of bots) {
     const staking = new Map();
+    const from = out.length;
+    const room = opt.rooms ? opt.rooms.get(`${pid}|live`) : null;
     for (const q of qs) {
       const ep = q.asked === "once" ? 0 : AL.windowAt(state, q, now);
       if (ep === null || ep === undefined || have.has(`${pid}|${q.id}|${ep}`)) continue;
       if (AL.closed(state, q, ep, { now: opt.now, finale: opt.finale })) continue;
       // A call open only for the finale's last episodes (`opens`): once the episode it opens after has aired, as a person's.
       if (AL.notOpenYet(state, q, { now: opt.now, finale: opt.finale })) continue;
-      const value = oneAnswer(state, pid, q, ep, opt.rooms ? opt.rooms.get(`${pid}|live`) : null, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, opt.ctx);
+      const value = oneAnswer(state, pid, q, ep, room, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, opt.ctx);
       if (value === null) continue;
       out.push({ playerId: pid, question: q.id, episode: ep, answer: value });
     }
+    // Round e3b: whatever of the episode's bonus bets its stakes left unused, spread over them.
+    spendBonus(state, out.slice(from), room, staking);
   }
   return out;
 }
@@ -1040,6 +1087,8 @@ function catchUpAnswers(state, stored, n, rooms, only, ctx, finale) {
   weeks.forEach(({ playerId: pid, week }) => {
     let view = null;
     const staking = new Map();
+    const from = out.length;
+    const room = rooms ? rooms.get(`${pid}|${week - 1}`) : null;
     for (const q of qs) {
       // Already answered (the usual case after the first time): no copy to make.
       if (have.has(`${pid}|${q.id}|${q.asked === "once" ? 0 : week}`)) continue;
@@ -1050,11 +1099,13 @@ function catchUpAnswers(state, stored, n, rooms, only, ctx, finale) {
       if (have.has(key) || AL.closed(view, q, ep, { mark: week - 1, player: pid })) continue;
       // A call open only for the finale's last episodes (`opens`, with `finale` the season's last): once it's seen the one before them.
       if (AL.notOpenYet(view, q, { mark: week - 1, finale })) continue;
-      const value = oneAnswer(view, pid, q, ep, rooms ? rooms.get(`${pid}|${week - 1}`) : null, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, ctx);
+      const value = oneAnswer(view, pid, q, ep, room, staking, q.answer === "ticket" ? answeredIn(stored, out, pid, ep) : null, ctx);
       if (value === null) continue;
       have.add(key);
       out.push({ playerId: pid, question: q.id, episode: ep, answer: value });
     }
+    // Round e3b: whatever of the week's bonus bets its stakes left unused, spread over them.
+    spendBonus(state, out.slice(from), room, staking);
   });
   return out;
 }

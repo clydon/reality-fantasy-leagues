@@ -121,7 +121,8 @@ function questionOf(q: Obj, spec: Obj, stage: string | null): PageQuestion {
   const mods: PageQuestion["mods"] = [];
   const settle = isObj(q.settle) ? q.settle : {};
   const multiply = isObj(q.multiply) ? q.multiply : {};
-  if (q.wager || q.odds) riders.push({ kind: "stake", value: q.odds === "pool" ? "pool" : "even" });
+  // Round e3b: a fixed payout (odds a number, what a right stake returns, times) is its own value, never read as even money.
+  if (q.wager || q.odds) riders.push({ kind: "stake", value: q.odds === "pool" ? "pool" : typeof q.odds === "number" ? `x${q.odds}` : "even" });
   if (q.double) riders.push({ kind: "double", value: null });
   if (q.share) riders.push({ kind: "share", value: String(q.share) });
   if (q.beat) riders.push({ kind: "beat", value: null });

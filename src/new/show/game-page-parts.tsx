@@ -306,7 +306,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
           </p>
         )}
         <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
-          Change your answers
+          {d.bank ? "Change your bets" : "Change your answers"}
         </button>
       </section>
     );

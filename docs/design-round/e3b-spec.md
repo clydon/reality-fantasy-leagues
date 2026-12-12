@@ -60,9 +60,14 @@ call); the payouts (where a number that breaks the game is easiest to pick); "Lo
 - A yes/no bet (is an idol found): ×2.
 - A "who" bet (who goes home, who wins immunity): ×3, however many are left.
 - The ticket: its legs multiplied, ×5 at most.
-- **Bank chips:** a right bet returns stake × payout (100 at ×3 → 300 back, +200). Wrong loses the stake.
-- **Bonus bets pay the profit only** (the sportsbook rule): 100 at ×3 → +200; wrong costs nothing.
-- A bet that doesn't count (no individual immunity that night): bank chips back; bonus bets on it lapse with the night.
+- **A right bet wins stake × (payout − 1)**, bank chips and bonus bets alike (100 at ×3 → +200: a bank chip comes back with it, a
+  bonus bet pays the profit only, the sportsbook rule, which is the same number).
+- **A wrong bet loses its stake, and the night's bonus bets cover the night's losing stakes first.** A night's net is its winnings less
+  whatever its losing stakes come to past the bonus bets (100 bonus, 150 staked, 120 of it lost: −20). Settled this way (2026-12-11,
+  building it) because "which bet was the bonus one" must not depend on the order bets were typed in: one stake a bet, one rule a
+  night, whole numbers, and nobody has to assign chips. On the screens: `Nothing at risk: your bonus bets cover these` until the
+  night's stakes pass the bonus bets, then `50 of your bank at risk`.
+- A bet that doesn't count (no individual immunity that night): its stake comes back; it is neither won nor lost.
 
 **Numbers with the defaults (estimates; the playthrough measures them).** An engaged seat spreading its 100 bonus bets gains about +50 a
 night, so a season ends around 1,100. Never bet: 500. The best night without a ticket: +400 (100 bonus and 100 bank on a who-bet that
@@ -92,6 +97,13 @@ hits). With a ticket that hits every leg: up to +800, rare (a two-leg ticket of 
 
 **Goes away when built:** the empty-bank card ("you sit out the rest of the season on 0"), the "At zero" choice while bonus bets are on,
 call 2.
+
+**Tuned after the first six-way playthrough (2026-12-12), as the plan above said.** With the bank's limit at 100 the biggest night was
++400 (100 bonus bets and 100 from the bank on a who-bet that hit) against a winner's gain of 700 over the season, in four of the six
+runs: over a third. No season's winner changed because of it (the nearest: a seat 80 short of winning after a +400 night at Ep 12).
+The defaults are now **Most from your bank each episode: 50** and **the ticket: two legs, ×4**. The best night without a ticket is
++300; with the bonus bets alone, +200. Whether +300 is still too big is the user's call (the choices: keep 50; bonus bets only, no
+bank on a who-bet; who-bets at ×2.5).
 
 **Engine.** Bonus bets per episode, their profit-only payout and lapse, the per-episode bank limit and the fixed payouts are new rules
 every bank game reads: the brief's extra high. The spec's `score.bank` gains `bonus`, `bankMost` and the fixed payouts; even money and
@@ -169,13 +181,16 @@ across the six runs. If that fails, lower "Most from your bank" to 50 and the ti
    "You're out" at zero (the game's own rule: out, its place kept); (b) a top-up (back to a floor, say 50, once); (c) keep it and say so
    at Start (what's built: the empty card says it). **Recommended: (a)**, honest and already a Start a game option.
 3. **A seat behind, playing together (strict). Decided (the user, 2026-12-11): keep it strict and lock it.** A strict game is played
-   together; a seat that hasn't seen the episode before can't bet on the next one (its choices, who's still in, would spoil it), and the
-   week locks at its time as for everyone. No yes/no bets opened early, no backups. With bonus bets this has a cost that fits strict:
-   that week's bonus bets lapse. What must be built is the words, so it's a move nobody misses:
-   - **Before the lock, behind:** the line and the strip `Watch Ep 5 to bet on Ep 6 · locks Wed 8:00 PM` (the time, never a bet
-     button); the bets panel `Ep 6's bets open once you've seen Ep 5`.
-   - **After the lock:** the night row `Ep 6 · locked before you'd seen Ep 5 · 100 bonus bets lapsed · bank 500`; the reveal's beat
-     `No bets: Ep 6 locked before you'd seen Ep 5`.
+   together; a bet that names who's still in (who goes home, who wins immunity) waits until the seat has seen the episode before, and
+   the week locks at its time as for everyone. No backups. **Corrected 2026-12-12, from the playthrough:** this section first said a
+   seat behind "can't bet at all". It can: a yes or no (is an idol found) names nobody, so the engine has always left it open to a
+   seat behind, and its bonus bets can go there. Nothing in the engine was changed for this call; locking the yes/no bet too would be
+   a new read rule, the user's to ask for. What was built is the words, so it's a move nobody misses:
+   - **Before the lock, behind:** each bet that waits says `This bet opens once you've seen Episode 5. It locks Fri 5:11 PM.` (and,
+     only when no other bet is open, that the bonus bets go with it); with no bet open at all the line says `Watch Ep 5 to bet on
+     Ep 6 · locks …`.
+   - **After the lock:** a night with no bets reads `no bets, bonus bets lapsed · bank 500` (why it locked is said before the lock
+     only: there's no record of where a seat's mark was when a week locked).
    - **Never** "DUE" on a locked week, never "All set" or "Bets placed" for a week never bet (both seen by the reviewers).
    - **Driver checks (strict, the Fan behind on Ep 6, 8, 9):** the reason and the lock time said before the lock; the lock said after
      it; the bonus bets lapsed; no DUE, no All set. Own pace is unchanged (a seat bets at its own pace, before it starts watching).

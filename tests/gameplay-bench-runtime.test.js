@@ -366,6 +366,51 @@ test('stakes: held to the bank less what is still riding, refused past it, settl
   } finally { s.dispose(); }
 });
 
+test("stakes beside a bank with bonus bets and a limit an episode (round e3b, 50): the episode's bonus bets, then the bank up to its limit; the cover in what the night paid", () => {
+  const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json'), G = require('../src/lib/game/game-spec');
+  // Who goes home at x3, any stake; "will it happen" at even money, up to 5. A bank of 10, 6 bonus bets each episode, up to 3 from the bank.
+  const ask = [{ ...Q.spec.ask[0], wager: 'total', odds: 3 }, { ...Q.spec.ask[1], wager: 5 }], bank = { start: 10, bonus: 6, most: 3 };
+  const s = R.open(D.create({ seed: 3, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'p1', name: 'Ann' }, { id: 'p2', name: 'Bo' }] },
+    games: [{ id: 'q', contextId: 'show', timing: 'live-only', spec: { ...Q.spec, ask, score: { ...Q.spec.score, bank }, rank: { by: 'total' } } }],
+    situation: { clock: '2099-01-10T12:00:00.000Z', marks: [] }, content: { completedEvents: 0, eventCount: 3 } }));
+  try {
+    assert.deepEqual(s.export().preparation.notes || [], [], 'a bank with bonus bets is connected: no note');
+    const ok = a => { const r = s.apply(a); assert.equal(r.status, 'accepted', JSON.stringify(a) + ' ' + r.message); };
+    const no = (a, why) => { const before = s.hash(), r = s.apply(a); assert.equal(r.status, 'rejected', JSON.stringify(a)); assert.match(r.message, why); assert.equal(s.hash(), before); };
+    const most = who => Object.fromEntries(s.project('q', who).questions.map(q => [q.id, q.stakeMost]));
+    // The engine's own limit for the same numbers (answers.js stakeMost, through the wallet): the runtime restates it apart.
+    const engine = (points, held, key) => G.stakeMost(points, new Map(held), key, undefined, G.bankOf({ score: { by: 'answers', bank } }));
+    assert.deepEqual(most('p1'), { boot: 9, happens: 5 }, '6 bonus bets and 3 from the bank; a wager of 5 held to it');
+    assert.equal(engine(10, [], 'boot|1'), 9);
+    const x = s.project('q', 'p1').questions[0].options[0].id, y = s.project('q', 'p1').questions[0].options[1].id;
+    no({ type: 'answer', gameId: 'q', personId: 'p1', question: 'boot', episode: 1, answer: { answer: x, stake: 10 } }, /Stake 0 to 9/);
+    ok({ type: 'answer', gameId: 'q', personId: 'p1', question: 'boot', episode: 1, answer: { answer: x, stake: 7 } });
+    assert.deepEqual(most('p1'), { boot: 9, happens: 2 }, '7 riding on the boot leaves 2 of the episode');
+    assert.equal(engine(10, [['boot|1', 7]], 'happens|1'), 2);
+    no({ type: 'answer', gameId: 'q', personId: 'p1', question: 'happens', episode: 1, answer: { answer: 'no', stake: 3 } }, /Stake 0 to 2/);
+    ok({ type: 'answer', gameId: 'q', personId: 'p1', question: 'happens', episode: 1, answer: { answer: 'no', stake: 2 } });
+    // Bo stakes his whole episode on the wrong one, and loses it past his bonus bets.
+    ok({ type: 'answer', gameId: 'q', personId: 'p2', question: 'boot', episode: 1, answer: { answer: y, stake: 9 } });
+    assert.deepEqual(most('p2'), { boot: 9, happens: 0 });
+    const ev = s.snapshot().contexts.show.events[0];
+    ok({ type: 'clock', at: new Date(Date.parse(ev.airAt) + 3600000).toISOString() });
+    ok({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: x, method: 'Voted Out' }], scoringEvents: [{ id: 'r1', type: 'rewardWin', castawayId: x }] } });
+    ok({ type: 'reveal', contextId: 'show', personId: 'p1' });
+    ok({ type: 'reveal', contextId: 'show', personId: 'p2' });
+    const p = s.project('q', 'p1'), total = who => s.project('q', who).game.table.find(r => r.playerId === who).total;
+    // Ann: the bank 10, the boot 2 + 7 x 2, the moment's stake of 2 lost and covered by her bonus bets. Bo: 9 lost, 6 of it covered.
+    assert.equal(total('p1'), 26);
+    assert.equal(total('p2'), 7);
+    assert.deepEqual(p.earned['boot|1'], { p1: 16, p2: -9 });
+    assert.deepEqual(p.earned['happens|1'], { p1: -2 });
+    assert.deepEqual(p.earned[G.BONUS_LINE + '|1'], { p1: 2, p2: 6 }, "the grade's own window: what each one's bonus bets covered");
+    // The next episode: its own bonus bets, the bank held to its limit or to what's left of it.
+    assert.deepEqual(most('p1'), { boot: 9, happens: 5 });
+    assert.equal(engine(26, [], 'boot|2'), 9);
+    const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
+  } finally { s.dispose(); }
+});
+
 test('settled by the couch: "Who will most of you say goes home?" is right when it matches the majority of the boot answers, whatever happened', () => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json');
   const ask = [Q.spec.ask[0], { id: 'most', ask: 'Who will most of you say goes home?', answer: 'person', points: 2, asked: 'each', settle: { by: 'players', take: 'majority', of: 'boot', tie: 'none' } }];

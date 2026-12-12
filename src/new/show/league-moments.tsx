@@ -178,7 +178,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
 }
 
 /** The header's line once it's over: the winner's tile, "Final · Sam won", and you (a one-episode game: which episode). */
-export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = null, bank = false }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null; soloLine?: string | null; bank?: boolean }) {
+export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = null, bank = false, after = null }: { gl: GlanceM; champs: Champs; oneEp?: string | null; solo?: string | null; soloLine?: string | null; bank?: boolean; /** Said after your place (a bank: that you never placed a bet). */ after?: ReactNode }) {
   const you = gl.you;
   const youWon = champs.list.some((p) => p.you);
   // Alone in a pool (round e3p; BACKLOG 451): the pool's yardstick whole, "Final · Lasted 9 of 13 · right on 7 of 9 picks".
@@ -211,6 +211,7 @@ export function FinalLine({ gl, champs, oneEp = null, solo = null, soloLine = nu
           Final · {wonBy(champs.list)} won{bank && champs.list[0] ? ` with ${num(champs.list[0].value)}` : ""}
         </b>
         {youWon ? (champs.list.length > 1 ? " · a tie" : "") : you ? ` · you ${placeWords(you)} of ${gl.field.length}${bank ? ` on ${num(you.value)}` : ""}` : ""}
+        {after}
         {oneEp ? ` · one episode, ${oneEp}` : ""}
       </span>
     </div>

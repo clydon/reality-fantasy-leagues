@@ -235,7 +235,7 @@ export interface SheetMove {
   picks?: { of: number; picked: number } | null;
   /** Round e3b, a bank's bets: one move, done once any stake is placed (every bet, the ticket too, is optional): your bank and what
    *  you've staked on these. Absent for a game without a bank. */
-  bank?: { balance: number; staked: number } | null;
+  bank?: { balance: number; staked: number; bonus?: number } | null;
 }
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines

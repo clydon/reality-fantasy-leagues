@@ -81,8 +81,8 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     const back = (s: string) => k.options!.find((o) => String(o[0]) === s)?.[0];
     return (
       <div data-control={k.id} className="px-3.5 py-2">
-        <PartLabel>{name}</PartLabel>
-        <Seg data={k.id} label={name} cols={all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
+        <PartLabel aside={k.sub}>{name}</PartLabel>
+        <Seg data={k.id} label={name} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
         {k.other && (other || !known) && (
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className="text-[13px] text-muted-foreground">
@@ -474,17 +474,21 @@ export function DraftWayPart({ gm, spec, pg, onSpec, person }: { gm: GM; spec: S
 
 // ---------- a betting pool's top block ----------
 
-/** A betting pool's bank (d-bank): the big number, 100 / 500 / 1,000, A guess can take, At zero. */
-export function BankTop({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+/** A betting pool's bank (d-bank): the big number, what everyone starts with, the bonus bets each episode and the most from the bank
+ *  each episode (the user, 2026-12-11), A guess can take, At zero (only without bonus bets); then the numbers worked through with the
+ *  settings as they stand (gm.bankExample: a great night, never betting, an empty bank), so a setting's consequence is read, not guessed. */
+export function BankTop({ gm, spec, pg, onSpec, ep = "episode" }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void; ep?: string }) {
   const bank = gm.changeStates(spec, "bets", pg).find((c) => c.id === "bank");
   if (!bank?.on) return null;
   const k = (id: string) => bank.controls.find((x) => x.id === id);
   const start = Number(k("start")?.value ?? 100);
   const set = (id: string, v: unknown) => onSpec(gm.setControl(spec, "bank", id, v, pg));
   const startK = k("start");
+  const ex = gm.bankExample(spec);
+  const n = (x: number) => x.toLocaleString("en-US");
   return (
     <section data-gallery-own-part data-setup-bank className="mb-[22px]">
-      <BankHero n={start} line="points each to bet with" />
+      <BankHero n={start} line={ex?.bonus ? `points each to start, and ${n(ex.bonus)} bonus bets each ${ep}` : "points each to bet with"} />
       {startK?.options && (
         <div className="mt-2">
           <Seg data="bank-start" label="Everyone starts with" options={startK.options.map((o) => [String(o[0]), Number(o[0]) >= 1000 ? Number(o[0]).toLocaleString("en-US") : String(o[0])] as [string, string])} value={String(start)} onPick={(v) => set("start", Number(v))} />
@@ -493,6 +497,21 @@ export function BankTop({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; 
       <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary">
         <Ctls controls={bank.controls.filter((x) => x.id !== "start")} labels={{ take: "A guess can take", out: "At zero" }} onSet={set} />
       </div>
+      {ex && (
+        <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-[14px] leading-snug text-muted-foreground">
+          {ex.great != null && (
+            <li data-example="great">
+              A great night: <b className="type-num text-foreground">+{n(ex.great)}</b>
+              {ex.most === null && ex.start > 0 ? ", going all in" : ""}
+            </li>
+          )}
+          <li data-example="never">
+            Never bet: stay at <b className="type-num text-foreground">{n(ex.never)}</b>
+            {ex.bonus ? "" : ", and you might win"}
+          </li>
+          {ex.bonus > 0 && <li data-example="empty">An empty bank still gets its bonus bets</li>}
+        </ul>
+      )}
     </section>
   );
 }

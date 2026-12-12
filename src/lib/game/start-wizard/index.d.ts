@@ -8,7 +8,7 @@ export type Spec = Record<string, unknown> & {
   get?: { by?: string; each?: number; own?: string };
   count?: { start?: number; best?: number } | null;
   score?: Record<string, unknown> & { by?: string; captain?: { times?: number }; bank?: { start: number } };
-  ask?: { id: string; ask: string; answer: string; points?: number; asked?: string; wager?: number | "total"; odds?: string; card?: unknown }[];
+  ask?: { id: string; ask: string; answer: string; points?: number; asked?: string; wager?: number | "total"; odds?: string | number; card?: unknown }[];
   span?: Span;
 };
 
@@ -120,7 +120,7 @@ export interface Wizard {
     choice: Choice
   ):
     | { kind: "moments"; rows: { id: string; says: string; pts: number; on: boolean; was: number; changed: boolean; added: boolean; base: number }[] }
-    | { kind: "asks"; rows: { id: string; says: string; asked?: string; pts: number; wager?: number | "total"; odds?: string; fixed: boolean }[]; bank: number | null; parlay: number | null }
+    | { kind: "asks"; rows: { id: string; says: string; asked?: string; pts: number; wager?: number | "total"; odds?: string | number; fixed: boolean }[]; bank: number | null; parlay: number | null }
     | { kind: "survive" | "place" | "card" | "other"; rows: never[] };
   setMoment(span: Span, choice: Choice, id: string, on: boolean, pts: number): Outcome;
   setQuestion(span: Span, choice: Choice, id: string, v: number): Outcome;

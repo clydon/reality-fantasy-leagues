@@ -376,7 +376,8 @@ function readSpec(st, copy) {
       // A11 part 3: co-op's who saves a night, only when it's set (else COOP's default, read by answerParts).
       if (st.questionsRank === 'coop' && Object.prototype.hasOwnProperty.call(VOCAB['score.saves'], st.questionsSaves)) score.saves = st.questionsSaves;
     }
-    // C6: a game of questions' bank (questionsBank, as its spec says it), only when it's set.
+    // C6: a game of questions' bank (questionsBank, as its spec says it: its start and out, and round e3b's bonus bets each episode
+    // and its most an episode, whole), only when it's set.
     if (type === 'questions' && isObj(st.questionsBank)) score.bank = copy ? clone(st.questionsBank) : st.questionsBank;
     Object.assign(spec, { get: { by: 'none' }, count: null, score, rank: type === 'questions' ? questionsRankOf(st, lives, copy) : { by: 'total' } });
   } else if (type === 'squares') {
@@ -586,7 +587,7 @@ function settingsOf(spec) {
   const bankOut = !!(bank && bank.out) && !askLives && !(Array.isArray(s.rank.cut) && s.rank.cut.length);
   out.questionsRank = coop ? 'coop' : asks && (s.rank.by === 'matchups' || s.rank.by === 'weeks') ? s.rank.by : bankOut && s.rank.by === 'standing' ? 'standing' : undefined;
   out.questionsSaves = coop && s.score.saves !== undefined ? s.score.saves : undefined;
-  // C6: a game of questions' bank, as the spec says it.
+  // C6: a game of questions' bank, as the spec says it (round e3b's bonus and most with it).
   out.questionsBank = asks && isObj(s.score.bank) ? clone(s.score.bank) : undefined;
   out.questionsRace = asks && isObj(s.rank.race) ? clone(s.rank.race) : undefined;
   out.questionsCut = asks && Array.isArray(s.rank.cut) ? clone(s.rank.cut) : undefined;

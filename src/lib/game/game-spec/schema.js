@@ -288,7 +288,8 @@ const VOCAB = {
   // A9: how a right answer's points are shared, and what makes them shrink.
   'ask.share': { split: 'now', only: 'now' },
   // C6, money: what a stake pays when it's right: even money (A8's wager: the stake), or the pool (the couch's own odds, a tote: the
-  // wrong stakes split between the right ones by their stakes). Odds from data only: nobody writes a line.
+  // wrong stakes split between the right ones by their stakes). Odds from data only: nobody writes a line. (Round e3b: or a number,
+  // a fixed payout: not a word of the vocabulary, checked beside it in questionProblems.)
   'ask.odds': { even: 'now', pool: 'now' },
   'ask.shrink.per': { episode: 'now', change: 'now' },
   // F3 part 2: what a group question asked each episode does when its groups (a season played in pairs, read from the format's
@@ -434,9 +435,13 @@ const VOCAB = {
 //           game's, as they stand for you when you answer: "bet any of your points, double or nothing"). C6, money: the stake is
 //           a line of its own, never shared, rolled over or shrunk (the question's points do what they'd do without it: a share,
 //           a rollover or a shrink goes with a wager), multiplied by a parlay it's a leg of; beside a bank (score.bank) every
-//           stake is drawn from it, held to what you have
+//           stake is drawn from it, held to what you have. Round e3b (score.bank's bonus and most): a stake asked each episode
+//           is drawn from that episode's bonus bets first, then from the bank up to the episode's limit (answers.js stakeMost),
+//           and the episode's bonus bets cover its losing stakes first (AnswerLogic.grade, BONUS_LINE's window)
 //   odds    (C6) with a wager, what a right stake pays: even (the default, ODDS: the stake) | pool (the window's wrong stakes split
-//           between its right ones by their stakes, each share to the cent; nobody right, every stake back)
+//           between its right ones by their stakes, each share to the cent; nobody right, every stake back) | (round e3b) a
+//           number, what a right stake returns, times (3: the stake back and twice it won; even money is 2): more than 1, up to
+//           MAX_TIMES, in halves. Fixed, the same for everyone and known before staking (oddsTimes reads all three)
 //   A9, how its points combine (C6: a wager's stake goes beside any of them):
 //   share   split: its points are a pot for each window, split between everyone right (by what each would have earned: a
 //           right pick each), so rarer right calls win more | only: a right answer scores only when nobody else's does
@@ -637,6 +642,14 @@ const WAGER_TOTAL = 'total';
 const ODDS = 'even';
 const MAX_BANK = 10000;
 const BANK = { out: false };
+/** Round e3b (the user's rules, 2026-12-11): a bank's most bonus bets each episode; and the reserved window a seat's bonus bets'
+ *  cover is graded under (AnswerLogic.grade's `earned`: "$bonus|episode"), which can never be a question's id (QUESTION_ID starts
+ *  with a letter or a digit). */
+const MAX_BONUS = 1000;
+const BONUS_LINE = '$bonus';
+/** Round e3b: what a right stake returns, times its stake (the stake back and its winnings): even money 2, a number as it is, null
+ *  for the pool's (its share isn't known before the stakes are in) and for a question with no stake. */
+const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' ? null : isNum(q.odds) ? q.odds : 2);
 const SHARES = ['split', 'only'];
 const SHRINK_PER = ['episode', 'change'];
 /** A9: a parlay's legs (2 to MAX_LEGS, each one answer that's right or wrong) and its most multiplier; most parlays. */
@@ -1058,14 +1071,26 @@ function answerParts(s) {
   };
 }
 /**
- * C6, money: a game of questions' bank (score.bank), read the one way from a whole spec: { start, out } (out's default BANK's), or
- * null for a game without one. Everyone starts with `start` (a line of their own before the first episode: their points, as the table
- * shows them, start there), every stake is drawn from it (held to what's left of it, less what's on the line still to settle), and
- * with `out` whoever's on nothing after a night is out (answerParts' broke).
+ * C6, money: a game of questions' bank (score.bank), read the one way from a whole spec: { start, out, bonus, most } (out's default
+ * BANK's; bonus 0 and most null when the spec leaves them out), or null for a game without one. Everyone starts with `start` (a line
+ * of their own before the first episode: their points, as the table shows them, start there), every stake is drawn from it (held to
+ * what's left of it, less what's on the line still to settle), and with `out` whoever's on nothing after a night is out
+ * (answerParts' broke).
+ * Round e3b (the user's rules, 2026-12-11), both off unless the spec says them, so every bank before them reads and plays as it did:
+ *   bonus  bonus bets every seat gets each episode, that episode's only (used on its stakes or lost when it locks). A stake is drawn
+ *          from them first; a right stake wins its winnings whichever it was drawn from, and an episode's bonus bets cover its
+ *          losing stakes first (AnswerLogic.grade: the cover is a line of its own, BONUS_LINE's window). With them a bank may
+ *          start at 0 (the pure use-or-lose game) and nobody's is ever out of play (`out` reads false).
+ *   most   the most a seat may draw from its bank in one episode (stakes past its bonus bets): how big one night's swing can be.
+ * The arithmetic is the wallet's (../wallet: terms, room, covered); the stake's limit is answers.js stakeMost's.
  */
 function bankOf(s) {
-  if (!isObj(s) || !isObj(s.score) || s.score.by !== 'answers' || !isObj(s.score.bank) || !(isInt(s.score.bank.start, 1) && s.score.bank.start <= MAX_BANK)) return null;
-  return { start: s.score.bank.start, out: s.score.bank.out === undefined ? BANK.out : s.score.bank.out === true };
+  if (!isObj(s) || !isObj(s.score) || s.score.by !== 'answers' || !isObj(s.score.bank)) return null;
+  const b = s.score.bank;
+  const bonus = isInt(b.bonus, 1) && b.bonus <= MAX_BONUS ? b.bonus : 0;
+  if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) return null;
+  const most = isInt(b.most, 1) && b.most <= MAX_BANK ? b.most : null;
+  return { start: b.start, out: bonus ? false : b.out === undefined ? BANK.out : b.out === true, bonus, most };
 }
 /** C6: whether a question's stake is drawn from your points as they stand (A9's wager of any of them, 'total') or, beside a bank
  *  (bankOf's), from the bank (any stake): what the server holds a new stake to, less what's on the line still to settle. */
@@ -1075,13 +1100,24 @@ const drawsOnBank = (q, bank) => isObj(q) && q.wager !== undefined && (q.wager =
  * (a wager on one of its questions), ranked by its points (the total, last one standing, a race past the start, cuts, teams, a
  * handicap). Not head to head or weeks won: they read what each episode adds, and a bank's start is there before any (the first week
  * would carry it). Not co-op: its lives are the couch's together, with nothing for a bank to rank.
+ * Round e3b: bonus?: 1 to MAX_BONUS (bonus bets each episode: with them the start may be 0, `out` is refused, since nobody's bank is
+ * ever out of play, and a stake asked each episode has to be there to use them on); most?: 1 to MAX_BANK (the most from the bank
+ * each episode).
  */
 function bankProblems(b, s) {
-  if (!isObj(b)) return [['', `A bank is { start: 1 to ${MAX_BANK.toLocaleString('en-US')}, out?: true }`]];
+  const top = MAX_BANK.toLocaleString('en-US');
+  if (!isObj(b)) return [['', `A bank is { start: 1 to ${top}, out?: true, bonus?: 1 to ${MAX_BONUS.toLocaleString('en-US')}, most?: 1 to ${top} }`]];
   const out = [];
-  if (!(isInt(b.start, 1) && b.start <= MAX_BANK)) out.push(['.start', `A bank starts with 1 to ${MAX_BANK.toLocaleString('en-US')}`]);
+  const bonus = b.bonus !== undefined;
+  if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Bonus bets each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
+  if (b.most !== undefined && !(isInt(b.most, 1) && b.most <= MAX_BANK)) out.push(['.most', `The most from a bank each episode is a whole number, 1 to ${top} (leave it out for no limit)`]);
+  // A bank of nothing is only a game with bonus bets to play (the pure use-or-lose game).
+  if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) out.push(['.start', `A bank starts with ${bonus ? 0 : 1} to ${top}`]);
   if (b.out !== undefined && typeof b.out !== 'boolean') out.push(['.out', 'A bank at zero is out (true), or plays on (false)']);
+  else if (bonus && b.out === true) out.push(['.out', "With bonus bets nobody's bank is ever out of play"]);
   if (!(Array.isArray(s.ask) && s.ask.some((q) => isObj(q) && q.wager !== undefined))) out.push(['', 'A bank is for stakes: stake on at least one question (a wager)']);
+  // Bonus bets are an episode's: a stake asked once has none (the wallet's: outside any period).
+  else if (bonus && !s.ask.some((q) => isObj(q) && q.wager !== undefined && q.asked !== undefined && q.asked !== 'once')) out.push(['.bonus', 'Bonus bets are for each episode: stake on a question asked each episode']);
   const rank = isObj(s.rank) ? s.rank : {};
   if (rank.by === 'matchups' || rank.by === 'weeks') out.push(['', "Head to head and weeks won read what each episode adds, and a bank's start is there before any: rank by the total"]);
   if (rank.by === 'coop') out.push(['', "Co-op plays for lives together: a bank has nothing to rank there"]);
@@ -3060,7 +3096,8 @@ function questionProblems(q, at, s, ids, league) {
   // C6: what a right stake pays.
   if (q.odds !== undefined) {
     if (q.wager === undefined) add('odds', 'Only a stake has odds: give it a wager');
-    else if (!one('ask.odds', q.odds)) add('odds', 'A right stake pays even money, or a share of the pool: even or pool');
+    // Round e3b: or a fixed payout, what a right stake returns, times (even money is 2).
+    else if (typeof q.odds === 'number' ? !(isNum(q.odds) && q.odds > 1 && q.odds <= MAX_TIMES && Number.isInteger(q.odds * 2)) : !one('ask.odds', q.odds)) add('odds', `A right stake pays even money, a share of the pool, or a fixed number of times its stake back: even, pool, or more than 1 up to ${MAX_TIMES} in halves (3 is the stake back and twice it won)`);
   }
   // A9: how its points combine.
   if (q.share !== undefined) {
@@ -3181,7 +3218,7 @@ const KEYS = {
   buyback: ['times', 'before', 'cost'],
   before: ['phase', 'episode'],
   parlay: ['of', 'times'],
-  bank: ['start', 'out'],
+  bank: ['start', 'out', 'bonus', 'most'],
   ticketLegs: ['min', 'max'],
   captain: ['times'],
   when: ['times', 'episode', 'from', 'to', 'phase', 'finale'],
@@ -4998,7 +5035,7 @@ function stagedWaits(s) {
 
 module.exports = {
   SPEC_VERSION, VOCAB, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
-  RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, MAX_BANK, BANK, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
+  RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,

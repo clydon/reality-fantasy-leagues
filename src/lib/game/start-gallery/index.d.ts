@@ -97,6 +97,8 @@ export interface Control {
   def: unknown;
   /** The recommended option, tagged under it (settings Round 4); left out where the control marks none. */
   rec?: unknown;
+  /** Round e3b: a line under its label ("Lost if unused"), where a control has one. */
+  sub?: string;
   /** A stepper's step (a line steps by 1 from a half). */
   step?: number;
   /** B0: what this couch or cast holds it to (limitsFor): its most (or least) and why, said under its label. */
@@ -193,6 +195,11 @@ export const MAKE_IT: Record<string, string[]>;
 export function makeItFor(spec: Spec, pg: PageFacts): { first: { id: string; name: string; row: string }[]; more: { id: string; name: string; row: string }[] };
 /** A shortcut made: the spec, the row it opens, the toast's words; computer players as what Start sends. Null when it doesn't fit. */
 export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row: string; said: string; start: { bots: { n: number; level: string } } | null } | null;
+/** Round e3b: a bank's numbers worked through with the settings as they stand, for Start a game's example (pure numbers: the card
+ *  and its words are the screen's): its start, bonus bets (0: none) and limit an episode (null: none); the payout of the bet a great
+ *  night is on (times; null with no fixed one), the most that bet can take on the first night, what it wins right (a great night
+ *  without a ticket), and where never betting leaves you. Null for a game with no bank. */
+export function bankExample(spec: Spec): { start: number; bonus: number; most: number | null; best: number | null; stake: number | null; great: number | null; never: number } | null;
 /** The limits this couch (with its computer players, pg.bots) and cast put on a game's controls, by 'change.control'. */
 export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record<string, Limit>;
 /** A game held to its limits, and what changed in words for the toast with Undo. */

@@ -120,8 +120,9 @@ test("an order, confidence, chips, pairs and a split: answers the engine accepts
   assert.ok(later.every((a) => !a.answer.includes("c7") && a.answer.length === 7));
 });
 
-/** A game of questions with a bank (C6), as the Bank base makes one: who goes home and an idol, each staked from it, and a ticket of both. */
-function banked(levels = ["casual"]) {
+/** A game of questions with a bank (C6), as the Bank base makes one: who goes home and an idol, each staked from it, and a ticket of both.
+ *  Round e3b: `bank`, its start and (the new rules) its bonus bets and its most an episode; `wager`, what each stake can take. */
+function banked(levels = ["casual"], bank = { start: 500 }, wager = "total") {
   const s = S.defaultState();
   S.ensureNextEpisode(s);
   S.updateSettings(s, "showId", "survivor");
@@ -132,11 +133,11 @@ function banked(levels = ["casual"]) {
   s.players = [{ id: "ann", name: "ann", color: "#000" }, ...levels.map((botLevel, i) => ({ id: `bot${i}`, name: `Bot ${i}`, color: "#000", automated: true, botLevel }))];
   S.updateSettings(s, "setupComplete", true);
   const ask = [
-    { ...OUT, points: 0, wager: "total" },
-    { ...IDOL, points: 0, wager: "total" },
-    { id: "ticket", ask: "Build a ticket", answer: "ticket", points: 0, asked: "each", wager: "total", settle: { by: "legs", of: ["out", "idol"] } },
+    { ...OUT, points: 0, wager },
+    { ...IDOL, points: 0, wager },
+    { id: "ticket", ask: "Build a ticket", answer: "ticket", points: 0, asked: "each", wager, settle: { by: "legs", of: ["out", "idol"] } },
   ];
-  assert.deepEqual(S.setGame(s, { spec: 1, get: { by: "none" }, score: { by: "answers", bank: { start: 500 } }, rank: { by: "total" }, ask }, { ctx: CTX }), []);
+  assert.deepEqual(S.setGame(s, { spec: 1, get: { by: "none" }, score: { by: "answers", bank }, rank: { by: "total" }, ask }, { ctx: CTX }), []);
   return s;
 }
 
@@ -164,6 +165,84 @@ test("stakes: a share of house points; of points or a bank as they stand, within
     const q = S.AnswerLogic.questions(s).find((x) => x.id === a.question);
     assert.equal(G.answerProblem(q, a.answer, q.answer === "person" ? new Set(s.castaways.map((c) => c.id)) : undefined, { most: 500 }), null, JSON.stringify(a));
   }
+});
+
+test("round e3b, bonus bets: a computer player uses them every episode it answers, draws on its bank only as its share already would, never refused", () => {
+  // The betting pool's bank: 500, 100 bonus bets each episode, up to 100 from the bank each episode.
+  const POOL = { start: 500, bonus: 100, most: 100 };
+  const s = banked(["casual", "solid", "sharp"], POOL);
+  const bank = G.bankOf(S.gameOf(s));
+  const room = (points, held = [], covered = []) => ({ points, held: new Map(held), covered: new Map(covered) });
+  const rooms = (r) => new Map(["bot0", "bot1", "bot2"].map((id) => [`${id}|live`, r]));
+  const stakes = (out, pid) => out.filter((a) => a.playerId === pid).map((a) => a.answer.stake);
+  const total = (out, pid) => stakes(out, pid).reduce((t, n) => t + n, 0);
+  /** Every answer taken by the engine at the limit it had when it was made: the others' stakes that episode in `staking`. */
+  const taken = (out, r) => {
+    for (const a of out) {
+      const q = S.AnswerLogic.questions(s).find((x) => x.id === a.question);
+      const others = new Map(out.filter((b) => b.playerId === a.playerId && b !== a).map((b) => [`${b.question}|${b.episode}`, b.answer.stake]));
+      const parts = G.stakeParts(r.points, r.held, `${a.question}|${a.episode}`, others, bank, r.covered);
+      assert.equal(G.answerProblem(q, a.answer, q.answer === "person" ? new Set(s.castaways.map((c) => c.id)) : undefined, parts), null, JSON.stringify([a, parts]));
+    }
+  };
+  // A full bank. Each stakes its share of what it may: of 200, then of what's left of it. An easy one (half): 100, 50, 25. A normal
+  // one (0.3): 60, 42, 29. A sharp one (0.2): 40, 32, 25, which leaves 3 of its bonus bets unused: spread over its three bets, a
+  // point each.
+  let r = room(500);
+  let out = Bots.answers(s, [], { now: 0, rooms: rooms(r) });
+  assert.deepEqual(out.filter((a) => a.playerId === "bot0").map((a) => a.question), ["out", "idol", "ticket"]);
+  assert.deepEqual(stakes(out, "bot0"), [100, 50, 25], "an easy one draws 75 on its bank, as its share does");
+  assert.deepEqual(stakes(out, "bot1"), [60, 42, 29], "a normal one 31");
+  assert.deepEqual(stakes(out, "bot2"), [41, 33, 26], "a sharp one's share left 3 bonus bets: used, a point on each bet");
+  for (const id of ["bot0", "bot1", "bot2"]) assert.ok(total(out, id) >= 100 && total(out, id) <= 200, `${id}: every bonus bet used, never past the limit`);
+  taken(out, r);
+  // An empty bank still bets its bonus bets, all of them, and nothing more.
+  r = room(0);
+  out = Bots.answers(s, [], { now: 0, rooms: rooms(r) });
+  assert.deepEqual(stakes(out, "bot0"), [55, 29, 16], "half of 100, half of the 50 left, half of that (50, 25, 12), and the 13 left over spread: 5, 4, 4");
+  for (const id of ["bot0", "bot1", "bot2"]) assert.equal(total(out, id), 100, `${id}: its 100 bonus bets, whole`);
+  taken(out, r);
+  // The bank at risk in another episode still to settle is held back: 30 in the bank, 150 riding on the episode before (50 of it
+  // the bank's), so only the bonus bets play.
+  r = room(30, [["out|0", 0], ["idol|9", 150]]);
+  out = Bots.answers(s, [], { now: 0, rooms: rooms(r) });
+  for (const id of ["bot0", "bot1", "bot2"]) assert.equal(total(out, id), 100, id);
+  taken(out, r);
+  // What it already has down this episode counts: 80 stored on who goes home, so 20 bonus bets are left for the rest.
+  const ep = S.AnswerLogic.episodeNow(s);
+  const stored = [{ playerId: "bot0", question: "out", episode: ep, answer: { answer: "c1", stake: 80 } }];
+  r = room(500, [[`out|${ep}`, 80]]);
+  out = Bots.answers(s, stored, { now: 0, rooms: new Map([["bot0|live", r]]) }).filter((a) => a.playerId === "bot0");
+  assert.deepEqual(out.map((a) => a.question), ["idol", "ticket"]);
+  assert.deepEqual(stakes(out, "bot0"), [60, 30], "half of the 120 left (20 bonus bets and 100 of the bank), then half of that");
+  // A bank with neither bonus bets nor a limit: exactly its old stakes.
+  const old = banked(["casual"]);
+  assert.deepEqual(Bots.answers(old, [], { now: 0, rooms: new Map([["bot0|live", { points: 500, held: new Map() }]]) }).map((a) => a.answer.stake), [250, 125, 62]);
+  // Bonus bets with no limit, and a wager of up to a number: the share of each, the bonus bets used where the caps allow.
+  const capped = banked(["sharp"], { start: 500, bonus: 100 }, 20);
+  out = Bots.answers(capped, [], { now: 0, rooms: new Map([["bot0|live", room(500)]]) });
+  assert.deepEqual(out.map((a) => a.answer.stake), [20, 20, 20], "each to its own most: the other 40 bonus bets lapse");
+});
+
+test("round e3b, bonus bets at its own pace: catching up, a computer player uses each week's bonus bets too", () => {
+  const s = banked(["casual", "sharp"], { start: 500, bonus: 100, most: 100 });
+  [7, 6].forEach((n, i) => S.addElimination(s, S.ensureEpisodeNumber(s, i + 1, false).id, `c${n}`, "Voted Out"));
+  S.ensureNextEpisode(s);
+  S.GhostLogic.paceAll(s, 1);
+  const weeks = Bots.catchUpWeeks(s, null);
+  assert.deepEqual(weeks, [{ playerId: "bot0", week: 1 }, { playerId: "bot1", week: 1 }]);
+  // 40 in the bank: 100 bonus bets and 40 more. An easy one's shares (70, 35, 17) draw 22 on its bank; a sharp one's (28, 22, 18)
+  // leave 32 bonus bets, spread over its three bets (10 each, then the last 2 a point each on the first two).
+  const made = weeks.map((only) => Bots.catchUpAnswers(s, [], null, new Map([[`${only.playerId}|${only.week - 1}`, { points: 40, held: new Map(), covered: new Map() }]]), only));
+  assert.deepEqual(made[0].map((a) => [a.question, a.episode, a.answer.stake]), [["out", 1, 70], ["idol", 1, 35], ["ticket", 1, 17]]);
+  assert.deepEqual(made[1].map((a) => [a.question, a.episode, a.answer.stake]), [["out", 1, 39], ["idol", 1, 33], ["ticket", 1, 28]]);
+  // Without the new rules, as it always staked: a share of the 40, of what's left, and of that.
+  const old = banked(["sharp"]);
+  [7, 6].forEach((n, i) => S.addElimination(old, S.ensureEpisodeNumber(old, i + 1, false).id, `c${n}`, "Voted Out"));
+  S.ensureNextEpisode(old);
+  S.GhostLogic.paceAll(old, 1);
+  const was = Bots.catchUpAnswers(old, [], null, new Map([["bot0|0", { points: 40, held: new Map() }]]), { playerId: "bot0", week: 1 });
+  assert.deepEqual(was.map((a) => a.answer.stake), [8, 6, 5]);
 });
 
 test("a card's lines (Prop bets): none while its card isn't out, then each line the card has, staked; Objectives plays, a host's card doesn't", () => {

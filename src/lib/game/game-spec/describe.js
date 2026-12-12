@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, betsFit, poolParts, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, betsFit, poolParts, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -619,7 +619,7 @@ function sentenceParts(s, w) {
   else if (sc.by === 'stats' && categoryParts(s)) put(` ${categoryPhrase(categoryParts(s), w)}`, 'score');
   else if (sc.by === 'squares' && squaresParts(s)) put(` ${squaresPayPhrase(squaresParts(s), w)} Most points wins.`, 'score');
   else if (sc.by === 'stats' && statScoreWords(sc, w)) put(` Scored ${statScoreWords(sc, w)}.`, 'score');
-  else if (sc.by === 'answers') answersPhrases(s.ask, parlaysOf(sc), put, bankOf(s), s);
+  else if (sc.by === 'answers') answersPhrases(s.ask, parlaysOf(sc), put, bankOf(s), s, w);
   // C2 part 4c: a draft's own questions, their points beside the team's.
   if (by === 'draft' && draftQuestions(s).length) answersPhrases(draftQuestions(s), [], (text) => put(text, 'ask'));
   // A11 part 5: teams of players (head to head between them, when it's that); C2 part 4b: said first when they're knocked out or race.
@@ -655,11 +655,29 @@ function askWhen(ask, w) {
   if (ask.some((q) => q.asked === 'phase')) return 'each phase';
   return ask.length && ask.every((q) => q.closes === 'finale') ? 'the finale' : 'it starts';
 }
+/**
+ * Round e3b (the user's rules, 2026-12-11): whether a game says its bets the new way: a stake at a fixed payout (odds a number), or a
+ * bank with bonus bets or a limit an episode. Then every stake and ticket in it is said as a bet and what it pays ("pays ×3"), so one
+ * game has one way of saying it; any other game's words are exactly what they were.
+ */
+const fixedPays = (ask, bank) => !!(bank && (bank.bonus || bank.most !== null)) || (Array.isArray(ask) && ask.some((q) => isObj(q) && isNum(q.odds)));
+/** Round e3b: what a right stake wins at a payout, in words: ×2 "your stake", ×3 "2 times your stake". */
+const winsWords = (times) => (times === 2 ? 'your stake' : `${Math.round((times - 1) * 100) / 100} times your stake`);
 /** C6, money: what every stake of a game's questions is, as its sentence says it: how much (up to a number, any of your points or of
- *  your bank, `bank`) and what a right one pays (even money: double or nothing; the pool: a share of the wrong stakes). */
+ *  your bank, `bank`) and what a right one pays (even money: double or nothing; the pool: a share of the wrong stakes). Round e3b
+ *  (fixedPays): a bet and what it pays, each payout with the bets it's on ("right pays ×3 on who goes home, ×2 on is an idol found"). */
 function stakeWords(ask, bank) {
   const w0 = ask[0].wager;
   const same = ask.every((q) => q.wager === w0);
+  if (fixedPays(ask, bank)) {
+    const by = new Map();
+    for (const q of ask) {
+      const k = q.odds === 'pool' ? 'a share of the wrong stakes' : `×${oddsTimes(q)}`;
+      by.set(k, [...(by.get(k) || []), q]);
+    }
+    const pays = [...by].map(([k, qs]) => (by.size > 1 ? `${k} on ${listOf(qs.map(questionPhrase))}` : k)).join(', ');
+    return `Bet ${same && Number.isInteger(w0) ? `up to ${pointsWord(w0)} ` : ''}on ${ask.length === 1 ? 'it' : 'each'}: right pays ${pays}; wrong, you lose your stake.`;
+  }
   const stake = same ? (w0 === 'total' ? `any of your ${bank ? 'bank' : 'points'}` : `up to ${pointsWord(w0)}${bank ? ' of your bank' : ''}`) : bank ? 'from your bank' : 'points';
   const pool = ask.filter((q) => q.odds === 'pool').length;
   const pays = !pool ? 'double or nothing' : pool === ask.length ? 'right, a share of the wrong stakes; wrong, you lose it' : 'double or nothing, or a share of the wrong stakes';
@@ -673,11 +691,17 @@ function ticketStake(q, bank) {
 function ticketPays(t) {
   return t.payouts.map((x, i) => `${x} ${i === 0 ? `times your stake for ${say(t.min + i)}` : `for ${say(t.min + i)}`}`).join(', ');
 }
+/** Round e3b (fixedPays): a ticket's payouts as what a winning one returns, times, as a bet's are said ("×4 for two, ×5 for three":
+ *  its stake back and its winnings, `pays` + 1). */
+function ticketPaysX(t) {
+  return t.payouts.map((x, i) => `×${Math.round((x + 1) * 100) / 100} for ${say(t.min + i)}`).join(', ');
+}
 /** C6 part 2: a ticket as the sentence says it: what it's built from, how many legs, the stake and what it pays. */
 function ticketWords(q, all, bank, s) {
   const t = ticketIn(q, s);
   const legs = legsOf(q, all).map((x) => (isCardQuestion(x) ? cardLegs(s) : questionPhrase(x)));
   const many = t.min === t.max ? say(t.min) : `${say(t.min)} to ${say(t.max)}`;
+  if (fixedPays(all, bank)) return `Build a ticket from ${listOf(legs)}: put ${many} of your calls on it${Number.isInteger(q.wager) ? ` and bet up to ${pointsWord(q.wager)}` : ''}; all of them right pays ${ticketPaysX(t)}.`;
   return `Build a ticket from ${listOf(legs)}: put ${many} of your calls on it and stake ${ticketStake(q, bank)}; all of them right wins ${ticketPays(t)}.`;
 }
 /** C6 part 2: a ticket as How it works says it, with its fallbacks. */
@@ -685,12 +709,38 @@ function ticketRule(q, all, bank, s) {
   const t = ticketIn(q, s);
   const legs = legsOf(q, all).map((x) => (isCardQuestion(x) ? cardLegs(s) : `"${askOf(x)}"`));
   const many = t.min === t.max ? say(t.min) : `${say(t.min)} to ${say(t.max)}`;
+  if (fixedPays(all, bank)) return `Build a ticket: from ${listOf(legs)}, put ${many} of your answers on it and bet${Number.isInteger(q.wager) ? ` up to ${pointsWord(q.wager)}` : ''} on all of them being right. All right, it pays ${ticketPaysX(t)}; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`;
   return `Build a ticket: from ${listOf(legs)}, put ${many} of your answers on it and stake ${ticketStake(q, bank)} on all of them being right. All right, you win ${ticketPays(t)}; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`;
+}
+/** Round e3b: a bank as the sentence says it: its start, its bonus bets each episode (use them or lose them) and the most from the
+ *  bank each episode; a bank with neither, exactly as it was said. `part`: the show's word for an episode. */
+function bankWords(bank, part) {
+  if (!bank.bonus && bank.most === null) return ` Everyone starts with a bank of ${pointsWord(bank.start)}.${bank.out ? " Run out and you're out." : ''}`;
+  const bonus = bank.bonus ? `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them` : '';
+  const start = bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)}${bonus ? ` and gets ${bonus}` : ''}.` : `Everyone gets ${bonus}.`;
+  const most = bank.most === null ? '' : bank.bonus ? ` You can add up to ${bank.most} from your bank each ${part}.` : ` You can stake up to ${bank.most} of it each ${part}.`;
+  return ` ${start}${bank.out ? " Run out and you're out." : ''}${most}`;
+}
+/** Round e3b: a bank's rules as How it works says them, one line each: where it starts and the bonus bets, what a bet draws on, what a
+ *  losing bet costs, and what holds a stake. A bank with neither bonus bets nor a limit keeps its one line (rulesOf). */
+function bankRules(bank, part) {
+  const out = [];
+  if (bank.bonus) {
+    const bonus = `${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${part}: use them or lose them`;
+    out.push(bank.start ? `Everyone starts with a bank of ${pointsWord(bank.start)} and gets ${bonus}.` : `Everyone gets ${bonus}. Nobody starts with a bank: what you win goes into yours.`);
+    out.push(`A bet uses your bonus bets first, then your bank${bank.most !== null ? `: up to ${bank.most} from your bank each ${part}` : ''}.`);
+    out.push(`A losing bet costs your bonus bets first: each ${part}, your bank only loses what you lost past them. A right bet wins the same either way.`);
+    out.push("You can't bet more of your bank than you have, less what's still riding on bets to be settled. An empty bank still gets its bonus bets.");
+  } else {
+    out.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
+    out.push(`You can stake up to ${bank.most} from your bank each ${part}.`);
+  }
+  return out;
 }
 /** What a game's questions earn, as its sentence says it (`ask`: a game of questions', or a draft's own, C2 part 4c), each phrase
  *  through `put`: their points, A9's ways of combining as far as they're all of them's, the bot's call, a rollover, a shrinking call
  *  and the parlays. C6: every stake (stakeWords), said after a share it goes beside, and a bank (`bank`: bankOf's, or null). */
-function answersPhrases(given, parlays, put, bank, s) {
+function answersPhrases(given, parlays, put, bank, s, w) {
   // C6 part 2: a ticket is said on its own, after the questions' points and stakes.
   const ask = given.filter((q) => !isTicket(q));
   const tickets = given.filter(isTicket);
@@ -717,7 +767,7 @@ function answersPhrases(given, parlays, put, bank, s) {
   // C6: a stake beside a share, its own after it; a bank everyone starts with.
   if (staked && !stakeSaid) put(` ${stakeWords(ask, bank)}`, 'score');
   for (const t of tickets) put(` ${ticketWords(t, given, bank, s)}`, 'score');
-  if (bank) put(` Everyone starts with a bank of ${pointsWord(bank.start)}.${bank.out ? " Run out and you're out." : ''}`, 'score');
+  if (bank) put(bankWords(bank, (w && w.part) || 'episode'), 'score');
   // A14 part 2: some of them played against the bot (or all, sharing their points): the bot makes its call too.
   if (some(isBeat) && !all((q) => isBeat(q) && q.share === undefined)) {
     put(all(isBeat) ? " Only when the bot's call isn't right." : ` On ${listOf(ask.filter(isBeat).map(questionPhrase))}, only when the bot's call isn't right.`, 'score');
@@ -817,6 +867,16 @@ function questionRule(q, w, each, ask, bank, s) {
       ? " right, you take a share of the wrong stakes, by how much you staked; wrong, you lose it. If nobody's right, every stake comes back."
       : ' right, you win them too; wrong, you lose them.';
     wager = ` Stake ${what} on it:${pays}`;
+    // Round e3b (fixedPays): a bet and what it pays ("right pays ×3, so you win 2 times your stake"); a bet worth no points of its
+    // own says only the bet.
+    if (fixedPays(ask, bank)) {
+      const times = oddsTimes(q);
+      const paid = times === null
+        ? " right, you take a share of the wrong stakes, by how much you staked; wrong, you lose your stake. If nobody's right, every stake comes back."
+        : ` right pays ×${times}, so you win ${winsWords(times)}; wrong, you lose your stake.`;
+      wager = ` Bet ${Number.isInteger(q.wager) ? `up to ${pointsWord(q.wager)} ` : ''}on it:${paid}`;
+      if (pts === 0) earn = '';
+    }
   }
   const apart = q.wager !== undefined && (q.share !== undefined || q.rollover || isObj(q.shrink)) ? " Your stake stays yours: it isn't shared, carried over or shrunk." : '';
   // C7: a question on the card, asked for each of its lines.
@@ -1687,7 +1747,9 @@ function rulesOf(s, w) {
     }
     // C6: a bank, every stake drawn from it.
     if (bank) at('start');
-    if (bank) rules.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
+    // Round e3b: with bonus bets or a limit an episode, its rules one line each (bankRules); else its one line, as it was.
+    if (bank && (bank.bonus || bank.most !== null)) rules.push(...bankRules(bank, w.part));
+    else if (bank) rules.push(`Everyone starts with a bank of ${pointsWord(bank.start)}, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled.${bank.out ? " Run out and you're out." : ' Run out and you can still answer, with nothing to stake.'}`);
     at(each ? 'each' : 'start');
     // L3 part 2f part 2: a question about each game locks game by game.
     if (s.ask.some((q) => q.each === 'game')) rules.push(`Change a game's pick until that game starts: each locks on its own, and everyone's pick for it shows then.`);
@@ -2008,7 +2070,9 @@ function twistShorts(s, w) {
   if (sc.by === 'answers') {
     if (isNum(sc.lives) && rank.by !== 'coop') out.push(`${sc.lives} ${sc.lives === 1 ? 'life' : 'lives'}`);
     const bank = bankOf(s);
-    if (bank) out.push(`Bank of ${bank.start}`);
+    // Round e3b: its bonus bets each episode beside it (a bank of nothing is only its bonus bets).
+    if (bank && (bank.start || !bank.bonus)) out.push(`Bank of ${bank.start}`);
+    if (bank && bank.bonus) out.push(`${bank.bonus} bonus ${bank.bonus === 1 ? 'bet' : 'bets'} each ${w.part}`);
     if (asks.some((q) => q.share === 'split')) out.push('Split the pot');
     if (asks.some((q) => q.share === 'only')) out.push('Only unique answers score');
     if (asks.some((q) => q.rollover)) out.push('Unwon points roll over');

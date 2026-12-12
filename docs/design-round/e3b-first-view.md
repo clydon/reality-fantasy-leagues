@@ -97,4 +97,31 @@ No surface today satisfies R2 or R5; R4's missed week and empty bank have no wor
 guess, so never betting wins) and a seat behind at strict that can't bet at all are rules, not perception: they go to the user as named
 choices (e3b-spec.md, "The user's calls").
 
+## The new rules against R1–R5 (2026-12-11: a bank plus bonus bets each episode)
+
+The decision changed: no longer "how much of one bank on three guesses" but "where do tonight's 100 bonus bets go, and do I add any of
+my bank". R1–R5 hold; what satisfies them moves.
+
+- **R1 (one number, one state):** on the game page the bank still leads (`2nd of 4 · Bank 620`); the state beside it is tonight's
+  bonus bets (`100 bonus bets for Ep 4`, `40 still to place`, `Bets placed on Ep 4`). On the sheet the leading number is the one the
+  decision is about: the **bonus bets left**, large; the bank is a quiet figure at the head's edge.
+- **R2 (one name, one number):** three names, each one number: `Bank` (the balance), `bonus bets` (tonight's, counted down), `from your
+  bank` (tonight's draw, counted up to its limit). A stake control still says its own limit as a limit (`up to 200`). Never "chips",
+  "free bets", "credits" and "bonus" for the same thing: `bonus bets` everywhere.
+- **R3 (the trade-off in view):** the head is one meter in two parts on one track: the bonus bets filling first, then the bank's part
+  to its limit, a mark where the bank begins. Beside it the whole night's downside in one line: `Nothing at risk: your bonus bets cover
+  these`, or `50 of your bank at risk`. A bet says what it wins (`pays ×3 · right wins +120`), never a per-bet loss (the loss is the
+  night's, not the bet's). Drawing on the bank is off until asked for (`Add from your bank`), so a slider dragged too far can't spend
+  it. The ticket stays optional.
+- **R4 (losses, silence, what can't be done):** a night told as net and bank after; a night the bonus bets covered says so
+  (`Nothing lost: your bonus bets covered 100`); a week with no bets says the bonus bets lapsed; an empty bank says the bonus bets still
+  play; a strict seat behind is told why it can't bet and when the week locks, before it locks.
+- **R5 (the end in its own unit):** unchanged: the bank against its start, the season graph in points from the start.
+
+**Must not be in the first view:** two meters; a per-bet "wrong: −N"; the word "free"; a bank control for a seat whose bank is empty;
+a bet button for a strict seat behind.
+
+**The order the eye takes on the sheet:** bonus bets left (the big figure and its track) → the night's risk line → `Add from your bank` (a quiet switch, off, in the head with the meter it changes) → the first bet (who goes home, its payout on its
+head) → its stake → the next bets → the optional ticket → the button.
+
 *Initial findings. Ralph Loop a requirement, cite further, switch to analyze / evaluate, or ask any follow-up to dig deeper.*

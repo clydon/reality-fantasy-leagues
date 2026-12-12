@@ -58,7 +58,13 @@ test("its shape: a bank, a stake's odds, a stake beside a share, a rollover, a s
   // The odds: even or the pool, only on a stake.
   assert.deepEqual(problems(game([{ ...BOOT, wager: "total", odds: "pool" }])), []);
   assert.deepEqual(problems(game([{ ...BOOT, odds: "pool" }])), ["ask[0].odds: Only a stake has odds: give it a wager"]);
-  assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds: "long" }])), ["ask[0].odds: A right stake pays even money, or a share of the pool: even or pool"]);
+  const ODDS_WHY = "ask[0].odds: A right stake pays even money, a share of the pool, or a fixed number of times its stake back: even, pool, or more than 1 up to 10 in halves (3 is the stake back and twice it won)";
+  assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds: "long" }])), [ODDS_WHY]);
+  // Round e3b: or a fixed payout, what a right stake returns, times: more than 1, up to 10, in halves.
+  for (const odds of [1.5, 2, 2.5, 3, 10]) assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds }])), [], `x${odds}`);
+  for (const odds of [1, 0, -2, 10.5, 2.25, Infinity]) assert.deepEqual(problems(game([{ ...BOOT, wager: 5, odds }])), [ODDS_WHY], `x${odds}`);
+  assert.deepEqual(problems(game([{ ...BOOT, odds: 3 }])), ["ask[0].odds: Only a stake has odds: give it a wager"]);
+  assert.deepEqual([G.oddsTimes({ ...BOOT, wager: 5 }), G.oddsTimes({ ...BOOT, wager: 5, odds: "even" }), G.oddsTimes({ ...BOOT, wager: 5, odds: 3 }), G.oddsTimes({ ...BOOT, wager: 5, odds: "pool" }), G.oddsTimes(BOOT)], [2, 2, 3, null, null]);
   // A bank: 1 to 10,000 to start, out or not, on a game with a stake, ranked by its points (or last one standing when it's out).
   const bank = (b, rank, ask = [{ ...BOOT, wager: "total" }]) => game(ask, { bank: b }, rank);
   assert.deepEqual(problems(bank({ start: 500 })), []);
@@ -68,12 +74,12 @@ test("its shape: a bank, a stake's odds, a stake beside a share, a rollover, a s
   assert.deepEqual(problems(bank({ start: 0 })), ["score.bank.start: A bank starts with 1 to 10,000"]);
   assert.deepEqual(problems(bank({ start: 10001 })), ["score.bank.start: A bank starts with 1 to 10,000"]);
   assert.deepEqual(problems(bank({ start: 500, out: "yes" })), ["score.bank.out: A bank at zero is out (true), or plays on (false)"]);
-  assert.deepEqual(problems(bank(500)), ["score.bank: A bank is { start: 1 to 10,000, out?: true }"]);
+  assert.deepEqual(problems(bank(500)), ["score.bank: A bank is { start: 1 to 10,000, out?: true, bonus?: 1 to 1,000, most?: 1 to 10,000 }"]);
   assert.deepEqual(problems(bank({ start: 500 }, { by: "total" }, [BOOT])), ["score.bank: A bank is for stakes: stake on at least one question (a wager)"]);
   assert.deepEqual(problems(bank({ start: 500 }, { by: "matchups" })), ["score.bank: Head to head and weeks won read what each episode adds, and a bank's start is there before any: rank by the total"]);
   assert.deepEqual(problems(bank({ start: 500 }, { by: "total", race: { to: 500 } })), ["score.bank: A race with a bank runs past its start: to more than 500"]);
   assert.deepEqual(problems(bank({ start: 500 }, { by: "total", race: { to: 501 } })), []);
-  assert.ok(ats(bank({ start: 500, more: 1 })).includes("score.bank.more"), "only start and out");
+  assert.ok(ats(bank({ start: 500, more: 1 })).includes("score.bank.more"), "only start, out, bonus and most");
   // Last one standing needs something that knocks players out: a bank that's out does, one that plays on doesn't.
   assert.ok(ats(bank({ start: 500 }, { by: "standing" })).includes("rank.by"));
   // A bank is a game of questions': a draft's points are its team's.
@@ -85,8 +91,8 @@ test("its shape: a bank, a stake's odds, a stake beside a share, a rollover, a s
     assert.deepEqual(G.specWaitsFor(s), []);
   }
   // Read the one way.
-  assert.deepEqual(G.bankOf(bank({ start: 500 })), { start: 500, out: false });
-  assert.deepEqual(G.bankOf(bank({ start: 500, out: true }, { by: "standing" })), { start: 500, out: true });
+  assert.deepEqual(G.bankOf(bank({ start: 500 })), { start: 500, out: false, bonus: 0, most: null });
+  assert.deepEqual(G.bankOf(bank({ start: 500, out: true }, { by: "standing" })), { start: 500, out: true, bonus: 0, most: null });
   assert.equal(G.bankOf(game([BOOT])), null);
   assert.equal(G.answerParts(bank({ start: 500 })), null, "a bank that plays on knocks nobody out: nothing to walk");
   assert.equal(G.answerParts(bank({ start: 500, out: true }, { by: "standing" })).broke, true);
@@ -364,6 +370,530 @@ test("a ticket graded: every leg right pays by the legs, one wrong or blank lose
   assert.deepEqual(pv.tickets, { ann: { right: true, legs: 1 } });
   const won = { state: "known", right: [], tickets: { ann: { right: true, legs: 2 } } };
   assert.deepEqual(obj(G.windowPoints(q, won, [{ playerId: "ann", answer: { legs: ["boot", "idol"], stake: 10 } }])), { ann: 20 });
+});
+
+// ---------- Round e3b (the user's rules, 2026-12-11): a fixed payout, bonus bets each episode, a limit an episode ----------
+// The betting pool as its base makes it (start-gallery bases.json `bank`): a bank of 500, 100 bonus bets each episode, up to 100 from
+// the bank each episode; who goes home and who wins immunity pay x3, an idol found even money, the ticket x4 for two legs and x5 for
+// three (its stake's winnings, 3 and 4 times).
+const POOL_BANK = { start: 500, bonus: 100, most: 100 };
+const pool = (bank = POOL_BANK, more = []) =>
+  game([{ ...BOOT, points: 0, wager: "total", odds: 3 }, { ...IMM, points: 0, wager: "total", odds: 3 }, { ...IDOL, points: 0, wager: "total" }, { ...TICKET, pays: [3, 4] }, ...more], { bank });
+/** A game of questions on Survivor with ten castaways, made `spec` on the ticket's context (immunity and idols researched). */
+function poolLeague(spec = pool(), players = ["ann", "bo", "cy", "di", "ed"]) {
+  const s = S.defaultState();
+  S.ensureNextEpisode(s);
+  S.updateSettings(s, "showId", "survivor");
+  S.updateSettings(s, "leagueTypeId", "questions");
+  for (let i = 0; i < 10; i++) S.addCastaway(s, `Castaway ${i}`);
+  s.players = players.map((id) => ({ id, name: id, color: "#000" }));
+  S.updateSettings(s, "setupComplete", true);
+  assert.deepEqual(S.setGame(s, spec, { ctx: T_CTX }), []);
+  return s;
+}
+/** Episode n's night: who went home, who won immunity, who found an idol (castaway indexes); nobody home, a quiet night. */
+function night(s, n, { out = [], imm = [], idol = [] } = {}) {
+  const e = S.ensureEpisodeNumber(s, n, false);
+  for (const i of out) S.addElimination(s, e.id, cid(s, i), "Voted Out");
+  for (const i of imm) S.addScoringEvent(s, e.id, "individualImmunity", cid(s, i));
+  for (const i of idol) S.addScoringEvent(s, e.id, "idolFound", cid(s, i));
+  if (!out.length) S.EpisodeLogic.setNoExit(s, e.id, true);
+}
+/** One seat's bets at an episode: { question: [answer (a castaway index, or as it is), stake], ticket: [[legs], stake] }. */
+const slip = (s, playerId, n, by) =>
+  Object.entries(by).map(([question, [a, stake]]) => ({ playerId, question, episode: n, answer: question === "ticket" ? { legs: a, stake } : { answer: Number.isInteger(a) ? cid(s, a) : a, stake } }));
+const BONUS = (n) => `${G.BONUS_LINE}|${n}`;
+
+test("round e3b, its shape: a fixed payout on a stake; a bank's bonus bets and its most an episode; what's refused", () => {
+  assert.deepEqual(tProblems(pool()), []);
+  assert.equal(G.typeOf(pool()), "questions");
+  assert.deepEqual(G.specWaitsFor(pool()), []);
+  const bank = (b, rank = { by: "total" }, ask = [{ ...BOOT, wager: "total" }]) => game(ask, { bank: b }, rank);
+  // Read the one way: bonus 0 and most null when the spec leaves them out, so a bank before them reads as it did.
+  assert.deepEqual(G.bankOf(pool()), { start: 500, out: false, bonus: 100, most: 100 });
+  assert.deepEqual(G.bankOf(bank({ start: 500, most: 50 })), { start: 500, out: false, bonus: 0, most: 50 });
+  assert.deepEqual(G.bankOf(bank({ start: 0, bonus: 50 })), { start: 0, out: false, bonus: 50, most: null });
+  assert.equal(G.bankOf(bank({ start: 0 })), null, "a bank of nothing with no bonus bets isn't one");
+  // Bonus bets: 1 to 1,000; with them a bank may start at 0, and nobody's is ever out of play.
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100 })), []);
+  assert.deepEqual(problems(bank({ start: 0, bonus: 100 })), []);
+  assert.deepEqual(problems(bank({ start: 500, bonus: 1000, most: 10000 })), []);
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100, out: false })), []);
+  for (const bonus of [0, -1, 1.5, 1001, "100", null]) assert.deepEqual(problems(bank({ start: 500, bonus })), ["score.bank.bonus: Bonus bets each episode are a whole number, 1 to 1,000 (leave it out for none)"], String(bonus));
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100, out: true })), ["score.bank.out: With bonus bets nobody's bank is ever out of play"]);
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100, out: true }, { by: "standing" })).slice(0, 1), ["score.bank.out: With bonus bets nobody's bank is ever out of play"]);
+  assert.equal(G.bankOf(bank({ start: 500, bonus: 100, out: true })).out, false, "and read as never out, whatever a stored spec says");
+  assert.equal(G.answerParts(bank({ start: 500, bonus: 100 })), null, "nobody's knocked out: nothing to walk");
+  assert.deepEqual(problems(bank({ start: 0 })), ["score.bank.start: A bank starts with 1 to 10,000"], "0 only with bonus bets");
+  assert.deepEqual(problems(bank({ start: -1, bonus: 100 })), ["score.bank.start: A bank starts with 0 to 10,000"]);
+  // Bonus bets are an episode's: a stake asked each episode has to be there to use them on.
+  const ONCE = { id: "first", ask: "Who goes home first?", answer: "person", points: 0, wager: "total", settle: { by: "results", take: "out" } };
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100 }, { by: "total" }, [ONCE])), ["score.bank.bonus: Bonus bets are for each episode: stake on a question asked each episode"]);
+  assert.deepEqual(problems(bank({ start: 500 }, { by: "total" }, [ONCE])), [], "a bank without them is fine asked once");
+  // The most from the bank each episode: 1 to 10,000, with bonus bets or without.
+  assert.deepEqual(problems(bank({ start: 500, most: 100 })), []);
+  for (const most of [0, -1, 2.5, 10001, "all", null]) assert.deepEqual(problems(bank({ start: 500, most })), ["score.bank.most: The most from a bank each episode is a whole number, 1 to 10,000 (leave it out for no limit)"], String(most));
+  // A race still runs past the start (from 0 with bonus bets: any target).
+  assert.deepEqual(problems(bank({ start: 0, bonus: 100 }, { by: "total", race: { to: 300 } })), []);
+  assert.deepEqual(problems(bank({ start: 500, bonus: 100 }, { by: "total", race: { to: 500 } })), ["score.bank: A race with a bank runs past its start: to more than 500"]);
+  // Settings, both ways, whole.
+  const st = G.settingsOf(G.fullSpec(pool()));
+  assert.deepEqual(st.questionsBank, POOL_BANK);
+  assert.deepEqual([st.questions[0].odds, st.questions[2].odds, st.questions[3].pays], [3, undefined, [3, 4]]);
+  assert.deepEqual(G.specOf(st).score, { by: "answers", bank: POOL_BANK });
+  assert.deepEqual(G.specOf(st).ask, G.fullSpec(pool()).ask);
+  // The cover's reserved window can never be a question: an id starts with a letter or a digit.
+  assert.equal(G.BONUS_LINE, "$bonus");
+  assert.deepEqual(problems(game([{ ...BOOT, id: G.BONUS_LINE }])), ["ask[0].id: A question's id is letters, digits, '.', '_' or '-', up to 40"]);
+});
+
+test("round e3b, a fixed payout: a right stake wins its stake times one less than it returns; even money is 2", () => {
+  const list = [{ playerId: "a", stake: 5, right: true }, { playerId: "b", stake: 3, right: false }, { playerId: "c", stake: 2, right: true }];
+  assert.deepEqual(obj(Seq.stakes(list, 3)), { a: 10, b: -3, c: 4 });
+  assert.deepEqual(obj(Seq.stakes(list, 2)), obj(Seq.stakes(list, "even")));
+  assert.deepEqual(obj(Seq.stakes(list, 1.5)), { a: 2.5, b: -3, c: 1 });
+  assert.deepEqual(obj(Seq.stakes(list, 2.5)), { a: 7.5, b: -3, c: 3 });
+  // Who goes home, 10 points and a stake of up to 5 at x3. Episode 1, Castaway 9 goes home: ann right staking 5 (10 + 5 x 2 = 20), bo
+  // wrong staking 4 (-4), cy right staking nothing (10). Episode 2 a quiet night: every stake back.
+  let s = league(game([{ ...BOOT, wager: 5, odds: 3 }]));
+  results(s, 1, [9]);
+  results(s, 2, []);
+  const rows = [...bets(s, "boot", 1, { ann: [9, 5], bo: [8, 4], cy: [9, 0] }), ...bets(s, "boot", 2, { ann: [1, 5] })];
+  let g = A.grade(s, rows);
+  assert.deepEqual(obj(g.earned.get("boot|1")), { ann: 20, bo: -4, cy: 10 });
+  assert.deepEqual(obj(g.earned.get("boot|2")), {});
+  assert.deepEqual(obj(g.points), { ann: 20, bo: -4, cy: 10 });
+  // The question's own points read the same straight from pointsFor (nothing reads a fixed payout as even money).
+  const q = G.fullQuestion({ ...BOOT, wager: 5, odds: 3 });
+  const known = g.verdicts.get("boot|1");
+  assert.deepEqual(obj(G.pointsFor(q, known, rows.filter((r) => r.episode === 1))), { ann: 20, bo: -4, cy: 10 });
+  assert.deepEqual(obj(G.stakeLines(q, known, rows.filter((r) => r.episode === 1))), { ann: 10, bo: -4 });
+  // A payout of 2 grades exactly as even money does.
+  const two = league(game([{ ...BOOT, wager: 5, odds: 2 }]));
+  const plain = league(game([{ ...BOOT, wager: 5 }]));
+  for (const x of [two, plain]) results(x, 1, [9]);
+  const same = (x) => obj(A.grade(x, bets(x, "boot", 1, { ann: [9, 5], bo: [8, 4], cy: [9, 0] })).points);
+  assert.deepEqual(same(two), same(plain));
+  assert.deepEqual(same(plain), { ann: 15, bo: -4, cy: 10 });
+  // From a bank of 100 (no bonus bets): ann's 30 at x3 wins 60, bo's 20 is lost.
+  s = league(game([{ ...BOOT, points: 0, wager: "total", odds: 3 }], { bank: { start: 100 } }));
+  results(s, 1, [9]);
+  g = A.grade(s, bets(s, "boot", 1, { ann: [9, 30], bo: [8, 20] }));
+  assert.deepEqual(obj(g.points), { ann: 160, bo: 80, cy: 100, di: 100 });
+  assert.equal(g.earned.has(BONUS(1)), false, "no bonus bets, no cover");
+  // A parlay doubles a staked leg at x3, its points and its winnings: (10 + 5 x 2) x 2.
+  s = league(game([{ ...BOOT, wager: 5, odds: 3 }, IDOL], { parlays: [{ of: ["boot", "idol"], times: 2 }] }));
+  results(s, 1, [9], [0]);
+  g = A.grade(s, [...bets(s, "boot", 1, { ann: [9, 5] }), { playerId: "ann", question: "idol", episode: 1, answer: "yes" }]);
+  assert.deepEqual(obj(g.earned.get("boot|1")), { ann: 40 });
+});
+
+test("round e3b, bonus bets graded: each episode's cover its losing stakes first, a line of its own under the reserved window", () => {
+  const s = poolLeague();
+  // Episode 1: Castaway 9 goes home, Castaway 0 wins immunity, an idol is found.
+  night(s, 1, { out: [9], imm: [0], idol: [1] });
+  // Episode 2, a quiet night: nobody goes home (who goes home doesn't count), Castaway 0 immune again, no idol.
+  night(s, 2, { imm: [0] });
+  S.ensureEpisodeNumber(s, 3, false);
+  const rows = [
+    // ann, some lose: 100 on the boot, right at x3 (+200); 60 on immunity, wrong (-60); 40 on the idol, right at even money (+40).
+    // Her bonus bets cover the 60: the night is +240.
+    ...slip(s, "ann", 1, { boot: [9, 100], imm: [2, 60], idol: ["yes", 40] }),
+    // bo, all lose, under the bonus: 50 and 30 lost, and a ticket of the two for 20 lost with them: 100 lost, 100 covered. Nothing.
+    ...slip(s, "bo", 1, { boot: [8, 50], imm: [3, 30], ticket: [["boot", "imm"], 20] }),
+    // cy, all lose, over the bonus: 120 and 80 lost, 100 of it covered: -100.
+    ...slip(s, "cy", 1, { boot: [8, 120], idol: ["no", 80] }),
+    // di, none lose: 10 on the boot (+20), the idol right with nothing on it, and a ticket of the two for 20: x4, so +60. No cover.
+    ...slip(s, "di", 1, { boot: [9, 10], idol: ["yes", 0], ticket: [["boot", "idol"], 20] }),
+    // ed never bets: his 100 bonus bets lapse, his bank stays.
+    // Episode 2. ann: 100 on the boot is void (back, neither won nor lost), 50 on immunity right (+100), 30 on the idol wrong (-30,
+    // covered): +100. cy: 150 on the void boot, 150 on the idol wrong: 150 lost, 100 covered: -50.
+    ...slip(s, "ann", 2, { boot: [1, 100], imm: [0, 50], idol: ["yes", 30] }),
+    ...slip(s, "cy", 2, { boot: [2, 150], idol: ["yes", 150] }),
+    // Episode 3 has no results: nothing either way, and nothing covered yet.
+    ...slip(s, "ann", 3, { boot: [1, 100], idol: ["no", 100] }),
+    ...slip(s, "bo", 3, { boot: [1, 200] }),
+  ];
+  const g = A.grade(s, rows);
+  assert.deepEqual(obj(g.earned.get("boot|1")), { ann: 200, bo: -50, cy: -120, di: 20 });
+  assert.deepEqual(obj(g.earned.get("imm|1")), { ann: -60, bo: -30 });
+  assert.deepEqual(obj(g.earned.get("idol|1")), { ann: 40, cy: -80 });
+  assert.deepEqual(obj(g.earned.get("ticket|1")), { bo: -20, di: 60 });
+  assert.deepEqual(obj(g.earned.get(BONUS(1))), { ann: 60, bo: 100, cy: 100 }, "only seats with something covered");
+  assert.deepEqual(obj(g.earned.get("boot|2")), {}, "a void bet is neither");
+  assert.deepEqual(obj(g.earned.get("imm|2")), { ann: 100 });
+  assert.deepEqual(obj(g.earned.get("idol|2")), { ann: -30, cy: -150 });
+  assert.deepEqual(obj(g.earned.get(BONUS(2))), { ann: 30, cy: 100 });
+  assert.equal(g.earned.has(BONUS(3)), false, "an episode still to settle covers nothing yet");
+  assert.equal(g.earned.has(BONUS(0)), false);
+  // The bank after: ann 500 + 240 + 100; bo 500; cy 500 - 100 - 50; di 500 + 80; ed 500.
+  assert.deepEqual(obj(g.points), { ann: 840, bo: 500, cy: 350, di: 580, ed: 500 });
+  // The losing stakes are read from the stake lines themselves, window by window.
+  const boot = G.fullSpec(pool()).ask[0];
+  assert.deepEqual(obj(G.lostStakes(boot, g.verdicts.get("boot|1"), rows.filter((r) => r.question === "boot" && r.episode === 1))), { bo: 50, cy: 120 });
+  assert.deepEqual(obj(G.lostStakes(boot, g.verdicts.get("boot|2"), rows.filter((r) => r.question === "boot" && r.episode === 2))), {}, "off: nothing lost");
+  assert.deepEqual(obj(G.lostStakes(boot, g.verdicts.get("boot|3"), rows.filter((r) => r.question === "boot" && r.episode === 3))), {}, "waiting: nothing lost");
+  const ticket = G.fullSpec(pool()).ask[3];
+  assert.deepEqual(obj(G.lostStakes(ticket, g.verdicts.get("ticket|1"), rows.filter((r) => r.question === "ticket" && r.episode === 1))), { bo: 20 });
+  assert.deepEqual(obj(G.bonusCover(new Map([["a", 40], ["b", 100], ["c", 250], ["d", 0]]), G.bankOf(pool()))), { a: 40, b: 100, c: 100 });
+  assert.deepEqual(obj(G.bonusCover(new Map([["a", 40]]), { start: 500, out: false, bonus: 0, most: null })), {});
+  assert.deepEqual(obj(G.bonusCover(new Map([["a", 40]]), null)), {});
+  assert.deepEqual([...G.bonusCovered(g.earned, "ann")], [[1, 60], [2, 30]]);
+  assert.deepEqual([...G.bonusCovered(g.earned, "ed")], []);
+  // Everything that adds `earned` up by episode has the cover in it (game-plays.ts episodesOfEarned: the season grid's squares).
+  const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } });
+  const { episodesOfEarned } = jiti("../src/lib/game/game-plays.ts");
+  const byEp = episodesOfEarned(g.earned);
+  assert.deepEqual([...byEp.get("ann")], [[1, 240], [2, 100]]);
+  assert.deepEqual([...byEp.get("bo")], [[1, 0]]);
+  assert.deepEqual([...byEp.get("cy")], [[1, -100], [2, -50]]);
+  assert.deepEqual([...byEp.get("di")], [[1, 80]]);
+  assert.equal(byEp.has("ed"), false);
+  // Graded as it stood once each episode was in (the walk's facts): Episode 1 alone, then both.
+  assert.deepEqual(obj(A.grade(s, rows, G.factsThrough(A.facts(s), 1)).points), { ann: 740, bo: 500, cy: 400, di: 580, ed: 500 });
+  assert.deepEqual(obj(A.grade(s, rows, G.factsThrough(A.facts(s), 2)).points), obj(g.points));
+});
+
+test("round e3b, bonus bets: from a bank of nothing; no cover asked once; a bank without them graded exactly as it was", () => {
+  // The pure use-or-lose game: nobody starts with a bank. ann's 50 on the boot hits at x3 (+100); bo's 50 misses (covered): 0.
+  let s = poolLeague(pool({ start: 0, bonus: 50 }), ["ann", "bo", "cy"]);
+  night(s, 1, { out: [9], imm: [0] });
+  let g = A.grade(s, [...slip(s, "ann", 1, { boot: [9, 50] }), ...slip(s, "bo", 1, { boot: [8, 50] })]);
+  assert.deepEqual(obj(g.points), { ann: 100, bo: 0, cy: 0 });
+  assert.deepEqual(obj(g.earned.get(BONUS(1))), { bo: 50 });
+  // A stake asked once has no bonus bets: lost, it's the bank's.
+  const WIN = { id: "win", ask: "Who wins?", answer: "person", points: 0, closes: "finale", wager: "total", settle: { by: "results", take: "winner" } };
+  s = poolLeague(pool(POOL_BANK, [WIN]), ["ann", "bo"]);
+  night(s, 1, { out: [9], imm: [0] });
+  const rows = [
+    { playerId: "ann", question: "win", episode: 0, answer: { answer: cid(s, 3), stake: 80 } },
+    { playerId: "bo", question: "win", episode: 0, answer: { answer: cid(s, 0), stake: 80 } },
+    ...slip(s, "ann", 1, { boot: [8, 70] }),
+  ];
+  g = A.grade(s, rows, { ...A.facts(s), winner: cid(s, 0), ended: true, over: true });
+  assert.deepEqual(obj(g.earned.get("win|0")), { ann: -80, bo: 80 });
+  assert.deepEqual(obj(g.earned.get(BONUS(1))), { ann: 70 }, "the episode's own stake is covered");
+  assert.equal(g.earned.has(BONUS(0)), false, "the one asked once isn't");
+  assert.deepEqual(obj(g.points), { ann: 420, bo: 580 });
+  // A bank with neither bonus bets nor a limit: the same sheet at even money, graded to the old numbers (ann 500 + 100 - 60 + 40, bo
+  // 500 - 50 - 30 - 20, cy 500 - 120 - 80, di 500 + 10 + 3 x 20), with no window of the grade's own.
+  s = poolLeague(game([{ ...BOOT, points: 0, wager: "total" }, { ...IMM, points: 0, wager: "total" }, { ...IDOL, points: 0, wager: "total" }, TICKET], { bank: { start: 500 } }));
+  night(s, 1, { out: [9], imm: [0], idol: [1] });
+  g = A.grade(s, [
+    ...slip(s, "ann", 1, { boot: [9, 100], imm: [2, 60], idol: ["yes", 40] }),
+    ...slip(s, "bo", 1, { boot: [8, 50], imm: [3, 30], ticket: [["boot", "imm"], 20] }),
+    ...slip(s, "cy", 1, { boot: [8, 120], idol: ["no", 80] }),
+    ...slip(s, "di", 1, { boot: [9, 10], idol: ["yes", 0], ticket: [["boot", "idol"], 20] }),
+  ]);
+  assert.deepEqual(obj(g.points), { ann: 580, bo: 400, cy: 300, di: 570, ed: 500 });
+  assert.deepEqual([...g.earned.keys()].sort(), ["boot|1", "idol|1", "imm|1", "ticket|1"]);
+  // A limit an episode alone covers nothing either.
+  s = poolLeague(pool({ start: 500, most: 100 }), ["ann"]);
+  night(s, 1, { out: [9], imm: [0] });
+  g = A.grade(s, slip(s, "ann", 1, { boot: [8, 70] }));
+  assert.deepEqual(obj(g.points), { ann: 430 });
+  assert.equal(g.earned.has(BONUS(1)), false);
+});
+
+test("round e3b, the stake's most: the episode's bonus bets, then the bank up to its limit; what other episodes put at risk held back", () => {
+  const bank = G.bankOf(pool());
+  const most = (points, held, key, staking, covered) => G.stakeMost(points, new Map(held), key, staking ? new Map(staking) : undefined, bank, covered ? new Map(covered) : undefined);
+  // Nothing down: 100 bonus bets and 100 from the bank.
+  assert.equal(most(500, [], "boot|4"), 200);
+  // Other stakes the same episode come off it; the stake being sized doesn't count against itself.
+  assert.equal(most(500, [["imm|4", 60]], "boot|4"), 140);
+  assert.equal(most(500, [["imm|4", 150]], "boot|4"), 50);
+  assert.equal(most(500, [["imm|4", 150], ["idol|4", 50]], "boot|4"), 0);
+  assert.equal(most(500, [["boot|4", 80], ["imm|4", 60]], "boot|4"), 140);
+  // What this answer sends stands in for what's stored (a stake changed, a stake taken back as 0).
+  assert.equal(most(500, [["imm|4", 150]], "boot|4", [["imm|4", 20]]), 180);
+  assert.equal(most(500, [["imm|4", 150]], "boot|4", [["imm|4", 0]]), 200);
+  assert.equal(most(500, [], "boot|4", [["imm|4", 90], ["idol|4", 30]]), 80);
+  // The bank holds it where it's smaller than the limit; an empty bank still has its bonus bets.
+  assert.equal(most(30, [], "boot|4"), 130);
+  assert.equal(most(0, [], "boot|4"), 100);
+  assert.equal(most(0, [["imm|4", 100]], "boot|4"), 0);
+  assert.equal(most(30.5, [], "boot|4"), 130, "whole");
+  // Another episode still to settle: only what its bonus bets don't cover is at risk (150 down: 50 of the bank).
+  assert.equal(most(120, [["boot|3", 150]], "boot|4"), 170);
+  assert.equal(most(120, [["boot|3", 80]], "boot|4"), 200, "all bonus bets there: the bank is free");
+  assert.equal(most(120, [["boot|3", 100], ["idol|3", 50]], "boot|4"), 170, "an episode's stakes together");
+  assert.equal(most(120, [["boot|3", 150], ["boot|5", 130]], "boot|4"), 140, "two others, each its own bonus bets");
+  assert.equal(most(40, [["boot|3", 150]], "boot|4"), 100);
+  // ...and an episode partly settled has only the cover its bonus bets have left (the grade's: bonusCovered).
+  assert.equal(most(120, [["idol|3", 50]], "boot|4", null, [[3, 100]]), 170, "its bonus bets spent: the 50 is the bank's");
+  assert.equal(most(120, [["idol|3", 50]], "boot|4", null, [[3, 70]]), 200, "30 of them left: 20 at risk");
+  // A stake asked once (episode 0) is the bank's whole: held back, with no bonus bets and no limit of its own.
+  assert.equal(most(120, [["win|0", 90]], "boot|4"), 130);
+  assert.equal(most(500, [["boot|4", 150], ["first|0", 20]], "win|0"), 430, "500 less the 50 at risk in Episode 4 and the 20 asked once");
+  assert.equal(most(500, [], "win|0"), 500);
+  // Its parts, for words and reads.
+  const parts = (points, held, key) => G.stakeParts(points, new Map(held), key, undefined, bank);
+  assert.deepEqual(parts(500, [["imm|4", 60]], "boot|4"), { most: 140, bonus: 40, bank: 100, by: "limit", terms: { start: 500, bonus: 100, most: 100 } });
+  assert.deepEqual(parts(30, [], "boot|4"), { most: 130, bonus: 100, bank: 30, by: "balance", terms: { start: 500, bonus: 100, most: 100 } });
+  assert.equal(parts(500, [], "win|0").by, null, "asked once: the new rules don't reach it");
+  // A limit and no bonus bets; bonus bets and no limit.
+  const only = (b, points, held, key) => G.stakeMost(points, new Map(held), key, undefined, b);
+  assert.equal(only({ start: 500, out: false, bonus: 0, most: 100 }, 500, [["imm|4", 30]], "boot|4"), 70);
+  assert.equal(only({ start: 500, out: false, bonus: 0, most: 100 }, 500, [["boot|3", 100]], "boot|4"), 100, "each episode its own limit");
+  assert.equal(only({ start: 500, out: false, bonus: 0, most: 100 }, 150, [["boot|3", 100]], "boot|4"), 50, "the 100 riding on Episode 3 is all the bank's");
+  assert.equal(only({ start: 500, out: false, bonus: 100, most: null }, 500, [["imm|4", 30]], "boot|4"), 570);
+  // A bank with neither, and no bank at all: exactly what it always was, whichever episode a stake is in.
+  const held = [["imm|4", 150], ["boot|3", 100], ["win|0", 20]];
+  const old = { start: 500, out: false, bonus: 0, most: null };
+  for (const b of [undefined, null, old, { start: 500 }]) {
+    assert.equal(only(b, 500, held, "boot|4"), 230);
+    assert.equal(only(b, 500, held, "win|0"), 250);
+    assert.equal(only(b, 100, held, "boot|4"), 0);
+    assert.equal(only(b, 8.33, [], "boot|1"), 8);
+    assert.equal(G.stakeMost(500, new Map(held), "boot|4", new Map([["imm|4", 0], ["idol|4", 40]]), b), 340);
+    assert.deepEqual(G.stakeParts(500, new Map(held), "boot|4", undefined, b), { most: 230, bonus: 0, bank: 230, by: null, terms: { start: b ? 500 : 0, bonus: 0, most: null } });
+  }
+  assert.equal(G.stakeMost(500, new Map(held), "boot|4"), 230, "called as it always was");
+});
+
+test("round e3b, a stake over its most is told which limit it hit", () => {
+  const q = G.fullQuestion({ ...BOOT, points: 0, wager: "total", odds: 3 });
+  const said = (bank, points, held, stake = 100000) => G.answerProblem(q, { answer: "x", stake }, null, G.stakeParts(points, new Map(held), "boot|4", undefined, bank));
+  const POOLED = G.bankOf(pool());
+  assert.equal(said({ ...POOLED, most: 50 }, 500, []), "Stake 0 to 150: 100 bonus bets and up to 50 from your bank this episode");
+  assert.equal(said(POOLED, 500, [], 200), null, "at its most: taken");
+  assert.equal(said(POOLED, 500, [], 201), "Stake 0 to 200: 100 bonus bets and up to 100 from your bank this episode");
+  assert.equal(said(POOLED, 500, [["imm|4", 99]]), "Stake 0 to 101: 1 bonus bet and up to 100 from your bank this episode");
+  assert.equal(said(POOLED, 500, [["imm|4", 150]]), "Stake 0 to 50: no bonus bets left and up to 50 from your bank this episode");
+  assert.equal(said(POOLED, 500, [["imm|4", 200]]), "Stake 0: no bonus bets left and no more from your bank this episode");
+  assert.equal(said(POOLED, 500, [["imm|4", 200]], 0), null, "a stake of nothing is always taken");
+  assert.equal(said(POOLED, 30, []), "Stake 0 to 130: 100 bonus bets and the 30 left in your bank");
+  assert.equal(said(POOLED, 0, []), "Stake 0 to 100: 100 bonus bets and nothing left in your bank");
+  assert.equal(said(POOLED, 0, [["imm|4", 100]]), "Stake 0: no bonus bets left and nothing left in your bank");
+  assert.equal(said({ ...POOLED, bonus: 0 }, 500, [["imm|4", 30]]), "Stake 0 to 70: up to 70 from your bank this episode");
+  assert.equal(said({ ...POOLED, bonus: 0 }, 500, [["imm|4", 100]]), "Stake 0: no more from your bank this episode");
+  // A ticket's stake is held, and told, the same way.
+  const t = G.fullQuestion({ ...TICKET, pays: [3, 4] });
+  assert.equal(G.answerProblem(t, { legs: ["boot", "idol"], stake: 500 }, null, G.stakeParts(500, new Map([["boot|4", 60]]), "ticket|4", undefined, POOLED)), "Stake 0 to 140: 40 bonus bets and up to 100 from your bank this episode");
+  // The question's own most says itself as it always did; so does a bank without the new rules, and a stake asked once.
+  const capped = G.fullQuestion({ ...BOOT, points: 0, wager: 50, odds: 3 });
+  assert.equal(G.answerProblem(capped, { answer: "x", stake: 51 }, null, G.stakeParts(500, new Map(), "boot|4", undefined, POOLED)), "Stake 0 to 50 points");
+  assert.equal(G.answerProblem(capped, { answer: "x", stake: 51 }, null, G.stakeParts(0, new Map([["imm|4", 70]]), "boot|4", undefined, POOLED)), "Stake 0 to 30: 30 bonus bets and nothing left in your bank", "the bank's limit under the question's own");
+  assert.equal(said({ start: 500, out: false, bonus: 0, most: null }, 500, [["imm|4", 100]]), "Stake 0 to 400 points");
+  assert.equal(said(null, 0, []), "You have no points to stake yet: stake 0");
+  assert.equal(G.answerProblem(q, { answer: "x", stake: 999 }, null, G.stakeParts(500, new Map(), "boot|0", undefined, POOLED)), "Stake 0 to 500 points");
+  assert.equal(G.answerProblem(q, { answer: "x", stake: 1.5 }, null, G.stakeParts(500, new Map(), "boot|4", undefined, POOLED)), "Stake 0 to 200: 100 bonus bets and up to 100 from your bank this episode", "a whole number");
+});
+
+test("round e3b, the limit and the grade agree: staking the most every episode and losing it all never takes a bank below nothing", () => {
+  // Two episodes open at once (Episode 2's bets made before Episode 1 has results), then both settle, lost.
+  const s = poolLeague(pool(), ["ann"]);
+  const qs = A.questions(s);
+  const bank = G.bankOf(S.gameOf(s));
+  const rows = [];
+  const stakeAt = (question, n, wrong) => {
+    const g = A.grade(s, rows);
+    const held = G.heldStakes(qs, rows, g.verdicts, "ann", bank);
+    const most = G.stakeMost(g.points.get("ann"), held, `${question}|${n}`, undefined, bank, G.bonusCovered(g.earned, "ann"));
+    rows.push(...slip(s, "ann", n, { [question]: [wrong, most] }));
+    return most;
+  };
+  S.ensureEpisodeNumber(s, 1, false);
+  S.ensureEpisodeNumber(s, 2, false);
+  assert.equal(stakeAt("boot", 1, 8), 200);
+  assert.equal(stakeAt("imm", 1, 3), 0, "the episode's limit is reached");
+  assert.equal(stakeAt("boot", 2, 8), 200, "the next episode has its own bonus bets and limit: 100 of the bank is at risk in each");
+  night(s, 1, { out: [9], imm: [0] });
+  assert.equal(A.grade(s, rows).points.get("ann"), 400, "Episode 1: 200 lost, 100 covered");
+  night(s, 2, { out: [7], imm: [0] });
+  assert.equal(A.grade(s, rows).points.get("ann"), 300);
+  // On to a bank that runs dry: 100 a night from the bank, three more nights, then only the bonus bets.
+  for (let n = 3; n <= 8; n++) {
+    S.ensureEpisodeNumber(s, n, false);
+    const most = stakeAt("boot", n, 0);
+    night(s, n, { out: [9 - n], imm: [1] });
+    const left = A.grade(s, rows).points.get("ann");
+    assert.equal(most, n <= 5 ? 200 : 100, `Episode ${n}`);
+    assert.equal(left, Math.max(0, 300 - 100 * (n - 2)), `after Episode ${n}`);
+  }
+  assert.equal(A.grade(s, rows).points.get("ann"), 0, "empty, never below, and still betting its bonus bets");
+});
+
+test("round e3b, its words: what a bet pays, the bonus bets, the limit, what a losing bet costs; a bank without them as it was", () => {
+  const d = (spec) => G.describeSpec(G.fullSpec(spec), { ...WORDS, moments: T_CTX.moments });
+  const p = d(pool());
+  assert.match(p.sentence, /Bet on each: right pays ×3 on who goes home and who wins immunity, ×2 on an idol found; wrong, you lose your stake\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it; all of them right pays ×4 for two, ×5 for three\. Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them\. You can add up to 100 from your bank each episode\.$/);
+  for (const rule of [
+    "Before each episode: Who goes home? Bet on it: right pays ×3, so you win 2 times your stake; wrong, you lose your stake.",
+    "Before each episode: An idol found? Bet on it: right pays ×2, so you win your stake; wrong, you lose your stake.",
+    `Before each episode: Build a ticket: from "Who goes home?", "Who wins immunity?" and "An idol found?", put two to three of your answers on it and bet on all of them being right. All right, it pays ×4 for two, ×5 for three; one wrong, or left blank, you lose your stake. A leg that doesn't count drops out and the ticket rides on the rest (none left: your stake back).`,
+    "Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them.",
+    "A bet uses your bonus bets first, then your bank: up to 100 from your bank each episode.",
+    "A losing bet costs your bonus bets first: each episode, your bank only loses what you lost past them. A right bet wins the same either way.",
+    "You can't bet more of your bank than you have, less what's still riding on bets to be settled. An empty bank still gets its bonus bets.",
+    "Most points wins.",
+  ]) assert.ok(p.rules.includes(rule), `${rule}\n${p.rules.join("\n")}`);
+  assert.ok(!p.rules.some((r) => /—/.test(r)) && !/—/.test(p.sentence), "no em dashes");
+  const first = p.rules.indexOf("Everyone starts with a bank of 500 points and gets 100 bonus bets each episode: use them or lose them.");
+  assert.deepEqual(p.ruleAt.slice(first, first + 4), ["start", "start", "start", "start"], "the bank's rules are the start's");
+  assert.match(p.short.line, /Bank of 500/);
+  // From a bank of nothing, with no limit.
+  const zero = d(pool({ start: 0, bonus: 50 }));
+  assert.match(zero.sentence, /Everyone gets 50 bonus bets each episode: use them or lose them\.$/);
+  assert.ok(zero.rules.includes("Everyone gets 50 bonus bets each episode: use them or lose them. Nobody starts with a bank: what you win goes into yours."));
+  assert.ok(zero.rules.includes("A bet uses your bonus bets first, then your bank."));
+  assert.match(zero.short.line, /50 bonus bets each episode$/);
+  // A limit an episode, no bonus bets: the bank's own line, and the limit's.
+  const lim = d(game([{ ...BOOT, wager: "total" }], { bank: { start: 500, most: 100 } }));
+  assert.match(lim.sentence, /Everyone starts with a bank of 500 points\. You can stake up to 100 of it each episode\.$/);
+  assert.ok(lim.rules.includes("Everyone starts with a bank of 500 points, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled. Run out and you can still answer, with nothing to stake."));
+  assert.ok(lim.rules.includes("You can stake up to 100 from your bank each episode."));
+  // A fixed payout with no bank: the question's points, then the bet.
+  const fixed = d(game([{ ...BOOT, wager: 5, odds: 2.5 }]));
+  assert.match(fixed.sentence, /10 points for each right answer\. Bet up to 5 points on it: right pays ×2\.5; wrong, you lose your stake\.$/);
+  assert.ok(fixed.rules.includes("Before each episode: Who goes home? 10 points if you're right. Bet up to 5 points on it: right pays ×2.5, so you win 1.5 times your stake; wrong, you lose your stake."), fixed.rules.join("\n"));
+  // The same sheet on a bank with neither, at even money: every word as it was.
+  const was = d(game([{ ...BOOT, points: 0, wager: "total" }, { ...IMM, points: 0, wager: "total" }, { ...IDOL, points: 0, wager: "total" }, TICKET], { bank: { start: 500 } }));
+  assert.match(was.sentence, /Stake any of your bank on each: double or nothing\. Build a ticket from who goes home, who wins immunity and an idol found: put two to three of your calls on it and stake any of your bank; all of them right wins 3 times your stake for two, 7 for three\. Everyone starts with a bank of 500 points\.$/);
+  assert.ok(was.rules.includes("Before each episode: Who goes home? 0 points if you're right. Stake any of your bank on it: right, you win them too; wrong, you lose them."));
+  assert.ok(was.rules.includes("Everyone starts with a bank of 500 points, and every stake comes out of it: you can't stake more than you have left, less what's still riding on answers to be settled. Run out and you can still answer, with nothing to stake."));
+  assert.equal(was.short.line.includes("bonus"), false);
+});
+
+test("round e3b, Start a game: the betting pool's base comes with the new rules; A bank's three settings, in order", () => {
+  const C = require("../src/lib/game/start-gallery/index.js");
+  const base = C.baseById("bank");
+  // Tuned after the six-way playthrough (2026-12-12: a +400 night against a winner's gain of 700): 50 from the bank an episode, and
+  // the ticket two legs at x4.
+  assert.deepEqual(base.spec.score.bank, { start: 500, bonus: 100, most: 50 });
+  assert.deepEqual(base.spec.ask.map((q) => [q.id, q.wager, q.odds, q.pays]), [["boot", "total", 3, undefined], ["imm", "total", 3, undefined], ["idol", "total", undefined, undefined], ["ticket", "total", undefined, [3]]]);
+  assert.equal(base.about, "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.");
+  assert.ok(!/—/.test(base.about) && !/long shot/i.test(JSON.stringify(base)), "no em dash, no long shots");
+  // Its ticket: two legs, x4 (its stake's winnings, 3 times).
+  assert.deepEqual(G.ticketOf(G.fullSpec(base.spec).ask[3]).payouts, [3]);
+  // The other banks are exactly as they were: no bonus bets, no limit, even money.
+  for (const id of ["props"]) {
+    const b = C.baseById(id);
+    assert.deepEqual(b.spec.score.bank, { start: 500 }, id);
+    assert.ok(b.spec.ask.every((q) => q.odds === undefined && q.pays === undefined), id);
+  }
+  for (const b of [...C.BASES, ...C.SPORT]) {
+    if (b.id === "bank" || !b.spec) continue;
+    const own = b.spec.score && b.spec.score.bank;
+    if (own) assert.deepEqual(Object.keys(own).filter((k) => k !== "start" && k !== "out"), [], `${b.id}: no bonus bets or limit of its own`);
+    assert.ok(!(b.spec.ask || []).some((q) => typeof q.odds === "number"), `${b.id}: no fixed payout`);
+  }
+  // ...in the files themselves too (the sports' banks, sp-bank and s-bank, among them): one bank with bonus bets, the betting pool's.
+  const raw = JSON.stringify(require("../src/lib/game/start-gallery/bases.json")) + JSON.stringify(require("../src/lib/game/start-gallery/sports.json"));
+  assert.equal((raw.match(/"bonus":/g) || []).length, 1);
+  assert.equal((raw.match(/"odds":\d/g) || []).length, 2, "who goes home and who wins immunity, the betting pool's");
+  // The change's controls on the base: where everyone starts, the bonus bets, the most from the bank; then what a guess can take.
+  const pg = {};
+  const state = (s) => C.changeStates(s, "bets", pg).find((c) => c.id === "bank");
+  let s = C.expand(base.spec);
+  const on = state(s);
+  assert.equal(on.on, true);
+  assert.deepEqual(on.controls.map((k) => [k.id, k.label, k.value]), [
+    ["start", "Everyone starts with", 500],
+    ["bonus", "Bonus bets each episode", 100],
+    ["most", "Most from your bank each episode", 50],
+    ["take", "A guess can take", "total"],
+  ], "At zero isn't offered while bonus bets are on");
+  const ctl = (st, id) => st.controls.find((k) => k.id === id);
+  assert.deepEqual(ctl(on, "start").options, [[0, "0"], [250, "250"], [500, "500"], [1000, "1,000"]], "0 only with bonus bets");
+  assert.deepEqual(ctl(on, "bonus").options, [[0, "Off"], [50, "50"], [100, "100"], [200, "200"]]);
+  assert.deepEqual(ctl(on, "bonus").other, { min: 1, max: G.MAX_BONUS }, "and Other");
+  assert.equal(ctl(on, "bonus").sub, "Lost if unused");
+  assert.deepEqual(ctl(on, "most").options, [[50, "50"], [100, "100"], [250, "250"], ["none", "No limit"]]);
+  // Each set, the engine's check passing all the way.
+  const ok = (x) => assert.deepEqual(G.specProblems(x, T_CTX), [], JSON.stringify(x.score));
+  ok(s);
+  s = C.setControl(s, "bank", "start", 0, pg);
+  assert.deepEqual(s.score.bank, { start: 0, bonus: 100, most: 50 });
+  ok(s);
+  s = C.setControl(s, "bank", "most", "none", pg);
+  assert.deepEqual(s.score.bank, { start: 0, bonus: 100 });
+  assert.equal(ctl(state(s), "most").value, "none");
+  ok(s);
+  s = C.setControl(s, "bank", "most", 250, pg);
+  s = C.setControl(s, "bank", "bonus", 200, pg);
+  assert.deepEqual(s.score.bank, { start: 0, bonus: 200, most: 250 });
+  ok(s);
+  // Bonus bets off: a bank of nothing has nothing to play with (its start comes back), 0 isn't offered, and At zero is.
+  s = C.setControl(s, "bank", "bonus", 0, pg);
+  assert.deepEqual(s.score.bank, { start: 100, most: 250 });
+  ok(s);
+  const off = state(s);
+  assert.deepEqual(off.controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", 250], ["take", "total"], ["out", false]]);
+  assert.deepEqual(ctl(off, "start").options, [[100, "100"], [500, "500"], [1000, "1,000"]]);
+  assert.equal(ctl(off, "out").label, "At zero");
+  // You're out, then bonus bets on again: nobody's bank is ever out of play, so it goes.
+  s = C.setControl(s, "bank", "out", true, pg);
+  assert.equal(s.score.bank.out, true);
+  ok(s);
+  s = C.setControl(s, "bank", "bonus", 50, pg);
+  assert.deepEqual(s.score.bank, { start: 100, most: 250, bonus: 50 });
+  ok(s);
+  // ...and You're out set where it isn't offered (a typed game's order sets a control straight) turns the bonus bets off.
+  const typed = C.setControl(C.setControl(C.expand(base.spec), "bank", "start", 0, pg), "bank", "out", true, pg);
+  assert.deepEqual(typed.score.bank, { start: 100, most: 50, out: true });
+  ok(typed);
+  assert.deepEqual(C.setControl(C.expand(base.spec), "bank", "out", false, pg).score.bank, { start: 500, bonus: 100, most: 50, out: false }, "Keep playing changes nothing else");
+  // The change made on another game starts as it always did: a bank of 100, no bonus bets, no limit.
+  const sheet = C.applyChange(C.expand(C.baseById("sheet").spec), "bank", pg);
+  assert.deepEqual(sheet.score.bank, { start: 100 });
+  assert.deepEqual(state(sheet).controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", "none"], ["take", "total"], ["out", false]]);
+  // The example's numbers, with the settings as they stand: a great night without a ticket is the bonus bets and the bank's most on
+  // a who-bet that hits ((100 + 100) x 2); never bet, you stay at the start.
+  assert.deepEqual(C.bankExample(base.spec), { start: 500, bonus: 100, most: 50, best: 3, stake: 150, great: 300, never: 500 });
+  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", 100, pg)), { start: 500, bonus: 100, most: 100, best: 3, stake: 200, great: 400, never: 500 });
+  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", "none", pg)), { start: 500, bonus: 100, most: null, best: 3, stake: 600, great: 1200, never: 500 }, "no limit: the whole bank");
+  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "start", 0, pg)), { start: 0, bonus: 100, most: 50, best: 3, stake: 100, great: 200, never: 0 });
+  assert.deepEqual(C.bankExample(sheet), { start: 100, bonus: 0, most: null, best: 2, stake: 100, great: 100, never: 100 }, "the old game: even money on the whole bank");
+  assert.equal(C.bankExample(C.baseById("sheet").spec), null, "no bank, no example");
+});
+
+test("round e3b, no bank is ever staked below nothing: seeded seasons of random bets within the limit, an episode's bets settling at different times", () => {
+  // "An idol found in this episode or the next?" settles an episode after the others asked with it, so while the next episode's bets
+  // are open an episode is partly settled: its bonus bets may have covered losses already (bonusCovered), and what's still riding
+  // there is the bank's past what cover is left.
+  const SOON = { id: "soon", ask: "An idol found in this episode or the next?", answer: "yesNo", points: 0, asked: "each", over: 2, wager: "total", settle: { by: "moment", moment: "idolFound", take: "happened" } };
+  const sheet = (bank) => game([{ ...BOOT, points: 0, wager: "total", odds: 3 }, { ...IDOL, points: 0, wager: "total" }, SOON], { bank });
+  // A seeded source (mulberry32): the same bets every run.
+  let seed = 11;
+  const rand = (n) => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * n);
+  };
+  const seats = ["ann", "bo", "cy"];
+  let partly = 0;
+  for (const bank of [POOL_BANK, { start: 50, bonus: 100 }, { start: 0, bonus: 50, most: 20 }, { start: 200, most: 60 }, { start: 200 }]) {
+    for (let season = 0; season < 6; season++) {
+      const s = poolLeague(sheet(bank), seats);
+      const qs = A.questions(s);
+      const terms = G.bankOf(S.gameOf(s));
+      const rows = [];
+      const low = () => Math.min(...seats.map((p) => A.grade(s, rows).points.get(p)));
+      for (let n = 1; n <= 8; n++) {
+        S.ensureEpisodeNumber(s, n, false);
+        for (const p of seats) {
+          for (const q of ["boot", "idol", "soon"]) {
+            const g = A.grade(s, rows);
+            const covered = G.bonusCovered(g.earned, p);
+            if (covered.has(n - 1) && rows.some((r) => r.playerId === p && r.question === "soon" && r.episode === n - 1 && r.answer.stake > 0)) partly++;
+            const most = G.stakeMost(g.points.get(p), G.heldStakes(qs, rows, g.verdicts, p, terms), `${q}|${n}`, undefined, terms, covered);
+            const stake = most && rand(4) ? rand(most + 1) : rand(3) ? most : 0;
+            rows.push(...slip(s, p, n, { [q]: [q === "boot" ? rand(10) : rand(2) ? "yes" : "no", stake] }));
+          }
+          if (terms.most !== null || terms.bonus) {
+            const down = rows.filter((r) => r.playerId === p && r.episode === n).reduce((t, r) => t + r.answer.stake, 0);
+            assert.ok(down <= terms.bonus + (terms.most ?? Infinity), `${JSON.stringify(bank)}: Episode ${n}, ${p} has ${down} down`);
+          }
+        }
+        night(s, n, { out: [10 - n], imm: [0], idol: rand(2) ? [1] : [] });
+        assert.ok(low() >= 0, `${JSON.stringify(bank)}: season ${season}, after Episode ${n}: ${low()}`);
+      }
+    }
+  }
+  assert.ok(partly > 20, `an episode partly settled while the next one's bets were made, often (${partly})`);
 });
 
 test("the blind replays build a ticket from the answers a seat gives with it", () => {

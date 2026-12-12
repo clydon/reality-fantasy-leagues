@@ -2,6 +2,7 @@ import { momentName } from "@/lib/game/moment-names";
 import StateLogic from "@/lib/game/state-logic.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
+import * as Wallet from "@/lib/game/wallet/index.js";
 import { moveMoment } from "./air-times";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
 import type { BracketField } from "@/lib/game/sequence/bracket";
@@ -124,8 +125,12 @@ export interface QuestionView {
   chips: number | null;
   /** A9: "total", any of your points (`stakeMost` is how many that is for you now; step C6, beside a bank, any stake's most). */
   wager: number | "total" | null;
-  /** Step C6: what a right stake pays: even money, or a share of the pool (the window's wrong stakes); null without a wager. */
-  odds: "even" | "pool" | null;
+  /** Step C6: what a right stake pays: even money, or a share of the pool (the window's wrong stakes); null without a wager. Round
+   *  e3b: or a number, a fixed payout: what a right stake returns, times (3: the stake back and twice it won). */
+  odds: "even" | "pool" | number | null;
+  /** Set by the sheet, never the server: the game has bonus bets each episode and this is one of its bets (its stake says what it wins
+   *  and never what it loses: the night's bonus bets cover the night's losing stakes first). */
+  bonusBets?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
   ticket: { of: string[]; min: number; max: number; pays: number[] } | null;
@@ -247,14 +252,30 @@ export interface GameQuestions {
    *  your balance, what's on the line (your stakes still to settle for you), what's left to stake, and each episode you've seen settle
    *  from the first: what you staked, what the bank did (`net`) and where it stood after. Null for a game without a bank. */
   bank: BankView | null;
+  /** Bonus bets (score.bank.bonus): what each seat's covered of its losing stakes in this read's episode, by player id (only seats
+   *  with something covered, as far as you've seen); null for a game without them. Each bet's own line keeps what it did by itself
+   *  (−60), so the lines and this add up to the night. */
+  covered?: Record<string, number> | null;
 }
 
 export interface BankView {
   start: number;
   balance: number;
+  /** The bank's own chips at risk: your stakes still to settle for you, less what their episodes' bonus bets cover. */
   onLine: number;
   left: number;
-  nights: { episode: number; staked: number; net: number; after: number }[];
+  /** Bonus bets (the user, 2026-12-11: score.bank.bonus): how many each episode, and for the episode the open bets are for, what
+   *  your saved stakes come to there and how many bonus bets that leaves; null for a bank without them. */
+  bonus: { each: number; episode: number | null; staked: number; left: number } | null;
+  /** The most an episode may draw from the bank (score.bank.most), null for no limit. */
+  most: number | null;
+  /** The most that episode's bets can draw from your bank in all (the limit, or what's free of the bank if that's less). */
+  room: number;
+  /** What your saved stakes for that episode draw from your bank (what they come to past the bonus bets). */
+  fromBank: number;
+  /** Each episode you've seen settle: `covered`, what its bonus bets covered of its losing stakes (in `net` already); `lapsed`,
+   *  the bonus bets it never used. */
+  nights: { episode: number; staked: number; net: number; covered: number; lapsed: number; after: number }[];
 }
 
 
@@ -572,11 +593,12 @@ const bankOf = (state: LeagueState) => Spec.bankOf(StateLogic.gameOf(state));
 /** What you've staked still to settle, and the most you can stake in a window (A9, C6): the engine's (game-spec answers.js). */
 const heldStakes = Spec.heldStakes;
 const stakeMost = Spec.stakeMost;
-/** Your points as they stand for you (at your mark) and your stakes still on the line: what a wager of any of them (A9) can stake. */
-async function stakeRoom(r: Read): Promise<{ points: number; held: Map<string, number> }> {
+/** Your points as they stand for you (at your mark) and your stakes still on the line: what a wager of any of them (A9) can stake.
+ *  Round e3b: and what your bonus bets have covered so far, by episode (the engine's bonusCovered), for a bank with them. */
+async function stakeRoom(r: Read): Promise<{ points: number; held: Map<string, number>; covered: Map<number, number> }> {
   const all = keepsAnswers(r.h.state) ? r.rows : [];
   const graded = StateLogic.AnswerLogic.grade(r.view, all, r.facts);
-  return { points: yourPoints(r, graded.points), held: heldStakes(questionsOf(r.h.state), all, graded.verdicts, r.h.playerId, bankOf(r.h.state)) };
+  return { points: yourPoints(r, graded.points), held: heldStakes(questionsOf(r.h.state), all, graded.verdicts, r.h.playerId, bankOf(r.h.state)), covered: Spec.bonusCovered(graded.earned, r.h.playerId) };
 }
 
 /** Where a game that ends early ended, once it has (step A11 part 2b: a race won, one left, a co-op game's last life, as its walk has
@@ -658,6 +680,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   // A9: your stakes still on the line, and how many of the game's episodes have started (a shrinking call made now).
   const bank = bankOf(h.state);
   const held = heldStakes(qs, stored, graded.verdicts, me, bank);
+  // Round e3b: what your bonus bets have covered so far, by episode (a bank with them: the stake's limit reads it).
+  const covered = Spec.bonusCovered(graded.earned, me);
   const lateNow = startedNow(r);
   // A14 part 2: the windows the bot has made its call on (whether it has, before the lock: nothing of what it is), as the facts read them.
   const made = facts.botCalled ?? null;
@@ -723,8 +747,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       // Yours as it was made; none yet, one made now (made once the game's on, it counts as a change).
       worth: q.shrink ? Spec.shrunk(q, q.points, mineRow && "late" in mineRow ? mineRow : { late: lateNow, changes: lateNow > 0 ? 1 : 0 }) : null,
       // Step C6: beside a bank, a stake of up to the wager is held to what's left of it too.
-      stakeMost: Spec.drawsOnBank(q, bank) ? Math.min(stakeMost(points, held, `${q.id}|${ep}`), typeof q.wager === "number" ? q.wager : Infinity) : null,
-      stakeRoom: Spec.drawsOnBank(q, bank) ? stakeMost(points, held, `${q.id}|${ep}`) : null,
+      stakeMost: Spec.drawsOnBank(q, bank) ? Math.min(stakeMost(points, held, `${q.id}|${ep}`, undefined, bank, covered), typeof q.wager === "number" ? q.wager : Infinity) : null,
+      stakeRoom: Spec.drawsOnBank(q, bank) ? stakeMost(points, held, `${q.id}|${ep}`, undefined, bank, covered) : null,
       pairs: q.answer === "pairs" && !behind ? pairsOf(h.state, q).map((p) => ({ key: p.key, faces: [castFace(view, p.ids[0]), castFace(view, p.ids[1])] })) : null,
       each: q.each ?? null,
       confidence: q.confidence === true,
@@ -838,7 +862,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     episode,
     questions: out,
     points,
-    bank: bank ? bankView(bank.start, points, held, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view)) : null,
+    bank: bank ? bankView(bank, points, held, covered, stored, graded.earned, me, StateLogic.SpoilerLogic.latestWithResults(view), episode) : null,
+    covered: bank?.bonus ? Object.fromEntries(graded.earned.get(`${Spec.BONUS_LINE}|${episode}`) ?? []) : null,
     cast,
     groups,
     mark: h.mark,
@@ -852,12 +877,24 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
   };
 }
 
-/** A bank as you've seen it (round e3b): your balance (your points: the start, each settled stake won or lost), what's on the line (each
- *  stake still to settle for you: heldStakes), what's left to stake, and each episode through the last you've seen settle, its stakes
- *  and what they did (the graded windows' lines: a stake's win or loss, a ticket's), the bank after it. Pure. */
-export function bankView(start: number, balance: number, held: Map<string, number>, rows: AnswerRow[], earned: Map<string, Map<string, number>>, me: string, through: number): BankView {
+/** A bank as you've seen it (round e3b): your balance (your points: the start, each settled stake won or lost), what's on the line (the
+ *  bank's own chips at risk: each episode's stakes still to settle for you, less what its bonus bets cover; heldStakes, the wallet's
+ *  exposure), what's left to stake, and each episode through the last you've seen settle, its stakes and what they did (the graded
+ *  windows' lines: a stake's win or loss, a ticket's, what the bonus bets covered), the bank after it. With bonus bets (the user,
+ *  2026-12-11), `episode`'s (the one the open bets are for): what's saved there, the bonus bets that leaves, what it draws from the
+ *  bank and the most it may. Pure. */
+export function bankView(bank: { start: number; bonus?: number; most?: number | null }, balance: number, held: Map<string, number>, covered: Map<number, number>, rows: AnswerRow[], earned: Map<string, Map<string, number>>, me: string, through: number, episode: number | null = null): BankView {
   const r1 = (x: number) => Math.round(x * 10) / 10;
-  const onLine = [...held.values()].reduce((t, x) => t + x, 0);
+  const terms = Wallet.terms(bank);
+  const epOf = (key: string) => {
+    const n = Number(key.slice(key.lastIndexOf("|") + 1));
+    return Number.isInteger(n) && n >= 1 ? n : null;
+  };
+  // Your stakes still to settle, by episode (null: a call made once, the bank's whole).
+  const heldBy = new Map<number | null, number>();
+  for (const [key, n] of held) heldBy.set(epOf(key), (heldBy.get(epOf(key)) ?? 0) + n);
+  const risk = (ep: number | null) => (ep === null ? (heldBy.get(null) ?? 0) : Wallet.exposure(heldBy.get(ep) ?? 0, terms, covered.get(ep) ?? 0));
+  const onLine = [...heldBy.keys()].reduce((t: number, ep) => t + risk(ep), 0);
   const staked = new Map<number, number>();
   for (const a of rows) {
     const stake = a.answer && typeof a.answer === "object" ? (a.answer as { stake?: unknown }).stake : undefined;
@@ -865,17 +902,33 @@ export function bankView(start: number, balance: number, held: Map<string, numbe
   }
   const net = new Map<number, number>();
   for (const [key, by] of earned) {
-    const ep = Number(key.split("|")[1]);
+    const ep = Number(key.slice(key.lastIndexOf("|") + 1));
     const n = by.get(me);
     if (Number.isInteger(ep) && typeof n === "number") net.set(ep, (net.get(ep) ?? 0) + n);
   }
   const nights: BankView["nights"] = [];
-  let after = start;
+  let after = terms.start;
   for (let ep = 1; ep <= through; ep++) {
     after += net.get(ep) ?? 0;
-    nights.push({ episode: ep, staked: staked.get(ep) ?? 0, net: r1(net.get(ep) ?? 0), after: r1(after) });
+    const st = staked.get(ep) ?? 0;
+    nights.push({ episode: ep, staked: st, net: r1(net.get(ep) ?? 0), covered: r1(covered.get(ep) ?? 0), lapsed: Math.max(0, terms.bonus - st), after: r1(after) });
   }
-  return { start, balance: r1(balance), onLine: r1(onLine), left: Math.max(0, r1(balance - onLine)), nights };
+  // The episode the open bets are for: what's down there, and what its bets may draw from the bank in all (the wallet's room with
+  // none of them down: its bank part).
+  const here = episode != null && episode >= 1 ? (heldBy.get(episode) ?? 0) : 0;
+  const others = [...heldBy].filter(([ep]) => ep !== episode).map(([ep, n]) => ({ period: ep, staked: n, covered: ep === null ? 0 : (covered.get(ep) ?? 0) }));
+  const parts = episode != null && episode >= 1 ? Wallet.roomParts({ terms, balance, period: episode, periods: others }) : null;
+  return {
+    start: terms.start,
+    balance: r1(balance),
+    onLine: r1(onLine),
+    left: Math.max(0, r1(balance - onLine)),
+    bonus: terms.bonus ? { each: terms.bonus, episode: episode != null && episode >= 1 ? episode : null, staked: here, left: Math.max(0, terms.bonus - here) } : null,
+    most: terms.most,
+    room: parts ? Math.max(0, parts.bank) : 0,
+    fromBank: episode != null && episode >= 1 ? r1(Wallet.exposure(here, terms)) : 0,
+    nights,
+  };
 }
 
 /** The season's word for an episode: a slate's its cadence's ("Week"), else its show's ("Episode", "Game"; show-space.ts the same). */
@@ -916,7 +969,7 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
   const late = startedNow(r);
   // Your points as they stand for you and your stakes on the line, for a wager of any of them (A9), read once when one is staked;
   // `staking`, the stakes this answer sends.
-  let room: { points: number; held: Map<string, number> } | null = null;
+  let room: { points: number; held: Map<string, number>; covered: Map<number, number> } | null = null;
   const staking = new Map<string, number>();
   // Step C6: beside a bank every stake is drawn from it; a stake this answer takes back frees what it held, wherever it comes in it.
   const bank = bankOf(h.state);
@@ -989,12 +1042,13 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
           : namesSomeone(q)
             ? new Set(facesFor(view, q, h.playerId, r.facts.formatGroups?.get(ep), ep).map((f) => f.id))
             : null;
-      let most: number | undefined;
+      // Round e3b: the stake's most and what it's made of (bonus bets, the bank), so one over it is told which limit it hit.
+      let most: Spec.StakeParts | undefined;
       if (Spec.drawsOnBank(q, bank)) {
         room ??= await stakeRoom(r);
-        most = stakeMost(room.points, room.held, `${q.id}|${ep}`, staking);
+        most = Spec.stakeParts(room.points, room.held, `${q.id}|${ep}`, staking, bank, room.covered);
       }
-      const problem = Spec.answerProblem(q, value, faces, most === undefined ? undefined : { most });
+      const problem = Spec.answerProblem(q, value, faces, most);
       if (problem) throw new HttpError(400, problem);
       // Step C6 part 2: a ticket's legs are your own answers there (stored, or given with it), never one taken back with it.
       if (Spec.isTicket(q)) {
@@ -1137,16 +1191,17 @@ const finaleIds = (state: LeagueState): Set<string> => new Set(StateLogic.finale
 function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
   if (g.out !== null) return null;
   // Round e3b: a bank's bets are one move, every bet optional (the ticket a way to bet, never owed): due until a stake is placed, set
-  // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked.
+  // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked. Round e3b: unless a bet can still
+  // take a stake (an empty bank with bonus bets still has them to place: the read's own room for each bet says so).
   if (g.bank) {
-    if (g.bank.balance <= 0 && g.bank.onLine <= 0) return null;
+    if (g.bank.balance <= 0 && g.bank.onLine <= 0 && !g.questions.some((q) => q.status === "open" && (q.stakeRoom ?? 0) > 0)) return null;
     const bets = g.questions.filter((q) => q.status === "open" && q.stakeRoom != null);
     const behindB = g.questions.find((q) => q.status === "behind")?.catchUp ?? null;
     if (!bets.length && behindB === null) return null;
     const staked = bets.reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const locks = bets.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
     const first = Math.min(...locks, Infinity);
-    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked } };
+    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each } : {}) } };
   }
   const questions = g.questions.filter((q) => !skip.has(q.id));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
@@ -1202,6 +1257,9 @@ function eachGamePicks(open: QuestionView[]): { of: number; picked: number } | n
 /** A sheet's move in words: a week's picks by its games ("Make your picks (7 games)", "Finish your picks (4 to go)": one move for the
  *  week, never a call a game), else by its questions. The count in brackets is the strip's small line (league-page.tsx MoveStrip). */
 export function sheetMoveText(m: SheetMove): string {
+  // With bonus bets (the user, 2026-12-11) the move is theirs to place ("Place your bets · 100 bonus bets"); the ones still unplaced
+  // once some are go beside "Bets placed", never as a second move due.
+  if (m.bank?.bonus) return m.answered ? `Bets placed${m.bank.staked < m.bank.bonus ? ` · ${m.bank.bonus - m.bank.staked} bonus bets left` : ""}` : `Place your bets · ${m.bank.bonus} bonus bets`;
   if (m.bank) return m.answered ? `Bets placed · ${m.bank.staked} on ${m.episode ? `Ep ${m.episode}` : "these"}` : `Place your bets · Bank ${m.bank.balance}`;
   if (m.picks && m.of === 1) {
     const left = m.picks.of - m.picks.picked;

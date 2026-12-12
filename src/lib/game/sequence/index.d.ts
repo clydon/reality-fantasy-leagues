@@ -105,8 +105,9 @@ export type Worth = number | ((playerId: string) => number);
 export function split(worth: Worth, units: Map<string, number>): Map<string, number>;
 export function only(worth: Worth, units: Map<string, number>): Map<string, number>;
 export function onlyEach(worth: Worth, by: Map<string, string[]>): Map<string, number>;
-/** C6, money: a window's stakes as lines (even money, or the pool's share of the wrong stakes), and two sources' lines added up. */
-export function stakes(bets: { playerId: string; stake: number; right: boolean }[], odds: "even" | "pool"): Map<string, number>;
+/** C6, money: a window's stakes as lines (even money, the pool's share of the wrong stakes, or (round e3b) a fixed payout: what a
+ *  right stake returns, times), and two sources' lines added up. */
+export function stakes(bets: { playerId: string; stake: number; right: boolean }[], odds: "even" | "pool" | number): Map<string, number>;
 export function plus(a: Map<string, number>, b: Map<string, number>): Map<string, number>;
 export function add(running: number, x: number): number;
 /** C2 part 3: a count's running total through each episode (Weekly Calls', bingo's). */

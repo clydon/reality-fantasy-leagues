@@ -162,7 +162,7 @@ function finaleCall(view: LeagueState, sheet: RevealSheet | undefined, finished:
 
 /** How a Prediction Sheet's night went for you, by episode (answer-points.ts sheetNights): what you answered, how many of those are
  *  settled, how many of those didn't count (off: nobody went home), right, and what they earned. */
-export type SheetNights = Map<number, { answered: number; settled: number; off: number; right: number; earned: number }>;
+export type SheetNights = Map<number, { answered: number; settled: number; off: number; right: number; earned: number; /** What the night's bonus bets covered of its losing stakes (in `earned` already). */ covered?: number }>;
 
 /** Your line in one game for an episode you've seen (a copy at or past it). `sheet`: a Prediction Sheet's nights. */
 export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Episode, sheet?: SheetNights): GameNight {
@@ -383,13 +383,20 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   let part: RevealGame | null = null;
   const base = { leagueId: game.leagueId, gameName: game.name || game.gameName, gameType: game.gameType };
   // Round e3b: a bank's night in the bank's terms (R4): what the bets did, the bank after, and said when it's empty.
-  const bankStart = (StateLogic.gameOf(after) as { score?: { by?: string; bank?: { start?: number } } }).score?.bank?.start ?? null;
+  const bankSpec = (StateLogic.gameOf(after) as { score?: { by?: string; bank?: { start?: number; bonus?: number } } }).score?.bank;
+  const bankStart = bankSpec?.start ?? null;
+  // Bonus bets each episode (the user, 2026-12-11): a night they covered says so, one with no bets that they lapsed, and an empty bank
+  // that they still play.
+  const bonus = bankSpec?.bonus ?? 0;
   if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n) && typeof bankStart === "number") {
     const nights = sheet.nights;
     const mine = nights.get(n);
     const bank = Math.round((bankStart + [...nights].filter(([e]) => e <= n).reduce((t, [, x]) => t + x.earned, 0)) * 10) / 10;
-    const title = !mine ? "No bets this time" : mine.settled < mine.answered ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : "Your bets broke even";
-    part = { ...base, title, line: bank <= 0 ? "Bank 0 · your bank is empty" : `Bank ${bank}` };
+    const waits = !!mine && mine.settled < mine.answered;
+    const covered = mine?.covered ?? 0;
+    const title = !mine ? "No bets this time" : waits ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : covered ? "Nothing lost" : "Your bets broke even";
+    const said = bank <= 0 ? (bonus ? "Bank 0 · your bonus bets still play" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
+    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && !mine.earned && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said };
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };

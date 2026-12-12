@@ -236,7 +236,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} of your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && !wg.page.facts.bank ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} of your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -245,11 +245,19 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
 
 /** Your line, as ESPN's team header: your place, your total in the game's unit, the nearest goal; head to head your record and who's
  *  next; co-op the couch's lives. Once the game's over (or you're out, or the lineups have locked), the state's own line. */
+/** A bank's Final, for a seat that never placed a bet all season (the Drive-by: round e3b's open item): said once, beside its place. */
+function NeverBet({ show, wg }: Pick<LeagueProps, "show" | "wg">) {
+  const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, true);
+  const nights = q.data?.bank?.nights ?? [];
+  if (!nights.length || nights.some((n) => n.staked > 0)) return null;
+  return <span data-never-bet> · you never placed a bet</span>;
+}
+
 function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const you = gl.you;
   // A bank with stakes (round e3b): the answers read's one set of numbers (answers.ts BankView), so the line, the sheet's bank bar and
   // its stake controls can't disagree.
-  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!wg.page.facts.bank && !!you);
+  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, wg.page.facts.bank != null && !!you);
   const bankV = bankQ.data?.bank ?? null;
   const state = wg.over ? finalLine(wg) : week && ["out", "locked", "waiting"].includes(week.tone) ? week.state : null;
   const place = (x: GPerson) => (x.tied ? `T${x.place}` : ord(x.place));
@@ -297,8 +305,27 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const staked = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null).reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const ep = d.episode ? epName(show.words, d.episode, "short") : null;
     bold = gl.field.length > 1 ? `${place(you)} of ${gl.field.length} · Bank ${num(bankV.balance)}` : `Bank ${num(bankV.balance)}`;
-    rest =
-      bankV.balance <= 0 && bankV.onLine <= 0
+    const B = bankV.bonus;
+    // Playing together and behind (the user, 2026-12-11: strict stays strict): no bet is yours to place until you've seen the episode
+    // before, so the line says what to watch and when the week locks.
+    const behindBet = d.questions.some((q) => q.status === "open" && q.stakeRoom != null) ? null : (d.questions.find((q) => q.status === "behind" && q.stakeRoom != null && q.catchUp != null) ?? null);
+    rest = B
+      ? // Bonus bets each episode (the user, 2026-12-11): the state is tonight's bonus bets, due, some placed, all placed, or the bank's
+        // own chips on it; an empty bank still gets them. A week that locked while you were behind says so where its bets would be.
+        behindBet && ep
+        ? `Watch ${epName(show.words, behindBet.catchUp!, "short")} to bet on ${ep}${behindBet.closesAt ? ` · locks ${lockTime(Date.parse(behindBet.closesAt))}` : ""}`
+        : !ep || !d.questions.some((q) => q.status === "open" && q.stakeRoom != null)
+          ? bankV.balance <= 0
+            ? "Bank empty"
+            : ""
+          : !staked
+            ? `${num(B.each)} bonus bets for ${ep}`
+            : bankV.fromBank > 0
+              ? `Bets placed · ${num(bankV.fromBank)} of your bank on ${ep}`
+              : staked < B.each
+                ? `${num(B.each - staked)} bonus bets still to place`
+                : `Bets placed on ${ep}`
+      : bankV.balance <= 0 && bankV.onLine <= 0
         ? "Bank empty"
         : bankV.onLine > 0
           ? `${num(bankV.left)} left · ${num(bankV.onLine)} on ${staked === bankV.onLine && ep ? ep : "the line"}`
@@ -484,10 +511,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   // A bank (round e3b): the answers read's numbers, for an empty bank's card.
-  const bankQ = useGameQuestions(seasonId, wg.leagueId, null, !!wg.page.facts.bank && !!wg.you && !wg.over);
+  const bankQ = useGameQuestions(seasonId, wg.leagueId, null, wg.page.facts.bank != null && !!wg.you && !wg.over);
   const bankV = bankQ.data?.bank ?? null;
   const entry =
-    bankV && bankV.balance <= 0 && bankV.onLine <= 0 && !wg.over && n.state !== "out" ? (
+    bankV && !bankV.bonus && bankV.balance <= 0 && bankV.onLine <= 0 && !wg.over && n.state !== "out" ? (
       // R4: an empty bank said with what it means, and nothing asked of it (the game's rule: at zero it plays on, with nothing to stake).
       <Panel data="bank-empty">
         <b className="block text-[17px]">Your bank is empty</b>
@@ -506,7 +533,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <PickEntry {...p} />
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
-        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
+        <MineHead title={`${epName(show.words, n.ep, "short")} · ${parlay ? `${parlay.of.length === 2 ? "two" : parlay.of.length} questions, one parlay` : n.title && n.state === "due" ? n.title : wg.page.facts.bank != null ? "your bets" : "your answers"}`} lock={lockWords(p)} due={n.state === "due"} />
         {/* A parlay (slice 6): what being right on all of it does, then its questions inside one bracket. */}
         {parlay && (
           <p data-parlay className="mt-2.5 flex items-center gap-2.5">
@@ -972,14 +999,15 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
 function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
   const L = gl.last;
   // A bank (round e3b, R4): the night in the bank's terms, what the bets did and the bank after, or that there were none.
-  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!wg.page.facts.bank && !!gl.you);
+  const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, wg.page.facts.bank != null && !!gl.you);
   const night = bankQ.data?.bank?.nights.find((x) => x.episode === L.ep) ?? null;
   if (L.ep < 1 || (!gl.you && gl.design.measure !== "hearts")) return null;
   // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
   const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
   const what = night
-    ? `${night.staked ? signed(night.net) : "no bets"} · bank ${num(night.after)}`
+    ? // With bonus bets: a night they covered says so, and a night with no bets that they lapsed.
+      `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${num(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${num(night.after)}`
     : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
@@ -988,7 +1016,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" && /^[+−-]?1$/.test(L.words) ? "pt" : L.unit}` : ""}`;
   const where = wasOut || gl.design.measure === "hearts" || !gl.you ? "" : ` · ${gl.design.value === "record" ? rec(gl.you.record) : gl.you.tied ? `T${gl.you.place}` : ord(gl.you.place)}${L.moved ? ` ${L.moved > 0 ? "▲" : "▼"}${Math.abs(L.moved)}` : ""}`;
-  const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? (wg.page.facts.bank ? "bets" : "answers") : second === "matchup" ? "matchups" : "scores";
+  const whose = second === "picks" ? "picks" : second === "answers" || second === "couch" ? (wg.page.facts.bank != null ? "bets" : "answers") : second === "matchup" ? "matchups" : "scores";
   return (
     <button type="button" data-recap onClick={() => onTab(second)} className="nd-press mt-3 flex w-full items-center justify-between gap-2.5 rounded-[12px] bg-card px-3.5 py-3 text-left">
       <span className="min-w-0">
@@ -1057,7 +1085,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <section data-results={p.kind} className="rounded-[14px] bg-card p-3.5">
-        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
+        <EpHead show={show} ep={ep} eps={eps} onStep={setEp} title={p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : "who said what"}` : undefined} chip={chip} />
         {p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? <SaidBody {...p} ep={ep} /> : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} /> : <BoxBody {...p} ep={ep} />}
       </section>
     </div>
@@ -1271,7 +1299,10 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 })}
               {answerIds.length > 0 && (
                 <p className="mt-2 text-[14px] text-muted-foreground">
-                  {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}. Right: {x.points ?? 0} points and your stake won; wrong: your stake lost.
+                  {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}.{" "}
+                  {d.bank?.bonus || (typeof x.odds === "number" && x.odds !== 2)
+                    ? `Right pays ×${typeof x.odds === "number" ? x.odds : 2}; a wrong stake is lost${d.bank?.bonus ? ", your bonus bets first" : ""}.`
+                    : `Right: ${x.points ?? 0} points and your stake won; wrong: your stake lost.`}
                 </p>
               )}
             </div>
@@ -1331,6 +1362,18 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
           </div>
         );
       })}
+      {/* Bonus bets (the user, 2026-12-11): each bet's line above is what it did by itself; what the night's bonus bets covered of its
+          losing stakes is said once here, so the lines add up to the night. */}
+      {d.covered && Object.keys(d.covered).length > 0 && (
+        <p data-bonus-covered className="mt-1 border-t border-border pt-2.5 text-[14px] leading-snug text-muted-foreground">
+          Bonus bets covered:{" "}
+          {gl.field
+            .filter((f) => (d.covered?.[f.playerId] ?? 0) > 0)
+            .sort((a, b) => Number(b.you) - Number(a.you))
+            .map((f) => `${f.you ? "you" : f.first} ${num(d.covered![f.playerId])}`)
+            .join(" · ")}
+        </p>
+      )}
       {/* Only while something this episode is still open: a settled night has nothing waiting. */}
       {gl.field.length > 0 && !compact && (d.questions ?? []).some((x) => x.status !== "closed") && <p className="mt-2 text-[13.5px] text-muted-foreground">Answers show once their question locks.</p>}
     </>

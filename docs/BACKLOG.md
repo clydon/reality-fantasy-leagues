@@ -941,7 +941,19 @@ rows graded (live-games.ts), the waiting leaders by the game's table, a first vi
 each episode** (three settings: Starting bank 500, Bonus bets each episode 100 lost if unused, Most from your bank each episode 100;
 fixed payouts ×2 yes/no, ×3 who, ticket ×5 at most; bonus bets pay profit only; e3b-spec.md "The new rules"; to build, an engine
 rule: extra high); (3) **decided 2026-12-11: strict stays strict**: a seat behind can't bet, the week locks and its bonus
-bets lapse, said before the lock (`Watch Ep 5 to bet on Ep 6 · locks …`) and after it; no DUE or All set on a week never bet. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
+bets lapse, said before the lock (`Watch Ep 5 to bet on Ep 6 · locks …`) and after it; no DUE or All set on a week never bet. 
+**The new rules, built 2026-12-11 (not pushed):** the wallet (`src/lib/game/wallet/`: bonus bets a period, a limit a period, the cover,
+a stake's room; pure, knows nothing of questions or sports, for any game with stakes), `score.bank.bonus` and `most`, a fixed payout
+(`odds: 3`), the grade's cover as its own window (`$bonus|<episode>`: an episode's bonus bets cover its losing stakes first), the
+stake limit's words, bots that use their bonus bets, the explorer's mirror (core-runtime-50); the betting pool's base
+(`{ start: 500, bonus: 100, most: 100 }`, ×3 on who goes home and immunity, the ticket ×4 / ×5); the sheet's head (bonus bets left,
+one track, the night's risk, Add from your bank off until asked), `pays ×N` on each bet, the line, the strip, the nights, the reveal,
+the Bets tab's "Bonus bets covered", Start a game's three settings with their worked example. **Left from the build:** the typed-game
+grammar (`game-words/order`: the menu still lists start 100/500/1000 and "At zero" always; `manual.js` says neither `most` nor a
+fixed payout: its prompt is at its 50,000 cap); the campaign generator makes no bank with bonus bets, a limit or a fixed payout;
+"A stake on a guess" shows nothing selected for a fixed payout and overwrites it when tapped; a night that locked while a strict seat
+was behind reads "no bets, bonus bets lapsed" afterwards (why it locked is said before the lock only: no record of where a seat's
+mark was at a lock); the sports betting pools (`sp-bank`, `s-bank`) and Prop bets keep the old bank until they get their own round. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
 chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
 (after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database
 (BACKLOG 465's note). Size: built; the calls S to M each.
