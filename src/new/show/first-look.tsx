@@ -63,7 +63,8 @@ export function rulePicsOf(wg: GameView, roles: { name: string; count: number } 
   if (f.playoffs) out.push({ key: "playoffs", node: <PicBracket playoffs={f.playoffs} /> });
   if (f.teams) out.push({ key: "teams", node: <PicTeams of={f.teams} made="draw" score="mean" /> });
   if (has(wg.page, "badge", "role")) out.push({ key: "roles", node: <PicTraitors count={roles?.count ?? 1} name={roles?.name ?? "Traitor"} mates /> });
-  if (f.bank) out.push({ key: "bank", node: <BankHero n={f.bank} line="to bet with, all season" /> });
+  // (With bonus bets each episode the bank is where you start, never all you bet with: the review of 2026-12-12.)
+  if (f.bank != null && (f.bank || f.bankBonus)) out.push({ key: "bank", node: <BankHero n={f.bank} line={f.bankBonus ? `to start, and ${f.bankBonus} bonus bets each episode` : "to bet with, all season"} /> });
   if (f.parlays?.length) out.push({ key: "parlay", node: <PicParlay times={f.parlays[0].times ?? 2} /> });
   if (f.times) out.push({ key: "times", node: <PicTimes when={f.times.phase ? "phase" : f.times.episode ? "episode" : "finale"} x={f.times.times} at={f.times.episode ?? null} /> });
   if (f.captainTimes) out.push({ key: "captain", node: <PicCaptain times={f.captainTimes} /> });

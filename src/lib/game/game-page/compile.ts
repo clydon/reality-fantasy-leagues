@@ -71,6 +71,8 @@ export interface PageFacts {
   /** Round e3o: replacements that start with a later stage of the season (Outlast's "Refill at the merge"): its phase, else null. */
   refill?: string | null;
   bank: number | null;
+  /** Round e3b: a bank's bonus bets each episode (score.bank.bonus), when it has them. */
+  bankBonus?: number | null;
   captainTimes: number | null;
   lives: number | null;
   /** A survival pool's ledger (round e3p; the user: "nothing tells us what our point balance is nor how to get points"): what a right
@@ -271,6 +273,7 @@ export function compileGame(spec: Obj): GamePage {
       raceTo: race,
       refill: isObj(spec.extras) && isObj((spec.extras as Obj).waivers) && isObj(((spec.extras as Obj).waivers as Obj).from) ? String((((spec.extras as Obj).waivers as Obj).from as Obj).phase ?? "") || null : null,
       bank,
+      ...(isObj(sc.bank) && num(sc.bank.bonus) ? { bankBonus: num(sc.bank.bonus) } : {}),
       captainTimes: captain,
       lives: num(sc.lives),
       perPick: sc.by === "survive" ? (num(sc.points) ?? 1) : null,

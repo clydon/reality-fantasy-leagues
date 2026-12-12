@@ -52,18 +52,7 @@ export const ANSWERED_HERE: QuestionView["answer"][] = ["person", "group", "yesN
 
 /** One question's control and its riders. A wager wraps the answer as { answer, stake }. */
 export function Answer({ q, value, onValue, others = [], onPlayer }: Props) {
-  if (q.wager !== null && q.answer !== "ticket") {
-    const bet = isObj(value) && "answer" in value ? (value as { answer: Value; stake?: number }) : null;
-    const inner = { ...q, wager: null };
-    const set = (answer: Value, stake: number) => onValue(answer === null || answer === undefined ? null : { answer, stake });
-    return (
-      <>
-        <Control q={inner} value={bet?.answer ?? null} onValue={(a) => set(a, bet?.stake ?? 0)} others={others} onPlayer={onPlayer} />
-        <Stake q={q} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, n)} />
-        <Riders q={q} />
-      </>
-    );
-  }
+  if (q.wager !== null && q.answer !== "ticket") return <BetAnswer q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />;
   return (
     <>
       {q.track && q.seasonId && <TrackRecord seasonId={q.seasonId} col={q.track} />}
@@ -973,9 +962,10 @@ function Ticket({ q, value, onValue, others = [] }: Props) {
   const pays = v.legs.length >= t.min ? t.pays[v.legs.length - t.min] : null;
   return (
     <div data-answer-ticket>
-      <p className="mb-1 text-[13px] leading-snug text-muted-foreground">{`Put ${t.min === t.max ? t.min : `${t.min} to ${t.max}`} of tonight's answers on it: every leg must hit`}</p>
+      <p className="mb-1 text-[13px] leading-snug text-muted-foreground">{`Put ${t.min === t.max ? t.min : `${t.min} to ${t.max}`} of tonight's ${q.bonusBets ? "bets" : "answers"} on it: ${t.max === 2 ? "both" : "every leg"} must hit`}</p>
       {legs.map((o) => (
-        <button key={o.id} type="button" aria-pressed={v.legs.includes(o.id)} data-answer-leg={o.id} onClick={() => tap(o.id)} className="nd-press flex min-h-12 w-full items-center gap-3 border-b border-border text-left last:border-b-0">
+        // (A leg that isn't yours to answer yet, playing together and behind, can't go on a ticket: dimmed, never a box that takes a tap.)
+        <button key={o.id} type="button" aria-pressed={v.legs.includes(o.id)} data-answer-leg={o.id} disabled={o.status !== "open" && !v.legs.includes(o.id)} onClick={() => tap(o.id)} className="nd-press flex min-h-12 w-full items-center gap-3 border-b border-border text-left last:border-b-0 disabled:opacity-45">
           <span className={`grid size-7 flex-none place-items-center rounded-[3px] ${v.legs.includes(o.id) ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>{v.legs.includes(o.id) && <Check className="size-4" strokeWidth={3} aria-hidden />}</span>
           <span className="min-w-0 flex-1 text-[15px] leading-snug">{o.ask}</span>
         </button>
@@ -1012,12 +1002,20 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
   const snap = (n: number) => Math.max(0, Math.min(most, Math.round(n / step) * step));
   const quick = [...new Set([0, snap(most / 4), snap(most / 2), most])];
   const pct = most ? (at / most) * 100 : 0;
+  // Nothing left for this bet (the bonus bets are on the night's other bets, and the bank's part with them or switched off): one
+  // line saying where it went, never a slider that can't move and "Pick a stake" (the review of 2026-12-12).
+  if (q.bonusBets && !most && !at)
+    return (
+      <p data-answer-stake data-stake-none className="mt-3 text-[14px] leading-snug text-muted-foreground">
+        {q.bankCanAdd ? "Your bonus bets are all on your other bets. Lower one, or add from your bank." : "Tonight's stakes are all on your other bets. Lower one to stake here."}
+      </p>
+    );
   return (
     <div className={`mt-3 ${disabled ? "opacity-60" : ""}`} data-answer-stake>
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">
           Stake · up to {most}
-          {pays != null ? ` · pays ×${pays + 1}` : ""}
+          {pays != null && !q.bonusBets ? ` · pays ×${pays + 1}` : ""}
         </p>
         <b className="type-num text-[28px] leading-none" aria-hidden data-stake-shown>
           {at ? at : "None"}
@@ -1047,8 +1045,47 @@ function Stake({ q, stake, disabled, onStake, pays }: { q: QuestionView; stake: 
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{disabled ? "Answer first, then stake" : payoff}</p>
+      <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{disabled ? (q.bonusBets ? (q.answer === "ticket" ? `Pick ${q.ticket?.min === 2 && q.ticket.max === 2 ? "two" : "its"} bets first, then stake` : "Pick first, then stake") : "Answer first, then stake") : payoff}</p>
     </div>
+  );
+}
+
+/**
+ * A bet: its answer and its stake, as { answer, stake }. In a betting pool with bonus bets (the user, 2026-12-11: airy; the review of
+ * 2026-12-12: three bets ran 4.6 screens, each stake a screen below its question), a pick of one person folds to that person once
+ * made, its stake straight under it, with Change to open the faces again.
+ */
+function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
+  const bet = isObj(value) && "answer" in value ? (value as { answer: Value; stake?: number }) : null;
+  const inner = { ...q, wager: null };
+  const set = (answer: Value, stake: number) => onValue(answer === null || answer === undefined ? null : { answer, stake });
+  const [changing, setChanging] = useState(false);
+  const face = q.bonusBets && q.answer === "person" && (q.pick ?? 1) === 1 && bet && typeof bet.answer === "string" ? ((q.faces ?? []).find((f) => f.id === bet.answer) ?? null) : null;
+  return (
+    <>
+      {face && !changing ? (
+        <div data-answer-picked={face.id} className="flex items-center gap-3">
+          <Face src={face.photo} name={face.name} className="size-14 flex-none rounded-[8px] text-[18px]" />
+          <b className="min-w-0 flex-1 truncate text-[18px]">{face.name}</b>
+          <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-[14px] font-semibold underline underline-offset-[3px]">
+            Change
+          </button>
+        </div>
+      ) : (
+        <Control
+          q={inner}
+          value={bet?.answer ?? null}
+          onValue={(a) => {
+            set(a, bet?.stake ?? 0);
+            if (a !== null && a !== undefined) setChanging(false);
+          }}
+          others={others}
+          onPlayer={onPlayer}
+        />
+      )}
+      <Stake q={q} stake={bet?.stake ?? 0} disabled={!bet} onStake={(n) => bet && set(bet.answer, n)} />
+      <Riders q={q} />
+    </>
   );
 }
 

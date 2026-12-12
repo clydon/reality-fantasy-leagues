@@ -797,9 +797,15 @@ const CHANGES = [
         read: (s) => (isObj(s.score) && isObj(s.score.bank) && isInt(s.score.bank.most, 1) ? s.score.bank.most : 'none'),
         write: (s, v) => pathSet(clone(s), 'score.bank.most', isInt(v, 1) ? v : undefined),
       }),
-      segment('take', 'A guess can take', null, [['total', 'Any of your bank'], ['cap', 'Up to a number']], 'total', {
-        read: (s) => (asks(s).some((q) => isInt(q.wager, 1)) ? 'cap' : 'total'),
-        write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : S.WAGER_TOTAL } : q)) }),
+      // The most on any one bet (the user, 2026-12-12: half the bonus bets at most on one bet, so a night is played across its bets,
+      // never all on one): each staked question's own most (its `wager`), or any of what the night allows. ('cap', a typed game's
+      // word for "up to a number", is 50.)
+      chips('take', 'Most on one bet', [[25, '25'], [50, '50'], [100, '100'], ['total', 'No limit']], undefined, 'total', {
+        read: (s) => {
+          const caps = asks(s).filter((q) => q.wager !== undefined).map((q) => q.wager);
+          return caps.length && caps.every((w) => isInt(w, 1) && w === caps[0]) ? caps[0] : caps.some((w) => isInt(w, 1)) ? Math.max(...caps.filter((w) => isInt(w, 1))) : 'total';
+        },
+        write: (s, v) => ({ ...s, ask: asks(s).map((q) => (q.wager !== undefined ? { ...q, wager: v === 'cap' ? 50 : isInt(v, 1) ? v : S.WAGER_TOTAL } : q)) }),
       }),
       // Offered only while bonus bets are off (with them no bank is ever out of play). Set to You're out where it isn't offered (a
       // typed game's order sets a control straight: game-words/order), it turns the bonus bets off, as they turn it off.
@@ -1857,14 +1863,22 @@ function bankExample(spec) {
   const bank = S.bankOf(full);
   if (!bank) return null;
   const room = Wallet.room({ terms: bank, balance: bank.start, period: 1, periods: [] });
-  let top = null;
-  for (const q of asks(full)) {
-    const times = q.answer === 'ticket' || q.asked === 'once' || !q.asked ? null : S.oddsTimes(q);
-    if (times === null) continue;
-    const stake = Math.min(room, isInt(q.wager, 1) ? q.wager : Infinity);
-    const great = Math.round(stake * (times - 1) * 100) / 100;
-    if (!top || great > top.great) top = { best: times, stake, great };
+  // A great night without a ticket: the night's most spread over its bets, best payout first, each held to its own most (the most
+  // on one bet), and every one of them right.
+  const bets = asks(full)
+    .map((q) => ({ times: q.answer === 'ticket' || q.asked === 'once' || !q.asked ? null : S.oddsTimes(q), cap: isInt(q.wager, 1) ? q.wager : Infinity }))
+    .filter((b) => b.times !== null)
+    .sort((a, b) => b.times - a.times);
+  let left = room;
+  let great = 0;
+  let stake = 0;
+  for (const b of bets) {
+    const n = Math.min(left, b.cap);
+    left -= n;
+    stake += n;
+    great += n * (b.times - 1);
   }
+  const top = bets.length ? { best: bets[0].times, stake, great: Math.round(great * 100) / 100 } : null;
   return { start: bank.start, bonus: bank.bonus, most: bank.most, best: top ? top.best : null, stake: top ? top.stake : null, great: top ? top.great : null, never: bank.start };
 }
 /** Why computer players can't play this game yet, or null (E1a): the engine's one rule (game-spec answers.js botsWhy: a game in stages,

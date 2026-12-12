@@ -1606,16 +1606,20 @@ function stakesBy(seat, sheet, st, k) {
   if (B) {
     const each = B.bonus.each;
     const part = (x) => Math.round(each * x);
+    // (Each stake is held to its bet's own most too: half the bonus bets on any one bet, the user's rule of 2026-12-12.)
     if (seat.arch === "live") {
-      const more = k % 4 === 0 ? Math.min(B.room, part(0.5)) : 0;
-      put("boot", preferOf(seat, view, faces("boot")).slice(-1)[0], part(0.5) + more);
-      put("imm", preferOf(seat, view, faces("imm"))[0], part(0.3));
-      const ticket = k % 3 === 0 && k % 4 !== 0;
-      put("idol", "yes", ticket ? part(0.1) : part(0.2));
+      // Every fourth week everything the night allows, the bank's part with it: each bet to its most.
+      const all = k % 4 === 0;
+      put("boot", preferOf(seat, view, faces("boot")).slice(-1)[0], all ? room : part(0.5));
+      put("imm", preferOf(seat, view, faces("imm"))[0], all ? room : part(0.3));
+      const ticket = k % 3 === 0 && !all;
+      put("idol", "yes", all ? room : ticket ? part(0.1) : part(0.2));
       if (ticket && body.boot && body.idol) put("ticket", ["boot", "idol"], part(0.1));
     } else if (seat.arch === "behind") {
+      // Everything the night allows, the boot first, then immunity, then the idol (what it may name: behind, only the idol).
       if (qs.boot) put("boot", preferOf(seat, view, faces("boot"))[0], room);
-      else put("idol", "yes", room);
+      if (qs.imm) put("imm", preferOf(seat, view, faces("imm"))[0], room);
+      put("idol", "yes", room);
     } else if (seat.arch === "forgets") {
       put("boot", faces("boot")[0], part(0.5));
       put("idol", "no", part(0.5));
@@ -1724,20 +1728,31 @@ async function browserStakes(r, n, k) {
         // A mis-tap: another face first.
         const other = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
         if (other) await q.locator(`[data-answer-face="${other}"]`).first().click().catch(() => {});
-        guards.push({ episode: k, what: "a mis-tap on who goes home, then the face meant", ok: true, saw: "tapped another face first" });
+        // (A pick folds to the person picked: Change opens the faces again.)
+        const change = q.locator("[data-answer-change]");
+        const folded = (await change.count()) > 0;
+        if (folded) await change.first().click().catch(() => {});
+        guards.push({ episode: k, what: "a mis-tap on who goes home, then the face meant", ok: true, saw: folded ? "tapped another face first; the pick folded, Change opened the faces again" : "tapped another face first" });
       }
       await q.locator(`[data-answer-face="${v.answer}"]`).first().click().catch(() => {});
+      if (bonusB) {
+        // The pick folds to the person picked, the stake straight under it.
+        const picked = await attrOf(q, "[data-answer-picked]", "data-answer-picked");
+        if (n === 1) guards.push({ episode: k, what: `a pick on ${id} folds to the person picked`, ok: picked === v.answer, saw: picked ? "folded to the pick" : "the faces stayed open" });
+      }
     }
     const presets = q.locator("[data-stake-preset]");
     if (bonusB) {
-      // By its presets: half its most on the boot and immunity, a quarter on the rest; every fourth week the bank switched on first
-      // and all of the night's most on the boot (bonus bets and bank).
-      if (id === "boot" && k % 4 === 0) {
+      // By its presets: the boot to its most, half its most on immunity, a quarter on the rest; every fourth week the bank switched
+      // on first and every bet to its most (the bonus bets and the bank's part).
+      if (k % 4 === 0) {
         if ((await attrOf(root, "[data-bank-add]", "data-bank-add")) === "off") await root.locator("[data-bank-add]").first().click().catch(() => {});
         await p.waitForTimeout(200);
-        await presets.last().click().catch(() => {});
+        if ((await presets.count()) > 1) await presets.last().click().catch(() => {});
+      } else if (id === "boot") {
+        if ((await presets.count()) > 1) await presets.last().click().catch(() => {});
       } else {
-        const at = id === "boot" || id === "imm" ? 2 : 1;
+        const at = id === "imm" ? 2 : 1;
         if ((await presets.count()) > at) await presets.nth(at).click().catch(() => {});
       }
     } else if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
@@ -1758,14 +1773,21 @@ async function browserStakes(r, n, k) {
   await root.locator("[data-sheet-save]").first().click().catch(() => {});
   await p.waitForTimeout(1500);
   if (n === 4 && plan.boot) {
-    // A changed mind: the boot's stake to half, saved again.
+    // A changed mind: the boot's stake to half, saved again. (Saved, a betting pool's bets fold to the list of them: Change your bets
+    // opens the sheet again.)
+    const change = p.locator("[data-questions-change]:visible");
+    if (await change.count()) {
+      await change.first().click().catch(() => {});
+      await p.locator('[data-question="boot"]').first().waitFor({ timeout: 10000 }).catch(() => {});
+      root = (await p.locator("[role=dialog]:visible [data-sheet]").count()) ? p.locator("[role=dialog]:visible [data-sheet]").first() : p.locator("[data-sheet]").first();
+    }
     const q = root.locator('[data-question="boot"]').first();
     const presets = q.locator("[data-stake-preset]");
     if ((await presets.count()) > 2) await presets.nth(2).click().catch(() => {});
     shown.boot = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
     await root.locator("[data-sheet-save]").first().click().catch(() => {});
     await p.waitForTimeout(1500);
-    guards.push({ episode: k, what: "a changed mind: the boot's stake raised after saving, saved again", ok: ((await held()).boot || {}).stake === shown.boot, saw: `held ${((await held()).boot || {}).stake}, shown ${shown.boot}` });
+    guards.push({ episode: k, what: "a changed mind: the boot's stake changed after saving, saved again", ok: ((await held()).boot || {}).stake === shown.boot, saw: `held ${((await held()).boot || {}).stake}, shown ${shown.boot}` });
   }
   await E2E.shot(p, path.join(dir, `ep${n}-2-saved.jpg`));
   const h = await held();
@@ -1817,19 +1839,38 @@ async function betMovesBefore(r, n) {
     else e.moves[seat.label] = await apiStakes(r, seat, k);
   }
 }
-/** A stake past the night's most (the bonus bets and what the bank may add) is refused, and told which limit it hit; nothing held. */
+/** A stake past a limit is refused and told which one, nothing held: one past a bet's own most (the most on one bet), and a night
+ *  past its most (the bonus bets and what the bank may add: every bet and the ticket at their most together). */
 async function overLimit(r, seat, k, e) {
   const sheet = await sheetOf(r, seat, k);
   const B = sheet && sheet.bank && sheet.bank.bonus ? sheet.bank : null;
-  const q = sheet && (sheet.questions || []).find((x) => x.id === "idol" && x.status === "open");
-  if (!B || !q) return;
+  const qs = Object.fromEntries(((sheet && sheet.questions) || []).filter((x) => x.status === "open").map((x) => [x.id, x]));
+  if (!B || !qs.idol) return;
   const pid = r.pids[seat.username];
-  const before = JSON.stringify((await stakesOf(r, pid))[k] || {});
+  const post = async (answers) => {
+    const before = JSON.stringify((await stakesOf(r, pid))[k] || {});
+    const res = await (await apiOf(seat)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: k, answers });
+    const msg = (res.body && (res.body.error || res.body.message)) || "";
+    const same = JSON.stringify((await stakesOf(r, pid))[k] || {}) === before;
+    return { res, msg, same, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; stakes ${same ? "unchanged" : "CHANGED"}` };
+  };
+  const cap = typeof qs.idol.wager === "number" ? qs.idol.wager : null;
+  if (cap != null) {
+    const x = await post({ idol: { answer: "no", stake: cap + 1 } });
+    e.probes.push({ what: `${seat.label} stakes ${cap + 1} on one bet for Ep ${k} (one past the most on one bet, ${cap})`, expect: `refused, told the most (${cap}), nothing held`, ok: x.res.status >= 400 && new RegExp(`\\b${cap}\\b`).test(x.msg) && x.same, saw: x.saw });
+  }
   const most = B.bonus.each + B.room;
-  const res = await (await apiOf(seat)).call("POST", `/api/seasons/${r.season.seasonId}/answers?league=${r.leagueId}`, { episode: k, answers: { idol: { answer: "no", stake: most + 1 } } });
-  const msg = (res.body && (res.body.error || res.body.message)) || "";
-  const after = JSON.stringify((await stakesOf(r, pid))[k] || {});
-  e.probes.push({ what: `${seat.label} stakes ${most + 1} on Ep ${k} (one past the night's most: ${B.bonus.each} bonus bets and ${B.room} from the bank)`, expect: "refused, told which limit (bonus bets, the bank this episode), nothing held", ok: res.status >= 400 && /bonus bets/i.test(msg) && /bank/i.test(msg) && after === before, saw: `${res.status}${msg ? ` "${msg}"` : " (nothing said)"}; stakes ${after === before ? "unchanged" : "CHANGED"}` });
+  const face = (id) => ((qs[id] && qs[id].faces) || []).map((f) => f.id)[0];
+  const each = cap != null ? cap : most;
+  const all = {};
+  if (qs.boot && face("boot")) all.boot = { answer: face("boot"), stake: each };
+  if (qs.imm && face("imm")) all.imm = { answer: face("imm"), stake: each };
+  all.idol = { answer: "no", stake: each };
+  if (qs.ticket && all.boot) all.ticket = { legs: ["boot", "idol"], stake: each };
+  const total = Object.values(all).reduce((t, a) => t + a.stake, 0);
+  if (total <= most) return;
+  const y = await post(all);
+  e.probes.push({ what: `${seat.label} stakes ${total} across Ep ${k}'s bets (past the night's most: ${B.bonus.each} bonus bets and ${B.room} from the bank)`, expect: "refused, told which limit (bonus bets, the bank this episode), nothing held", ok: y.res.status >= 400 && /bonus bets/i.test(y.msg) && /bank/i.test(y.msg) && y.same, saw: y.saw });
 }
 /** Before revealing episode k at its own pace, a seat that catches up stakes on it first (its habit), unless it forgot that week. */
 async function stakeBeforeReveal(r, seat, k) {
@@ -2621,6 +2662,8 @@ async function betEngine(r, seat, st, { pid, seen, view, E, latest, over, next, 
         return n > 0 ? n !== a.stake * ((typeof q.odds === "number" ? q.odds : 2) - 1) + (q.points || 0) : n !== -a.stake;
       });
       rules.push({ what: `Ep ${seen}: a right bet wins its stake times its payout less one, a wrong one its stake`, ok: !off.length, saw: L.lines.map(([id, n]) => `${id} ${n >= 0 ? "+" : ""}${n} on ${((stakes[seen] || {})[id] || {}).stake ?? "?"}`).join(", ") || "no bets settled", expect: "who goes home and immunity pay ×3 (+2× the stake), the idol ×2 (+the stake)" });
+      const past = Object.entries(stakes[seen] || {}).filter(([id, a]) => asks[id] && Number.isInteger(asks[id].wager) && a && a.stake > asks[id].wager);
+      if (Object.values(asks).some((q) => Number.isInteger(q.wager))) rules.push({ what: `Ep ${seen}: no bet past the most on one bet`, ok: !past.length, saw: Object.entries(stakes[seen] || {}).map(([id, a]) => `${id} ${a && a.stake}`).join(", ") || "no bets", expect: `each ${Math.max(...Object.values(asks).filter((q) => Number.isInteger(q.wager)).map((q) => q.wager))} at most` });
       rules.push({ what: `Ep ${seen}: the night's stakes inside its most`, ok: staked <= bonus + (most ?? Infinity), saw: `${staked} staked`, expect: `at most ${bonus} bonus bets${most ? ` and ${most} from the bank` : " and the bank"}` });
     }
   }

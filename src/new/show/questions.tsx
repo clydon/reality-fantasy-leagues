@@ -92,7 +92,7 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
   const b = d.bank;
   if (b?.bonus && q.status === "open" && q.asked !== "once") {
     const others = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open" && o.asked !== "once").reduce((n, o) => n + stakeIn(picked[o.id]), 0);
-    return { ...q, bonusBets: true, stakeMost: Math.max(0, Math.min(b.bonus.each + (bankOn ? b.room : 0) - others, cap)) };
+    return { ...q, bonusBets: true, bankCanAdd: !bankOn && b.room > 0, stakeMost: Math.max(0, Math.min(b.bonus.each + (bankOn ? b.room : 0) - others, cap)) };
   }
   const more = all.filter((o) => o.id !== q.id && o.stakeRoom != null && o.status === "open").reduce((n, o) => n + stakeIn(picked[o.id]) - stakeIn(o.mine), 0);
   return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, cap)) };
@@ -123,7 +123,7 @@ function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unkno
     </div>
   );
 }
-const n0 = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
+const n0 = (x: number) => String(Math.round(x * 10) / 10);
 /**
  * Tonight's budget, the head of a betting pool's sheet (the user, 2026-12-11: a bank plus bonus bets each episode; airy). One figure,
  * the bonus bets still to place; one track in two parts, the bonus bets filling first, then (after the mark) what's drawn from the
@@ -139,6 +139,7 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
   const fromBank = Math.max(0, staked - each);
   // The bank's part of the track, held to twice the bonus bets' so a bank with no limit doesn't shrink them to a sliver.
   const bankSpan = Math.min(b.room, each * 2);
+  const waits = d.questions.filter((q) => q.status === "behind" && q.stakeRoom != null && q.catchUp != null);
   const risk = !staked ? `Use them before ${until} or they're gone.` : fromBank ? `${n0(fromBank)} of your bank at risk.` : "Nothing at risk: your bonus bets cover these.";
   return (
     <div data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={b.balance} className="mb-6 mt-2">
@@ -166,6 +167,13 @@ function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; pi
       <p data-bank-risk className={`mt-2.5 text-[14px] leading-snug ${fromBank ? "text-foreground" : "text-muted-foreground"}`}>
         {risk}
       </p>
+      {/* Playing together and behind: which bets are yours now and which wait, said once at the head (the review of 2026-12-12: three
+          surfaces gave three answers). */}
+      {waits.length > 0 && (
+        <p data-bank-waits className="mt-1 text-[14px] leading-snug text-muted-foreground">
+          {waits.length === 1 ? "One bet opens" : `${waits.length} bets open`} once you&rsquo;ve seen {epOf(d, waits[0].catchUp!)}. The rest {d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.answer !== "ticket").length === 1 ? "is" : "are"} open now.
+        </p>
+      )}
       {b.room > 0 ? (
         <button
           type="button"
@@ -311,9 +319,10 @@ function worth(q: QuestionView): string {
   if (q.answer === "order") return `${pts(q.points)} for each one in the right place`;
   if (q.answer === "confidence") return "Your surest scores the most";
   if (q.answer === "pairs") return `${pts(q.points)} for each pair right`;
-  if (q.answer === "ticket") return "Pays if every leg hits";
+  if (q.answer === "ticket") return q.bonusBets ? "" : "Pays if every leg hits";
   // A bet worth nothing of its own (a betting pool's): what it plays for is the stake.
-  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds === 3 ? "twice" : `${q.odds - 1} times`} what you stake` : q.bonusBets ? "Right wins what you stake" : "Stake to play · right wins what you stake";
+  // (With bonus bets the bet's head says what it wins, once: "wins 2×".)
+  if (q.wager !== null && !q.points) return q.odds === "pool" ? "Stake to play · right shares the wrong stakes" : q.bonusBets ? "" : typeof q.odds === "number" && q.odds !== 2 ? `Right wins ${q.odds - 1} times what you stake` : "Stake to play · right wins what you stake";
   if (q.each) return q.answer === "number" ? `Closest on each gets ${pts(q.points)}` : `${pts(q.points)} for each one right`;
   if ((q.answer === "person" || q.answer === "group") && (q.pick ?? 1) > 1) return `Name ${q.pick} · ${pts(q.points)} for each one right`;
   if (q.answer === "number") return `Closest gets ${pts(q.points)}`;
@@ -489,10 +498,17 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
             </p>
           )}
           <p data-sheet-count className="mt-4 text-[13px] leading-snug text-muted-foreground">
-            {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
-            {onlyTaps
-              ? "everyone's pick for a game shows when it starts. Each pick saves as you tap it; tap it again to take it back."
-              : `${open.some((q) => q.shown) ? "everyone sees who's picked which side; nobody sees any other answer until it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
+            {d.bank?.bonus ? (
+              // A betting pool's words (the review of 2026-12-12: "answered", "answers" and "questions" for bets).
+              `${answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} bet` : "Nobody on the couch has bet yet"} · nobody sees a bet until it locks.`
+            ) : (
+              <>
+                {answered ? `${answered} on the couch ${answered === 1 ? "has" : "have"} answered` : "Nobody on the couch has answered yet"} ·{" "}
+                {onlyTaps
+                  ? "everyone's pick for a game shows when it starts. Each pick saves as you tap it; tap it again to take it back."
+                  : `${open.some((q) => q.shown) ? "everyone sees who's picked which side; nobody sees any other answer until it locks" : "nobody sees an answer until it locks"}. Tap an answer again to take it back.`}
+              </>
+            )}
           </p>
           {place === "page" ? (
             // A sheet of only a week's picks has nothing to save: each saved on its tap.
@@ -527,11 +543,12 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
       <div className={titled ? "sr-only" : "flex items-baseline justify-between gap-3"}>
         <b className="text-[17px] leading-snug">{q.ask}</b>
         {/* Round e3b: a ticket is a way to bet, never a bet owed. */}
-        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · pays ${q.ticket.pays.length > 1 ? "up to " : ""}×${Math.max(...q.ticket.pays) + 1}` : ""}</span>}
-        {/* What a bet pays, as what comes back (the user, 2026-12-11: ×2 a yes or no, ×3 a who), where the game has bonus bets. */}
+        {q.answer === "ticket" && q.status === "open" && <span data-optional className="flex-none text-[13px] text-muted-foreground">Optional{q.bonusBets && q.ticket?.pays.length ? ` · wins ${q.ticket.pays.length > 1 ? "up to " : ""}${Math.max(...q.ticket.pays)}×` : ""}</span>}
+        {/* What a right bet wins, times its stake, said once (the review of 2026-12-12: "pays ×3" beside "wins twice" beside "+100" read
+            as three figures; a bonus bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100). */}
         {q.bonusBets && q.answer !== "ticket" && q.wager !== null && q.odds !== "pool" && (
-          <span data-pays className="type-num flex-none text-[14px] text-muted-foreground">
-            pays ×{typeof q.odds === "number" ? q.odds : 2}
+          <span data-pays className="flex-none text-[14px] text-muted-foreground">
+            wins <b className="type-num">{(typeof q.odds === "number" ? q.odds : 2) - 1}×</b>
           </span>
         )}
         {(q.points || (q.wager === null && q.answer !== "ticket")) && <span className="type-num flex-none text-[15px] text-muted-foreground">+{q.points}</span>}

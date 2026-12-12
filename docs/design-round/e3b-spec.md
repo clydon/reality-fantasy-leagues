@@ -105,6 +105,17 @@ The defaults are now **Most from your bank each episode: 50** and **the ticket: 
 +300; with the bonus bets alone, +200. Whether +300 is still too big is the user's call (the choices: keep 50; bonus bets only, no
 bank on a who-bet; who-bets at ×2.5).
 
+**Most on one bet (the user, 2026-12-12).** The tuned pass still had +300 nights (150 on one who-bet), over a third of the winner's
+gain in four runs, and once the difference between first and second. The user: "go with half the bonus bets max on any one bet …
+forces people to play the game instead of just yolo their bonus bets all the time. Just has to be clear, but not verbally overstated in
+the UI." So each bet takes 50 at most (its own `wager: 50`; no engine change: a question's own most was always there). In Start a
+game it is the fourth setting, **Most on one bet** (25 · 50 · 100 · No limit). On the sheet it is only each stake's own caption,
+`Stake · up to 50`, and its presets; nothing else says it. A great night with every bet right is +250.
+
+**One payout figure (the review of 2026-12-12).** A payout is said as what a right stake wins, times: `wins 2×` on who goes home and
+who wins immunity, `wins 1×` on the idol, `wins 3×` on the ticket (what this spec calls ×3, ×2 and ×4, the stake counted in: a bonus
+bet's stake isn't won back, so the figure a person can check is the win: 50 wins 100).
+
 **Engine.** Bonus bets per episode, their profit-only payout and lapse, the per-episode bank limit and the fixed payouts are new rules
 every bank game reads: the brief's extra high. The spec's `score.bank` gains `bonus`, `bankMost` and the fixed payouts; even money and
 `odds: "pool"` stay in the engine for existing specs and the general controls, but the betting pool's base no longer uses them.

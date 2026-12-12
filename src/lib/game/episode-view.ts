@@ -396,7 +396,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const covered = mine?.covered ?? 0;
     const title = !mine ? "No bets this time" : waits ? "Your bets wait" : mine.earned ? `${signed(Math.round(mine.earned * 10) / 10)} on your bets` : covered ? "Nothing lost" : "Your bets broke even";
     const said = bank <= 0 ? (bonus ? "Bank 0 · your bonus bets still play" : "Bank 0 · your bank is empty") : `Bank ${bank}`;
-    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && !mine.earned && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said };
+    part = { ...base, title, line: !bonus ? said : !mine ? `${bonus} bonus bets lapsed · ${said.replace(/^B/, "b")}` : !waits && covered ? `Your bonus bets covered ${Math.round(covered * 10) / 10} · ${said.replace(/^B/, "b")}` : said };
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
     part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line };

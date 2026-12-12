@@ -1149,7 +1149,7 @@
       "answer": "person",
       "points": 0,
       "asked": "each",
-      "wager": "total",
+      "wager": 50,
       "odds": 3,
       "settle": {
        "by": "results",
@@ -1162,7 +1162,7 @@
       "answer": "person",
       "points": 0,
       "asked": "each",
-      "wager": "total",
+      "wager": 50,
       "odds": 3,
       "settle": {
        "by": "moment",
@@ -1176,7 +1176,7 @@
       "answer": "yesNo",
       "points": 0,
       "asked": "each",
-      "wager": "total",
+      "wager": 50,
       "settle": {
        "by": "moment",
        "moment": "idolFound",
@@ -1189,7 +1189,7 @@
       "answer": "ticket",
       "points": 0,
       "asked": "each",
-      "wager": "total",
+      "wager": 50,
       "legs": {
        "max": 2
       },

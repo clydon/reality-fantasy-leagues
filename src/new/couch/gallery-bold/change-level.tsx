@@ -490,12 +490,13 @@ export function BankTop({ gm, spec, pg, onSpec, ep = "episode" }: { gm: GM; spec
     <section data-gallery-own-part data-setup-bank className="mb-[22px]">
       <BankHero n={start} line={ex?.bonus ? `points each to start, and ${n(ex.bonus)} bonus bets each ${ep}` : "points each to bet with"} />
       {startK?.options && (
-        <div className="mt-2">
+        <div className="mt-3">
+          <PartLabel>Everyone starts with</PartLabel>
           <Seg data="bank-start" label="Everyone starts with" options={startK.options.map((o) => [String(o[0]), Number(o[0]) >= 1000 ? Number(o[0]).toLocaleString("en-US") : String(o[0])] as [string, string])} value={String(start)} onPick={(v) => set("start", Number(v))} />
         </div>
       )}
       <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary">
-        <Ctls controls={bank.controls.filter((x) => x.id !== "start")} labels={{ take: "A guess can take", out: "At zero" }} onSet={set} />
+        <Ctls controls={bank.controls.filter((x) => x.id !== "start")} labels={{ take: "Most on one bet", out: "At zero" }} onSet={set} />
       </div>
       {ex && (
         <ul data-bank-example className="mt-3 flex flex-col gap-1 px-1 text-[14px] leading-snug text-muted-foreground">

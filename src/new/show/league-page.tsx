@@ -236,7 +236,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
           {g.plays.kind === "staged" && <StagesDone games={p.stageDone} />}
-          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} of your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} from your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
     </header>
@@ -304,7 +304,8 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const d = bankQ.data!;
     const staked = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null).reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const ep = d.episode ? epName(show.words, d.episode, "short") : null;
-    bold = gl.field.length > 1 ? `${place(you)} of ${gl.field.length} · Bank ${num(bankV.balance)}` : `Bank ${num(bankV.balance)}`;
+    // (No place before any result: four seats level on 500 read "T1 of 4".)
+    bold = gl.field.length > 1 && bankV.nights.length ? `${place(you)} of ${gl.field.length} · Bank ${num(bankV.balance)}` : `Bank ${num(bankV.balance)}`;
     const B = bankV.bonus;
     // Playing together and behind (the user, 2026-12-11: strict stays strict): no bet is yours to place until you've seen the episode
     // before, so the line says what to watch and when the week locks.
@@ -1301,7 +1302,7 @@ function SaidBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
                 <p className="mt-2 text-[14px] text-muted-foreground">
                   {answerIds.map((id) => firstName(nameOf(id))).join(" and ")} {/goes home|voted out|leaves/i.test(x.ask) ? "went home" : "was the answer"}.{" "}
                   {d.bank?.bonus || (typeof x.odds === "number" && x.odds !== 2)
-                    ? `Right pays ×${typeof x.odds === "number" ? x.odds : 2}; a wrong stake is lost${d.bank?.bonus ? ", your bonus bets first" : ""}.`
+                    ? `Right wins ${(typeof x.odds === "number" ? x.odds : 2) - 1}× the stake; a wrong stake is lost${d.bank?.bonus ? ", your bonus bets first" : ""}.`
                     : `Right: ${x.points ?? 0} points and your stake won; wrong: your stake lost.`}
                 </p>
               )}

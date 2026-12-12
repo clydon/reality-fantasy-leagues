@@ -374,7 +374,8 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     if (design.last === "points" || design.last === "week") {
       last.words = signed(w);
       last.tone = w > 0 ? "up" : w < 0 ? "down" : "flat";
-      last.unit = design.value === "worth" ? "" : Math.abs(w) === 1 ? "pt" : "pts";
+      // (A bank's night is the bank's move, never "pts".)
+      last.unit = design.value === "worth" || g.page?.facts.bank != null ? "" : Math.abs(w) === 1 ? "pt" : "pts";
     }
     if (design.last === "week" && best && best.playerId === you.playerId && w > 0) {
       last.words = "Won it";

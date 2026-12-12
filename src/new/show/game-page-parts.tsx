@@ -275,7 +275,12 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
   // `start`: open to choose even when every question has an answer (the finale's: an answer that went home is due again).
   const [editing, setEditing] = useState<boolean | null>(start ? true : null);
   const open = d?.questions.filter((q) => q.status === "open") ?? [];
-  const done = open.length > 0 && open.every(answerComplete);
+  // A betting pool with bonus bets (the review of 2026-12-12: the form stayed open after saving unless the optional ticket was placed
+  // too): its bets are placed once any has a stake, whatever's left unanswered.
+  const bonusBank = d?.bank?.bonus ? d.bank : null;
+  const stakeOn = (q: (typeof open)[number]) => (q.mine && typeof q.mine === "object" && typeof (q.mine as { stake?: unknown }).stake === "number" ? (q.mine as { stake: number }).stake : 0);
+  const bets = bonusBank ? open.filter((q) => q.stakeRoom != null && stakeOn(q) > 0) : [];
+  const done = bonusBank ? bets.length > 0 : open.length > 0 && open.every(answerComplete);
   // Whether it was all in when the page opened: a week's picks finished on this visit stay open, never folding away under the thumb
   // as the last pick saves (each saves on its tap: questions.tsx savesOnTap).
   const [doneAtStart, setDoneAtStart] = useState<boolean | null>(null);
@@ -287,6 +292,50 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     landed.current = true;
     if (new URLSearchParams(window.location.search).get("to") === "move") requestAnimationFrame(() => document.getElementById("gp-move")?.scrollIntoView({ block: "start" }));
   }, [d]);
+  if (d && bonusBank && done && editing !== true && (editing === false || doneAtStart === true)) {
+    // Tonight's bets as placed: a row a bet (who or what, the stake, what it wins), then the bonus bets left and what's at risk, the
+    // same figures the sheet's head counts (its markers too, so one read serves both).
+    const cast = new Map(d.cast.map((c) => [c.id, c]));
+    const staked = bets.reduce((n, q) => n + stakeOn(q), 0);
+    const left = Math.max(0, bonusBank.bonus!.each - staked);
+    const fromBank = Math.max(0, staked - bonusBank.bonus!.each);
+    const said = (q: (typeof open)[number]) => {
+      const m = q.mine as { answer?: unknown; legs?: unknown };
+      if (Array.isArray(m.legs)) return `A ticket of ${m.legs.length}`;
+      const a = typeof m.answer === "string" ? m.answer : "";
+      return cast.get(a)?.name ?? a.charAt(0).toUpperCase() + a.slice(1);
+    };
+    const wins = (q: (typeof open)[number]) => {
+      const m = q.mine as { legs?: unknown };
+      const times = Array.isArray(m.legs) && q.ticket ? (q.ticket.pays[m.legs.length - q.ticket.min] ?? 0) : (typeof q.odds === "number" ? q.odds : 2) - 1;
+      return Math.round(stakeOn(q) * times * 10) / 10;
+    };
+    return (
+      <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="questions" data-questions-state="saved" data-sheet-episode={d.episode ?? ""}>
+        <ul data-bets-placed>
+          {bets.map((q) => (
+            <li key={q.id} data-bet-placed={q.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5">
+              <span className="min-w-0">
+                <b className="block truncate text-[16px]">{said(q)}</b>
+                <small className="block truncate text-[13px] text-muted-foreground">{q.ask}</small>
+              </span>
+              <span className="flex-none text-right text-[13.5px] text-muted-foreground">
+                <b className="type-num text-[16px] text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-[16px] text-foreground">+{wins(q)}</b>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-[14px] leading-snug text-muted-foreground">
+          <span data-bank-risk>
+            {left > 0 ? `${left} bonus bets still to place` : `All ${bonusBank.bonus!.each} bonus bets placed`} · {fromBank ? `${fromBank} of your bank at risk` : "nothing at risk"}
+          </span>
+        </p>
+        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-[3px]">
+          {left > 0 ? "Place the rest" : "Change your bets"}
+        </button>
+      </section>
+    );
+  }
   if (d && done && editing !== true && (editing === false || doneAtStart === true)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (

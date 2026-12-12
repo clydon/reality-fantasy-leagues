@@ -41,3 +41,39 @@ solo end 4/4, bots mid 33/33, strict mid 31/31, strict end 21/22, the watch alon
 - "Questions · points" under the title; "pts" in the standings' chase line and the grid's PTS for a bank; `50.0` on the watch along.
 - The watch along's Tonight doesn't list tonight's bets; Start a game's ledger words; pushes for bets (the spec's "Left out").
 - The user's three calls (the spec): the economy, at zero, a seat behind playing together.
+
+## The second pass: the new rules (2026-12-12)
+
+The rules changed after the story (e3b-spec.md, "The new rules": a bank plus bonus bets each episode), so the round ran once more on
+them: built, six ways, three reviewers, one batch.
+
+**The six-way pass on the build as first tuned** (bank limit 50, the ticket two legs): every mark's checks passed in all six runs
+except one rule, "no one night bigger than a third of the winner's gain" (+300 nights against gains of 700 to 820; once it decided a
+winner, by 20). The user's answer (2026-12-12): **at most half the bonus bets on any one bet**, so a night is played across its bets.
+In the spec it is each bet's own most (`wager: 50`), Start a game's fourth setting, "Most on one bet".
+
+**The three reviewers** (.ui-atlas/review/e3b2/review.md: 288 screen entries; 20 broken, all two defects):
+
+| Found | By | Done in the batch |
+|---|---|---|
+| Tonight's row and the Games card say "0 pts" whatever the night did (19 screens) | first-mid, eve-end | fixed for every game of questions: the night is its answers' points (game-view.ts); a bank's has no "pts" |
+| The sheet is 4.6 screens for three bets: each stake a screen below its question | moves, first-mid | a pick of one person folds to that person with Change, the stake straight under it |
+| "pays ×3" beside "wins twice what you stake" beside "+100": three figures | moves | one figure, what a right stake wins: `wins 2×` on the bet's head, `Right wins +100` under the stake |
+| The bets read as placed only when the optional ticket was placed too | moves | placed once any stake is saved: a row a bet (who, the stake, what it wins), the bonus bets left, what's at risk |
+| A stake at nothing says "Pick a stake to see what it wins" over a slider that can't move | moves, first-mid | one line: where tonight's stakes went and what to lower (or to add from the bank) |
+| Strict and behind: three surfaces, three answers to when the bets open | first-mid | said once at the sheet's head ("2 bets open once you've seen Episode 7. The rest is open now."); a leg that waits can't go on a ticket |
+| The first look says "500 to bet with, all season" | moves, first-mid | "to start, and 100 bonus bets each episode" |
+| "T1 of 4" before any result; "Bank 1120" and "Bank 1,120" on one screen | moves, eve-end | no place before a result; one way to write a bank |
+| The season graph's axis runs from 0, not the start; a seat that never bet reads "Best night Ep 1, 0" | eve-end | the axis starts at the lowest bank, the start labelled; "No night moved your bank: it stayed on 500" |
+| Alone: "660 of your 500" reads as a fraction; the finale's last screen says "660." | eve-end | "660 from your 500"; "You finish on 660, up 160 from your 500." |
+| The reveal's beat is only a net | first-mid, eve-end | a night with a cover always says it ("Your bonus bets covered 100 · bank 250") |
+| Start a game: "A guess can take" contradicts the bank's limit; the first control has no label | moves | it is "Most on one bet" now (the user's rule); "Everyone starts with" labelled |
+
+**Listed, not chased (BACKLOG 466):** a seat behind at its own pace is led to Reveal past bets that then lapse (the reveal's button
+above the unplaced sheet, Tonight's strip, the reveal's last screen: every game's own-pace move, one design); the reveal's beat as a
+row a bet; "What happened" never says whether an idol was found; a "0" in the standings' grid meaning four things; alone still ranked
+("1st", "1 first") outside the game page; a seat waiting on others at the end (its page says "still to play" twice, Tonight nothing);
+the Games card's chase line once a seat's season is played; the other seats unnamed in the season graph; the sheet's head not pinned
+while scrolling; Tonight's strip "All set" with bonus bets unplaced; Manage this game calling it "Prediction Sheet"; Start a game's bet
+rows not saying what each pays, and no "typical season" line in the example (no honest number for it yet); the Saved toast over Your
+moves' row; the watch along's bar still showing after its episode in the test frames.

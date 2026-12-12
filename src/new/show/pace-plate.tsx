@@ -382,6 +382,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
       const b = x.gameType === "active-roster" ? bestLineup(y, slotsOf(x)) : null;
       // (At the end the yardstick is the season's: no "so far", round e3f.)
       const sofar = x.over ? "" : " so far";
+      // Alone with a bank: the bank against its start (the review of 2026-12-12: the finale's last screen said "660.").
+      const bank0 = typeof x.page.facts.bank === "number" ? x.page.facts.bank : null;
+      if (bank0 != null) return x.over ? `You finish on ${y.total}, ${y.total === bank0 ? "level with" : `${y.total > bank0 ? "up" : "down"} ${Math.round(Math.abs(y.total - bank0) * 10) / 10} from`} your ${bank0}.` : `Bank ${y.total}${sofar}.`;
       return b ? `${b.pct}% of your best lineup${sofar}.` : `${y.total}${sofar}.`;
     }
     // Round e3f: decided as far as everyone else has played, waiting on whoever is still to play (one source with the game page).

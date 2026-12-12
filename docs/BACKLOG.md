@@ -953,7 +953,18 @@ grammar (`game-words/order`: the menu still lists start 100/500/1000 and "At zer
 fixed payout: its prompt is at its 50,000 cap); the campaign generator makes no bank with bonus bets, a limit or a fixed payout;
 "A stake on a guess" shows nothing selected for a fixed payout and overwrites it when tapped; a night that locked while a strict seat
 was behind reads "no bets, bonus bets lapsed" afterwards (why it locked is said before the lock only: no record of where a seat's
-mark was at a lock); the sports betting pools (`sp-bank`, `s-bank`) and Prop bets keep the old bank until they get their own round. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
+mark was at a lock); the sports betting pools (`sp-bank`, `s-bank`) and Prop bets keep the old bank until they get their own round. 
+**Second pass, 2026-12-12 (e3b-check.md "The second pass"):** tuned after six ways (the bank's limit 50, the ticket two legs at ×4),
+then the user's rule, **at most half the bonus bets on any one bet** (each bet's `wager: 50`; Start a game's "Most on one bet");
+three reviewers on 288 screen entries (.ui-atlas/review/e3b2/review.md) and one batch: the false "0 pts" on Tonight's row and the
+Games card (every game of questions), a pick folding to the person picked, one payout figure (`wins 2×`), the bets placed as a row a
+bet, a stake at nothing said, strict and behind said once, the graph's axis from the start, alone "660 from your 500". **Listed from
+the review, not chased:** a seat behind at its own pace is led to Reveal past bets that then lapse (the reveal's button over the
+unplaced sheet, Tonight, the reveal's last screen: every game's own-pace move, one design: M); the reveal's beat as a row a bet;
+"What happened" never says whether an idol was found; the standings grid's "0" for four things; alone still ranked outside the game
+page; a seat waiting on others at the end; the Games card's chase line after a seat's season; the other seats unnamed in the season
+graph; the sheet's head not pinned; the strip's "All set" with bonus bets unplaced; Manage this game's "Prediction Sheet"; Start a
+game's bet rows without their payout; the Saved toast over Your moves' row. **Open:** the Drive-by's Final never says it never bet; "Questions · points", "pts" in the
 chase line, `50.0` on the watch along; the watch along's Tonight without tonight's bets; pushes for bets; Start a game's ledger words
 (after calls 1 and 2). Test-data note: tests/game-spec "every league round-trips" fails on a stale zt league in the copied database
 (BACKLOG 465's note). Size: built; the calls S to M each.

@@ -762,7 +762,7 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   // Tuned after the six-way playthrough (2026-12-12: a +400 night against a winner's gain of 700): 50 from the bank an episode, and
   // the ticket two legs at x4.
   assert.deepEqual(base.spec.score.bank, { start: 500, bonus: 100, most: 50 });
-  assert.deepEqual(base.spec.ask.map((q) => [q.id, q.wager, q.odds, q.pays]), [["boot", "total", 3, undefined], ["imm", "total", 3, undefined], ["idol", "total", undefined, undefined], ["ticket", "total", undefined, [3]]]);
+  assert.deepEqual(base.spec.ask.map((q) => [q.id, q.wager, q.odds, q.pays]), [["boot", 50, 3, undefined], ["imm", 50, 3, undefined], ["idol", 50, undefined, undefined], ["ticket", 50, undefined, [3]]]);
   assert.equal(base.about, "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.");
   assert.ok(!/—/.test(base.about) && !/long shot/i.test(JSON.stringify(base)), "no em dash, no long shots");
   // Its ticket: two legs, x4 (its stake's winnings, 3 times).
@@ -793,7 +793,7 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
     ["start", "Everyone starts with", 500],
     ["bonus", "Bonus bets each episode", 100],
     ["most", "Most from your bank each episode", 50],
-    ["take", "A guess can take", "total"],
+    ["take", "Most on one bet", 50],
   ], "At zero isn't offered while bonus bets are on");
   const ctl = (st, id) => st.controls.find((k) => k.id === id);
   assert.deepEqual(ctl(on, "start").options, [[0, "0"], [250, "250"], [500, "500"], [1000, "1,000"]], "0 only with bonus bets");
@@ -820,7 +820,7 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   assert.deepEqual(s.score.bank, { start: 100, most: 250 });
   ok(s);
   const off = state(s);
-  assert.deepEqual(off.controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", 250], ["take", "total"], ["out", false]]);
+  assert.deepEqual(off.controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", 250], ["take", 50], ["out", false]]);
   assert.deepEqual(ctl(off, "start").options, [[100, "100"], [500, "500"], [1000, "1,000"]]);
   assert.equal(ctl(off, "out").label, "At zero");
   // You're out, then bonus bets on again: nobody's bank is ever out of play, so it goes.
@@ -841,9 +841,10 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   assert.deepEqual(state(sheet).controls.map((k) => [k.id, k.value]), [["start", 100], ["bonus", 0], ["most", "none"], ["take", "total"], ["out", false]]);
   // The example's numbers, with the settings as they stand: a great night without a ticket is the bonus bets and the bank's most on
   // a who-bet that hits ((100 + 100) x 2); never bet, you stay at the start.
-  assert.deepEqual(C.bankExample(base.spec), { start: 500, bonus: 100, most: 50, best: 3, stake: 150, great: 300, never: 500 });
-  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", 100, pg)), { start: 500, bonus: 100, most: 100, best: 3, stake: 200, great: 400, never: 500 });
-  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", "none", pg)), { start: 500, bonus: 100, most: null, best: 3, stake: 600, great: 1200, never: 500 }, "no limit: the whole bank");
+  assert.deepEqual(C.bankExample(base.spec), { start: 500, bonus: 100, most: 50, best: 3, stake: 150, great: 250, never: 500 });
+  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", 100, pg)), { start: 500, bonus: 100, most: 100, best: 3, stake: 150, great: 250, never: 500 }, "three bets of 50 at most");
+  assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "most", "none", pg)), { start: 500, bonus: 100, most: null, best: 3, stake: 150, great: 250, never: 500 }, "no limit from the bank, still 50 a bet");
+  assert.deepEqual(C.bankExample(C.setControl(C.setControl(C.expand(base.spec), "bank", "most", "none", pg), "bank", "take", "total", pg)), { start: 500, bonus: 100, most: null, best: 3, stake: 600, great: 1200, never: 500 }, "no limit at all: the whole bank on one bet");
   assert.deepEqual(C.bankExample(C.setControl(C.expand(base.spec), "bank", "start", 0, pg)), { start: 0, bonus: 100, most: 50, best: 3, stake: 100, great: 200, never: 0 });
   assert.deepEqual(C.bankExample(sheet), { start: 100, bonus: 0, most: null, best: 2, stake: 100, great: 100, never: 100 }, "the old game: even money on the whole bank");
   assert.equal(C.bankExample(C.baseById("sheet").spec), null, "no bank, no example");

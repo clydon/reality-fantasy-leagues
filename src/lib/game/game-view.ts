@@ -518,6 +518,10 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const pick = ahead0 && own?.aheadBlind && !lineup ? (blindPickOf(view, full, me, now) ?? pick0) : pick0;
   const next = lineup?.episode ?? pick?.episode ?? StateLogic.SpoilerLogic.latestWithResults(view) + 1;
   const through = pieces.hasCalls || pieces.hasBingo ? (calls?.through ?? 0) : StateLogic.SpoilerLogic.latestWithResults(view);
+  // A game of questions' last night is its answers' points that episode (kept outside the state: calls.episodes; a bank's, what its
+  // bets did with the bonus bets' cover in). tableOf reads a team's night, so Tonight's row and the Games card said "0 pts" whatever
+  // the night did (the review of 2026-12-12: 19 screens).
+  if (pieces.hasQuestions && calls?.episodes && through >= 1) for (const r of everyone) r.week = calls.episodes.get(r.playerId)?.get(through) ?? 0;
   const progress = catchingUp ? null : weekProgress(full, playerId, userOf, { counts: isPublic });
   const over0 = pieces.hasCalls || pieces.hasBingo ? !!calls?.ended : StateLogic.gameOver(view);
   // A pool whose seats still standing haven't all played to here (behind, at their own pace) isn't decided yet: no champion until

@@ -252,7 +252,7 @@ export function FinalTab({ show, wg, gl, drill, again, recap = null }: { show: S
       <div data-final-tab="solo">
         <section data-solo-season className="rounded-[14px] bg-card p-3.5">
           <b className="block text-[22px] leading-tight">
-            {num(v)} of your {num(bankStart)}
+            {num(v)} from your {num(bankStart)}
           </b>
           <p className="mt-1 text-[13.5px] text-muted-foreground">{v === bankStart ? "Even on the season" : `${v > bankStart ? "Up" : "Down"} ${num(Math.abs(v - bankStart))} on the season`}</p>
         </section>
@@ -503,7 +503,9 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
   const cum = run.map((c, pi) => [startOf[pi], ...c.map((v) => v + startOf[pi])]);
   const placeAt = (pi: number, e: number) => 1 + cum.filter((c, qi) => qi !== pi && c[e + 1] > cum[pi][e + 1]).length;
   const all = cum.flat();
-  const hi = Math.max(...all), lo = Math.min(0, ...all);
+  // The axis starts where the season did (the review of 2026-12-12: a bank's ran from 0, so 500 to 660 sat in the top of an empty
+  // plot): a game that starts from something (a bank) from its lowest point, one that starts from nothing from 0.
+  const hi = Math.max(...all), lo = startOf.some((v) => v > 0) ? Math.min(...all) : Math.min(0, ...all);
   const W = 326, H = 136, L = 40, R = 40, Tp = 10, B = 22;
   const x = (e: number) => L + (e * (W - L - R)) / Math.max(1, T);
   const y = (v: number) => Tp + ((hi - v) * (H - Tp - B)) / Math.max(1, hi - lo);
@@ -530,11 +532,12 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
               ? `${ord(before)} going into the finale · still ${ord(end)} at the end`
               : "Your points after each episode";
   const colour = look.colour(you.userId ?? you.playerId);
+  const banked = typeof wg.page.facts.bank === "number";
   return (
     <section data-your-season className="mt-3 rounded-[14px] bg-card p-3.5">
-      {head(N === 1 ? `Your season · ${plural(you.value, "pt")}` : `Your season · ${placeWords(you)} of ${N} · ${plural(you.value, "pt")}`, story)}
+      {head(N === 1 ? `Your season · ${banked ? `bank ${num(you.value)}` : plural(you.value, "pt")}` : `Your season · ${placeWords(you)} of ${N} · ${banked ? `bank ${num(you.value)}` : plural(you.value, "pt")}`, story)}
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Your points after each episode: ${cum[yi].slice(1).map((v) => num(v)).join(", ")}`} className="mt-2 text-[11px]" data-season-graph="points">
-        {[...new Set([hi, lo])].map((v) => (
+        {[...new Set([hi, lo, ...(start && Math.abs(y(start) - y(hi)) > 12 && Math.abs(y(start) - y(lo)) > 12 ? [start] : [])])].map((v) => (
           <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-muted-foreground">
             {num(v)}
           </text>
@@ -554,12 +557,19 @@ function YourSeason({ show, wg, gl }: { show: ShowData; wg: GameView; gl: Glance
           {num(endV)}
         </text>
       </svg>
+      {/* A seat that never moved its bank (it never bet, or every night came to nothing) has no best or worst night to mark. */}
+      {banked && mine.every((v) => !v) ? (
+        <p data-season-flat className="mt-1 text-[13px] text-muted-foreground">
+          No night moved your bank: it stayed on {num(endV)}
+        </p>
+      ) : (
       <p className="mt-1 text-[13px] text-muted-foreground">
         <i className="mr-1 inline-block size-2.5 rounded-full bg-good align-[-1px]" />
         Best night {epW(best)}, {signed(mine[best])} · {/* The worst night a hollow ring: a low score isn't going home (red is for leaving). */}
         <i className="mr-1 inline-block size-2.5 rounded-full shadow-[inset_0_0_0_2px_var(--muted-foreground)] align-[-1px]" />
         worst {epW(worst)}, {signed(mine[worst])}
       </p>
+      )}
     </section>
   );
 }

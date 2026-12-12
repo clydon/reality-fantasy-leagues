@@ -131,6 +131,8 @@ export interface QuestionView {
   /** Set by the sheet, never the server: the game has bonus bets each episode and this is one of its bets (its stake says what it wins
    *  and never what it loses: the night's bonus bets cover the night's losing stakes first). */
   bonusBets?: boolean;
+  /** Set by the sheet with `bonusBets`: Add from your bank is off and the bank has room tonight (what a stake at nothing can say). */
+  bankCanAdd?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
   ticket: { of: string[]; min: number; max: number; pays: number[] } | null;
