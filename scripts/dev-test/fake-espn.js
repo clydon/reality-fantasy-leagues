@@ -94,7 +94,9 @@ async function start(opts = {}) {
     espn.replays.push(r);
     return r;
   };
-  const teamOf = (id) => espn.teams.find((t) => t.id === id);
+  // A team by its id in `league` (several leagues can share ids: E3's sports tape serves each run its own copy of the NFL), else by its
+  // id alone.
+  const teamOf = (id, league) => (league && espn.teams.find((t) => t.id === id && t.league === league)) || espn.teams.find((t) => t.id === id);
   const rawTeam = (t) => ({ id: t.id, displayName: t.name, shortDisplayName: t.short, name: t.short, location: t.location, abbreviation: t.abbreviation });
   const SLUGS = { pre: [1, "preseason"], regular: [2, "regular-season"], post: [3, "post-season"] };
   const seasonOf = (e) => {
@@ -122,8 +124,8 @@ async function start(opts = {}) {
       const competitors = e.field.map((p, i) => ({ order: i + 1, athlete: { id: p.id, displayName: p.name, ...(p.headshot ? { headshot: { href: p.headshot } } : {}) } }));
       return { id: e.id, date: e.at, name: e.name, shortName: e.name, season: seasonOf(e), status, competitions: [{ id: e.id, date: e.at, status, competitors }] };
     }
-    const home = teamOf(e.home);
-    const away = teamOf(e.away);
+    const home = teamOf(e.home, e.league);
+    const away = teamOf(e.away, e.league);
     return {
       id: e.id,
       date: e.at,
@@ -193,7 +195,7 @@ async function start(opts = {}) {
     const entry = (g, id, lead) => {
       const n = lines.get(id);
       const gb = (lines.get(lead).w - n.w + (n.l - lines.get(lead).l)) / 2;
-      const t = teamOf(id);
+      const t = teamOf(id, league);
       const rec = n.t ? `${n.w}-${n.l}-${n.t}` : `${n.w}-${n.l}`;
       return {
         team: { id, abbreviation: t.abbreviation, displayName: t.name, shortDisplayName: t.short, location: t.location },
@@ -238,7 +240,10 @@ async function start(opts = {}) {
       res.end(JSON.stringify(body));
     };
     const u = new URL(req.url, "http://x");
-    espn.asked.push(u.pathname + u.search);
+    // `before(u)`: the caller brings what's served up to date first (E3's sports tape: its games as of now, sports-tape.js); `quiet`
+    // keeps no list of what was asked (a stand-in that runs for hours).
+    if (opts.before) opts.before(u);
+    if (!opts.quiet) espn.asked.push(u.pathname + u.search);
     if (espn.down) return send(503, { message: "the stand-in ESPN is down" });
     let m;
     if (u.pathname === "/apis/search/v2") {
@@ -285,7 +290,7 @@ async function start(opts = {}) {
       // A team's games, as ESPN's schedule lists them: its season's stage in `seasonType`, only the stage asked (seasontype).
       const league = `${m[1]}/${m[2]}`;
       const id = decodeURIComponent(m[3]);
-      const t = teamOf(id);
+      const t = teamOf(id, league);
       if (!t || t.league !== league) return send(404, { code: 404 });
       const type = Number(u.searchParams.get("seasontype")) || null;
       const events = espn.events
@@ -299,13 +304,16 @@ async function start(opts = {}) {
       return send(200, { team: { id, displayName: t.name }, events });
     }
     if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/teams\/([^/]+)\/roster$/))) {
-      const t = teamOf(decodeURIComponent(m[3]));
+      const t = teamOf(decodeURIComponent(m[3]), `${m[1]}/${m[2]}`);
       if (!t || t.league !== `${m[1]}/${m[2]}`) return send(404, { code: 404 });
       // A position as ESPN gives it: its name, and its abbreviation where the roster says one (`abbr`: the recorded NFL season's).
       const athlete = (p) => ({ id: p.id, displayName: p.name, position: { displayName: p.position, ...(p.abbr ? { abbreviation: p.abbr } : {}) }, ...(p.headshot ? { headshot: { href: p.headshot } } : {}), ...(p.injuries ? { injuries: p.injuries } : {}) });
       return send(200, { athletes: (t.roster || []).map(athlete), coach: [{ id: "1", firstName: "ZT", lastName: "Manager" }] });
     }
     if ((m = u.pathname.match(/^\/apis\/site\/v2\/sports\/([^/]+)\/([^/]+)\/summary$/))) {
+      // `summary(league, event)`: the caller's own summary for a game (E3's sports tape: the recorded one as of its clock), else on.
+      const own = opts.summary ? opts.summary(`${m[1]}/${m[2]}`, u.searchParams.get("event")) : null;
+      if (own) return send(200, own);
       const r = espn.replays.find((x) => x.league === `${m[1]}/${m[2]}` && x.event === u.searchParams.get("event"));
       if (r) {
         if (r.down) return send(503, { message: "the stand-in ESPN is down for this game" });
@@ -318,18 +326,18 @@ async function start(opts = {}) {
       const e = espn.events.find((x) => x.league === `${m[1]}/${m[2]}` && x.id === u.searchParams.get("event"));
       if (!e || (!e.box && !e.clock)) return send(404, { code: 404 });
       const status = statusOf(e);
-      const side = (id, homeAway, score) => ({ homeAway, team: rawTeam(teamOf(id)), score: score == null ? "0" : String(score), ...(e.clock && "possession" in e.clock ? { possession: e.clock.possession === id } : {}) });
+      const side = (id, homeAway, score) => ({ homeAway, team: rawTeam(teamOf(id, e.league)), score: score == null ? "0" : String(score), ...(e.clock && "possession" in e.clock ? { possession: e.clock.possession === id } : {}) });
       if (!e.box) {
         // A game on, without its box: the header (score, status, who has the ball) and the current drive's last play (football's
         // down and distance: its end, as ESPN writes it).
-        const drive = e.clock.down ? { current: { team: rawTeam(teamOf(e.clock.possession)), plays: [{ id: `${e.id}1`, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
+        const drive = e.clock.down ? { current: { team: rawTeam(teamOf(e.clock.possession, e.league)), plays: [{ id: `${e.id}1`, end: { shortDownDistanceText: e.clock.down, downDistanceText: `${e.clock.down} at midfield`, team: { id: e.clock.possession } } }] } } : null;
         return send(200, { header: { id: e.id, season: seasonOf(e), competitions: [{ date: e.at, status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])] }] }, ...(drive ? { drives: drive } : {}) });
       }
       // A table's name where ESPN puts it: football's as `name` ("passing", "rushing": what football.ts's final reads; the recorded
       // NFL season's box scores, espn-snapshot.js), baseball's as `type` ("batting", "pitching").
       const named = m[1] === "football" ? "name" : "type";
       const players = Object.entries(e.box).map(([id, t]) => ({
-        team: rawTeam(teamOf(id)),
+        team: rawTeam(teamOf(id, e.league)),
         statistics: (t.tables || [t]).map((x) => ({ [named]: x.name, labels: x.labels, athletes: x.rows.map((r) => ({ starter: true, athlete: { id: r.id, displayName: r.name, position: { displayName: r.position } }, stats: r.stats })) })),
       }));
       return send(200, { header: { id: e.id, season: seasonOf(e), competitions: [{ status, competitors: [side(e.home, "home", e.score?.[0]), side(e.away, "away", e.score?.[1])] }] }, boxscore: { players }, ...(e.odds ? { pickcenter: [line(e.odds)] } : {}) });
@@ -375,7 +383,7 @@ async function start(opts = {}) {
     }
     return send(404, { code: 404, message: "not in the stand-in" });
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise((r, j) => server.once("error", j).listen(opts.port ?? 0, "127.0.0.1", r));
   espn.url = `http://127.0.0.1:${server.address().port}`;
   espn.close = () => new Promise((r) => server.close(r));
   return espn;

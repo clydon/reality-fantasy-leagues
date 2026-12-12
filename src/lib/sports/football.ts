@@ -1187,6 +1187,9 @@ export class Football extends TeamSport {
       const own = defense === c.home ? puntAt : 100 - puntAt;
       if (own < 20) add(punter, { PUNTIN20: 1 });
     }
+    // A penalty enforced in the offense's own end zone ("PENALTY Intentional Grounding, enforced in End Zone SAFETY."): the
+    // defense's safety, with nobody's tackle.
+    if (kind !== "safety" && sentences.some((x) => /enforced in End Zone,? SAFETY/i.test(x))) safety(null);
     // A hit on the quarterback, once a play: on a pass or a sack.
     if (sk || ["pass", "catch", "incomplete", "interception", "spike"].includes(kind)) for (const id of hitters) add(id, { QBH: 1 });
     return { kind };
@@ -1234,6 +1237,17 @@ export class Football extends TeamSport {
     }
     // A run a penalty took away ("Kingsley Suamataia 10 Yd Pnlty Kenneth Walker III 3 Yd Rush"): nothing counts.
     if (/^.+? \d+ Yd Pnlty /.test(said)) return { kind: "no-play" };
+    // A safety told by who made it ("Kaevon Merriweather Safety"): his side's two points, not allowed by the other side's defense.
+    if ((m = /^(.+?) Safety$/.exec(said)) && m[1] !== "Team") {
+      const id = byName(m[1], c.other(offense));
+      const d = (id ? c.teamOf.get(id) : null) ?? c.other(offense);
+      if (id) add(id, { SAF: 1 });
+      if (d) {
+        add(defenseId(d), { DSTSAF: 1 });
+        c.notAllowed[d] = (c.notAllowed[d] ?? 0) + 2;
+      }
+      return { kind: "safety" };
+    }
     if (/^Team Safety$/.test(said)) {
       const d = c.other(offense);
       if (d) {
@@ -1255,6 +1269,12 @@ export class Football extends TeamSport {
       if (id) c.people.add(id);
       return id ?? null;
     };
+    // The same plays ESPN also tells otherwise (the 2025 season's tape, scripts/dev-test/check-sports-tape.js): "Jared Verse 76 Yd
+    // Return of Blocked Field Goal" (a blocked kick's return), "George Holani Recovered Kickoff in End Zone for a Touchdown" (a kick
+    // left live in the end zone and recovered there by the receiving side: its return, of no yards).
+    text = text
+      .replace(/^(.+?) (\d+) Yd Return of Blocked (Punt|Field Goal)/, "$1 $2 Yd Blocked $3 Return")
+      .replace(/^(.+?) Recovered (Kickoff|Punt) in End Zone for a Touchdown/, "$1 0 Yd $2 Return");
     const d = /^(.+?) Defensive PAT Conversion/.exec(text);
     if (d) {
       // Two points to the defense on the other side's try: not allowed by the other side's defense.
@@ -1470,7 +1490,7 @@ export function readDrives(summary: EspnSummary, raw: DrivePlay[], read: (p: Esp
 /** A field goal made, in Yahoo's bands by distance. */
 export const bandOf = (yards: number) => (yards < 20 ? "FGM0" : yards < 30 ? "FGM20" : yards < 40 ? "FGM30" : yards < 50 ? "FGM40" : "FGM50");
 /** A scoring play's summary with full names, not the play-by-play's ("Malik Willis 1 Yd Run (...)"). */
-export const SUMMARY = /^(?![A-Z][a-z]{0,2}\.[A-Z][a-z])[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)+ (?:\d+ Yd (?:pass from|Run|Interception Return|Fumble Return|Kickoff Return|Punt Return|Blocked|Field Goal)|Defensive PAT Conversion)/;
+export const SUMMARY = /^(?![A-Z][a-z]{0,2}\.[A-Z][a-z])[A-Z][\w'.-]*(?: [A-Z][\w'.-]*)+ (?:\d+ Yd (?:pass from|Run|Interception Return|Fumble Return|Kickoff Return|Punt Return|Blocked|Return of Blocked|Field Goal)|Defensive PAT Conversion|Recovered (?:Kickoff|Punt) in End Zone for a Touchdown)/;
 /** Who has the ball after a kick, a punt, a turnover or a block: whose gains are returns. */
 const RETURNS_OF = new Set<GainKind>(["kick-return", "punt-return", "int-return", "fumble-return", "blocked-return"]);
 

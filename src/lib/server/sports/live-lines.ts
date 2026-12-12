@@ -1,6 +1,7 @@
 import { TeamSport, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
+import { sportsTape } from "./index";
 
 // Live points during games (docs/PLAN-sports-ready.md step 1.1, part 3): each game of a season being played now, its lines so far,
 // from the server's live poller (live-proxy.ts: the one thing that asks ESPN for a live game, at most once a game every 10 s an
@@ -69,9 +70,10 @@ const PARSED_MAX = 100;
  */
 export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Promise<LiveLines | null> {
   const now = o.now ?? Date.now();
-  // A check's request through `next dev` (apiRoute: its stand-in, or none), else what a check in-process set, else ESPN.
+  // A check's request through `next dev` (apiRoute: its stand-in, or none), else what a check in-process set, else a local test
+  // server's tape (sportsTape), else ESPN.
   const asked = requestSports.getStore();
-  const base = asked !== undefined ? asked : standIn;
+  const base = asked !== undefined ? asked : standIn !== undefined ? standIn : (sportsTape() ?? undefined);
   if (base === null) return null;
   const seen = new Set<string>();
   const want: { key: string; sport: TeamSport; host: "site"; url: string }[] = [];

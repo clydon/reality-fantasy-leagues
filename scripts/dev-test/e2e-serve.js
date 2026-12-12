@@ -4,9 +4,11 @@
 // gate, a pass of looks); a fix being tried page by page is quicker on the dev server. Its own build folder (NEXT_DIST_DIR=.next-prod)
 // and port, never the dev server's (memory dev-server-running), the AI keys blank.
 //
-//   node scripts/dev-test/e2e-serve.js start  [--port=3103] [--no-build]   builds when the code changed since the last build (src/,
-//        db/, the config and lockfile, committed or not), then serves it in the background; prints its URL. A server on the port from
-//        an older build is stopped first. --no-build serves the last build as it is (said stale when it is).
+//   node scripts/dev-test/e2e-serve.js start  [--port=3103] [--no-build] [--tape=3139]   builds when the code changed since the last
+//        build (src/, db/, the config and lockfile, committed or not), then serves it in the background; prints its URL. A server on
+//        the port from an older build is stopped first. --no-build serves the last build as it is (said stale when it is). --tape:
+//        every sports read goes to E3's sports tape on that port (sports-tape.js serve; the server's SPORTS_TAPE_URL), never ESPN; a
+//        server already up without it (or with another) is started again with it.
 //   node scripts/dev-test/e2e-serve.js build  [--port=3103]                the build alone
 //   node scripts/dev-test/e2e-serve.js status [--port=3103]                up or not, built from which code, stale or not
 //   node scripts/dev-test/e2e-serve.js stop   [--port=3103]
@@ -103,11 +105,13 @@ async function stop(port) {
   console.log(`stopped :${port}`);
 }
 
-async function start(port, { noBuild = false } = {}) {
+async function start(port, { noBuild = false, tape = null } = {}) {
   const now = codeHash();
   const built = readJson(BUILT);
   const st = staleness(port);
-  if (st && st.serving && !st.stale) return console.log(`http://localhost:${port} (serving ${st.builtFrom}, the code as it is)`);
+  const tapeUrl = tape ? `http://127.0.0.1:${tape}` : null;
+  const sameTape = (readJson(servingFile(port)) || {}).tape === (tapeUrl || undefined);
+  if (st && st.serving && !st.stale && sameTape) return console.log(`http://localhost:${port} (serving ${st.builtFrom}, the code as it is${tapeUrl ? `, sports from the tape on :${tape}` : ""})`);
   if (st && st.serving) await stop(port);
   if (!st && (await answers(port))) throw new Error(`:${port} answers but this tool didn't start it: choose another --port`);
   let from = built && built.builtFrom;
@@ -121,14 +125,14 @@ async function start(port, { noBuild = false } = {}) {
     detached: true,
     windowsHide: true,
     stdio: ["ignore", out, out],
-    env: { ...process.env, ...BLANK, NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, BASE: `http://localhost:${port}` },
+    env: { ...process.env, ...BLANK, NEXT_DIST_DIR: DIST, BETTER_AUTH_URL: `http://localhost:${port}`, BASE: `http://localhost:${port}`, ...(tapeUrl ? { SPORTS_TAPE_URL: tapeUrl } : {}) },
   });
   child.unref();
   fs.closeSync(out);
-  fs.writeFileSync(servingFile(port), JSON.stringify({ pid: child.pid, port, builtFrom: from, at: new Date().toISOString(), log }, null, 1));
+  fs.writeFileSync(servingFile(port), JSON.stringify({ pid: child.pid, port, builtFrom: from, at: new Date().toISOString(), log, ...(tapeUrl ? { tape: tapeUrl } : {}) }, null, 1));
   for (let i = 0; i < 240 && !(await answers(port)); i++) await new Promise((ok) => setTimeout(ok, 250));
   if (!(await answers(port))) throw new Error(`:${port} didn't answer within a minute: see ${log}`);
-  console.log(`http://localhost:${port} (serving ${from}${from !== now ? ", OLDER than the code: --no-build" : ""})`);
+  console.log(`http://localhost:${port} (serving ${from}${from !== now ? ", OLDER than the code: --no-build" : ""}${tapeUrl ? `, sports from the tape on :${tape}` : ""})`);
 }
 
 function status(port) {
@@ -146,7 +150,7 @@ if (require.main === module) {
   const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
   const port = Number(opt("port", 3103));
   const cmd = args[0];
-  const go = cmd === "start" ? start(port, { noBuild: args.includes("--no-build") }) : cmd === "build" ? Promise.resolve(build()) : cmd === "stop" ? stop(port) : cmd === "status" ? Promise.resolve(status(port)) : Promise.resolve(console.log("Usage: node scripts/dev-test/e2e-serve.js start|build|status|stop [--port=3103] (see the header comment)"));
+  const go = cmd === "start" ? start(port, { noBuild: args.includes("--no-build"), tape: opt("tape", null) }) : cmd === "build" ? Promise.resolve(build()) : cmd === "stop" ? stop(port) : cmd === "status" ? Promise.resolve(status(port)) : Promise.resolve(console.log("Usage: node scripts/dev-test/e2e-serve.js start|build|status|stop [--port=3103] (see the header comment)"));
   // Left to end on its own (no process.exit: see answers()).
   go.catch((e) => {
     console.error(e.message);

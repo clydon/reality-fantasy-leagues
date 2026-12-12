@@ -9,6 +9,17 @@
 //       season's calendar as the bare scoreboard gives it, every regular-season game (when, home, away, state, score), and each
 //       finished game's box score (ESPN's tables: passing, rushing, receiving... with their labels and every athlete's row).
 //       Sequential, a short pause between calls, the app's own User-Agent (no URL in it: espn.ts). About 200 calls for the NFL.
+//   node scripts/dev-test/espn-snapshot.js record --season=2025 [--league=football/nfl] [--no-post] [--out=<file>]
+//       a whole season that's over (E3's sports tape: scripts/dev-test/sports-tape.js): that season's calendar, every regular-season
+//       and playoff game with its box score, and its players. ESPN keeps no past season's rosters (`roster?season=` answers none),
+//       so each team's roster is everyone in its box scores that season (a player traded midway is on both: the tape serves him on
+//       the team of his latest game as of its clock), each with the position and face ESPN's by-athlete pages give for that season
+//       (offense, defense, special teams), else the position his box rows say. About 330 calls for the NFL.
+//       Lands in ~/rfl-tapes/sports/<sport>-<league>-<season>.json (TAPES_DIR moves it): outside every worktree, shared by lanes.
+//   node scripts/dev-test/espn-snapshot.js record --season=2025 --summaries [--league=football/nfl]
+//       then each of its games' summaries as the app reads them (live-proxy.ts trimSummary: box score, drives and plays, scoring
+//       plays, injuries), gzipped one a game in <recording>/summaries/, and each game's real span from its plays; one kept is never
+//       asked again. The app's football reader makes a final's lines from the plays (field goals by distance, points allowed).
 //   node scripts/dev-test/espn-snapshot.js check [--file=<path>] [--as=football/zt-nfl]
 //       serves the recording through fake-espn.js and reads it back with the app's own client (src/lib/server/sports/espn.ts):
 //       its teams, a roster's people with headshots, the calendar, a week's games and a finished game's box score.
@@ -16,6 +27,7 @@
 // Where it lands: .ui-atlas/fixtures/espn/<sport>-<league>-<YYYY-MM-DD>.json, which is ignored. Real athletes' names and
 // ESPN's headshot URLs stay on this machine and out of the public repo; the headshots themselves are never downloaded (the app
 // shows them from ESPN's resizer, as production does). Nothing here touches the database.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
 
@@ -178,6 +190,220 @@ async function record() {
   return file;
 }
 
+/** Where a whole season's recording lives: the tapes' folder (tapes.js), shared by every lane, never in git. */
+const SEASON_DIR = path.join(process.env.TAPES_DIR || path.join(require("os").homedir(), "rfl-tapes"), "sports");
+const seasonFile = (league, season) => path.join(SEASON_DIR, `${league.replace("/", "-")}-${season}.json`);
+
+/** A position's name from its abbreviation (ESPN's roster names, as the recorded 2026 rosters give them). */
+const POSITION = {
+  QB: "Quarterback", RB: "Running Back", FB: "Fullback", WR: "Wide Receiver", TE: "Tight End", PK: "Place Kicker", K: "Place Kicker", P: "Punter",
+  LS: "Long Snapper", C: "Center", G: "Guard", OT: "Offensive Tackle", OL: "Offensive Lineman", DE: "Defensive End", DT: "Defensive Tackle",
+  NT: "Nose Tackle", LB: "Linebacker", ILB: "Linebacker", OLB: "Linebacker", MLB: "Linebacker", CB: "Cornerback", S: "Safety", FS: "Safety",
+  SS: "Safety", DB: "Defensive Back", DL: "Defensive Lineman",
+};
+
+/**
+ * A season that's over, recorded whole (see the header: `record --season=`): its calendar, its regular season's and playoffs' games
+ * with every box score, and its players from those box scores with their season's position and face.
+ */
+async function recordSeason() {
+  const league = opt("league", "football/nfl");
+  const season = Number(opt("season"));
+  const [sport, slug] = league.split("/");
+  if (!sport || !slug || !Number.isInteger(season)) throw new Error("--season=YYYY (a season that's over) and --league=sport/league");
+  const base = `${SITE}/apis/site/v2/sports/${sport}/${slug}`;
+  const web = `https://site.web.api.espn.com/apis/common/v3/sports/${sport}/${slug}`;
+
+  // The teams (their ids last; names and colours as ESPN gives them now).
+  const listed = await get(`${base}/teams?limit=1000`);
+  const lg = listed?.sports?.[0]?.leagues?.[0];
+  if (!lg) throw new Error(`ESPN lists no teams for ${league}`);
+  const teams = lg.teams
+    .map(({ team: t }) => t)
+    .filter((t) => t.isActive !== false)
+    .map((t) => ({ id: String(t.id), name: t.displayName, short: t.shortDisplayName, location: t.location, abbreviation: t.abbreviation, league, color: t.color ?? null, logo: t.logos?.[0]?.href ?? null, roster: [] }));
+  const teamIds = new Set(teams.map((t) => t.id));
+
+  // That season's calendar, as its scoreboard on a day in it says (mid-October is always its regular season).
+  const day = await get(`${base}/scoreboard?dates=${season}1015`);
+  const now = day?.leagues?.[0];
+  if (now?.season?.year !== season) throw new Error(`ESPN's scoreboard for ${season}-10-15 names season ${now?.season?.year}, not ${season}`);
+  const stages = (now.calendar ?? []).filter((c) => c && typeof c === "object" && c.value != null);
+  const calendar = {
+    season,
+    label: now.season.displayName ?? String(season),
+    now: null,
+    stages: stages.map((c) => ({ type: Number(c.value), name: c.label, from: c.startDate, to: c.endDate })),
+    weeks: stages.flatMap((c) => (c.entries ?? []).map((e) => ({ type: Number(c.value), label: e.label, detail: e.detail ?? null, value: Number(e.value), from: e.startDate, to: e.endDate }))),
+  };
+
+  // Every game of the regular season (type 2) and the playoffs (type 3, unless --no-post). A game between sides that aren't the
+  // league's teams (the Pro Bowl's AFC and NFC) is left out.
+  const kinds = [[2, "regular"], ...(has("no-post") ? [] : [[3, "post"]])];
+  const events = [];
+  for (const [type, stage] of kinds) {
+    for (const w of calendar.weeks.filter((x) => x.type === type)) {
+      const sb = await get(`${base}/scoreboard?seasontype=${type}&week=${w.value}&dates=${season}&limit=100`);
+      for (const e of sb?.events ?? []) {
+        const c = e.competitions?.[0];
+        const side = (h) => c?.competitors?.find((x) => x.homeAway === h);
+        const home = side("home"), away = side("away");
+        if (!teamIds.has(String(home?.team?.id)) || !teamIds.has(String(away?.team?.id))) continue;
+        const state = c?.status?.type?.state ?? "pre";
+        const num = (x) => (x?.score == null || x.score === "" ? null : Number(typeof x.score === "object" ? x.score.value ?? x.score.displayValue : x.score));
+        const note = c?.notes?.[0]?.headline ?? null;
+        events.push({
+          league, id: String(e.id), at: e.date, home: String(home.team.id), away: String(away.team.id), state,
+          ...(state !== "pre" ? { score: [num(home), num(away)] } : {}),
+          stage, season, week: w.value, name: e.shortName ?? e.name ?? null, ...(note ? { note } : {}),
+          ...(c?.status?.type?.name === "STATUS_POSTPONED" || c?.status?.type?.name === "STATUS_CANCELED" ? { off: true } : {}),
+        });
+      }
+      process.stdout.write(`\r[espn] ${stage} week ${w.value}: ${events.length} games so far   `);
+    }
+  }
+  process.stdout.write("\n");
+  const notOver = events.filter((e) => e.state !== "post");
+  if (notOver.length) console.log(`[espn] ${notOver.length} games aren't over (${notOver.slice(0, 3).map((e) => e.name).join(", ")}): is ${season} over?`);
+
+  // Each game's box score: ESPN's tables, each athlete's row (fake-espn's `box`).
+  let n = 0;
+  for (const e of events.filter((x) => x.state === "post")) {
+    const s = await get(`${base}/summary?event=${e.id}`);
+    const box = {};
+    for (const side of s?.boxscore?.players ?? []) {
+      const team = String(side.team?.id ?? "");
+      if (!team) continue;
+      box[team] = {
+        tables: (side.statistics ?? []).map((t) => ({
+          name: t.name,
+          labels: t.labels ?? [],
+          rows: (t.athletes ?? []).filter((a) => a.athlete?.id).map((a) => ({ id: String(a.athlete.id), name: a.athlete.displayName, position: null, stats: (a.stats ?? []).map(String) })),
+        })),
+      };
+    }
+    if (Object.keys(box).length) e.box = box;
+    process.stdout.write(`\r[espn] box scores ${++n}   `);
+  }
+  process.stdout.write("\n");
+
+  // The season's players from ESPN's by-athlete pages (its position and face that season), each page once.
+  const known = new Map();
+  for (const category of ["offense", "defense", "specialTeams"]) {
+    for (let page = 1; page <= 3; page++) {
+      const p = await get(`${web}/statistics/byathlete?category=${category}&season=${season}&seasontype=2&isqualified=false&limit=1000&page=${page}`);
+      for (const x of p?.athletes ?? []) {
+        const a = x.athlete;
+        if (!a?.id || known.has(String(a.id))) continue;
+        known.set(String(a.id), { abbr: a.position?.abbreviation ?? null, position: a.position?.displayName ?? null, headshot: a.headshot?.href ?? null });
+      }
+      if (page >= (p?.pagination?.pages ?? 1)) break;
+    }
+  }
+  console.log(`[espn] ${known.size} players on ESPN's ${season} by-athlete pages`);
+
+  // Each team's roster: everyone in its box scores, with that season's position (else the one their rows say) and face.
+  const guess = (tables) =>
+    tables.has("passing") ? "QB" : tables.has("kicking") ? "PK" : tables.has("punting") ? "P" : tables.has("rushing") && !tables.has("receiving") ? "RB" : tables.has("receiving") ? "WR" : tables.has("defensive") || tables.has("interceptions") ? "DB" : null;
+  const seen = new Map(); // team -> Map(id -> { name, tables })
+  for (const e of events)
+    for (const [tid, b] of Object.entries(e.box ?? {})) {
+      if (!seen.has(tid)) seen.set(tid, new Map());
+      const m = seen.get(tid);
+      for (const tb of b.tables ?? [])
+        for (const r of tb.rows ?? []) {
+          const x = m.get(r.id) ?? { name: r.name, tables: new Set() };
+          x.tables.add(tb.name);
+          m.set(r.id, x);
+        }
+    }
+  let guessed = 0;
+  for (const t of teams)
+    for (const [id, x] of seen.get(t.id) ?? []) {
+      const k = known.get(id);
+      const abbr = k?.abbr ?? guess(x.tables);
+      if (!k?.abbr) guessed++;
+      t.roster.push({ id, name: x.name, position: k?.position ?? POSITION[abbr] ?? null, abbr, headshot: k?.headshot ?? `https://a.espncdn.com/i/headshots/${sport === "football" ? "nfl" : slug}/players/full/${id}.png`, jersey: null, group: null, status: "active" });
+    }
+  const people = new Set(teams.flatMap((t) => t.roster.map((p) => p.id))).size;
+  const file = opt("out") ? path.resolve(opt("out")) : seasonFile(league, season);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const snapshot = {
+    schemaVersion: 1,
+    recordedAt: new Date().toISOString(),
+    source: `ESPN's public site API, the ${season} season recorded whole once for local tests (scripts/dev-test/espn-snapshot.js record --season); stays out of git`,
+    league,
+    season,
+    leagues: [{ league, name: lg.name, short: lg.abbreviation ?? lg.shortName ?? null }],
+    teams,
+    events,
+    calendars: { [league]: calendar },
+  };
+  fs.writeFileSync(file, JSON.stringify(snapshot));
+  console.log(`[espn] ${league} ${calendar.label}: ${teams.length} teams, ${people} people (${guessed} positions from their box rows), ${events.length} games (${events.filter((e) => e.box).length} box scores) in ${calls} calls`);
+  console.log(`[espn] wrote ${file} (${Math.round(fs.statSync(file).size / 1024)} KB)`);
+  return file;
+}
+
+/** A whole season's games' summaries, beside its recording: one gzipped file a game (<season file without .json>/summaries/<id>.json.gz). */
+const summariesDir = (file) => file.replace(/\.json$/, "") + path.sep + "summaries";
+
+/**
+ * Each finished game's summary for a season recorded whole (`record --season=… --summaries`): ESPN's summary cut to what the app's
+ * readers read (src/lib/server/sports/live-proxy.ts trimSummary: its header, box score, drives and their plays, scoring plays,
+ * injuries), gzipped beside the recording, each game asked once (one kept already is skipped). Then each game's real span in the
+ * recording (its first and last play, and when it turned final: espn-replay.js bounds), so a tape knows when a game was being
+ * played. The app's football reader makes a final's lines from these plays (a kicker's field goals by distance, a defense's points
+ * allowed, safeties, blocks), as it does from ESPN's own.
+ */
+async function recordSummaries() {
+  const league = opt("league", "football/nfl");
+  const season = Number(opt("season"));
+  const file = opt("out") ? path.resolve(opt("out")) : seasonFile(league, season);
+  if (!fs.existsSync(file)) throw new Error(`no recording ${file}: record --season=${season} first`);
+  const snap = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [sport, slug] = snap.league.split("/");
+  const base = `${SITE}/apis/site/v2/sports/${sport}/${slug}`;
+  const root = path.join(__dirname, "..", "..");
+  const app = require("jiti")(__filename, { alias: { "@": path.join(root, "src") } });
+  const { trimSummary } = app("../../src/lib/server/sports/live-proxy.ts");
+  const { sportOf } = app("../../src/lib/sports/index.ts");
+  const replay = require("./espn-replay");
+  const kind = sportOf(snap.league);
+  const dir = summariesDir(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const zlib = require("zlib");
+  let asked = 0, kept = 0, spans = 0;
+  for (const e of snap.events.filter((x) => x.state === "post")) {
+    const out = path.join(dir, `${e.id}.json.gz`);
+    let s = null;
+    if (fs.existsSync(out)) s = JSON.parse(zlib.gunzipSync(fs.readFileSync(out)).toString("utf8"));
+    else {
+      const raw = await get(`${base}/summary?event=${e.id}`);
+      asked++;
+      if (!raw) continue;
+      s = trimSummary(raw);
+      fs.writeFileSync(out, zlib.gzipSync(JSON.stringify(s)));
+      kept++;
+    }
+    try {
+      const b = replay.bounds(s, kind);
+      if (Number.isFinite(b.first) && Number.isFinite(b.end)) {
+        Object.assign(e, { first: new Date(b.first).toISOString(), last: new Date(b.last).toISOString(), end: new Date(b.end).toISOString() });
+        spans++;
+      }
+    } catch {
+      /* no plays to bound it: the tape's own length stands */
+    }
+    process.stdout.write(`\r[espn] summaries: ${kept} kept, ${asked} asked, ${spans} spans   `);
+  }
+  process.stdout.write("\n");
+  snap.summaries = path.basename(dir);
+  fs.writeFileSync(file, JSON.stringify(snap));
+  const size = fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
+  console.log(`[espn] ${snap.events.filter((x) => x.state === "post").length} games: ${kept} summaries kept now (${asked} calls), ${spans} with their span; ${dir} (${Math.round(size / 1024)} KB)`);
+}
+
 /** The newest recording for a league (or the file asked for). */
 function latest(league = "football/nfl", file) {
   if (file) return path.resolve(file);
@@ -304,11 +530,11 @@ function leadersFrom(j, { teamIds = null, games = j.events } = {}) {
   return { requestedSeason: { year: 2026, displayName: "2026" }, categories: cats, athletes };
 }
 
-module.exports = { latest, forFake, leadersFrom, DIR };
+module.exports = { latest, forFake, leadersFrom, DIR, SEASON_DIR, seasonFile, summariesDir };
 
 if (require.main === module) {
   const cmd = args[0];
-  (cmd === "record" ? record() : cmd === "check" ? check() : Promise.reject(new Error("usage: record | check (see the header)"))).catch((e) => {
+  (cmd === "record" ? (opt("season") ? (has("summaries") ? recordSummaries() : recordSeason()) : record()) : cmd === "check" ? check() : Promise.reject(new Error("usage: record | check (see the header)"))).catch((e) => {
     console.error(e.message || e);
     process.exitCode = 1;
   });

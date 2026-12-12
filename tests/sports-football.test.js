@@ -357,6 +357,32 @@ test("whose it is: a safety on a return, a touchdown off a muffed punt, a defens
   assert.deepEqual([l["def:1"].PA ?? 0, l["def:2"].PA], [0, 12], "the away side's defense allowed neither the safety nor the defensive two");
 });
 
+// Found by E3's sports tape (scripts/dev-test/check-sports-tape.js: the 2025 season's 285 games through the reader, each defense's
+// points allowed restated from ESPN's scoring plays): ESPN tells these plays in forms the reader didn't take, so the other side's
+// defense was charged with the points and the scoring defense lost its safety or touchdown.
+test("other ways ESPN tells a score: a safety by name, a grounding safety, a blocked kick's return, a kick recovered in the end zone", () => {
+  const game = made([
+    // A safety told by who made it ("Kaevon Merriweather Safety"): the home defense's.
+    { type: "Safety", text: "Dee Def Safety", score: [0, 2] },
+    // Intentional grounding in the end zone: the home defense's safety, nobody's tackle.
+    { type: "Safety", text: "A.Arm pass incomplete short left.PENALTY Intentional Grounding, enforced in End Zone SAFETY.", score: [0, 4] },
+    // A blocked field goal returned for a touchdown, told "Return of Blocked Field Goal": not allowed by the away defense.
+    { type: "Blocked Field Goal Touchdown", text: "Fay Free 76 Yd Return of Blocked Field Goal (Kip Kick Kick)", score: [0, 11] },
+    // The home side's kickoff left live in the end zone and recovered there by the away side: a kick return's touchdown, allowed.
+    { type: "Fumble Return Touchdown", team: "2", text: "Ray Return Recovered Kickoff in End Zone for a Touchdown (Kit Kicker Kick)", down: 0, los: 35, score: [7, 11] },
+  ]);
+  const plays = football.readPlays(game);
+  assert.equal(plays[1].deltas.h1?.SAF, 1, "the safety is Dee Def's");
+  assert.equal(plays[1].deltas["def:2"]?.DSTSAF, 1);
+  assert.equal(plays[2].deltas["def:2"]?.DSTSAF, 1, "grounding in the end zone: the defense's safety");
+  assert.deepEqual([plays[3].deltas.h3?.DTD, plays[3].deltas["def:2"]?.DSTTD, plays[3].deltas.h6?.XPM], [1, 1, 1], "the blocked kick's return: Fay Free's touchdown, the home defense's, Kip Kick's extra point");
+  assert.deepEqual([plays[4].deltas.a6?.KRTD, plays[4].deltas["def:1"]?.DSTTD, plays[4].deltas.a4?.XPM], [1, 1, 1], "the kick recovered in the end zone: Ray Return's return touchdown, the away side's, Kit Kicker's extra point");
+  const l = football.reduce(plays).lines;
+  // The home side's 11: two safeties and a blocked kick's return (its extra point allowed); the away side's 7, a return, allowed.
+  assert.deepEqual([l["def:1"].PA, l["def:2"].PA], [1, 7]);
+  assert.equal(l["def:2"].DSTSAF, 2);
+});
+
 // Step 2.2 (BACKLOG 214): the NFL's fantasy playoffs leave out its regular season's last week (Week 18's rested starters); a check's
 // stand-in league reads as the NFL; college football's and every other league's leave none out.
 test("the NFL's fantasy playoffs end a week before its regular season does; nobody else's", () => {

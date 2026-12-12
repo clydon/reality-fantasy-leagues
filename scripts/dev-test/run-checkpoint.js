@@ -25,7 +25,9 @@
 //
 // Generic on purpose: the schema is read, never listed, so a new table hanging off a season or a game is taken without a change
 // here. The one link without a foreign key (season_air_dates.season_id) is in EXTRA_LINKS. Rows that only point at the run through
-// JSON or a text column (a sport's league name) aren't the run's. Local databases only (the callers refuse anything else).
+// JSON or a text column aren't the run's, but for a sport's: `sportsLeague` (E3's sports tape: a run's own zt league) adds every row
+// kept by that league's name (SPORTS_TABLES: its games and their lines, who revealed which score, follows, places, plays). Local
+// databases only (the callers refuse anything else).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const zlib = require("zlib");
@@ -63,10 +65,17 @@ async function schemaOf(db) {
   return (SCHEMA = { fks, pk, cols });
 }
 
+/** The tables a sport's league keeps rows in by its name (a text column, no foreign key to the run). */
+const SPORTS_TABLES = ["sports_events", "sports_shown", "sports_places", "sports_watching", "sports_recordings", "sports_plays", "sports_laps", "team_follows"];
+
 /** A run's roots: its show (and so its seasons) by slug, and every game on that show (a league names its show by slug in its state,
- *  not by a foreign key). `leagueIds` adds games by id. */
-function rootsOf({ showSlug, slugPrefix, leagueIds = [] }) {
+ *  not by a foreign key). `leagueIds` adds games by id; `sportsLeague` (a zt league: "football/zt-e2e-<run>") its rows by name. */
+function rootsOf({ showSlug, slugPrefix, leagueIds = [], sportsLeague }) {
   const roots = [];
+  if (sportsLeague) {
+    if (!/^[a-z]+\/zt-/.test(sportsLeague)) throw new Error(`${sportsLeague}: only a zt league's rows`);
+    for (const table of SPORTS_TABLES) roots.push({ table, where: "league = $1", params: [sportsLeague] });
+  }
   if (showSlug) {
     roots.push({ table: "shows", where: "slug = $1", params: [showSlug] });
     roots.push({ table: "leagues", where: "state->'settings'->>'showId' = $1", params: [showSlug] });
@@ -217,7 +226,7 @@ function read(file) {
   return JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString("utf8"));
 }
 
-module.exports = { capture, restore, rootsOf, write, read, sizes, shiftJson, shiftTime, EXTRA_LINKS };
+module.exports = { capture, restore, rootsOf, write, read, sizes, shiftJson, shiftTime, EXTRA_LINKS, SPORTS_TABLES };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
@@ -228,7 +237,7 @@ if (require.main === module) {
   const url = (process.env.AUTH_DATABASE_URL || "").replace(/\/([^/?]+)(\?.*)?$/, (m, d, q) => `/${opt("db", d)}${q ?? ""}`);
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("run-checkpoint runs against a local database only");
   const ztOnly = (roots) => {
-    for (const r of roots) for (const p of r.params || []) if (!String(p).startsWith("zt-")) throw new Error(`only zt- rows: ${p} isn't one`);
+    for (const r of roots) for (const p of r.params || []) if (!/^(zt-|[a-z]+\/zt-)/.test(String(p))) throw new Error(`only zt- rows: ${p} isn't one`);
   };
   const go = async () => {
     if (cmd === "sizes") {
