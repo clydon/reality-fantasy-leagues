@@ -959,8 +959,9 @@ then the user's rule, **at most half the bonus bets on any one bet** (each bet's
 three reviewers on 288 screen entries (.ui-atlas/review/e3b2/review.md) and one batch: the false "0 pts" on Tonight's row and the
 Games card (every game of questions), a pick folding to the person picked, one payout figure (`wins 2×`), the bets placed as a row a
 bet, a stake at nothing said, strict and behind said once, the graph's axis from the start, alone "660 from your 500". **Listed from
-the review, not chased:** a seat behind at its own pace is led to Reveal past bets that then lapse (the reveal's button over the
-unplaced sheet, Tonight, the reveal's last screen: every game's own-pace move, one design: M); the reveal's beat as a row a bet;
+the review, not chased:** ~~a seat behind at its own pace is led to Reveal past bets that then lapse~~ (designed and built 2026-12-12:
+e3b-reveal-spec/-first-view/-check.md; the move first while it's undone, Reveal asks "Have you started Ep 6?", Tonight's check reads
+every game of questions; waiting on the user's review: https://claude.ai/artifact/C67BowTxjDt8c5vAfehpE6); the reveal's beat as a row a bet;
 "What happened" never says whether an idol was found; the standings grid's "0" for four things; alone still ranked outside the game
 page; a seat waiting on others at the end; the Games card's chase line after a seat's season; the other seats unnamed in the season
 graph; the sheet's head not pinned; the strip's "All set" with bonus bets unplaced; Manage this game's "Prediction Sheet"; Start a

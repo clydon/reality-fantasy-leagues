@@ -18,7 +18,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
-import { catchingUpIn, hasPacePlate, movedIn } from "./pace-plate";
+import { catchingUpIn, hasPacePlate, movedIn, moveWordOf } from "./pace-plate";
 import { showLabel } from "./react";
 import { pickWords } from "./pick-words";
 import { dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
@@ -188,13 +188,17 @@ export function stripState(show: ShowData): StripState | null {
     if (own) return { ...own, line: own.line ?? null };
     const lineup = !!g.lineup && !g.pick;
     const more = mine.length + open.length - 1;
+    // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet) goes to its sheet on
+    // the game page, in its own words.
+    const w = moveWordOf(g);
+    const sheetMove = w === "bets" || w === "answers";
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
-      title: `${lineup ? "Set your lineup" : "Pick who stays"}${more > 0 ? ` · ${more} more` : ""}`,
+      title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${more > 0 ? ` · ${more} more` : ""}`,
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
       line: "Until you start watching",
-      open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId },
+      ...(sheetMove ? { href: `${paths.gamePage(show.header?.seasonId ?? "", g.leagueId)}?to=move` } : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
     };
   }
   const n = open[0]?.episode ?? up?.number ?? null;

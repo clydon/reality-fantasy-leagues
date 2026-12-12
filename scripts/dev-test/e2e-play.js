@@ -3826,12 +3826,58 @@ async function openExtras(r, dir) {
  *  to says why. Rows like EXTRAS's, so ui-review.js packs them the same way. */
 const FLOWS = [
   {
+    key: "pace-ask",
+    what: "a seat behind at its own pace with its next move undone: the behind card leads with the move; Reveal asks whether it has started the episode (Not yet: the move; Yes: the reveal); the same ask from Tonight (round e3b, the reveal)",
+    play: async (r, dir, seats) => {
+      const rows = [];
+      for (const seat of seats) {
+        const row = { seat: seat.label, arch: seat.arch, key: "pace-ask", what: "the behind card and its ask", file: null, why: null };
+        await asSeat(seat, r.couchId, async (p) => {
+          await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+          await settle(p, "[data-game-page]", { timeout: 20000 });
+          if (!(await p.locator("[data-week-move]").count())) return void (row.why = (await p.locator("[data-week-made]").count()) ? "its move is in: the reveal leads, with the move's line" : "no own-pace move undone at this moment");
+          row.move = ((await textOf(p, "[data-week-move]")) || "").trim();
+          row.file = path.join(dir, `${seat.arch}-f-pace-card.jpg`);
+          await E2E.shot(p, row.file, { pause: 0 });
+          await p.locator("[data-week-reveal]").first().click({ timeout: 5000 }).catch(() => null);
+          await p.locator("[data-pace-ask]").first().waitFor({ timeout: 8000 }).catch(() => null);
+          row.asked = ((await textOf(p, "[role=dialog]:visible")) || "").replace(/\s+/g, " ").slice(0, 240);
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-ask.jpg`), { pause: 0 });
+          // Not yet: the move (the sheet in place, scrolled to), nothing revealed.
+          await p.locator("[data-pace-move]").first().click({ timeout: 5000 }).catch(() => null);
+          await settle(p, null, { quiet: 600, max: 3000 });
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-notyet.jpg`), { pause: 0 });
+          row.ok = /have you started/i.test(row.asked) && /Not yet/.test(row.asked) && /Yes · Reveal/.test(row.asked) && (await p.locator("[data-week-move]").count()) > 0;
+          // The move made (its habit's stakes, through the API; the look puts every row back): the reveal leads again, the move's line
+          // beside it with Change.
+          const k = (await seenOf(r, seat, await stateOf(r.leagueId))) + 1;
+          row.staked = await apiStakes(r, seat, k).catch((e) => `not staked: ${e.message}`);
+          await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+          await settle(p, "[data-game-page]", { timeout: 20000 });
+          row.made = ((await textOf(p, "[data-week-made]")) || "").trim() || null;
+          await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-made.jpg`), { pause: 0 });
+          // Tonight's reveal control asks the same.
+          await tabOf(p, r, "tonight");
+          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|I've watched)/i }).locator("visible=true").first();
+          if (await go.count()) {
+            await go.click({ timeout: 5000 }).catch(() => null);
+            await p.locator("[data-pace-ask]").first().waitFor({ timeout: 8000 }).catch(() => null);
+            row.tonight = ((await textOf(p, "[role=dialog]:visible")) || "").replace(/\s+/g, " ").slice(0, 240);
+            await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-ask-tonight.jpg`), { pause: 0 });
+          }
+        });
+        rows.push(row);
+      }
+      return rows;
+    },
+  },
+  {
     key: "reveal-short",
     what: "a seat behind starting its next reveal with a lineup spot empty: what it's told before revealing locks the lineup",
     play: async (r, dir, seats) => {
       const rows = [];
       for (const seat of seats) {
-        const row = { seat: seat.label, arch: seat.arch, key: "reveal-short", what: FLOWS[0].what, file: null, why: null };
+        const row = { seat: seat.label, arch: seat.arch, key: "reveal-short", what: FLOWS.find((f) => f.key === "reveal-short").what, file: null, why: null };
         await asSeat(seat, r.couchId, async (p) => {
           await tabOf(p, r, "tonight");
           const strip = await textOf(p, "[data-strip]");
@@ -3861,7 +3907,7 @@ const FLOWS = [
       const live = r.seats.find((x) => x.arch === "live");
       const rows = [];
       for (const seat of seats.filter((x) => x.arch !== "live")) {
-        const row = { seat: seat.label, arch: seat.arch, key: "lineup-change", what: FLOWS[1].what, file: null, why: null };
+        const row = { seat: seat.label, arch: seat.arch, key: "lineup-change", what: FLOWS.find((f) => f.key === "lineup-change").what, file: null, why: null };
         rows.push(row);
         const mark = await seenOf(r, seat, st);
         const k = mark + 1;
@@ -3901,7 +3947,7 @@ const FLOWS = [
     play: async (r, dir, seats) => {
       const rows = [];
       for (const seat of seats) {
-        const row = { seat: seat.label, arch: seat.arch, key: "fa-pickup", what: FLOWS[2].what, file: null, why: null };
+        const row = { seat: seat.label, arch: seat.arch, key: "fa-pickup", what: FLOWS.find((f) => f.key === "fa-pickup").what, file: null, why: null };
         rows.push(row);
         await asSeat(seat, r.couchId, async (p) => {
           await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });

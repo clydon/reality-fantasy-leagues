@@ -63,7 +63,9 @@ export interface LeagueProps {
   onManage?: () => void;
   art: { src: string | null; colour: string | null; position: string | null };
   /** Today's reveal, for the behind alert's button: its words, its action, its note. */
-  reveal: { label: string; note: string; busy: boolean; go: () => void } | null;
+  /** The behind card's reveal; at your own pace, the episode's move first while it's undone (`move`) or its line once it's in
+   *  (`made`): round e3b, the reveal. */
+  reveal: { label: string; note: string; busy: boolean; go: () => void; move?: { label: string; go: () => void } | null; made?: { label: string; go: () => void } | null } | null;
   news: boolean;
   firstVisit: boolean;
   waivers: WaiverWeek | undefined;
@@ -405,9 +407,35 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
           {wg.through > 0 ? <>This game holds at {epName(show.words, wg.through, "short")} until you&apos;ve watched</> : <>Watch it to see how your team did</>} · {reveal.note}
         </small>
       </span>
-      <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-[15px] font-extrabold text-chyron-foreground disabled:opacity-60">
-        {reveal.busy ? "Revealing…" : reveal.label}
-      </button>
+      {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
+          until you start watching), the reveal under it, plain; once the move's in, the reveal is the yellow again with the move's line. */}
+      {reveal.move ? (
+        <>
+          <span>
+            <button type="button" data-week-move onClick={reveal.move.go} className="nd-press h-10 w-full rounded-[8px] bg-chyron px-4 text-[15px] font-extrabold text-chyron-foreground">
+              {reveal.move.label}
+            </button>
+            <small className="mt-1 block text-center text-[13px] text-muted-foreground">Open until you start watching</small>
+          </span>
+          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-secondary px-4 text-[15px] font-semibold disabled:opacity-60">
+            {reveal.busy ? "Revealing…" : reveal.label}
+          </button>
+        </>
+      ) : (
+        <>
+          {reveal.made && (
+            <p data-week-made className="text-[14px] leading-snug">
+              {reveal.made.label} ·{" "}
+              <button type="button" onClick={reveal.made.go} className="nd-press min-h-8 font-semibold underline underline-offset-[3px]">
+                Change
+              </button>
+            </p>
+          )}
+          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-[15px] font-extrabold text-chyron-foreground disabled:opacity-60">
+            {reveal.busy ? "Revealing…" : reveal.label}
+          </button>
+        </>
+      )}
     </div>
   );
 }

@@ -245,6 +245,7 @@ async function main() {
         await shot(a.page, "tonight-plate-pick");
         await reveal.click();
         await a.page.locator("[data-pace-ask]").waitFor();
+        check(/Have you started/.test((await a.page.locator("[role=dialog]").last().textContent()) || ""), "the ask: have you started Ep 5? (round e3b, the reveal)");
         await shot(a.page, "tonight-plate-ask");
         // The pick, through the API (the moves sheet is its own check's), then the plate's next step.
         const g5 = ((await alex.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((g) => g.leagueId === leagueId);
@@ -266,7 +267,7 @@ async function main() {
         await a.page.locator('[data-pace-reveal-screen] button:has-text("Skip")').click();
         await a.page.locator("[data-pace-revealed='5']").waitFor();
         await shot(a.page, "revealed-sheet");
-        check((await a.page.locator("[data-pace-next]").textContent())?.includes("Pick for Episode 6"), "the way on is Pick for Episode 6");
+        check(/Make your pick for Episode 6/.test((await a.page.locator("[data-pace-next]").textContent()) || ""), "the way on is Make your pick for Episode 6 (round e3b, the reveal: the game's own move word)");
         check((await a.page.locator("[data-pace-later]").count()) === 1, "and Done for now");
       } finally {
         await a.close();

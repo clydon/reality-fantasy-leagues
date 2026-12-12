@@ -45,9 +45,77 @@ export const hasPacePlate = (g: GameView) => !!(g.ownPace && g.pace && (g.pace.d
  *  asks you to wait on its plate, but nothing locks: the control still reveals it. */
 export const catchingUpIn = (g: GameView) => !!(g.ownPace && g.pace && !g.pace.draft && !g.pace.team && !g.archived && g.catchUp && g.catchUp.latest >= g.catchUp.week);
 
-/** Your move for that episode is in (a game with no weekly move has nothing to make). */
-export const movedIn = (g: GameView) => (g.pick ? !!g.pick.pick : g.lineup ? g.lineup.set : true);
-const lineupIn = (g: GameView | undefined) => !!g?.lineup && !g?.pick;
+/** A game of questions' move for the episode you're on (its sheet: a betting pool's bets, a prediction sheet's answers), or null. */
+const sheetFor = (g: GameView) => (g.sheet && g.sheet.of > 0 && !g.sheet.finale && (!g.catchUp || g.sheet.episode === g.catchUp.week) ? g.sheet : null);
+/** Your move for that episode is in (a game with no weekly move has nothing to make). Round e3b, the reveal: a game of questions'
+ *  too (its sheet: a bank's bets once any stake is placed, other questions once all are answered), never only picks and lineups. */
+export const movedIn = (g: GameView) => {
+  if (g.pick) return !!g.pick.pick;
+  if (g.lineup) return g.lineup.set;
+  const sh = sheetFor(g);
+  return !sh ? true : sh.bank ? sh.answered > 0 : sh.answered >= sh.of;
+};
+/** The move a game asks of you for an episode, in its own word (round e3b, the reveal): bets, a lineup, a pick or answers; null when
+ *  it has none. */
+export type MoveWord = "bets" | "lineup" | "pick" | "answers";
+export const moveWordOf = (g: GameView): MoveWord | null => (g.pick ? "pick" : g.lineup ? "lineup" : sheetFor(g) ? (sheetFor(g)!.bank ? "bets" : "answers") : null);
+/** "Place your bets for Ep 6", "Set your lineup for Ep 6", "Make your pick for Ep 6", "Answer Ep 6's questions". */
+export const moveLabel = (w: MoveWord, ep: string) => (w === "bets" ? `Place your bets for ${ep}` : w === "lineup" ? `Set your lineup for ${ep}` : w === "pick" ? `Make your pick for ${ep}` : `Answer ${ep}'s questions`);
+/** "Your bets for Ep 6 are in", "Your lineup for Ep 6 is set", "Your pick for Ep 6 is in", "Your answers for Ep 6 are in". */
+export const madeLabel = (w: MoveWord, ep: string) => (w === "lineup" ? `Your lineup for ${ep} is set` : w === "pick" ? `Your pick for ${ep} is in` : `Your ${w} for ${ep} are in`);
+/** Go to the move: a lineup or pick in Your moves; a game of questions' sheet on its game page (`?to=move` lands on it; already
+ *  there, it scrolls to it). */
+export function goToMove(g: GameView, seasonId: string, push: (href: string) => void) {
+  const w = moveWordOf(g);
+  if (w === "lineup" || w === "pick") return openMoves(w === "lineup" ? "lineup" : "pool", g.leagueId);
+  const href = paths.gamePage(seasonId, g.leagueId);
+  if (typeof window !== "undefined" && window.location.pathname === href) {
+    document.getElementById("gp-move")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    return;
+  }
+  push(`${href}?to=move`);
+}
+
+/**
+ * The ask when you reveal with a move undone (round e3b, the reveal: docs/design-round/e3b-reveal-spec.md "The ask"): only you know
+ * whether you've started the episode, so it asks that, with two right answers. Not yet: your move (open until you start watching).
+ * Yes: the reveal, the move left unmade (never a move after you've seen it). A betting pool says what's lost, once.
+ */
+export function PaceAsk({ show, open, onOpenChange, ep, missing, busy, onReveal }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; busy: boolean; onReveal: () => void }) {
+  const nav = useNav();
+  const name = ep != null ? epName(show.words, ep, "short") : show.words.ep;
+  const words = missing.map(moveWordOf).filter((w): w is MoveWord => !!w);
+  const w: MoveWord = words.length && words.every((x) => x === words[0]) ? words[0] : "answers";
+  const many = missing.length > 1;
+  const noun = many ? "moves" : w === "answers" ? "answers" : w;
+  const bonus = missing.map((g) => g.sheet?.bank?.bonus ?? 0).reduce((a, b) => a + b, 0);
+  const not = w === "bets" ? "Place my bets" : w === "lineup" ? "Set my lineup" : w === "pick" ? "Make my pick" : many ? "Make my moves" : "Answer them";
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title={`Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
+      <div data-pace-ask className="flex flex-col gap-2">
+        <p className="text-[15px] leading-normal text-muted-foreground">
+          Your {noun} for {name} {noun === "lineup" || noun === "pick" ? "is" : "are"} open until you do.
+          {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${noun === "lineup" || noun === "pick" ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
+        </p>
+        <Btn
+          tone="ink"
+          wide
+          className="mt-2"
+          data-pace-move
+          onClick={() => {
+            onOpenChange(false);
+            if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "", nav.push);
+          }}
+        >
+          Not yet · {not}
+        </Btn>
+        <Btn wide data-pace-reveal-anyway disabled={busy} onClick={onReveal}>
+          {busy ? "Revealing…" : `Yes · Reveal ${name}`}
+        </Btn>
+      </div>
+    </Sheet>
+  );
+}
 const andList = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 export interface PaceReveal {
@@ -104,31 +172,9 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   };
   const start = () => (r && !r.moved ? setAsking(true) : run());
   const missing = r?.games.filter((g) => !movedIn(g)) ?? [];
-  const lineup = missing.length > 0 && missing.every(lineupIn);
   const node = (
     <>
-      <Sheet open={asking} onOpenChange={setAsking} title={`No ${lineup ? "lineup" : "pick"} for ${r ? epName(show.words, r.n, "short") : `${show.words.ep} `}`} subtitle={missing.map((g) => g.name).join(" · ")}>
-        <div data-pace-ask className="flex flex-col gap-2">
-          <p className="text-[15px] leading-normal text-muted-foreground">
-            Without one, {r ? epName(show.words, r.n, "short") : show.words.ep} counts for nothing for you{missing.length > 1 ? " in those games" : ""}.
-          </p>
-          <Btn
-            tone="ink"
-            wide
-            className="mt-2"
-            data-pace-move
-            onClick={() => {
-              setAsking(false);
-              if (missing[0]) openMoves(lineupIn(missing[0]) ? "lineup" : "pool", missing[0].leagueId);
-            }}
-          >
-            {lineupIn(missing[0]) ? "Set your lineup first" : "Pick first"}
-          </Btn>
-          <Btn wide data-pace-reveal-anyway disabled={busy} onClick={run}>
-            {busy ? "Revealing…" : "Reveal anyway"}
-          </Btn>
-        </div>
-      </Sheet>
+      <PaceAsk show={show} open={asking} onOpenChange={setAsking} ep={r?.n ?? null} missing={missing} busy={busy} onReveal={run} />
       <RevealedSheet show={show} done={done} onClose={() => setDone(null)} />
     </>
   );
@@ -353,8 +399,10 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
   const next = done?.reveals[k]?.next ?? null;
-  const lineup = !!g?.lineup && !g?.pick;
   const nav = useNav();
+  // The next episode's move in the game's own words, opening where the game makes it (round e3b, the reveal: "Pick for Ep 7" opened a
+  // pick's sheet for a betting pool).
+  const nextWord: MoveWord = (g && moveWordOf(g)) ?? (g?.lineup && !g?.pick ? "lineup" : "pick");
   const stripGo = useStripGo(show);
   const due0 = stripState(show);
   const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
@@ -424,10 +472,10 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
               data-pace-next
               onClick={() => {
                 onClose();
-                openMoves(lineup ? "lineup" : "pool", g.leagueId);
+                goToMove(g, show.header?.seasonId ?? "", nav.push);
               }}
             >
-              {lineup ? "Set your lineup" : "Pick"} for {epOf(show.words.names, next)}
+              {moveLabel(nextWord, epOf(show.words.names, next))}
             </Btn>
             {owed && (
               <Btn

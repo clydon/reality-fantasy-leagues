@@ -1,5 +1,6 @@
 "use client";
 
+import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
 import { useWithRoles } from "../sports/faces";
@@ -265,7 +266,16 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const paced = !!wg.catchUp && wg.catchUp.latest >= wg.catchUp.week && wg.revealFirst === null;
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
   const [revealing, setRevealing] = useState(false);
+  // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
+  // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
+  // reveal is primary again with the move's line beside it.
+  const moveWord = paced ? moveWordOf(wg) : null;
+  const moveDue = !!moveWord && !movedIn(wg);
+  const [asking, setAsking] = useState(false);
+  const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
+  const toMove = () => goToMove(wg, seasonId, nav.push);
   const revealHere = async () => {
+    setAsking(false);
     setRevealing(true);
     try {
       await couches.catchUp(seasonId, couchId, wg.leagueId);
@@ -280,7 +290,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const reveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
-        <Btn tone="ink" wide disabled={revealing} onClick={() => (paced ? revealHere() : nav.push(paths.reveal(seasonId, revealEp)))}>
+        <Btn tone="ink" wide disabled={revealing} onClick={() => (paced ? (moveDue ? setAsking(true) : revealHere()) : nav.push(paths.reveal(seasonId, revealEp)))}>
           {revealing ? "Revealing…" : paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`}
         </Btn>
         <p className="mt-1.5 text-[13px] text-muted-foreground">{paced ? "Results for this game, at your own pace." : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>
@@ -299,15 +309,19 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
           note: paced ? "results for this game, at your own pace" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
           busy: revealing,
-          go: () => (paced ? void revealHere() : nav.push(paths.reveal(seasonId, revealEp))),
+          go: () => (paced ? (moveDue ? setAsking(true) : void revealHere()) : nav.push(paths.reveal(seasonId, revealEp))),
+          move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
+          made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
       : null;
+  const ask = paced ? <PaceAsk show={show} open={asking} onOpenChange={setAsking} ep={revealEp} missing={[wg]} busy={revealing} onReveal={() => void revealHere()} /> : null;
   // On the couch, playing none of it (show games slice 3; the games read's watcher view): the league page with Join first.
   const watching = !g.you && !g.yourRole && !show.readOnly && !!show.couch;
   // The league page's one colour each (people-look.tsx), for it and its sheets; today's page keeps its own.
   const withLook = (n: ReactNode) => (league ? <LookProvider look={look}>{n}</LookProvider> : n);
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
+      {ask}
       {league ? (
         <>
           <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
