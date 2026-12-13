@@ -942,7 +942,7 @@ tests/sports-projections.test.js; the driver's check before kickoff restates eac
 production:** Sleeper's projection endpoint is undocumented and its terms are non-commercial (a licence for a paid app); ESPN's
 fantasy projections are the other free source (undocumented, numeric stat ids). **Open:** NBA (Sleeper has it, one row a game);
 MLB and NHL have no free source (our own season averages at the game's table, `castValues`, are the fallback to show, labelled as
-averages); the Games tab and Home don't show projections yet; a player's sheet could show his projected line.
+averages); the Games tab and Home don't show projections yet; a player's sheet could show his projected line. **Projected · Actual** (the user: "scroll thru projected individual stats, then toggle actual. Yahoo sports does it pretty well", ebbb3b2a): the league's Players tab has a switch, Actual or Projected · Wk N (leaders.ts span `p<week>`, the same categories to a tenth), and the lineup's Stats side leads with a Proj column. Still open there: an Actual span for this week so far (Actual uses the existing spans), the switch in the watch-along's players table (live-players.tsx).
 
 **471. One matchup, made your way: round e3x, the Game-night draft's playthrough design round (PLAN-e2e-games.md row 28; the user,
 2026-12-12: "lockdown the player pool to just two teams. Or even just one team so two patriots fans can essentially have a wr+rb draft
