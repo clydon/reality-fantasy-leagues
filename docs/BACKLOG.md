@@ -936,7 +936,10 @@ piece: settled on one side's final score; the line preset from the game's total 
 an app-icon shortcut and a Start at Home's top to get there. **The scenario, clarified (the user, same day):** "The 'bar bet' is more
 figurative, just a scenario where your at the bar with a friend (who's in the couch too) and you just randomly look up at the tv and want
 an easy way into a casual game": the job is the quick way in to any casual game on the game that's on, the friend already on the couch
-(so no guest is needed; guests stay their own paused plan, [PLAN-guests.md](PLAN-guests.md)), and the friend has to hear about it.
+(so no guest is needed; guests stay their own paused plan, [PLAN-guests.md](PLAN-guests.md)), and the friend has to hear about it. **Who hears (the user, same day: "sports games should not be at loud on couches because there's
+so many ... a way to alert users who would care about sports but others not clutter", then "Instead of nothing it can be subtle like
+someone's watching the NFL this week ... Let's keep it simple"):** the people you pick get a push; fans of the two teams see it quietly
+(their Up next or Scores, the league's Games); everyone else only a quiet presence line ("Conor's watching the NFL this week").
 
 **473. A game on your team's next game, from wherever you are: round e3y (the user, 2026-12-13: "make sure starting a game on a matchup
 (likely going to be the most prominent and used version of this ...) is extremely intuitive ... 'I follow the patriots, I can make a game
