@@ -2457,7 +2457,8 @@ export function useCouchTeams(couchId: string | null) {
     queryKey: ["new-design", "couch-teams", couchId],
     queryFn: () => get<{ teams: CouchTeam[]; leagues: CouchLeague[] }>(`/api/sports/couch?couch=${couchId}`),
     enabled: !!couchId,
-    staleTime: 60_000,
+    // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
+    staleTime: 10 * 60_000,
   });
 }
 
@@ -2492,7 +2493,8 @@ export function useSportsRecordings(enabled = true) {
   return useQuery({
     queryKey: ["new-design", "sports-recordings"],
     queryFn: () => get<{ recordings: { game: string; league: string; name?: string | null; startsAt?: string | null }[] }>("/api/sports/recordings"),
-    staleTime: 60_000,
+    // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
+    staleTime: 10 * 60_000,
     enabled,
   });
 }
@@ -2503,7 +2505,8 @@ export function useYourTeams(enabled = true) {
   return useQuery({
     queryKey: ["new-design", "your-teams"],
     queryFn: () => get<YourFollows>("/api/sports/follow"),
-    staleTime: 60_000,
+    // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
+    staleTime: 10 * 60_000,
     enabled,
   });
 }

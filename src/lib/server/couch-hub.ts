@@ -216,17 +216,18 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
   }
   const userOf = new Map<string, Map<string, string>>(ids.map((id) => [id, new Map([...(usersOf.get(id) ?? new Map<string, string[]>())].map(([p, us]) => [p, us[0]]))]));
 
-  // Each game as you may see it: now, and one episode back (who moved).
-  const standings: GameStanding[] = [];
-  for (const g of list) {
+  // Each game as you may see it: now, and one episode back (who moved). The games read side by side, in their order (the hub's speed
+  // pass, 2026-12-13: one after another, each game's answers and calls were several database round trips in a row, a dozen games'
+  // worth before the hub could answer).
+  const standingOf1 = async (g: (typeof list)[number]): Promise<GameStanding | null> => {
     // Step A12 part 1: a stage counts inside its game in stages, whose table (the overall, its stages' tables read as they stand) is
     // the one the couch's standings read.
-    if (g.stageOf) continue;
+    if (g.stageOf) return null;
     const stored = states.get(g.leagueId);
     // Step A12 part 4b: a stage on another season at your mark there.
     const state = stored && StateLogic.StageLogic.on(stored) ? (await asItStands(g.leagueId, stored, undefined, { userId: user.id })).state : stored;
     const header = headers.get(g.seasonId);
-    if (!state || !header) continue;
+    if (!state || !header) return null;
     const seen = marks.get(g.seasonId) ?? 0;
     const mark = seen === EVERYTHING ? null : seen;
     const who = (p: string) => userOf.get(g.leagueId)?.get(p) ?? null;
@@ -245,7 +246,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
       const now = standingOf(state, me, mark, who, calls, onSeat, await lined(mark));
       const back = calls && now.through >= 2 ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, g, who, now.through - 1, schedule)) : undefined;
       const before = now.through >= 2 ? standingOf(state, mine.get(g.leagueId) ?? null, now.through - 1, who, back, onSeat, await lined(now.through - 1)).rows : null;
-      standings.push({
+      return {
         leagueId: g.leagueId,
         name: g.name,
         gameName: g.gameName,
@@ -271,12 +272,14 @@ export async function couchHub(user: SessionUser, couchId: string, opts: { provi
         ...(now.pool ? { pool: true } : {}),
         ...(now.matchups ? { matchups: true } : {}),
         ...(now.teams ? { teams: true } : {}),
-      });
+      };
     } catch (e) {
       // One unreadable league costs its game, not the hub.
       console.error(`[couch-hub] league ${g.leagueId}:`, e);
+      return null;
     }
-  }
+  };
+  const standings: GameStanding[] = (await Promise.all(list.map(standingOf1))).filter((x): x is GameStanding => !!x);
 
   // Couch points' moves kept in the games' states (couch-moves.ts), each credited to everyone on its seat: pool picks and lineups at
   // their episode's airtime, draft picks when the log says (else the season's first airtime), never before the game was made (a
