@@ -12,8 +12,8 @@
 //              midway moves then), else his first; with that season's position and face
 //   leaders    every player's season so far, added up from the finals by the moment (the Players tab, a pick's numbers)
 //   calendar   the season's stages and weeks, shifted; its year the season's as replayed (2025 replayed in late 2026 is "2026")
-// Not on the tape (gaps a check names, never fills by hand): injuries, odds, standings' divisions, play-by-play (a game being played
-// has no live points), stat corrections.
+// Not on the tape (gaps a check names, never fills by hand): injuries, odds, standings' divisions, stat corrections. A game's plays
+// are on it (each summary's, served as far as the moment: summaryAt), so a game being played has its plays and score so far.
 //
 //   node scripts/dev-test/sports-tape.js start  [--port=3139]   the stand-in in the background (its log in .ui-atlas/e2e/sports-tape/)
 //   node scripts/dev-test/sports-tape.js stop   [--port=3139]

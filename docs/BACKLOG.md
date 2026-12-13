@@ -948,7 +948,7 @@ never again) into `~/rfl-tapes/sports/`, served as ESPN on each run's clock by `
 final, on or to play as of then; a live game's plays so far; playoff rounds listed once the round before is over; rosters as of then,
 trades when they happened, each player's jersey from his latest box score); `e2e-serve.js --tape` points a production build at it;
 `check-sports-tape.js` checks it, the scoring path over all 285 games included. **The base:** `e2e-play.js --base=nfl` (couch and bots,
-own and live; solo n/a: below), every week by game days with the hourly sports job, the Tinkerer's draft and lineups in the browser; a
+own and live; solo too since the answers, below: 5 computer players), every week by game days with the hourly sports job, the Tinkerer's draft and lineups in the browser; a
 sport's mark (game page, matchup and lineup sheets, the league's tabs, Home) checked against the engine, and every week's points against
 the oracle (0 of 64 seat-weeks differ). docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup".
 **Designed and built (round e3n: e3n-spec.md, e3n-first-view.md, e3n-check.md):** the weekly lineup as nine slot rows (slot, face,

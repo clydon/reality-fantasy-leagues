@@ -351,9 +351,48 @@ Newest first. The plan or archive section named holds the detail.
   (score.ts), a slug race (matchup.ts). The user's answers (BACKLOG 469 "The answers"): own pace's honour window limited by each sport's
   hours (football 48, the daily sports 24), Yahoo's points-allowed rule kept, a season game made and drafted in the preseason (a
   slate's people from its league's teams before its games are linked), Start a game for a couch of one with computer players, Week 1
-  filled from the draft, Week 17 kept. **Next:** rows 26
-  (NFL pick'em) and 27 (a daily MLB or NBA game) on the same tape machinery (record a season with `espn-snapshot.js record
-  --season=<year> --league=<league>`, then `--summaries`). docs/E3-PLAYTHROUGH-GUIDE.md "Sports: the tape and the NFL lineup".
+  filled from the draft, Week 17 kept. **Next:** one matchup made your way (below), then rows 26 and 29 (NFL pick'em, one week
+  league-wide), 30 (a fan's team) and 27 with 31 (a daily MLB or NBA game, a series) on the same tape machinery (record a season with
+  `espn-snapshot.js record --season=<year> --league=<league>`, then `--summaries`). docs/E3-PLAYTHROUGH-GUIDE.md "Sports: the tape
+  and the NFL lineup".
+  **One matchup, made your way: the next session (chosen by the user 2026-12-12; PLAN-e2e-games.md row 28, order step 4b).** The
+  user: "we might want to start a one matchup game where we lockdown the player pool to just two teams. Or even just one team so two
+  patriots fans can essentially have a wr+rb draft for most touchdowns, or most yards. We want this kind of customization possible
+  and intuitive to create"; and before it, "a game where you can set the positions (qb, wr, wr, def. Or qb, def.)". **Where:** the
+  lane `rfl-sports-tape` (its own DB `rfl_sports_tape`, the tape on 3139, e2e-serve on 3131): `git checkout -B e3-matchup
+  origin/master` there (its branch `e3-sports` is master since 5559b054); never the main checkout's server or database. **Model and
+  effort:** Opus 5.5 at **high**; **extra high** for any part that changes an engine rule (below: positions one of each).
+  **What exists (checked 2026-12-12):** a game on one game is built. The league's Games tab's next-game row: Pick'em, Squares,
+  Game-night draft (3 players each from the two teams, every one of them scores: `count: { all: true }`), More on it (a player's
+  line, a pool, the total, your own). Make a game's pool (More on it › a pool, gallery-bold/matchup.tsx) already says What counts
+  (Touchdown among them), Players each and How you pick (In turns: a draft), so a two-team most-touchdowns draft can be made
+  today; its list has no yards. A game's sheet's "Or a bigger game" (the series, the team's season, this week); a team's page (Every
+  Patriots game, Call the season). A game picking players on a team's season picks from that team's only, one game of it from its two
+  teams (sports/scope.ts). The engine takes a pool by team or position (`pool.where.teams`, `pool.where.positions`) and points per
+  stat (`score.points`; 0 leaves a stat out). **What's missing (the round's subject):** Start a game's "Who's in the pool" offers one
+  of "A team's players" or "A position", never both, and writes an empty list with no way to choose the team; nothing makes "one
+  team" of a matchup's two; yards isn't a pool's stat; the season lineup's positions are the sport's nine, fixed ("How many of them"
+  changes only the count); its scoring is Standard, Half PPR or PPR with a stepper per stat, so "most touchdowns" there means zeroing
+  every other stat by hand; and "what scores" lives in two places (Make a game's pool, the draft's points). **Positions:** "WR and RB
+  only" is a pool filter the engine has; "one WR and one RB" each is not: slots (`count.slots`) go only with a lineup (`start`) or
+  best ball (`best`) (game-spec/schema.js), never with a draft where everyone counts, so that is an engine change (extra high).
+  **The step, in the guide's order** (docs/E3-PLAYTHROUGH-GUIDE.md, "A playthrough design round": play it through first, then the
+  review, then the design): (1) a new E3 base for one game, the Game-night draft as it is today, on the 2025 tape's **Bills at
+  Patriots (event 401772795, Week 15, Bills 35-31; its summary's plays recorded)** or Patriots at Bills (401772922, Week 5), played
+  couch, solo and bots, own and live; one game has no weekly marks, so define its own (made, drafted, kickoff, in play, final) and
+  own pace on one game uses the behind-live clock (`moveMoment`, `at`); `tests/fixtures/espn/nfl-401873105.json` is a 2026 game
+  recorded for the live poller's tests, not on the tape; (2) make each of the user's games by hand at 390 (two teams, most
+  touchdowns; two Patriots fans' WR + RB for most touchdowns, then most yards; QB, WR, WR, DEF; QB and DEF) and write down where it
+  can't be said or isn't obvious; look at how the daily and pick'em apps offer it (memory dont-reinvent-the-wheel); (3) the review;
+  (4) the design round (Intent, then Perception-First, then Impeccable; one check, one batch): who you pick from (the league, the two
+  teams, one team), which positions, what scores (fantasy points or one stat, one place to say it), each with the likely answer
+  preset and your own option, as general controls every draft or pick game gets where they fit, a show's included; (5) build them,
+  confirm with looks, the base's final gate; (6) a story at 390, then pause for the user. **Read first:** docs/SPORTS-NOTES.md
+  (what the code does underneath and what bit the last round), docs/E3-PLAYTHROUGH-GUIDE.md ("A playthrough design round",
+  "Sports"), PLAN-e2e-games.md rows 25 to 31, PLAN-make-a-game.md (a game on one game), BACKLOG 469, and the memories
+  sports-game-customization, control-up-front, create-a-game-own-options, general-controls-not-one-offs, sports-game-scope,
+  sports-not-shows-to-users, organize-by-the-game, player-picker-everywhere, athlete-last-name-number, dont-reinvent-the-wheel.
+  **Rules:** zt rows only, no paid AI keys, ESPN never (the tape), no pushes without the user's OK and never on a Wednesday.
   **Faster runs (BACKLOG 459, branch `e3-fast`, merged 2026-12-11; round e3f waits on the user's review, story
   https://claude.ai/artifact/YCeHpitbzKEVFKfQPdCesR):** read [E3-PLAYTHROUGH-GUIDE.md](E3-PLAYTHROUGH-GUIDE.md) before using the E3 tools.
 

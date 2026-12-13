@@ -388,6 +388,10 @@ checks only). Each representative game runs the lean way (above) and is judged o
 | 25 | sports | NFL lineup (a sport's fantasy) | a sport's week, its stats, players by team | the 2025 NFL season, taped whole (`sports-tape.js`) | run six ways (`--base=nfl`: couch, solo with 5 computer players, and bots; own and live; made and drafted in the preseason), every mark passing, every week's points against the oracle; designed (round e3n), the user's six answers built (BACKLOG 469), pushed 2026-12-12 |
 | 26 | sports | NFL pick'em (one sheet a week) | a week of games as one move | a recorded NFL season | needs a sports tape |
 | 27 | sports | A daily game (MLB or NBA) | a day's lock, a sport that plays daily | a recorded MLB/NBA stretch | needs a sports tape |
+| 28 | sports | One matchup, made your way (Game-night draft and its kin) | a game on one game, customized: who you pick from (both teams, one team), which positions (WR + RB; QB + DEF), what scores (fantasy points, or one stat: most touchdowns, most yards); intuitive to make | Bills at Patriots on the 2025 tape (event 401772795, Week 15) | next (the user, 2026-12-12): the Game-night draft played through first; Start a game can't choose one team, positions or yards yet (one of each position is an engine change) |
+| 29 | sports | One week, league-wide (One-week draft, Pick'em on the week) | a week of the whole league as one short game | the 2025 NFL tape | built, never run: with 26 |
+| 30 | sports | A fan's team (Every Patriots game, the season call, a game on the team's own players) | a team's season; the pool one team's (sports/scope.ts) | the 2025 NFL tape | built, never run |
+| 31 | sports | A series (MLB first) | a run of games between two teams (a game's sheet: "Or a bigger game · The series") | a recorded MLB stretch | built, never run: with 27 |
 
 **Shows.** Every taped show plays at least one representative game: Survivor 48 to 50, The Traitors 2 to 4, The Challenge 39 to 41,
 Dancing with the Stars 32 to 34 (tapes.js status). **Below Deck 10 to 12** don't load ("Who's in it is still missing"): fix the
@@ -395,9 +399,10 @@ tape, then one game on it (a non-competition show: memory non-competition-shows-
 kinds (PLANS.md).
 
 **Sports.** Sports are designed as sports apps, never as a show's twin (memory sports-not-shows-to-users), and run on the same
-engine. **Prerequisite: a sports tape** (a recorded stretch of real games and stats from the APIs, replayable like a show's: the
-explorer's sports worlds are generated, not recorded), then games 25 to 27 through the same driver with the spoiler shield and own
-pace for sports (BACKLOG 218: the user's call). The other sport families' defaults by writes.
+engine. **The sports tape** exists (2026-12-12: the 2025 NFL season, `sports-tape.js`; docs/E3-PLAYTHROUGH-GUIDE.md "Sports"), and
+game 25 runs on it; games 26 to 31 through the same driver with the spoiler shield and own pace for sports (BACKLOG 218: the user's
+call; its honour window limited by each sport's hours, BACKLOG 469). Before changing anything a sports league runs on, read
+docs/SPORTS-NOTES.md. The other sport families' defaults by writes.
 
 **Every other idea, by writes.** The ~190 ideas E2 made by taps (and the 51 with a noted UI gap, once tappable) played to the end on
 their taped seasons by blind.js's loop, objective end checks only (the game ends, every score a finite number, nothing scored on a
@@ -414,7 +419,9 @@ void pick, no offered answer refused), at own pace and strict, couch/solo/bots. 
 
 **Order** (each a session or two, a story and a pause for the user's review): (1) midseason moves you can't miss (game 1); (2) the
 pool's design round with the currency visual (game 2; 452, 455); (3) the betting pool (14); (4) a sports tape, then the NFL lineup
-(25); (5) the rest of the table, own pace first, grouped by show so a tape loads once; (6) every other idea by writes; (7) E4.
+(25); (4b) one matchup made your way (28: the user, 2026-12-12, "We want this kind of customization possible and intuitive to
+create"), then NFL pick'em with the one-week league-wide game (26, 29), a fan's team (30), and a daily sport with a series (27, 31)
+on a recorded MLB or NBA stretch; (5) the rest of the table, own pace first, grouped by show so a tape loads once; (6) every other idea by writes; (7) E4.
 
 **Model and effort, named in every step's seeding prompt** (the user, 2026-12-10): Opus 5.5 at **high** by default (the design
 rounds, the driver's runs, the reviews: each is caught by its own checks); **extra high** for a step that changes an engine rule
