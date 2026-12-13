@@ -114,6 +114,12 @@ A works today's settings into it and keeps the person who brought them in as the
 - **Game only (the user, 2026-12-13): "I basically want a guest to be game only, no couch access, just straight to a game or watch
   along."** A guest lands on the game (or the watch along) and stays there: no couch hub, feed, chat or members. So a watch along's chat
   is its own room for the people its QR brought in, never the couch's.
+- **One QR, one door (the user, same day: "a single episode game can have the watch along so it's either just a watch along or 'the
+  game with the watch along'").** A pass always opens a watch along (one game, one episode); when the maker has a game on it for the
+  guest, the guest is seated in it too: the game with its watch along. Two kinds of pass become one, its game optional.
+- **Live only (the user: "I'd almost think they have to be live").** A guest is watching with you, now: their seat follows the game
+  as it plays, whatever the game's pace (in an own-pace game a guest's seat is locked in live, as Show the score locks a member in:
+  GhostLogic.watchedLive). No marks, no catching up, no held results for a guest.
 
 ## For the user to decide
 
