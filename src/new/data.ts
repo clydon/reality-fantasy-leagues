@@ -1212,6 +1212,19 @@ function useStoredCouch(): string | null {
   );
 }
 
+/**
+ * The couch's reads started with /api/me/home rather than after it (the hub's speed pass, 2026-12-13): this phone's couch is known
+ * before the home is in, and almost always the one the hub opens on. While the home is still coming, its hub, On now and teams are
+ * asked for at once, under the keys the hub's sections read, so they wait on one round trip, not two. Once the home is in, nothing.
+ */
+export function useEarlyCouchReads(home: Home | undefined) {
+  const stored = useStoredCouch();
+  const early = home ? null : stored;
+  useCouchHub(early);
+  useOnNow(early);
+  useCouchTeams(early);
+}
+
 /** The couch with the most going on: the most games, then the most people. */
 function busiest(couches: Couch[]): Couch | null {
   return [...couches].sort((a, b) => b.games.length - a.games.length || b.members.length - a.members.length)[0] ?? null;

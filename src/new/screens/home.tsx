@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { useCouchHub, useCurrentCouch, useHome, type Couch, type CouchHub, type Home } from "../data";
+import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
@@ -48,6 +48,8 @@ export function HomeScreen() {
   const practiceReveal = usePracticeReveal();
   const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
   const couch = useCurrentCouch(home);
+  // The couch's reads alongside the home's, not after it (data.ts).
+  useEarlyCouchReads(read);
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
   const [profile, setProfile] = useState(false);

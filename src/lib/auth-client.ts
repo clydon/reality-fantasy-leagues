@@ -54,7 +54,17 @@ async function phoneOff() {
   }
 }
 
+/** What this phone kept of Home's reads (src/new/kept-reads.tsx's key): forgotten on signing out. */
+function forgetKept() {
+  try {
+    localStorage.removeItem("gys.kept-reads");
+  } catch {
+    // storage off: nothing kept
+  }
+}
+
 export async function logOut() {
+  forgetKept();
   try {
     await endAnyHour();
     await phoneOff();
@@ -69,6 +79,7 @@ export async function logOut() {
 
 /** logOut, landing somewhere else: the new design's front door is /welcome (docs/PLAN-new-design.md step 9 part 2). */
 export async function logOutTo(to: string) {
+  forgetKept();
   try {
     await endAnyHour();
     await phoneOff();

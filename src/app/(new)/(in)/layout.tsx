@@ -17,6 +17,7 @@ import { SportsSheets } from "@/new/sports/sheets";
 import { SportLivePage } from "@/new/sports/live-view";
 import { TourBack } from "@/new/tour/back";
 import { RememberPage } from "@/new/last-page";
+import { KeptReads } from "@/new/kept-reads";
 import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
@@ -50,7 +51,8 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   return (
     <SessionProvider me={me}>
       <ReadOnlyLayer />
-      {children}
+      {/* Home's reads kept on this phone between visits, put back before the first paint (new/kept-reads.tsx). */}
+      <KeptReads who={viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id}>{children}</KeptReads>
       <CouchSheets />
       <WatchingSheets />
       <SportsSheets />

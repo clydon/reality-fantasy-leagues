@@ -927,6 +927,19 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**475. The hub's speed pass (the user, 2026-12-13: "a focused session of significantly speeding up the hub landing page, there's a
+long loading time and unloaded sections"; lane `rfl-sports-tape`, branch `hub-speed`, not pushed).** Measured from production's own
+function logs (one visit: `/api/me/home` 5.1 s, the hub 3.3 s, `/api/sports/mine` 3.0 s, most of them cold) and locally (Home's reads
+make about 230 database round trips: the hub 90, the home 58). Why: Vercel's functions ran in `iad1` and Neon is in `aws-us-east-2`
+(each round trip crosses regions); every API function shipped the 34 MB embedding model (45 MB a cold start); the couch's reads waited
+for the home's; and `ui/loaded.tsx` holds Home up to 4 s for every read, then shows what's in (the "unloaded sections"). Built: the
+model only with the routes that embed (next.config.ts, 45 to 7.5-9.8 MB), `db/bot-schedule.js`, Home's reads kept on the phone
+(`src/new/kept-reads.tsx`: a return visit shows Home in about 0.2 s, then refreshes), the couch's reads alongside the home's
+(`useEarlyCouchReads`). docs/HOSTING.md's Changelog has the detail. **Waiting on the user:** the push, with `tvleagues`'s Function Region
+set to `cle1` (beside the database); and whether to turn Neon's scale to zero off (about $8-10 a month: no wake-up wait after 5 idle
+minutes). **Open:** the hub's 90 round trips and the home's 58 (batch or parallelise the sequential ones); `preview-trace-check.js`
+fails before its trace checks ("fantasy should be previewable"), on master too.
+
 **474. The bar bet: a game on the game on the TV, in seconds (the user, 2026-12-13: "a casual sports bar conversation, a game is about
 to start on the tv and you tell your friend 'I bet you the giants aren't even going to score over 14 points' we need to make sure there's
 a quick and polished way to open the app, start a game by swiping thru the NFL teams then you see their matchup"; decided the same day:

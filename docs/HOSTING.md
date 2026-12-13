@@ -69,7 +69,7 @@ Snapshot **2026-10-24**. Neon's numbers are since its period start (Sep 30); Ver
 | Limit | Free allowance | Used | Notes |
 |---|---|---|---|
 | Neon query results sent ("network transfer") | 5 GB a month per project | **4.73 GB** | Running out suspends the database until the month resets. Was the chat polls (see Changelog) |
-| Neon compute | 100 CU-hours a month per project | 35.38 CU-h | Running out suspends the database. Free computes sleep after 5 minutes idle and can't be kept awake |
+| Neon compute | 100 CU-hours a month per project | 35.38 CU-h | Running out suspends the database. Free computes sleep after 5 minutes idle and can't be kept awake (since 2026-10-28 the project is on Launch, usage-based: these free caps no longer apply, and scale to zero can be turned off; see the Changelog's 2026-12-13) |
 | Neon storage | 1 GB per project (the billing page; one FAQ says 0.5) | 38.77 MB | Plus 254 kB of history |
 | Neon history (point-in-time restore) | 6 hours | | So the JSON backups (`scripts/backup-leagues.js`) and named branches are the real safety nets |
 | Neon branches | 10 per project | 4 (2026-10-28) | `production`; `pre-new-design-2026-10-24` (made before migration 0066 shipped), `pre-merge-2026-10-26` and `pre-s2-2026-10-28` (made in the console before S1 and S2 deployed; a snapshot of production, no credentials handled): none auto-delete |
@@ -912,6 +912,18 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **2026-12-13: the hub's speed pass.** Measured: Home's reads crossed regions (Vercel's functions in `iad1`, the database in Neon's
+  `aws-us-east-2`, about 10 to 15 ms a round trip) about 230 times a load (`/api/couches/[id]/hub` 90, `/api/me/home` 58), and every
+  API function shipped the 34 MB embedding model (45 MB a function; a cold start pays for it) though only research's routes embed.
+  **Changed:** the model and its runtime ship only with the routes that can embed (next.config.ts `NO_MODEL_ROUTES`: 259 of 327
+  routes leave them out; Home's functions 45 MB to 7.5-9.8 MB); the bot's schedule helpers moved to `db/bot-schedule.js` (the hub's
+  trivia key no longer loads research); Home's reads are kept on the phone between visits (`src/new/kept-reads.tsx`, localStorage
+  `gys.kept-reads`, about 55 kB, three days, per account, forgotten on signing out) and the couch's reads start with the home's.
+  **To do on the push (the user's OK):** the `tvleagues` project's Function Region set to `cle1` (Cleveland, AWS us-east-2, beside
+  Neon) in its settings, not vercel.json (the preview service builds from the same repo and its database is in `iad1`). **No cost
+  change.** Open, the user's call: Neon's scale to zero off (the compute never sleeps: no wake on the first read after 5 idle
+  minutes), on Launch about 0.25 CU for the idle hours, roughly $8 to $10 a month at December's use (active about half the time).
 
 - **2026-12-07 (migration 0470; 2877eaf0): the spoiler shield** (BACKLOG 427). **Reads:** every signed-in app with a sports screen
   or the hub open reads GET `/api/sports/held` once a minute at most and every 5 minutes while it stays open: the user's
