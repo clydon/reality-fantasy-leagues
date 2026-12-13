@@ -927,6 +927,15 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**474. The bar bet: a game on the game on the TV, in seconds (the user, 2026-12-13: "a casual sports bar conversation, a game is about
+to start on the tv and you tell your friend 'I bet you the giants aren't even going to score over 14 points' we need to make sure there's
+a quick and polished way to open the app, start a game by swiping thru the NFL teams then you see their matchup"; decided the same day:
+"Swipe games plus the logo grid ... one-on-one").** To design and build: Start a game's sports first view swipes the games starting soon
+(big matchup cards, kickoff countdown), a 32-logo grid behind it (one tap to a team's next game); a team's points over/under (an engine
+piece: settled on one side's final score; the line preset from the game's total and spread); one-on-one, the other side the friend's;
+an app-icon shortcut and a Start at Home's top to get there. The friend joins as anyone joins a game today: guests (a name, no account)
+are their own plan, paused for the user's review ([PLAN-guests.md](PLAN-guests.md)).
+
 **473. A game on your team's next game, from wherever you are: round e3y (the user, 2026-12-13: "make sure starting a game on a matchup
 (likely going to be the most prominent and used version of this ...) is extremely intuitive ... 'I follow the patriots, I can make a game
 out of just the patriot games' ... casual first"; lane `rfl-sports-tape`, branch `e3-matchup`, not pushed).** Walked at 390 as a
