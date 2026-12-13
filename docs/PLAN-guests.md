@@ -1,6 +1,6 @@
 # Guests: playing and watching without an account (a draft)
 
-**Status (2026-12-13): a draft for the user's review; nothing built.** The user, 2026-12-13, on a sports bar bet ("I bet you the Giants
+**Status (2026-12-13): decided by the user (see Decided); nothing built yet.** The user, 2026-12-13, on a sports bar bet ("I bet you the Giants
 aren't even going to score over 14"): the friend beside you should be able to take the bet; then "pause on the guest join and instead
 create a draft of a feature: guests, joining a game anonymously, doing a watch along by qr, merging an anonymous guest into a registered
 user (maybe it also asks the couch if you can join, got to figure out the right path for that)". The bar bet itself (BACKLOG 474) goes
@@ -19,8 +19,8 @@ account later.
    seat (one-on-one: the other side of your bet).
 2. **A watch along** (a game on the bar's TV, a finale party): a QR for the game's live view (its plays and its chat); a guest watches
    and talks, and can join the games on it that are open to them.
-3. **Becoming a member**: a guest who makes an account keeps everything they did as a guest (their seats, picks, chat) and is offered
-   the couch they came from.
+3. **Becoming a member**: a guest who makes an account keeps everything they did as a guest (their seats, picks, chat); no couch is
+   offered (the person who brought them in can invite them).
 
 A guest is the same thing in all three: an anonymous account that can see only what it was let into.
 
@@ -46,7 +46,8 @@ A guest is the same thing in all three: an anonymous account that can see only w
   a Share for a text.
 - Scanning lands on one screen: what it is ("Conor's bet: Giants under 14.5 · Giants at Eagles, 1 PM"), a name field, **Join as a
   guest**, and a quieter **I have an account** (sign in, then the same join). Then the game's own page.
-- A pass lasts until the game starts for a bet (its lock), or the game's end for a watch along; at most N uses (a bet's: one).
+- A pass lasts until the watch along's game ends; at most N uses. Past the game's lock (its picks closed at kickoff, a draft done) it
+  still opens: the guest joins the watch along and plays along there (its calls, Make a game on the rest of it), not the locked game.
 - Drawing the QR needs a small library (none in package.json today): an SVG QR encoder, client-side only; a dependency choice for the
   build.
 
@@ -77,7 +78,7 @@ A guest is the same thing in all three: an anonymous account that can see only w
 - Tested as a pair of zt accounts: a zt guest that plays, then merges into a zt member, every moved row checked, `up`/`down` keyed on
   `zt-`.
 
-## The couch question (the path to choose)
+## The couch question (settled: C, never offered; the ways weighed, kept for the reasoning)
 
 When a guest becomes a member, do they join the couch whose game brought them in? Three ways:
 
@@ -88,7 +89,7 @@ When a guest becomes a member, do they join the couch whose game brought them in
 - **B. Always ask the couch.** Every member gets a vote or the owner a request, every time. Heavier; a couch of friends rarely says no.
 - **C. Never.** A member with no couch, who starts their own. Simplest; loses the friend group.
 
-A works today's settings into it and keeps the person who brought them in as the voucher.
+A would have worked today's settings into it; the user chose C (2026-12-13): a guest is game only, and a member they become has no couch until someone invites them.
 
 ## Safety and tidiness
 
@@ -105,7 +106,7 @@ A works today's settings into it and keeps the person who brought them in as the
 2. Passes and `/g/<code>`: the table, the join screen, the QR sheet (the library), a pass for a game.
 3. One-on-one bets with a guest (the bar bet's friend), end to end on the tape, a zt guest.
 4. The merge: `onLinkAccount`, the moves, Make it yours, tests.
-5. The couch offer (way A or the user's choice).
+5. (Settled: no couch offer.) Skips the early-access list for a pass's guest and their sign-up after.
 6. A watch along by QR: its room, passes of kind `watch`, Join on its games.
 7. Tidying: 30-day cleanup, the desk's view, rate limits.
 
@@ -121,8 +122,9 @@ A works today's settings into it and keeps the person who brought them in as the
   as it plays, whatever the game's pace (in an own-pace game a guest's seat is locked in live, as Show the score locks a member in:
   GhostLogic.watchedLive). No marks, no catching up, no held results for a guest.
 
-## For the user to decide
-
-1. Once a guest makes an account: is the couch offered then (way A: the couch's Who can join decides), or never (C)?
-3. The early-access gate: does a pass let a guest in (the maker vouches), and does registering after skip the list?
-4. How long a guest lasts after their last game: 30 days?
+- **No couch offer (the user: "no couch offer").** A guest who makes an account is a member with no couch; whoever brought them in can
+  invite them as anyone is invited. The couch question below is settled as way C.
+- **A QR skips the early-access list ("QR skips the list"):** a pass lets a guest in, and their sign-up after it isn't held on the list.
+- **30 days ("30 days is fine"):** a guest is tidied 30 days after their last game ends, the seat kept as "Guest · Sam".
+- **Missed the lock? Play along (the user: "if they miss the lock out they can still technically play along in the watch along").**
+  A pass scanned after the game's picks closed seats nobody in it: the guest is in the watch along, with its calls to play.
