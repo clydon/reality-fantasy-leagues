@@ -55,6 +55,11 @@ export function Loaded({ fallback, children }: { fallback: ReactNode; children: 
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const loading = () => reading(qc) || !!box.current?.querySelector("[aria-busy]:not([aria-busy=false])");
+  /** Nothing to see in the content yet: no words, no picture. */
+  const empty = () => {
+    const b = box.current;
+    return !b || (!b.textContent?.trim() && !b.querySelector("img, svg, canvas, video, input, button"));
+  };
 
   // Everything in already: shown before the first paint.
   useLayoutEffect(() => {
@@ -72,7 +77,9 @@ export function Loaded({ fallback, children }: { fallback: ReactNode; children: 
       const now = performance.now();
       if (loading()) quietFrom = null;
       else quietFrom ??= now;
-      if ((quietFrom != null && now - quietFrom >= QUIET_MS) || now - start >= MAX_MS) setReady(true);
+      // Past MAX_MS the content shows as it is, but never an empty page in place of the loading look (the user, 2026-12-13: "I much
+      // rather a loading indicator than ever see a blank screen"): a page with nothing to show yet keeps its loading look.
+      if ((quietFrom != null && now - quietFrom >= QUIET_MS) || (now - start >= MAX_MS && !empty())) setReady(true);
       else frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

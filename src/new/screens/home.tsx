@@ -76,7 +76,9 @@ export function HomeScreen() {
         // The hub's sections, all at once once they're in (ui/loaded.tsx): the couch's numbers come in a read of their own.
         <Loaded fallback={<HomeSkeleton />}>
           <LookProvider look={look}>
-          {!home ? null : shape === "solo" ? (
+          {/* Never a blank hub (the user, 2026-12-13: "I much rather a loading indicator than ever see a blank screen"): until the home is
+              in, its loading look stays, past Loaded's 4 s too. */}
+          {!home ? <HomeSkeleton /> : shape === "solo" ? (
             <SoloHub home={home} />
           ) : shape === "grow" ? (
             <GrowHub home={home} couch={couch} hub={hub} newCouch={newCouch} />
@@ -147,13 +149,19 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
 
 function HomeSkeleton() {
   return (
-    <div aria-busy className="animate-pulse px-4 pt-2">
-      <div className="h-11 rounded-[3px] bg-card" />
+    <div aria-busy className="px-4 pt-2">
+      {/* Said, not only drawn: a slow first read (a cold start) reads as loading, never as an empty hub. */}
+      <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 text-[14px] font-semibold text-muted-foreground">
+        <span className="size-4 flex-none animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
+        Loading your couch…
+      </p>
+      <div className="animate-pulse">
       <div className="mt-3 h-[330px] rounded-[4px] bg-card" />
       <div className="mt-10 h-6 w-36 rounded-[3px] bg-card" />
       <div className="mt-4 flex gap-3">
         <div className="h-[232px] w-[164px] rounded-[4px] bg-card" />
         <div className="h-[232px] w-[164px] rounded-[4px] bg-card" />
+      </div>
       </div>
     </div>
   );
