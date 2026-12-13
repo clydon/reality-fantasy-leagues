@@ -1,5 +1,7 @@
 import { pool } from "../db";
 import { teamOfKey } from "./team-season";
+import { sportOf } from "@/lib/sports";
+import { scoringGroups } from "@/lib/sports/your-way";
 
 // Whose players a sports game picks from, by what it's played on (the user, 2026-11-21): a game on one team's season picks from that
 // team's players only (a fan's game: "a Bills game" is the Bills'); one game of it from the two teams playing it. A run of fixed games
@@ -69,4 +71,21 @@ export async function rescopePool(
   const now = await scopeTeams(seasonId, after.from, after.to);
   if (!now || [...now].sort().join() === [...had].sort().join()) return spec;
   return { ...spec, pool: { ...(spec.pool as object), where: { ...where, teams: now } } };
+}
+
+/**
+ * `spec` held, in place, to the position groups that can score at its table (round e3x: your-way.ts scoringGroups): a sport's draft or
+ * pick scored by its stats, unless its maker chose positions already. Returns the groups set, or null.
+ */
+export function scorePool(spec: Record<string, unknown>, league: string): string[] | null {
+  if (!picksPlayers(spec)) return null;
+  const score = isObj(spec.score) ? spec.score : null;
+  if (!score || score.by !== "stats" || !isObj(score.points)) return null;
+  const where = isObj(spec.pool) && isObj(spec.pool.where) ? spec.pool.where : null;
+  if (where && Array.isArray(where.positions)) return null;
+  const groups = scoringGroups(sportOf(league), score.points as Record<string, number>);
+  if (!groups) return null;
+  const p = isObj(spec.pool) ? spec.pool : { of: "cast" };
+  spec.pool = { ...p, where: { ...(where ?? {}), positions: groups } };
+  return groups;
 }

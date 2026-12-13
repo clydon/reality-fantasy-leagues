@@ -142,7 +142,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 text-center leading-tight">
-          <b className="type-caption block truncate text-[19px]">{game ? `${kind === "blind" ? "Blind" : game.name} draft` : kind === "blind" ? "Blind draft" : "Draft room"}</b>
+          <b className="type-caption block truncate text-[19px]">{game ? (kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(game.name) ? game.name : `${game.name} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (

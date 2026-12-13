@@ -554,6 +554,8 @@ function keyLine(g: GameView, words: ShowData["words"]): string {
 
 function keyWords(g: GameView): string {
   const p = g.plays;
+  // Round e3x: a game of one game (a Game-night draft) has no squares to explain: its points are the game's.
+  if (g.last != null && g.from === g.last) return "Each total is that team's points in the game.";
   if (p.kind === "staged") return "Each stage keeps its own season on its own page. This is the overall, by points.";
   if (g.players <= 1 && p.kind === "pick") return "Each square is that episode's pick.";
   if (g.players <= 1 && p.kind !== "result") return "Each square is that episode's points. The next ones stay hidden until they lock.";
@@ -621,7 +623,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson }:
     <section className={tiles ? "rounded-[14px] bg-card px-3.5 pb-3 pt-3" : "mx-2 mt-6 rounded-[14px] bg-card px-4 pb-3.5 pt-4"} data-game-couch={m.couch.unit} data-game-grid={p.kind} data-grid-look={tiles ? "tiles" : "page"}>
       {!tiles && (
         <div className="mb-2.5 flex items-baseline justify-between gap-2">
-          <h2 className="type-caption text-[24px]">The season</h2>
+          <h2 className="type-caption text-[24px]">{g.last != null && g.from === g.last ? "Standings" : "The season"}</h2>
         </div>
       )}
       {m.couch.teams && <p className="mb-2 text-[13px] text-muted-foreground">{m.couch.teams}</p>}

@@ -25,6 +25,13 @@
 // has watched, the show's winner never gone), the call (asked where due, not before it opens, every lock said beside it, its outcome)
 // and, for every seat, the finale's reveal (BACKLOG 464: the winner no loss, the reveal saying how the game ended for you).
 //
+// Or one matchup (--base=matchup, round e3x: the coverage map's row 28): the Game-night draft on one NFL game of the sports tape (Bills
+// at Patriots, event 401772795; --event= and --team= for another), made from the league's Games tab as the fans' team's next game (a
+// one-game season of its own), drafted in the draft room (3 each, a snake), then played as the tape plays it: marks first (20 minutes
+// before kickoff), mid (halftime), final (half an hour after it: the friend who watched live has revealed it) and end (two days on: all
+// but the Drive-by revealed); checkpoints by those names. Each seat's table read against the engine at its own mark (a sport's results
+// held until revealed, at either pace), no second game promised, nothing "to start" once it has, and every seat's points against the
+// oracle from the kept box-score lines. Own or live pace; give each case its own people (--name=matchup-<case>-<pace> --seats=k).
 //   node scripts/dev-test/e2e-play.js run    --case=couch|solo|bots --pace=own|strict [--base=fantasy|lives|outlast] [--seats=k]
 //                                            [--base-url=http://localhost:3013] [--through=N] [--stop=made|drafted] [--again]
 //        a run is <base>-<case>-<pace> (or --name=<run>, with --seats=k so its people play no other run); it resumes from its checkpoint (.ui-atlas/e2e/play/<run>/run.json) unless --again;
@@ -118,7 +125,13 @@ const PACE = opt("pace", "own");
 const BASE_ID = opt("base", "fantasy");
 // A sport (--base=nfl: the coverage map's row 25, the NFL lineup, on E3's sports tape: sports-tape.js): own pace (BACKLOG 218's rule:
 // never more than one game behind) or live; a sport has no strict pace (a lineup locks at each player's game either way).
-const SPORT = BASE_ID === "nfl";
+// One matchup (--base=matchup: the coverage map's row 28): a game on one game, the Game-night draft made from the league's Games tab
+// on the fans' team's next game (Bills at Patriots, the 2025 tape's event 401772795, Week 15), on that team's season, that game only.
+const MATCHUP = BASE_ID === "matchup";
+const SPORT = BASE_ID === "nfl" || MATCHUP;
+// The game and the fans' team (--event=, --team=: another game on the tape).
+const EVENT = opt("event", "401772795");
+const FAN_TEAM = opt("team", "17");
 if (SPORT ? !["own", "live"].includes(PACE) : !["own", "strict"].includes(PACE)) throw new Error(SPORT ? "--pace is own or live for a sport (it has no strict pace)" : "--pace is own or strict");
 // Midseason moves you can't miss (round e3m): auto-fill off, and the seats who never claim read each week.
 const NOCLAIM = opt("waivers") === "noclaim";
@@ -146,7 +159,7 @@ const ST = SPORT ? require("./sports-tape") : null;
 const LEAGUE = SPORT ? ST.leagueOf(RUN) : null;
 // Start a game's base for the run's game: the NFL lineup is the gallery's head to head points (sports.json sp-league, "Fantasy
 // football": a 15-player snake draft, a lineup locking at each player's game, a matchup a week, fantasy playoffs by Week 17).
-const GALLERY_BASE = SPORT ? "sp-league" : BASE_ID;
+const GALLERY_BASE = MATCHUP ? "sp-game-draft" : SPORT ? "sp-league" : BASE_ID;
 // The app the run talks to reads its sports from the tape (e2e-serve.js --tape), and so does this process's app code (its jobs).
 if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PORT)}`;
 
@@ -177,7 +190,8 @@ const CP = require("./run-checkpoint");
 const CP_DIR = path.join(OUT, "checkpoints");
 const cpFile = (name) => path.join(CP_DIR, `${name}.json.gz`);
 // A sport's run: its league's rows by name too (its games and their lines, who revealed which score: run-checkpoint.js sportsLeague).
-const cpRoots = () => CP.rootsOf({ showSlug: SLUG, ...(SPORT ? { sportsLeague: LEAGUE } : {}) });
+// One matchup: the league's slate (SLUG) and the fans' team's season (SLUG-team), each game on either.
+const cpRoots = () => CP.rootsOf({ ...(MATCHUP ? { slugPrefix: SLUG } : { showSlug: SLUG }), ...(SPORT ? { sportsLeague: LEAGUE } : {}) });
 /** The run's rows as they stand, with run.json as it stands, kept as <run>/checkpoints/<name>.json.gz; listed in r.checkpoints. */
 async function checkpoint(r, name, n) {
   const snap = await CP.capture(pool(), cpRoots());
@@ -366,8 +380,8 @@ async function sportSeasonFor(r) {
   const H = harness();
   const url = await ST.ensure(Number(new URL(process.env.SPORTS_TAPE_URL).port));
   // An earlier copy: its game, its show (and so its season), the league's rows, then the tape's clock for it.
-  await pool().query("DELETE FROM leagues WHERE state->'settings'->>'showId' = $1", [SLUG]);
-  await pool().query("DELETE FROM shows WHERE slug = $1 OR sports_league = $2", [SLUG, `espn:${LEAGUE}`]);
+  await pool().query("DELETE FROM leagues WHERE state->'settings'->>'showId' = $1 OR state->'settings'->>'showId' = $2", [SLUG, `${SLUG}-team`]);
+  await pool().query("DELETE FROM shows WHERE slug = $1 OR slug = $3 OR sports_league = $2", [SLUG, `espn:${LEAGUE}`, `${SLUG}-team`]);
   for (const t of require("./run-checkpoint").SPORTS_TABLES) await pool().query(`DELETE FROM ${t} WHERE league = $1`, [LEAGUE]);
   ST.register(LEAGUE);
   await ST.forget(pool(), LEAGUE);
@@ -388,6 +402,7 @@ async function sportSeasonFor(r) {
   const show = await one("SELECT show_id FROM show_seasons WHERE id = $1", [added.seasonId]);
   const episodes = (await pool().query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 ORDER BY number", [added.seasonId])).rows;
   log(`the tape: ${LEAGUE} on ${url}, ${added.name}: ${added.episodes} weeks (the regular season through ${added.regularThrough}), ${cast.filled} people`);
+  if (MATCHUP) return matchupSeasonFor(r, { slateId: added.seasonId, slateShowId: show.show_id, url });
   return { seasonId: added.seasonId, showId: show.show_id, episodes, episodeCount: added.regularThrough, slate: added.episodes, league: LEAGUE, url, people: cast.filled };
 }
 
@@ -578,6 +593,234 @@ function sportWantMark(seat, n) {
   return n;
 }
 
+// ---------- one matchup (--base=matchup: the coverage map's row 28, a game on one game) ----------
+
+/** The tape's game the run plays (Bills at Patriots by default) and its halftime: the third quarter's first play, on the wall clock. */
+function matchupEvent() {
+  const t = ST.read();
+  const ev = t.events.find((e) => e.id === EVENT);
+  if (!ev) throw new Error(`the tape has no game ${EVENT}`);
+  const plays = (ST.summaryOf(t, EVENT)?.drives?.previous ?? []).flatMap((d) => d.plays ?? []);
+  const q3 = plays.find((x) => x.period?.number === 3 && x.wallclock);
+  return { ...ev, half: q3 ? Date.parse(q3.wallclock) - 2 * MIN : Date.parse(ev.at) + (ev.endMs - Date.parse(ev.at)) / 2 };
+}
+/**
+ * The fans' side of the run's league copy: the clock two days before the game (the Friday before a Sunday), the league's slate
+ * linked for that week (the hourly job), every seat following the fans' team (as Follow on a team's page does), and that team's
+ * season made the way Start a game makes it for one of its games (start.ts teamSeasonFor: addGames, the whole regular season), its
+ * show renamed into the run's zt slugs. Every seat has seen the team's games before this one (the season before this game is old news).
+ */
+async function matchupSeasonFor(r, { slateId, slateShowId, url }) {
+  const H = harness();
+  const ev = matchupEvent();
+  await sportClock(ev.at, 2 * 24 * HOUR);
+  const { refreshSportsEvents } = H.tsApp("lib/server/sports/matchup");
+  await refreshSportsEvents({ now: new Date(), only: [slateId] });
+  const { setTeamFollow } = H.tsApp("lib/server/sports/team-follows");
+  for (const s of r.seats) await setTeamFollow(s.userId, { league: LEAGUE, team: FAN_TEAM, follow: true });
+  const { addGames, seasonGames } = H.tsApp("lib/server/sports/find");
+  const { sportsProviders } = H.tsApp("lib/server/sports/index");
+  const games = await seasonGames(sportsProviders()[0], LEAGUE, FAN_TEAM);
+  const whole = await addGames(r.seats[0].userId, { league: LEAGUE, team: FAN_TEAM, whole: "season" }, { games, uncapped: true });
+  const showId = (await one("SELECT show_id FROM show_seasons WHERE id = $1", [whole.seasonId])).show_id;
+  await pool().query("UPDATE shows SET slug = $2 WHERE id = $1", [showId, `${SLUG}-team`]);
+  const at = await one("SELECT episode, name FROM season_events WHERE season_id = $1 AND event_id = $2", [whole.seasonId, EVENT]);
+  if (!at) throw new Error(`${whole.name} has no game ${EVENT}`);
+  const people = (await one("SELECT count(*)::int AS n FROM season_cast WHERE season_id = $1", [whole.seasonId])).n;
+  const episodes = (await pool().query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 ORDER BY number", [whole.seasonId])).rows;
+  log(`one matchup: ${at.name} (${EVENT}), Ep ${at.episode} of ${whole.name}; ${people} people on it; the game ${Math.round((Date.parse(ev.at) - (Date.now() - ST.shiftOf(LEAGUE))) / HOUR)} h from now`);
+  return { seasonId: whole.seasonId, showId, name: whole.name, slateId, slateShowId, episodes, episodeCount: 1, episode: at.episode, game: at.name, league: LEAGUE, url, people };
+}
+/** The season the game was made on: Start a game from a game's tile adds that one game as a season of its own (start-handoff.tsx:
+ *  /api/sports/add { games: [id] }, "Bills at Patriots, Dec 14", one episode), so the run reads it there, never the team's season. */
+async function matchupSeasonOfGame(r) {
+  const st = await stateOf(r.leagueId);
+  const row = await one(
+    "SELECT ss.id, ss.show_id, COALESCE(ss.name, sh.name) AS name FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2",
+    [st.settings.showId, Number(st.settings.wikiSeason)],
+  );
+  if (!row) throw new Error(`the game's season (${st.settings.showId} #${st.settings.wikiSeason}) isn't there`);
+  const at = await one("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2", [row.id, EVENT]);
+  r.season = { ...r.season, teamSeasonId: r.season.seasonId, seasonId: row.id, showId: row.show_id, name: row.name, episode: at ? at.episode : 1, episodes: (await pool().query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 ORDER BY number", [row.id])).rows };
+  r.steps.push(`made on ${row.name} (Ep ${r.season.episode} of ${r.season.episodes.length}): ${st.settings.startEpisode ?? 1} to ${st.settings.endEpisode ?? "its end"}`);
+  log(`the game's season: ${row.name} (${row.id}), the game its Ep ${r.season.episode}`);
+}
+/** Start a game from the league's Games tab, as a Patriots fan finds it: their team's next game (the tab's first row, the run's game),
+ *  its Game-night draft tile, which opens Start a game on that game with the draft chosen. */
+async function matchupFromGamesTab(r, p, dir) {
+  await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
+  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+  await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
+  const row = p.locator(`[data-games-next="${EVENT}"]`).first();
+  const found = await row.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  await settle(p, null, { quiet: 400, max: 4000 });
+  await E2E.shot(p, path.join(dir, "0-league-games.jpg"));
+  await fullShot(p, path.join(dir, "0-league-games-full.jpg"));
+  const head = found ? (await row.innerText().catch(() => "")).split("\n").slice(0, 3).join(" · ") : (await textOf(p, "[data-games-next]")).slice(0, 120);
+  r.nextGame = { ok: found, head };
+  r.steps.push(`The league's Games tab: ${found ? `the fans' next game first (${head})` : `NOT the run's game (${head || "no next game"})`}`);
+  if (!found) throw new Error(`the league's Games tab doesn't offer ${EVENT} as the next game: ${head}`);
+  await row.locator('[data-game-tile="next-draft"]').first().click();
+  const base = p.locator('[data-gallery="base"]').first();
+  if (!(await base.waitFor({ timeout: 20000 }).then(() => true).catch(() => false))) {
+    // A tile may open How it plays first: its Set it up goes on.
+    const setUp = p.getByRole("button", { name: /set it up/i }).first();
+    if (await setUp.count()) {
+      await E2E.shot(p, path.join(dir, "0-how-it-plays.jpg")).catch(() => {});
+      await setUp.click();
+      await base.waitFor({ timeout: 20000 });
+    } else {
+      // Round e3x: a couch of one taps Game-night draft and lands on Start a game's menu, the draft nowhere and nothing said why
+      // (it needs two players). The run goes on the gallery's way (Every kind of game › the tile, held off › computer players).
+      await E2E.shot(p, path.join(dir, "0-tile-fell-back.jpg")).catch(() => {});
+      (r.findings ||= []).push("The Games tab's Game-night draft tile, for a couch of one, opens Start a game's menu with the draft nowhere on it and nothing said why");
+      r.tileFellBack = true;
+    }
+  }
+  r.steps.push(`Games tab › the next game › Game-night draft${r.tileFellBack ? " (fell back to Start a game's menu)" : ""}`);
+}
+/** A seat's order over the players free now in a one-game draft (every one scores): the season so far before this game, the
+ *  Tinkerer by the tape's numbers, the Fan and the Forgetter by a taste of their own, the Drive-by by the numbers alone. */
+function matchupPrefer(seat, st, ids) {
+  const before = (id) => [...tapeOf(st, id).byWeek.entries()].filter(([wk]) => wk < r_week()).reduce((t, [, v]) => t + v, 0);
+  const taste = (id) => (seat.arch === "live" || seat.arch === "binge" ? 1 : 0.6 + 0.8 * ((hash(`${seat.username}${id}`) % 1000) / 1000));
+  return [...ids].sort((a, b) => before(b) * taste(b) - before(a) * taste(a));
+}
+/** The tape's week of the run's game. */
+const r_week = () => matchupEvent().week ?? 99;
+/** Where each archetype is at a mark of the one game, at its own pace (live: everyone sees it as it lands): the Tinkerer watches live
+ *  and has seen the final at once; the Fan watches an hour behind, so has it only the next day; the Forgetter forgets the night and
+ *  catches up the next day; the Drive-by never watches (the honour window moves it on, two days on). */
+function matchupSeen(seat, mark) {
+  if (mark === "final") return seat.arch === "live";
+  if (mark === "end") return seat.arch !== "binge";
+  return false;
+}
+/**
+ * The one game, as it's played on the tape: before kickoff (drafted, 20 minutes to go: mark `first`), at halftime (in play: `mid`),
+ * half an hour after the final (the hourly job's finals and lines in, the seats who watched live revealing it: `final`), and two days
+ * on (the seats behind caught up, the Drive-by moved on by the honour window: `end`). A checkpoint at each (looks read them by name).
+ */
+async function matchupGame(r) {
+  const ev = matchupEvent();
+  const k = r.season.episode;
+  r.game ||= {};
+  await sportValues(r);
+  const step = async (mark, at, ahead, fn) => {
+    if (r.game[mark]) return;
+    log(`the game: ${mark}`);
+    await sportClock(at, ahead, r);
+    await sportJob(r, mark);
+    if (fn) await fn();
+    await remindJob(r);
+    await pushesFor(r, k);
+    r.game[mark] = { at: new Date().toISOString() };
+    save(r);
+    await checkpoint(r, mark, k);
+    if (!has("no-marks")) await atMark(r, mark, k);
+    save(r);
+  };
+  const reveals = async (mark) => {
+    for (const seat of r.seats) {
+      if (!matchupSeen(seat, mark)) continue;
+      const did = await watchTo(r, seat, k);
+      if (did.length) (r.game.reveals ||= {})[seat.label] = mark;
+    }
+  };
+  await step("first", ev.at, 20 * MIN);
+  await step("mid", ev.half, 0);
+  await step("final", ev.endMs + 30 * MIN, 0, () => reveals("final"));
+  await step("end", ev.endMs + 49 * HOUR, 0, () => reveals("end"));
+  r.next = 2;
+  r.season.episodeCount = 1;
+  save(r);
+}
+/** Each seat's points in the one game, restated apart from the engine: its players' lines as the app kept them from the box score
+ *  (sports_events.lines), scored at the game's table by the oracle. { [playerId]: points }, or null before the final. */
+async function oracleGame(r, st) {
+  const row = await one("SELECT final, lines FROM sports_events WHERE league = $1 AND event_id = $2", [LEAGUE, EVENT]);
+  if (!row || !row.final || !row.lines) return null;
+  const { sportOf } = harness().tsApp("lib/sports/index");
+  const sport = sportOf(LEAGUE);
+  const Oracle = require("../../tools/gameplay-bench/campaign/sports-oracle.cjs");
+  const score = st.settings.statScoring || { points: {} };
+  const espnOf = new Map((await pool().query("SELECT id, provider_ids->>'espn' AS espn FROM season_cast WHERE season_id = $1", [r.season.seasonId])).rows.map((x) => [x.id, x.espn]));
+  const out = {};
+  for (const p of st.players) {
+    let pts = 0;
+    for (const c of teamOf(st, p.id)) {
+      const id = espnOf.get(st.castaways.find((x) => x.id === c)?.seasonCastId);
+      if (id && row.lines[id]) pts += Oracle.linePoints(score, sport.full(row.lines[id]));
+    }
+    out[p.id] = Oracle.cents(pts);
+  }
+  return out;
+}
+/**
+ * A mark of the one game: for each seat as itself at 390, the game page (first view and whole), the league's Games tab and Home,
+ * read against the engine at the seat's own mark; once a mark after the final, each seat's points against the oracle.
+ */
+async function matchupAtMark(r, mark, k, { dirName = `mark-${mark}`, into = r.marks } = {}) {
+  const M = (into[mark] = { at: k, when: new Date().toISOString(), seats: {} });
+  log(`mark ${mark}`);
+  const dir = path.join(OUT, dirName);
+  fs.mkdirSync(dir, { recursive: true });
+  const st = await readied(r);
+  const nameOf = (id) => st.players.find((x) => x.id === id)?.name ?? id;
+  const o = await oracleGame(r, st);
+  const whole = S().computeScores(st);
+  M.scoring = o ? whole.map((x) => ({ seat: nameOf(x.playerId), engine: x.total, oracle: o[x.playerId], ok: Math.abs(x.total - o[x.playerId]) < 0.011 })) : null;
+  for (const seat of seatsOn(r)) {
+    if (!seat.username) continue;
+    const tag = seat.arch;
+    const pid = r.pids[seat.username];
+    // A sport's results are held until each seat reveals them (the spoiler shield), at either pace: its view is the game's (live) or
+    // its own copy (own pace) once it has, and nothing before.
+    const seen = await seenOf(r, seat, st);
+    const view = seen < k ? S().GhostLogic.viewFor(st, pid, k - 1) : PACE === "own" ? S().GhostLogic.viewFor(st, pid, seen) : st;
+    const rows = S().computeScores(view).map((x) => ({ id: x.playerId, name: nameOf(x.playerId), total: x.total }));
+    const look = await asSeat(seat, r.couchId, async (p) => {
+      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+      await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+      await settle(p, "[data-game-page]");
+      await p.waitForTimeout(1500);
+      await E2E.shot(p, path.join(dir, `${tag}-1-game.jpg`), { pause: 0 });
+      await fullShot(p, path.join(dir, `${tag}-1-game-full.jpg`));
+      const text = (await p.locator("body").innerText()).replace(/\s+/g, " ");
+      const grid = await sportGridOf(p);
+      for (const [key, url] of [["2-league-games", `${BASE}/league/${LEAGUE}/games`], ["3-home", `${BASE}/home`]]) {
+        await p.goto(url, { waitUntil: "domcontentloaded" });
+        await settle(p, null, { quiet: 500, max: 6000 });
+        await E2E.shot(p, path.join(dir, `${tag}-${key}.jpg`), { pause: 0 });
+        if (key !== "3-home") await fullShot(p, path.join(dir, `${tag}-${key}-full.jpg`));
+      }
+      return { text, grid };
+    });
+    const checks = [];
+    const add = (what, ok, saw, want) => checks.push({ what, ok, saw, want });
+    // The table as the page draws it (its rows by name, your own as "You"), each row's total, against the engine at this seat's mark.
+    const shown = (nm) => look.grid.find((g) => g.name === nm || (nm === nameOf(pid) && /^you$/i.test(g.name)));
+    const totalOf = (g) => (g ? Number((/-?\d+(?:\.\d+)?\s*$/.exec(g.wl.replace(/[^\d.\s-]/g, " ").trim()) || [])[0]) : null);
+    add("every seat in the table", rows.every((x) => shown(x.name)), look.grid.map((g) => g.name).join(", ") || "(no table)", rows.map((x) => x.name).join(", "));
+    add("each seat's points as the engine has them at this seat's mark", rows.every((x) => shown(x.name) && Math.abs(totalOf(shown(x.name)) - x.total) < 0.06), look.grid.map((g) => `${g.name} ${totalOf(g)}`).join(", "), rows.map((x) => `${x.name} ${pts1(x.total)}`).join(", "));
+    const over = S().gameOver(view);
+    // One game: nothing promises a second (round e3x's finding: "Waiting for Game 2").
+    add("no game after the one game is promised", !/\b(G|Game)\s?2\b/.test(look.text), look.text.match(/.{0,40}\b(G|Game)\s?2\b.{0,30}/)?.[0] || "none", "no Game 2");
+    // Begun: nothing says the game is still to air.
+    if (mark !== "first") add("once it has kicked off, nothing says it's still to start", !/\bAirs\b|\bStarts\b|first kickoff/i.test(look.text), look.text.match(/.{0,40}(\bAirs\b|\bStarts\b|first kickoff).{0,40}/i)?.[0] || "none", "the game on (or over), never to come");
+    if (mark === "final" || mark === "end") {
+      if (seen >= k) {
+        const win = rows[0];
+        add("the winner said once it's over (as far as this seat has watched)", !over || new RegExp(`${win.id === pid ? "you won" : win.name.replace(/[-]/g, ".") + " won"}`, "i").test(look.text), look.text.match(/.{0,30}\bwon\b.{0,30}/i)?.[0] || "no winner said", over ? `${win.id === pid ? "You" : win.name} won` : "(not over at this seat's view)");
+      } else add("nothing past this seat's mark (no points, no winner)", rows.every((x) => x.total === 0) && !/\bwon\b|\bwins\b|champion/i.test(look.text), look.text.match(/.{0,40}\b(won|wins|champion)\b.{0,40}/i)?.[0] || "none", "no result before it's seen");
+    }
+    if (seat === r.seats[0] && M.scoring) add("every seat's points: the engine against the oracle (from the kept lines)", M.scoring.every((x) => x.ok), M.scoring.map((x) => `${x.seat} ${x.engine}/${x.oracle}`).join(", "), "the same to the cent");
+    M.seats[seat.label] = { seen: seen === Number.MAX_SAFE_INTEGER ? null : seen, checks, rows };
+    log(`  ${seat.label}: ${checks.filter((c) => c.ok).length}/${checks.length}${checks.some((c) => !c.ok) ? ` NOT: ${checks.filter((c) => !c.ok).map((c) => c.what).join("; ")}` : ""}`);
+  }
+  save(r);
+}
+
 // ---------- the browser ----------
 
 let B = null;
@@ -674,8 +917,10 @@ async function makeGame(r) {
   fs.mkdirSync(dir, { recursive: true });
   await pool().query("DELETE FROM leagues WHERE state->'settings'->>'showId' = $1", [SLUG]);
   const t0 = new Date();
+  // One matchup: the league's Games tab, its next game (the fans' team's), the Game-night draft's tile, which opens Start a game on it.
+  if (MATCHUP) await matchupFromGamesTab(r, p, dir);
   // A sport's game made in the preseason (BACKLOG 469 f): the league's Games tab offers the season to come, nothing of a week.
-  if (SPORT) {
+  else if (SPORT) {
     await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
     await p.locator("[data-games-season], [data-games-off]").first().waitFor({ timeout: 30000 }).catch(() => {});
@@ -692,12 +937,13 @@ async function makeGame(r) {
     if (!ok) r.problems.push(`The league's Games tab in the preseason: ${JSON.stringify(r.preseason)}`);
     r.steps.push(`The league's Games tab in the preseason: ${ok ? "the season to come offered" : "NOT as designed"}`);
   }
-  await E2E.openSheet(p, r.season.seasonId);
+  if (!MATCHUP) await E2E.openSheet(p, r.season.seasonId);
+  if (MATCHUP && r.na) return;
   // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows
   // the run opens, then the setup and the made game below.
   await E2E.shot(p, path.join(dir, "0-sheet.jpg"));
   try {
-    await E2E.openBase(p, GALLERY_BASE);
+    if (!MATCHUP || r.tileFellBack) await E2E.openBase(p, GALLERY_BASE);
   } catch (e) {
     // A game this couch can't make (Outlast alone: "Needs 2 of you"): not applicable, with Start a game's own reason (the test
     // matrix's n/a), its square shot as it says so. A sport's sheet for a couch of one that doesn't offer the game at all: n/a too,
@@ -780,11 +1026,12 @@ async function makeGame(r) {
   let lg = null;
   for (let i = 0; !lg && i < 30; i++) {
     // On this run's own season copy: two runs side by side can share a maker (the merge case and its base, one set of people).
-    lg = await one("SELECT id FROM leagues WHERE created_by = $1 AND created_at >= $2 AND stage_of IS NULL AND state->'settings'->>'showId' = $3 ORDER BY created_at DESC LIMIT 1", [r.seats[0].userId, t0, SLUG]);
+    lg = await one("SELECT id FROM leagues WHERE created_by = $1 AND created_at >= $2 AND stage_of IS NULL AND (state->'settings'->>'showId' = $3 OR state->'settings'->>'showId' = $4) ORDER BY created_at DESC LIMIT 1", [r.seats[0].userId, t0, SLUG, `${SLUG}-team`]);
     if (!lg) await p.waitForTimeout(2000);
   }
   if (!lg) throw new Error("Start made no league");
   r.leagueId = lg.id;
+  if (MATCHUP) await matchupSeasonOfGame(r);
   if (PACE === "strict") await strictInBackstage(r, p, dir);
   if (NOCLAIM) await noFillInBackstage(r, p, dir);
   if (MERGE) await mergeInBackstage(r, p, dir);
@@ -794,7 +1041,7 @@ async function makeGame(r) {
   // The game's weekly move, as the engine reads it: a pool's pick (score.by 'survive'), else a lineup (the Fantasy league's).
   r.kind = kindOf(st);
   // A sport's season is the game's own span (the NFL lineup's Weeks 1 to 17, its final the last), not the slate's.
-  if (SPORT && S().endEpisode(st)) r.season.episodeCount = S().endEpisode(st);
+  if (SPORT && !MATCHUP && S().endEpisode(st)) r.season.episodeCount = S().endEpisode(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
 }
 /** Manage this game › Replacing people who leave: When Merged starts (its first episode refills everyone who's out), then Fine-tune:
@@ -1150,7 +1397,9 @@ async function snakeDraft(r) {
   const me = r.seats[0];
   const away = r.seats.find((x) => x.arch === "forgets");
   const seatOfPid = (pid) => r.seats.find((x) => r.pids[x.username] === pid) || null;
-  const free = (s) => s.castaways.filter((c) => c.status === "active" && !(c.ownerIds || []).length).map((c) => c.id);
+  // Who's free in the game's own pool (round e3x: a team's players, the positions that score), as the room lists them: the engine's
+  // free agents on the read the server stamps; a show's every castaway still in and not taken.
+  const free = (s) => (s.statGroups || s.statTeams ? S().RosterLogic.freeAgents(s) : s.castaways.filter((c) => c.status === "active" && !(c.ownerIds || []).length)).map((c) => c.id);
   const sheetOpen = () => p.locator("[data-draft-sheet-foot]").first().isVisible().catch(() => false);
   const openFace = async (id) => {
     // (A room re-drawing as a pick lands can swallow a tap: again on the room read afresh, three times at most.)
@@ -1207,7 +1456,7 @@ async function snakeDraft(r) {
   };
   let mine = 0;
   for (let guard = 0; guard < 400; guard++) {
-    st = await stateOf(r.leagueId);
+    st = SPORT ? await readied(r) : await stateOf(r.leagueId);
     const turn = S().currentDraftTurn(st);
     if (!turn || turn.isComplete) break;
     const n = turn.overallPickNumber;
@@ -1218,7 +1467,7 @@ async function snakeDraft(r) {
       break;
     }
     if (SPORT) await sportValues(r);
-    const want = (SPORT ? sportPrefer(seat, st, free(st), turn.playerId) : preferOf(seat, st, free(st)))[0];
+    const want = (MATCHUP ? matchupPrefer(seat, st, free(st)) : SPORT ? sportPrefer(seat, st, free(st), turn.playerId) : preferOf(seat, st, free(st)))[0];
     const by = seat === me ? "browser" : seat === away ? "browser, for them" : "route";
     D.turns.push({ n, seat: seat.label, by });
     if (seat === me || seat === away) {
@@ -3901,6 +4150,7 @@ async function sportAtMark(r, mark, n, { dirName = `mark-${mark}`, into = r.mark
 }
 
 async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`, into = r.marks } = {}) {
+  if (MATCHUP) return matchupAtMark(r, mark, n, { dirName, into });
   if (SPORT) return sportAtMark(r, mark, n, { dirName, into });
   // A look from a checkpoint keeps its own folder and record (dirName, into): the run's pass stays as it was.
   const M = (into[mark] = { at: n, when: new Date().toISOString(), seats: {} });
@@ -4184,7 +4434,7 @@ async function play(r) {
   }
   if (opt("stop") === "drafted") return;
   if (r.stage === "drafted") {
-    await (SPORT ? sportSeason(r) : season(r));
+    await (MATCHUP ? matchupGame(r) : SPORT ? sportSeason(r) : season(r));
     if ((r.next || 1) > r.season.episodeCount) r.stage = "played";
     save(r);
   }

@@ -399,10 +399,12 @@ export function TeamPart({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG;
       <div className="px-3.5 pt-3">
         <PicTeam each={each} plays={plays} n={n} />
       </div>
-      {eachK && <CtlRow k={eachK} label="On a team" onSet={(v) => set("each", v)} />}
+      {/* Positions set (round e3x: your-way.tsx) say the team's size as their sum: the number once. */}
+      {eachK && !(Array.isArray((spec.get as { needs?: unknown } | undefined)?.needs) && ((spec.get as { needs: unknown[] }).needs.length > 0)) && <CtlRow k={eachK} label="On a team" onSet={(v) => set("each", v)} />}
       <div className="px-3.5 pb-1 pt-2">
-        <PartLabel>Who scores each week</PartLabel>
-        <Seg data="plays" label="Who scores each week" options={PLAYS} value={plays} onPick={(v) => set("plays", v)} />
+        {/* "each week" left out (round e3x): on one game there's no week; the choices say the weekly part themselves. */}
+        <PartLabel>Who scores</PartLabel>
+        <Seg data="plays" label="Who scores" options={PLAYS} value={plays} onPick={(v) => set("plays", v)} />
       </div>
       {plays !== "all" && nK && <CtlRow k={{ ...nK, range: [nK.range?.[0] ?? 1, Math.min(nK.range?.[1] ?? each, each)], limit: undefined }} label="How many of them" onSet={(v) => set("n", v)} />}
     </section>

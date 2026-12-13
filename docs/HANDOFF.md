@@ -355,6 +355,11 @@ Newest first. The plan or archive section named holds the detail.
   league-wide), 30 (a fan's team) and 27 with 31 (a daily MLB or NBA game, a series) on the same tape machinery (record a season with
   `espn-snapshot.js record --season=<year> --league=<league>`, then `--summaries`). docs/E3-PLAYTHROUGH-GUIDE.md "Sports: the tape
   and the NFL lineup".
+  **One matchup, made your way: round e3x played, reviewed, designed and built (2026-12-12/13, lane `rfl-sports-tape`, branch
+  `e3-matchup`, not pushed; BACKLOG 471; story https://claude.ai/artifact/8z3ge1g7n3rW25q5QzF7Cr, waiting on the user's review).**
+  `e2e-play.js --base=matchup` six ways (the gate passes but for the live seat's own-pace final naming no winner); Start a game's Draft
+  from, What scores and Positions (flexes too); a stats draft held to the positions that score; one game said as one game; How it plays'
+  points readable. Next after the user's review: their answers, then rows 26 and 29 as below. The brief this round started from:
   **One matchup, made your way: the next session (chosen by the user 2026-12-12; PLAN-e2e-games.md row 28, order step 4b).** The
   user: "we might want to start a one matchup game where we lockdown the player pool to just two teams. Or even just one team so two
   patriots fans can essentially have a wr+rb draft for most touchdowns, or most yards. We want this kind of customization possible

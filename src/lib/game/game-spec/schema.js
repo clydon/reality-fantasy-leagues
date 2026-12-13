@@ -3569,13 +3569,19 @@ function needsProblems(needs, s) {
   let total = 0;
   needs.forEach((n, i) => {
     if (!isObj(n)) return out.push([`[${i}]`, 'Each need is { of, value, n }']);
-    for (const k of Object.keys(n)) if (!['of', 'value', 'n'].includes(k)) out.push([`[${i}].${k}`, `A need takes of, value and n, not ${k}`]);
+    for (const k of Object.keys(n)) if (!['of', 'value', 'values', 'label', 'n'].includes(k)) out.push([`[${i}].${k}`, `A need takes of, value (or values and a label) and n, not ${k}`]);
     if (!(typeof n.of === 'string' && /^[a-z][A-Za-z0-9]{0,40}$/.test(n.of))) out.push([`[${i}].of`, "A need is of one of the cast's properties, by its key (department, gender)"]);
-    if (!(typeof n.value === 'string' && n.value.trim())) out.push([`[${i}].value`, 'A need names one of its values (Interior, Woman)']);
+    // Round e3x: or any of several values, named by a label (a sport's flex: { label: 'W/R', values: ['WR', 'RB', 'FB'] }).
+    const many = n.values !== undefined;
+    if (many) {
+      if (!(Array.isArray(n.values) && n.values.length >= 2 && n.values.every((v) => typeof v === 'string' && v.trim()))) out.push([`[${i}].values`, 'A need of several values lists two or more of them']);
+      if (!(typeof n.label === 'string' && n.label.trim())) out.push([`[${i}].label`, 'A need of several values has a label (W/R)']);
+      if (n.value !== undefined) out.push([`[${i}].value`, 'A need names one value or several, not both']);
+    } else if (!(typeof n.value === 'string' && n.value.trim())) out.push([`[${i}].value`, 'A need names one of its values (Interior, Woman)']);
     if (!isInt(n.n, 1)) out.push([`[${i}].n`, 'How many a team needs is a whole number from 1']);
     else total += n.n;
-    const key = `${n.of}:${n.value}`;
-    if (seen.has(key)) out.push([`[${i}]`, `${n.value} is needed twice: say it once, with how many`]);
+    const key = `${n.of}:${many ? n.label : n.value}`;
+    if (seen.has(key)) out.push([`[${i}]`, `${many ? n.label : n.value} is needed twice: say it once, with how many`]);
     seen.add(key);
   });
   if (each && total > each) out.push(['', `The needs add up to ${total}, more than a team of ${each}`]);
@@ -4551,9 +4557,10 @@ function settleProblems(s, ctx, opts) {
   }
   // What a team needs: each of one of the season's properties with listed values, and one of them (a need of a value a property's
   // flex covers counts those people too: CompositionLogic).
+  // A sport's position is its roster's, never in properties (as a lineup's slots: round e3x's "a receiver and a running back each").
   if (get.by === 'draft' && Array.isArray(get.needs) && Array.isArray(ctx.properties)) {
     get.needs.forEach((n, i) => {
-      if (!isObj(n)) return;
+      if (!isObj(n) || n.of === 'position') return;
       const p = ctx.properties.find((x) => isObj(x) && x.key === n.of);
       if (!p) out.push([`get.needs[${i}].of`, `This season's cast isn't sorted by ${n.of}`]);
       else if (!Array.isArray(p.values)) out.push([`get.needs[${i}].of`, `${p.name} is anything in the show's words, so a team can't need one of its values`]);

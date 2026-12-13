@@ -2935,16 +2935,20 @@ class CompositionLogic {
     const offered = PoolLogic.offered(state);
     const out = [];
     needs.forEach(n => {
-      if(!n || typeof n.of !== 'string' || typeof n.value !== 'string' || !(n.n >= 1)) return;
-      const can = offered.filter(c => CastPropLogic.matches(state, c, n.of, n.value)).length;
-      for(let i = 0; i < Math.min(n.n, can); i++) out.push({ of: n.of, value: n.value });
+      // Round e3x: a need may take any of several values (a sport's flex: { label: 'W/R', values: ['WR', 'RB', 'FB'] }), as a lineup's
+      // slots do; its name the label (or the values joined).
+      const vals = n && Array.isArray(n.values) && n.values.length ? n.values : n && typeof n.value === 'string' ? [n.value] : null;
+      if(!n || typeof n.of !== 'string' || !vals || !(n.n >= 1)) return;
+      const name = typeof n.value === 'string' ? n.value : typeof n.label === 'string' && n.label ? n.label : vals.join('/');
+      const can = offered.filter(c => vals.some(v => CastPropLogic.matches(state, c, n.of, v))).length;
+      for(let i = 0; i < Math.min(n.n, can); i++) out.push({ of: n.of, value: name, values: vals });
     });
     return out.length ? out : null;
   }
   // The most slots `ids` can fill, one each (Kuhn's matching: a team and its needs are small). -> { size, slotOf: id -> slot index }
   static match(state, slots, ids){
     const owner = new Array(slots.length).fill(null);
-    const fits = new Map(ids.map(id => [id, slots.map((s, i) => (CastPropLogic.matches(state, id, s.of, s.value) ? i : -1)).filter(i => i >= 0)]));
+    const fits = new Map(ids.map(id => [id, slots.map((s, i) => ((s.values || [s.value]).some(v => CastPropLogic.matches(state, id, s.of, v)) ? i : -1)).filter(i => i >= 0)]));
     const tryId = (id, seen) => {
       for(const i of fits.get(id) || []){
         if(seen.has(i)) continue;

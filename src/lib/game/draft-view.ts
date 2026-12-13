@@ -234,7 +234,10 @@ export function draftView(
           .filter((t) => t.castawayIds.length);
   const onTeams = new Set(teams.flatMap((t) => t.castawayIds));
   const listed = new Map(view.castaways.map((c, i) => [c.id, i]));
-  const cast = order.filter((id) => !faces.get(id)?.left || (phase === "done" && onTeams.has(id))).map((id) => ({ ...faceOf(faces.get(id)!, scored), rank: listed.get(id) }));
+  // Round e3x: only the game's pool (PoolLogic: its teams, the positions that score at its table, a property), as the engine's free
+  // agents are; someone already on a team stays listed with them.
+  const inPool = StateLogic.PoolLogic.test(full);
+  const cast = order.filter((id) => (!faces.get(id)?.left || (phase === "done" && onTeams.has(id))) && (inPool(id) || onTeams.has(id))).map((id) => ({ ...faceOf(faces.get(id)!, scored), rank: listed.get(id) }));
 
   const owners: Record<string, string[]> = {};
   for (const c of full.castaways) if ((c.ownerIds ?? []).length) owners[c.id] = [...c.ownerIds];

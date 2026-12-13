@@ -3,6 +3,7 @@
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
 import { epName, inShowWords } from "@/lib/game/show-words";
 import { useGameArt } from "./game-art";
+import { RuleText, sportLine } from "./rule-text";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { sportsTitle } from "@/lib/sports/game-title";
@@ -157,7 +158,10 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           ? Date.parse(wg.sheet.games.first) <= openedAt
             ? `Under way · last game ${when(wg.sheet.games.last)}`
             : `First game ${when(wg.sheet.games.first)}`
-          : null,
+          : // Round e3x: a sport's game that has kicked off is under way, never "First kickoff" at a time already past.
+            show.header?.show.kind === "sport" && show.upNext?.airAt && Date.parse(show.upNext.airAt) <= openedAt
+            ? "Under way"
+            : null,
     next: show.upNext ? { number: show.upNext.number, when: show.upNext.airAt ? when(show.upNext.airAt) : null } : null,
     move: wmove ? { kind: wmove.kind, due: wmove.due } : null,
     seen: show.seenThrough,
@@ -486,13 +490,13 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {/* The game in a line ("All season · Draft 3, start 2 · Only 2 moments count"): what the title card said, the rules' gist. */}
       {m.title.line && (
         <p className="mx-4 -mt-1 mb-2.5 text-[15px] font-semibold leading-snug" data-game-short>
-          {m.title.line}
+          {sportLine(m.title.line, show.header?.sportsLeague ?? null, wg.last != null && wg.from === wg.last)}
         </p>
       )}
       <ol className="mx-4 list-decimal pl-[18px] text-[15px] leading-[1.45] text-foreground/90" data-game-rules>
         {m.rules.slice(0, 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            {r}
+            <RuleText text={r} league={show.header?.sportsLeague ?? null} />
           </li>
         ))}
       </ol>

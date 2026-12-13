@@ -393,6 +393,15 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   if (g.call?.open && g.call.made < g.call.of) return { kind: "calls", tag: "Your calls", tone: "chy", title: `${plural(g.call.of - g.call.made, "call")} for ${epName(ctx.words, g.call.episode)}`, line: g.call.airsAt ? `Locks ${ctx.when(g.call.airsAt)}` : "Before it airs", due: true, inPlace: false, go: { call: g.call.episode } };
   // A draft that hasn't started and isn't yours to start: tagged as the draft, not "Set" (nothing of yours is set yet).
   if (m) return { kind: "move", tag: m.kind === "draft" ? "Draft" : "Set", tone: "quiet", title: m.title, line: m.line, due: false, inPlace: false, go: m.go };
+  // Round e3x: begun, not yet yours (results held until you show them): never "Starts" or "Airs" for a game that's on or over.
+  // (Also while it's still the schedule's next: a game being played is "next" until it's over, its start already past.)
+  const begun = g.from !== null && (!ctx.next || ctx.next.number > g.from || (ctx.next.number === g.from && !!ctx.next.airsAt && Date.parse(ctx.next.airsAt) <= Date.now()));
+  const playing = begun && !!ctx.next && ctx.next.number === g.from;
+  const sport = /^game$/i.test(E);
+  if (phase === "before" && playing) return { kind: "start", tag: sport ? "Under way" : "On now", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results count once it's over", due: false, inPlace: false, go: null };
+  if (phase === "before" && begun) return { kind: "start", tag: sport ? "Played" : "Aired", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results wait until you show them", due: false, inPlace: false, go: null };
+  // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
+  if (g.last != null && ep > g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
   if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? `Airs ${airs}` : "Nothing to do yet", due: false, inPlace: false, go: null };
   return { kind: "set", tag: "All set", tone: "quiet", title: `Nothing to do before ${epName(ctx.words, ep, "short")}`, line: airs ? `${epName(ctx.words, ep)} airs ${airs}` : `Waiting for ${epName(ctx.words, ep)}`, due: false, inPlace: false, go: null };
 }

@@ -20,6 +20,7 @@
     "stats": []
   },
   "slots": {
+    "flex": { "source": "Sleeper's flex kinds (support.sleeper.com, How can I add additional roster positions, read 2026-12-12): WR RB Flex takes WR and RB; Flex takes WR, RB and TE (Yahoo's W/R/T). A fullback counts as a running back, as Yahoo's RB slot takes him.", "list": [{ "slot": "W/R", "takes": ["WR", "RB", "FB"] }, { "slot": "W/R/T", "takes": ["WR", "RB", "FB", "TE"] }] },
     "source": "Yahoo's default roster: QB, 2 WR, 2 RB, TE, a W/R/T flex, K, DEF and 6 bench (15)",
     "lineup": [
       { "slot": "QB", "n": 1, "takes": ["QB"] },

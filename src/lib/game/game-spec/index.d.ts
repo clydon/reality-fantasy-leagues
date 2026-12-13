@@ -665,7 +665,10 @@ export interface DraftKeep {
 /** Cast properties (docs/PLAN-cast-properties.md chunk 4): a team needs `n` whose `of` property counts as `value` ("one Interior"). */
 export interface DraftNeed {
   of: string;
-  value: string;
+  /** One value; or `values`, any of several, named by `label` (round e3x: a sport's flex, { label: "W/R", values: ["WR", "RB", "FB"] }). */
+  value?: string;
+  values?: string[];
+  label?: string;
   n: number;
 }
 

@@ -306,6 +306,8 @@ export function stretchLine(span: Span, input: Input): string {
   const st = (id: string) => input.stages.find((s) => s.id === id);
   const f = span.from;
   const t = span.to;
+  // Round e3x: a sport's season of one game (a game's own) is that game, never "Game 1 to the last game".
+  if (input.sport && input.total === 1 && f === 1) return "One game";
   const fromWords = typeof f === "number" ? epOf(input, f) : `From ${st(f.phase) ? startOf(st(f.phase)!) : f.phase}`;
   if (typeof f === "number" && t === f) return `Just ${epOf(input, f)}`;
   const toWords = t === null ? "the finale" : typeof t === "number" ? epOf(input, t) : `${st(t.phase) ? startOf(st(t.phase)!) : t.phase}`;

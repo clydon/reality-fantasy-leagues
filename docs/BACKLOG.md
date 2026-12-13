@@ -927,6 +927,33 @@ into view on open); a long moment label makes a clumsy say-it example (Below Dec
 this season: word it from the moment's short name, or pick a shorter counted moment). The user's two calls are settled (the plan's decisions 29 and
 30: ready-made under Saved; the ▾ kept on a square's values). Size S.
 
+**471. One matchup, made your way: round e3x, the Game-night draft's playthrough design round (PLAN-e2e-games.md row 28; the user,
+2026-12-12: "lockdown the player pool to just two teams. Or even just one team so two patriots fans can essentially have a wr+rb draft
+for most touchdowns, or most yards"; lane `rfl-sports-tape`, branch `e3-matchup`; not pushed).** Played: `e2e-play.js --base=matchup`
+(Bills at Patriots on the 2025 tape, made from the Games tab's next game, a 3-round snake, marks before kickoff, halftime, the final, two
+days on), six ways, every seat's points against the oracle. Reviewed: `.ui-atlas/review/e3x/review.md` (three reviewers). Designed:
+docs/design-round/e3x-spec.md (Intent), e3x-first-view.md (PFD), e3x-check.md (the check); the user's games by hand: e3x-matchup-make.md.
+Built: Start a game's **Draft from** (both teams or one), **What scores** (fantasy points folded to one row, touchdowns, yards, your own)
+and **Positions** (any that score, or set them: needs `{ of: "position" }`, the spec check taking a sport's roster position as a lineup's
+slots do; a flex too, the user's ask the same day: "RB/WR and sometimes RB/WR/TE", from football's defaults' `slots.flex` (Sleeper's WR RB
+Flex, Yahoo's W/R/T), a need taking several values `{ label: "W/R", values: [...] }`, matched by CompositionLogic as one slot), the
+sentence saying the game; a sport's stats draft picks only from the positions its table scores (scope.ts `scorePool`: the
+computer player had drafted linebackers and scored 0 in every solo and bots run); the draft room lists only the game's pool (stamped);
+a couch of one's tile opens the draft with its computer players; one game's words (One game, Standings, no Game 2, Played not Starts,
+Under way); How it plays' stat points a tap away in the sport's words (the user's note, 2026-12-12: "impossible to read": rule-text.tsx). `scripts/dev-test/matchup-walk.js`, `matchup-make.js` (each game tapped, started, stored spec read back).
+**Open (the reviews' and the check's, for later rounds):** live points on the game page during the game (halftime looks like before
+kickoff); the live seat's final says "2nd of 4 · behind" and "Drive-by still plays G 1" while others haven't watched (own pace's settle
+on a sport's one game: the game is over, only the watching isn't); unrevealed seats see a bold 0 for everyone (reads as a tie: say
+hidden); the Games tab's result row says "Hidden · Show" after you've revealed it, and miscounts computer players ("Just you" in a game of
+two); Home says nothing of the game's result; seat colours and initials collide (two F's, two blues); the draft list's numbers are all
+"–" before the game and its order is roster order (the Bills' stars after Show 40 more); your team's players show "1", not their
+points; How it plays lists stat codes and "castaway"; How you win says Most points beside Most touchdowns; Pace's "Moves lock as each
+game starts" where nothing locks after the draft; positions as a lineup's slots ("You choose who plays" with QB, WR, WR, DEF); a
+captain worth 1½× (DraftKings' Showdown shape, unverified here); notifications after the draft (repeated "You're on the clock", three
+"joined"); the computer player drafts backups on a one-game season (nothing to rank by); "Any that score" still lets in linemen, a long
+snapper and a punter (the pool is held by position group); the live seat's final at own pace names no winner while others haven't
+watched (the gate's one failing check, every run). Its story: https://claude.ai/artifact/8z3ge1g7n3rW25q5QzF7Cr (waiting on the user).
+
 **470. The watch along's live game stats: the team side (the user, 2026-12-12, a streaming app's Stats tab during Vikings at
 Patriots, three shots kept locally in `.ui-atlas/refs/live-team-stats/`: "this is useful information for watch along live game
 stats").** What it shows: the score and the quarter with each team's record; a line score by quarter (1st to 4th, `-` for a quarter

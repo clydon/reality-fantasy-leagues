@@ -1,5 +1,6 @@
 "use client";
 
+import { RuleText } from "./rule-text";
 import { LeagueRulesBody, VersusBody } from "./league-sheets";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -317,7 +318,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
       <ol className="list-decimal pb-2 pl-[18px] text-[15px] leading-[1.45]" data-rules-sheet>
         {gctx.rules.map((x) => (
           <li key={x} className="mb-2 pl-1">
-            {x}
+            <RuleText text={x} league={show.header?.sportsLeague ?? null} />
           </li>
         ))}
       </ol>

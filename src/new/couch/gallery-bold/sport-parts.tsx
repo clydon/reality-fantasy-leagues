@@ -69,7 +69,7 @@ function PointStep({ value, onSet, label, data }: { value: number; onSet: (v: nu
  * Points for each stat (e-stats): Standard · Half PPR · PPR where catches count, then each stat that scores with − and +, the rest a
  * tap away; Another stat adds one at a point. Only on a draft scored by the sport's stats (the catalog's `stats` change).
  */
-export function StatPoints({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+export function StatPoints({ gm, spec, pg, onSpec, bare = false, presets = true }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void; bare?: boolean; presets?: boolean }) {
   const c = gm.changeStates(spec, "scoring", pg).find((x) => x.id === "stats" && x.on);
   const [all, setAll] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -88,9 +88,10 @@ export function StatPoints({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: P
   const shown = all ? scoring : [...base.slice(0, FIRST), ...mine];
   const set = (key: string, v: number) => onSpec(gm.setControl(spec, "stats", "points", { key, points: v }, pg));
   return (
-    <section data-setup-stats className="mt-[22px]">
-      <PartLabel aside="the box score settles it">Points for each stat</PartLabel>
-      {preset && (
+    // `bare`: under What scores (round e3x: your-way.tsx), which heads it; `presets` off for Your own.
+    <section data-setup-stats className={bare ? "mt-2.5" : "mt-[22px]"}>
+      {!bare && <PartLabel aside="the box score settles it">Points for each stat</PartLabel>}
+      {preset && presets && (
         <div className="mb-2.5">
           <Seg
             label="Scoring"

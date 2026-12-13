@@ -115,7 +115,8 @@ export interface SportDefaults {
    *  player). Without it a player fills their roster's one position. */
   /** `ir` (step 2.4): injured reserve on its season games, as the spec's get.ir: `n` places outside the roster's count, each for
    *  someone their roster lists as one of `takes` (ESPN's injury codes as espn.ts injuryOf tags them). */
-  slots: { source: string; lineup: DefaultSlot[]; bench: number; squad?: Record<string, number>; eligible?: { source: string; across: string[] }; ir?: { source: string; n: number; takes: string[] } };
+  /** `flex`: the sport's flex slots a draft can ask for by name (round e3x: Sleeper's WR RB Flex, Yahoo's W/R/T), each with what it takes. */
+  slots: { source: string; lineup: DefaultSlot[]; bench: number; flex?: { source: string; list: { slot: string; takes: string[] }[] }; squad?: Record<string, number>; eligible?: { source: string; across: string[] }; ir?: { source: string; n: number; takes: string[] } };
   closes: LockCadence;
   /** Step 2.5: its season games' waivers (sportWaivers): `swaps` a week (null, no limit), `daily` a period every game day, `hours`
    *  before the period's first game its claims clear. */

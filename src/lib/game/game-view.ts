@@ -358,6 +358,9 @@ export interface GameView extends GameRefIn {
   phase: string | null;
   /** A game over a span (docs/PLAN-sports-data.md step 6): its last episode; null to the season's end. */
   to: number | null;
+  /** Round e3x: the episode it plays through as the data has it (StateLogic.lastEpisode: its end, else a sport's season's last once
+   *  that's known), so a page never promises a game after it ("Waiting for Game 2" on a one-game draft). */
+  last?: number | null;
   /** Its draft before it starts (draft-soon.ts): when it starts by itself, why it can't yet, who starts it, whether that's due. */
   draftSoon: DraftSoon | null;
   /** Round e3n: a snake draft under way (its picks being made): nobody has a team yet, the draft is the move. */
@@ -599,6 +602,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     from: StateLogic.GhostLogic.startFor(view, me),
     phase: null,
     to: end,
+    last,
     over,
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".

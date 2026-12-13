@@ -48,6 +48,9 @@ import { openSports, useLeagueWeek } from "../../sports/sheets";
 import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
+import { PickFrom, Positions, WhatScores } from "./your-way";
+import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
+import { sportOf } from "@/lib/sports";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -610,9 +613,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   useEffect(() => {
     if (baseOpened.current || !start.base || game) return;
     const b = bases.find((x) => x.id === start.base && verdicts.get(x.id)?.state === "plays");
+    // Round e3x: a base too big for this couch (a couch of one's Game-night draft from the Games tab) opens as the gallery's tile does,
+    // with the computer players that make up the count, never dropped for the menu with nothing said.
+    const small = b ? null : bases.find((x) => x.id === start.base && verdicts.get(x.id)?.state === "small" && verdicts.get(x.id)?.bots);
     if (b || verdicts.size) baseOpened.current = true;
+    const bots = start.bots ?? (small ? verdicts.get(small.id)?.bots : null) ?? null;
+    const open = b ?? small;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, when the verdicts are in (opening reaches the levels' ref)
-    if (b) openBase(b, undefined, undefined, "base", undefined, start.bots ? { n: start.bots, level: "normal" } : null);
+    if (open) openBase(open, undefined, undefined, "base", undefined, bots ? { n: bots, level: "normal" } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start.base, verdicts, game]);
   // Include it, or a different start at your own pace: the options come again from the new start, and the game moves with them.
@@ -746,6 +754,18 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
       const kind = kindOfQuestion(q).word;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
+    }
+    // Round e3x: a sport's draft on one game says the game its three choices made (e3x-first-view.md R4): "Everyone drafts 2 Patriots:
+    // a running back and a receiver. Most touchdowns wins.", never a season's words.
+    if (sport && input.total === 1 && gm.kindOf(g.spec) === "draft" && (g.spec.score as { by?: string } | undefined)?.by === "stats") {
+      const get = (g.spec.get ?? {}) as { each?: number; needs?: unknown };
+      const teams = ((g.spec.pool as { where?: { teams?: unknown } } | undefined)?.where?.teams ?? null) as string[] | null;
+      const w = whoseOf(o, g.span);
+      const only = teams && teams.length === 1 ? w?.teams.find((t) => t.id === String(teams[0]))?.short ?? null : null;
+      const c = needCounts(get.needs);
+      const order = needPositions(sportOf(sport.league), (g.spec.score as { points?: Record<string, number> }).points).map((x) => x.value);
+      const stat = statGameOf(sportOf(sport.league), (g.spec.score as { points?: Record<string, number> }).points);
+      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}. ${stat ? stat.most : "Most points wins"}.`;
     }
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
@@ -1456,6 +1476,12 @@ function BaseBody(p: {
   }, [restOf, askedLength, late, setLate]);
   // Whose players (step 2.8's design round): a sport's game that picks players says whose.
   const whose = p.sport && picksPlayers(game.spec) ? whoseOf(p.o, game.span) : null;
+  // Round e3x: made your way (your-way.tsx): Your own scoring's list is the person's choice, kept while the sheet is open.
+  const [ownPoints, setOwnPoints] = useState(false);
+  // Its changes kept under their own key (never marking How you get them as changed: they aren't its).
+  const setYourWay = (s: Spec) => p.setGame({ ...game, spec: s, before: "yourWay" in game.before ? game.before : { ...game.before, yourWay: game.spec } });
+  const league = p.sport?.league ?? null;
+  const poolOf = (p.o.wizard?.page.ctx as { poolOf?: { team: string | null; position: string | null }[] } | undefined)?.poolOf ?? null;
   // Try it is offered only when the desk opens previews to you, with how many you have left this week under it (the flow spec's §1).
   const allowance = usePreviewAllowance();
   const kind = gm.kindOf(game.spec);
@@ -1564,10 +1590,12 @@ function BaseBody(p: {
   const [moreWays, setMoreWays] = useState(false);
   const settled = asks.map((q) => (q.settle as { by?: string } | undefined)?.by);
   // How long and Pace, a row each opening in place: in view on a setup, under More rules on your own question (a-own).
+  // Round e3x: a sport's season of one game (a game's own, made from its tile) has no length to choose: the game is the game.
+  const oneGame = !!input.sport && input.total === 1;
   const lengthPace = (
     <>
-        <Row data="length" label="How long" value={lengthWord} open={opened === "length"} onClick={() => toggle("length")} />
-        {opened === "length" && (
+        {!oneGame && <Row data="length" label="How long" value={lengthWord} open={opened === "length"} onClick={() => toggle("length")} />}
+        {!oneGame && opened === "length" && (
           <Opened data="length">
             <section data-gallery-length>
               <Timeline cells={strip.cells} stages={strip.stages} />
@@ -1651,7 +1679,8 @@ function BaseBody(p: {
               From your words: &ldquo;{p.said}&rdquo;
             </p>
           )}
-          {whose && (
+          {whose && league && <PickFrom gm={gm} spec={game.spec} pg={pgB} whose={whose} league={league} poolOf={poolOf} verb={(game.spec.get as { by?: string }).by === "pick" ? "Pick" : "Draft"} onSpec={setYourWay} />}
+          {whose && !league && (
             <p data-gallery-whose className="mb-3 text-[15px] leading-snug">
               <b className="font-semibold">{(game.spec.get as { by?: string }).by === "pick" ? "Pick from:" : "Draft from:"}</b> {whoseWords(whose)}
               <span className="text-muted-foreground"> · {whose.count === null ? "getting them…" : whose.count}</span>
@@ -1693,9 +1722,13 @@ function BaseBody(p: {
               )}
             </div>
           )}
+          {/* Round e3x (e3x-first-view.md R1): a sport's draft says its three choices first, in the order people say them (whose,
+              then what scores, then positions, which follow from it), the team after them. */}
+          {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
+          {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} />}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
-          {statsPart && <StatPoints gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
+          {statsPart && !(kind === "draft" && league) && (league ? <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} /> : <StatPoints gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />)}
           {capPart && (
             <section data-setup-cap className="mt-2.5">
               <BankHero n={Number(capPart.controls.find((k) => k.id === "total")?.value ?? 100)} line={`points to spend on ${Number((game.spec.get as { each?: number } | undefined)?.each ?? 3)}`} />
@@ -1736,7 +1769,7 @@ function BaseBody(p: {
           ALL_ROWS.filter((r) => inView.has(r)).sort((a, b) => ["play", "scoring", "bets", "compete"].indexOf(a) - ["play", "scoring", "bets", "compete"].indexOf(b)).map((r) => (
             <Row key={r} data={r} label={rowName(r)} value={<span className="line-clamp-2">{values[r]}</span>} go changed={r in game.before} onUndo={() => p.onUndo(r)} onClick={() => p.onRow(kind === "stages" && r === "play" ? "season" : r)} />
           ))}
-          {statsPart && kind === "draft" && <LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />}
+          {statsPart && kind === "draft" && !(game.spec.count as { all?: boolean } | undefined)?.all && <LockRow gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups lock" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />}
           {lengthPace}
         </Group>
       )}

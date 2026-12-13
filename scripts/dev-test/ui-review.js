@@ -150,12 +150,13 @@ function packPlay() {
   const only = opt("only", null);
   const runs = fs.existsSync(root) ? fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, "run.json")) && (!only || d.startsWith(only))) : [];
   const groups = { "marks-first-mid": [], "marks-eve-end": [], moves: [] };
-  const groupOf = { first: "marks-first-mid", forgot: "marks-first-mid", binging: "marks-first-mid", mid: "marks-first-mid", eve: "marks-eve-end", end: "marks-eve-end" };
+  const groupOf = { first: "marks-first-mid", forgot: "marks-first-mid", binging: "marks-first-mid", mid: "marks-first-mid", eve: "marks-eve-end", final: "marks-eve-end", end: "marks-eve-end" };
   for (const name of runs) {
     const r = JSON.parse(fs.readFileSync(path.join(root, name, "run.json"), "utf8"));
     const keep = (arch) => r.case === "couch" || arch === "live";
     // forgot and binging: the archetypes' own moments (e2e-play.js cpName), from looks only (a pass has no folder for them).
-    for (const mark of ["first", "forgot", "binging", "mid", "eve", "end"]) {
+    // (final: a one-game base's, e2e-play.js --base=matchup: the game's final, between halftime's mid and two days on's end.)
+    for (const mark of ["first", "forgot", "binging", "mid", "eve", "final", "end"]) {
       // --looks: the mark's latest look (fresh frames after a fix), else the pass.
       const lk = args.includes("--looks") ? Object.values(r.looks || {}).filter((x) => x.label === mark && fs.existsSync(path.join(root, name, `look-${x.checkpoint}`))).sort((a, b) => Date.parse(b.when) - Date.parse(a.when))[0] : null;
       const dir = path.join(root, name, lk ? `look-${lk.checkpoint}` : `mark-${mark}`);
@@ -183,7 +184,7 @@ function packPlay() {
           const m = lk || (r.marks && r.marks[mark]);
           const look = m && m.seats && (m.seats[tag.endsWith("-after") ? `${seat.label} at the end` : seat.label]);
           // What this seat was told up to this mark (the bell's rows, what each push said): the reviewers judge the words too.
-          const prev = { first: 0, mid: r.marks?.first?.at ?? 0, eve: r.marks?.mid?.at ?? 0, end: r.marks?.eve?.at ?? 0 }[mark] ?? 0;
+          const prev = { first: 0, mid: r.marks?.first?.at ?? 0, eve: r.marks?.mid?.at ?? 0, final: 0, end: r.marks?.eve?.at ?? 0 }[mark] ?? 0;
           // The first mark is the moves before Ep 1 airs: that episode's results and claims come after it.
           const at = (r.marks && r.marks[mark] && r.marks[mark].at) ?? 99;
           const told = (r.pushes || []).filter((x) => x.seat === seat.label && x.episode > prev && x.episode <= at && !(mark === "first" && x.episode === at && /^(episodeResults|waivers)$/.test(x.type))).map((x) => `Ep ${x.episode} · ${x.type}: ${x.title} · ${x.body}`);

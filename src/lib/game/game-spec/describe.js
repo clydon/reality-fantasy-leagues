@@ -1423,7 +1423,7 @@ const slotsPhrase = (s) => listOf(slotsOf(s).map((x) => `${x.n} ${x.label || x.v
 const needsOf = (s) => (s.get && s.get.by === 'draft' && Array.isArray(s.get.needs) && s.get.needs.length ? s.get.needs : null);
 /** "1 Interior and 1 Deck", "2 men and 2 women": the show's values, a gender's in its plural for more than one. */
 const PLURAL = { Man: 'men', Woman: 'women', Nonbinary: 'nonbinary' };
-const needsPhrase = (s) => listOf(needsOf(s).map((n) => (n.of === 'gender' ? `${n.n} ${n.n > 1 ? PLURAL[n.value] || n.value : String(n.value).toLowerCase()}` : `${n.n} ${n.value}`)));
+const needsPhrase = (s) => listOf(needsOf(s).map((n) => (n.of === 'gender' ? `${n.n} ${n.n > 1 ? PLURAL[n.value] || n.value : String(n.value).toLowerCase()}` : `${n.n} ${n.value ?? n.label ?? (n.values || []).join('/')}`)));
 /** How a draw and a spread draft work (A10 part 3), and a draft's prices (part 3b), a rule a line. */
 function drawRules(s, w) {
   const out = [];

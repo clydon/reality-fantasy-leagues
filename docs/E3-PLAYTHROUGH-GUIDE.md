@@ -212,6 +212,29 @@ the app kept them, scored at the game's table by `tools/gameplay-bench/campaign/
 - The game page's strip (`data-game-due`) is a wrapper: tap its button, never the strip.
 - A sport's game page lists your team's rows too: wait on the sheet's (`[role=dialog] [data-starter]`), not the page's.
 
+## One matchup: a game on one game (`--base=matchup`)
+
+Round e3x (PLAN-e2e-games.md row 28, BACKLOG 471): the Game-night draft on one game of the sports tape, Bills at Patriots by default
+(`--event=401772795 --team=17`: any game and the fans' team). The run makes its own copy of the league as `--base=nfl` does, moves the
+clock to two days before the game, has every seat follow the fans' team, and makes the game as a fan finds it: the league's Games tab,
+its next game, the Game-night draft's tile (a one-game season of its own; a couch of one gets its computer players). Then the draft in
+the room, and the game as the tape plays it. Give each case its own people: `--name=matchup-<case>-<pace> --seats=k`
+(`e2e-create.js up --shards=8`; the rounds used couch 5/6, solo 5/6, bots 7/8).
+
+| Checkpoint (and mark) | The moment |
+|---|---|
+| `made`, `drafted` | as every base's |
+| `first` | 20 minutes before kickoff |
+| `mid` | halftime (the third quarter's first play, less two minutes) |
+| `final` | half an hour after the final: the Tinkerer, who watched live, has revealed it; the others haven't |
+| `end` | two days on: everyone but the Drive-by revealed (the honour window moves it) |
+
+Each seat's table is read against the engine at its own mark (a sport's results are held until revealed, at either pace), nothing
+promises a second game, nothing says "Starts" or "Airs" once it has kicked off, the winner is said once it's over as far as the seat has
+seen, and every seat's points are checked against the oracle from the kept box-score lines. Making the user's own versions of the game
+by tapping (Draft from, What scores, Positions) and reading back what was stored: `scripts/dev-test/matchup-make.js` on an `explore
+--mark=made`.
+
 ## The review round
 
 1. `ui-review.js pack --from=play --looks --run=<round> --only=<base>-` writes three manifests in `.ui-atlas/review/<round>/`.
