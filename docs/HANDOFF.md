@@ -20,6 +20,14 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **One matchup, made your way, and the quick way in** (pushed 2026-12-13 on the user's "Push to master", 20464023, from lane
+  `rfl-sports-tape` branch `e3-matchup`; no migrations). Round e3x (BACKLOG 471: a one-game draft from both teams or one, positions
+  with flexes, what scores, a captain, a bench, own pace's Show the score locking you in), projections (BACKLOG 472: Sleeper's NFL
+  stat lines scored by each game's table, Projected · Actual on the Players tab; its terms are non-commercial, docs/HOSTING.md), round
+  e3y (BACKLOG 473: Start a game's "What's it on?" with your teams first, the draft first on a matchup, Play the <team>) and round e3z
+  (BACKLOG 474: a + at Home's top and the icon's shortcut, On now & soon, Every team). Stories: https://claude.ai/artifact/8z3ge1g7n3rW25q5QzF7Cr,
+  https://claude.ai/artifact/7G4TdnMox2P92diWYKRdrR, https://claude.ai/artifact/7BMNrkpBZYtotyLMNQkkWK. Guests by QR are planned,
+  every decision in, the build waiting on the user: [PLAN-guests.md](PLAN-guests.md).
 - **Early access asks two questions before the list** (2026-12-07; the user: "a how did you find us, what show are you interested
   in creating a game out of question so i can guage interest and possibly prep the app for their arrival"; then both required,
   shows plural, the desk and an email; pushed on the user's word, "looks good, you can push this live"). A waiting account's
