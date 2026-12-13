@@ -4,7 +4,7 @@ import path from "path";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sportOf } from "@/lib/sports";
-import { matchSleeper, type CastFor, type SleeperRow } from "@/lib/sports/projections";
+import { matchSleeper, slimSleeper, type CastFor, type SleeperRow } from "@/lib/sports/projections";
 import { pool } from "../db";
 import { cached } from "./cache";
 import { sportsProviders, sportsTape } from "./index";
@@ -31,17 +31,26 @@ export async function sleeperWeek(season: string, week: number): Promise<Sleeper
     const file = fs.existsSync(TAPE_DIR) ? fs.readdirSync(TAPE_DIR).find((f) => new RegExp(`^sleeper-nfl-\\d{4}-${week}\\.json$`).test(f)) : undefined;
     return file ? (JSON.parse(fs.readFileSync(path.join(TAPE_DIR, file), "utf8")) as SleeperRow[]) : null;
   }
+  // Kept in this function's memory too: a hub's read readies several football games, each asking for the same week.
+  const key = `sleeper:proj2:nfl:${season}:${week}`;
+  const mem = MEMORY.get(key);
+  if (mem && Date.now() - mem.at < MEMORY_MS) return mem.rows;
   const pos = ["QB", "RB", "WR", "TE", "K", "DEF"].map((p) => `position[]=${p}`).join("&");
-  return cached(
-    `sleeper:proj:nfl:${season}:${week}`,
+  const rows = await cached(
+    key,
     async () => {
       const res = await fetch(`https://api.sleeper.app/projections/nfl/${season}/${week}?season_type=regular&${pos}`, { headers: { "user-agent": "gameyourshow" } });
       if (!res.ok) throw new Error(`sleeper ${res.status}`);
-      return (await res.json()) as SleeperRow[];
+      // Only what we read (slimSleeper): about 2 MB as sent, kept and read back a small part of it.
+      return slimSleeper((await res.json()) as SleeperRow[]);
     },
     () => KEEP_MS
   ).catch(() => null);
+  if (rows) MEMORY.set(key, { at: Date.now(), rows });
+  return rows;
 }
+const MEMORY = new Map<string, { at: number; rows: SleeperRow[] }>();
+const MEMORY_MS = 10 * 60_000;
 
 /** The East's day of a time ("2026-12-14"). */
 const eastDay = (at: Date) => at.toLocaleDateString("en-CA", { timeZone: "America/New_York" });

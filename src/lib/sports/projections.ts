@@ -60,6 +60,24 @@ export interface SleeperRow {
   player?: { first_name?: string | null; last_name?: string | null; position?: string | null; team?: string | null } | null;
 }
 
+/**
+ * Sleeper's rows cut to what fromSleeper and matchSleeper read (a player's name, position and team, and the stats our keys take,
+ * none that are 0): its week is about 2 MB as Sleeper sends it, and was read whole from the cache by every football game's read (the
+ * hub's speed pass, 2026-12-13: seconds a load, and Neon's transfer). A row with nothing we score goes.
+ */
+export function slimSleeper(rows: SleeperRow[]): SleeperRow[] {
+  const keep = new Set([...Object.keys(SLEEPER_NFL), ...Object.keys(SLEEPER_DST)]);
+  const out: SleeperRow[] = [];
+  for (const r of rows) {
+    const stats: Record<string, number> = {};
+    for (const [k, v] of Object.entries(r.stats ?? {})) if (keep.has(k) && typeof v === "number" && Number.isFinite(v) && v !== 0) stats[k] = v;
+    if (!Object.keys(stats).length) continue;
+    const p = r.player;
+    out.push({ player_id: r.player_id, team: r.team ?? null, stats, player: p ? { first_name: p.first_name ?? null, last_name: p.last_name ?? null, position: p.position ?? null, team: p.team ?? null } : null });
+  }
+  return out;
+}
+
 /** A Sleeper row's stat line in football.ts's keys (a team defense's by its own map); null when it projects nothing. */
 export function fromSleeper(row: SleeperRow): Stats | null {
   const s = row.stats;
