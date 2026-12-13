@@ -35,7 +35,7 @@ const localDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA
 const plusDays = (now: number, n: number) => localDay(now + n * 86_400_000);
 
 /** The strip's games: yours (your teams' and the games you play), from the couch's teams or, solo, your own follows. */
-function useStripGames(home: Home, couch: Couch | null) {
+export function useStripGames(home: Home, couch: Couch | null) {
   const now = useNow();
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams;
   const ownTeams = useYourTeams(!couch).data?.teams;

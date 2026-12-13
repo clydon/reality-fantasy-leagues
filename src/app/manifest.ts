@@ -27,5 +27,7 @@ export default function manifest(): MetadataRoute.Manifest {
       // Padded to the central 80% safe zone so Android's circle/squircle crops never clip the stacked mark.
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // Long-press the icon (Android; installed desktop apps): straight to Start a game (round e3y, BACKLOG 474).
+    shortcuts: [{ name: "Start a game", short_name: "Start a game", url: "/home?start=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] }],
   };
 }

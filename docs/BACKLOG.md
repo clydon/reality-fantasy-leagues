@@ -939,7 +939,13 @@ an easy way into a casual game": the job is the quick way in to any casual game 
 (so no guest is needed; guests stay their own paused plan, [PLAN-guests.md](PLAN-guests.md)), and the friend has to hear about it. **Who hears (the user, same day: "sports games should not be at loud on couches because there's
 so many ... a way to alert users who would care about sports but others not clutter", then "Instead of nothing it can be subtle like
 someone's watching the NFL this week ... Let's keep it simple"):** the people you pick get a push; fans of the two teams see it quietly
-(their Up next or Scores, the league's Games); everyone else only a quiet presence line ("Conor's watching the NFL this week").
+(their Up next or Scores, the league's Games); everyone else only a quiet presence line ("Conor's watching the NFL this week"). **Built (round e3z, story
+https://claude.ai/artifact/7BMNrkpBZYtotyLMNQkkWK):** a + Start a game at Home's top and the app icon's shortcut (/home?start=1);
+Start a game's first view leads with On now & soon (a card a game to swipe, the Scores strip's list held as it holds it, games over left
+out) and Every team (the league's marks, four across, a tap to its next game); a game that's on opens its sheet (Make a game on the rest
+of it), one to come the one-game Start a game (round e3y's rows opened the league's week, which can't hold a game under way: fixed).
+**Open:** choosing who's told (a tap on Start's "Tells 3 who watch it"); "X is watching the NFL this week" in place of the per-game
+presence line; Your teams rows repeat a team followed in two leagues, and a team on now shows as its card and its row.
 
 **473. A game on your team's next game, from wherever you are: round e3y (the user, 2026-12-13: "make sure starting a game on a matchup
 (likely going to be the most prominent and used version of this ...) is extremely intuitive ... 'I follow the patriots, I can make a game

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Bot, ChevronDown, ChevronLeft, Settings } from "lucide-react";
+import { Bot, ChevronDown, ChevronLeft, Plus, Settings } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { usePerson } from "../data";
@@ -100,7 +100,7 @@ export function Wordmark() {
 /** The hub's top: the wordmark, notifications (`bell`: the hub's NotesBell), the gear (Your settings: settings Round 0's "one gear
  *  on every bar"), and you (your picture: your couch and your numbers). */
 /** `couch`: the couch the hub shows, named under the wordmark (settings Round 2, C25): a tap opens Your couches. None solo. */
-export function TopBar({ me, onProfile, bell, couch }: { me: { id: string; name: string }; onProfile: () => void; bell?: ReactNode; couch?: { name: string; onClick: () => void } | null }) {
+export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: string; name: string }; onProfile: () => void; bell?: ReactNode; couch?: { name: string; onClick: () => void } | null; onStart?: () => void }) {
   return (
     <header className="flex items-center justify-between px-4 pb-1 pt-[calc(14px+env(safe-area-inset-top,0px))]">
       {couch ? (
@@ -122,6 +122,13 @@ export function TopBar({ me, onProfile, bell, couch }: { me: { id: string; name:
         <Wordmark />
       )}
       <div className="flex items-center gap-1">
+        {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): Start a game, one tap
+            from opening the app, beside the bell. */}
+        {onStart && (
+          <button type="button" data-top-start onClick={onStart} aria-label="Start a game" className="nd-press grid size-11 place-items-center rounded-[3px] hover:bg-card">
+            <Plus className="size-[22px]" strokeWidth={2.4} aria-hidden />
+          </button>
+        )}
         {bell}
         <NavLink href={paths.settings} aria-label="Your settings" data-gear className="nd-press grid size-11 place-items-center rounded-[3px] hover:bg-card">
           <Settings className="size-5" aria-hidden />

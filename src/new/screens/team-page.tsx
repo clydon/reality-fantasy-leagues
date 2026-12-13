@@ -320,7 +320,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
             data="team-next"
             title={`Next game · ${versus(next)}${next.at ? ` · ${playWhen(next)}` : ""}`}
             line="A draft, pick'em, squares or your own"
-            onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName: s.leagueName ?? league, event: next.id } })}
+            onClick={() => onStart({ kind: "games", games: [next.id] })}
           />
           {left > 1 && <OpenRow data="team-left" title={`Every ${s.team.short} game left · ${left}`} line="Pick'em each game, or a draft each week" onClick={() => onStart({ kind: "season" })} />}
         </section>

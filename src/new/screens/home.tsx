@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
+import { openStartGame } from "../couch/start-game";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
@@ -55,9 +56,18 @@ export function HomeScreen() {
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
   // shows' bands and the scores): every face here reads the one look.
   const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
+  // The app icon's Start a game shortcut (manifest.ts): /home?start=1 opens it once Home's in, then drops the ask from the address.
+  const startAsked = useSearchParams().get("start") === "1";
+  const ready = !!home;
+  useEffect(() => {
+    if (!startAsked || !ready) return;
+    openStartGame({ couchId: couch?.id ?? null });
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startAsked, ready]);
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} />
+      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={home ? () => openStartGame({ couchId: couch?.id ?? null }) : undefined} />
       {error ? (
         <EmptyState title="Couldn't load your couch" line={error.message} action={<Btn wide onClick={() => refetch()}>Try again</Btn>} />
       ) : (

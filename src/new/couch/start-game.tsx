@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCurrentCouch, useHome, useTeamSchedule, useWizardOptions, useYourTeams, type FollowedTeam, type HomeShow } from "../data";
+import { useCurrentCouch, useHome, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
@@ -13,7 +13,10 @@ import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
 import { BoldSheet } from "./gallery-bold/bold-sheet";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
-import { openSports } from "../sports/sheets";
+import { openSports, startOn } from "../sports/sheets";
+import { useStripGames } from "../hub/scores-strip";
+import type { Bug } from "../sports/scorebug";
+import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useNow } from "../sports/scores";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
@@ -154,6 +157,7 @@ function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: 
   const now = useNow();
   const left = (s?.games ?? []).filter((g) => !g.final && !g.calledOff && g.state !== "post" && (!g.at || Date.parse(g.at) > now - 4 * 3_600_000));
   const next = left[0];
+  const begun = !!next && (next.state === "in" || (!!next.at && Date.parse(next.at) <= now));
   if (!s) return sched.isLoading ? <span aria-hidden className="my-1 block h-[72px] animate-pulse rounded-[6px] bg-secondary" /> : null;
   if (!next) return null;
   const opp = next.opponent?.short ?? "TBD";
@@ -165,18 +169,15 @@ function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: 
       <button
         type="button"
         data-start-team-next={next.id}
-        onClick={() => {
-          close();
-          openSports({ kind: "start", target: { kind: "slate", league: t.league, leagueName: s.leagueName ?? t.league, event: next.id } });
-        }}
+        onClick={() => openGame(t.league, next.home === false && next.opponent ? { id: next.opponent.id, short: next.opponent.short } : { id: t.id, short: t.short }, next.id, begun)}
         className="nd-press flex min-h-[72px] w-full items-center gap-3 py-2 text-left"
       >
         <span className="grid size-14 flex-none place-items-center">
-          <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={`${t.league}:${t.id}`} />
+          <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(t.league, t.id)} />
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-[16px] font-semibold">{words}</b>
-          <small className="block text-[13px] text-muted-foreground">{[when ? `Next game · ${when}` : "Next game", have ? `${have} ${have === 1 ? "game" : "games"} already` : null].filter(Boolean).join(" · ")}</small>
+          <small className="block text-[13px] text-muted-foreground">{[begun ? "On now · a game on the rest of it" : when ? `Next game · ${when}` : "Next game", have ? `${have} ${have === 1 ? "game" : "games"} already` : null].filter(Boolean).join(" · ")}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -200,6 +201,138 @@ function TeamRows({ t, couchGames }: { t: FollowedTeam; couchGames: { seasonId: 
   );
 }
 
+/**
+ * A matchup's door (round e3y's walk at halftime: the league's week can't open a game outside it): on now, the game's sheet (Watch
+ * along, Make a game on the rest of it); before it starts, Start a game on that one game (its This game, the draft first).
+ */
+function openGame(league: string, home: { id: string; short: string }, game: string, begun: boolean) {
+  close();
+  if (begun) openSports({ kind: "game", league, team: home.id, game });
+  else openSports(startOn(league, home.id, home.short, { kind: "games", games: [game] }));
+}
+
+const homeOf = (g: Bug["g"]) => g.sides.find((x) => x.home) ?? g.sides[1] ?? g.sides[0];
+
+/** "Kicks off in 6 min", "tonight 8:15 PM", "Sun 1 PM". */
+function kickWords(at: string | null, now: number): string {
+  if (!at) return "Time to be set";
+  const m = Math.round((Date.parse(at) - now) / 60_000);
+  return m > 0 && m < 60 ? `Kicks off in ${m} min` : (lockWords(at) ?? "");
+}
+
+/**
+ * On now & soon (round e3y; BACKLOG 474, the user, 2026-12-13: "you just randomly look up at the tv and want an easy way into a casual
+ * game"): the games of your leagues on now or later today (the Scores strip's own list, held as it holds them), a card each to swipe,
+ * yours first; a tap opens a game on it. "Every team" behind it, a grid of the league's teams.
+ */
+function OnNowSoon({ home, couch, onTeams }: { home: Home; couch: Couch | null; onTeams: (() => void) | null }) {
+  const { bugs, around, now } = useStripGames(home, couch);
+  const seen = new Set<string>();
+  const all = [...bugs, ...around].filter((b) => (seen.has(b.g.id) ? false : (seen.add(b.g.id), true)));
+  // A game that's over has nothing left to start on (one held is still over: "Final · not seen").
+  const soon = all.filter((b) => !b.g.final && (b.bucket === "live" || b.bucket === "started" || b.bucket === "today"));
+  const list = (soon.length ? soon : all.filter((b) => b.bucket === "next").slice(0, 6))
+    .sort((a, b) => Number(b.bucket === "live" || b.bucket === "started") - Number(a.bucket === "live" || a.bucket === "started") || (a.g.at ? Date.parse(a.g.at) : Infinity) - (b.g.at ? Date.parse(b.g.at) : Infinity))
+    .slice(0, 12);
+  if (!list.length) return null;
+  return (
+    <section data-start-onnow={list.length} className="-mx-4 mb-1">
+      <div className="flex items-baseline justify-between px-4">
+        <SectionHead>{soon.length ? "On now & soon" : "Coming up"}</SectionHead>
+        {onTeams && (
+          <button type="button" data-start-every-team onClick={onTeams} className="nd-press -my-2 flex min-h-11 items-center gap-0.5 text-[14px] font-semibold text-muted-foreground">
+            Every team
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        )}
+      </div>
+      <div className="mt-1.5 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [scroll-padding-inline:16px]">
+        {list.map(({ g, bucket }) => {
+          const on = bucket === "live" || bucket === "started";
+          const h = homeOf(g);
+          const clock = bucket === "live" ? (g.clock?.display && g.clock.period ? `Q${g.clock.period}` : null) : null;
+          return (
+            <button
+              key={g.id}
+              type="button"
+              data-start-onnow-game={g.id}
+              onClick={() => openGame(g.league, { id: h.id, short: h.short }, g.id, on)}
+              aria-label={`${g.sides.map((x) => x.short).join(" at ")}: ${on ? "on now, a game on the rest of it" : `${kickWords(g.at, now)}, start a game on it`}`}
+              className="nd-press flex min-h-[148px] w-[208px] flex-none snap-start flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform active:scale-[0.98]"
+            >
+              <span className="flex min-h-5 items-center gap-1.5 text-[13px] font-bold">
+                {on ? (
+                  <>
+                    <i className="size-[7px] flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
+                    {bucket === "live" ? `On now${clock ? ` · ${clock}` : ""}` : "Under way"}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{kickWords(g.at, now)}</span>
+                )}
+              </span>
+              {g.sides.map((x) => (
+                <span key={x.id} className="mt-2 flex min-w-0 items-center gap-2.5">
+                  <TeamMark abbr={x.abbreviation} color={x.color} size="sm" team={teamKeyOf(g.league, x.id)} />
+                  <b className="truncate text-[17px] font-extrabold leading-tight">{x.short}</b>
+                </span>
+              ))}
+              <span className="mt-auto flex items-center gap-0.5 pt-2.5 text-[13px] font-semibold text-muted-foreground">
+                {on ? "A game on the rest of it" : "Start a game on it"}
+                <ChevronRight className="size-3.5" aria-hidden />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Every team (round e3y): a league's teams as their marks, four across; a tap opens a game on that team's next game. */
+function EveryTeam({ leagues }: { leagues: { league: string; name: string }[] }) {
+  const [league, setLeague] = useState(leagues[0]?.league ?? "");
+  const list = useLeagueTeamList(league, !!league).data?.teams ?? [];
+  const [picked, setPicked] = useState<{ id: string; short: string } | null>(null);
+  return (
+    <div data-start-teams-grid={league} className="pb-2">
+      {leagues.length > 1 && (
+        <div className="mb-3 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+          {leagues.map((l) => (
+            <button key={l.league} type="button" onClick={() => setLeague(l.league)} aria-pressed={l.league === league} className={`h-9 flex-none rounded-full px-3.5 text-[14px] font-bold ${l.league === league ? "bg-foreground/[0.12] outline outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+              {l.name}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-4 gap-1.5">
+        {[...list].sort((a, b) => a.short.localeCompare(b.short)).map((t) => (
+          <button key={t.id} type="button" data-start-team-grid={t.id} disabled={!!picked} onClick={() => setPicked({ id: t.id, short: t.short })} className={`nd-press flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 ${picked?.id === t.id ? "bg-secondary" : ""}`}>
+            <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(league, t.id)} />
+            <span className="w-full truncate text-center text-[12.5px] font-semibold">{t.short}</span>
+          </button>
+        ))}
+        {!list.length && [0, 1, 2, 3, 4, 5, 6, 7].map((i) => <span key={i} aria-hidden className="h-[84px] animate-pulse rounded-[12px] bg-secondary" />)}
+      </div>
+      {picked && <ToNextGame league={league} team={picked} onNone={() => (setPicked(null), toast.quiet(`No ${picked.short} game to come`))} />}
+    </div>
+  );
+}
+
+/** A team picked on Every team: its next game (or the one on now) opened, once its schedule's in. */
+function ToNextGame({ league, team, onNone }: { league: string; team: { id: string; short: string }; onNone: () => void }) {
+  const s = useTeamSchedule(league, team.id).data;
+  const now = useNow();
+  useEffect(() => {
+    if (!s) return;
+    const g = s.games.find((x) => !x.final && !x.calledOff && x.state !== "post" && (!x.at || Date.parse(x.at) > now - 4 * 3_600_000));
+    if (!g) return onNone();
+    const begun = g.state === "in" || (!!g.at && Date.parse(g.at) <= now);
+    openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s]);
+  return <p className="mt-3 text-center text-[14px] text-muted-foreground">Finding their next game…</p>;
+}
+
 const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 text-[12.5px] font-extrabold uppercase tracking-[0.1em] text-muted-foreground first:mt-1">{children}</h3>;
 
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
@@ -219,6 +352,10 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     .sort((a, b) => (a.upNext?.airAt ? Date.parse(a.upNext.airAt) : Infinity) - (b.upNext?.airAt ? Date.parse(b.upNext.airAt) : Infinity));
   const shows = all.filter((s) => practice || !s.sportsSlate);
   const leagues = practice ? [] : all.filter((s) => s.sportsSlate);
+  // Every team (round e3y): the leagues of your teams and your sports seasons, by their names where a season says one.
+  const [view, setView] = useState<"pick" | "teams">("pick");
+  const named = new Map((home?.shows ?? []).filter((s) => s.sportsLeague && s.sportsSlate).map((s) => [s.sportsLeague!, s.show.name.replace(/\s+\d{4}$/, "")]));
+  const gridLeagues = [...new Set([...teams.map((t) => t.league), ...(home?.shows ?? []).filter((s) => s.sportsSlate && s.sportsLeague).map((s) => s.sportsLeague!)])].map((l) => ({ league: l, name: named.get(l) ?? l.split("/").pop()!.toUpperCase() }));
   const practiceShow = practice?.seasonId && !shows.some((s) => s.seasonId === practice.seasonId) ? practice : null;
   // The tour's practice is on its own show: another one tapped shakes that row instead (the tour shows what to tap: the user,
   // 2026-11-01, picked their own show and got a sheet the tour's words didn't match).
@@ -264,8 +401,18 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     );
   };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={practice ? "Pick the show" : "What's it on?"}>
+    <Sheet
+      open={open}
+      onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
+      title={view === "teams" ? "Every team" : "Start a game"}
+      subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : "What's it on?"}
+      back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
+    >
+      {view === "teams" ? (
+        <EveryTeam leagues={gridLeagues} />
+      ) : (
       <div data-start-pick className="flex flex-col pb-2">
+        {!practice && home && <OnNowSoon home={home} couch={couch} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
         {practice && <PracticeStrip />}
         {practiceShow && (
           <button
@@ -309,6 +456,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
           </section>
         )}
       </div>
+      )}
     </Sheet>
   );
 }
