@@ -109,9 +109,14 @@ A works today's settings into it and keeps the person who brought them in as the
 6. A watch along by QR: its room, passes of kind `watch`, Join on its games.
 7. Tidying: 30-day cleanup, the desk's view, rate limits.
 
+## Decided
+
+- **Game only (the user, 2026-12-13): "I basically want a guest to be game only, no couch access, just straight to a game or watch
+  along."** A guest lands on the game (or the watch along) and stays there: no couch hub, feed, chat or members. So a watch along's chat
+  is its own room for the people its QR brought in, never the couch's.
+
 ## For the user to decide
 
-1. The couch path: A (offered; the couch's Who can join decides), B or C?
-2. A watch along's chat: its own room per QR (recommended), or the maker's couch chat?
+1. Once a guest makes an account: is the couch offered then (way A: the couch's Who can join decides), or never (C)?
 3. The early-access gate: does a pass let a guest in (the maker vouches), and does registering after skip the list?
 4. How long a guest lasts after their last game: 30 days?
