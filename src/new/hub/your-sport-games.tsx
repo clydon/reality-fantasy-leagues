@@ -6,6 +6,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { placeWords, useResults } from "../sports/results";
 import { useNow } from "../sports/scores";
+import { useShown } from "../ui/loaded";
 import { ordinal } from "@/lib/sports/team-season";
 
 // BACKLOG 471, 10 and 11 (round e3x's review: "The Home first view never mentions your Game-night draft"; at the final, "Home says
@@ -42,7 +43,9 @@ export function YourSportGames({ home }: { home: Home }) {
 }
 
 function LeagueRows({ league }: { league: string }) {
-  const res = useResults(league, null);
+  // Asked once the page is on screen (ui/loaded.tsx): the league's results are the hub's slowest read, and these rows sit under the
+  // strip, so they come in after the page rather than hold it (BACKLOG 475).
+  const res = useResults(league, null, useShown());
   const now = useNow();
   if (!res.ready) return null;
   const rows = res.seen.filter((x) => {

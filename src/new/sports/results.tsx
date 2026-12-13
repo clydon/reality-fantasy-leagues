@@ -87,8 +87,8 @@ function weekOf(at: string | null, lnow: LeagueNow | null): Week {
 }
 
 /** Your results here, each held where its score is, and the picks you can see. */
-export function useResults(league: string, lnow: LeagueNow | null) {
-  const q = useSportsResults(league || null);
+export function useResults(league: string, lnow: LeagueNow | null, enabled = true) {
+  const q = useSportsResults(league || null, enabled);
   const scores = useGameScores();
   const known = useHideSportsKnown();
   const now = useNow();
